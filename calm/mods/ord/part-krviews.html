@@ -1,0 +1,71 @@
+<!-- what's behind a key result that reads the orders (November 10, Patch C; board 4.3): included by mods/kr with V = the views -->
+<sc-if value="{{$V}}" hint-placeholder-val="{{false}}">
+  <div class="ov-views" data-k="kr-ordviews">
+    <sc-for list="{{$V.views}}" as="ov" hint-placeholder-count="1">
+      <section class="ov-x" aria-label="{{ov.label}}" data-k="{{ov.k}}">
+        <span class="ov-lbl">{{ov.label}}</span>
+        <!-- order value received: each order a segment toward the target -->
+        <sc-if value="{{ov.isBar}}" hint-placeholder-val="{{true}}">
+          <sc-if value="{{ov.none}}" hint-placeholder-val="{{false}}"><span class="sub">{{ov.noneText}}</span></sc-if>
+          <div class="ov-bar">
+            <sc-if value="{{ov.hasPace}}" hint-placeholder-val="{{true}}"><div class="ov-bpl" aria-hidden="true"><span class="{{ov.paceCls}}" style="{{ov.paceStyle}}"><b>Today’s pace</b> {{ov.paceText}}</span></div></sc-if>
+            <div class="ov-bt" role="img" aria-label="{{ov.aria}}"><sc-for list="{{ov.segs}}" as="sg" hint-placeholder-count="4"><span class="{{sg.cls}}" style="{{sg.style}}" title="{{sg.title}}"></span></sc-for><sc-if value="{{ov.hasPace}}" hint-placeholder-val="{{true}}"><i class="ov-bp" style="{{ov.paceStyle}}"></i></sc-if></div>
+            <div class="ov-blb"><sc-for list="{{ov.labels}}" as="lb" hint-placeholder-count="3"><span class="lb" style="{{lb.style}}"><b>{{lb.name}}</b><span>{{lb.value}}</span></span></sc-for></div>
+            <div class="ov-bax"><span>{{ov.axL}}</span><span class="mid">{{ov.axM}}</span><span>{{ov.axR}}</span></div>
+          </div>
+        </sc-if>
+        <!-- the money from booked to collected -->
+        <sc-if value="{{ov.isMoney}}" hint-placeholder-val="{{false}}">
+          <div class="ov-mf">
+            <sc-for list="{{ov.rows}}" as="mr" hint-placeholder-count="4">
+              <sc-if value="{{mr.isRow}}" hint-placeholder-val="{{true}}"><div class="ov-mfr" data-k="{{mr.k}}"><span class="k">{{mr.label}}</span><span class="b" title="{{mr.title}}"><i style="{{mr.style}}"></i></span><span class="v num">{{mr.value}}</span></div></sc-if>
+              <sc-if value="{{mr.isGap}}" hint-placeholder-val="{{false}}"><div class="ov-mfg" data-k="{{mr.k}}"><span></span><span class="d"><b>{{mr.amount}}</b> {{mr.words}}</span></div></sc-if>
+            </sc-for>
+          </div>
+          <span class="sub">{{ov.note}}</span>
+        </sc-if>
+        <!-- the invoices behind a collection KPI -->
+        <sc-if value="{{ov.isInv}}" hint-placeholder-val="{{false}}">
+          <sc-if value="{{ov.none}}" hint-placeholder-val="{{false}}"><span class="sub">{{ov.noneText}}</span></sc-if>
+          <sc-if value="{{ov.has}}" hint-placeholder-val="{{true}}">
+            <div class="ov-list">
+              <sc-for list="{{ov.rows}}" as="iv" hint-placeholder-count="3"><div class="ov-li" data-k="{{iv.k}}"><span class="col g2 grow"><button class="lnk ink ov-on" type="button" aria-label="{{iv.aria}}" onClick="{{iv.open}}">{{iv.name}}</button><span class="sub">{{iv.sub}}</span></span><span class="col g2 ov-lv"><span class="strong num">{{iv.value}}</span><span class="{{iv.stCls}}">{{iv.st}}</span></span></div></sc-for>
+            </div>
+          </sc-if>
+        </sc-if>
+        <!-- a line per order, from PO to shipped complete -->
+        <sc-if value="{{ov.isTl}}" hint-placeholder-val="{{false}}">
+          <sc-if value="{{ov.none}}" hint-placeholder-val="{{false}}"><span class="sub">{{ov.noneText}}</span></sc-if>
+          <sc-if value="{{ov.has}}" hint-placeholder-val="{{true}}">
+            <div class="ov-tl">
+              <div class="ov-tlr ax"><span class="sub">Order, and the date it is held to</span><span class="ov-tlk"><span class="ov-tli"><sc-for list="{{ov.axis}}" as="ax" hint-placeholder-count="3"><span class="{{ax.cls}}" style="{{ax.style}}">{{ax.text}}</span></sc-for><span class="ov-tl-ax now" style="{{ov.nowStyle}}">Today</span></span></span><span class="sub">How it counts</span></div>
+              <sc-for list="{{ov.rows}}" as="tr" hint-placeholder-count="3">
+                <sc-if value="{{tr.isSep}}" hint-placeholder-val="{{false}}"><div class="ov-tlr sep" data-k="{{tr.k}}">{{tr.text}}</div></sc-if>
+                <sc-if value="{{tr.isRow}}" hint-placeholder-val="{{true}}">
+                  <div class="ov-tlr" data-k="{{tr.k}}">
+                    <span class="ov-tln"><button class="lnk ink ov-on" type="button" aria-label="{{tr.aria}}" onClick="{{tr.open}}">{{tr.name}}</button><span class="sub">{{tr.meta}}</span></span>
+                    <span class="ov-tlk"><span class="ov-tli"><span class="ov-tl-now" style="{{tr.nowStyle}}"></span><sc-for list="{{tr.marks}}" as="mk" hint-placeholder-count="3"><span class="{{mk.cls}}" style="{{mk.style}}" title="{{mk.title}}"></span></sc-for></span></span>
+                    <span class="ov-tls"><span class="{{tr.stCls}}"><span class="dot"></span>{{tr.st}}</span><span class="sub">{{tr.sub}}</span></span>
+                  </div>
+                </sc-if>
+              </sc-for>
+              <div class="ov-tlleg"><sc-for list="{{ov.legend}}" as="lg" hint-placeholder-count="5"><span><span class="{{lg.cls}}"></span>{{lg.text}}</span></sc-for></div>
+            </div>
+          </sc-if>
+        </sc-if>
+        <!-- the requirement readings, order by order -->
+        <sc-if value="{{ov.isReq}}" hint-placeholder-val="{{false}}">
+          <sc-if value="{{ov.none}}" hint-placeholder-val="{{false}}"><span class="sub">{{ov.noneText}}</span></sc-if>
+          <sc-if value="{{ov.has}}" hint-placeholder-val="{{true}}">
+            <div class="tbox">
+              <table class="tbl ov-rq">
+                <thead><tr><th>Order</th><sc-for list="{{ov.cols}}" as="hc" hint-placeholder-count="2"><th><span class="col g2"><span>{{hc.name}}</span><span class="sub">{{hc.target}}</span></span></th></sc-for><th>Every requirement</th></tr></thead>
+                <tbody><sc-for list="{{ov.rows}}" as="rq" hint-placeholder-count="2"><tr data-k="{{rq.k}}"><td><button class="lnk ink ov-on" type="button" aria-label="{{rq.aria}}" onClick="{{rq.open}}">{{rq.name}}</button></td><sc-for list="{{rq.cells}}" as="ce" hint-placeholder-count="2"><td class="num"><span class="{{ce.cls}}">{{ce.text}}</span></td></sc-for><td><span class="col g2"><span class="{{rq.everyCls}}">{{rq.every}}</span><sc-if value="{{rq.hasSub}}" hint-placeholder-val="{{false}}"><span class="sub">{{rq.sub}}</span></sc-if></span></td></tr></sc-for></tbody>
+              </table>
+            </div>
+          </sc-if>
+        </sc-if>
+      </section>
+    </sc-for>
+  </div>
+</sc-if>

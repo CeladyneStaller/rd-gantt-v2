@@ -83,8 +83,8 @@ def load_seed(seed):
     m = read_json(os.path.join(d, "manifest.json"))
     unified = [str(x) for x in (m.get("unifiedDivisions") or [])]
     biz = [str(x) for x in (m.get("bizDivisions") or [])]
-    implied = (["portfolio", "gantt-view"] + [f"EXEC-{x}" for x in unified] + [f"SPEC-{x}" for x in unified]
-               + [f"BIZ-{x}" for x in biz])
+    implied = (["portfolio", "gantt-view", "orders"] + [f"EXEC-{x}" for x in unified] + [f"SPEC-{x}" for x in unified]
+               + [f"BIZ-{x}" for x in biz])   # "orders": the broker's _DOC_IDS since November 9 (ORDERS_BIN)
     sdir = os.path.join(d, "state")
     files = {}
     if os.path.isdir(sdir):

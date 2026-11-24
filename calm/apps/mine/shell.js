@@ -760,10 +760,11 @@ function APP_LIVE_PLAN(C) {
       const exec = ds.filter((d) => RD.divisionKind(d) !== 'biz').map((d) => 'EXEC-' + d.id);
       const biz = ds.filter((d) => RD.divisionKind(d) === 'biz').map((d) => 'BIZ-' + d.id);
       const spec = ds.filter((d) => RD.divisionKind(d) !== 'biz').map((d) => 'SPEC-' + d.id);
-      return exec.concat(biz, spec);
+      return exec.concat(biz, spec, ['orders']);
     },
-    /* readings, progress, steps and key reads live in the division documents; never the portfolio or SPEC- */
-    writable(id) { return /^(EXEC|BIZ)-/.test(String(id)); },
+    /* readings, progress, steps and key reads live in the division documents; never the portfolio or SPEC-.
+       "orders" (November 9): Needs you answers order steps (an agreement, an approval, a delivery …) */
+    writable(id) { return /^(EXEC|BIZ)-/.test(String(id)) || id === 'orders'; },
     quiet(id) { return /^SPEC-/.test(String(id)); }
   };
 }
@@ -1209,12 +1210,12 @@ function mineKrNode(C, ctx, ent, octx, it, P) {
   if (tt === 'percentage') mineValueBtn(C, ctx, row, k, { kind: 'pct', docKey: octx.docKey, krId: kr.id, label: r.tid || 'the key result', cur: kr.progress == null ? null : minePct(kr.progress), text: kr.progress == null ? 'Set progress' : mineNum1(minePct(kr.progress)) + '%', keep: up });
   else Object.assign(row, { lineStatic: true, lineVal: r.barVal });
   const cap = [r.pgSub];
-  if (tt === 'milestone') { const st = kr.steps || []; cap.push(st.filter((x) => minePct(x.completion) >= 100).length + ' of ' + F.plural(st.length, 'step') + ' done'); }
+  if (tt === 'milestone') { const st = RD.milestoneLiveSteps(kr, octx.em); cap.push(st.filter((x) => minePct(x.completion) >= 100).length + ' of ' + F.plural(st.length, 'step') + ' done'); }
   if (smp.partial) cap.push('Scored on the samples so far');
   mineCap(row, cap.filter(Boolean).join('. '));
   const n = mineNode(k, 'item', row);
   if (tt === 'milestone') {
-    const steps = kr.steps || [];
+    const steps = RD.milestoneLiveSteps(kr, octx.em);   // a step from an order follows it (November 10, Patch B)
     const eff = RD.milestoneEffectiveWeights(steps);
     steps.forEach((x, j) => n.kids.push(mineStepNode(C, ctx, ent, octx, kr, x, j, eff, up.concat([k]))));
   }
@@ -1238,7 +1239,9 @@ function mineStepNode(C, ctx, ent, octx, kr, x, j, eff, keep) {
   };
   row.hasDateSub = !!row.dateSub;
   mineStatus(row, done ? 'done' : late ? 'bad' : c > 0 ? 'info' : 'none', done ? 'Done' : late ? 'Late' : c > 0 ? 'In progress' : 'Not started');
-  mineValueBtn(C, ctx, row, k, { kind: 'step', docKey: octx.docKey, krId: kr.id, stepId: x.id, label: name, cur: c, text: mineNum1(c) + '%', keep: keep });
+  /* a step from an order follows it: its value is the order's, never set here */
+  if (x.orderId) { const ms = typeof ORDERS !== 'undefined' && ORDERS.msStep ? ORDERS.msStep(C, x) : null; Object.assign(row, { lineStatic: true, lineVal: mineNum1(c) + '%', sub: row.sub + (ms ? ', ' + ms.now.charAt(0).toLowerCase() + ms.now.slice(1) : ', follows its order') }); }
+  else mineValueBtn(C, ctx, row, k, { kind: 'step', docKey: octx.docKey, krId: kr.id, stepId: x.id, label: name, cur: c, text: mineNum1(c) + '%', keep: keep });
   return mineNode(k, 'kid', row);
 }
 /* the rows above a value someone clicks stay open, so a reading that changes their status (a gate that passes,
@@ -1332,7 +1335,7 @@ function mineCommitEdit(C, how) {
     if (!kr) return false;
     if (ed.kind === 'pct') { if (kr.progress != null && Number(kr.progress) === v) return false; kr.progress = v; return true; }
     const st = (kr.steps || []).find((x) => x && x.id === ed.stepId);
-    if (!st || Number(st.completion) === v) return false;
+    if (!st || st.orderId || Number(st.completion) === v) return false;   // a step from an order follows it
     st.completion = v;
     return true;
   }, { msg: ed.label + ' set to ' + mineNum1(v) + '%.' });

@@ -94,6 +94,7 @@ const SHELL_TABS = [
   ['krs', 'Key results'],
   ['gates', 'Stage-gates'],
   ['kanban', 'Kanban'],            // its own tab since October 15 (it was a view of Stage-gates, doc.gateMode)
+  ['orders', 'Orders'],            // November 9 (mods/ord): only on an objective Planning switched on for orders
   ['risks', 'Risks']
   /* no Tasks tab since October 15: the Kanban covers that work. Stored tasks are still kept, moved with
      their objective and counted by the engine's schedule forecast, but nothing shows or edits them. */
@@ -113,7 +114,10 @@ const SHELL_VIEWS = [
   ['kanban', 'Kanban']
 ];
 const SHELL_PAGES_HOST = 'celadynestaller.github.io/rd-gantt-v2/';
-const SHELL_SEARCH_LABELS = { kr: 'Key results', kpi: 'KPIs', gates: 'Stage-gates', kb: 'Kanban boards', fmea: 'Risks', step: 'Current step', etb: 'Experiments', initm: 'Initiative metrics' };
+const SHELL_SEARCH_LABELS = { kr: 'Key results', kpi: 'KPIs', gates: 'Stage-gates', kb: 'Kanban boards', fmea: 'Risks', step: 'Current step', etb: 'Experiments', initm: 'Initiative metrics', ord: 'Orders' };
+/* the Orders tab (November 9): Sales shows it on an objective that takes orders, Execution on one that delivers
+   them (Planning's Customer orders box; ORD.flags). Elsewhere the tab isn't listed and ?tab=orders opens the Overview. */
+function shellOrdersOn(o) { if (!o || typeof ORD === 'undefined') return false; const f = ORD.flags(o); return APP === 'sales' ? f.takes : f.delivers; }
 const SHELL_SLIP_ALARM = 10;          // CATCHUP_SLIP_THRESHOLD in the live apps: slip (days) that trips the schedule alarm
 const SHELL_HUB_URL = 'https://celadynestaller.github.io/CeladyneHQ/';
 /* today's window.__RD_BUILD marker ("2026-09-14 batches+multitree"); a board may not set window globals,
@@ -864,9 +868,10 @@ function APP_LIVE_PLAN(C) {
       const exec = ds.filter((d) => RD.divisionKind(d) !== 'biz').map((d) => 'EXEC-' + d.id);
       const biz = ds.filter((d) => RD.divisionKind(d) === 'biz').map((d) => 'BIZ-' + d.id);
       const spec = ds.filter((d) => RD.divisionKind(d) !== 'biz').map((d) => 'SPEC-' + d.id);
-      return (sales ? biz.concat(exec) : exec.concat(biz)).concat(spec);
+      return (sales ? biz.concat(exec) : exec.concat(biz)).concat(spec, ['orders']);
     },
-    writable(id) { return id === 'portfolio' || String(id).indexOf(pre) === 0; },
+    /* "orders" (November 9): the shared Orders document; Sales and Execution both write it, merged field by field */
+    writable(id) { return id === 'portfolio' || id === 'orders' || String(id).indexOf(pre) === 0; },
     /* the other app's documents update with the poll without "Updated from another editor." */
     quiet(id) { return /^(EXEC|BIZ)-/.test(String(id)) && String(id).indexOf(pre) !== 0; }
   };
@@ -1037,8 +1042,8 @@ function APP_CTX(C) {
     app: APP, kind: shellKind(), today: today, nowMs: C.now(),
     P, divs, div, divId, docKey, doc, em, spec: D.spec,
     allObjs, all, sideObjs, objs, obj, objId, end, ended: !!end,
-    /* a view page (?view=) shows that one tab */
-    ro: !!S.ro, tab: view || S.tab, view: view,
+    /* a view page (?view=) shows that one tab; Orders only where the objective takes or delivers them */
+    ro: !!S.ro, tab: view || (S.tab === 'orders' && !shellOrdersOn(obj) ? 'overview' : S.tab), view: view,
     loaded, unit, f,
     casc: () => C.memo('shell.casc', () => { try { return RD.cascade(P, em, today); } catch (e) { return null; } }),
     hub: !!sim.hub, offline: !!sim.offline
@@ -1101,7 +1106,7 @@ function APP_SHELL(C, ctx) {
   const empty = ctx.view ? shellViewEmptyVM(C, ctx) : shellEmptyVM(C, ctx, mine, anyFilter);
 
   /* tabs */
-  const tabs = SHELL_TABS.map((t) => ({
+  const tabs = SHELL_TABS.filter((t) => t[0] !== 'orders' || shellOrdersOn(o)).map((t) => ({
     id: t[0],
     label: t[1],
     cls: ctx.tab === t[0] ? 'tab on' : 'tab',
@@ -1471,7 +1476,7 @@ function shellKrFacts(C, ctx, fact, krs, krScores, krOn, opc) {
   const kpiTone = !ks.length ? '' : words.below ? 'bad' : words.near ? 'warn' : words.met || words['on track'] ? 'ok' : 'none';
   /* milestone steps: done, and the next one due */
   const steps = [];
-  krs.filter((k) => k.trackingType === 'milestone').forEach((k) => (k.steps || []).forEach((x) => steps.push(x)));
+  krs.filter((k) => k.trackingType === 'milestone').forEach((k) => RD.milestoneLiveSteps(k, em).forEach((x) => steps.push(x)));
   const done = steps.filter((x) => Number(x.completion) >= 100).length;
   const dueOf = (x) => { const d = typeof x.due === 'number' ? x.due : (x.due ? F.fromIso(String(x.due).slice(0, 10)) : null); return d == null || !isFinite(d) ? null : d; };
   const next = steps.filter((x) => Number(x.completion) < 100 && dueOf(x) != null).sort((a, b) => dueOf(a) - dueOf(b))[0] || null;

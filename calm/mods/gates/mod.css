@@ -53,10 +53,16 @@
 .gates-why{flex:1 1 260px}
 .gates-cmp{padding:6px 0;border-top:1px solid var(--line-3);font-size:13.5px}
 .gates-cmp:first-child{border-top:0}
+.gates-cmpws{padding:10px 0 2px;font-size:13.5px}
+.gates-cmpws:first-child{padding-top:0}
 /* revise plan */
 .gates-rp-ws{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-3)}
 .gates-rp-ws.hot{background:var(--accent-wash);box-shadow:inset 0 0 0 2px var(--accent-line)}
 .gates-rp-empty{padding:4px 0}
+.gates-rp-ws.new{border-color:var(--ok-line)}
+.gates-rp-ws.del{border-color:var(--bad-line);background:var(--bad-soft)}
+.gates-rp-wsn{max-width:360px;font-weight:600}
+.gates-rp-wsx{text-decoration:line-through;color:var(--muted)}
 .gates-rp-row{display:grid;grid-template-columns:18px 64px minmax(0,1fr) 150px auto;gap:8px;align-items:center;padding:4px 6px;border-radius:8px;background:var(--surface)}
 .gates-rp-row.hot{box-shadow:inset 0 2px 0 var(--accent)}
 .gates-rp-row.new{background:var(--ok-soft)}

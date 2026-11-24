@@ -377,10 +377,11 @@ class Component extends DCLogic {
   }
   pullSource() {
     const D = this.D, s = this._pullSrc;
-    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s.today === D.today) return s;
+    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s.today === D.today) return s;
     const docs = {};
     Object.keys(D.docs || {}).forEach((k) => { const m = /^(?:EXEC|BIZ)-(.+)$/.exec(k); if (m && D.docs[k]) docs[m[1]] = D.docs[k]; });
-    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio };
+    /* the Orders document too (November 9): key results can read customer orders (RD's "orders as a source") */
+    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders };
     return this._pullSrc;
   }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only

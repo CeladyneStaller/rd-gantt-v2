@@ -504,6 +504,17 @@ s.step('a percent key result’s progress', () => {
   s.eq('kept to 0 to 100', kr().progress, 100);
   s.clean('percent');
 });
+s.step('a milestone step from an order follows it: no value to set here (November 10, Patch B)', () => {
+  fresh('priya@celadyne.com');
+  const o38 = Object.values(s.c.D.orders.orders).find((o) => o.no === 1038);
+  const st = () => docOf(EL).keyResults.find((x) => x.id === 'KR-EL-2026Q4-02-2').steps[1];
+  s.c.mutate((Dd) => { const x = Dd.docs[EL].keyResults.find((k) => k.id === 'KR-EL-2026Q4-02-2').steps[1]; x.orderId = o38.id; x.orderAt = 'shipped'; }); s.render();
+  s.eq('kept in step with its order: PO-1038 hasn’t shipped', st().completion, 0);
+  s.ok(!s.has('Update Contact resistance screening, % complete'), 'no value to set');
+  const r = rows().find((x) => x.name === 'Contact resistance screening');
+  s.eq('its words: what its order is at', [r.stWord, r.lineStatic, / built and tested next$/.test(r.sub)], ['Not started', true, true]);
+  s.clean('step from an order');
+});
 s.step('a milestone step', () => {
   fresh('priya@celadyne.com');
   const st = () => docOf(EL).keyResults.find((x) => x.id === 'KR-EL-2026Q4-02-2').steps[1];

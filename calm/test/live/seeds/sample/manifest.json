@@ -2,7 +2,7 @@
   "name": "sample",
   "description": "The Calm sample dataset (calm/data/sample.js plus every seed) as broker documents. Regenerate: node test/live/export_sample.js",
   "source": "out/Main.dc.html",
-  "generatedAt": "2026-10-14T22:35:05.095Z",
+  "generatedAt": "2026-11-09T19:35:43.385Z",
   "unifiedDivisions": [
     "DIV-FC",
     "DIV-EL"

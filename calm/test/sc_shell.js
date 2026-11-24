@@ -1073,9 +1073,10 @@ s.step('quarter strip variants', () => {
 /* ------------------------------------------------------------------------ 17. tabs */
 s.step('tabs', () => {
   fresh();
-  /* no Tasks tab (removed October 15: the Kanban covers that work); Sales has no Experiments tab (November 3) */
-  s.eq('the tabs', s.vals.sh.tabs.map((x) => x.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Risks'].concat(SALES ? [] : ['Experiments']));
-  ['Key results', 'Stage-gates', 'Kanban', 'Risks'].concat(SALES ? [] : ['Experiments'], ['Overview']).forEach((t) => {
+  /* no Tasks tab (removed October 15: the Kanban covers that work); Sales has no Experiments tab (November 3);
+     Orders (November 9) on an objective switched on for orders, as the sample's first objective in both apps is */
+  s.eq('the tabs', s.vals.sh.tabs.map((x) => x.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks'].concat(SALES ? [] : ['Experiments']));
+  ['Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks'].concat(SALES ? [] : ['Experiments'], ['Overview']).forEach((t) => {
     s.click(t, { within: 'Objective sections' });
     s.eq('tab ' + t, s.vals.sh.tabs.find((x) => x.label === t).cur, 'page');
     s.clean('tab ' + t);

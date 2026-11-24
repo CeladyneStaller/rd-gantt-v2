@@ -1,0 +1,26 @@
+<sc-if value="{{ord.needs}}" hint-placeholder-val="{{false}}">
+  <section class="panel ord-needs" aria-labelledby="ord-needs-h" data-k="needs-you">
+    <div class="ph">
+      <div class="col g2 grow">
+        <div class="row g12"><h2 id="ord-needs-h" class="h2">Needs you</h2><span class="badge">{{ord.needs.count}}</span></div>
+        <span class="sub">{{ord.needs.lede}}</span>
+      </div>
+    </div>
+    <div class="sec ord-tw">
+      <table class="tbl ord-ntbl">
+        <thead><tr><th>Step</th><th>Objectives</th><th>Why you</th><th>Due</th><th><span class="ord-sr">Action</span></th></tr></thead>
+        <tbody>
+          <sc-for list="{{ord.needs.rows}}" as="n" hint-placeholder-count="2">
+            <tr class="hov" data-k="{{n.k}}">
+              <td><span class="col g2"><span class="strong">{{n.text}}</span><sc-if value="{{n.hasSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{n.sub}}</span></sc-if></span></td>
+              <td><span class="col g2"><span>{{n.obj}}</span><span class="sub">{{n.obj2}}</span></span></td>
+              <td><span class="col g2"><span>{{n.why}}</span><sc-if value="{{n.hasWhy2}}" hint-placeholder-val="{{true}}"><span class="sub">{{n.why2}}</span></sc-if></span></td>
+              <td><span class="col g2"><span class="ord-dw">{{n.due}}</span><span class="{{n.dueCls}}"><span class="dot"></span>{{n.dueSub}}</span></span></td>
+              <td class="r"><button class="btn sm pri" type="button" aria-label="{{n.aria}}" onClick="{{n.go}}">{{n.act}}</button></td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</sc-if>

@@ -269,7 +269,7 @@ const PGT = {
     }
     /* milestone-KR steps: the sample stores step due dates as day numbers, the live app as ISO */
     function krSteps(kr) {
-      const iso = Object.assign({}, kr, { steps: (kr.steps || []).map((s) => Object.assign({}, s, { due: fin(s.due) ? F.iso(s.due) : (s.due || '') })) });
+      const iso = Object.assign({}, kr, { steps: RD.milestoneLiveSteps(kr, em).map((s) => Object.assign({}, s, { due: fin(s.due) ? F.iso(s.due) : (s.due || '') })) });   // steps from orders follow them
       return RD.milestoneGanttSteps(iso, todayIso).map((st) => Object.assign({}, st, { day: F.fromIso(st.due) }));
     }
     function planSets(doc, objId) {

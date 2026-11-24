@@ -1,0 +1,30 @@
+<tr class="{{r.cls}}" data-k="{{r.k}}">
+                    <sc-if value="{{r.pick}}" hint-placeholder-val="{{false}}"><td class="pk"><input class="cb" type="checkbox" aria-label="{{r.pick.aria}}" checked="{{r.pick.checked}}" onChange="{{r.pick.on}}"></td></sc-if>
+                    <td><div class="ord">
+                      <sc-if value="{{r.hasShips}}" hint-placeholder-val="{{true}}"><button class="btn q xs ic" type="button" aria-expanded="{{r.exp}}" aria-label="{{r.toggleAria}}" title="{{r.toggleAria}}" onClick="{{r.toggle}}"><sc-if value="{{r.open}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></sc-if><sc-if value="{{!r.open}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></sc-if></button></sc-if>
+                      <sc-if value="{{r.noShips}}" hint-placeholder-val="{{false}}"><span class="sp"></span></sc-if>
+                      <div class="col g2"><button class="lnk ref" type="button" aria-label="{{r.openAria}}" data-k="oa-ref" onClick="{{r.openOrder}}">{{r.ref}}</button><span class="sub">{{r.customer}}</span></div>
+                    </div></td>
+                    <td><div class="what"><span class="{{r.swCls}}" title="{{r.kind}}"></span><span class="col g2"><span>{{r.what}}</span><span class="sub">{{r.whatSub}}</span></span></div></td>
+                    <td class="num">{{r.received}}</td>
+                    <sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><td class="r num">{{r.value}}</td></sc-if>
+                    <td><sc-if value="{{r.showShip}}" hint-placeholder-val="{{true}}"><div class="oa-shp"><span class="num">{{r.shipped}}</span><span class="track sm"><span class="fill" style="{{r.shipStyle}}"></span></span><sc-if value="{{r.hasShippedValue}}" hint-placeholder-val="{{false}}"><span class="sub num">{{r.shippedValue}}</span></sc-if></div></sc-if><sc-if value="{{!r.showShip}}" hint-placeholder-val="{{false}}"><span class="faint">—</span></sc-if></td>
+                    <td><div class="col g2"><span class="num">{{r.held}}</span><span class="sub">{{r.firm}}</span></div></td>
+                    <td><div class="col g2"><span class="{{r.whereCls}}"><span class="dot"></span>{{r.whereText}}</span><span class="sub">{{r.whereSub}}</span></div></td>
+                    <td class="act"><div class="{{r.menu.wrapCls}}">
+                      <button class="btn q xs ic" type="button" aria-label="{{r.menu.aria}}" title="Actions" aria-haspopup="menu" aria-expanded="{{r.menu.exp}}" data-k="oa-more" onClick="{{r.menu.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                      <sc-if value="{{r.menu.on}}" hint-placeholder-val="{{false}}">
+                        <div class="menu r oa-menu" role="menu" aria-label="{{r.menu.aria}}" data-k="oa-menu">
+                          <span class="mh">{{r.menu.head}}</span>
+                          <sc-for list="{{r.menu.acts}}" as="a" hint-placeholder-count="3"><button class="{{a.cls}}" type="button" role="menuitem" data-k="{{a.k}}" onClick="{{a.go}}">{{a.label}}<sc-if value="{{a.hasSub}}" hint-placeholder-val="{{false}}"><span class="sub">{{a.sub}}</span></sc-if></button></sc-for>
+                          <div class="msep"></div>
+                          <sc-for list="{{r.menu.links}}" as="x" hint-placeholder-count="2"><a class="mi" role="menuitem" href="{{x.href}}" data-k="{{x.k}}" onClick="{{x.go}}">{{x.label}}</a></sc-for>
+                          <sc-if value="{{r.menu.hasOnly}}" hint-placeholder-val="{{false}}"><div class="oa-mnote">{{r.menu.only}}</div></sc-if>
+                        </div>
+                      </sc-if>
+                    </div></td>
+                  </tr>
+                  <sc-if value="{{r.open}}" hint-placeholder-val="{{false}}"><tr class="{{r.detCls}}" data-k="{{r.detK}}"><td colSpan="{{r.span}}"><div class="oa-shl" data-k="oa-ships">
+                    <div class="h"><b>Shipments</b><span>{{r.shipHead}}</span><button class="lnk push" type="button" onClick="{{r.openOrder}}">Open the order</button></div>
+                    <sc-for list="{{r.ships}}" as="s" hint-placeholder-count="2"><span class="num strong" data-k="{{s.k}}">{{s.on}}</span><span class="num">{{s.what}}</span><span class="sub">{{s.note}}</span></sc-for>
+                  </div></td></tr></sc-if>

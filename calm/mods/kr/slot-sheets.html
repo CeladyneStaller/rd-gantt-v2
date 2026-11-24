@@ -26,7 +26,7 @@
               <div class="kr-kk-h">
                 <span class="kr-kk-n">{{kk.name}}</span>
                 <sc-if value="{{kk.linked}}" hint-placeholder-val="{{false}}"><span class="tag">Linked</span></sc-if>
-                <sc-if value="{{kk.pulled}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{kk.pulledTitle}}">Pulled</span></sc-if>
+                <sc-if value="{{kk.pulled}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{kk.pulledTitle}}">{{kk.pulledTag}}</span></sc-if>
                 <span class="sub kr-kk-s">{{kk.summary}}</span>
                 <sc-if value="{{kk.canToggle}}" hint-placeholder-val="{{true}}"><button class="btn xs q" type="button" aria-expanded="{{kk.open}}" aria-label="{{kk.toggleAria}}" onClick="{{kk.toggle}}">{{kk.toggleLabel}}</button></sc-if>
                 <sc-if value="{{kk.canRemove}}" hint-placeholder-val="{{true}}"><button class="btn xs ic q" type="button" aria-label="{{kk.removeLabel}}" title="{{kk.removeLabel}}" onClick="{{kk.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if>
@@ -68,6 +68,8 @@
     <sc-if value="{{kr.sheet.isMs}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Milestone steps">
         <div class="fld"><span class="lab">Credit mode</span><div class="row wrap g12"><div class="seg" role="group" aria-label="Credit mode"><sc-for list="{{kr.sheet.creditModes}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div><span class="hint">{{kr.sheet.creditHint}}</span></div></div>
+        <!-- steps from orders weigh the same or by value (November 10, Patch B) -->
+        <sc-if value="{{kr.sheet.hasOrders}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lab">Steps from orders weigh</span><div class="row wrap g12"><div class="seg" role="group" aria-label="Steps from orders weigh"><sc-for list="{{kr.sheet.orderWeights}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div><span class="hint">{{kr.sheet.orderWeightHint}}</span></div></div></sc-if>
         <div class="row"><h3>Steps</h3><span class="{{kr.sheet.sumCls}} push"><span class="dot"></span>{{kr.sheet.sumText}}</span></div>
         <sc-if value="{{kr.sheet.noSteps}}" hint-placeholder-val="{{false}}"><div class="note">No steps yet. Add the accomplishments that complete this key result.</div></sc-if>
         <sc-if value="{{kr.sheet.hasSteps}}" hint-placeholder-val="{{true}}">
@@ -78,12 +80,12 @@
                 <sc-for list="{{kr.sheet.steps}}" as="sp" hint-placeholder-count="3">
                   <tr class="{{sp.rowCls}}" data-k="{{sp.k}}" onDragOver="{{sp.dragOver}}" onDrop="{{sp.drop}}">
                     <td class="kr-hd"><span class="handle" draggable="true" title="Drag to reorder" onDragStart="{{sp.dragStart}}" onDragEnd="{{sp.dragEnd}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.4"></circle><circle cx="15" cy="6" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle><circle cx="15" cy="12" r="1.4"></circle><circle cx="9" cy="18" r="1.4"></circle><circle cx="15" cy="18" r="1.4"></circle></svg></span></td>
-                    <td><input class="in sm kr-sn" value="{{sp.name}}" onChange="{{sp.onName}}" placeholder="{{sp.ph}}" aria-label="{{sp.nameAria}}"></td>
-                    <td class="r"><div class="kr-wcell"><input class="{{sp.weightCls}}" type="number" min="0" max="100" value="{{sp.weight}}" onChange="{{sp.onWeight}}" placeholder="auto" aria-label="{{sp.weightAria}}"><sc-if value="{{sp.auto}}" hint-placeholder-val="{{false}}"><span class="faint small">{{sp.autoText}}</span></sc-if></div></td>
-                    <td><input class="in sm kr-due" type="date" value="{{sp.due}}" onChange="{{sp.onDue}}" aria-label="{{sp.dueAria}}"></td>
+                    <td><div class="col g2"><input class="in sm kr-sn" value="{{sp.name}}" disabled="{{sp.nameOff}}" onChange="{{sp.onName}}" placeholder="{{sp.ph}}" aria-label="{{sp.nameAria}}"><sc-if value="{{sp.bound}}" hint-placeholder-val="{{false}}"><span class="faint small" data-k="kr-from">{{sp.boundText}}</span></sc-if></div></td>
+                    <td class="r"><div class="kr-wcell"><input class="{{sp.weightCls}}" type="number" min="0" max="100" value="{{sp.weight}}" disabled="{{sp.weightOff}}" onChange="{{sp.onWeight}}" placeholder="auto" aria-label="{{sp.weightAria}}"><sc-if value="{{sp.auto}}" hint-placeholder-val="{{false}}"><span class="faint small">{{sp.autoText}}</span></sc-if></div></td>
+                    <td><input class="in sm kr-due" type="date" value="{{sp.due}}" disabled="{{sp.dueOff}}" onChange="{{sp.onDue}}" aria-label="{{sp.dueAria}}"></td>
                     <td>
-                      <sc-if value="{{sp.binary}}" hint-placeholder-val="{{true}}"><label class="check"><input class="cb" type="checkbox" checked="{{sp.done}}" onChange="{{sp.onDone}}" aria-label="{{sp.doneAria}}">Done</label></sc-if>
-                      <sc-if value="{{sp.partial}}" hint-placeholder-val="{{false}}"><div class="row g4"><input class="{{sp.completionCls}}" type="number" min="0" max="100" value="{{sp.completion}}" onChange="{{sp.onCompletion}}" aria-label="{{sp.completionAria}}"><span class="sub">%</span></div></sc-if>
+                      <sc-if value="{{sp.binary}}" hint-placeholder-val="{{true}}"><label class="check"><input class="cb" type="checkbox" checked="{{sp.done}}" disabled="{{sp.compOff}}" onChange="{{sp.onDone}}" aria-label="{{sp.doneAria}}">Done</label></sc-if>
+                      <sc-if value="{{sp.partial}}" hint-placeholder-val="{{false}}"><div class="row g4"><input class="{{sp.completionCls}}" type="number" min="0" max="100" value="{{sp.completion}}" disabled="{{sp.compOff}}" onChange="{{sp.onCompletion}}" aria-label="{{sp.completionAria}}"><span class="sub">%</span></div></sc-if>
                     </td>
                     <td class="r">
                       <div class="row g4 kr-sa">

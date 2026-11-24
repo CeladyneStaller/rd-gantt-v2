@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /* ============================================================================
-   e2e.js: the five built pages against the REAL broker on this machine (JSONBin faked by fakebin.py), in
+   e2e.js: the six built pages against the REAL broker on this machine (JSONBin faked by fakebin.py), in
    headless Chromium. Nothing leaves the machine: the broker refuses non-loopback hosts and the pages'
    external requests are answered locally or blocked (lib.js).
 
-     python build.py                                   (repo root: the five pages)
+     python build.py                                   (repo root: the six pages)
      node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N]
 
-   --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html are
+   --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html and
+             orders_app.html are
              (default: the repo root, where build.py writes them)
    --only    run the sections whose title contains WORD (e.g. --only Sales)
    --steps   random-walk length per page (default 150)
@@ -32,7 +33,7 @@ const REPO = path.resolve(__dirname, '..', '..', '..');
 const PAGES = path.resolve(arg('--pages', REPO));
 const ONLY = arg('--only', '');
 const STEPS = Number(arg('--steps', 150));
-const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html' };
+const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html' };
 const CTO = { email: 'corey@celadyne.com', orgRole: 'cto' };
 const LEAD = { email: 'toru@celadyne.com', orgRole: 'lead' };
 const IC = { email: 'maya@celadyne.com', orgRole: 'ic' };
@@ -40,11 +41,14 @@ const PRIYA = { email: 'priya@celadyne.com', orgRole: 'ic' };
 /* what each app may write (LIVE.md) */
 const WRITES = {
   planning: (p) => p === '/state/portfolio',
-  execution: (p) => p === '/state/portfolio' || /^\/state\/EXEC-/.test(p),
-  sales: (p) => p === '/state/portfolio' || /^\/state\/BIZ-/.test(p),
+  /* the shared Orders document (November 9): Sales, Execution and My Projects write it; Planning only reads it */
+  execution: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/EXEC-/.test(p),
+  sales: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/BIZ-/.test(p),
   spec: (p) => p === '/state/portfolio' || /^\/state\/SPEC-/.test(p),
   /* My Projects: readings, progress and steps go to the objective's own document, of either app; never the portfolio */
-  mine: (p) => /^\/state\/(EXEC|BIZ)-/.test(p)
+  mine: (p) => p === '/state/orders' || /^\/state\/(EXEC|BIZ)-/.test(p),
+  /* Orders (November 15): the Orders document, and Execution's when an order's change passes a gate; never the portfolio */
+  orders: (p) => p === '/state/orders' || /^\/state\/EXEC-/.test(p)
 };
 /* the browser logs every non-2xx answer as a console error; these are the ones a scenario provokes on purpose */
 const PROVOKED = /Failed to load resource: the server responded with a status of (412|426|401|502|503)/;
@@ -135,15 +139,27 @@ const SECTIONS = [];
 const add = (title, fn) => SECTIONS.push([title, fn]);
 
 /* ---------------------------------------------------------------------------------------------- loads */
+/* a measure over the orders, where the sheet lists it (November 14, row 7): its track, then its amount and stage, or its
+   name in the track's list */
+async function pickMeasure(ed, track, amount, stage, name) {
+  await ed.locator('[data-k="pull-tracks"]').getByRole('radio', { name: new RegExp('^' + track) }).click();
+  if (amount) await ed.locator('[data-k="pull-amount"]').getByRole('button', { name: amount, exact: true }).click();
+  if (stage) await ed.locator('[data-k="pull-stage"]').getByRole('button', { name: stage, exact: true }).click();
+  if (name) await ed.locator('[data-k="pull-mlist"]').getByRole('radio', { name: new RegExp('^' + name) }).click();
+}
+
 add('Every page loads from the broker and writes nothing on load', async () => {
   const want = {
-    planning: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL'],
+    /* every page but Product spec reads the shared Orders document too (November 9) */
+    planning: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     /* Execution and Sales read each other's documents too (October 19: a pulled KPI reaches any objective) */
-    execution: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL'],
-    sales: ['/roster', '/state/portfolio', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL'],
+    execution: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
+    sales: ['/roster', '/state/portfolio', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     spec: ['/roster', '/state/portfolio', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL'],
     /* My Projects: every division's document of both apps (objectives from anywhere), and the specifications */
-    mine: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL']
+    mine: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
+    /* Orders (November 15): every division's document, the specifications (Add order's Product spec check) and the Orders document */
+    orders: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders']
   };
   for (const app of Object.keys(FILES)) {
     const r = await page(FILES[app]);
@@ -154,7 +170,7 @@ add('Every page loads from the broker and writes nothing on load', async () => {
     T.ok(r.log.broker.every((x) => x.status === 200), app + ': every call answered 200');
     T.eq(app + ': wrote nothing on load', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
     T.ok(!(await has(r, 'Prototype with sample data')) && !(await has(r, 'Restore the sample data')), app + ': no prototype wording');
-    T.eq(app + ': title', await r.page.title(), { planning: 'R&D Planning', execution: 'R&D Execution', sales: 'Sales', spec: 'Product Specification', mine: 'My Projects' }[app]);
+    T.eq(app + ': title', await r.page.title(), { planning: 'R&D Planning', execution: 'R&D Execution', sales: 'Sales', spec: 'Product Specification', mine: 'My Projects', orders: 'Orders' }[app]);
     T.eq(app + ': nothing sent to the production broker', r.log.prodBroker, []);
     T.eq(app + ': no errors', clean(r), []);
     await r.close();
@@ -272,6 +288,97 @@ add('Execution: Revise plan saves the new finish to the portfolio', async () => 
   T.eq('written: the portfolio and EXEC-DIV-EL', [...new Set(puts(r).filter((x) => x.status === 200).map((x) => x.path))].sort(), ['/state/EXEC-DIV-EL', '/state/portfolio']);
   T.eq('no errors', clean(r), []);
   await r.close();
+});
+
+add('Execution: Revise plan removes a workstream with its gates, renames one, adds one; one PUT; Plan history and Compare say so', async () => {
+  /* November 24, Corey: "allow entire workstreams to be deleted or added so that the plan history can reflect those
+     changes." A drill objective of its own: Build (a passed cell build, a screen), Teardown (one gate with a target and
+     a reading); no plan versions yet, so the commit writes v1 and v2. Cleaned up after. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const today = Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000);
+  const iso = (d) => new Date(Date.UTC(2020, 0, 1) + d * 86400000).toISOString().slice(0, 10);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayY = (d) => { const t = new Date(Date.UTC(2020, 0, 1) + d * 86400000); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
+  const nowQ = (() => { const t = new Date(Date.UTC(2020, 0, 1) + today * 86400000); return t.getUTCFullYear() + 'Q' + (Math.floor(t.getUTCMonth() / 3) + 1); })();
+  const OBJ = 'OBJ-WSREV-1', WA = 'SGSET-WSREV-1-1', WB = 'SGSET-WSREV-1-2', g = (i) => 'SG-WSREV-1-' + i;
+  await broker.saveAs('portfolio', (doc) => { doc.objectives.push({ id: OBJ, divisionId: 'DIV-EL', initiativeId: null, quarter: nowQ, statement: 'Workstream revision drill', owner: ['corey@celadyne.com'],
+    plannedStart: today - 30, plannedEnd: today + 90, milestoneIds: [], productId: null, modelId: null, order: 98 }); return doc; });
+  await broker.saveAs('EXEC-DIV-EL', (doc) => {
+    doc.stageGateSets = (doc.stageGateSets || []).concat([{ id: WA, objectiveId: OBJ, name: 'Build', order: 0, chained: true }, { id: WB, objectiveId: OBJ, name: 'Teardown', order: 1, chained: true }]);
+    doc.stageGates.push(
+      { id: g(1), objectiveId: OBJ, setId: WA, name: 'Cell build', intention: null, gate_id: null, plannedDate: today - 4, actualDate: today - 5, status: 'passed', order: 0 },
+      { id: g(2), objectiveId: OBJ, setId: WA, name: 'Screen', intention: null, gate_id: null, plannedDate: today + 10, actualDate: null, status: 'pending', order: 1 },
+      { id: g(3), objectiveId: OBJ, setId: WB, name: 'Teardown', intention: null, gate_id: null, plannedDate: today + 20, actualDate: null, status: 'pending', order: 2 });
+    doc.kpis.push({ id: 'KPI-WSREV-1-1', objectiveId: OBJ, hostType: 'stageGate', hostId: g(3), name: 'Thinning', targetType: 'demonstration', direction: 'down', target: 10, unit: '%', groupId: null, isDefiner: true, order: 0 });
+    doc.kpiUpdates.push({ id: 'UPD-WSREV-1', kpiId: 'KPI-WSREV-1-1', value: 14, timestamp: Date.now(), note: '' });
+    return doc;
+  });
+  const r = await page(FILES.execution + '?objective=' + OBJ + '&tab=gates');
+  await waitText(r, 'Loaded Electrolyzer.');
+  const p = r.page;
+  await waitText(r, 'Teardown');
+  await p.locator('[data-k="gates-history"]').getByRole('button', { name: 'Revise plan' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Name of workstream A', { exact: true }).fill('Build and test');
+  await ed.getByRole('button', { name: 'Remove workstream Teardown from the plan' }).click();
+  await waitText(r, 'Will be removed with its gate, its 1 target and 1 reading.');
+  T.eq('a removed workstream offers no name box or Add gate', [await ed.getByLabel('Name of workstream B', { exact: true }).count(), await ed.getByRole('button', { name: 'Add a gate to Teardown' }).count()], [0, 0]);
+  await ed.getByRole('button', { name: 'Add workstream' }).click();
+  await ed.getByLabel('Name of workstream C', { exact: true }).fill('Validation');
+  await ed.getByRole('button', { name: 'Add a gate to Validation' }).click();
+  await ed.getByLabel('Gate name, new gate', { exact: true }).fill('Burst test');
+  await ed.getByLabel('Planned date, Burst test', { exact: true }).fill(iso(today + 30));
+  /* the screen dragged into Validation, by its handle, in Chromium; dropping it on the removed Teardown does nothing */
+  const handle = ed.locator('[data-k="rp-' + g(2) + '"] .handle');
+  await handle.dragTo(ed.locator('[data-k="rpws-' + WB + '"]'));
+  T.eq('nothing joins a removed workstream', await ed.locator('[data-k="rpws-' + WB + '"] [data-k="rp-' + g(2) + '"]').count(), 0);
+  await handle.dragTo(ed.locator('[data-k^="rpws-new-ws-"]'));
+  await live.waitFor(async () => (await ed.locator('[data-k^="rpws-new-ws-"] [data-k="rp-' + g(2) + '"]').count()) === 1, { timeout: 5000, what: 'the screen in Validation' });
+  T.ok((await ed.innerText()).includes('1 workstream added, 1 workstream removed, 1 workstream renamed, 1 gate added, 1 gate removed'), 'the draft counts');
+  await ed.getByLabel('Why this revision').fill('Teardown dropped; validation added.');
+  const before = r.log.broker.length;
+  await ed.getByRole('button', { name: 'Commit v2' }).click();
+  await waitText(r, 'Revised plan committed as v2.');
+  await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 200), { timeout: 10000, what: 'the PUT of EXEC-DIV-EL' });
+  await settled(r);
+  T.eq('one PUT, of EXEC-DIV-EL only', stateWrites(r, before).filter((x) => x.status === 200).map((x) => x.path), ['/state/EXEC-DIV-EL']);
+  const d = (await broker.get('EXEC-DIV-EL')).doc;
+  T.eq('on the broker: Build renamed, Teardown gone, Validation added under a new id',
+    d.stageGateSets.filter((x) => x.objectiveId === OBJ).map((x) => [x.id, x.name]), [[WA, 'Build and test'], ['SGSET-WSREV-1-3', 'Validation']]);
+  T.eq('…the teardown gone with its target and reading; the screen and the burst test in Validation',
+    [d.stageGates.filter((x) => x.objectiveId === OBJ).map((x) => [x.name, x.setId]).sort(), d.kpis.filter((k) => k.id === 'KPI-WSREV-1-1').length, d.kpiUpdates.filter((u) => u.id === 'UPD-WSREV-1').length],
+    [[['Burst test', 'SGSET-WSREV-1-3'], ['Cell build', WA], ['Screen', 'SGSET-WSREV-1-3']], 0, 0]);
+  const vs = RD.planVersionsOf(d, OBJ);
+  const df = RD.diffPlanSnapshots(vs[0].snapshot, vs[1].snapshot);
+  T.eq('v1 then v2; v2 names the workstreams', [vs.map((v) => v.v), df.wsRemoved.map((x) => x.name + ': ' + x.gates.map((y) => y.name)), df.wsAdded.map((x) => x.name + ': ' + x.gates.map((y) => y.name)),
+    df.wsRenamed.map((x) => x.from + ' > ' + x.to), df.wsMoved.map((x) => x.name + ': ' + x.fromName + ' > ' + x.toName)],
+    [[1, 2], ['Teardown: Teardown'], ['Validation: Burst test'], ['Build > Build and test'], ['Screen: Build > Validation']]);
+  const row = p.locator('[data-k="pv-2"]');
+  T.eq('Plan history: v2\'s chips', (await row.locator('.tag').allInnerTexts()).map((x) => x.trim()), ['1 workstream added', '1 workstream removed', '1 workstream renamed', '1 gate added', '1 gate removed', '1 changed workstream']);
+  await row.getByRole('button', { name: 'Compare to v1' }).click();
+  await waitText(r, 'Compare v1 and v2');
+  const cmp = await ed.innerText();
+  T.ok(['Workstream Validation, with Burst test, ' + dayY(today + 30), 'Workstream Teardown, with Teardown', 'Workstream Build to Build and test', 'Screen: Build to Validation'].every((x) => cmp.includes(x)), 'Compare names each change');
+  await ed.getByRole('button', { name: 'Close' }).last().click();
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  /* a reload reads the same from the broker */
+  const r2 = await page(FILES.execution + '?objective=' + OBJ + '&tab=gates');
+  await waitText(r2, 'Loaded Electrolyzer.');
+  await waitText(r2, 'Validation');
+  const t2 = await r2.text();
+  T.ok(t2.includes('Build and test') && !/Workstream [A-Z]\s*Teardown/.test(t2), 'reloaded: the tab shows the revised workstreams');
+  T.eq('reloaded: no errors', clean(r2), []);
+  await r2.close();
+  /* clean up */
+  await broker.saveAs('EXEC-DIV-EL', (doc) => {
+    doc.stageGateSets = doc.stageGateSets.filter((x) => x.objectiveId !== OBJ);
+    doc.stageGates = doc.stageGates.filter((x) => x.objectiveId !== OBJ);
+    doc.kpis = doc.kpis.filter((k) => k.objectiveId !== OBJ);
+    doc.planVersions = (doc.planVersions || []).filter((v) => v.objectiveId !== OBJ);
+    return doc;
+  });
+  await broker.saveAs('portfolio', (doc) => { doc.objectives = doc.objectives.filter((o) => o.id !== OBJ); return doc; });
 });
 
 add('Execution: the Done column choice follows the person (/prefs)', async () => {
@@ -398,7 +505,8 @@ add('Execution and Sales: the kanban has its own tab, and there is no Tasks tab'
     await waitText(r, 'Loaded ');
     const p = r.page;
     const tabs = (await p.locator('[aria-label="Objective sections"]').getByRole('button').allInnerTexts()).map((t) => t.trim());
-    T.eq(app + ': tabs (Sales: no Experiments since November 3)', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Risks'].concat(app === 'sales' ? [] : ['Experiments']));
+    /* Orders (November 9) on an objective switched on for them: Sales' pilot objective takes orders */
+    T.eq(app + ': tabs (Sales: no Experiments since November 3)', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban'].concat(app === 'sales' ? ['Orders', 'Risks'] : ['Risks', 'Experiments']));
     T.eq(app + ': no Up next on the Overview (tasks removed October 15)', await p.getByText('Up next', { exact: true }).count(), 0);
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
     await p.waitForSelector('[data-k="gates-panel"]');
@@ -448,11 +556,11 @@ add('Sales: no Experiments tab; a link to it opens the Overview, and the stored 
   await waitText(r, 'Loaded ');
   const p = r.page;
   const tabs = (await p.locator('[aria-label="Objective sections"]').getByRole('button').allInnerTexts()).map((t) => t.trim());
-  T.eq('sales: the tabs, no Experiments', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Risks']);
+  T.eq('sales: the tabs, no Experiments', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks']);   // Orders: it takes orders (November 9)
   T.eq('sales: ?tab=exp opens the Overview', await p.locator('[aria-label="Objective sections"] [aria-current="page"]').innerText().then((t) => t.trim()), 'Overview');
   T.eq('sales: no Current step card, no logic tree, nothing about experiments', [await p.locator('[data-k="ov-step"]').count(), await p.locator('[data-k="etb"]').count(), await p.locator('[data-k="current-step"]').count(), await p.getByText('Open experiments').count(), await p.getByText('Record outcome').count()], [0, 0, 0, 0, 0]);
   T.ok((await p.locator('.ov-three > [data-k]').count()) === 2, 'sales: Latest readings and Initiative metrics side by side');
-  for (const t of ['Key results', 'Stage-gates', 'Kanban', 'Risks', 'Overview']) await p.getByRole('button', { name: t, exact: true }).click();
+  for (const t of ['Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks', 'Overview']) await p.getByRole('button', { name: t, exact: true }).click();
   T.eq('sales: going through every tab writes nothing', stateWrites(r).length, 0);
   T.eq('sales: the stored tree is as it was', JSON.stringify((((await broker.get('BIZ-DIV-BD')).doc || {}).etbTrees || {})['OBJ-BD-2026Q4-01'] || null), before);
   T.eq('sales: no errors', clean(r), []);
@@ -1190,6 +1298,1610 @@ add('Product spec: an edit, a 412, a merged portfolio save, a poll', async () =>
 });
 
 /* ---------------------------------------------------------------------------------------------- walks */
+/* ---------------------------------------------------------------------------------------------- Orders */
+/* November 9 (Patch 1 of "Sales & Execution: linking orders"): one order from PO to approval across three pages,
+   each saving the shared Orders document through the real broker, and two editors saving at once */
+const SAM = { email: 'sam@celadyne.com', orgRole: 'lead' };
+const ordersOn = async () => Object.values(((await broker.get('orders')).doc || {}).orders || {});
+async function addOrder(r, customer) {
+  const p = r.page;
+  await p.getByRole('button', { name: 'Add order' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Customer', { exact: true }).fill(customer);
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 model').selectOption('MDL-EL-1-1');
+  await ed.getByLabel('Line 1 quantity').fill('2');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  await ed.getByLabel(/^Desired ship date/).fill('2026-12-18');
+  await ed.getByRole('button', { name: 'Add requirement' }).click();
+  await ed.getByRole('menuitem', { name: /^KPI/ }).click();
+  const rq = ed.locator('[aria-label="Requirement 1: KPI"]');
+  await rq.getByLabel('Name').fill('Stack power at rated current');
+  await ed.locator('[aria-label="Requirement 1: Stack power at rated current"]').getByLabel('Target', { exact: true }).fill('25');
+  await ed.locator('[aria-label="Requirement 1: Stack power at rated current"]').getByLabel('Unit').fill('kW');
+  T.ok(/^Product spec: the measured requirement is within the Tera 25-30-R5’s spec\.$/.test(await ed.locator('[data-k="ord-specnote"]').innerText()), 'the Product spec check, as Sam types');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+}
+add('Orders: Sales adds one, Execution answers it, the CTO approves it in My Projects, Sales confirms', async () => {
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  T.ok(await has(r, 'Waiting on technical'), 'Sales: the Orders tab lists the sample orders');
+  await addOrder(r, 'Bluefin Hydrogen');
+  await waitText(r, 'PO-1044 added.');
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.no === 1044 && o.customer === 'Bluefin Hydrogen'), { timeout: 10000, what: 'PO-1044 on the broker' });
+  T.eq('Sales: one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders', { hubSession: LEAD });
+  await waitText(r, 'PO-1044 · Bluefin Hydrogen');
+  await r.page.getByRole('button', { name: 'Open PO-1044, Bluefin Hydrogen' }).click();
+  const ed = r.page.locator('aside[aria-label="Editor"]');
+  await ed.locator('[data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  await ed.getByRole('button', { name: 'Agree with deviations' }).click();
+  await ed.getByLabel('Deviations').fill('Outlet 28 bar, not 30, as rated.');
+  await ed.getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'Agreement recorded. Waiting for Corey Staller to approve.');
+  await live.waitFor(async () => { const o = (await ordersOn()).find((x) => x.no === 1044); return !!(o && o.agreement && o.agreement.approval && o.agreement.approval.state === 'waiting'); }, { timeout: 10000, what: 'the answer on the broker' });
+  /* the answer also makes the order's three gates in the delivering objective's document (Patch 2, November 9) */
+  T.eq('Execution: wrote the Orders document and the objective\'s own', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))].sort(), ['/state/EXEC-DIV-EL 200', '/state/orders 200']);
+  T.eq('Execution: the gates are bound to PO-1044', ((await broker.get('EXEC-DIV-EL')).doc.stageGates || []).filter((g) => g.orderId && (g.name === 'Technical agreement' || g.name === 'Shipped')).length, 2);
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.mine);
+  await waitText(r, 'Approve technical agreement: PO-1044, Bluefin Hydrogen');
+  T.ok(await has(r, 'Not an owner of either objective'), 'My Projects: why the CTO is asked');
+  await r.page.getByRole('button', { name: 'Review: Approve technical agreement: PO-1044, Bluefin Hydrogen' }).click();
+  await r.page.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Approve agreement' }).click();
+  await waitText(r, 'Approved. Technical agreement passes.');
+  await live.waitFor(async () => { const o = (await ordersOn()).find((x) => x.no === 1044); return !!(o && o.agreement.approval.state === 'approved' && o.agreement.approval.by === 'corey@celadyne.com'); }, { timeout: 10000, what: 'the approval on the broker' });
+  T.eq('My Projects: wrote the Orders document, and passed the bound agreement gate', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))].sort(), ['/state/EXEC-DIV-EL 200', '/state/orders 200']);
+  T.ok(((await broker.get('EXEC-DIV-EL')).doc.stageGates || []).some((g) => g.orderId && g.name === 'Technical agreement' && g.actualDate != null), 'My Projects: the agreement gate passed on the broker');
+  T.eq('My Projects: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'Confirm with Bluefin Hydrogen');
+  await r.page.getByRole('button', { name: 'Open PO-1044, Bluefin Hydrogen' }).click();
+  await r.page.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Customer accepted' }).click();
+  await live.waitFor(async () => (await ordersOn()).find((x) => x.no === 1044).agreement.customer === 'accepted', { timeout: 10000, what: 'the customer\'s acceptance on the broker' });
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+});
+add('Orders: agreeing makes a tile and gates; the tile dropped in its last stage records the shipment', async () => {
+  let r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=kanban');
+  await waitText(r, 'Loaded Electrolyzer.');
+  let p = r.page;
+  await p.getByRole('button', { name: 'Add board' }).first().click();
+  await waitText(r, 'Board added.');
+  await p.getByRole('button', { name: 'Orders', exact: true }).click();
+  await p.getByRole('button', { name: 'Open PO-1043, Ridgeline Power' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.locator('[data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  T.eq('the answer: tracked as before rules, a tile and three gates', [await ed.locator('[data-k="ord-trkrule"]').innerText(), await ed.locator('[data-k="ord-trk-tile"]').innerText(), await ed.locator('[data-k="ord-trk-gates"] .ord-tg').count()],
+    ['No rule yet for Built to order: its own workstream and a tile on Board 1, made when technical agrees.', 'A tile in Board 1 › Standard, in Prospect.', 3]);
+  await ed.getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'Made a tile and 3 gates with 6 targets in Execution.');
+  await live.waitFor(async () => { const d = (await broker.get('EXEC-DIV-EL')).doc; return (d.stageGates || []).filter((g) => g.orderId).length === 3 && (d.boards || []).some((b) => (b.tiles || []).some((t) => t.orderId)); }, { timeout: 10000, what: 'the tile and gates on the broker' });
+  const o43 = (await ordersOn()).find((o) => o.no === 1043);
+  let d = (await broker.get('EXEC-DIV-EL')).doc;
+  const brd = d.boards.find((b) => (b.tiles || []).some((t) => t.orderId === o43.id));
+  const tile = brd.tiles.find((t) => t.orderId === o43.id);
+  T.eq('on the broker: bound to the order, the targets on Built and tested', [tile.col, d.stageGates.filter((g) => g.orderId === o43.id).map((g) => g.name), d.kpis.filter((k) => k.orderId === o43.id).length], [brd.columns[0].id, ['Technical agreement', 'Built and tested', 'Shipped'], 6]);
+  await p.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Close', exact: true }).first().click();
+  await p.getByRole('button', { name: 'Kanban', exact: true }).click();
+  await p.waitForSelector('[data-k="kb"]');
+  const last = brd.columns[brd.columns.length - 1].id;
+  const cell = '[data-k="kb-cell:' + tile.lane + ':' + last + '"]', tl = '[data-k="kb-tile:' + tile.id + '"]';
+  await p.locator(cell).scrollIntoViewIfNeeded();
+  await p.locator(tl).scrollIntoViewIfNeeded();
+  await p.locator(tl).dragTo(p.locator(cell));
+  await waitText(r, 'Record shipment: PO-1043');
+  T.ok(await has(r, 'opened by moving the tile to Closed'), 'Record shipment opens from the tile');
+  await p.locator('aside[aria-label="Editor"] .sh-foot').getByRole('button', { name: 'Record shipment' }).click();
+  await waitText(r, 'Shipped. Sales is asked to confirm delivery.');
+  await live.waitFor(async () => { const x = (await broker.get('EXEC-DIV-EL')).doc; const b = x.boards.find((y) => y.id === brd.id); const t = b && b.tiles.find((y) => y.id === tile.id); return !!t && t.col === last && x.stageGates.some((g) => g.orderId === o43.id && g.name === 'Shipped' && g.actualDate != null); }, { timeout: 10000, what: 'the tile in its last stage and the Shipped gate passed, on the broker' });
+  T.ok((await ordersOn()).find((o) => o.no === 1043).shipments.length === 1, 'the shipment is on the order');
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  /* a fresh page reads it all back: the order says where it is tracked */
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders');
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  await r.page.getByRole('button', { name: 'Open PO-1043, Ridgeline Power' }).click();
+  T.ok(/Board 1 › Standard, in Closed/.test(await r.page.locator('[data-k="ord-tracked"]').innerText()), 'reloaded: the order shows its tile and gates');
+  T.eq('reloaded: no errors', clean(r), []);
+  await r.close();
+});
+add('Orders: two editors save at once: merged field by field, a taken number moves on', async () => {
+  const r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  /* Execution saves first: a file on PO-1043, and (from another Sales tab) a new PO-1044 */
+  await broker.saveAs('orders', (doc) => {
+    const o43 = Object.values(doc.orders).find((o) => o.no === 1043);
+    o43.files = (o43.files || []).concat([{ id: 'f-e2e', name: 'Ridgeline-spec-rev-C.pdf', url: 'https://example.com/rev-c.pdf' }]);
+    const src = Object.values(doc.orders).find((o) => o.no === 1038);
+    doc.orders['ord-e2e'] = Object.assign(JSON.parse(JSON.stringify(src)), { id: 'ord-e2e', no: 1044, customer: 'Juniper Grid', history: [] });
+    doc.seq = 1044;
+  });
+  await addOrder(r, 'Bluefin Hydrogen');
+  await waitText(r, 'PO-1044 is now PO-1045: another order took its number.');
+  const all = await ordersOn();
+  T.eq('both new orders on the broker, numbered apart', all.filter((o) => o.no >= 1044).map((o) => o.no + ' ' + o.customer).sort(), ['1044 Juniper Grid', '1045 Bluefin Hydrogen']);
+  T.ok(all.find((o) => o.no === 1043).files.some((f) => f.id === 'f-e2e'), 'the other editor\'s file is kept');
+  T.eq('the counter', (await broker.get('orders')).doc.seq, 1045);
+  T.eq('a refused PUT, then the merged one', puts(r).map((x) => x.status), [412, 200]);
+  T.ok(await has(r, 'PO-1045 · Bluefin Hydrogen') && await has(r, 'PO-1044 · Juniper Grid'), 'the page shows the merged orders');
+  T.eq('no errors', clean(r, /status of 412/), []);
+  await r.close();
+});
+
+add('Orders: a key result reads the orders; the page agrees with the engine, and follows a shipment', async () => {
+  /* Patch 3 (November 9): Sam adds "Shipments on or before the agreed date" on Business Development's KR2, read from
+     the orders. Nobody posts a reading; the value is the engine's over the broker's documents; a shipment recorded in
+     Execution moves it on the next load. Values come from the engine alone, so earlier sections' orders don't matter. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const today = Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000);
+  const engine = async (k) => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    return RD.pulledResult(Object.assign({}, k, { id: '' }), { portfolio: P, docs: docs, orders: (await broker.get('orders')).doc, today: today });
+  };
+  const fmt = (v) => (v == null ? '—' : String(Math.round(v * 10) / 10) + '%');
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=krs', { hubSession: SAM });
+  await waitText(r, 'Loaded ');
+  let p = r.page;
+  const before = r.log.broker.length;
+  await p.locator('[data-k="KR-BD-2026Q4-01-2"] button.kr-main').click();
+  let kt = p.locator('[data-k="kpi-t:keyResult:KR-BD-2026Q4-01-2"]');
+  await kt.getByRole('button', { name: 'Add KPI' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'From the orders' }).click();
+  T.ok(await has(r, 'No readings to post: the value follows the orders.'), 'the sheet says nobody posts readings');
+  await ed.locator('label.fld', { has: p.locator('span.lab', { hasText: /^Period$/ }) }).locator('select').selectOption('');   // any time: the sample's dates, whatever today is
+  await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/BIZ-DIV-BD' && x.status === 200), { timeout: 10000, what: 'the PUT of BIZ-DIV-BD' });
+  T.eq('only Business Development\'s document is written, never the orders', [...new Set(stateWrites(r, before).map((x) => x.path))], ['/state/BIZ-DIV-BD']);
+  const k = ((await broker.get('BIZ-DIV-BD')).doc.kpis || []).find((x) => x.pull && x.pull.each === 'shipment');
+  T.ok(!!k, 'the KPI is on the broker');
+  if (!k) { await r.close(); return; }
+  T.eq('what it reads', [k.pull.measure, k.pull.scope, k.statistic, k.unit, k.pull.by], ['shipOnTime', { orders: 'taken', product: '', quarter: '', customer: '', process: '' }, 'share', '%', SAM.email]);
+  const w = await engine(k);
+  T.ok(!!w && w.n >= 2, 'the engine counts the sample\'s shipments (' + (w && w.n) + ')');
+  const valueOn = (rr, kk) => kk.locator('.kpi-row', { hasText: k.name }).getByRole('button', { name: 'Readings for ' + k.name });
+  T.eq('the row shows the engine\'s value', (await valueOn(r, kt).innerText()).trim(), fmt(w.value));
+  await valueOn(r, kt).click();
+  T.ok(await has(r, 'Reads whether each shipment went by its date'), 'its drawer says what it reads');
+  await settled(r);
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+  /* Erin ships the rest of PO-1041 from Fuel Cell's Orders tab */
+  r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=orders', { hubSession: { email: 'erin@celadyne.com', orgRole: 'lead' } });
+  await waitText(r, 'PO-1041 · Tamarack Energy');
+  await r.page.getByRole('button', { name: 'Open PO-1041, Tamarack Energy' }).click();
+  const ed2 = r.page.locator('aside[aria-label="Editor"]');
+  await ed2.locator('[data-k^="st-ship-"]').getByRole('button', { name: 'Record shipment' }).click();
+  await r.page.locator('aside[aria-label="Editor"] .sh-foot').getByRole('button', { name: 'Record shipment' }).click();
+  await waitText(r, 'Shipped. Sales is asked to confirm delivery.');
+  await live.waitFor(async () => (await ordersOn()).find((o) => o.no === 1041).shipments.length === 2, { timeout: 10000, what: 'the second shipment of PO-1041 on the broker' });
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+  const w2 = await engine(k);
+  T.eq('the engine counts one shipment more', w2.n, w.n + 1);
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=krs', { hubSession: SAM });
+  await waitText(r, 'Loaded ');
+  p = r.page;
+  await p.locator('[data-k="KR-BD-2026Q4-01-2"] button.kr-main').click();
+  kt = p.locator('[data-k="kpi-t:keyResult:KR-BD-2026Q4-01-2"]');
+  T.eq('reloaded, Sales follows: ' + fmt(w.value) + ' to ' + fmt(w2.value), (await valueOn(r, kt).innerText()).trim(), fmt(w2.value));
+  T.eq('reloaded: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a custom item, a note on each line, a requirement on one line and ASAP, saved and read by technical', async () => {
+  /* November 9, after Patch 3: Sam orders a catalog stack and a custom stack made to order, with a note on each, a leak
+     test on the custom one only, ASAP; the Orders document keeps all of it, and Toru's answer sheet shows it */
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  let p = r.page;
+  await p.getByRole('button', { name: 'Add order' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Customer', { exact: true }).fill('Larkspur Hydrogen');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 model').selectOption('MDL-EL-1-1');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  await ed.getByLabel('Line 1 notes').fill('With a spare MEA set');
+  await ed.getByRole('button', { name: 'Add custom item' }).click();
+  await ed.getByLabel('Line 2 custom item').fill('32-cell stack, custom manifold');
+  await ed.getByLabel('Line 2 unit price').fill('120000');
+  await ed.getByLabel('Line 2 notes').fill('Manifold per drawing RP-M-12 rev B');
+  await ed.getByRole('button', { name: 'ASAP', exact: true }).click();
+  T.ok(await ed.getByLabel(/^Desired ship date/).isDisabled(), 'ASAP: the date is off');
+  await ed.getByRole('button', { name: 'Add requirement' }).click();
+  await ed.getByRole('menuitem', { name: /^Pass or fail/ }).click();
+  await ed.locator('[aria-label="Requirement 1: Pass or fail"]').getByLabel('Name').fill('Leak test at 30 bar');
+  const rq = ed.locator('[aria-label="Requirement 1: Leak test at 30 bar"]');
+  await rq.getByRole('button', { name: 'Some lines' }).click();
+  await rq.getByLabel(/^Line 2: /).check();
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.customer === 'Larkspur Hydrogen'), { timeout: 10000, what: 'the order on the broker' });
+  const o = (await ordersOn()).find((x) => x.customer === 'Larkspur Hydrogen');
+  T.eq('on the broker: the custom item, the notes, ASAP with no date', [o.lines.map((l) => [!!l.custom, l.desc || '', l.note || '']), o.firmness, o.shipBy == null, o.processId],
+    [[[false, '', 'With a spare MEA set'], [true, '32-cell stack, custom manifold', 'Manifold per drawing RP-M-12 rev B']], 'asap', true, 'built-to-order']);
+  T.eq('on the broker: the leak test on the custom item only', o.requirements.map((q) => [q.name, q.lineIds]), [['Leak test at 30 bar', [o.lines[1].id]]]);
+  T.eq('Sales: one PUT, to the Orders document', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))], ['/state/orders 200']);
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders', { hubSession: LEAD });
+  const label = 'PO-' + o.no + ' · Larkspur Hydrogen';
+  await waitText(r, label);
+  p = r.page;
+  T.ok(await has(r, 'ASAP · Built to order'), 'the Orders tab says ASAP');
+  await p.getByRole('button', { name: 'Open PO-' + o.no + ', Larkspur Hydrogen' }).click();
+  await p.locator('aside[aria-label="Editor"] [data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  const lines = p.locator('aside[aria-label="Editor"] [data-k="ord-alines"]');
+  await lines.waitFor();
+  const txt = (await lines.innerText()).replace(/\s+/g, ' ').trim();
+  T.ok(/1\. 1 × Tera 25-30-R5/.test(txt) && /With a spare MEA set/.test(txt) && /2\. 1 × 32-cell stack, custom manifold Custom/.test(txt) && /Manifold per drawing RP-M-12 rev B/.test(txt), 'technical reads each line, its note, the custom item marked: ' + txt);
+  T.ok(await has(r, 'Leak test at 30 bar (line 2).'), 'and which line the leak test is on');
+  T.ok(await has(r, 'ASAP: propose the earliest date you can ship.'), 'ASAP: propose the earliest date');
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a dimension as length / width / thickness, saved size by size; agreeing makes one KPI per size', async () => {
+  /* November 10: Sam asks for a membrane 300 ± 1 by 200 ± 1 mm, 50 ± 2 µm thick; the Orders document keeps each size,
+     and the CTO's answer makes Membrane - Length, - Width and - Thickness on Built and tested, each the average
+     reading of the two stacks within its tolerance */
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  let p = r.page;
+  await p.getByRole('button', { name: 'Add order' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Customer', { exact: true }).fill('Quillback Energy');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 model').selectOption('MDL-EL-1-1');
+  await ed.getByLabel('Line 1 quantity').fill('2');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  await ed.getByLabel(/^Desired ship date/).fill('2026-12-18');
+  await ed.getByRole('button', { name: 'Add requirement' }).click();
+  await ed.getByRole('menuitem', { name: /^Dimension/ }).click();
+  await ed.locator('[aria-label="Requirement 1: Dimension"]').getByLabel('Name').fill('Membrane');
+  const rq = ed.locator('[aria-label="Requirement 1: Membrane"]');
+  await rq.getByRole('group', { name: 'Dimensions' }).getByRole('button', { name: 'Length / width / thickness' }).click();
+  for (const [ax, nom, tol, unit] of [['Length', '300', '1', 'mm'], ['Width', '200', '1', 'mm'], ['Thickness', '50', '2', 'µm']]) {
+    await rq.getByLabel(ax + ' nominal').fill(nom);
+    await rq.getByLabel(ax + ' tolerance, ±').fill(tol);
+    await rq.getByLabel(ax + ' unit').fill(unit);
+  }
+  T.ok(await has(r, 'Becomes 3 KPIs on Built and tested, one per size: Membrane - Length, Membrane - Width and Membrane - Thickness, each the average reading within its tolerance.'), 'the sheet says what agreeing makes');
+  T.eq('the Product spec check, size by size', await ed.locator('[data-k="ord-specnote"]').innerText(), 'Product spec: 0 of the 3 measured values are within the Tera 25-30-R5’s spec. Membrane - Thickness is rated 90 µm; the order asks for 50 ± 2 µm. 2 have no spec value to check against.');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.customer === 'Quillback Energy'), { timeout: 10000, what: 'the order on the broker' });
+  const o = (await ordersOn()).find((x) => x.customer === 'Quillback Energy');
+  T.eq('on the broker: the shape and each size with its unit', [o.requirements[0].shape, o.requirements[0].spec, o.requirements[0].axes],
+    ['lwt', 'tol', { L: { nominal: 300, tol: 1, unit: 'mm' }, W: { nominal: 200, tol: 1, unit: 'mm' }, T: { nominal: 50, tol: 2, unit: 'µm' } }]);
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders');
+  await waitText(r, 'PO-' + o.no + ' · Quillback Energy');
+  p = r.page;
+  await p.getByRole('button', { name: 'Open PO-' + o.no + ', Quillback Energy' }).click();
+  await p.locator('aside[aria-label="Editor"] [data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  await p.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'Made 3 gates with 3 targets in Execution.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).filter((k) => k.orderId === o.id).length === 3, { timeout: 10000, what: 'the targets on the broker' });
+  const ks = (await broker.get('EXEC-DIV-EL')).doc.kpis.filter((k) => k.orderId === o.id);
+  T.eq('on the broker: one KPI per size, the average of the two stacks within its tolerance', ks.map((k) => [k.name, k.statistic, k.direction, k.target, k.unit, k.readCount]), [
+    ['Membrane - Length', 'average', 'range', { lo: 299, hi: 301 }, 'mm', 2], ['Membrane - Width', 'average', 'range', { lo: 199, hi: 201 }, 'mm', 2], ['Membrane - Thickness', 'average', 'range', { lo: 48, hi: 52 }, 'µm', 2]]);
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: area and volume ticked under the sizes become KPIs; a stack’s area is worked out as its sizes are posted; a total of it counts every stack shipped', async () => {
+  /* November 12: Sam ticks the membrane's area (in the length's mm²) and its volume (in cm³); the CTO's answer makes
+     them KPIs beside the sizes, their targets the sizes' limits multiplied; a length and a width posted in Record
+     readings give that stack's area in the same save, and nobody posts it by hand */
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  let p = r.page;
+  await p.getByRole('button', { name: 'Add order' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Customer', { exact: true }).fill('Rockfish Hydrogen');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 model').selectOption('MDL-EL-1-1');
+  await ed.getByLabel('Line 1 quantity').fill('2');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  await ed.getByLabel(/^Desired ship date/).fill('2026-12-18');
+  await ed.getByRole('button', { name: 'Add requirement' }).click();
+  await ed.getByRole('menuitem', { name: /^Dimension/ }).click();
+  await ed.locator('[aria-label="Requirement 1: Dimension"]').getByLabel('Name').fill('Membrane');
+  const rq = ed.locator('[aria-label="Requirement 1: Membrane"]');
+  await rq.getByRole('group', { name: 'Dimensions' }).getByRole('button', { name: 'Length / width / thickness' }).click();
+  for (const [ax, nom, tol, unit] of [['Length', '300', '1', 'mm'], ['Width', '200', '1', 'mm'], ['Thickness', '50', '2', 'µm']]) {
+    await rq.getByLabel(ax + ' nominal').fill(nom);
+    await rq.getByLabel(ax + ' tolerance, ±').fill(tol);
+    await rq.getByLabel(ax + ' unit').fill(unit);
+  }
+  await rq.getByLabel('Area of Membrane, L × W').check();
+  await rq.getByLabel('Volume of Membrane, L × W × T').check();
+  await rq.getByLabel('Volume unit').selectOption('cm³');
+  T.ok(await has(r, '59,501 to 60,501 mm² (60,000 nominal), worked out from the sizes'), 'the area, worked out in mm²');
+  T.ok(await has(r, '2.85605 to 3.14605 cm³ (3 nominal), worked out from the sizes'), 'the volume, worked out in cm³');
+  T.ok(await has(r, 'Becomes 5 KPIs on Built and tested, one per size and one for its area and volume'), 'the sheet says what agreeing makes');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.customer === 'Rockfish Hydrogen'), { timeout: 10000, what: 'the order on the broker' });
+  const o = (await ordersOn()).find((x) => x.customer === 'Rockfish Hydrogen');
+  T.eq('on the broker: what is ticked, and the unit picked (blank: the length’s own)', o.requirements[0].calc, { A: '', V: 'cm³' });
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders');
+  await waitText(r, 'PO-' + o.no + ' · Rockfish Hydrogen');
+  p = r.page;
+  await p.getByRole('button', { name: 'Open PO-' + o.no + ', Rockfish Hydrogen' }).click();
+  await p.locator('aside[aria-label="Editor"] [data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  await p.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'Made 3 gates with 5 targets in Execution.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).filter((k) => k.orderId === o.id).length === 5, { timeout: 10000, what: 'the targets on the broker' });
+  const ks = (await broker.get('EXEC-DIV-EL')).doc.kpis.filter((k) => k.orderId === o.id);
+  T.eq('on the broker: the area and volume beside the sizes, their targets the sizes’ limits multiplied', ks.map((k) => [k.name, k.target, k.unit, k.readCount, k.calc || null]), [
+    ['Membrane - Length', { lo: 299, hi: 301 }, 'mm', 2, null], ['Membrane - Width', { lo: 199, hi: 201 }, 'mm', 2, null], ['Membrane - Thickness', { lo: 48, hi: 52 }, 'µm', 2, null],
+    ['Membrane - Area', { lo: 59501, hi: 60501 }, 'mm²', 2, ['L', 'W']], ['Membrane - Volume', { lo: 2.856048, hi: 3.146052 }, 'cm³', 2, ['L', 'W', 'T']]]);
+  T.eq('Execution, answering: no errors', clean(r), []);
+  await r.close();
+  /* one stack's length and width, typed in Record readings */
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
+  await waitText(r, 'Loaded Electrolyzer.');
+  p = r.page;
+  await p.getByRole('button', { name: 'Record readings' }).first().click();
+  const sh = p.locator('aside[aria-label="Editor"]');
+  for (const [name, v] of [['Membrane - Length', '300.2'], ['Membrane - Width', '200.1']]) {
+    await sh.getByRole('button', { name: 'Add readings for ' + name }).click();
+    await sh.getByLabel('New reading for ' + name).fill(v);
+    await sh.getByRole('button', { name: 'Add reading', exact: true }).click();
+    await sh.getByRole('button', { name: 'Readings for ' + name, exact: true }).waitFor({ timeout: 10000 });
+  }
+  const kA = ks.find((k) => k.orderPart === 'A'), kV = ks.find((k) => k.orderPart === 'V');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).some((u) => u.kpiId === kA.id), { timeout: 10000, what: 'the area reading on the broker' });
+  const ups = (await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || [];
+  T.eq('on the broker: that stack’s area, worked out; no volume until a thickness is read', [ups.filter((u) => u.kpiId === kA.id).map((u) => [u.value, !!u.calc]), ups.filter((u) => u.kpiId === kV.id).length], [[[60070.02, true]], 0]);
+  await sh.getByRole('button', { name: 'Readings for Membrane - Area', exact: true }).click();
+  await waitText(r, 'Worked out: each unit’s length × width, from their readings. Post those instead.');
+  T.eq('nobody posts the area by hand', await sh.getByLabel('New reading for Membrane - Area').count(), 0);
+  T.eq('Execution, readings: no errors', clean(r), []);
+  await r.close();
+  {
+    /* November 14, Corey: "Sum of area shipped seems to sum the area of 1 sample per order. It should be total area shipped
+       (area * sample count)." Rockfish's second stack is read, both stacks ship today (as a poll brings it in), and a key
+       result totals the area: 2 × 60,000.02 mm², the two stacks' average, not one stack's */
+    const RD = require(path.join(REPO, 'rdcore.js'));
+    const now = new Date(), today = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+    await broker.saveAs('orders', (doc) => { const x = doc.orders[o.id]; x.shipments = [{ id: 'SH-E2E-A', on: today, lines: [{ lineId: x.lines[0].id, qty: 2 }], by: 'priya@celadyne.com' }]; });
+    let r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
+    await waitText(r, 'Loaded Electrolyzer.');
+    let p = r.page;
+    /* the second stack's length and width, typed in Record readings */
+    await p.getByRole('button', { name: 'Record readings' }).first().click();
+    const sh = p.locator('aside[aria-label="Editor"]');
+    for (const [name, v] of [['Membrane - Length', '299.8'], ['Membrane - Width', '199.9']]) {
+      await sh.getByRole('button', { name: 'Readings for ' + name, exact: true }).click();
+      await sh.getByLabel('New reading for ' + name).fill(v);
+      await sh.getByRole('button', { name: 'Add reading', exact: true }).click();
+      await waitText(r, v);
+    }
+    await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).filter((u) => u.kpiId === kA.id).length === 2, { timeout: 10000, what: 'the second stack’s area on the broker' });
+    T.eq('on the broker: both stacks’ areas, worked out', ((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).filter((u) => u.kpiId === kA.id).map((u) => u.value), [60070.02, 59930.02]);
+    await settled(r);
+    T.eq('Execution, readings: no errors', clean(r), []);
+    await r.close();
+    /* a key result totals the area of Rockfish's orders, any time */
+    r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=krs');
+    await waitText(r, 'Loaded Electrolyzer.');
+    p = r.page;
+    const before = r.log.broker.length;
+    await p.locator('[data-k="KR-EL-2026Q4-01-3"] button.kr-main').click();
+    const kt = p.locator('[data-k="kpi-t:keyResult:KR-EL-2026Q4-01-3"]');
+    await kt.getByRole('button', { name: 'Add KPI' }).click();
+    const ed = p.locator('aside[aria-label="Editor"]');
+    await ed.getByRole('button', { name: 'From the orders' }).click();
+    await pickMeasure(ed, 'Requirements', '', '', 'Requirement reading');
+    const selOf = (lab) => ed.locator('label.fld', { has: p.locator('span.lab', { hasText: new RegExp('^' + lab + '$') }) }).locator('select');
+    await selOf('Requirement').selectOption('Membrane|A');
+    await selOf('Period').selectOption('');
+    await selOf('Customer').selectOption('Rockfish Hydrogen');
+    const stats = ed.locator('[data-k="pull-stats"]');
+    for (const st of ['Total', 'Min']) await stats.getByRole('button', { name: st, exact: true }).click();
+    T.ok(await has(r, 'Total counts every unit shipped: each shipment’s units × one unit’s area'), 'the requirement says how a total reads the area');
+    T.ok(/Rockfish Hydrogen, shipped [A-Z][a-z]{2} \d{1,2}[\s\S]*?120,000\.04 mm²/.test(await r.text()), 'the builder lists the shipment: 120,000.04 mm²');
+    await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+    await waitText(r, 'KPI added.');
+    await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 200), { timeout: 10000, what: 'the PUT of EXEC-DIV-EL' });
+    const k = ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).find((x) => x.hostId === 'KR-EL-2026Q4-01-3' && x.pull && x.pull.measure === 'reqReading' && x.statistic === 'sum');
+    T.ok(!!k, 'the KPI is on the broker');
+    if (!k) { await r.close(); return; }
+    T.eq('what it reads', [k.pull.req, k.pull.scope.customer, k.unit], [{ name: 'Membrane', part: 'A' }, 'Rockfish Hydrogen', 'mm²']);
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    const w = RD.pulledResult(Object.assign({}, k, { id: '' }), { portfolio: P, docs: docs, orders: (await broker.get('orders')).doc, today: today }) || { items: [] };
+    T.eq('the engine: one shipment, 2 stacks × their average area', [w.value, w.items.map((x) => [x.id, x.units, x.det && x.det.each])], [120000.04, [[o.id + '/SH-E2E-A', 2, 60000.02]]]);
+    const cell = kt.locator('.kpi-row', { hasText: k.name }).getByRole('button', { name: 'Readings for ' + k.name });
+    T.eq('the row: the total, not one stack’s', (await cell.innerText()).trim(), '120,000.04 mm²');
+    const views = p.locator('[data-k="KR-EL-2026Q4-01-3"] [data-k="kr-ordviews"]');
+    T.ok(/The requirement readings, order by order[\s\S]*Rockfish Hydrogen[\s\S]*60,000\.02 met/.test(await views.innerText()), 'opened: the column, one stack’s area, met');
+    await settled(r);
+    T.eq('Execution, key results: no errors', clean(r), []);
+    await r.close();
+    /* the order says what read it */
+    r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders');
+    await waitText(r, 'PO-' + o.no + ' · Rockfish Hydrogen');
+    p = r.page;
+    await p.getByRole('button', { name: 'Open PO-' + o.no + ', Rockfish Hydrogen' }).click();
+    T.ok(/120,000\.04 mm²[\s\S]*Shipped [A-Z][a-z]{2} \d{1,2}: 2 × 60,000\.02 mm² each/.test(await r.text()), 'the order: read by the total, its stacks shipped');
+    await settled(r);
+    T.eq('no errors', clean(r), []);
+    await r.close();
+  }
+});
+
+add('Orders: a key result reads a value worked out from a type’s spec, kept to a spec value; the row is the engine’s and moves when the spec does; a Total counts every unit; several types read as one', async () => {
+  /* November 14, Corey: "The adding KPI modal in execution should incorporate the new PO type specific fields to run
+     statistics on or reference." The stacks' spec as Sales keeps it (PO-1043: 2 stacks of 22 cells, 300 cm² at 2 A/cm²;
+     PO-1042: 1 of 30 cells at 2.5 A/cm²); a key result totals the hydrogen the 22-cell stacks make, for their orders */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  await broker.saveAs('orders', (doc) => {
+    const at = (no) => Object.keys(doc.orders).map((k) => doc.orders[k]).find((x) => x.no === no);
+    Object.assign(at(1043).lines[0], { kind: 'stack', spec: { cells: { V: 22 }, active: { V: 300 }, j: { V: 2 }, cellV: { V: 2 }, power: { V: 25 } } });
+    Object.assign(at(1042).lines[0], { kind: 'stack', spec: { cells: { V: 30 }, active: { V: 300 }, j: { V: 2.5 }, power: { V: 40 } } });
+  });
+  let r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=krs');
+  await waitText(r, 'Loaded Electrolyzer.');
+  let p = r.page;
+  const before = r.log.broker.length;
+  await p.locator('[data-k="KR-EL-2026Q4-01-3"] button.kr-main').click();
+  const kt = p.locator('[data-k="kpi-t:keyResult:KR-EL-2026Q4-01-3"]');
+  await kt.getByRole('button', { name: 'Add KPI' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'From the orders' }).click();
+  await pickMeasure(ed, 'On the POs', 'From the spec');   // November 14, row 7: a value worked out and the spec's, one list
+  const selOf = (lab) => ed.locator('label.fld', { has: p.locator('span.lab', { hasText: new RegExp('^' + lab + '$') }) }).locator('select');
+  T.ok(await ed.getByRole('checkbox', { name: 'Read stack lines' }).isChecked(), 'the type the orders have, ticked');
+  await ed.getByLabel('Stack value').selectOption('h2Order');
+  await selOf('Spec value').selectOption('stack|cells|V|22');
+  T.ok(await has(r, 'Each order line of the types picked: a value its spec asks for, such as a thickness or a rated power, or one the order sheet works out from it'), 'the sheet says what it reads');
+  T.eq('named after it', await ed.getByLabel('Total, name').inputValue(), 'Total stack hydrogen made, for the order');
+  await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 200), { timeout: 10000, what: 'the PUT of EXEC-DIV-EL' });
+  const k = ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).find((x) => x.hostId === 'KR-EL-2026Q4-01-3' && x.pull && x.pull.measure === 'specCalc');
+  T.ok(!!k, 'the KPI is on the broker');
+  if (!k) { await r.close(); return; }
+  T.eq('what it reads, the lines it keeps to', [k.pull.fields, k.pull.scope.spec && k.pull.scope.spec.label, k.statistic, k.unit], [[{ kind: 'stack', calc: 'h2Order' }], 'Cells: 22', 'sum', 'kg/day']);
+  const engine = async (kk) => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    const now = new Date(), today = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+    return RD.pulledResult(Object.assign({}, kk || k, { id: '' }), { portfolio: P, docs: docs, orders: (await broker.get('orders')).doc, today: today }) || { items: [], value: null };
+  };
+  const cell = kt.locator('.kpi-row', { hasText: k.name }).getByRole('button', { name: 'Readings for ' + k.name });
+  let w = await engine();
+  T.eq('the engine: one line, 2 stacks × 11.914 kg/day', [Math.round(w.value * 1000) / 1000, w.items.map((x) => x.id)], [23.828, [w.items[0] && w.items[0].ord.id + '/l1']]);
+  T.eq('the row: the engine’s value', (await cell.innerText()).trim(), '23.828 kg/day');
+  /* technical raises PO-1043's current density, as a poll brings it in */
+  await broker.saveAs('orders', (doc) => { const x = Object.keys(doc.orders).map((kk) => doc.orders[kk]).find((y) => y.no === 1043); x.lines[0].spec.j = { V: 2.2 }; });
+  await r.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await live.waitFor(async () => (await cell.innerText()).trim() === '26.211 kg/day', { timeout: 15000, what: 'the row after the spec changed' });
+  w = await engine();
+  T.eq('moved with the spec: the engine’s value, on the row', [Math.round(w.value * 1000) / 1000, (await cell.innerText()).trim()], [26.211, '26.211 kg/day']);
+  /* a Total of one stack's rated power counts every stack: 2 × 25 kW and 40 kW */
+  await kt.getByRole('button', { name: 'Add KPI' }).click();
+  await ed.getByRole('button', { name: 'From the orders' }).click();
+  await pickMeasure(ed, 'On the POs', 'From the spec');
+  await ed.getByLabel('Stack value').selectOption('power|V');
+  const stats = ed.getByRole('group', { name: 'Statistics' });
+  await stats.getByRole('button', { name: 'Total', exact: true }).click();
+  await stats.getByRole('button', { name: 'Average', exact: true }).click();
+  const before2 = r.log.broker.length;
+  await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before2).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 200), { timeout: 10000, what: 'the PUT of the Total' });
+  const kp = ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).find((x) => x.hostId === 'KR-EL-2026Q4-01-3' && x.pull && x.pull.measure === 'spec');
+  T.eq('a Total of rated power on the broker', kp ? [kp.statistic, kp.pull.fields, kp.unit] : null, ['sum', [{ kind: 'stack', key: 'power', axis: 'V' }], 'kW']);
+  if (kp) {
+    const cellP = kt.locator('.kpi-row', { hasText: kp.name }).getByRole('button', { name: 'Readings for ' + kp.name });
+    T.eq('the row: every stack, 90 kW', (await cellP.innerText()).trim(), '90 kW');
+  }
+  await settled(r);
+  T.eq('Execution, key results: no errors', clean(r), []);
+  await r.close();
+  /* several types as one: membrane m² on Fuel Cell's membrane order and its CCM order */
+  await broker.saveAs('orders', (doc) => {
+    const at = (no) => Object.keys(doc.orders).map((kk) => doc.orders[kk]).find((x) => x.no === no);
+    Object.assign(at(1041).lines[0], { kind: 'membrane', spec: { form: 'roll', rollW: { V: 500 }, rollL: { V: 40 }, rolls: { V: 2 } } });
+    Object.assign(at(1036).lines[0], { kind: 'ccm', qty: 250, unit: 'pieces', spec: { membrane: { L: 100, W: 100 }, active: { L: 70.7, W: 70.7 } } });
+  });
+  r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=krs');
+  await waitText(r, 'Loaded Fuel Cell.');
+  p = r.page;
+  const before3 = r.log.broker.length;
+  await p.locator('[data-k="KR-FC-2026Q4-01-1"] button.kr-main').click();
+  const kf = p.locator('[data-k="kpi-t:keyResult:KR-FC-2026Q4-01-1"]');
+  await kf.getByRole('button', { name: 'Add KPI' }).click();
+  const ed2 = p.locator('aside[aria-label="Editor"]');
+  await ed2.getByRole('button', { name: 'From the orders' }).click();
+  await pickMeasure(ed2, 'On the POs', 'From the spec');
+  T.eq('the type the orders have, its amount for the order', await ed2.getByLabel('Membrane value').inputValue(), 'm2');
+  await ed2.getByRole('checkbox', { name: 'Read CCM lines' }).check();
+  T.eq('the CCMs read their membrane m²', await ed2.getByLabel('CCM value').inputValue(), 'memM2');
+  await ed2.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before3).some((x) => x.path === '/state/EXEC-DIV-FC' && x.status === 200), { timeout: 10000, what: 'the PUT of EXEC-DIV-FC' });
+  const km = ((await broker.get('EXEC-DIV-FC')).doc.kpis || []).find((x) => x.hostId === 'KR-FC-2026Q4-01-1' && x.pull && x.pull.measure === 'specCalc');
+  T.eq('a value per type on the broker', km ? [km.pull.fields, km.statistic, km.unit] : null, [[{ kind: 'membrane', calc: 'm2' }, { kind: 'ccm', calc: 'memM2' }], 'sum', 'm²']);
+  if (km) {
+    w = await engine(km);
+    const cellM = kf.locator('.kpi-row', { hasText: km.name }).getByRole('button', { name: 'Readings for ' + km.name });
+    T.eq('the engine and the row: 40 m² of rolls and 2.5 m² under the CCMs', [w.value, (await cellM.innerText()).trim()], [42.5, '42.5 m²']);
+  }
+  await settled(r);
+  T.eq('Execution, Fuel Cell key results: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a key result delivering them: membrane m² made against what this quarter’s POs ask for; technical’s count moves it on the broker', async () => {
+  /* November 14, Corey: "I wanted the order to set the target and the progress on delivering the order is the current
+     value." Row 7: PO-1036, 250 CCMs on 100 × 100 mm of membrane, 10 shipped; PO-1041, 2 rolls of 500 mm × 40 m, 20 of its
+     40 m² shipped. Made counts what shipped until technical records a count. The target, left blank, is what the POs
+     received this quarter ask for, the figure on the POs gives (November 18) */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  await broker.saveAs('orders', (doc) => {
+    const at = (no) => Object.keys(doc.orders).map((k) => doc.orders[k]).find((x) => x.no === no);
+    Object.assign(at(1041).lines[0], { kind: 'membrane', spec: { form: 'roll', rollW: { V: 500 }, rollL: { V: 40 }, rolls: { V: 2 } } });
+    Object.assign(at(1036).lines[0], { kind: 'ccm', qty: 250, unit: 'pieces', spec: { membrane: { L: 100, W: 100 }, active: { L: 70.7, W: 70.7 } } });
+    [at(1036), at(1041)].forEach((o) => { delete o.lines[0].made; });
+  });
+  const engine = async (kk) => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    const now = new Date(), today = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+    const src = { portfolio: P, docs: docs, orders: (await broker.get('orders')).doc, today: today };
+    const t = RD.pulledTarget(Object.assign({}, kk, { id: '', target: null }), src, { fresh: true });
+    return Object.assign(RD.pulledResult(Object.assign({}, kk, { id: '' }), src, { fresh: true }) || { items: [], value: null }, { tgt: t ? t.target : null });
+  };
+  let r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=krs');
+  await waitText(r, 'Loaded Fuel Cell.');
+  let p = r.page;
+  const before = r.log.broker.length;
+  await p.locator('[data-k="KR-FC-2026Q4-01-1"] button.kr-main').click();
+  const kf = p.locator('[data-k="kpi-t:keyResult:KR-FC-2026Q4-01-1"]');
+  await kf.getByRole('button', { name: 'Add KPI' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'From the orders' }).click();
+  await pickMeasure(ed, 'Delivering them', 'From the spec', 'Made');
+  await ed.getByRole('checkbox', { name: 'Read CCM lines' }).check();
+  T.eq('membrane m² from both types', [await ed.getByLabel('Membrane value').inputValue(), await ed.getByLabel('CCM value').inputValue()], ['m2', 'memM2']);
+  T.ok(await has(r, 'Total: left blank, ≥ 42.5 m² from the orders (what 2 order lines on the POs received this quarter ask for).'), 'the target from the orders, and where it comes from');
+  await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/EXEC-DIV-FC' && x.status === 200), { timeout: 10000, what: 'the PUT of EXEC-DIV-FC' });
+  const k = ((await broker.get('EXEC-DIV-FC')).doc.kpis || []).find((x) => x.hostId === 'KR-FC-2026Q4-01-1' && x.pull && x.pull.measure === 'specMade');
+  T.ok(!!k, 'the KPI is on the broker');
+  if (!k) { await r.close(); return; }
+  T.eq('delivering them, made, from the spec; no target typed', [k.pull.fields, k.statistic, k.unit, k.target], [[{ kind: 'membrane', calc: 'm2' }, { kind: 'ccm', calc: 'memM2' }], 'sum', 'm²', null]);
+  let w = await engine(k);
+  const cell = kf.locator('.kpi-row', { hasText: k.name }).getByRole('button', { name: 'Readings for ' + k.name });
+  T.eq('the engine: made is what shipped, 0.1 m² and 20 m², of the 42.5 m² the POs ask for; the row the same', [w.value, w.tgt, (await cell.innerText()).trim()], [20.1, 42.5, '20.1 m²']);
+  T.eq('the same number on the POs: membrane m² on this quarter’s POs (Corey, November 18)', (await engine(Object.assign({}, k, { pull: Object.assign({}, k.pull, { measure: 'spec' }) }))).value, w.tgt);
+  const it36 = w.items.find((x) => x.ord && x.ord.no === 1036);
+  await settled(r);
+  T.eq('Execution, delivering them: no errors', clean(r), []);
+  await r.close();
+  /* technical records 150 CCMs made on PO-1036: kept with today's date, the key result moves */
+  r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=orders');
+  const lab = it36 ? it36.name : 'PO-1036 · Ridgeline Power';
+  await waitText(r, lab);
+  p = r.page;
+  await p.getByRole('button', { name: 'Open ' + lab.replace(' · ', ', ') }).click();
+  const ex = p.locator('aside[aria-label="Editor"]');
+  await ex.locator('[data-k="ord-upd"]').getByRole('button', { name: /^(Technical update|Change the update)$/ }).click();
+  T.ok(await has(r, 'A new count is dated by the finished date, or today.'), 'the count says how it’s dated');
+  await ex.getByLabel('Number of CCMs made').fill('150');
+  await ex.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await waitText(r, 'Technical update saved.');
+  await live.waitFor(async () => { const o = (await ordersOn()).find((y) => y.no === 1036); return !!(o && o.lines[0].made && o.lines[0].made.count === 150); }, { timeout: 10000, what: 'the count on the broker' });
+  const o36 = (await ordersOn()).find((y) => y.no === 1036), now = new Date(), today = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+  T.eq('on the broker: the count kept with today’s date', o36.lines[0].made.log, [{ on: today, count: 150 }]);
+  w = await engine(k);
+  T.eq('the engine: 1.5 m² under the CCMs now', [w.value, w.tgt], [21.5, 42.5]);
+  T.ok(stateWrites(r).every((x) => WRITES.execution(x.path)), 'Execution writes only what it may');
+  T.eq('Execution, the update: no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=krs');
+  await waitText(r, 'Loaded Fuel Cell.');
+  await r.page.locator('[data-k="KR-FC-2026Q4-01-1"] button.kr-main').click();
+  const cell2 = r.page.locator('[data-k="kpi-t:keyResult:KR-FC-2026Q4-01-1"] .kpi-row', { hasText: k.name }).getByRole('button', { name: 'Readings for ' + k.name });
+  T.eq('the row moved with the count', (await cell2.innerText()).trim(), '21.5 m²');
+  await settled(r);
+  T.eq('Execution, key results: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a From stock order, its agreement skipped, is tracked from its sheet; one already tracked gets its tile once a board exists', async () => {
+  /* November 10: "Track it in Execution" was offered only on a fully agreed order, so a From stock order of catalog
+     items (its agreement skips itself, so there is no answer either) could never be tracked */
+  let r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=orders');
+  await waitText(r, 'PO-1041 · Tamarack Energy');
+  let p = r.page;
+  await p.getByRole('button', { name: 'Open PO-1041, Tamarack Energy' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  T.ok(await has(r, 'Skipped: catalog items with no added requirements.'), 'its agreement skipped itself');
+  await ed.locator('[data-k="ord-trk"]').getByRole('button', { name: 'Track it now' }).click();
+  await waitText(r, 'Made 2 gates in Execution.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-FC')).doc.stageGates || []).filter((g) => g.orderId).length === 2, { timeout: 10000, what: 'the gates on the broker' });
+  const o41 = (await ordersOn()).find((o) => o.no === 1041);
+  const d = (await broker.get('EXEC-DIV-FC')).doc;
+  T.eq('on the broker: Picked and packed (passed) and Shipped, bound to PO-1041', d.stageGates.filter((g) => g.orderId === o41.id).map((g) => [g.name, g.actualDate != null]), [['Picked and packed', true], ['Shipped', false]]);
+  T.eq('Execution: wrote the objective\'s document, and the order\'s history in the Orders document', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))].sort(), ['/state/EXEC-DIV-FC 200', '/state/orders 200']);
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+  /* a board added afterwards: the tracked order offers its tile */
+  r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&tab=kanban');
+  await waitText(r, 'Loaded Fuel Cell.');
+  p = r.page;
+  await p.getByRole('button', { name: 'Add board' }).first().click();
+  await waitText(r, 'Board added.');
+  await p.getByRole('button', { name: 'Orders', exact: true }).click();
+  await p.getByRole('button', { name: 'Open PO-1041, Tamarack Energy' }).click();
+  await p.locator('aside[aria-label="Editor"] [data-k="ord-trk"]').getByRole('button', { name: 'Add its tile' }).click();
+  await waitText(r, 'PO-1041: a tile made.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-FC')).doc.boards || []).some((b) => (b.tiles || []).some((t) => t.orderId === o41.id)), { timeout: 10000, what: 'the tile on the broker' });
+  T.eq('on the broker: one tile, the same two gates', [((await broker.get('EXEC-DIV-FC')).doc.boards || []).reduce((n, b) => n + (b.tiles || []).filter((t) => t.orderId === o41.id).length, 0), ((await broker.get('EXEC-DIV-FC')).doc.stageGates || []).filter((g) => g.orderId === o41.id).length], [1, 2]);
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a rule set on the Orders tab is saved in the Orders document; the next order agreed is tracked by it', async () => {
+  const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=kanban');
+  await waitText(r, 'Loaded Electrolyzer.');
+  const p = r.page;
+  await p.getByRole('button', { name: 'Add board' }).first().click();
+  await waitText(r, 'Board added.');
+  await p.getByRole('button', { name: 'Orders', exact: true }).click();
+  await p.locator('[data-k="ord-strip"]').getByRole('button', { name: 'Set a rule' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'A workstream per step' }).click();
+  await ed.getByLabel('Tile stage while at Technical agreement').selectOption({ label: 'Prospect' });
+  await ed.getByLabel('Tile stage while at Built and tested').selectOption({ label: 'Working' });
+  await ed.getByLabel('Tile stage while at Delivered').selectOption({ label: 'Closed' });
+  await ed.getByRole('button', { name: 'Save rule' }).click();
+  await waitText(r, 'Rule saved for Built to order.');
+  await live.waitFor(async () => { const o = (await broker.get('orders')).doc || {}; return !!(o.tracking && o.tracking['OBJ-EL-2026Q4-01'] && o.tracking['OBJ-EL-2026Q4-01']['built-to-order']); }, { timeout: 10000, what: 'the rule on the broker' });
+  const rule = (await broker.get('orders')).doc.tracking['OBJ-EL-2026Q4-01']['built-to-order'];
+  T.eq('on the broker, in the Orders document: a workstream per step, stages on the new board', [rule.layout, Object.keys(rule.tile.stages).sort(), rule.changedBy], ['step', ['agree', 'build', 'deliver'], 'corey@celadyne.com']);
+  T.ok(/Built to order: a gate in each step’s workstream and a tile on Board 1/.test(await p.locator('[data-k="ord-strip"]').innerText()), 'the strip says the rule');
+  await p.getByRole('button', { name: 'Open PO-1043, Ridgeline Power' }).click();
+  await ed.locator('[data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  T.eq('the answer: by the rule, the tile in the stage of Built and tested', [await ed.locator('[data-k="ord-trkrule"]').innerText(), await ed.locator('[data-k="ord-trk-tile"]').innerText()],
+    ['This objective’s rule for Built to order: a gate in each step’s workstream and a tile on Board 1, made when technical agrees.', 'A tile in Board 1 › Standard, in Working.']);
+  await ed.getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'Made a tile and 3 gates with 6 targets in Execution.');
+  await live.waitFor(async () => { const d = (await broker.get('EXEC-DIV-EL')).doc; return (d.stageGateSets || []).filter((x) => x.orderStepSet).length === 3 && (d.stageGates || []).filter((g) => g.orderId).length === 3; }, { timeout: 10000, what: 'the step workstreams on the broker' });
+  const d = (await broker.get('EXEC-DIV-EL')).doc;
+  const o43 = (await ordersOn()).find((o) => o.no === 1043);
+  const tile = d.boards.map((b) => (b.tiles || []).find((t) => t.orderId === o43.id)).find(Boolean);
+  T.eq('on the broker: a gate in each step’s workstream, the tile in Working, the order made once', [d.stageGateSets.filter((x) => x.orderStepSet).map((x) => x.name), d.boards.find((b) => (b.tiles || []).includes(tile)).columns.find((c) => c.id === tile.col).name, o43.tracking.madeOn != null],
+    [['Orders · Technical agreement', 'Orders · Built and tested', 'Orders · Shipped'], 'Working', true]);
+  T.eq('Execution: wrote the objective\'s document and the Orders document', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))].sort(), ['/state/EXEC-DIV-EL 200', '/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a key result reads the value shipped to one customer; the row is the engine\'s value', async () => {
+  /* November 10 (row 4 of the canvas, board 4.1): measures in families, a customer picked. Sam adds "Value shipped"
+     for Tamarack Energy, any time, on Business Development's KR2. Values come from the engine over the broker's
+     documents, so earlier sections' shipments don't matter. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const today = Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000);
+  const engine = async (k) => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    return RD.pulledResult(Object.assign({}, k, { id: '' }), { portfolio: P, docs: docs, orders: (await broker.get('orders')).doc, today: today });
+  };
+  const r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=krs', { hubSession: SAM });
+  await waitText(r, 'Loaded ');
+  const p = r.page, before = r.log.broker.length;
+  await p.locator('[data-k="KR-BD-2026Q4-01-2"] button.kr-main').click();
+  const kt = p.locator('[data-k="kpi-t:keyResult:KR-BD-2026Q4-01-2"]');
+  await kt.getByRole('button', { name: 'Add KPI' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'From the orders' }).click();
+  T.ok(await has(r, 'The orders, two ways') && await has(r, 'How they go'), 'what to track comes first');   // November 14, row 7
+  await pickMeasure(ed, 'Delivering them', 'Order value', 'Shipped');
+  T.ok(await has(r, 'Each shipment’s lines at their order prices'), 'the measure picked says what it reads');
+  const selOf = (lab) => ed.locator('label.fld', { has: p.locator('span.lab', { hasText: new RegExp('^' + lab + '$') }) }).locator('select');
+  await selOf('Period').selectOption('');
+  await selOf('Customer').selectOption('Tamarack Energy');
+  await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/BIZ-DIV-BD' && x.status === 200), { timeout: 10000, what: 'the PUT of BIZ-DIV-BD' });
+  const k = ((await broker.get('BIZ-DIV-BD')).doc.kpis || []).find((x) => x.pull && x.pull.measure === 'valueShipped');
+  T.ok(!!k, 'the KPI is on the broker');
+  if (!k) { await r.close(); return; }
+  T.eq('what it reads', [k.pull.each, k.pull.scope, k.statistic, k.unit], ['shipment', { orders: 'taken', product: '', quarter: '', customer: 'Tamarack Energy', process: '' }, 'sum', '$']);
+  const w = await engine(k);
+  T.ok(!!w && w.n >= 1 && w.value > 0, 'the engine values Tamarack\'s shipments (' + (w && w.value) + ')');
+  const cell = kt.locator('.kpi-row', { hasText: k.name }).getByRole('button', { name: 'Readings for ' + k.name });
+  T.eq('the row shows the engine\'s value', (await cell.innerText()).trim(), '$' + Number(w.value).toLocaleString('en-US', { maximumFractionDigits: 2 }));
+  /* Patch C (board 4.3): opened, the money behind it, from booked to collected */
+  const views = p.locator('[data-k="KR-BD-2026Q4-01-2"] [data-k="kr-ordviews"]');
+  T.ok(/The order money, from booked to collected[\s\S]*Booked[\s\S]*Shipped[\s\S]*Invoiced[\s\S]*Collected/.test(await views.innerText()), 'opened, the money behind it');
+  await settled(r);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: a target left blank comes from the orders; the row reads the engine\'s, and a typed one overrides it', async () => {
+  /* November 13: Sam adds "Value shipped" this quarter on Business Development's KR2 and leaves its target blank: it
+     aims at what the POs it takes received this quarter ask for (November 18; before, what they had due to ship). The
+     figure comes from the engine over the broker's documents, so earlier sections' orders don't matter. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const today = Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000);
+  const engine = async (k, pos) => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    const src = { portfolio: P, docs: docs, orders: (await broker.get('orders')).doc, today: today };
+    if (pos) { const v = RD.pulledResult(Object.assign({}, k, { id: '', pull: Object.assign({}, k.pull, pos) }), src, { fresh: true }); return v ? v.value : null; }   // the same KPI, on the POs
+    return RD.pulledTarget(Object.assign({}, k, { id: '' }), src, { fresh: true });
+  };
+  const money = (v) => '$' + (Math.round(Number(v) * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=krs', { hubSession: SAM });
+  await waitText(r, 'Loaded ');
+  const p = r.page, before = r.log.broker.length;
+  await p.locator('[data-k="KR-BD-2026Q4-01-2"] button.kr-main').click();
+  const kt = p.locator('[data-k="kpi-t:keyResult:KR-BD-2026Q4-01-2"]');
+  await kt.getByRole('button', { name: 'Add KPI' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'From the orders' }).click();
+  await pickMeasure(ed, 'Delivering them', 'Order value', 'Shipped');
+  T.ok(await has(r, 'Total: left blank, ≥ $'), 'blank: the sheet says the target comes from the orders');
+  T.eq('no direction to pick while it does', await ed.getByLabel('Total, direction').count(), 0);
+  const ph = await ed.getByLabel('Total, target').getAttribute('placeholder');
+  await ed.getByLabel('Total, name').fill('Value shipped against the POs');
+  await ed.getByRole('button', { name: 'Add KPI', exact: true }).click();
+  await waitText(r, 'KPI added.');
+  await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/BIZ-DIV-BD' && x.status === 200), { timeout: 10000, what: 'the PUT of BIZ-DIV-BD' });
+  const k = ((await broker.get('BIZ-DIV-BD')).doc.kpis || []).find((x) => x.name === 'Value shipped against the POs');
+  T.ok(!!k, 'the KPI is on the broker');
+  if (!k) { await r.close(); return; }
+  T.eq('saved with no target: the orders give it one', [k.target, k.statistic, k.pull.measure, k.pull.scope.quarter], [null, 'sum', 'valueShipped', 'current']);
+  const t = await engine(k);
+  T.ok(!!t && t.how === 'po' && t.target > 0, 'the engine works one out: what ' + (t && t.n) + ' POs received this quarter ask for (' + (t && t.target) + ')');
+  if (!t) { await r.close(); return; }
+  T.eq('the sheet showed the engine\'s figure where the target goes', ph, money(t.target));
+  T.eq('the same number on the POs: order value received this quarter, for the orders it takes (Corey, November 18)', await engine(k, { each: 'order', measure: 'booked' }), t.target);
+  const row = kt.locator('.kpi-row', { hasText: k.name });
+  T.ok((await row.innerText()).indexOf('≥ ' + money(t.target) + ', from the orders') >= 0, 'the row reads the engine\'s target, from the orders');
+  await row.getByTitle('Edit KPI ' + k.name).click();
+  await ed.getByLabel('Total, target').fill('5000');
+  await ed.getByLabel('Total, target').press('Tab');
+  await ed.getByRole('button', { name: 'Save', exact: true }).click();
+  await live.waitFor(async () => (((await broker.get('BIZ-DIV-BD')).doc.kpis || []).find((x) => x.id === k.id) || {}).target === 5000, { timeout: 10000, what: 'the typed target on the broker' });
+  T.ok((await row.innerText()).indexOf('≥ $5,000') >= 0 && (await row.innerText()).indexOf('from the orders') < 0, 'typed: the row says the target typed');
+  await settled(r);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders: two orders ticked in Execution become a key result\'s milestones; Sales lists it on the order', async () => {
+  /* November 10, Patch B (board 4.2): the CTO ticks PO-1038 and PO-1043 on Electrolyzer's Orders tab and makes a key
+     result whose steps follow them. Earlier sections move these orders on, so the steps are checked for their
+     shape and for following the broker's orders, not for a fixed state. */
+  let r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders');
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  let p = r.page;
+  const before = r.log.broker.length;
+  await p.getByRole('checkbox', { name: 'Tick PO-1038, Ridgeline Power' }).check();
+  await p.getByRole('checkbox', { name: 'Tick PO-1043, Ridgeline Power' }).check();
+  T.ok(/^2 orders ticked · \$/.test((await p.locator('[data-k="ord-pickbar"]').innerText()).trim()), 'the bar counts them');
+  await p.locator('[data-k="ord-pickbar"]').getByRole('button', { name: 'Use in a key result' }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Name').fill('Deliver Ridgeline’s Q4 orders');
+  await ed.getByLabel('Name').blur();
+  await ed.getByRole('button', { name: 'Create key result' }).click();
+  await waitText(r, 'Key result added: 2 milestone steps, one per order.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.keyResults || []).some((k) => k.statement === 'Deliver Ridgeline’s Q4 orders'), { timeout: 10000, what: 'the key result on the broker' });
+  const kr = (await broker.get('EXEC-DIV-EL')).doc.keyResults.find((k) => k.statement === 'Deliver Ridgeline’s Q4 orders');
+  const ords = await ordersOn(), o38 = ords.find((o) => o.no === 1038), o43 = ords.find((o) => o.no === 1043);
+  T.eq('on the broker: a milestone key result, a step per order, done when it ships complete', [kr.objectiveId, kr.trackingType, kr.creditMode, kr.steps.map((x) => [x.orderId === o38.id || x.orderId === o43.id, x.orderAt, /^\d{4}-\d{2}-\d{2}$/.test(x.due)])],
+    ['OBJ-EL-2026Q4-01', 'milestone', 'partial', [[true, 'shipped', true], [true, 'shipped', true]]]);
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  T.eq('each step\'s completion follows its order on the broker', kr.steps.map((x) => x.completion), kr.steps.map((x) => RD.ordMilestoneCompletion(ords.find((o) => o.id === x.orderId), 'shipped')));
+  T.eq('Execution: wrote only its own document', [...new Set(puts(r, before).map((x) => x.path + ' ' + x.status))].sort(), ['/state/EXEC-DIV-EL 200']);
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+  /* Sales: PO-1043 lists the key result; Sales reads it but can't leave it out of Execution's key result */
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  p = r.page;
+  await p.getByRole('button', { name: 'Open PO-1043, Ridgeline Power' }).click();
+  const rd = p.locator('aside[aria-label="Editor"] [data-k="ord-readers"]');
+  T.ok(/Execution\s+Deliver Ridgeline’s Q4 orders\s+A milestone step, 50%/.test(await rd.innerText()), 'listed under Key results that read it');
+  T.eq('Sales can\'t leave it out of Execution\'s key result', await rd.getByRole('button', { name: 'Leave it out of Deliver Ridgeline’s Q4 orders' }).count(), 0);
+  await settled(r);
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+});
+
+/* November 13 (orders by product type, Patch 1): the catalog's types give orders already added their PO number in the
+   new format; Sales adds a membrane order with every field of the sheet kept today; Execution records the technical
+   update; Sales records the delivery. Each through the real broker, by clicks */
+add('Orders by type: PO numbers, the order sheet’s fields, the technical update and the delivery', async () => {
+  await broker.saveAs('portfolio', (d) => { d.products.forEach((p) => { const k = { 'PRD-FC-1': 'membrane', 'PRD-EL-1': 'stack', 'PRD-EL-2': 'system' }[p.id]; if (k) p.kind = k; }); });
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'RID-STK-1043 · Ridgeline Power');
+  await live.waitFor(async () => (await ordersOn()).every((o) => o.ref), { timeout: 10000, what: 'every order numbered on the broker' });
+  T.eq('orders already added take the new format, their number kept', (await ordersOn()).map((o) => o.ref).sort(), ['RID-MEM-1036', 'RID-STK-1038', 'RID-STK-1043', 'SAW-STK-1042', 'TAM-MEM-1041']);
+  T.eq('saved once, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+  await p.getByRole('button', { name: 'Add order' }).click();
+  await ed.getByRole('group', { name: 'What’s ordered' }).getByRole('button', { name: /^Membrane/ }).click();
+  await ed.getByLabel('Customer', { exact: true }).fill('Bluefin Hydrogen');
+  T.eq('a new customer: its code offered', await ed.getByLabel(/^Customer code/).inputValue(), 'BLU');
+  await ed.getByLabel(/^Customer code/).fill('BFH');
+  await ed.getByLabel('Point of contact').fill('Dana Whitfield');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-FC-1');
+  await ed.getByLabel('Line 1 quantity').fill('10');
+  await ed.getByLabel('Line 1 unit price').fill('120');
+  await ed.getByLabel('Line 1 dimensions of each sample length').fill('150');
+  await ed.getByLabel('Line 1 dimensions of each sample width').fill('150');
+  await ed.getByLabel('Line 1 dimensions of each sample tolerance').fill('1');
+  await waitText(r, 'Area each 225 cm²');
+  T.eq('worked out from the sizes', (await ed.locator('[data-k="ord-calcs"]').innerText()).replace(/\s+/g, ' ').trim(), 'Worked out Area each 225 cm² Membrane for the order 0.225 m²');
+  await ed.getByLabel('Shipping address').fill('Bluefin Hydrogen, Receiving\nAttn: Dana Whitfield');
+  await ed.getByLabel(/^Country/).fill('Canada');
+  await ed.getByLabel('Order notes').fill('Second round after their October screening.');
+  await ed.getByLabel(/^Requirements, from the customer/).fill('10 pieces, 150 × 150 mm.');
+  await ed.getByLabel(/^Desired ship date/).fill('2026-11-27');
+  T.eq('the PO number, built as Sam filled the sheet', (await ed.locator('[data-k="ord-po"] .ord-ponum').innerText()).replace(/\s+/g, ''), 'BFH-MEM-1044');
+  T.eq('the line counts samples', await ed.getByLabel('Line 1 unit', { exact: true }).inputValue(), 'samples');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await waitText(r, 'BFH-MEM-1044 added.');
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.ref === 'BFH-MEM-1044'), { timeout: 10000, what: 'BFH-MEM-1044 on the broker' });
+  const o = (await ordersOn()).find((x) => x.ref === 'BFH-MEM-1044');
+  T.eq('on the broker: the sheet kept today, field by field', [o.no, o.contact, o.shipTo, o.notes, o.customerReqs, o.lines[0].kind, o.lines[0].unit, o.lines[0].spec],
+    [1044, { name: 'Dana Whitfield' }, { address: 'Bluefin Hydrogen, Receiving\nAttn: Dana Whitfield', country: 'Canada' }, 'Second round after their October screening.', '10 pieces, 150 × 150 mm.', 'membrane', 'samples', { size: { L: 150, W: 150, tol: 1 } }]);
+  T.eq('and its customer’s code, and its samples named CT-1 thru CT-10 (November 19) with the count kept', [(await broker.get('orders')).doc.numbering.customers['bluefin hydrogen'], o.lines[0].made],
+    [{ name: 'Bluefin Hydrogen', code: 'BFH', sn: 10 }, { names: 'CT-1 thru CT-10' }]);
+  T.ok(stateWrites(r).every((x) => WRITES.sales(x.path)), 'Sales writes only what it may');
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders', { hubSession: LEAD });
+  await waitText(r, 'RID-STK-1038 · Ridgeline Power');
+  await r.page.getByRole('button', { name: 'Open RID-STK-1038, Ridgeline Power' }).click();
+  const ex = r.page.locator('aside[aria-label="Editor"]');
+  await ex.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Technical update' }).click();
+  await ex.getByLabel('Stack serial numbers').fill('T25-R5-0038 to -0041');
+  await ex.getByLabel('Cells per stack, as built').fill('10');
+  await ex.getByLabel('Height as built, mm').fill('821.2');
+  await ex.getByLabel('Notes on the build').fill('All four passed the leak test.');
+  await ex.getByLabel(/^Factory test passed/).fill('2026-10-12');
+  await ex.getByLabel(/^Ship date/).fill('2026-10-13');
+  await ex.getByLabel(/^Exporter ref/).fill('EXP-26-0398');
+  await ex.getByLabel('Carrier', { exact: true }).fill('Freight, crated');
+  T.eq('what saving marks', await ex.locator('[data-k="ord-updsays"]').innerText(), 'Saving marks Built and tested on Oct 12 and Shipped on Oct 13.');
+  await ex.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await waitText(r, 'Technical update saved.');
+  await live.waitFor(async () => ((await ordersOn()).find((y) => y.no === 1038).shipments || []).length > 0, { timeout: 10000, what: 'the shipment on the broker' });
+  const b = (await ordersOn()).find((y) => y.no === 1038);
+  T.eq('on the broker: what was made, Built and tested done, shipped with the exporter ref', [b.lines[0].made.names, b.lines[0].made.proc, b.lines[0].made.dims, b.steps[2].doneOn != null, b.shipments.map((x) => x.exporterRef)],
+    ['T25-R5-0038 to -0041', { cells: 10 }, { height: { H: 821.2 } }, true, ['EXP-26-0398']]);
+  T.ok(stateWrites(r).every((x) => WRITES.execution(x.path)), 'Execution writes only what it may');
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'RID-STK-1038 · Ridgeline Power');
+  await r.page.getByRole('button', { name: 'Open RID-STK-1038, Ridgeline Power' }).click();
+  const sl = r.page.locator('aside[aria-label="Editor"]');
+  await sl.locator('[data-k^="st-deliver"]').getByRole('button', { name: 'Record delivery' }).click();
+  T.ok((await sl.locator('[data-k="ord-shipped"]').innerText()).includes('Exporter ref EXP-26-0398 · T25-R5-0038 to -0041'), 'what shipped, from the technical update');
+  await sl.getByLabel('Received by', { exact: true }).fill('Jordan Alvarez, Ridgeline Power');
+  await sl.getByRole('group', { name: 'Shock and tilt indicators' }).getByRole('button', { name: 'Not tripped' }).click();
+  await sl.getByRole('group', { name: 'The customer' }).getByRole('button', { name: 'Accepts with notes' }).click();
+  await sl.getByLabel(/^Notes/).fill('One crate’s tilt label was loose.');
+  await sl.locator('.sh-foot').getByRole('button', { name: 'Record delivery' }).click();
+  await waitText(r, 'Delivery recorded.');
+  await live.waitFor(async () => !!(await ordersOn()).find((y) => y.no === 1038).acceptance, { timeout: 10000, what: 'the delivery on the broker' });
+  const c = (await ordersOn()).find((y) => y.no === 1038);
+  T.eq('on the broker: received by, the condition, the indicators and the acceptance', [c.acceptance.name, c.acceptance.condition, c.acceptance.indicators, c.acceptance.verdict, c.acceptance.note],
+    ['Jordan Alvarez, Ridgeline Power', 'good', 'ok', 'notes', 'One crate’s tilt label was loose.']);
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+});
+/* Patch 2 (November 13): each type's spec, the values worked out from it, the checks it makes, how it ships */
+add('Orders by type, Patch 2: a stack’s spec, its checks and how it ships on the broker; Execution answers from the spec and sees each result', async () => {
+  await broker.saveAs('portfolio', (d) => { d.products.forEach((p) => { const k = { 'PRD-FC-1': 'membrane', 'PRD-EL-1': 'stack', 'PRD-EL-2': 'system' }[p.id]; if (k) p.kind = k; }); });
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'RID-STK-1043 · Ridgeline Power');
+  const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+  await p.getByRole('button', { name: 'Add order' }).click();
+  await ed.getByLabel('Customer', { exact: true }).fill('Ridgeline Power');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 model').selectOption('MDL-EL-1-1');
+  await ed.getByLabel('Line 1 quantity').fill('2');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  T.eq('needed and not given yet', await ed.locator('[data-k="ord-missing"]').innerText(), 'Still to give: cells, active area, current density, rated power and H₂ outlet pressure. Technical needs them to build it.');
+  for (const [l, v] of [['Line 1 cells', '22'], ['Line 1 active area', '300'], ['Line 1 current density', '2'], ['Line 1 rated power', '25'], ['Line 1 cell voltage', '1.9'], ['Line 1 H₂ outlet pressure', '30'],
+    ['Line 1 height', '820'], ['Line 1 height tolerance', '3'], ['Line 1 runs per stack', '3'], ['Line 1 leak test at', '42'], ['Line 1 process ports', 'Per drawing ICD-T25 rev B']]) await ed.getByLabel(l, { exact: true }).fill(v);
+  await ed.getByRole('group', { name: 'Line 1 pressure' }).getByRole('button', { name: 'Balanced' }).click();
+  await ed.getByLabel('Line 1 thermocouples at the inlet and outlet', { exact: true }).check();
+  await ed.getByRole('group', { name: 'Line 1 preserved' }).getByRole('button', { name: 'Wet, DI water' }).click();
+  T.eq('worked out as Sam types: the current, the hydrogen and the power at the voltage limit', (await ed.locator('[data-k="ord-calcs"]').innerText()).replace(/\s+/g, ' ').trim(),
+    'Worked out Rated current 600 A Hydrogen made 11.91 kg/day at rated current, all current to hydrogen Power at the voltage limit 25.08 kW');
+  T.eq('nothing still to give', await ed.locator('[data-k="ord-missing"]').count(), 0);
+  const ckRows = () => ed.locator('[data-k="ord-checks"] tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('input').checked, tr.cells[1].innerText.trim(), tr.cells[2].querySelector('span > span').innerText.trim(), tr.cells[3].innerText.trim()]));
+  T.eq('the checks from the spec, each ticked', await ckRows(), [[true, 'Sample count', 'Factory test runs', '3 per unit'], [true, 'KPI', 'Stack power at rated current', '≥ 25 kW'], [true, 'KPI', 'Cell voltage at 2 A/cm²', '≤ 1.9 V'],
+    [true, 'KPI', 'H₂ outlet pressure', '≥ 30 bar'], [true, 'Dimension', 'Stack height', '820 ± 3 mm'], [true, 'Pass or fail', 'Leak test at 42 bar', 'Pass'], [true, 'Document', 'Factory test report', 'Attached']]);
+  await ed.getByLabel('Check Leak test at 42 bar', { exact: true }).uncheck();
+  T.eq('unticked, it stays listed', [(await ckRows())[5][0], await ed.locator('[data-k="ord-checks"] tbody tr.off').count(), await ed.locator('[data-k="ord-checksays"]').innerText()],
+    [false, 1, '6 checks made from the spec. Each ticked one becomes a target in Execution, as the requirements typed below do.']);
+  await ed.getByLabel(/^Desired ship date/).fill('2026-12-18');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await waitText(r, 'RID-STK-1044 added.');
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.ref === 'RID-STK-1044'), { timeout: 10000, what: 'RID-STK-1044 on the broker' });
+  let o = (await ordersOn()).find((x) => x.ref === 'RID-STK-1044');
+  const L = o.lines[0], LID = (x) => String(x || '').split(L.id).join('L');
+  T.eq('on the broker: the line’s type, its spec, how it ships and the check unticked', [L.kind, Object.keys(L.spec).sort(), L.spec.cells, L.spec.height, L.spec.pmode, L.spec.tc, L.spec.ports, L.ships, L.unchecked],
+    ['stack', ['active', 'cellV', 'cells', 'height', 'j', 'leakBar', 'pmode', 'ports', 'power', 'pressure', 'runs', 'tc'], { V: 22 }, { H: 820, tol: 3 }, 'bal', true, 'Per drawing ICD-T25 rev B', { preserve: 'wet' }, ['leak']]);
+  T.eq('its checks are its requirements, each from the line’s spec, by a lasting id', o.requirements.map((q) => [LID(q.id), q.name, q.fromSpec.key, LID(q.sampleId)]), [
+    ['rs-L-runs', 'Factory test runs', 'runs', ''], ['rs-L-power', 'Stack power at rated current', 'power', 'rs-L-runs'], ['rs-L-cellV', 'Cell voltage at 2 A/cm²', 'cellV', 'rs-L-runs'],
+    ['rs-L-pressure', 'H₂ outlet pressure', 'pressure', ''], ['rs-L-height', 'Stack height', 'height', ''], ['rs-L-fat', 'Factory test report', 'fat', '']]);
+  T.eq('on the model’s catalog spec', !!o.offCatalog, false);
+  await p.getByRole('button', { name: 'Open RID-STK-1044, Ridgeline Power' }).click();
+  T.eq('the order sheet shows its spec, what’s worked out and how it ships', await ed.locator('[data-k="ord-ospec"] .kv > .k').allInnerTexts(), ['Rating', 'Dimensions', 'Interfaces', 'Factory test', 'Worked out', 'Ships as']);
+  T.ok(stateWrites(r).every((x) => WRITES.sales(x.path)), 'Sales writes only what it may');
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders');
+  await waitText(r, 'RID-STK-1044 · Ridgeline Power');
+  await r.page.getByRole('button', { name: 'Open RID-STK-1044, Ridgeline Power' }).click();
+  const ex = r.page.locator('aside[aria-label="Editor"]');
+  await ex.locator('[data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  T.eq('what Sales sent: the line’s spec, a line per group, and how it ships', await ex.locator('[data-k="ord-alines"] .sub').allInnerTexts(), [
+    'Rating: 22 cells; Active area 300 cm²; Current density 2 A/cm²; Rated power 25 kW; Cell voltage at rated current at most 1.9 V; H₂ outlet pressure 30 bar; Balanced pressure', 'Dimensions: Height 820 ± 3 mm',
+    'Interfaces: Process ports: Per drawing ICD-T25 rev B; Thermocouples at the inlet and outlet', 'Factory test: 3 runs per stack; Leak test at 42 bar', 'Ships as: Wet, DI water; Crated with shock and tilt indicators']);
+  await ex.getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'with 5 targets in Execution.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).filter((k) => k.orderId === o.id).length === 5, { timeout: 10000, what: 'the targets on the broker' });
+  const kp = (await broker.get('EXEC-DIV-EL')).doc.kpis.filter((k) => k.orderId === o.id);
+  T.eq('on the broker: a target for each ticked check that is read, bound to its requirement’s id; the runs are their sample', kp.map((k) => [LID(k.orderReqId), k.name]),
+    [['rs-L-power', 'Stack power at rated current'], ['rs-L-cellV', 'Cell voltage at 2 A/cm²'], ['rs-L-pressure', 'H₂ outlet pressure'], ['rs-L-height', 'Stack height'], ['rs-L-fat', 'Factory test report']]);
+  await ex.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Technical update' }).click();
+  const results = (box) => box.locator('[data-k="ord-results"] tbody tr').evaluateAll((trs) => trs.map((tr) => Array.from(tr.cells).map((c) => c.innerText.trim())));
+  T.eq('the technical update: each requirement with its result, none read yet', await results(ex), [['Stack power at rated current', 'At least 25 kW', 'No reading', 'Waits'], ['Cell voltage at 2 A/cm²', 'At most 1.9 V', 'No reading', 'Waits'],
+    ['H₂ outlet pressure', 'At least 30 bar', 'No reading', 'Waits'], ['Stack height', '817 to 823 mm', 'No reading', 'Waits'], ['Factory test report', 'Pass', 'No reading', 'Waits']]);
+  T.ok(stateWrites(r).every((x) => WRITES.execution(x.path)), 'Execution writes only what it may');
+  T.eq('Execution, answering: no errors', clean(r), []);
+  await r.close();
+
+  /* a reading typed in Record readings: its result shows on the technical update */
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
+  await waitText(r, 'Loaded Electrolyzer.');
+  await r.page.getByRole('button', { name: 'Record readings' }).first().click();
+  const rs = r.page.locator('aside[aria-label="Editor"]');
+  await rs.getByRole('button', { name: 'Post a reading for H₂ outlet pressure' }).click();
+  await rs.getByLabel('New value for H₂ outlet pressure').fill('31');
+  await rs.getByLabel('New value for H₂ outlet pressure').press('Enter');
+  const kP = kp.find((k) => LID(k.orderReqId) === 'rs-L-pressure');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).some((u) => u.kpiId === kP.id), { timeout: 10000, what: 'the reading on the broker' });
+  await rs.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await r.page.getByRole('button', { name: 'Orders', exact: true }).click();
+  await r.page.getByRole('button', { name: 'Open RID-STK-1044, Ridgeline Power' }).click();
+  await rs.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Technical update' }).click();
+  T.eq('the reading’s result, read from its target', (await results(rs))[2], ['H₂ outlet pressure', 'At least 30 bar', '31 bar', 'Met']);
+  T.eq('Execution, readings: no errors', clean(r), []);
+  await r.close();
+
+  /* Sales changes the spec after the agreement: off the model's catalog now; agreement reopens */
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'RID-STK-1044 · Ridgeline Power');
+  await r.page.getByRole('button', { name: 'Open RID-STK-1044, Ridgeline Power' }).click();
+  const sl = r.page.locator('aside[aria-label="Editor"]');
+  await sl.getByRole('button', { name: 'Change order' }).click();
+  await sl.getByLabel('Line 1 rated power', { exact: true }).fill('26');
+  T.eq('Sam is told before saving', await sl.locator('.sh-foot .sub').innerText(), 'This change reopens Technical agreement: technical answers again. The earlier answer stays in the history.');
+  await sl.locator('.sh-foot').getByRole('button', { name: 'Save changes' }).click();
+  await waitText(r, 'RID-STK-1044 changed. Technical agreement reopened.');
+  await live.waitFor(async () => { const x = (await ordersOn()).find((y) => y.ref === 'RID-STK-1044'); return !!x && !x.agreement; }, { timeout: 10000, what: 'the change on the broker' });
+  o = (await ordersOn()).find((y) => y.ref === 'RID-STK-1044');
+  T.eq('on the broker: off the model’s catalog now, the power check follows, the agreement in the history', [o.offCatalog, o.requirements.find((q) => q.fromSpec && q.fromSpec.key === 'power').target, o.pastAgreements.length, o.history.slice(-1)[0].what],
+    [true, 26, 1, 'Changed: type or spec. Technical agreement reopened']);
+  T.ok(stateWrites(r).every((x) => WRITES.sales(x.path)), 'Sales writes only what it may');
+  T.eq('Sales, changing: no errors', clean(r), []);
+  await r.close();
+});
+/* Patch 3 (November 13): a system's payment schedule, each milestone its own invoice (30% with the order, 60% on
+   shipping, 10% at site acceptance); factory acceptance, installed and site acceptance as steps. The broker's Orders
+   document is from before Patch 3: the first save carries the System process in, once */
+add('Orders by type, Patch 3: a system on System with site acceptance, its schedule, each invoice and payment; technical records the site steps', async () => {
+  await broker.saveAs('portfolio', (d) => { d.products.forEach((p) => { const k = { 'PRD-FC-1': 'membrane', 'PRD-EL-1': 'stack', 'PRD-EL-2': 'system' }[p.id]; if (k) p.kind = k; }); });
+  const n0 = new Date(), today = Math.round((Date.UTC(n0.getFullYear(), n0.getMonth(), n0.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);   // the page's own day (kit/core.js liveToday)
+  const iso = (d) => new Date(Date.UTC(2020, 0, 1) + d * 86400000).toISOString().slice(0, 10);
+  const sysOn = async () => (await ordersOn()).find((x) => x.ref === 'SAW-SYS-1044');
+  const stepOf = (o, id) => o.steps.find((x) => x.id === id) || {};
+  let r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'RID-STK-1043 · Ridgeline Power');
+  await live.waitFor(async () => !!(await broker.get('orders')).doc.processes.system, { timeout: 10000, what: 'the System process on the broker' });
+  let od = (await broker.get('orders')).doc;
+  T.eq('the Orders document from before Patch 3 takes the System process with its first save, once', [Object.keys(od.processes).sort(), od.seeded, od.processes.system.steps.map((x) => x.id), od.processes.system.pay.map((m) => m.share + '@' + m.at)],
+    [['built-to-order', 'from-stock', 'system'], { system: true }, ['po', 'agree', 'build', 'fat', 'ship', 'deliver', 'install', 'sat', 'pay'], ['30@po', '60@ship', '10@sat']]);
+  const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+  await p.getByRole('button', { name: 'Add order' }).click();
+  await ed.getByLabel('Customer', { exact: true }).fill('Sawtooth H2 Hub');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-2');
+  await ed.getByLabel('Line 1 quantity').fill('1');
+  await ed.getByLabel('Line 1 unit price').fill('690000');
+  await ed.getByLabel(/^Desired ship date/).fill(iso(today + 60));
+  await ed.getByLabel(/^Delivered by/).selectOption('OBJ-EL-2026Q4-01');
+  T.eq('the Tera system follows Built to order until Planning changes it: one invoice, as before', [await ed.getByLabel(/^Order process/).inputValue(), await ed.locator('[data-k="ord-payone"]').innerText()],
+    ['built-to-order', 'One invoice, recorded at Invoiced, due Net 30.']);
+  await ed.getByLabel(/^Order process/).selectOption('system');
+  const payRows = () => ed.locator('[data-k="ord-pay"] tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('select').value, tr.querySelector('input').value, tr.cells[2].innerText.trim()]));
+  T.eq('System with site acceptance: its schedule, 30/60/10 of $690,000', await payRows(), [['po', '30', '$207,000'], ['ship', '60', '$414,000'], ['sat', '10', '$69,000']]);
+  await ed.getByLabel('Milestone 1 share', { exact: true }).fill('20');
+  await waitText(r, 'In all 90% · $690,000');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  T.eq('not added until the shares add up to 100%', await ed.getByRole('alert').innerText(), 'The milestones add up to 90%; they must add up to 100%.');
+  await ed.getByLabel('Milestone 2 share', { exact: true }).fill('70');
+  T.eq('they do now', [await ed.locator('[data-k="ord-paytotal"]').innerText(), (await payRows()).map((x) => x[2])], ['In all 100% · $690,000', ['$138,000', '$483,000', '$69,000']]);
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await waitText(r, 'SAW-SYS-1044 added.');
+  await live.waitFor(async () => !!(await sysOn()), { timeout: 10000, what: 'SAW-SYS-1044 on the broker' });
+  let o = await sysOn();
+  T.eq('on the broker: on System with site acceptance, its schedule by milestone, no single invoice', [o.processId, o.payPlan.map((m) => [m.id, m.share, m.at]), o.steps.map((x) => x.id), o.deliveringObjectiveId, !!o.invoice],
+    ['system', [['m-po', 20, 'po'], ['m-ship', 70, 'ship'], ['m-sat', 10, 'sat']], ['po', 'agree', 'build', 'fat', 'ship', 'deliver', 'install', 'sat', 'pay'], 'OBJ-EL-2026Q4-01', false]);
+  await p.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  const PL = ['pl-name', 'pl-amt', 'pl-sent', 'pl-due', 'pl-st'];
+  const plan = () => ed.locator('[data-k="ord-plan"] .ord-st').evaluateAll((rs, ks) => rs.map((x) => ks.map((k) => x.querySelector('[data-k="' + k + '"]').innerText.trim().replace(/\s+/g, ' '))), PL);
+  const pl = await plan();
+  T.eq('the order sheet: each milestone, its amount and status', pl.map((x) => [x[0], x[1], x[4]]), [['20% with the order', '$138,000', 'Not sent'], ['70% on shipping', '$483,000', 'Not sent'], ['10% at site acceptance', '$69,000', 'Not sent']]);
+  T.ok(pl[0][2] === 'To record' && /^Once Shipped is done, about /.test(pl[1][2]) && /^Once Site acceptance is done, about /.test(pl[2][2]), 'the deposit’s invoice to record now; the others once their step is done: ' + pl.map((x) => x[2]).join(' | '));
+  await ed.getByRole('button', { name: 'Record invoice for 20% with the order' }).click();
+  T.eq('the invoice sheet: the milestone and its amount', [await ed.locator('.sh-title h2').innerText(), await ed.getByLabel(/^Amount/).inputValue()], ['Record invoice: SAW-SYS-1044 · 20% with the order', '138000']);
+  await ed.getByLabel('Invoice', { exact: true }).fill('INV-2026-201');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Record invoice' }).click();
+  await waitText(r, 'Invoice recorded.');
+  if (!(await ed.locator('[data-k="ord-plan"]').count())) await p.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  await ed.getByRole('button', { name: 'Record payment on INV-2026-201' }).click();
+  T.eq('the payment sheet: the invoice it pays, what is left on it', [await ed.getByLabel(/^Invoice/).locator('option').allInnerTexts(), await ed.locator('[data-k="ord-paysays"]').innerText()],
+    [['INV-2026-201 · 20% with the order · $138,000 left'], 'This covers INV-2026-201.']);
+  await ed.getByLabel(/^Amount/).fill('100000');
+  await ed.getByLabel('Reference', { exact: true }).fill('ACH 55120');
+  await waitText(r, 'A smaller amount leaves $38,000 on INV-2026-201.');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Record payment' }).click();
+  await waitText(r, 'Payment recorded. $38,000 left on INV-2026-201.');
+  await live.waitFor(async () => ((await sysOn()).payments || []).length > 0, { timeout: 10000, what: 'the payment on the broker' });
+  o = await sysOn();
+  T.eq('on the broker: the invoice on its milestone, the payment naming it', [o.payPlan[0].invoice.number, o.payPlan[0].invoice.amount, o.payPlan[0].invoice.on, o.payments.map((x) => [x.amount, x.invoiceId, x.ref]), o.payPlan.slice(1).map((m) => !!m.invoice)],
+    ['INV-2026-201', 138000, today, [[100000, 'm-po', 'ACH 55120']], [false, false]]);
+  T.ok(stateWrites(r).every((x) => WRITES.sales(x.path)), 'Sales writes only what it may');
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+
+  /* Execution agrees: a system with no spec given checks its factory acceptance test and its documents, each a
+     target; Factory acceptance carries them, so the technical update marks it once they are met */
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders', { hubSession: LEAD });
+  await waitText(r, 'SAW-SYS-1044 · Sawtooth H2 Hub');
+  await r.page.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  let ex = r.page.locator('aside[aria-label="Editor"]');
+  await ex.locator('[data-k="ord-agree"]').getByRole('button', { name: 'Answer' }).click();
+  await ex.getByRole('button', { name: 'Record agreement' }).click();
+  await waitText(r, 'Agreement recorded.');
+  const kpsOf = async () => ((await broker.get('EXEC-DIV-EL')).doc.kpis || []).filter((k) => k.orderId === o.id);
+  await live.waitFor(async () => !!(await sysOn()).agreement && (await kpsOf()).length === 2, { timeout: 10000, what: 'the agreement and its targets on the broker' });
+  const kp = await kpsOf();
+  T.eq('on the broker: a target for each check', kp.map((k) => k.name), ['Factory acceptance test', 'P&ID, electrical drawings and O&M manual']);
+  if (!(await ex.locator('[data-k="ord-upd"]').count())) await r.page.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  await ex.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Technical update' }).click();
+  const site = () => ex.locator('[data-k="ord-updsite"] .fld').evaluateAll((fs) => fs.map((f) => f.innerText.trim().replace(/\s+/g, ' ')));
+  const finHint = () => ex.locator('label.fld').filter({ hasText: 'Factory acceptance passed' }).locator('.hint').innerText();
+  T.eq('one date marks the steps before shipping; on site, technical’s own steps after it', [await ex.getByLabel(/^Factory acceptance passed/).count(), await site()],
+    [1, ['Installed Marks Installed once the order reaches it.', 'Site acceptance passed Marks Site acceptance once the order reaches it.']]);
+  await ex.getByLabel(/^Factory acceptance passed/).fill(iso(today));
+  T.eq('Factory acceptance carries the targets: it waits for them', [await finHint(), await ex.locator('[data-k="ord-updsays"]').innerText()],
+    ['Factory acceptance waits: 0 of 2 targets met. Mark it from its step with a note.', 'Saving records what was made. It marks no step yet.']);
+  T.ok(stateWrites(r).every((x) => WRITES.execution(x.path)), 'Execution writes only what it may');
+  T.eq('Execution, agreeing: no errors', clean(r), []);
+  await r.close();
+
+  /* the factory acceptance test passed and the documents attached, in Record readings */
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01', { hubSession: LEAD });
+  await waitText(r, 'Loaded Electrolyzer.');
+  await r.page.getByRole('button', { name: 'Record readings' }).first().click();
+  ex = r.page.locator('aside[aria-label="Editor"]');
+  for (const k of kp) {
+    await ex.getByRole('button', { name: 'Post a reading for ' + k.name }).click();
+    await ex.getByLabel('New value for ' + k.name).fill('1');
+    await ex.getByLabel('New value for ' + k.name).press('Enter');
+  }
+  await live.waitFor(async () => { const u = (await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []; return kp.every((k) => u.some((x) => x.kpiId === k.id)); }, { timeout: 10000, what: 'the readings on the broker' });
+  await waitText(r, 'SAW-SYS-1044: Factory acceptance is done on the order.');
+  await live.waitFor(async () => stepOf(await sysOn(), 'build').doneOn != null, { timeout: 10000, what: 'Factory acceptance and Built on the broker' });
+  o = await sysOn();
+  const gatesOf = async () => ((await broker.get('EXEC-DIV-EL')).doc.stageGates || []).filter((g) => g.orderId === o.id && (g.orderStepId === 'build' || g.orderStepId === 'fat')).map((g) => [g.orderStepId, g.actualDate]);
+  T.eq('its targets met, Factory acceptance passes its gate: done on the order, Built with it, and Built’s gate follows', [stepOf(o, 'fat').doneOn, stepOf(o, 'fat').via, stepOf(o, 'build').doneOn, stepOf(o, 'build').via, await gatesOf()],
+    [today, 'gate', today, 'gate', [['build', today], ['fat', today]]]);
+  await ex.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await r.page.getByRole('button', { name: 'Orders', exact: true }).click();
+  await r.page.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  await ex.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Technical update' }).click();
+  const fd = (await ex.locator('[data-k="ord-findone"]').innerText()).replace(/\s+/g, ' ');
+  T.ok(/^Factory acceptance passed Done \w+ \d+(, \d{4})? by Toru Hayashi$/.test(fd) && !(await ex.getByLabel(/^Factory acceptance passed/).count()), 'both done by their gates: said, no date to give; the update ships it: ' + fd);
+  await ex.getByLabel(/^Ship date/).fill(iso(today));
+  await ex.getByLabel('Carrier', { exact: true }).fill('Flatbed, tarped');
+  await ex.getByLabel('Installed', { exact: true }).fill(iso(today));
+  const says1 = await ex.locator('[data-k="ord-updsays"]').innerText();
+  T.ok(/^Saving marks Shipped on \w+ \d+(, \d{4})?\.$/.test(says1), 'what saving marks: not Installed, which waits for the receipt at site: ' + says1);
+  await ex.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await waitText(r, 'Technical update saved.');
+  T.ok(await has(r, 'Technical update saved. Shipped; Sales is asked to confirm delivery.'), 'saved: shipped');
+  await live.waitFor(async () => ((await sysOn()).shipments || []).length > 0, { timeout: 10000, what: 'the shipment on the broker' });
+  o = await sysOn();
+  T.eq('on the broker: shipped; Installed not yet', [o.shipments.map((x) => [x.on, x.carrier]), stepOf(o, 'install').doneOn == null], [[[today, 'Flatbed, tarped']], true]);
+  T.ok(stateWrites(r).every((x) => WRITES.execution(x.path)), 'Execution writes only what it may');
+  T.eq('Execution: no errors', clean(r), []);
+  await r.close();
+
+  /* Sales records the receipt at site; Installed and Site acceptance are technical's, shown read-only */
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'SAW-SYS-1044 · Sawtooth H2 Hub');
+  await r.page.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  let sl = r.page.locator('aside[aria-label="Editor"]');
+  const plan2 = () => sl.locator('[data-k="ord-plan"] .ord-st').evaluateAll((rs, ks) => rs.map((x) => ks.map((k) => x.querySelector('[data-k="' + k + '"]').innerText.trim().replace(/\s+/g, ' '))), ['pl-name', 'pl-sent', 'pl-st']);
+  T.eq('shipped: the second invoice is Sam’s to record; the third waits', (await plan2()).map((x) => [x[0], x[1] === 'To record']), [['20% with the order', false], ['70% on shipping', true], ['10% at site acceptance', false]]);
+  T.eq('Installed and Site acceptance are technical’s: no action for Sales', [await sl.locator('[data-k^="st-install"]').count(), await sl.locator('[data-k^="st-install"] button, [data-k^="st-sat"] button').count()], [1, 0]);
+  await sl.locator('[data-k^="st-deliver"]').getByRole('button', { name: 'Record delivery' }).click();
+  T.eq('the receipt at site, then technical’s steps and the invoice they send', [await sl.getByLabel('Date received at site', { exact: true }).inputValue(), await sl.locator('[data-k="ord-verdict"]').innerText(), await sl.locator('[data-k="ord-sitenote"]').innerText()],
+    [iso(today), 'Saving marks Received at site; Installed is next.', 'Then technical records Installed and Site acceptance in the technical update; 10% of the order is invoiced at site acceptance.']);
+  await sl.getByLabel('Received by', { exact: true }).fill('Avery Chen, Sawtooth H2 Hub');
+  await sl.getByRole('group', { name: 'Shock and tilt indicators' }).getByRole('button', { name: 'Not tripped' }).click();
+  await sl.locator('.sh-foot').getByRole('button', { name: 'Record delivery' }).click();
+  await waitText(r, 'Delivery recorded.');
+  await live.waitFor(async () => !!(await sysOn()).acceptance, { timeout: 10000, what: 'the receipt on the broker' });
+  o = await sysOn();
+  T.eq('on the broker: received at site, accepted', [o.acceptance.on, o.acceptance.name, o.acceptance.verdict, o.acceptance.indicators, stepOf(o, 'install').doneOn == null], [today, 'Avery Chen, Sawtooth H2 Hub', 'accepts', 'ok', true]);
+  T.ok(stateWrites(r).every((x) => WRITES.sales(x.path)), 'Sales writes only what it may');
+  T.eq('Sales, receipt: no errors', clean(r), []);
+  await r.close();
+
+  /* Execution records Installed and Site acceptance in its technical update */
+  r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=orders', { hubSession: LEAD });
+  await waitText(r, 'SAW-SYS-1044 · Sawtooth H2 Hub');
+  await r.page.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  ex = r.page.locator('aside[aria-label="Editor"]');
+  await ex.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Change the update' }).click();
+  await ex.getByLabel('Installed', { exact: true }).fill(iso(today));
+  await ex.getByLabel('Site acceptance passed', { exact: true }).fill(iso(today));
+  const says2 = await ex.locator('[data-k="ord-updsays"]').innerText();
+  T.ok(/^Saving marks Installed on \w+ \d+(, \d{4})? and Site acceptance on \w+ \d+(, \d{4})?\.$/.test(says2), 'now both, in turn: ' + says2);
+  await ex.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await waitText(r, 'Technical update saved.');
+  await live.waitFor(async () => stepOf(await sysOn(), 'sat').doneOn != null, { timeout: 10000, what: 'site acceptance on the broker' });
+  o = await sysOn();
+  T.eq('on the broker: Installed and Site acceptance done, by Toru', [stepOf(o, 'install').doneOn, stepOf(o, 'sat').doneOn, stepOf(o, 'sat').doneBy], [today, today, LEAD.email]);
+  T.ok(stateWrites(r).every((x) => WRITES.execution(x.path)), 'Execution writes only what it may');
+  T.eq('Execution, on site: no errors', clean(r), []);
+  await r.close();
+
+  /* Sales: each invoice is ready once its step is done */
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'SAW-SYS-1044 · Sawtooth H2 Hub');
+  await r.page.getByRole('button', { name: 'Open SAW-SYS-1044, Sawtooth H2 Hub' }).click();
+  sl = r.page.locator('aside[aria-label="Editor"]');
+  T.eq('site acceptance done: the last invoice is Sam’s to record too', (await plan2()).map((x) => [x[0], x[1] === 'To record']), [['20% with the order', false], ['70% on shipping', true], ['10% at site acceptance', true]]);
+  T.eq('and both can be recorded', await sl.getByRole('button', { name: /^Record invoice for / }).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Record invoice for 70% on shipping', 'Record invoice for 10% at site acceptance']);
+  T.eq('Sales, last: no errors', clean(r), []);
+  await r.close();
+});
+/* ---------------------------------------------------------------------------------------------- the Orders app */
+/* November 15 (row 6 of the orders canvas): every order in one app, over the same Orders document; a row's menu offers
+   the person's own steps and saves through the real broker; money for Sales and leaders only */
+add('Orders app: the overview and the table; Erin ships from a row; Sam adds an order; Priya sees no money', async () => {
+  let r = await page(FILES.orders);
+  await waitText(r, 'Needs attention');
+  T.ok(await has(r, '$303,300'), 'the CTO: what was ordered this year');
+  T.ok(await has(r, 'No type yet'), 'the sample’s orders have no type yet');
+  await r.page.getByRole('navigation', { name: 'Orders pages' }).getByRole('button', { name: /^Ordered and shipped/ }).click();
+  await waitText(r, '5 orders, newest first');
+  await r.page.getByRole('button', { name: 'Export CSV' }).click();
+  const href = await r.page.locator('[data-k="oa-download"]').getAttribute('href');
+  T.ok(/^data:text\/csv;charset=utf-8,/.test(href) && decodeURIComponent(href.split(',')[1]).indexOf('Unit price') > 0, 'Export CSV: a spreadsheet with prices, for the CTO');
+  T.eq('the CTO: nothing written', stateWrites(r).length, 0);
+  T.eq('the CTO: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.orders + '?view=table', { hubSession: { email: 'erin@celadyne.com', orgRole: 'lead' } });
+  await waitText(r, '5 orders, newest first');
+  await r.page.getByRole('button', { name: 'Actions for PO-1041' }).click();
+  /* a lead may add an order (with no objective, November 18), so Order again is on her menu too */
+  T.eq('Erin’s menu: her steps, Order again, and the links', await r.page.locator('[data-k="oa-menu"] [role="menuitem"]').evaluateAll((xs) => xs.map((x) => x.textContent.trim())),
+    ['Open the order', 'Record shipment20 left to ship', 'Technical update', 'Order again', 'Open in Sales', 'Open in Execution']);
+  await r.page.getByRole('menuitem', { name: /^Record shipment/ }).click();
+  await r.page.locator('aside[aria-label="Editor"]').getByLabel('Carrier').fill('UPS');
+  await r.page.locator('aside[aria-label="Editor"] .sh-foot').getByRole('button', { name: 'Record shipment' }).click();
+  await live.waitFor(async () => ((await ordersOn()).find((o) => o.no === 1041) || {}).shipments.length === 2, { timeout: 10000, what: 'the second shipment of PO-1041 on the broker' });
+  T.eq('Erin: one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  await waitText(r, '40 of 40 m²');
+  T.ok(stateWrites(r).every((x) => WRITES.orders(x.path)), 'Orders writes only what it may');
+  T.eq('Erin: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.orders, { hubSession: SAM });
+  await waitText(r, 'Needs attention');
+  await r.page.getByRole('button', { name: 'Add order' }).click();
+  const ed = r.page.locator('aside[aria-label="Editor"]');
+  T.eq('who takes it: Sam’s objective, picked', await ed.getByLabel('Taken by, in Sales').inputValue(), 'OBJ-BD-2026Q4-01');
+  await ed.getByLabel('Customer', { exact: true }).fill('Kestrel Fuel Systems');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 model').selectOption('MDL-EL-1-1');
+  await ed.getByLabel('Line 1 quantity').fill('1');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  await ed.getByLabel(/^Desired ship date/).fill('2027-02-26');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.no === 1044 && o.customer === 'Kestrel Fuel Systems'), { timeout: 10000, what: 'PO-1044 on the broker' });
+  const o = (await ordersOn()).find((x) => x.no === 1044);
+  T.eq('on the broker, taken by Sales and delivered by Electrolyzer', [o.salesObjectiveId, o.deliveringObjectiveId, o.createdBy], ['OBJ-BD-2026Q4-01', 'OBJ-EL-2026Q4-01', 'sam@celadyne.com']);
+  T.eq('Sam: one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('Sam: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.orders + '?order=PO-1043', { hubSession: PRIYA });
+  await waitText(r, 'PO-1043 · Ridgeline Power');
+  await r.page.waitForTimeout(500);
+  const text = await r.text();
+  T.eq('Priya: the order opens from its link, and no dollar anywhere', [(text.match(/\$[\d,]+/g) || []).length, await has(r, 'Add order')], [0, false]);
+  T.eq('Priya: nothing written', stateWrites(r).length, 0);
+  T.eq('Priya: no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders app: Import CSV, a file picked in the browser; its order with no objective, its history and its technical update on the broker', async () => {
+  const r = await page(FILES.orders + '?view=table');   // the CTO
+  await waitText(r, '5 orders, newest first');
+  await r.page.getByRole('button', { name: 'Import CSV' }).click();
+  const ed = r.page.locator('aside[aria-label="Editor"]');
+  const csv = 'PO number,Customer,Order date,Product,Quantity,Unit price,Shipped,Shipped on,Exporter ref,Delivered on,Invoice,Invoiced on,Paid on,Finished on,Number made,Serial numbers,Production notes\r\n' +
+    'X-1,Basin Hydrogen,3/2/2026,PRD-EL-1,1,"$93,000",1,3/20/2026,EX-12,3/24/2026,INV-9,3/25/2026,4/20/2026,3/18/2026,1,SN-0042,"Leak test at 30 bar, passed first time"\r\n';
+  await ed.locator('input[type="file"]').setInputFiles({ name: 'old-orders.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + csv, 'utf8') });
+  await waitText(r, '1 order to add, 1 line');
+  T.ok(await has(r, 'old-orders.csv: 1 row under its header, 17 columns'), 'the file read in the browser');
+  T.ok(await has(r, '4 columns read: what was made, how, and when it was finished.'), 'the technical update’s columns read');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Import 1 order' }).click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.importedAs === 'X-1'), { timeout: 10000, what: 'the imported order on the broker' });
+  const o = (await ordersOn()).find((x) => x.importedAs === 'X-1');
+  T.eq('on the broker: no objective, its shipment, delivery, invoice and payment', [o.customer, o.salesObjectiveId, o.deliveringObjectiveId, o.shipments.length, !!o.acceptance, o.invoice && [o.invoice.number, o.invoice.amount], o.payments.length, o.createdBy],
+    ['Basin Hydrogen', '', '', 1, true, ['INV-9', 93000], 1, 'corey@celadyne.com']);
+  const lm = o.lines[0].made || {};
+  T.eq('and its technical update: the finished date, the line’s count, serial number and notes, the exporter ref', [o.made && o.made.finishedOn != null, lm.count, lm.names, lm.notes, o.shipments[0].exporterRef],
+    [true, 1, 'SN-0042', 'Leak test at 30 bar, passed first time', 'EX-12']);
+  T.eq('one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  await waitText(r, '6 orders, newest first');
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders app: the CTO selects two orders and deletes them; gone from the broker, with a line in the log', async () => {
+  const r = await page(FILES.orders + '?view=table');   // the CTO
+  await waitText(r, '5 orders, newest first');
+  await r.page.getByRole('button', { name: 'Select orders to delete' }).click();
+  await r.page.getByRole('checkbox', { name: /^Select PO-1041,/ }).check();
+  await r.page.getByRole('checkbox', { name: /^Select PO-1042,/ }).check();
+  await waitText(r, '2 orders selected');
+  await r.page.getByRole('button', { name: 'Delete 2 orders' }).click();
+  const ed = r.page.locator('aside[aria-label="Editor"]');
+  await waitText(r, 'Delete 2 orders?');
+  T.ok(await ed.locator('[data-k="ord-del-go"]').isDisabled(), 'not until ticked');
+  await ed.getByLabel('Why, for the log in Settings (optional)').fill('Test orders');
+  await ed.getByRole('checkbox', { name: 'I understand they can’t be brought back' }).check();
+  await ed.locator('[data-k="ord-del-go"]').click();
+  await live.waitFor(async () => !(await ordersOn()).some((o) => o.no === 1041 || o.no === 1042), { timeout: 10000, what: 'the two orders gone from the broker' });
+  const doc = (await broker.get('orders')).doc || {}, lg = Object.values(doc.deleted || {});
+  T.eq('on the broker: three orders left, and the log', [Object.keys(doc.orders || {}).length, lg.length, lg[0] && lg[0].by, lg[0] && lg[0].reason, lg[0] && lg[0].orders.map((o) => o.label).sort()],
+    [3, 1, 'corey@celadyne.com', 'Test orders', ['PO-1041', 'PO-1042']]);
+  T.eq('one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  await waitText(r, '3 orders, newest first');
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders app: Ship Out Samples arranged by the CTO (a column dragged into place, two sort levels, a group folded); his view kept on the broker (/prefs) and shown on his next visit; the table’s sort too; the CEO has her own', async () => {
+  let r = await page(FILES.orders + '?view=ship');   // the CTO
+  await waitText(r, 'columns shown');
+  const p = r.page, grid = () => r.page.locator('[data-k="oa-grid"]');
+  await p.getByLabel('Group by').selectOption('customer');
+  await p.getByRole('button', { name: 'Columns', exact: true }).click();
+  const ed = p.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('checkbox', { name: 'Order date', exact: true }).check();
+  await ed.locator('[data-k="co-receivedOn"]').dragTo(ed.locator('[data-k="co-product"]'));
+  await live.waitFor(async () => (await ed.locator('[data-k="co-receivedOn"] .n').innerText()).trim() === '3', { timeout: 10000, what: 'Order date dragged to third' });
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Done' }).click();
+  await grid().getByRole('button', { name: 'Customer', exact: true }).click();
+  await p.getByLabel('Then by', { exact: true }).selectOption('product');
+  await grid().locator('tr.oa-gr button').first().click();
+  const viewOn = async () => (((((await broker.readDoc('prefs')).doc.users || {})['corey@celadyne.com'] || {}).ordersApp) || {});
+  await live.waitFor(async () => {
+    const v = await viewOn(), sh = v.ship || {};
+    return sh.group === 'customer' && JSON.stringify(sh.sort) === JSON.stringify([{ k: 'customer', dir: 'asc' }, { k: 'product', dir: 'asc' }]) && !!sh.fold && (v.shipCols || [])[2] === 'receivedOn';
+  }, { timeout: 10000, what: 'the view on the broker' });
+  const heads = await grid().locator('thead th:not(.oa-op)').allInnerTexts(), groups = await grid().locator('tr.oa-gr .oa-grl').allInnerTexts();
+  const folded = await grid().locator('tr.oa-gr button[aria-expanded="false"]').count();
+  T.eq('his columns (Order date dragged into place), groups and the one folded on screen', [heads.slice(0, 3).map((x) => x.trim()), groups.length > 0, folded], [['PO number', 'Customer', 'Order date'], true, 1]);
+  T.eq('no document written for a view', stateWrites(r).length, 0);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship');
+  await r.page.waitForSelector('[data-k="oa-grid"] tr.oa-gr', { timeout: 20000 });
+  T.eq('the next visit: the same columns, groups and folded group, sorted his way', [(await grid().locator('thead th:not(.oa-op)').allInnerTexts()).map((x) => x.trim()), await grid().locator('tr.oa-gr .oa-grl').allInnerTexts(),
+    await grid().locator('tr.oa-gr button[aria-expanded="false"]').count(), await r.page.getByLabel('Group by').inputValue(), await r.page.getByLabel('Then by', { exact: true }).inputValue(),
+    (await grid().locator('th[aria-sort="ascending"]').innerText()).trim()], [heads.map((x) => x.trim()), groups, 1, 'customer', 'product', 'Customer']);
+  await r.page.getByRole('navigation', { name: 'Orders pages' }).getByRole('button', { name: /^Ordered and shipped/ }).click();
+  await r.page.getByLabel('Sort by').selectOption('customer');
+  await waitText(r, '5 orders, by customer, A to Z');
+  await live.waitFor(async () => r.log.broker.some((x) => x.method === 'PATCH' && /^\/prefs\//.test(x.path) && x.status === 200), { timeout: 10000, what: 'PATCH /prefs' });
+  T.eq('the table’s sort on the broker', (((((await broker.readDoc('prefs')).doc.users || {})['corey@celadyne.com'] || {}).ordersApp || {}).table || {}).sort, [{ k: 'customer', dir: 'asc' }]);
+  const patches = r.log.broker.filter((x) => x.method === 'PATCH');
+  T.eq('nothing written but his /prefs', [stateWrites(r).length, patches.length > 0, patches.every((x) => /^\/prefs\/corey(@|%40)celadyne\.com$/.test(x.path) && x.status === 200)], [0, true, true]);
+  T.eq('no errors (next visit)', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship', { hubSession: { email: 'dana@celadyne.com', orgRole: 'ceo' } });
+  await waitText(r, 'columns shown');
+  await r.page.waitForTimeout(800);
+  T.eq('the CEO: her own view, the default', [await r.page.getByLabel('Group by').inputValue(), await grid().locator('tr.oa-gr').count(), (await grid().locator('thead th:not(.oa-op)').allInnerTexts()).length], ['', 0, 12]);
+  T.eq('no errors (CEO)', clean(r), []);
+  await r.close();
+});
+
+add('Orders app: a Ship Out Samples cell changed in place by the CTO; Enter saves it to the Orders document and puts focus back on the cell; a refusal stays in the cell; Escape leaves it', async () => {
+  const r = await page(FILES.orders + '?view=ship');   // the CTO
+  await waitText(r, 'columns shown');
+  const p = r.page, grid = p.locator('[data-k="oa-grid"]'), focused = () => p.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label'));
+  T.eq('a button to open each line’s order before its columns', [(await grid.locator('thead th').first().innerText()).trim(), await grid.locator('thead th:not(.oa-op)').count(),
+    await grid.getByRole('button', { name: 'Open PO-1041, line 1', exact: true }).count()], ['Open', 12, 1]);
+  await grid.getByRole('button', { name: /^Change Tracking: PO-1041, line 1/ }).click();
+  const box = grid.getByLabel('Tracking: PO-1041, line 1', { exact: true });
+  await live.waitFor(async () => (await focused()) === 'Tracking: PO-1041, line 1', { timeout: 5000, what: 'the cell’s box focused' });
+  await box.fill('1Z999AA10123456784');
+  await box.press('Enter');
+  await live.waitFor(async () => ((await ordersOn()).find((o) => o.no === 1041) || { shipments: [] }).shipments.some((x) => x.tracking === '1Z999AA10123456784'), { timeout: 10000, what: 'the tracking number on the broker' });
+  await live.waitFor(async () => (await focused()) === 'Change Tracking: PO-1041, line 1, now 1Z999AA10123456784', { timeout: 5000, what: 'focus back on the cell' });
+  const o = (await ordersOn()).find((x) => x.no === 1041);
+  T.eq('on the broker: the line’s shipment and the history', [o.shipments.slice(-1)[0].tracking, /^Changed the shipment of .+: tracking$/.test(o.history.slice(-1)[0].what)], ['1Z999AA10123456784', true]);
+  await grid.getByRole('button', { name: /^Change Quantity: PO-1041, line 1/ }).click();
+  const q = grid.getByLabel('Quantity: PO-1041, line 1', { exact: true });
+  await q.fill('0');
+  await q.press('Enter');
+  await waitText(r, 'The quantity must be a number above 0.');
+  T.eq('a refusal stays in the cell, said', [await q.getAttribute('aria-invalid'), (await grid.locator('.oa-cerr').innerText()).trim(), await q.inputValue()], ['true', 'The quantity must be a number above 0.', '0']);
+  await q.press('Escape');
+  await live.waitFor(async () => /^Change Quantity: PO-1041, line 1, now /.test(await focused() || ''), { timeout: 5000, what: 'Escape: focus back on the cell' });
+  T.eq('Escape: no box left, the quantity as it was', [await grid.locator('.oa-ced').count(), (await ordersOn()).find((x) => x.no === 1041).lines[0].qty], [0, o.lines[0].qty]);
+  T.eq('one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders app: Ship Out Samples, a long cell in full when clicked (Maya); rich notes typed in a cell with Ctrl+B and a list’s button, Enter going on with the list, Ctrl+Enter saving it to the broker (the CTO)', async () => {
+  const full = 'HP12-0921-01 to -40, cut from rolls R9 and R10, edges trimmed 5 mm each side';
+  await broker.saveAs('orders', (d) => {
+    const o = Object.values(d.orders).find((x) => x.no === 1041);
+    o.lines[0].made = { names: full, notes: 'Pressed at **140 °C**\n- Roll R9\n- *Edge* trimmed', at: 1, by: 'toru@celadyne.com' };
+    return d;
+  });
+  const cols = async (p) => {
+    await p.getByRole('button', { name: 'Columns', exact: true }).click();
+    const ed = p.locator('aside[aria-label="Editor"]');
+    await ed.getByRole('checkbox', { name: 'Serial numbers or names', exact: true }).check();
+    await ed.getByRole('checkbox', { name: 'Production notes', exact: true }).check();
+    await ed.locator('.sh-foot').getByRole('button', { name: 'Done' }).click();
+  };
+  let r = await page(FILES.orders + '?view=ship', { hubSession: IC });
+  await waitText(r, 'columns shown');
+  let p = r.page;
+  const grid = () => p.locator('[data-k="oa-grid"]'), focused = () => p.evaluate(() => document.activeElement && (document.activeElement.getAttribute('aria-label') || document.activeElement.getAttribute('title') || document.activeElement.textContent));
+  const inSight = (cell) => cell.evaluate((el) => { const a = el.getBoundingClientRect(), b = el.closest('.oa-gscroll').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= -1 && a.bottom <= window.innerHeight + 1; });
+  const sighted = async (cell) => { await live.waitFor(() => inSight(cell), { timeout: 3000, what: 'in sight' }).catch(() => {}); return inSight(cell); };
+  await cols(p);
+  const nm = grid().locator('td[data-k$="|names"]').first(), pn = grid().locator('td[data-k$="|techNotes"]').first();
+  const clamp = await nm.locator('.oa-ct').evaluate((el) => [getComputedStyle(el).webkitLineClamp, el.scrollHeight > el.clientHeight]);
+  T.eq('two lines of it; the notes’ words in one line', [clamp, (await pn.innerText()).trim()], [['2', true], 'Pressed at 140 °C · Roll R9 · Edge trimmed']);
+  await nm.getByRole('button', { name: /^HP12-0921-01/ }).click();
+  await live.waitFor(async () => /^Show less of Serial numbers or names/.test(await focused() || ''), { timeout: 5000, what: 'Show less focused' });
+  T.eq('clicked: all of it', [(await nm.locator('.oa-cfull').innerText()).trim(), await nm.locator('.oa-ct').count()], [full, 0]);
+  await pn.getByRole('button', { name: /^Pressed at/ }).click();
+  await live.waitFor(async () => (await pn.locator('.rt-ul li').count()) === 2, { timeout: 5000, what: 'the notes in full' });
+  T.eq('the notes in full, formatted; the other back to two lines', [await pn.locator('.rt-b').innerText(), await pn.locator('.rt-b').evaluate((el) => getComputedStyle(el).fontWeight), await pn.locator('.rt-i').evaluate((el) => getComputedStyle(el).fontStyle),
+    await nm.locator('.oa-ct').count()], ['140 °C', '600', 'italic', 1]);
+  T.eq('the last column, grown: scrolled into sight', await sighted(pn), true);
+  await p.keyboard.press('Escape');
+  await live.waitFor(async () => (await pn.locator('.rt-ul').count()) === 0, { timeout: 5000, what: 'Esc puts it back' });
+  const onCell = () => p.evaluate(() => document.activeElement && document.activeElement.className + ': ' + document.activeElement.textContent.trim());
+  await live.waitFor(async () => /^oa-cx:/.test(await onCell() || ''), { timeout: 5000, what: 'focus back on the cell' }).catch(() => {});
+  T.eq('Esc: back, focus on the cell', await p.evaluate(() => document.activeElement && document.activeElement.className + ': ' + document.activeElement.textContent.trim()), 'oa-cx: Pressed at 140 °C · Roll R9 · Edge trimmed');
+  T.eq('nothing written', puts(r).length, 0);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship');   // the CTO
+  await waitText(r, 'columns shown');
+  p = r.page;
+  // timers 60 ms late, as on a busy machine: a key typed straight after Enter or Ctrl+B still lands where it should
+  await p.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, Math.max(ms || 0, 60), ...a); });
+  await cols(p);
+  await grid().getByRole('button', { name: /^Change Production notes: PO-1041, line 1/ }).click();
+  const box = grid().getByLabel('Production notes: PO-1041, line 1', { exact: true });
+  await live.waitFor(async () => (await focused()) === 'Production notes: PO-1041, line 1', { timeout: 5000, what: 'the box focused' });
+  T.eq('a box that shows all of it', await box.evaluate((el) => [el.tagName, el.value, el.scrollHeight <= el.clientHeight + 2]), ['TEXTAREA', 'Pressed at **140 °C**\n- Roll R9\n- *Edge* trimmed', true]);
+  T.eq('the cell, grown at the table’s edge: scrolled into sight', await sighted(grid().locator('td[data-k$="|techNotes"]').first()), true);
+  await box.fill('Cut from roll R9 at 140 C');
+  await box.evaluate((el) => el.setSelectionRange(20, 25));
+  await box.press('Control+b');
+  await live.waitFor(async () => (await box.inputValue()) === 'Cut from roll R9 at **140 C**', { timeout: 5000, what: 'Ctrl+B' });
+  T.eq('Ctrl+B: the selection marked, still selected', await box.evaluate((el) => [el.selectionStart, el.selectionEnd, document.activeElement === el]), [22, 27, true]);
+  await box.evaluate((el) => { el.setSelectionRange(0, 0); window.__rtBlurs = 0; el.addEventListener('blur', () => { window.__rtBlurs++; }); });
+  await grid().getByRole('button', { name: 'Bulleted list', exact: true }).click();
+  await live.waitFor(async () => (await box.inputValue()) === '- Cut from roll R9 at **140 C**', { timeout: 5000, what: 'a bulleted list' });
+  T.eq('its button keeps the box open and focused: focus never left it', [await grid().locator('.oa-ced').count(), await box.evaluate((el) => document.activeElement === el), await p.evaluate(() => window.__rtBlurs)], [1, true, 0]);
+  await box.press('End');
+  await box.press('Enter');
+  await live.waitFor(async () => (await box.inputValue()) === '- Cut from roll R9 at **140 C**\n- ', { timeout: 5000, what: 'Enter: the next item' });
+  await box.type('Edges trimmed');
+  T.eq('the preview', (await grid().locator('.rt-prev .rt-ul li').allInnerTexts()).map((x) => x.trim()), ['Cut from roll R9 at 140 C', 'Edges trimmed']);
+  await box.press('Control+Enter');
+  await live.waitFor(async () => (((await ordersOn()).find((o) => o.no === 1041) || { lines: [{}] }).lines[0].made || {}).notes === '- Cut from roll R9 at **140 C**\n- Edges trimmed', { timeout: 10000, what: 'the notes on the broker' });
+  await live.waitFor(async () => /^Change Production notes: PO-1041, line 1/.test(await focused() || ''), { timeout: 5000, what: 'focus back on the cell' });
+  T.eq('Ctrl+Enter: saved with its marks, one PUT to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Orders app: PO numbers by customer; the CTO renumbers in Settings, one PUT; the broker keeps each order’s new number and the one it had; a link with the old number opens the order', async () => {
+  const refs = { 1036: 'RID-MEM-1036', 1038: 'RID-STK-1038', 1041: 'TAM-MEM-1041', 1042: 'SAW-STK-1042', 1043: 'RID-STK-1043' };
+  await broker.saveAs('orders', (d) => {
+    Object.values(d.orders).forEach((o) => { if (refs[o.no]) o.ref = refs[o.no]; });
+    d.numbering = Object.assign({}, d.numbering, { customers: { 'ridgeline power': { name: 'Ridgeline Power', code: 'RID' }, 'tamarack energy': { name: 'Tamarack Energy', code: 'TAM' }, 'sawtooth h2 hub': { name: 'Sawtooth H2 Hub', code: 'SAW' } } });
+    return d;
+  });
+  let r = await page(FILES.orders);   // the CTO
+  await waitText(r, 'Needs attention');
+  const p = r.page;
+  await p.getByRole('navigation', { name: 'Orders pages' }).getByRole('button', { name: 'Settings' }).click();
+  await p.getByRole('button', { name: 'Renumber by customer…' }).click();
+  await waitText(r, '5 orders get new numbers.');
+  T.eq('the list to download', await p.locator('[data-k="ord-renum-csv"]').getAttribute('download'), 'po-numbers-by-customer.csv');
+  const go = p.getByRole('button', { name: 'Renumber 5 orders' });
+  T.eq('off until ticked', await go.isDisabled(), true);
+  await p.getByRole('checkbox', { name: 'I understand the new numbers replace the current ones' }).check();
+  await go.click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.ref === 'RID-STK-1003'), { timeout: 10000, what: 'the new numbers on the broker' });
+  const os = await ordersOn(), by = (n) => os.find((o) => o.no === n);
+  T.eq('on the broker: each customer’s from 1001 by order date, with the number each had', [1036, 1038, 1041, 1042, 1043].map((n) => by(n).ref + ' ' + (by(n).formerRefs || []).join()),
+    ['RID-MEM-1001 RID-MEM-1036', 'RID-STK-1002 RID-STK-1038', 'TAM-MEM-1001 TAM-MEM-1041', 'SAW-STK-1001 SAW-STK-1042', 'RID-STK-1003 RID-STK-1043']);
+  await waitText(r, 'Each customer counts its own orders since');
+  T.eq('one PUT, to the Orders document', puts(r).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?order=RID-STK-1043');
+  await waitText(r, 'RID-STK-1003 · Ridgeline Power');
+  T.ok(true, 'a link with the number it had opens the order');
+  T.eq('no errors, nothing written', [clean(r), puts(r).length], [[], 0]);
+  await r.close();
+});
+
+add('Orders app: the CTO corrects a completed order from its sheet (its order date, a shipment’s date) and in Ship Out Samples (its delivered date, why asked once); one PUT to the Orders document each; the broker keeps them with their history lines and the log; Settings lists them', async () => {
+  const isoOf = (d) => new Date(Date.UTC(2020, 0, 1) + d * 864e5).toISOString().slice(0, 10);
+  let keep = null;
+  await broker.saveAs('orders', (d) => {   // made complete, as an import closes an order
+    const o = Object.values(d.orders).find((x) => x.no === 1041), on = o.receivedOn + 20, by = 'corey@celadyne.com';
+    const value = (o.lines || []).reduce((a, l) => a + (l.qty || 0) * (l.unitPrice || 0), 0);
+    keep = JSON.parse(JSON.stringify(o));
+    o.shipments = [{ id: 'sh-done', on: on, lines: o.lines.map((l) => ({ lineId: l.id, qty: l.qty })), carrier: 'FedEx Freight', tracking: 'T-1', files: [], by: by, at: 1 }];
+    o.acceptance = { on: on + 3, name: '', condition: 'good', verdict: 'accepts', file: null, by: by, at: 1 };
+    o.invoice = { number: 'INV-1041', amount: value, on: on + 3, dueOn: on + 33, by: by, at: 1 };
+    o.payments = [{ id: 'pay-done', on: on + 20, amount: value, ref: '', by: by, at: 1 }];
+    o.steps.forEach((st) => { if ((st.done === 'manual' || st.done === 'answer') && !st.doneOn) st.skipped = { on: on, by: by, reason: 'Closed on import' }; });
+    return d;
+  });
+  const o0 = (await ordersOn()).find((x) => x.no === 1041), label = o0.ref || 'PO-1041', day = (d) => new Date(Date.UTC(2020, 0, 1) + d * 864e5).toUTCString().slice(8, 11) + ' ' + Number(isoOf(d).slice(8));
+  let r = await page(FILES.orders + '?order=' + encodeURIComponent(label));   // the CTO
+  const ed = r.page.locator('aside[aria-label="Editor"]');
+  await ed.getByRole('button', { name: 'Correct order', exact: true }).click();
+  await waitText(r, 'What was recorded');
+  await ed.getByLabel('Order date', { exact: true }).fill(isoOf(o0.receivedOn - 1));
+  await ed.getByLabel('Shipped on', { exact: true }).fill(isoOf(o0.shipments[0].on + 1));
+  await ed.getByLabel(/^Why it’s corrected/).fill('The import was a day out');
+  const words = ['order date ' + day(o0.receivedOn) + ' to ' + day(o0.receivedOn - 1), 'shipment of ' + day(o0.shipments[0].on) + ' dated ' + day(o0.shipments[0].on + 1)];
+  await live.waitFor(async () => (await ed.locator('[data-k="ord-fix-words"] li').count()) === 2, { timeout: 5000, what: 'the changes listed' });
+  T.eq('each change said before saving', (await ed.locator('[data-k="ord-fix-words"] li').allInnerTexts()).map((x) => x.trim()), words);
+  await ed.getByRole('button', { name: 'Save correction', exact: true }).click();
+  await live.waitFor(async () => ((await ordersOn()).find((x) => x.no === 1041) || {}).receivedOn === o0.receivedOn - 1, { timeout: 10000, what: 'the correction on the broker' });
+  let o1 = (await ordersOn()).find((x) => x.no === 1041);
+  const log = async () => Object.values(((await broker.get('orders')).doc || {}).corrections || {});
+  T.eq('on the broker: corrected, still with its PO number; its history line; the log’s', [o1.shipments[0].on - o0.shipments[0].on, o1.ref || 'PO-1041', o1.history.slice(-1)[0].what, (await log()).map((x) => [x.by, x.reason, x.what])],
+    [1, label, 'Corrected: ' + words.join('; ') + '. Why: The import was a day out', [['corey@celadyne.com', 'The import was a day out', words]]]);
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship');
+  await waitText(r, 'columns shown');
+  const p = r.page, grid = p.locator('[data-k="oa-grid"]'), ed2 = p.locator('aside[aria-label="Editor"]');
+  await p.getByRole('button', { name: /^All \d+$/ }).click();
+  await p.getByRole('button', { name: 'Columns', exact: true }).click();
+  await ed2.getByRole('checkbox', { name: 'Delivered on', exact: true }).check();
+  await ed2.locator('.sh-foot').getByRole('button', { name: 'Done' }).click();
+  await p.getByRole('button', { name: 'Correct completed orders', exact: true }).click();
+  await ed2.getByLabel(/^Why you’re correcting them/).fill('The delivery was a day later');
+  await ed2.getByRole('button', { name: 'Start correcting', exact: true }).click();
+  await waitText(r, 'Done correcting');
+  T.eq('the bar says so, and why', (await p.locator('[data-k="oa-fixbar"]').innerText()).replace(/\s+/g, ' ').trim(),
+    'Correcting completed orders: their cells change in place, dates too. Each change goes in the order’s history with why, and in Settings › Corrections. Why: The delivery was a day later Change why Done correcting');
+  await grid.getByRole('button', { name: new RegExp('^Change Delivered on: ' + label + ', line 1') }).click();
+  const box = grid.getByLabel('Delivered on: ' + label + ', line 1', { exact: true });
+  T.eq('a date box, said to be a correction', [await box.getAttribute('type'), (await grid.locator('.oa-cnote').innerText()).trim()], ['date', 'A correction: kept in its history, with why.']);
+  await box.fill(isoOf(o1.acceptance.on + 1));
+  await box.press('Enter');
+  await live.waitFor(async () => ((await ordersOn()).find((x) => x.no === 1041) || { acceptance: {} }).acceptance.on === o1.acceptance.on + 1, { timeout: 10000, what: 'the delivered date on the broker' });
+  const o2 = (await ordersOn()).find((x) => x.no === 1041);
+  T.eq('on the broker: its history line, the log’s', [o2.history.slice(-1)[0].what, (await log()).length], ['Corrected: delivered ' + day(o1.acceptance.on) + ' to ' + day(o1.acceptance.on + 1) + '. Why: The delivery was a day later', 2]);
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  await p.getByRole('button', { name: 'Done correcting', exact: true }).click();
+  await p.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await waitText(r, 'Corrections');
+  T.eq('Settings lists them, newest first, with why', (await p.locator('[data-k="ord-fixes"] .sub').allInnerTexts()).slice(1).map((x) => x.trim()), ['Why: The delivery was a day later', 'Why: The import was a day out']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  await broker.saveAs('orders', (d) => { const o = Object.values(d.orders).find((x) => x.no === 1041); Object.keys(o).forEach((k) => { delete o[k]; }); Object.assign(o, keep); return d; });
+});
+
+add('Orders app: an order added names its units CT-1, CT-2 … for its customer, on the broker in one PUT; Ship Out Samples shows each run as CT-x thru CT-y; technical renames them in the cell, kept as typed', async () => {
+  let r = await page(FILES.orders);   // the CTO
+  await waitText(r, 'Needs attention');
+  await r.page.getByRole('button', { name: 'Add order' }).click();
+  const ed = r.page.locator('aside[aria-label="Editor"]');
+  await ed.getByLabel('Customer', { exact: true }).fill('Serial Test Co');
+  await ed.getByLabel('Line 1 product').selectOption('PRD-EL-1');
+  await ed.getByLabel('Line 1 quantity').fill('3');
+  await ed.getByLabel('Line 1 unit price').fill('93000');
+  await ed.getByLabel(/^Desired ship date/).fill('2027-02-26');
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.customer === 'Serial Test Co'), { timeout: 10000, what: 'the order on the broker' });
+  const o = (await ordersOn()).find((x) => x.customer === 'Serial Test Co'), label = o.ref || 'PO-' + o.no;
+  T.eq('on the broker: a name a unit, from CT-1 for a customer new here; the order follows them; its count kept',
+    [o.lines[0].made, o.serials, (((await broker.get('orders')).doc.numbering || {}).customers || {})['serial test co'].sn], [{ names: 'CT-1 thru CT-3' }, true, 3]);
+  T.ok(await r.page.evaluate((t) => document.body.innerText.indexOf(t) >= 0, label + ' added. Serial numbers CT-1 thru CT-3.'), 'said as it’s added');
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship');
+  await waitText(r, 'columns shown');
+  const p = r.page, grid = p.locator('[data-k="oa-grid"]'), ed2 = p.locator('aside[aria-label="Editor"]');
+  await p.getByRole('button', { name: 'Columns', exact: true }).click();
+  await ed2.getByRole('checkbox', { name: 'Serial numbers or names', exact: true }).check();
+  await ed2.locator('.sh-foot').getByRole('button', { name: 'Done' }).click();
+  await grid.getByRole('button', { name: 'Change Serial numbers or names: ' + label + ', line 1, now CT-1 thru CT-3', exact: true }).click();
+  const box = grid.getByLabel('Serial numbers or names: ' + label + ', line 1', { exact: true });
+  T.eq('the box starts with what the cell shows', await box.inputValue(), 'CT-1 thru CT-3');
+  await box.fill('CT-1, CT-2, CT-3R');
+  await box.press('Enter');
+  await live.waitFor(async () => (((await ordersOn()).find((x) => x.id === o.id) || {}).lines[0].made || {}).names === 'CT-1, CT-2, CT-3R', { timeout: 10000, what: 'the names on the broker' });
+  await grid.getByRole('button', { name: 'Change Serial numbers or names: ' + label + ', line 1, now CT-1 thru CT-2, CT-3R', exact: true }).waitFor({ timeout: 5000 });
+  T.ok(true, 'renamed as typed on the broker; the cell shows the run');
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  await broker.saveAs('orders', (d) => { delete d.orders[o.id]; if (d.numbering && d.numbering.customers) delete d.numbering.customers['serial test co']; return d; });
+});
+
 add('Random walks as the CTO: no errors, only allowed documents written, everything saved', async () => {
   for (const app of Object.keys(FILES)) {
     await broker.reset();
@@ -1210,7 +2922,8 @@ add('Random walks as the CTO: no errors, only allowed documents written, everyth
 });
 
 add('View-only people never write documents', async () => {
-  for (const [app, who] of [['planning', LEAD], ['planning', IC], ['execution', IC], ['mine', PRIYA]]) {
+  /* Orders (November 15): an engineer may act on no order, so nothing is written even without ?readonly */
+  for (const [app, who] of [['planning', LEAD], ['planning', IC], ['execution', IC], ['mine', PRIYA], ['orders', PRIYA]]) {
     await broker.reset();
     const r = await page(FILES[app] + (app === 'execution' ? '?readonly=1' : app === 'mine' ? '?readonly=1&quarter=all' : ''), { hubSession: who });
     await r.page.waitForLoadState('networkidle');
@@ -1653,7 +3366,10 @@ add('Pages first: the new pages work with the broker from before the patch', asy
       await r.page.waitForLoadState('networkidle');
       await r.page.waitForTimeout(1500);
       T.ok(r.log.broker.some((x) => x.path === '/state/portfolio' && x.status === 200), app + ': loads from the old broker');
-      T.eq(app + ': no errors', clean(r), []);
+      /* the broker from before November 9 has no Orders document: its 404 is expected and the page carries on without it
+         (Product spec doesn't load it) */
+      if (app !== 'spec') T.ok(r.log.broker.some((x) => x.path === '/state/orders' && x.status === 404), app + ': no Orders document on the old broker (404)');
+      T.eq(app + ': no errors', clean(r, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/state\/orders\)$/), []);
       await r.close();
     }
     const r = await live.open(browser, oldSite.url(FILES.execution + '?objective=OBJ-EL-2026Q4-01'), { hubSession: CTO, token: oldBroker.token });

@@ -46,7 +46,7 @@
           <div class="kb-ch kb-corner">Swimlane</div>
           <sc-for list="{{kb.heads}}" as="h" hint-placeholder-count="4">
             <div class="{{h.cls}}">
-              <span class="kb-chn">{{h.name}}</span><span class="cnt">{{h.count}}</span>
+              <span class="kb-chw"><span class="kb-chn">{{h.name}}</span><sc-if value="{{h.hasStep}}" hint-placeholder-val="{{false}}"><span class="kb-chs" data-k="kb-chs">{{h.step}}</span></sc-if></span><span class="cnt">{{h.count}}</span>
               <sc-if value="{{h.isDone}}" hint-placeholder-val="{{false}}">
                 <button class="btn xs q kb-dbtn" type="button" aria-haspopup="menu" aria-expanded="{{kb.done.open}}" title="How long finished tiles stay on this board, just for you" onClick="{{kb.done.toggle}}">{{kb.done.label}}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
               </sc-if>
@@ -71,6 +71,7 @@
                   <sc-if value="{{t.card}}" hint-placeholder-val="{{true}}">
                     <div class="{{t.cls}}" data-k="{{t.k}}" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
                       <div class="kb-th"><button class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button><span class="{{t.avCls}}" role="img" aria-label="{{t.avTitle}}" title="{{t.avTitle}}">{{t.av}}</span></div>
+                      <sc-if value="{{t.hasOrd}}" hint-placeholder-val="{{false}}"><span class="sub kb-ord" title="{{t.ordTitle}}" data-k="kb-ord">{{t.ord}}</span></sc-if>
                       <div class="kb-tm"><span class="{{t.stCls}}"><span class="dot"></span>{{t.st}}</span><sc-if value="{{t.hasDays}}" hint-placeholder-val="{{true}}"><span class="sub">{{t.days}}</span></sc-if></div>
                       <sc-if value="{{t.hasNote}}" hint-placeholder-val="{{false}}"><span class="{{t.noteCls}}">{{t.note}}</span></sc-if>
                       <sc-if value="{{t.hasGate}}" hint-placeholder-val="{{false}}"><span class="{{t.gateCls}}">{{t.gate}}</span></sc-if>

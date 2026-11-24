@@ -89,7 +89,7 @@ const B = {
       if (r.once) this.rules.splice(i, 1);
       if (r.before) r.before();
       if (r.offline) return Promise.reject(new TypeError('Failed to fetch'));
-      if (r.status) return Promise.resolve(reply(r.status, { error: 'injected ' + r.status }));
+      if (r.status) return Promise.resolve(reply(r.status, r.body || { error: 'injected ' + r.status }));
       break;
     }
     if (h.Authorization !== 'Bearer ' + this.token) return Promise.resolve(reply(401, { error: 'unauthorized' }));
@@ -139,6 +139,7 @@ function sampleDocs() {
   const docs = { portfolio: S.portfolio };
   Object.keys(S.docs || {}).forEach((k) => { docs[k] = S.docs[k]; });
   Object.keys(S.spec || {}).forEach((k) => { docs[k] = S.spec[k]; });
+  if (S.orders) docs.orders = S.orders;   // the shared Orders document (November 9)
   return { docs: docs, users: S.roster.users, RD: RD };
 }
 const SAMPLE = sampleDocs();
@@ -279,7 +280,7 @@ step('constructed with no data: nothing picked, no hand-off taken, "Loading…"'
 step('plan: what each app loads and may write', async () => {
   const s = await boot({});
   const got = B.log.filter((x) => x.method === 'GET' && x.id && !x.version).map((x) => x.id);
-  const want = ['portfolio'].concat(OWN_DOCS, OTHER_DOCS, ['SPEC-DIV-FC', 'SPEC-DIV-EL']);
+  const want = ['portfolio'].concat(OWN_DOCS, OTHER_DOCS, ['SPEC-DIV-FC', 'SPEC-DIV-EL'], ['orders']);
   s.eq('roster first', B.log[0].path, '/roster');
   s.eq('documents loaded', got, want);
   const plan = s.c.net.plan;
@@ -289,6 +290,7 @@ step('plan: what each app loads and may write', async () => {
   s.eq('writable', ids.map((id) => plan.writable(id)), SALES ? [true, false, false, true, true, false, false] : [true, true, true, false, false, false, false]);
   s.eq('quiet: the other app\'s documents', ids.map((id) => !!(plan.quiet && plan.quiet(id))), SALES ? [false, true, true, false, false, false, false] : [false, false, false, true, true, false, false]);
   s.eq('registered read-only', OTHER_DOCS.map((id) => s.c.net.reg[id] && s.c.net.reg[id].writable), [false, false]);
+  s.eq('the shared Orders document: written by both apps, never quiet', [plan.writable('orders'), !!(plan.quiet && plan.quiet('orders')), s.c.net.reg.orders && s.c.net.reg.orders.writable], [true, false, true]);
   s.eq('nothing written on load', B.puts().length, 0);
   const info = s.ns.NET.info(s.c);
   s.eq('NET.info', [info.loaded, info.offline, info.pending, info.hasToken, info.docs.slice().sort()], [true, false, 0, true, want.slice().sort()]);
@@ -673,6 +675,26 @@ if (!SALES) {
     s.eq('the plan version went to EXEC-DIV-EL', B.puts().map((x) => x.id).sort(), ['EXEC-DIV-EL', 'portfolio']);
     s.eq('v3 on the broker', ((B.doc('EXEC-DIV-EL').planVersions || []).filter((v) => v.objectiveId === 'OBJ-EL-2026Q4-01').map((v) => v.v)), [1, 2, 3]);
   });
+  /* November 24: workstreams added and removed in a revision */
+  step('Revise plan removing a workstream and adding one writes EXEC-DIV-EL only, its version naming both', async () => {
+    const s = await boot({ search: '?objective=OBJ-EL-2026Q4-01', hub: 'corey@celadyne.com' });
+    const O = 'OBJ-EL-2026Q4-01';
+    s.click('Stage-gates', { within: 'Objective sections' });
+    s.click('Revise plan', { within: 'gates-history' });
+    s.click('Remove workstream Teardown and analysis from the plan', ED);
+    s.click('Add workstream', ED);
+    s.type('Name of workstream C', 'Validation', ED);
+    s.click('Commit v3', ED);
+    hasToast(s, 'Revised plan committed as v3.');
+    await saveNow(s);
+    s.eq('written: EXEC-DIV-EL only (the finish is unchanged)', B.puts().map((x) => x.id), ['EXEC-DIV-EL']);
+    const d = B.doc('EXEC-DIV-EL');
+    s.eq('on the broker: Teardown gone with its gates, Validation added', [d.stageGateSets.filter((x) => x.objectiveId === O).map((x) => x.name),
+      d.stageGates.filter((g) => g.objectiveId === O && /-0?[45]$/.test(g.id)).length], [['Durability', 'Validation'], 0]);
+    const vs = RD.planVersionsOf(d, O);
+    const df = RD.diffPlanSnapshots(vs[1].snapshot, vs[2].snapshot);
+    s.eq('v3 names both', [df.wsRemoved.map((x) => x.name + ': ' + x.gates.length), df.wsAdded.map((x) => x.name + ': ' + x.gates.length)], [['Teardown and analysis: 2'], ['Validation: 0']]);
+  });
 } else {
   step('End objective is saved to BIZ-DIV-BD only', async () => {
     const s = await boot({ search: '?objective=' + K_.objA });
@@ -999,7 +1021,7 @@ step('links from a live view open new browser tabs at whole addresses', async ()
 step('Sales: a live link naming the Experiments tab opens the Overview; Execution opens the tab', async () => {
   const s = await boot({ search: '?objective=' + VIEW_OBJ + '&tab=exp' });
   s.eq(SALES ? 'Sales: the Overview (no Experiments tab since November 3)' : 'Execution: the Experiments tab', [s.c.state.view, s.c.state.tab, s.c.ctx.objId], ['', SALES ? 'overview' : 'exp', VIEW_OBJ]);
-  s.eq('the tabs', s.vals.sh.tabs.map((t) => t.id), ['overview', 'krs', 'gates', 'kanban', 'risks'].concat(SALES ? [] : ['exp']));
+  s.eq('the tabs', s.vals.sh.tabs.map((t) => t.id), ['overview', 'krs', 'gates', 'kanban'].concat(SALES ? ['orders'] : [], ['risks'], SALES ? [] : ['exp']));   // Orders (November 9): Sales' objective takes orders; this Execution one delivers none
 });
 
 step('the whole app: ?tab= opens a tab; "Link to this view" copies the whole address and opens a new tab', async () => {
@@ -1212,6 +1234,102 @@ if (SALES) {
     s.ok(!s.has('Recover stranded execution data') && !s.has('Maintenance'), 'no Maintenance');
   });
 }
+
+/* ------------------------------------------------------------------------ customer orders (November 9) */
+/* the shared Orders document: Sales and Execution both write it, whole-document PUTs like the others; a 412
+   merges field by field (ORD.merge), and two orders added at once get different numbers */
+const ORD_OBJ = SALES ? 'OBJ-BD-2026Q4-01' : 'OBJ-EL-2026Q4-01';
+const ordersOf = (doc) => Object.values((doc && doc.orders) || {});
+async function ordersPage() {
+  return boot(SALES ? { search: '?objective=' + ORD_OBJ + '&tab=orders', hub: 'sam@celadyne.com', role: 'lead' } : { search: '?objective=' + ORD_OBJ + '&tab=orders', hub: 'toru@celadyne.com', role: 'lead' });
+}
+/* this app's change: Sales adds an order, Execution answers PO-1043 */
+function ordersChange(s) {
+  if (SALES) {
+    s.click('Add order');
+    s.type('Customer', 'Bluefin Hydrogen', ED);
+    s.type('Line 1 product', 'PRD-EL-1', ED);
+    s.type('Line 1 quantity', '1', ED);
+    s.type('Line 1 unit price', '93000', ED);
+    s.click('Tentative', { within: 'How firm is the date' });
+    s.click('Add order', ED);
+    return;
+  }
+  s.click('Open PO-1043, Ridgeline Power');
+  s.click('Answer', { within: 'Technical agreement' });
+  s.click('Record agreement');
+}
+step('orders: a change is saved to the Orders document, client calm-1', async () => {
+  const s = await ordersPage();
+  s.eq('the Orders tab, from the link', [s.c.ctx.objId, s.c.ctx.tab], [ORD_OBJ, 'orders']);
+  const etag0 = B.state.orders.etag;
+  ordersChange(s);
+  await saveNow(s);
+  const puts = B.puts('orders');
+  s.eq('one write, If-Match the loaded etag, client calm-1', [puts.length, puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [1, etag0, 'calm-1']);
+  const mine = SALES ? ordersOf(B.doc('orders')).find((o) => o.customer === 'Bluefin Hydrogen') : ordersOf(B.doc('orders')).find((o) => o.no === 1043);
+  s.ok(SALES ? !!mine && mine.no === 1044 : !!(mine && mine.agreement && mine.agreement.by === 'toru@celadyne.com'), 'the broker has it');
+  /* Execution's answer also makes the order's gates in the delivering objective's document (Patch 2, November 9) */
+  s.eq(SALES ? 'only the Orders document was written' : 'the Orders document and the delivering objective\'s Execution document were written', B.puts().map((x) => x.id).sort(), SALES ? ['orders'] : ['EXEC-DIV-EL', 'orders']);
+  if (!SALES) {
+    const ex = B.doc('EXEC-DIV-EL');
+    s.eq('the broker has the gates bound to PO-1043, each saved once', [(ex.stageGates || []).filter((g) => g.orderId === mine.id).map((g) => g.name), B.puts('EXEC-DIV-EL').length], [['Technical agreement', 'Built and tested', 'Shipped'], 1]);
+  }
+  s.eq('saved', s.c.state.save.state, 'saved');
+  s.clean('after saving an order change');
+});
+step('orders: another editor saved first (412): merged field by field and saved again', async () => {
+  const s = await ordersPage();
+  const theirs = B.doc('orders');
+  /* the other editor: Sales took PO-1044 for another customer, and added a file to PO-1043 */
+  const t43 = ordersOf(theirs).find((o) => o.no === 1043);
+  t43.files = (t43.files || []).concat([{ id: 'f-theirs', name: 'Ridgeline-spec-rev-C.pdf', url: 'https://example.com/rev-c.pdf' }]);
+  const base = ordersOf(theirs).find((o) => o.no === 1038);
+  theirs.orders['ord-theirs'] = Object.assign(JSON.parse(JSON.stringify(base)), { id: 'ord-theirs', no: 1044, customer: 'Juniper Grid', history: [] });
+  theirs.seq = 1044;
+  B.put('orders', theirs);
+  ordersChange(s);
+  await saveNow(s);
+  await saveNow(s);
+  const puts = B.puts('orders');
+  s.eq('refused once, then saved merged', puts.length, 2);
+  const got = B.doc('orders');
+  const o43 = ordersOf(got).find((o) => o.no === 1043);
+  s.ok(o43.files.some((f) => f.id === 'f-theirs'), 'their file on PO-1043 is kept');
+  s.ok(ordersOf(got).some((o) => o.customer === 'Juniper Grid' && o.no === 1044), 'their PO-1044 is kept');
+  if (SALES) {
+    const mine = ordersOf(got).find((o) => o.customer === 'Bluefin Hydrogen');
+    s.eq('this page\'s new order moves to the next number', [mine && mine.no, got.seq], [1045, 1045]);
+    s.ok(toasts(s).some((t) => /PO-1044 is now PO-1045: another order took its number\./.test(t)), 'and says so');
+  } else {
+    s.eq('this page\'s answer is kept', o43.agreement && o43.agreement.by, 'toru@celadyne.com');
+    s.ok(toasts(s).indexOf('Saved, merged with a change another editor saved first.') >= 0, 'merged message');
+  }
+  s.eq('the page has the merged document', JSON.stringify(s.c.D.orders), JSON.stringify(got));
+  s.clean('after the merge');
+});
+step('orders: a broker without ORDERS_BIN says so on the save', async () => {
+  const s = await ordersPage();
+  B.once({ method: 'PUT', path: '/state/orders', status: 500, body: { detail: "no bin id configured for doc 'orders' — set env var ORDERS_BIN" } });
+  ordersChange(s);
+  await saveNow(s);
+  s.eq('the save state names the missing variable', [s.c.state.save.state, s.c.state.save.why], ['error', 'Orders not saved: the broker has no ORDERS_BIN yet.']);
+  s.ok(!s.c.state.sim.offline, 'not reported as offline');
+});
+step('orders: a broker with no Orders document yet: the page starts one, the first save creates it', async () => {
+  const docs = Object.assign({}, SAMPLE.docs);
+  delete docs.orders;
+  const s = await boot(Object.assign({ docs: docs }, SALES ? { search: '?objective=' + ORD_OBJ + '&tab=orders', hub: 'sam@celadyne.com', role: 'lead' } : { search: '?objective=' + ORD_OBJ + '&tab=orders', hub: 'toru@celadyne.com', role: 'lead' }));
+  s.eq('a blank document with the three processes (System with site acceptance since Patch 3)', [Object.keys(s.c.D.orders.processes).sort(), ordersOf(s.c.D.orders).length], [['built-to-order', 'from-stock', 'system'], 0]);
+  s.eq('nothing written on load', B.puts().length, 0);
+  s.eq('an empty tab says so', s.vals.ord.tab.emptyText, SALES ? 'No orders yet. Add the first one when a PO arrives.' : 'No orders yet. They appear here when Sales adds an order this objective delivers.');
+  if (SALES) {
+    ordersChange(s);
+    await saveNow(s);
+    const put = B.puts('orders')[0];
+    s.eq('created with If-Match "0", numbered PO-1001', [put && put.ifMatch, ordersOf(B.doc('orders')).map((o) => o.no)], ['0', [1001]]);
+  }
+});
 
 module.exports = { B: B, SAMPLE: SAMPLE, page: page, boot: boot, settle: settle, saveNow: saveNow };
 if (require.main === module) {

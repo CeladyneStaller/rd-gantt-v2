@@ -26,6 +26,17 @@
                 <sc-if value="{{fl.noChecks}}" hint-placeholder-val="{{false}}"><div class="sub">{{fl.emptyChecks}}</div></sc-if>
               </fieldset>
             </sc-if>
+            <sc-if value="{{fl.isOrders}}" hint-placeholder-val="{{false}}">
+              <fieldset class="ped-checks ped-orders" data-k="ped-orders"><legend class="fld">{{fl.label}}</legend>
+                <label class="check ped-check"><input class="cb" type="checkbox" checked="{{fl.ord.on}}" onChange="{{fl.ord.toggle}}"><span class="col g2"><span class="strong">{{fl.ord.word}}</span><span class="sub">{{fl.ord.desc}}</span></span></label>
+                <sc-if value="{{fl.ord.showProducts}}" hint-placeholder-val="{{false}}">
+                  <span class="lab ped-ordp">Products it delivers</span>
+                  <sc-for list="{{fl.ord.products}}" as="x" hint-placeholder-count="3"><label class="check ped-check"><input class="cb" type="checkbox" checked="{{x.on}}" onChange="{{x.toggle}}"><span class="col g2"><span>{{x.label}}</span><span class="sub">{{x.sub}}</span></span></label></sc-for>
+                  <span class="hint">{{fl.ord.prodHint}}</span>
+                </sc-if>
+                <span class="hint">{{fl.ord.note}}</span>
+              </fieldset>
+            </sc-if>
             <sc-if value="{{fl.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag ped-ftag">Classification</span></sc-if>
             <sc-if value="{{fl.hasHint}}" hint-placeholder-val="{{false}}"><div class="hint">{{fl.hint}}</div></sc-if>
           </div>

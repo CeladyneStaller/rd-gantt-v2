@@ -1,0 +1,58 @@
+<!-- correcting a completed order (November 19): what was recorded, the changes it makes, and why; ord.add.fix -->
+<section class="sh-sec" aria-label="What was recorded" data-k="ord-fix-recs">
+  <h3>What was recorded</h3>
+  <div class="note" data-k="ord-fix-note">{{ord.add.fix.note}}</div>
+  <div class="tbox"><table class="tbl ord-fixsteps">
+    <thead><tr><th>#</th><th>Step</th><th>Done on</th><th>Its date</th></tr></thead>
+    <tbody><sc-for list="{{ord.add.fix.steps}}" as="st" hint-placeholder-count="7"><tr data-k="{{st.k}}"><td class="num">{{st.n}}</td><td>{{st.name}}</td><td><sc-if value="{{st.own}}" hint-placeholder-val="{{true}}"><input class="in sm" type="date" aria-label="{{st.aria}}" value="{{st.on}}" onChange="{{st.onOn}}"></sc-if><sc-if value="{{st.ro}}" hint-placeholder-val="{{false}}"><span class="num">{{st.text}}</span></sc-if></td><td class="sub">{{st.from}}</td></tr></sc-for></tbody>
+  </table></div>
+  <sc-if value="{{ord.add.fix.fin}}" hint-placeholder-val="{{false}}"><label class="fld ord-fixfin" data-k="ord-fix-fin">Finished on<input class="in sm" type="date" value="{{ord.add.fix.fin.on}}" onChange="{{ord.add.fix.fin.onOn}}"><span class="hint">{{ord.add.fix.fin.hint}}</span></label></sc-if>
+  <div class="col g8" data-k="ord-fix-ships">
+    <span class="strong">Shipments</span>
+    <sc-for list="{{ord.add.fix.ships}}" as="sh" hint-placeholder-count="2"><div class="ord-fixrec" role="group" aria-label="{{sh.aria}}" data-k="{{sh.k}}">
+      <div class="row wrap g8 ord-fixrow"><span class="sub grow">{{sh.title}}</span><button class="btn xs q" type="button" aria-label="{{sh.removeAria}}" onClick="{{sh.remove}}">Remove</button></div>
+      <div class="row wrap g8 ord-fixrow">
+        <label class="fld">Shipped on<input class="in sm" type="date" value="{{sh.on}}" onChange="{{sh.onOn}}"></label>
+        <sc-for list="{{sh.qtys}}" as="q" hint-placeholder-count="1"><label class="fld" data-k="{{q.k}}">{{q.label}}<input class="in sm num ord-n" inputMode="decimal" aria-label="{{q.aria}}" value="{{q.v}}" onChange="{{q.on}}"></label></sc-for>
+        <label class="fld">Carrier<input class="in sm" value="{{sh.carrier}}" onChange="{{sh.onCarrier}}"></label>
+        <label class="fld">Tracking<input class="in sm" value="{{sh.tracking}}" onChange="{{sh.onTracking}}"></label>
+        <label class="fld">Exporter ref<input class="in sm" value="{{sh.exporterRef}}" onChange="{{sh.onExporterRef}}"></label>
+      </div>
+    </div></sc-for>
+    <div class="row"><button class="btn xs" type="button" data-k="ord-fix-addship" onClick="{{ord.add.fix.addShip}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add a shipment</button></div>
+  </div>
+  <sc-if value="{{ord.add.fix.acc}}" hint-placeholder-val="{{false}}"><label class="fld ord-fixfin" data-k="ord-fix-acc">Received by the customer on<input class="in sm" type="date" value="{{ord.add.fix.acc.on}}" onChange="{{ord.add.fix.acc.onOn}}"></label></sc-if>
+  <sc-if value="{{ord.add.fix.hasInvs}}" hint-placeholder-val="{{false}}"><div class="col g8" data-k="ord-fix-invs">
+    <span class="strong">Invoices</span>
+    <sc-for list="{{ord.add.fix.invs}}" as="v" hint-placeholder-count="1"><div class="ord-fixrec" role="group" aria-label="{{v.aria}}" data-k="{{v.k}}">
+      <div class="row wrap g8 ord-fixrow"><span class="sub grow">{{v.title}}</span></div>
+      <div class="row wrap g8 ord-fixrow">
+        <label class="fld">Number<input class="in sm" value="{{v.number}}" onChange="{{v.onNumber}}"></label>
+        <label class="fld">Amount<input class="in sm num ord-n" inputMode="decimal" value="{{v.amount}}" onChange="{{v.onAmount}}"></label>
+        <label class="fld">Invoiced on<input class="in sm" type="date" value="{{v.on}}" onChange="{{v.onOn}}"></label>
+        <label class="fld">Due<input class="in sm" type="date" value="{{v.dueOn}}" onChange="{{v.onDue}}"><span class="hint">Moves with the invoiced date, unless changed here.</span></label>
+      </div>
+    </div></sc-for>
+  </div></sc-if>
+  <div class="col g8" data-k="ord-fix-pays">
+    <span class="strong">Payments</span>
+    <sc-for list="{{ord.add.fix.pays}}" as="p" hint-placeholder-count="1"><div class="ord-fixrec" role="group" aria-label="{{p.aria}}" data-k="{{p.k}}">
+      <div class="row wrap g8 ord-fixrow"><span class="sub grow">{{p.title}}</span><button class="btn xs q" type="button" aria-label="{{p.removeAria}}" onClick="{{p.remove}}">Remove</button></div>
+      <div class="row wrap g8 ord-fixrow">
+        <label class="fld">Paid on<input class="in sm" type="date" value="{{p.on}}" onChange="{{p.onOn}}"></label>
+        <label class="fld">Amount<input class="in sm num ord-n" inputMode="decimal" value="{{p.amount}}" onChange="{{p.onAmount}}"></label>
+        <label class="fld">Reference<input class="in sm" value="{{p.ref}}" onChange="{{p.onRef}}"></label>
+      </div>
+    </div></sc-for>
+    <div class="row"><button class="btn xs" type="button" data-k="ord-fix-addpay" onClick="{{ord.add.fix.addPay}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add a payment</button></div>
+  </div>
+</section>
+<section class="sh-sec" aria-label="The correction" data-k="ord-fix-why">
+  <h3>The correction</h3>
+  <sc-if value="{{ord.add.fix.hasWords}}" hint-placeholder-val="{{true}}"><ul class="ord-fixwords" data-k="ord-fix-words"><sc-for list="{{ord.add.fix.words}}" as="w" hint-placeholder-count="3"><li data-k="{{w.k}}">{{w.t}}</li></sc-for></ul></sc-if>
+  <sc-if value="{{ord.add.fix.noWords}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="ord-fix-none">Nothing changed yet.</span></sc-if>
+  <sc-if value="{{ord.add.fix.po}}" hint-placeholder-val="{{false}}"><div class="note" data-k="ord-fix-po">{{ord.add.fix.po}}</div></sc-if>
+  <sc-if value="{{ord.add.fix.problem}}" hint-placeholder-val="{{false}}"><div class="note t-warn" data-k="ord-fix-problem">{{ord.add.fix.problem}}</div></sc-if>
+  <label class="fld">Why it’s corrected<textarea class="ta" rows="2" placeholder="e.g. The November 18 import read the dates day first" value="{{ord.add.fix.why}}" onChange="{{ord.add.fix.onWhy}}"></textarea><span class="hint">Kept with the correction: in the order’s history and in Settings › Corrections, with who and when.</span></label>
+  <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
+</section>

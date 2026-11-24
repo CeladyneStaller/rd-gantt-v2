@@ -19,6 +19,12 @@ function pstXDiv(ctx, o) {
   const idn = PLAN.nameOf(PLAN.byId(P, 'division', i.divisionId));
   return { hasX: true, xText: 'Executed in ' + dn, xTitle: 'Executed in ' + dn + '. This objective’s key results and stage-gates live in that division’s execution bin, while its initiative sits in ' + idn + '.' };
 }
+/* Customer orders (November 9): "Takes orders" or "Delivers orders" beside an objective switched on for them */
+function pstOrdTag(o) {
+  const f = ORD.flags(o);
+  const t = f.takes ? 'Takes orders' : f.delivers ? 'Delivers orders' : '';
+  return { hasOrd: !!t, ordText: t };
+}
 /* the "…" menu of one row */
 function pstMenu(C, ctx, ent, rec) {
   const id = rec.id;
@@ -153,7 +159,7 @@ function pstHier(C, ctx) {
         isInit: false, isObj: true, isMs: false, id: o.id, name: o.statement || o.id, cls: 'pst-crow',
         div: '', when: o.quarter ? F.q(o.quarter) : 'No quarter', hasScore: false, score: '', scoreCls: '',
         lineage: lineage('objective', o.id), dmdCls: ''
-      }, pstBandCell(ob), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstMenu(C, ctx, 'objective', o)));
+      }, pstBandCell(ob), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), pstMenu(C, ctx, 'objective', o)));
     });
     PLAN.byOrder((P.milestones || []).filter((m) => m.initiativeId === i.id)).forEach((m) => {
       const st = PLAN.msState(P, m.id);
@@ -222,7 +228,7 @@ function pstCustom(C, ctx) {
       openHref: app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html', openLabel: app === 'sales' ? 'Open in Sales' : 'Open in Execution',
       openApp: () => C.handoff({ app: app, objective: o.id }),
       label: '', count: '', open: 'true', toggle: null, toggleLabel: '', adds: [], hasAdds: false
-    }, pstEndBadge(ctx, o), pstXDiv(ctx, o)));
+    }, pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o)));
   };
   const collect = (n) => (n.objs ? n.objs : (n.children || []).reduce((a, c) => a.concat(collect(c)), []));
   const walk = (nodes, depth, path) => {

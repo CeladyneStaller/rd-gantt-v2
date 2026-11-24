@@ -15,6 +15,8 @@
 .kb-ch{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px 6px 12px;font-weight:600;background:var(--surface-2);border-bottom:1px solid var(--line);border-left:1px solid var(--line-3);min-width:0}
 .kb-corner{color:var(--muted);font-weight:500;border-left:0}
 .kb-chn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-chw{display:flex;flex-direction:column;min-width:0}
+.kb-chs{font-size:11.5px;font-weight:500;color:var(--faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* the order steps a stage stands for (November 10) */
 .kb-dbtn{margin-left:auto;color:var(--muted)}
 .kb-ln{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-top:1px solid var(--line-3);min-width:0}
 .kb-lnadd{margin-top:6px;margin-left:-8px;opacity:.75}
@@ -88,3 +90,5 @@
 }
 /* sheet wrapper keeps the kit's head / scrolling body / footer layout */
 .kb-sheet{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+/* a tile bound to a customer order (mods/ord) */
+.kb-ord{display:block;margin-top:2px;font-size:12px}

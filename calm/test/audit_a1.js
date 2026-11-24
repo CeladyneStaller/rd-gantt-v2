@@ -279,7 +279,7 @@ s.step('A12 sheets: × closes, Escape closes (fixed), dimmed page asks before di
 });
 
 s.step('A13 tabs replace the long page; initiative metrics start collapsed', () => {
-  s.eq('tabs (Kanban its own tab and no Tasks tab since October 15; no Experiments tab in Sales since November 3)', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Risks'].concat(SALES ? [] : ['Experiments']));
+  s.eq('tabs (Kanban its own tab and no Tasks tab since October 15; no Experiments tab in Sales since November 3; Orders on an objective switched on for them since November 9)', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks'].concat(SALES ? [] : ['Experiments']));
   s.eq('initiative metrics collapsed at start', s.vals.initm.open, false);
   s.click('Show initiative metrics');
   s.eq('expands', s.vals.initm.open, true);

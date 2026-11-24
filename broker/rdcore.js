@@ -2294,11 +2294,40 @@
     }).sort().join(',');
   }
   /* What changed between two snapshots. A gate counts once, under the most significant thing that
-     happened to it: removed > added > moved > retargeted > renamed. */
+     happened to it: removed > added > moved > retargeted > renamed.
+     Workstreams too (November 24), when both snapshots list them: wsAdded and wsRemoved each with the gates that
+     came or went with it, wsRenamed, and wsMoved, a gate kept in the plan that changed workstream (also counted
+     under its own change above, if it had one). */
   function diffPlanSnapshots(from, to){
     var a = gatesById(from), b = gatesById(to);
     var out = { added: [], removed: [], moved: [], retargeted: [], renamed: [], reordered: false,
-                finishChanged: false, fromFinish: (from && from.finishDay), toFinish: (to && to.finishDay) };
+                finishChanged: false, fromFinish: (from && from.finishDay), toFinish: (to && to.finishDay),
+                wsAdded: [], wsRemoved: [], wsRenamed: [], wsMoved: [] };
+    if (from && to && Array.isArray(from.sets) && Array.isArray(to.sets)) {
+      var sa = {}, sb = {};
+      from.sets.forEach(function (s) { if (s) sa[s.id] = s; });
+      to.sets.forEach(function (s) { if (s) sb[s.id] = s; });
+      from.sets.forEach(function (s) {
+        if (s && !sb[s.id]) out.wsRemoved.push({ id: s.id, name: s.name || '',
+          gates: (from.gates || []).filter(function (g) { return g && g.setId === s.id && !b[g.id]; }) });
+      });
+      to.sets.forEach(function (s) {
+        if (!s) return;
+        if (!sa[s.id]) {
+          out.wsAdded.push({ id: s.id, name: s.name || '',
+            gates: (to.gates || []).filter(function (g) { return g && g.setId === s.id && !a[g.id]; }) });
+          return;
+        }
+        if ((sa[s.id].name || '') !== (s.name || '')) out.wsRenamed.push({ id: s.id, from: sa[s.id].name || '', to: s.name || '' });
+      });
+      Object.keys(b).forEach(function (id) {
+        var g = b[id], o = a[id];
+        if (o && o.setId != null && g.setId != null && o.setId !== g.setId) {
+          out.wsMoved.push({ id: id, name: g.name, from: o.setId, to: g.setId,
+                             fromName: sa[o.setId] ? (sa[o.setId].name || '') : '', toName: sb[g.setId] ? (sb[g.setId].name || '') : '' });
+        }
+      });
+    }
     Object.keys(a).forEach(function (id) { if (!b[id]) out.removed.push(a[id]); });
     Object.keys(b).forEach(function (id) {
       var g = b[id], o = a[id];
@@ -2339,7 +2368,8 @@
       var d = diffPlanSnapshots(vs[i - 1].snapshot, vs[i].snapshot);
       return { v: v, first: false, counts: {
         added: d.added.length, removed: d.removed.length, moved: d.moved.length,
-        retargeted: d.retargeted.length, renamed: d.renamed.length },
+        retargeted: d.retargeted.length, renamed: d.renamed.length,
+        wsAdded: d.wsAdded.length, wsRemoved: d.wsRemoved.length, wsRenamed: d.wsRenamed.length, wsMoved: d.wsMoved.length },
         reordered: d.reordered, finishChanged: d.finishChanged };
     }
     return null;

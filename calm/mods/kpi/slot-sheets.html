@@ -6,7 +6,7 @@
   </div>
   <div class="sh-body">
     <section class="sh-sec">
-      <sc-if value="{{kpi.tg.pulledSeg}}" hint-placeholder-val="{{false}}"><div class="fld" data-k="readings-source"><span class="lab">Readings</span><div class="seg" role="group" aria-label="Readings"><button type="button" aria-pressed="true">Posted here</button><button type="button" aria-pressed="false" onClick="{{kpi.tg.pulledSeg.pick}}">Pulled from other work</button></div><span class="hint">{{kpi.tg.pulledSeg.hint}}</span></div></sc-if>
+      <sc-if value="{{kpi.tg.pulledSeg}}" hint-placeholder-val="{{false}}"><div class="fld" data-k="readings-source"><span class="lab">Readings</span><div class="seg" role="group" aria-label="Readings"><button type="button" aria-pressed="true">Posted here</button><sc-if value="{{kpi.tg.pulledSeg.hasWork}}" hint-placeholder-val="{{true}}"><button type="button" aria-pressed="false" onClick="{{kpi.tg.pulledSeg.pick}}">Pulled from other work</button></sc-if><sc-if value="{{kpi.tg.pulledSeg.hasOrders}}" hint-placeholder-val="{{false}}"><button type="button" aria-pressed="false" onClick="{{kpi.tg.pulledSeg.pickOrders}}">From the orders</button></sc-if></div><span class="hint">{{kpi.tg.pulledSeg.hint}}</span></div></sc-if>
       <label class="fld"><span class="lab">Name</span><input class="in" type="text" value="{{kpi.tg.name}}" onChange="{{kpi.tg.onName}}" onKeyDown="{{kpi.tg.onKey}}" placeholder="e.g. Power density" disabled="{{kpi.tg.ro}}" autoFocus=""></label>
       <div class="fld">
         <span class="lab">Target type</span>

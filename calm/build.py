@@ -236,6 +236,7 @@ def build(app, publish=False):
         *sample_parts,
         '/* ================= kit/core.js */\n' + read('kit/core.js'),
         '/* ================= kit/merge.js */\n' + read('kit/merge.js'),
+        '/* ================= kit/orders.js */\n' + read('kit/orders.js'),
         '/* ================= kit/repair.js */\n' + read('kit/repair.js'),
         '/* ================= kit/net.js */\n' + read('kit/net.js'),
         *mod_js,

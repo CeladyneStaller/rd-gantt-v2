@@ -1,0 +1,307 @@
+/* ord: customer orders (Sales, Execution, My Projects). Kit tokens only, so dark mode follows. */
+.ord-panel .seg button{display:inline-flex;align-items:center;gap:6px}
+.ord-fn{font-size:11.5px;font-weight:600;color:var(--faint)}
+.seg button[aria-pressed="true"] .ord-fn{color:var(--muted)}
+.ord-tw{overflow-x:auto}
+.ord-tbl td{vertical-align:top}
+.ord-oc{display:flex;flex-direction:column;gap:2px;min-width:240px}
+.ord-ol{font-weight:600;text-align:left}
+.ord-val{font-weight:500}
+.ord-ind{padding-left:15px}
+.ord-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* the order sheet */
+.ord-facts{padding:2px 0 4px}
+.ord-rtbl td{vertical-align:top}
+.ord-cust{padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
+.ord-steps{gap:0;border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.ord-st{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;border-top:1px solid var(--line-3)}
+.ord-st:first-child{border-top:0}
+.ord-st.cur{background:var(--accent-wash)}
+.ord-st.done .strong{color:var(--ink-2)}
+.ord-sn{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line-2);font-size:12px;font-weight:600;color:var(--muted)}
+.ord-st.cur .ord-sn{background:var(--accent);border-color:var(--accent);color:var(--pri-ink)}
+.ord-sacts{flex:none;justify-content:flex-end;max-width:46%}
+.ord-exp{align-items:flex-end;margin-top:6px}
+.ord-hist{max-height:260px;overflow:auto}
+.ord-hat{flex:none;width:120px}
+.ord-addfile{align-items:flex-end}
+
+/* add or change an order */
+.ord-ltbl td{padding:6px 8px}
+/* line numbers, a note under each line (November 9: custom items, line notes, requirements on chosen lines) */
+.ord-ln{width:28px;text-align:right}
+.ord-ltbl thead th:nth-child(2),.ord-ltbl thead th:nth-child(3){width:27%}
+.ord-ltbl thead th:nth-child(4){width:9%}
+.ord-ltbl thead th:nth-child(5){width:12%}
+.ord-ltbl thead th:nth-child(6){width:13%}
+.ord-lb+.ord-lb{border-top:1px solid var(--line-3)}
+.ord-ltbl .ord-lnr td{padding-top:0}
+.ord-ltbl .ord-lni{background:transparent;border-color:var(--line-3)}
+.ord-ltbl .ord-lni:focus{background:var(--surface)}
+.ord-lnote{font-size:12.5px;color:var(--muted);white-space:pre-wrap}
+.ord-lnote::before{content:'Note: ';color:var(--faint, var(--muted))}
+.ord-scl{padding:2px 0}
+.ord-ltbl .sel,.ord-ltbl .in{width:100%}
+.ord-qty{width:72px}
+.ord-unit{width:70px}
+.ord-price{width:104px}
+.ord-terms{width:90px}
+.ord-reqmenu{width:360px}
+.ord-rmi{white-space:normal;align-items:flex-start;padding:8px 10px}
+.ord-reqs{display:flex;flex-direction:column}
+.ord-rh,.ord-rr{display:grid;grid-template-columns:104px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) 64px;gap:10px;align-items:center;padding:8px 12px}
+.ord-rh{font-size:12.5px;font-weight:500;color:var(--muted);background:var(--surface-2);border-bottom:1px solid var(--line-2)}
+.ord-rq{border-top:1px solid var(--line-3)}
+.ord-rq:first-of-type{border-top:0}
+.ord-red{display:flex;flex-direction:column;gap:12px;padding:12px 14px 14px;margin:0 12px 12px;border:1px solid var(--accent-line);border-radius:10px;background:var(--accent-wash)}
+.ord-chev{transition:transform .15s ease}
+.ord-chev.on{transform:rotate(180deg)}
+.ord-n{width:92px}
+.ord-u{width:84px}
+/* a dimension's sizes: length, width (and thickness), a row each (November 10) */
+.ord-axes{display:grid;grid-template-columns:max-content repeat(3,max-content);gap:6px 10px;align-items:center}
+.ord-axes.one{grid-template-columns:max-content repeat(2,max-content)}
+.ord-axes>.lab{font-size:12.5px;color:var(--muted)}
+.ord-axn{font-size:13px;padding-right:4px}
+.ord-chk{align-self:flex-end;min-height:30px}
+.ord-dsteps .faint td{color:var(--faint)}
+
+/* agreed values and the tile and gates made with the answer (Patch 2) */
+.ord-dvs{display:flex;flex-direction:column}
+.ord-dv{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr);gap:12px;align-items:end;padding:10px 12px;border-top:1px solid var(--line-3)}
+.ord-dv:first-child{border-top:0}
+.ord-dv.sz{grid-template-columns:minmax(0,1fr);align-items:start;gap:10px}   /* a dimension of several sizes: its sizes under its name */
+.ord-dv.sz .ord-axn{font-weight:500}
+.ord-dvsz{align-items:flex-start;column-gap:24px}
+.ord-trk .ord-trow{padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
+.ord-tgates{border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:var(--surface)}
+.ord-tg{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid var(--line-3)}
+.ord-tg:first-child{border-top:0}
+.ord-tgd{flex:none;color:var(--muted)}
+
+/* tracking rules (November 10, canvas row 3): the Orders tab's strip, the rule's choices, the targets check */
+.ord-strip{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 20px;font-size:13.5px;line-height:1.45;color:var(--ink-2)}
+.ord-strip>.lab{font-weight:600;color:var(--ink)}
+.ord-todo{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:8px 20px;background:var(--warn-soft);border-top-color:var(--warn-line);color:var(--warn-ink);font-size:13.5px}
+.ord-rset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:18px}
+.ord-lay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ord-opt{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.ord-opt:hover{border-color:var(--field-hover)}
+.ord-opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ord-opt.on{border-color:var(--accent);background:var(--accent-wash);box-shadow:0 0 0 2px var(--accent-ring)}
+.ord-opt:disabled{cursor:default;opacity:.75}
+.ord-opt .oh{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;line-height:1.3}
+.ord-opt .rd{width:16px;height:16px;border-radius:50%;border:2px solid var(--field);background:var(--surface);flex:none}
+.ord-opt.on .rd{border:5px solid var(--accent)}
+.ord-opt .od{font-size:12.5px;line-height:1.45;color:var(--muted)}
+.ord-map{width:100%;border-collapse:collapse;font-size:13px}
+.ord-map th{text-align:left;font-weight:500;font-size:12px;color:var(--muted);padding:7px 10px;background:var(--surface-2);border-bottom:1px solid var(--line-2);white-space:nowrap}
+.ord-map td{padding:6px 10px;border-top:1px solid var(--line-3);vertical-align:middle}
+.ord-map tbody tr:first-child td{border-top:0}
+.ord-map tr.off td{color:var(--faint)}
+.ord-msn{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:8px;border-radius:50%;border:1.5px solid var(--ghost);font-size:10.5px;font-weight:700;color:var(--muted)}
+.ord-ch{align-items:flex-start;padding:8px 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.ord-ch input{margin-top:3px}
+
+/* order processes */
+.ord-pgrid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.ord-pli{display:flex;flex-direction:column;gap:2px;width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ord-pli:hover{border-color:var(--field-hover)}
+.ord-pli.on{border-color:var(--accent-line);background:var(--accent-wash)}
+.ord-psteps{display:flex;flex-direction:column}
+.ord-ph,.ord-pr{display:grid;grid-template-columns:24px minmax(0,1.2fr) 74px minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr) 32px;gap:10px;align-items:center;padding:8px 12px}
+.ord-ph{font-size:12.5px;font-weight:500;color:var(--muted);background:var(--surface-2);border-bottom:1px solid var(--line-2)}
+.ord-pst{border-top:1px solid var(--line-3)}
+.ord-pst:first-of-type{border-top:0}
+.ord-ped{display:flex;flex-direction:column;gap:12px;padding:12px 14px 14px;margin:0 12px 12px;border:1px solid var(--accent-line);border-radius:10px;background:var(--accent-wash)}
+.ord-due{align-items:flex-end}
+
+/* a dimension's area and volume, worked out from its sizes (November 12) */
+.ord-rtbl .ord-calcl,.ord-reqs .ord-calcl{white-space:normal;padding-left:1.1em;text-indent:-1.1em}
+.ord-calc{display:flex;flex-direction:column;gap:6px}
+.ord-calcr{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-height:30px}
+.ord-calcr .check{min-width:190px}
+
+/* key results that read the orders (November 10, Patch B; board 4.2): ticks on the Orders tab, the order's readers */
+.ord-pk{width:34px;padding-right:0}
+.ord-pickbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 20px;background:var(--accent-wash);border-top-color:var(--accent-line);font-size:13.5px;font-weight:500}
+.ord-rds{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.ord-rd{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid var(--line-3)}
+.ord-rd:first-child{border-top:0}
+.ord-rd.off .strong{color:var(--muted)}
+.ord-rdv{align-items:flex-end;text-align:right;min-width:96px}
+.ord-uktbl td{vertical-align:top}
+.ord-uktbl .ord-ukn td:first-child{font-weight:500}
+
+/* what's behind a key result that reads the orders (November 10, Patch C; board 4.3), under its KPIs */
+.ov-views{display:flex;flex-direction:column;gap:14px;margin-top:4px}
+.ov-x{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line-3)}
+.ov-lbl{font-size:12.5px;font-weight:600;color:var(--muted)}
+.ov-on{font-weight:600;text-align:left}
+/* the order-value bar: each order a segment, toward the target */
+.ov-bar{display:flex;flex-direction:column;gap:6px}
+.ov-bt{position:relative;height:24px;border-radius:6px;background:var(--track)}
+.ov-seg{position:absolute;top:0;bottom:0;background:var(--accent);box-shadow:inset -2px 0 0 var(--surface)}
+.ov-seg.first{border-radius:6px 0 0 6px}
+.ov-bp{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+.ov-blb{position:relative;height:36px}
+.ov-blb>.lb{position:absolute;top:0;display:flex;flex-direction:column;gap:1px;padding-left:7px;border-left:1.5px solid var(--line);font-size:12px;line-height:1.3;color:var(--muted);white-space:nowrap}
+.ov-blb b{font-weight:600;color:var(--ink-2)}
+.ov-bpl{position:relative;height:18px}
+.ov-bpl>.pc{position:absolute;top:0;transform:translateX(-50%);font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap}
+.ov-bpl>.pc.l{transform:none}
+.ov-bpl>.pc.r{transform:translateX(-100%)}
+.ov-bpl b{font-weight:600;color:var(--ink)}
+.ov-bax{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted)}
+.ov-bax .mid{text-align:center}
+/* the money from booked to collected: one bar per stage, one scale */
+.ov-mf{display:flex;flex-direction:column}
+.ov-mfr{display:grid;grid-template-columns:110px minmax(0,1fr) 96px;gap:4px 14px;align-items:center;min-height:30px;font-size:13.5px}
+.ov-mfr .k{font-weight:500;color:var(--ink-2)}
+.ov-mfr .b{position:relative;height:14px}
+.ov-mfr .b i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--accent)}
+.ov-mfr .v{text-align:right;font-weight:600;color:var(--ink);white-space:nowrap}
+.ov-mfg{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 14px;align-items:center;min-height:26px;font-size:12.5px;color:var(--muted)}
+.ov-mfg .d b{font-weight:600;color:var(--ink-2)}
+/* invoices */
+.ov-list{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.ov-li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid var(--line-3)}
+.ov-li:first-child{border-top:0}
+.ov-lv{align-items:flex-end;text-align:right;min-width:110px}
+/* a line per order, from PO to shipped complete */
+.ov-tl{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:var(--surface)}
+.ov-tlr{display:grid;grid-template-columns:200px minmax(0,1fr) 230px;gap:0 14px;align-items:center;padding:0 14px;border-top:1px solid var(--line-3)}
+.ov-tlr:first-child{border-top:0}
+.ov-tlr.ax{background:var(--surface-2);border-bottom:1px solid var(--line-2);font-size:12px}
+.ov-tlr.ax+.ov-tlr{border-top:0}
+.ov-tlr.sep{display:block;padding:7px 14px;background:var(--surface-3);font-size:12px;font-weight:600;color:var(--muted)}
+.ov-tln{display:flex;flex-direction:column;gap:1px;min-width:0;padding:7px 0;font-size:13px}
+.ov-tln .ov-on{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-tlk{position:relative;align-self:stretch;min-height:44px}
+.ov-tlr.ax .ov-tlk{min-height:30px}
+.ov-tli{position:absolute;left:10px;right:10px;top:0;bottom:0}
+.ov-tl-g{position:absolute;top:0;bottom:0;width:1px;background:var(--line-3)}
+.ov-tl-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);opacity:.5}
+.ov-tl-sp{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--ghost)}
+.ov-tl-late{position:absolute;top:50%;height:10px;margin-top:-5px;border-radius:2px;background:repeating-linear-gradient(135deg,var(--bad) 0 3px,transparent 3px 6px)}
+.ov-tl-late.fc{background:repeating-linear-gradient(135deg,var(--warn) 0 3px,transparent 3px 6px)}
+.ov-tl-m{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%}
+.ov-tl-m.po{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:var(--surface);border:2px solid var(--ghost)}
+.ov-tl-m.due{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:2px;transform:rotate(45deg);background:var(--surface);border:2px solid var(--ink-2)}
+.ov-tl-m.ok{background:var(--ok);box-shadow:0 0 0 2px var(--surface)}
+.ov-tl-m.bad{border-radius:2px;background:var(--bad);box-shadow:0 0 0 2px var(--surface)}
+.ov-tl-m.part{background:linear-gradient(90deg,var(--ink-2) 50%,var(--surface) 50%);border:2px solid var(--ink-2)}
+.ov-tl-m.fc{background:var(--surface);border:2px dashed var(--ink-2)}
+.ov-tl-ax{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.ov-tl-ax.now{color:var(--accent-ink);background:var(--surface-2);padding:0 4px}
+.ov-tls{display:flex;flex-direction:column;gap:2px;padding:7px 0;font-size:12.5px;line-height:1.4;color:var(--ink-2)}
+.ov-tlleg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 14px;border-top:1px solid var(--line-2);background:var(--surface-3);font-size:12px;color:var(--muted)}
+.ov-tlleg>span{display:inline-flex;align-items:center;gap:7px}
+.ov-tlleg .ov-tl-m{position:static;margin:0;flex:none}
+.ov-tlleg .ov-tl-late{position:static;display:inline-block;width:24px;margin:0;flex:none}
+.ov-tlleg .ov-tl-now{position:static;display:inline-block;width:2px;height:14px;margin:0}
+.ov-rq td{vertical-align:top}
+
+/* My Projects: Needs you */
+.ord-needs{border-color:var(--accent-line)}
+.ord-ntbl td{vertical-align:top}
+.ord-dw{white-space:nowrap}
+@media (prefers-reduced-motion: reduce){.ord-chev{transition:none}}
+@media (max-width: 900px){
+  .ord-pgrid{grid-template-columns:minmax(0,1fr)}
+  .ord-lay{grid-template-columns:minmax(0,1fr)}
+  .ord-rh{display:none}
+  .ord-rr,.ord-pr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ord-dv{grid-template-columns:minmax(0,1fr)}
+  .ord-rd{flex-wrap:wrap}
+  .ov-tlr{grid-template-columns:150px minmax(0,1fr)}
+  .ov-tlr .ov-tls{grid-column:1 / -1;padding-top:0}
+  .ov-mfr{grid-template-columns:84px minmax(0,1fr) 84px}
+  .ov-mfg{grid-template-columns:84px minmax(0,1fr)}
+  .ord-rdv{align-items:flex-start;text-align:left}
+}
+
+/* what's ordered and PO numbers (November 13, canvas row 5) */
+.ord-pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ord-tc{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:66px;padding:10px 10px 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer}
+.ord-tc:hover{border-color:var(--field-hover)}
+.ord-tc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ord-tc svg{color:var(--muted)}
+.ord-tc .d{font-weight:400;font-size:12px;line-height:1.4;color:var(--muted)}
+.ord-tc.on{border-color:var(--accent);background:var(--accent-wash);color:var(--accent-ink);box-shadow:0 0 0 2px var(--accent-ring)}
+.ord-tc.on svg{color:var(--accent)}
+@media (max-width:760px){.ord-pick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ord-ponum{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:36px;padding:0 10px;border:1px dashed var(--field);border-radius:8px;background:var(--surface-2);font-size:14px}
+.ord-tok{display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent-ink);font-weight:700;letter-spacing:.02em}
+.ord-tok.n{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.ord-tok.wait{background:transparent;border:1px dashed var(--field);color:var(--faint, var(--muted));font-weight:500}
+.ord-sep{color:var(--muted)}
+.ord-code{width:96px;text-transform:uppercase}
+.ord-dg{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-3)}
+.ord-dg+.ord-dg{margin-top:8px}
+.ord-bot{align-items:flex-end}
+.ord-dimrow{gap:14px 28px;align-items:flex-end}
+.ord-arrive{align-items:flex-start}
+.ord-dn{width:96px}
+.ord-worked{display:inline-flex;align-items:center;height:36px;padding:0 10px;border:1px dashed var(--field);border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:13.5px;font-weight:600;white-space:nowrap}
+.ord-pre{white-space:pre-wrap}
+/* rich notes (November 19): shown formatted, typed with Bold, Italic and the lists */
+.rt{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+.rt-p{display:flex;flex-direction:column}
+.rt-l{display:block}
+.rt-ul,.rt-ol{margin:0;padding-left:20px}
+.rt-ul{list-style:disc}
+.rt-ol{list-style:decimal}
+.rt-b{font-weight:600}
+.rt-i{font-style:italic}
+.rt-bar{display:flex;gap:2px;align-items:center}
+.rt-tb{width:26px;height:24px;font-size:13px}
+.rt-prev{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:8px;background:var(--surface-2)}
+.ord-lk{margin-left:6px}
+.ord-ltbl .ord-ln{white-space:nowrap}
+.ord-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ord-potbl td{vertical-align:top}
+.ord-kt{align-self:flex-start;margin-top:2px}
+
+/* each type's spec (November 13, Patch 2) */
+.ord-sgrp+.ord-sgrp,.ord-calcs+.ord-sgrp{padding-top:10px;border-top:1px solid var(--line-3)}
+.ord-sgh{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.ord-sgh .sub{font-weight:400}
+.ord-fld{min-width:0}
+/* a choice's or a group of sizes' own label reads as the other fields' labels do */
+.ord-fld>.lab{font-size:12.5px;color:var(--muted);font-weight:500}
+/* a row whose fields line up at the top: the kit's .top is the page's top bar, so not that */
+.ord-tp{align-items:flex-start}
+.ord-tx{width:240px;max-width:100%}
+.ord-ltype{flex-direction:row;align-items:center;gap:8px}
+.ord-calcs{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:10px 0 2px}
+.ord-calcs .ord-sgh{flex-basis:100%}
+.ord-calcv{font-size:13.5px;font-weight:600;color:var(--ink)}
+.ord-calcv .sub{font-weight:400}
+.ord-cktbl td{vertical-align:top}
+.ord-ckc{width:36px;padding-right:0}
+/* the check's name keeps room; a long target (sizes and their area) wraps */
+.ord-ckn{width:34%}
+.ord-ckt{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+/* the payment schedule (Patch 3) */
+.ord-paytbl td{vertical-align:middle}
+.ord-pshare{justify-content:flex-end}
+.ord-pshare .in{width:72px}
+/* the total in red when the shares don't add up to 100%: kit.css's .sub comes after .tx-bad and would grey it */
+[data-k="ord-paytotal"].tx-bad{color:var(--bad-ink)}
+.ord-ckr.off td{color:var(--muted)}
+.ord-ckr.off .tag{opacity:.6}
+/* deleting orders (November 18) */
+.ord-dl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ord-dl li{display:grid;grid-template-columns:minmax(110px,auto) 1fr auto auto;gap:4px 12px;align-items:baseline;font-size:13.5px}
+.ord-dl li .num{text-align:right}
+/* correcting a completed order (November 19) */
+.ord-fixsteps td{vertical-align:middle}
+.ord-fixsteps .in{width:150px}
+.ord-fixfin{max-width:260px}
+.ord-fixrec{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px}
+.ord-fixrow{align-items:flex-start}
+.ord-fixrow .fld{min-width:0}
+.ord-fixrow .in:not(.ord-n){width:150px}
+.ord-fixwords{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}

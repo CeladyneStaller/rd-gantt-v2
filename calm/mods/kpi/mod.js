@@ -411,6 +411,7 @@ const KPI = (function () {
     if (member) badges.push({ label: renamed ? 'Linked: ' + clip(srcNm, 28) : 'Linked', title: 'Inherits from ' + hostLabel(C, ctx, def) + (lk ? ' (' + lk.type + ')' : '') + (renamed ? ', ' + srcNm : '') });
     if (kids) badges.push({ label: 'Defines ' + kids, title: kids === 1 ? 'Another KPI links to this one' : kids + ' other KPIs link to this one' });
     if (T.portfolioHost && doc.kpis && doc.kpis.indexOf(k) >= 0) badges.push({ label: 'Local', title: 'Defined locally in this division; move it to the portfolio from the Planning app' });
+    if (isCalc(k)) badges.push({ label: 'Worked out', title: calcNote(k) });
     const crit = critText(dir, tgt, unit, isBin);
     let critTag = '';
     if (member) critTag = (lk && lk.type === 'direct') ? 'Inherited' : (k.target != null ? 'Override' : 'Inherited');
@@ -435,8 +436,8 @@ const KPI = (function () {
     const edKey = key + '|' + k.id;
     const ed = C.state.kpi_ed && C.state.kpi_ed.k === edKey ? C.state.kpi_ed : null;
     const rdOpen = C.state.kpi_rd && C.state.kpi_rd.k === edKey;
-    const canPost = editable;
-    const viewOnly = isStat && T.ro && !T.readOnly;
+    const canPost = editable && !isCalc(k);
+    const viewOnly = isStat && ((T.ro && !T.readOnly) || isCalc(k));   // an area or volume: its readings to look at
     const menuId = 'kpi.m:' + edKey;
     const menuOpen = C.isMenu(menuId);
     const imp = APP !== 'sales' ? latestImported(doc, k.id) : null;
@@ -541,6 +542,11 @@ const KPI = (function () {
     return { title: n > 1 ? 'Imported from analysis, ' + n + ' readings' : 'Imported from analysis', rows };
   }
 
+  /* an order's area or volume (November 12): its readings are each unit's sizes multiplied (kit/orders.js keeps
+     them in step), so nobody posts or removes them here */
+  function isCalc(k) { return !!(k && Array.isArray(k.calc) && k.calc.length); }
+  const CALC_SIZE = { L: 'length', W: 'width', T: 'thickness' };
+  function calcNote(k) { return 'Worked out: each unit’s ' + k.calc.map((x) => CALC_SIZE[x] || x).join(' × ') + ', from their readings. Post those instead.'; }
   /* ---- readings drawer (statistical KPIs): the sample, its batches, add / remove / new batch ---- */
   /* every reading posted to the sample, from every document in the map (a portfolio target's readings live in the portfolio) */
   function sampleReads(em, src) {
@@ -548,7 +554,8 @@ const KPI = (function () {
   }
   function readSig(u) { return (u.id || '') + '@' + (u.timestamp || 0) + '#' + u.value; }
   function drawerVM(T, k, edKey, info) {
-    const { C, ctx, P, em, doc, editable } = T;
+    const { C, ctx, P, em, doc } = T;
+    const editable = T.editable && !isCalc(k);
     const def = info.def;
     const src = RD.readingSourceId(k, P);
     const stat = def.statistic || 'average';
@@ -606,7 +613,7 @@ const KPI = (function () {
       none: !reads.length,
       noneText: editable ? 'No readings yet. Add the first measurement below.' : 'No readings yet.',
       canEdit: editable,
-      roNote: T.ro ? 'Read-only view — editing is disabled.' : (T.portfolioHost ? 'Readings for this target are posted in the Planning app.' : 'Readings can’t be added here.'),
+      roNote: T.ro ? 'Read-only view — editing is disabled.' : isCalc(k) ? calcNote(k) : (T.portfolioHost ? 'Readings for this target are posted in the Planning app.' : 'Readings can’t be added here.'),
       hasRoNote: !editable,
       v: C.state.kpi_rdFor === edKey ? (C.state.kpi_rdv || '') : '',
       vAria: 'New reading for ' + info.name,
@@ -637,7 +644,7 @@ const KPI = (function () {
     if (num == null) { C.setState({ kpi_rdErr: v ? 'Use a number, like 1.85.' : 'Type a value first.', kpi_rdFor: edKey }); return; }
     const P = buildPool(C, ctx);
     const k = P.find((x) => x.id === kpiId);
-    if (!k || k.pull) return;                                         // a pulled KPI takes no readings
+    if (!k || k.pull || isCalc(k)) return;                            // a pulled KPI takes no readings, nor a worked-out one
     const src = RD.readingSourceId(k, P);
     const pend = C.state.kpi_rdFor === edKey ? (C.state.kpi_rdBatch || '') : '';
     C.mutate((D) => {
@@ -659,7 +666,7 @@ const KPI = (function () {
     C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const i = (doc.kpiUpdates || []).findIndex((u) => readSig(u) === sig);
-      if (i < 0) return false;
+      if (i < 0 || doc.kpiUpdates[i].calc) return false;               // a worked-out reading follows its sizes
       doc.kpiUpdates.splice(i, 1);
     }, { msg: 'Reading removed.' });
     C.setState({ kpi_rdArm: '' });
@@ -835,6 +842,7 @@ const KPI = (function () {
     const doc = docOf(C, ctx), P = buildPool(C, ctx);
     const k = (doc.kpis || []).find((x) => x.id === kpiId);
     if (!k) return;
+    if (k.orderId && typeof ORDERS !== 'undefined' && ORDERS.targetLock(C, k)) { C.toast(ORDERS.targetLock(C, k), 'info'); return; }
     const kids = RD.childrenOf(kpiId, P).length;
     if (kids) { C.toast('This KPI defines a linked metric — unlink its members first (' + plural(kids, 'KPI links', 'KPIs link') + ' to it).', 'err'); return; }
     const nm = RD.kpiName(k, P) || 'this KPI';
@@ -921,6 +929,7 @@ const KPI = (function () {
     if (!pending && !C.guard()) return;
     const pk = kpiId ? (doc.kpis || []).find((k) => k.id === kpiId) : null;
     if (pk && pk.pull && typeof PULL !== 'undefined') { PULL.openEdit(C, ctx, pk); return; }   // a pulled KPI has its own sheet
+    if (pk && pk.orderId && typeof ORDERS !== 'undefined' && ORDERS.targetLock(C, pk)) { C.toast(ORDERS.targetLock(C, pk), 'info'); return; }   // from an order's requirements (mods/ord)
     if (pk && isMember(pk)) { openOverride(C, ctx, pk.id); return; }   // a linked KPI's target is edited as an override
     const d = draftFrom(pk || opts.value || null);
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
@@ -1407,7 +1416,7 @@ const KPI = (function () {
     if (data.record) return (data.keyReads || []).map((k) => ({ id: k.id, name: k.name || k.id, unit: k.unit || '' }));
     const doc = C.D.docs[data.docKey] || docOf(C, ctx);
     const P = pool(C, ctx);
-    return (doc.kpis || []).filter((k) => k.hostType === data.host.type && k.hostId === data.host.id && !k.pull)   // a pulled KPI takes no readings
+    return (doc.kpis || []).filter((k) => k.hostType === data.host.type && k.hostId === data.host.id && !k.pull && !isCalc(k))   // a pulled KPI takes no readings, nor a worked-out one
       .map((k) => ({ id: k.id, name: RD.kpiName(k, P) || k.name || k.id, unit: RD.kpiUnit(k, P) || '' }));
   }
   function cdGuess(targets, record, key) {

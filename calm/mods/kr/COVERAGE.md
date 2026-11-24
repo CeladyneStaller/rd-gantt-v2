@@ -85,6 +85,18 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why). "fixed:" = a bug 
 
 Audit A1 (calm/audit/a1.md) found one gap, now fixed: "Add KPI" / "Link a metric" for non-KPI key results.
 
+## Milestones from orders (November 10, Patch B; mods/ord makes them)
+- [x] A step with `orderId` follows its order (RD.milestoneLiveSteps): its completion, its weight when the key result
+  weighs them by value (`orderWeight: 'value'`), and it leaves with a cancelled order. The row says "Milestones from
+  orders" and how many are part shipped or part paid; opened, Step, Due, Now, Weight, Credit and the progress (board
+  4.3), each step's order a click away. Its own steps are ticked as before; a step from an order never is (the drawer,
+  the editor, My Projects).
+- [x] The editor keeps each step's order, locks its name, date and completion, and weighs the steps from orders
+  equally or by value (worked out at once). Duplicate keeps the weighing. Changing the tracking type drops it.
+- [x] The Overview's review rows, the Gantt and My Projects read the steps as they stand.
+- [x] Patch C: an opened key result includes mods/ord's views of the orders behind its KPIs (`part-krviews.html`); a
+  KPI-based key result whose KPIs all read the orders says "From the orders".
+
 ## Pulled KPIs (added October 19; mods/pull)
 - [x] The key result sheet lists a pulled KPI with a "Pulled" tag and doesn't edit it (no Edit; saving leaves it untouched); only leads, the CTO and the CEO can remove one there. It is never offered as a sample to borrow.
 - [x] Duplicate copies pulled KPIs for leads, the CTO and the CEO; anyone else's copy leaves them with the original and the toast says so.

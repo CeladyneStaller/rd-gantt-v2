@@ -656,11 +656,15 @@ function planRevision() {
     vs.slice().reverse().forEach((r, i) => {
       const sm = RD.planVersionSummary(doc, EL1, r.v), c = sm.counts || {};
       const want = [];
+      if (c.wsAdded) want.push(c.wsAdded + (c.wsAdded === 1 ? ' workstream' : ' workstreams') + ' added');
+      if (c.wsRemoved) want.push(c.wsRemoved + (c.wsRemoved === 1 ? ' workstream' : ' workstreams') + ' removed');
+      if (c.wsRenamed) want.push(c.wsRenamed + (c.wsRenamed === 1 ? ' workstream' : ' workstreams') + ' renamed');
       if (c.added) want.push(c.added + (c.added === 1 ? ' gate' : ' gates') + ' added');
       if (c.removed) want.push(c.removed + (c.removed === 1 ? ' gate' : ' gates') + ' removed');
       if (c.moved) want.push(c.moved + ' moved');
       if (c.retargeted) want.push(c.retargeted + ' retargeted');
       if (c.renamed) want.push(c.renamed + ' renamed');
+      if (c.wsMoved) want.push(c.wsMoved + ' changed workstream');
       if (sm.reordered) want.push('Reordered');
       if (sm.finishChanged) want.push('Finish moved');
       s.eq('chips v' + r.v, H.rows[i].chips.map((x) => x.t), want);
@@ -672,12 +676,17 @@ function planRevision() {
     s.click('Compare to v1', { within: 'gates-history' });
     const df = RD.diffPlanSnapshots(vs[0].snapshot, vs[1].snapshot);
     const L = s.vals.gates.shCmp.lines;
-    s.eq('compare lines = diffPlanSnapshots', L.map((l) => l.k), [].concat(df.added.map(() => 'Added'), df.removed.map(() => 'Removed'), df.moved.map(() => 'Moved'), df.retargeted.map(() => 'Retargeted'), df.renamed.map(() => 'Renamed'), df.finishChanged ? ['Finish'] : [], df.reordered ? ['Reordered'] : []));
+    const told = {}; df.wsAdded.concat(df.wsRemoved).forEach((w) => w.gates.forEach((g) => { told[g.id] = 1; }));
+    s.eq('compare lines = diffPlanSnapshots', L.map((l) => l.k), [].concat(df.wsAdded.map(() => 'Added'), df.wsRemoved.map(() => 'Removed'), df.wsRenamed.map(() => 'Renamed'),
+      df.added.filter((g) => !told[g.id]).map(() => 'Added'), df.removed.filter((g) => !told[g.id]).map(() => 'Removed'), df.moved.map(() => 'Moved'), df.retargeted.map(() => 'Retargeted'), df.renamed.map(() => 'Renamed'),
+      df.wsMoved.map(() => 'Workstream'), df.finishChanged ? ['Finish'] : [], df.reordered ? ['Reordered'] : []));
     df.moved.forEach((m, i) => s.ok(L.some((l) => l.k === 'Moved' && l.t.indexOf((m.name || m.id) + ': ' + fdy(m.from) + ' to ' + fdy(m.to)) === 0), 'moved line ' + m.name));
     s.expect('“' + vs[1].reason + '”');
     s.c.closeAllSheets(); s.render();
     s.click('View', { within: 'gates-history' });
-    s.eq('v1 view lists its gates', s.vals.gates.shCmp.gates.map((g) => g.name), vs[0].snapshot.gates.map((g) => g.name || g.id));
+    const snap1 = vs[0].snapshot;
+    s.eq('v1 view lists its gates under its workstreams', s.vals.gates.shCmp.groups.map((w) => [w.name, w.gates.map((g) => g.name)]),
+      snap1.sets.map((w, i) => ['Workstream ' + 'ABCDEFGH'[i] + ': ' + w.name, snap1.gates.filter((g) => g.setId === w.id).map((g) => g.name || g.id)]));
     s.c.closeAllSheets(); s.render();
     s.clean('history');
   });
@@ -1876,7 +1885,7 @@ function salesNoExperiments() {
   const s = fresh();
   s.step('S-X Sales: no Experiments tab, no Current step card, no logic tree; the stored tree is kept', () => {
     const before = JSON.stringify(docOf(s, 'BIZ-DIV-BD').etbTrees['OBJ-BD-2026Q4-01']);
-    s.eq('the tabs', s.vals.sh.tabs.map((t) => t.id), ['overview', 'krs', 'gates', 'kanban', 'risks']);
+    s.eq('the tabs', s.vals.sh.tabs.map((t) => t.id), ['overview', 'krs', 'gates', 'kanban', 'orders', 'risks']);   // Orders: it takes orders (November 9)
     s.eq('no step or logic tree module on the board', [!!s.ns.MODS.step, !!s.ns.MODS.etb, s.vals.step, s.vals.etb], [false, false, undefined, undefined]);
     s.eq('nothing about experiments on the Overview', [s.has((el) => el.attrs['data-k'] === 'ov-step'), s.has('Open experiments'), s.has('Record outcome')], [false, false, false]);
     s.ok(!!before && JSON.parse(before).experiments, 'the sample keeps its pilot-offer tree');

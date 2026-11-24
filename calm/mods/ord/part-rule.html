@@ -1,0 +1,44 @@
+<fieldset class="ord-rset" disabled="{{$T.ro}}">
+  <div class="col g8" role="group" aria-label="Gates" data-k="ord-rgates">
+    <span class="lab">Gates</span>
+    <div class="ord-lay">
+      <sc-for list="{{$T.layouts}}" as="x" hint-placeholder-count="4"><button class="{{x.cls}}" type="button" aria-pressed="{{x.on}}" aria-label="{{x.label}}" title="{{x.desc}}" data-k="{{x.k}}" onClick="{{x.pick}}"><span class="oh"><span class="rd" aria-hidden="true"></span>{{x.label}}</span><span class="od">{{x.desc}}</span></button></sc-for>
+    </div>
+    <sc-if value="{{$T.isShared}}" hint-placeholder-val="{{false}}">
+      <div class="row wrap g8 ord-tsel" data-k="ord-shared">
+        <label class="fld">Workstream<select class="sel sm" value="{{$T.setV}}" onChange="{{$T.onSet}}"><sc-for list="{{$T.setOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+        <sc-if value="{{$T.isNewSet}}" hint-placeholder-val="{{false}}"><label class="fld">Its name<input class="in sm" placeholder="e.g. Customer orders" value="{{$T.setName}}" onChange="{{$T.onSetName}}"></label></sc-if>
+        <div class="fld"><span class="lab">In it</span><div class="seg" role="group" aria-label="In it"><sc-for list="{{$T.perSegs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+      </div>
+    </sc-if>
+    <span class="sub" data-k="ord-effect">{{$T.effect}}</span>
+  </div>
+  <div class="col g8" role="group" aria-label="Steps">
+    <span class="lab">Steps</span>
+    <div class="tbox"><table class="ord-map">
+      <thead><tr><th>Step</th><th>Gate</th><th>Targets</th><th>Tile stage while here</th></tr></thead>
+      <tbody><sc-for list="{{$T.rows}}" as="r" hint-placeholder-count="7"><tr class="{{r.cls}}" data-k="{{r.k}}">
+        <td><span class="ord-msn">{{r.n}}</span>{{r.name}}<sc-if value="{{r.isSales}}" hint-placeholder-val="{{false}}"> <span class="tag">Sales</span></sc-if></td>
+        <td><sc-if value="{{r.isGate}}" hint-placeholder-val="{{true}}"><label class="check"><input class="cb" type="checkbox" aria-label="{{r.gateAria}}" checked="{{r.gateOn}}" disabled="{{r.gateDis}}" onChange="{{r.onGate}}">Gate</label></sc-if><sc-if value="{{r.isSales}}" hint-placeholder-val="{{false}}"><span class="faint">Sales’ step</span></sc-if></td>
+        <td><sc-if value="{{r.canTarget}}" hint-placeholder-val="{{false}}"><label class="check"><input type="radio" name="ord-tgt" aria-label="{{r.tAria}}" checked="{{r.tOn}}" disabled="{{r.tDis}}" onChange="{{r.onTarget}}">{{r.tWord}}</label></sc-if></td>
+        <td><sc-if value="{{r.hasStage}}" hint-placeholder-val="{{true}}"><select class="sel sm" aria-label="{{r.stageAria}}" value="{{r.stageV}}" onChange="{{r.onStage}}"><sc-for list="{{r.stageOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></sc-if><sc-if value="{{r.noStage}}" hint-placeholder-val="{{false}}"><span class="faint">—</span></sc-if></td>
+      </tr></sc-for></tbody>
+    </table></div>
+    <span class="hint">{{$T.targetsHint}}</span>
+  </div>
+  <div class="col g8" role="group" aria-label="Tile" data-k="ord-rtile">
+    <span class="lab">Tile</span>
+    <sc-if value="{{$T.hasBoards}}" hint-placeholder-val="{{true}}">
+      <label class="check"><input class="cb" type="checkbox" checked="{{$T.tileOn}}" onChange="{{$T.onTile}}">A tile per order</label>
+      <sc-if value="{{$T.tileOn}}" hint-placeholder-val="{{true}}">
+        <div class="row wrap g8 ord-tsel">
+          <label class="fld">Board<select class="sel sm" value="{{$T.boardV}}" onChange="{{$T.onBoard}}"><sc-for list="{{$T.boardOpts}}" as="o" hint-placeholder-count="1"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+          <div class="fld"><span class="lab">Swimlanes</span><div class="seg" role="group" aria-label="Swimlanes"><sc-for list="{{$T.laneSegs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+          <sc-if value="{{$T.isOneLane}}" hint-placeholder-val="{{true}}"><label class="fld">Swimlane<select class="sel sm" value="{{$T.laneV}}" onChange="{{$T.onLane}}"><sc-for list="{{$T.laneOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></sc-if>
+        </div>
+        <span class="hint">{{$T.tileHint}}</span>
+      </sc-if>
+    </sc-if>
+    <sc-if value="{{$T.noBoards}}" hint-placeholder-val="{{false}}"><span class="sub">{{$T.noBoardText}}</span></sc-if>
+  </div>
+</fieldset>

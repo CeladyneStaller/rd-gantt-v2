@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-build.py — build the five apps and refresh the broker's engine copy
+build.py — build the six apps and refresh the broker's engine copy
 ===================================================================
 
 The apps are the Calm workspace (source in calm/). This builds them from calm/ against this repo's own
 rdcore.js and writes the single-file pages beside this script (RD_OUT overrides):
 
-    planning_app.html  execution_app.html  sales_app.html  product_designer.html  my_projects.html
+    planning_app.html  execution_app.html  sales_app.html  product_designer.html  my_projects.html  orders_app.html
 
-    python build.py            # build the five apps
+    python build.py            # build the six apps
     python build.py --check    # run the Node core harness and every Calm suite first, then build
 
 The old shell templates (*_app.template.html) are retired; calm/ is the source of truth for the pages.
@@ -27,7 +27,7 @@ SANDBOX = os.path.isdir("/mnt/user-data/outputs") and os.path.isdir("/home/claud
 OUT = os.environ.get("RD_OUT") or ("/mnt/user-data/outputs" if SANDBOX else HERE)
 CORE = os.path.join(HERE, "rdcore.js")
 CALM = os.path.join(HERE, "calm")
-PAGES = ("planning_app.html", "execution_app.html", "sales_app.html", "product_designer.html", "my_projects.html")
+PAGES = ("planning_app.html", "execution_app.html", "sales_app.html", "product_designer.html", "my_projects.html", "orders_app.html")
 
 # The broker deploys from its own root, so the engine it serves to the R&D Hub is a SECOND copy of rdcore.js
 # living in the broker's directory. A copy you have to remember to make is a copy that drifts — and when it

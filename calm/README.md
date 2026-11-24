@@ -1,4 +1,4 @@
-# calm/ — the source of the five apps
+# calm/ — the source of the six apps
 
 The pages at the repo root are built from this folder. Edit here, never the built pages.
 
@@ -9,13 +9,14 @@ The pages at the repo root are built from this folder. Edit here, never the buil
 | `sales_app.html` | `apps/exec` with the `sales` flag | `Sales-A` |
 | `product_designer.html` | `apps/spec` | `Spec-A` |
 | `my_projects.html` | `apps/mine` | `Mine-A` |
+| `orders_app.html` | `apps/orders` | `Orders-A` |
 
 ## Build
 
 From the repo root:
 
 ```
-python build.py            # writes the five pages beside build.py
+python build.py            # writes the six pages beside build.py
 python build.py --check    # runs core.test.js and every Calm suite first
 ```
 
@@ -29,7 +30,8 @@ markers so `build_rdcore.py` can check every copy.
 
 - `kit/` — shared by every app: `core.js` (component, formatting, dialogs, save state, Hub sign-in),
   `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge for the
-  portfolio), `repair.js` (load-time clean-up of stored documents), `kit.css`.
+  portfolio), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `repair.js`
+  (load-time clean-up of stored documents), `kit.css`.
 - `mods/<name>/` — feature modules (key results, KPIs, pulled KPIs, stage gates, kanban, FMEA, experiments,
   initiative metrics, the Overview's review table, Gantt, specifications …): `mod.js`, its templates and
   CSS, and `seed.js` for the sample data.
@@ -57,12 +59,86 @@ a real broker on this machine are described in `test/live/README.md`.
 - Saves are whole-document PUTs with `If-Match`, 0.7 s after the last change (2.5 s at most while typing),
   and carry `"client": "calm-1"`. The broker refuses saves from pages that don't (an old tab after an
   update) with 426, and the page asks to be reloaded.
-- Someone else saved first (412): the portfolio merges field by field and saves again; any other document
-  reloads and the unsaved change has to be re-applied, as before.
+- Someone else saved first (412): the portfolio merges field by field and saves again, and so does the
+  Orders document (order by order; a new order whose number another editor took moves to the next free
+  number); any other document reloads and the unsaved change has to be re-applied, as before.
 - Every page polls for other editors' changes every 25 s, keeps unsaved changes through a dropped connection
   and retries, and asks before closing with unsaved changes.
 - Who you are comes only from the Hub sign-in. Planning edits are limited to the CTO and CEO; `?readonly`
   and present mode never write.
+- Customer orders (`mods/ord`, November 9): Planning switches an objective on to take orders (business) or
+  deliver them (R&D) and gives each product an order process. One shared `orders` document (the broker's
+  `ORDERS_BIN`) holds every order and the order processes. Sales adds and runs orders on the Orders tab and keeps
+  the processes in Settings; Execution answers the technical agreement and marks building, testing, packing and
+  shipments; My Projects' Needs you lists what each person is asked to do, approvals included. Every step records
+  who marked it, so marking one needs the Hub sign-in. Each delivering objective tracks its orders in its own
+  document by a rule per order process, set on Execution's Orders tab and kept in the Orders document (November 10):
+  when technical agrees or as soon as an order arrives, a gate per technical step in the order's own workstream, in
+  a workstream per step, or in one shared workstream (or one gate per order there, passing when it ships), and a tile
+  whose kanban stage follows the order's step. One order can be tracked its own way (Custom tracking); a changed rule
+  never moves an order by itself, the Orders tab offers to. Tiles and gates stay bound to the steps both ways (the
+  requirements are the carrying gate's targets; dragging a tile on marks the step it leaves). A key result can read the
+  orders themselves ("From the orders" on Add KPI): twenty measures in four families since November 10 (money:
+  value received, shipped and invoiced, cash, backlog, owed and overdue, days to get paid; delivery and delays: shipments
+  and orders on time, working days late, forecast slip, lead time, agreement; requirements by name; orders and units),
+  by customer and process too, or only the orders ticked, with Count and Share by value. Left blank (November 13), its
+  target comes from the orders: each order's own target for a requirement, what the orders promise for dates and terms,
+  for money and units what the POs received in the period ask for (November 18), every one for on time and met;
+  typed, a target overrides it.
+  Nobody posts readings for it; the Hub shows no value
+  for it, since it doesn't load the Orders document. Orders ticked on the Orders tab can be used in a key result
+  (Patch B): as its milestones, a step per order that follows it (done when the order ships complete, is agreed,
+  passes Built and tested, is delivered, invoiced or paid; weighed equally or by value; credit by units shipped or
+  the share paid; a cancelled order's step leaves), or as a KPI on just those orders; every order lists the key
+  results that read it, and each can leave it out with a reason. Opened, such a key result shows the orders behind its
+  numbers (Patch C): the order-value bar, the money from booked to collected, the invoices, a line per order from PO to
+  shipped complete, and the requirement readings per order. An order's lines can be custom items, made to order and not in
+  the catalog, each line takes a note, a requirement can apply to every line or to the lines picked, and the ship
+  date can be ASAP. A dimension is a single size, a length and width, or a length, width and thickness, each size
+  with its own values and unit; agreeing makes one KPI per size on the test gate ("Membrane - Width"): the average
+  reading within a ± or min / max range, or the largest or smallest reading for at most or at least (November 10).
+  Its area (L × W) and, with a thickness, its volume (L × W × T) can be ticked under the sizes (November 12): each
+  becomes a KPI beside them ("Membrane - Area"), its target the sizes' limits multiplied (their nominals give its
+  nominal), in the length's unit squared or cubed or another picked (mm², cm², m², in²); its readings are worked out,
+  each unit's nth length times its nth width (and thickness), so nobody posts them.
+  Orders by product type (November 13, Patch 1): each catalog product has a type (Planning, Edit product: membrane,
+  CCM, unitized CCM, MEA, stack, system); Add order starts with what's ordered, and every order's PO number is made
+  from the customer's code, its type's code and one counter (TAM-MEM-1052; orders already added kept their number,
+  PO-1043 is RID-STK-1043). The order sheet kept today is carried field by field: point of contact, shipping address
+  and country, order notes, the customer's requirements in their words, each line's dimensions in its type's terms;
+  Execution's technical update records what was made (names from the PO number, number made, the process record,
+  dimensions as made, notes, finished, shipped with the exporter ref) and marks its steps; Record delivery records
+  who received it, the condition, and whether the customer accepts it (a rejection leaves Delivered open).
+  Settings › PO numbers keeps the customer and type codes.
+  Patch 2 (November 13): each typed line has its type's build spec on Add order (a membrane's form and thickness, a
+  CCM's areas and loadings, a frame, a stack's rating and factory test, a system's capacity and site), what's worked
+  out from it (areas, catalyst metal, a stack's current and hydrogen, a system's hydrogen and water) and how it ships.
+  What can be checked becomes a requirement, ticked by default; a From stock order with only those skips Technical
+  agreement unless a value is off the model's catalog spec. Execution's answer shows the spec; the technical update
+  shows each requirement's result from its targets.
+  Patch 3 (November 13): a third process, System with site acceptance (Built, Factory acceptance, Shipped, Received
+  at site, Installed, Site acceptance, Paid), joins the Orders document once. Any order can split its invoice into a
+  payment schedule, each milestone its own invoice on a step (a system's starts 30% with the order, 60% on shipping,
+  10% at site acceptance); the order sheet lists each invoice and its payments, and a payment names the invoice it
+  pays. Technical records Installed and Site acceptance in its technical update after Sales' receipt at site. A gate
+  passed by its targets marks the steps done by hand just before it. Key results reading invoices count each one.
+  November 14: a key result's Total of an area or volume from the orders counts every unit shipped: each shipment's
+  units × one unit's area (the average of the order's readings), in the quarter it shipped. An order partly read
+  counts its readings so far ("1 of 6 read so far"), so each reading technical posts moves the key result at once.
+  Add KPI over the orders reads the product-type spec: a value each line of a type asks for (a thickness, a loading,
+  a rated power) or one worked out from it (the membrane for the order, catalyst metal, hydrogen made), from one type
+  or several as one (membrane m² on membrane and CCM orders), with every statistic; a Total counts every unit (2 stacks
+  × 25 kW). Any order measure keeps to orders of a type, or with a spec value ("Cells: 22"). Then (row 7) the sheet
+  asks what to track first: On the POs (what they ask for when each arrives: value, orders, units, an amount from the
+  spec; you type the target) or Delivering them (how much of it is made, shipped or delivered, and for value invoiced,
+  paid and still to ship; left blank, the target is what the POs received in the period ask for, the figure On the
+  POs gives, November 18), then On time, Getting paid and Requirements. Technical's number made is kept with its date.
+  November 15: a membrane line taken by area (40 m², 2,000 cm², 500 sq ft) with no sizes reads its quantity as its
+  area, and roll goods' area each is one roll's; types read together may come in units of one kind (cm² and m²),
+  converted; a number statistic of a spec value, one worked out or a requirement's reading shows in any unit of its
+  kind (the target row's Unit), its readings and the target from the orders converted. Each ticked type says where
+  lines it doesn't count are (other objectives' orders, a filter, no type in Planning), with Count every objective's
+  orders.
 - Execution and Sales open one objective's view on a page of its own with `?objective=…&view=overview|krs|gates|kanban`
   (no sidebar, top bar or tabs; add `&readonly` for view only). "Link to this view" beside the tabs makes the
   link; `?item=` highlights an item and `?tab=` opens the whole app on a tab.
@@ -72,6 +148,12 @@ a real broker on this machine are described in `test/live/README.md`.
 - On the Overview's review table, a key result's KPIs and a stage-gate's targets take readings the way the
   KPI tables on the Key results and Stage-gates tabs do: click the value to post one; a statistical KPI opens
   its readings.
+- Execution's Revise plan (`mods/gates`) adds, renames and removes whole workstreams as well as gates (November 24).
+  A removed workstream takes every gate in it, passed ones too, with their targets, readings and links; Plan history
+  keeps them in the earlier versions. Comparing two versions names the workstreams added (with their new gates),
+  removed (with the gates that went with them) and renamed, and the gates that changed workstream
+  (`RD.diffPlanSnapshots`: `wsAdded`, `wsRemoved`, `wsRenamed`, `wsMoved`), changes made on the Stage-gates tab since
+  the last version included. A new workstream never takes an id that plan history names.
 - Pulled KPIs (`mods/pull`): leads (in the divisions the Hub roster says they lead: `leadDivisions`,
   `leadUnits`, or a `leadOf` naming the division), the CTO and the CEO can add a key result KPI or a gate
   target whose readings are pulled from other work (every matching objective's score or days behind schedule,
@@ -89,6 +171,85 @@ a real broker on this machine are described in `test/live/README.md`.
   BIZ-… document. An objective's title opens it in Execution or Sales in a new tab (`?objective=`). `?view=owned|team`
   and `?quarter=all|2026Q4` pick the view and the quarters (default: this quarter and later). The Hub tile for
   `my_projects.html` is added in the Hub.
+- Orders (`apps/orders`, November 15, row 6 of the orders canvas) is every order in one app, over the same Orders
+  document and orders engine: an Overview (tiles, a row per product type, orders received each month stacked by type,
+  lead time by type, customers split by type, what needs attention), a page per type in its own units (samples and
+  roll goods apart, by model, what's worked out from the spec, each order's lead time, its customers and open orders),
+  and Ordered and shipped (every order in one table; status, type, customer, text and period filters whose totals
+  follow; a row's shipments in place; Export CSV, a row per order line). The figures are `ORD.facts`, `rollup` and
+  `typeRollup` (orders received in the period, this year by default; on time and lead time as key results count
+  them; an order of two types under each, once in the totals; cancelled orders listed, never counted). A row's menu
+  offers the person's own next steps through the sheets Sales and Execution use: what they may already do there on
+  their own objectives' orders, a lead's on the division's, the CTO's and CEO's on any; Add order asks which Sales
+  objective takes the order and which Execution objective delivers it, and Order again copies one. The CTO, the CEO
+  and leads may leave either one blank (November 18): such an order shows in this app only, any of them moves it
+  along, and picking its objectives later in Change order hands it to their owners. They also Import CSV: a row per
+  order line, the columns Export CSV writes (Export CSV now adds each line's Shipped on, the order's Delivered on and,
+  with money, Invoice, Invoiced on and Paid on) matched by name and changeable, read from a file (UTF-8 or
+  Windows-1252, commas, semicolons or tabs, up to 5 MB) or pasted; each order arrives with its history (shipments,
+  delivery, invoice, payment, the steps before them done), a PO number already here or a cancelled order is skipped,
+  and rows with a problem are left out with why (`ORD.csvParse`, `importMatch`, `importPlan`, `importApply`). The
+  technical update comes in too (November 18): each line's names, number made, process record, dimensions as made
+  (read in any length or weight unit) and notes on production, by the names the update shows them by ("Notes on the
+  CCMs", "Transfer press"), the finished date marking the steps done by hand, a system's installed and site
+  acceptance dates, and each shipment's exporter ref; Export CSV writes the same columns for the types it exports.
+  The CTO and the CEO delete orders, not just cancel them (November 18): Delete order on a row's menu and the order's
+  sheet, and many at once with Select on Ordered and shipped. A sheet says what goes and asks them to tick that they
+  understand; the orders go with their history, their tile and open gates in Execution as when work stops (passed
+  gates stay), their numbers aren't given out again, and Settings › Deleted orders keeps a log of who deleted which,
+  when and why (`ORD.deleteOrders`, `ORD.deletions`; a deletion merges on a 412 like any change). Ship Out Samples
+  (November 18) holds everything Export CSV writes, a row per order line (`ORD.gridOf`): Columns picks the ones shown
+  and their order (dragged, or moved with the arrows; twelve by default, the rest listed by the part of the order
+  they tell), any column sorts by its header or Sort by, either way, with Then by and And then by for ties (or
+  Shift-click a header), and Group by puts the lines under a heading per value (a date by its month, where it is by
+  the step it's at) that folds, one at a time or all; Show, Find and the period pick the orders. Ordered and shipped
+  sorts by any column too, by up to three levels, and groups its orders by customer, type, where it is, month ordered
+  or held to, firmness or objective, under headings that fold (`ORD.sortBy`, `ORD.sortByAll`, `ORD.groupBy`). Both
+  views are saved to the person's account: the broker keeps them per signed-in person (`/prefs`, area `ordersApp`,
+  only what differs from the default, folded groups by a short hash), a change it hasn't confirmed waits in the
+  browser and goes on the next load, and signed out the browser keeps them. Ship Out Samples' cells change in place
+  (November 19), as the person may, without opening the order: Sales (the CTO, the CEO, a lead of the division
+  that takes it, its owners) the customer, customer PO, order date, quantity, unit, unit price and firmness of an
+  order not closed, saved as Change order saves them, with its checks and history (a quantity, unit or firmness
+  reopens Technical agreement, said under the cell first); technical (who delivers it) the line's update, a column
+  at a time as Import CSV reads it (names, number made, the process record, sizes as made, notes on production;
+  `ORD.setTech`), and the carrier, tracking and exporter ref of the line's last shipment (`ORD.setShipText`), on any
+  order not cancelled. Enter or leaving the cell saves; Escape leaves it; a refusal stays in the cell. A button before
+  each line opens its order. A long cell shows two lines and, clicked, all of it in place (Show less or Escape puts it
+  back; one at a time; scrolled into sight); a cell being changed is a box tall enough for its text. Production notes
+  are rich text (November 19): kept as text with a few marks, **bold**, *italic*, "- " and "1. " lists (`ORD.richOf`,
+  `richPlain`, `richWrap`, `richList`, `richEnter`), so search, sort, group and the CSVs read them as before; shown
+  formatted on the order and in full; typed in a box with Bold, Italic, Bulleted list and Numbered list above it,
+  Ctrl/Cmd+B and Ctrl/Cmd+I, Enter going on with a list, and a preview (in a cell, Ctrl/Cmd+Enter or leaving it
+  saves). A box that formats as you type would build the page from the note's text, which the board's rules forbid,
+  so the box shows the marks and the preview what they do. The CTO and the CEO correct completed orders (November 19)
+  without reopening them: Correct order, on a completed order's sheet and its row's menu, opens Change order's sheet
+  with what was recorded under it (each step's own date, the shipments, the delivery, the invoices, the payments, the
+  finished date; `ORD.fixRecords`, `fixApply`), and Correct completed orders, on Ship Out Samples, asks why once, then
+  those orders' cells change in place, dates too. A correction must leave every step done (`ORD.stillOpen`), asks why,
+  reopens nothing, and goes in the order's history as each change before and after (`ORD.fixWords`, `fixNote`; without
+  amounts for those who don't see money) and in the Orders document's log of corrections (`ORD.logFix`, `fixLog`;
+  Settings › Corrections for the CTO and the CEO, with the whole list as a CSV). A corrected customer or type gives the
+  order the PO number they call for, the one it had kept (`ORD.refAfter`, `reref`). An order added from November 19 on
+  names its units (`ORD.snGive`, `order.serials`): CT-1, CT-2 … one per unit, each customer counting its own
+  (`numbering.customers[key].sn`, never given twice; a line sold by area, length or weight none, roll goods one a roll),
+  in `line.made.names`, which technical renames as before. "CT-1 thru CT-10" reads as each of the ten (`ORD.snItems`), and
+  Ship Out Samples, the order's sheet and Record delivery show each run that way (`ORD.snShow`). The names follow the
+  order (`ORD.snFollow`): a new line is named, more units take the customer's next, fewer drop the last ones, another
+  customer gives its own next, each said in the history; two pages naming at once merge with the later page's moved on
+  (`ORD.snMerge`). Import CSV names the units of orders not shipped yet, unless unticked; orders saved before keep what
+  they have. Requirements the spec makes count as an order's from the start, so an order imported or
+  saved before its spec made them isn't reopened by saving them (`ORD.reopens` given the catalog). PO numbers count by
+  customer once the CTO or the CEO renumbers them in Settings › PO numbers (November 19, once): each customer's orders
+  from 1001 by order date, across their types (TAM-MEM-1001, TAM-CCM-1002), then each new order its customer's next
+  (`numbering.customers[key].seq`, `order.cno`); each order keeps the numbers it had (`order.formerRefs`) for search,
+  `?order=` links and Import CSV, and tiles, gates and key result steps named with them follow (`ORD.renamed`). Before
+  that, numbers count across every customer as they did. Money (prices,
+  values, invoices) shows only to the CTO, the CEO, leads and the owners of an objective that takes orders; everyone
+  else sees units, dates and steps. It reads every division's document, the specifications and the Orders document,
+  and writes the Orders document and Execution's when a change passes a gate (the gates module's auto-pass), never the
+  portfolio. `?period=year|lastYear|quarter|lastQuarter|last12|all`, `?type=membrane…`, `?view=table|ship` and
+  `?order=<PO number>` apply on the first load. The Hub tile for `orders_app.html` is added in the Hub.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

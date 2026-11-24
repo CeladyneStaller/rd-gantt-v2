@@ -83,3 +83,4 @@ handler site is exercised.
 
 ## For other modules
 - The Kanban tab's header count is the active board's tile total (RD.boardSummary total, `KB.count`), today's Stage-gates header in Kanban mode (audit A2).
+- A tile bound to a customer order (mods/ord) moves as its order's steps allow: dropped or set in the editor, `ORDERS.tileMove` and `ORDERS.tileColRefusal` decide (mark the step it leaves, record the shipment, reopen, or refuse with why); other tiles move as before. A stage header names the order steps it stands for (`ORDERS.stageCaption`, November 10).

@@ -1,0 +1,1171 @@
+{
+  "v": 1,
+  "seq": 1043,
+  "processes": {
+    "built-to-order": {
+      "id": "built-to-order",
+      "name": "Built to order",
+      "order": 1,
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": {
+            "kind": "cto"
+          }
+        },
+        {
+          "id": "build",
+          "name": "Built and tested",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -5,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "changedAt": 1791471600000,
+      "changedBy": "corey@celadyne.com"
+    },
+    "from-stock": {
+      "id": "from-stock",
+      "name": "From stock",
+      "order": 2,
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": null,
+          "skipCatalog": true
+        },
+        {
+          "id": "pick",
+          "name": "Picked and packed",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -1,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "changedAt": null,
+      "changedBy": ""
+    }
+  },
+  "orders": {
+    "ord-1036": {
+      "files": [],
+      "lines": [
+        {
+          "id": "l1",
+          "productId": "PRD-FC-1",
+          "modelId": "",
+          "desc": "",
+          "qty": 10,
+          "unit": "m²",
+          "unitPrice": 310
+        }
+      ],
+      "terms": 30,
+      "shipBy": 2469,
+      "firmness": "want",
+      "requirements": [],
+      "salesObjectiveId": "OBJ-BD-2026Q4-01",
+      "agreement": null,
+      "pastAgreements": [],
+      "shipments": [
+        {
+          "id": "sh1",
+          "on": 2466,
+          "lines": [
+            {
+              "lineId": "l1",
+              "qty": 10
+            }
+          ],
+          "carrier": "UPS",
+          "tracking": "1Z 884 120",
+          "files": [],
+          "by": "erin@celadyne.com",
+          "at": 1790974800000
+        }
+      ],
+      "acceptance": {
+        "on": 2469,
+        "name": "Jordan Alvarez",
+        "file": null,
+        "by": "sam@celadyne.com",
+        "at": 1791216000000
+      },
+      "invoice": {
+        "number": "INV-2026-104",
+        "amount": 3100,
+        "on": 2469,
+        "dueOn": 2499,
+        "by": "sam@celadyne.com",
+        "at": 1791216600000
+      },
+      "payments": [
+        {
+          "id": "pay1",
+          "on": 2473,
+          "amount": 3100,
+          "ref": "ACH 55120",
+          "by": "sam@celadyne.com",
+          "at": 1791558000000
+        }
+      ],
+      "cancelled": null,
+      "history": [
+        {
+          "id": "h1",
+          "at": 1790866800000,
+          "by": "sam@celadyne.com",
+          "what": "Added the order"
+        },
+        {
+          "id": "h2",
+          "at": 1790974800000,
+          "by": "erin@celadyne.com",
+          "what": "Recorded a shipment: 10 m² of 10 m²"
+        },
+        {
+          "id": "h3",
+          "at": 1791216000000,
+          "by": "sam@celadyne.com",
+          "what": "Recorded delivery, accepted by Jordan Alvarez"
+        },
+        {
+          "id": "h4",
+          "at": 1791216600000,
+          "by": "sam@celadyne.com",
+          "what": "Recorded invoice INV-2026-104, $3,100"
+        },
+        {
+          "id": "h5",
+          "at": 1791558000000,
+          "by": "sam@celadyne.com",
+          "what": "Recorded a payment of $3,100"
+        }
+      ],
+      "id": "ord-1036",
+      "no": 1036,
+      "customer": "Ridgeline Power",
+      "customerPo": "RP-4402",
+      "receivedOn": 2465,
+      "deliveringObjectiveId": "OBJ-FC-2026Q4-01",
+      "processId": "from-stock",
+      "processName": "From stock",
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": null,
+          "skipCatalog": true
+        },
+        {
+          "id": "pick",
+          "name": "Picked and packed",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -1,
+            "unit": "wd"
+          },
+          "approver": null,
+          "doneOn": 2466,
+          "doneBy": "erin@celadyne.com",
+          "doneAt": 1790964000000
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "createdAt": 1790866800000,
+      "createdBy": "sam@celadyne.com"
+    },
+    "ord-1038": {
+      "files": [
+        {
+          "id": "f1",
+          "name": "RP-4417.pdf",
+          "url": "https://example.com/celadyne/RP-4417.pdf"
+        }
+      ],
+      "lines": [
+        {
+          "id": "l1",
+          "productId": "PRD-EL-1",
+          "modelId": "MDL-EL-1-1",
+          "desc": "",
+          "qty": 4,
+          "unit": "",
+          "unitPrice": 2200
+        }
+      ],
+      "terms": 30,
+      "shipBy": 2494,
+      "firmness": "want",
+      "requirements": [
+        {
+          "id": "1038-r1",
+          "type": "kpi",
+          "name": "Cell voltage at 2 A/cm²",
+          "targetType": "statistical",
+          "statistic": "average",
+          "direction": "down",
+          "target": 1.9,
+          "unit": "V",
+          "sampleId": "1038-r2"
+        },
+        {
+          "id": "1038-r2",
+          "type": "samples",
+          "name": "Test runs",
+          "count": 2,
+          "per": "unit",
+          "shipped": false
+        },
+        {
+          "id": "1038-r3",
+          "type": "doc",
+          "name": "Factory test report"
+        }
+      ],
+      "salesObjectiveId": "OBJ-BD-2026Q4-01",
+      "agreement": {
+        "answer": "agree",
+        "deviations": "",
+        "reasons": "",
+        "shipOn": 2494,
+        "note": "Short stacks from the qualification build.",
+        "on": 2466,
+        "by": "toru@celadyne.com",
+        "at": 1790960400000,
+        "customer": null,
+        "approval": null
+      },
+      "pastAgreements": [],
+      "shipments": [],
+      "acceptance": null,
+      "invoice": null,
+      "payments": [],
+      "cancelled": null,
+      "history": [
+        {
+          "id": "h1",
+          "at": 1790870400000,
+          "by": "sam@celadyne.com",
+          "what": "Added the order"
+        },
+        {
+          "id": "h2",
+          "at": 1790960400000,
+          "by": "toru@celadyne.com",
+          "what": "Agreed as sent, ship Oct 30"
+        }
+      ],
+      "id": "ord-1038",
+      "no": 1038,
+      "customer": "Ridgeline Power",
+      "customerPo": "RP-4417",
+      "receivedOn": 2465,
+      "deliveringObjectiveId": "OBJ-EL-2026Q4-01",
+      "processId": "built-to-order",
+      "processName": "Built to order",
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "build",
+          "name": "Built and tested",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -5,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "createdAt": 1790870400000,
+      "createdBy": "sam@celadyne.com"
+    },
+    "ord-1041": {
+      "files": [],
+      "lines": [
+        {
+          "id": "l1",
+          "productId": "PRD-FC-1",
+          "modelId": "",
+          "desc": "",
+          "qty": 40,
+          "unit": "m²",
+          "unitPrice": 310
+        }
+      ],
+      "terms": 30,
+      "shipBy": 2480,
+      "firmness": "want",
+      "requirements": [],
+      "salesObjectiveId": "OBJ-BD-2026Q4-01",
+      "agreement": null,
+      "pastAgreements": [],
+      "shipments": [
+        {
+          "id": "sh1",
+          "on": 2473,
+          "lines": [
+            {
+              "lineId": "l1",
+              "qty": 20
+            }
+          ],
+          "carrier": "FedEx Freight",
+          "tracking": "7744 1020",
+          "files": [],
+          "by": "erin@celadyne.com",
+          "at": 1791576000000
+        }
+      ],
+      "acceptance": null,
+      "invoice": null,
+      "payments": [],
+      "cancelled": null,
+      "history": [
+        {
+          "id": "h1",
+          "at": 1791212400000,
+          "by": "sam@celadyne.com",
+          "what": "Added the order"
+        },
+        {
+          "id": "h2",
+          "at": 1791486000000,
+          "by": "erin@celadyne.com",
+          "what": "Marked Picked and packed done"
+        },
+        {
+          "id": "h3",
+          "at": 1791576000000,
+          "by": "erin@celadyne.com",
+          "what": "Recorded a shipment: 20 m² of 40 m²"
+        }
+      ],
+      "id": "ord-1041",
+      "no": 1041,
+      "customer": "Tamarack Energy",
+      "customerPo": "TE-0921",
+      "receivedOn": 2469,
+      "deliveringObjectiveId": "OBJ-FC-2026Q4-01",
+      "processId": "from-stock",
+      "processName": "From stock",
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": null,
+          "skipCatalog": true
+        },
+        {
+          "id": "pick",
+          "name": "Picked and packed",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -1,
+            "unit": "wd"
+          },
+          "approver": null,
+          "doneOn": 2472,
+          "doneBy": "erin@celadyne.com",
+          "doneAt": 1791486000000
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "createdAt": 1791212400000,
+      "createdBy": "sam@celadyne.com"
+    },
+    "ord-1042": {
+      "files": [
+        {
+          "id": "f1",
+          "name": "Sawtooth-PO-118.pdf",
+          "url": "https://example.com/celadyne/Sawtooth-PO-118.pdf"
+        },
+        {
+          "id": "f2",
+          "name": "Sawtooth-spec-rev-A.pdf",
+          "url": "https://example.com/celadyne/Sawtooth-spec-rev-A.pdf"
+        }
+      ],
+      "lines": [
+        {
+          "id": "l1",
+          "productId": "PRD-EL-1",
+          "modelId": "MDL-EL-1-1",
+          "desc": "",
+          "qty": 1,
+          "unit": "",
+          "unitPrice": 93000
+        }
+      ],
+      "terms": 30,
+      "shipBy": 2536,
+      "firmness": "need",
+      "requirements": [
+        {
+          "id": "1042-r1",
+          "type": "kpi",
+          "name": "Stack power at rated current",
+          "targetType": "statistical",
+          "statistic": "min",
+          "direction": "up",
+          "target": 25,
+          "unit": "kW",
+          "sampleId": "1042-r5"
+        },
+        {
+          "id": "1042-r2",
+          "type": "kpi",
+          "name": "H₂ outlet pressure",
+          "targetType": "demonstration",
+          "direction": "up",
+          "target": 30,
+          "unit": "bar",
+          "sampleId": ""
+        },
+        {
+          "id": "1042-r3",
+          "type": "kpi",
+          "name": "Cell voltage at 2 A/cm²",
+          "targetType": "statistical",
+          "statistic": "average",
+          "direction": "down",
+          "target": 1.9,
+          "unit": "V",
+          "sampleId": "1042-r5"
+        },
+        {
+          "id": "1042-r4",
+          "type": "dim",
+          "name": "Stack height",
+          "spec": "tol",
+          "nominal": 820,
+          "tol": 3,
+          "unit": "mm",
+          "sampleId": ""
+        },
+        {
+          "id": "1042-r5",
+          "type": "samples",
+          "name": "Factory test runs",
+          "count": 3,
+          "per": "unit",
+          "shipped": false
+        },
+        {
+          "id": "1042-r6",
+          "type": "passfail",
+          "name": "Leak test at 42 bar",
+          "criterion": "1.5 × the outlet pressure",
+          "on": "each"
+        },
+        {
+          "id": "1042-r7",
+          "type": "doc",
+          "name": "Factory test report"
+        }
+      ],
+      "salesObjectiveId": "OBJ-BD-2026Q4-01",
+      "agreement": {
+        "answer": "deviate",
+        "deviations": "Outlet 28 bar, not 30, as rated.",
+        "reasons": "",
+        "shipOn": 2536,
+        "note": "Builds in the December slot.",
+        "on": 2476,
+        "by": "toru@celadyne.com",
+        "at": 1791840000000,
+        "customer": null,
+        "approval": {
+          "state": "waiting"
+        }
+      },
+      "pastAgreements": [],
+      "shipments": [],
+      "acceptance": null,
+      "invoice": null,
+      "payments": [],
+      "cancelled": null,
+      "history": [
+        {
+          "id": "h1",
+          "at": 1791565200000,
+          "by": "sam@celadyne.com",
+          "what": "Added the order"
+        },
+        {
+          "id": "h2",
+          "at": 1791840000000,
+          "by": "toru@celadyne.com",
+          "what": "Agreed with deviations: Outlet 28 bar, not 30, as rated. Waiting for the CTO’s approval"
+        }
+      ],
+      "id": "ord-1042",
+      "no": 1042,
+      "customer": "Sawtooth H2 Hub",
+      "customerPo": "SH-PO-118",
+      "receivedOn": 2473,
+      "deliveringObjectiveId": "OBJ-EL-2026Q4-01",
+      "processId": "built-to-order",
+      "processName": "Built to order",
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": {
+            "kind": "cto"
+          }
+        },
+        {
+          "id": "build",
+          "name": "Built and tested",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -5,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "createdAt": 1791565200000,
+      "createdBy": "sam@celadyne.com"
+    },
+    "ord-1043": {
+      "files": [
+        {
+          "id": "f1",
+          "name": "RP-4471.pdf",
+          "url": "https://example.com/celadyne/RP-4471.pdf"
+        },
+        {
+          "id": "f2",
+          "name": "Ridgeline-spec-rev-B.pdf",
+          "url": "https://example.com/celadyne/Ridgeline-spec-rev-B.pdf"
+        }
+      ],
+      "lines": [
+        {
+          "id": "l1",
+          "productId": "PRD-EL-1",
+          "modelId": "MDL-EL-1-1",
+          "desc": "",
+          "qty": 2,
+          "unit": "",
+          "unitPrice": 93000
+        }
+      ],
+      "terms": 30,
+      "shipBy": 2536,
+      "firmness": "need",
+      "requirements": [
+        {
+          "id": "1043-r1",
+          "type": "kpi",
+          "name": "Stack power at rated current",
+          "targetType": "statistical",
+          "statistic": "min",
+          "direction": "up",
+          "target": 25,
+          "unit": "kW",
+          "sampleId": "1043-r5"
+        },
+        {
+          "id": "1043-r2",
+          "type": "kpi",
+          "name": "H₂ outlet pressure",
+          "targetType": "demonstration",
+          "direction": "up",
+          "target": 30,
+          "unit": "bar",
+          "sampleId": ""
+        },
+        {
+          "id": "1043-r3",
+          "type": "kpi",
+          "name": "Cell voltage at 2 A/cm²",
+          "targetType": "statistical",
+          "statistic": "average",
+          "direction": "down",
+          "target": 1.9,
+          "unit": "V",
+          "sampleId": "1043-r5"
+        },
+        {
+          "id": "1043-r4",
+          "type": "dim",
+          "name": "Stack height",
+          "spec": "tol",
+          "nominal": 820,
+          "tol": 3,
+          "unit": "mm",
+          "sampleId": ""
+        },
+        {
+          "id": "1043-r5",
+          "type": "samples",
+          "name": "Factory test runs",
+          "count": 3,
+          "per": "unit",
+          "shipped": false
+        },
+        {
+          "id": "1043-r6",
+          "type": "passfail",
+          "name": "Leak test at 42 bar",
+          "criterion": "1.5 × the outlet pressure",
+          "on": "each"
+        },
+        {
+          "id": "1043-r7",
+          "type": "doc",
+          "name": "Factory test report"
+        }
+      ],
+      "salesObjectiveId": "OBJ-BD-2026Q4-01",
+      "agreement": null,
+      "pastAgreements": [],
+      "shipments": [],
+      "acceptance": null,
+      "invoice": null,
+      "payments": [],
+      "cancelled": null,
+      "history": [
+        {
+          "id": "h1",
+          "at": 1791820800000,
+          "by": "sam@celadyne.com",
+          "what": "Added the order"
+        }
+      ],
+      "id": "ord-1043",
+      "no": 1043,
+      "customer": "Ridgeline Power",
+      "customerPo": "RP-4471",
+      "receivedOn": 2476,
+      "deliveringObjectiveId": "OBJ-EL-2026Q4-01",
+      "processId": "built-to-order",
+      "processName": "Built to order",
+      "steps": [
+        {
+          "id": "po",
+          "name": "PO received",
+          "team": "sales",
+          "done": "added",
+          "due": {
+            "from": "po",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "agree",
+          "name": "Technical agreement",
+          "team": "tech",
+          "done": "answer",
+          "due": {
+            "from": "po",
+            "n": 2,
+            "unit": "wd"
+          },
+          "approver": {
+            "kind": "cto"
+          }
+        },
+        {
+          "id": "build",
+          "name": "Built and tested",
+          "team": "tech",
+          "done": "manual",
+          "due": {
+            "from": "ship",
+            "n": -5,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "ship",
+          "name": "Shipped",
+          "team": "tech",
+          "done": "shipped",
+          "due": {
+            "from": "ship",
+            "n": 0,
+            "unit": "wd"
+          },
+          "approver": null
+        },
+        {
+          "id": "deliver",
+          "name": "Delivered",
+          "team": "sales",
+          "done": "accepted",
+          "due": {
+            "from": "ship",
+            "n": 5,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "invoice",
+          "name": "Invoiced",
+          "team": "sales",
+          "done": "invoiced",
+          "due": {
+            "from": "delivery",
+            "n": 0,
+            "unit": "d"
+          },
+          "approver": null
+        },
+        {
+          "id": "pay",
+          "name": "Paid",
+          "team": "sales",
+          "done": "paid",
+          "due": {
+            "from": "invoice",
+            "n": 0,
+            "unit": "d",
+            "terms": true
+          },
+          "approver": null
+        }
+      ],
+      "createdAt": 1791820800000,
+      "createdBy": "sam@celadyne.com"
+    }
+  }
+}

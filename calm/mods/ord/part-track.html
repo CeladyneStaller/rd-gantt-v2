@@ -1,0 +1,14 @@
+<div class="col g12 ord-trk">
+  <div class="note" data-k="ord-trkrule"><span>{{$T.ruleText}}</span></div>
+  <label class="check" data-k="ord-custom"><input class="cb" type="checkbox" checked="{{$T.custom}}" onChange="{{$T.onCustom}}">Custom tracking for this order</label>
+  <sc-if value="{{$T.hasGates}}" hint-placeholder-val="{{true}}">
+    <div class="col ord-tgates" data-k="ord-trk-gates">
+      <sc-for list="{{$T.gates}}" as="g" hint-placeholder-count="3">
+        <div class="ord-tg" data-k="{{g.k}}"><span class="ord-sn">{{g.n}}</span><span class="col g2 grow"><span class="strong">{{g.name}}</span><span class="sub">{{g.says}}</span></span><span class="num ord-tgd">{{g.date}}</span></div>
+      </sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{$T.hasTile}}" hint-placeholder-val="{{true}}"><span data-k="ord-trk-tile">{{$T.tile}}</span></sc-if>
+  <sc-if value="{{$T.none}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="ord-trk-none">{{$T.noneText}}</span></sc-if>
+  <span class="sub">{{$T.after}}</span>
+</div>

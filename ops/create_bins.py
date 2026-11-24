@@ -7,7 +7,7 @@ ONLY these; your current divisional / quarter / gantt bins are never referenced 
 it (their ids never enter the broker's BIN_FOR map).
 
 Creates one bin per unified document:
-  portfolio, gantt-view, EXEC-<div> + SPEC-<div> per R&D division, and BIZ-<div>
+  portfolio, gantt-view, orders, EXEC-<div> + SPEC-<div> per R&D division, and BIZ-<div>
   per Business division. This matches the broker's BIN_FOR doc set exactly.
 
 Standard library only (urllib) — no pip install required.
@@ -27,6 +27,7 @@ Usage:
   python ops/create_bins.py                 # human log on stderr, env block on stdout
   python ops/create_bins.py > new_bins.env  # capture just the env block (do NOT commit)
   ONLY=prefs python ops/create_bins.py      # just the named bin(s) — for a bin added after the first run
+  ONLY=orders python ops/create_bins.py     # the customer orders document (November 9) -> ORDERS_BIN
 
   ONLY is how a later bin gets made without re-running everything (which would duplicate every bin). The
   per-person settings bin, `prefs` -> PREFS_BIN, is made ONLY this way: it is not a /state document.
@@ -46,7 +47,7 @@ DIVISIONS = [d.strip() for d in os.environ.get("UNIFIED_DIVISIONS", "DIV-FC").sp
 # no empty bins are created for a division that will not use them. Default empty -> biz is opt-in.
 BIZ_DIVISIONS = [d.strip() for d in os.environ.get("BIZ_DIVISIONS", "").split(",") if d.strip()]
 # One bin per unified doc, MATCHING the broker's _DOC_IDS: EXEC- + SPEC- per R&D division, BIZ- per business one.
-DOC_IDS = (["portfolio", "gantt-view"]
+DOC_IDS = (["portfolio", "gantt-view", "orders"]
            + [f"EXEC-{d}" for d in DIVISIONS]
            + [f"SPEC-{d}" for d in DIVISIONS]
            + [f"BIZ-{d}" for d in BIZ_DIVISIONS])

@@ -1,0 +1,21 @@
+{
+  "app": "orders",
+  "out": "Orders-A.dc.html",
+  "title": "Orders, calm workspace",
+  "preview": {
+    "width": 1440,
+    "height": 1500
+  },
+  "shell": "apps/orders/shell.html",
+  "css": [
+    "apps/orders/shell.css"
+  ],
+  "js": [
+    "apps/orders/shell.js"
+  ],
+  "mods": [
+    "gates",
+    "ord"
+  ],
+  "flags": []
+}

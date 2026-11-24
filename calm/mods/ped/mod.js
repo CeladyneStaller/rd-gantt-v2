@@ -11,15 +11,23 @@
      PED.milestoneStatus(C, ctx, msId, status, note)
                                           'paused' | 'deprioritized' | 'active' | 'achieved' | 'open'
    Sheet kinds: ped.edit, ped.target, ped.lineage, ped.delete
+
+   Customer orders (November 9, "Sales & Execution: linking orders"): Edit objective has a Customer orders box,
+   the one that fits the objective's division: Takes orders (business) or Delivers orders and the products it
+   delivers (R&D), stored as objective.orders = { takes } | { delivers, productIds } (left off when neither is
+   ticked). Unticking waits until the objective has no open orders. Edit product names the order process new
+   orders for it start with (product.orderProcessId), from the shared Orders document Planning reads.
+   Edit product also sets its type (product.kind, November 13: membrane, CCM, unitized CCM, MEA, stack, system), which
+   sets what an order line asks for and the PO number's type code (kit/orders.js KINDS).
    ========================================================================== */
 const PED_SCHEMA = {
   unit: [['name', 'Name', 'text'], ['order', 'Order', 'number']],
   division: [['name', 'Name', 'text'], ['unitId', 'Unit', 'ref:unit?'], ['kind', 'Kind', 'kind'], ['order', 'Order', 'number']],
-  product: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['code', 'Code', 'code'], ['order', 'Order', 'number']],
+  product: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['code', 'Code', 'code'], ['kind', 'Product type', 'ptype'], ['orderProcessId', 'Order process', 'process'], ['order', 'Order', 'number']],
   model: [['name', 'Name', 'text'], ['productId', 'Product', 'ref:product'], ['order', 'Order', 'number']],
   initiative: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['desc', 'Description', 'area'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['order', 'Order', 'number']],
   milestone: [['name', 'Name', 'text'], ['initiativeId', 'Initiative', 'ref:initiative'], ['plannedDate', 'Planned date', 'date'], ['completedDate', 'Completed date', 'date'], ['trl', 'TRL achieved', 'number'], ['mrl', 'MRL achieved', 'number'], ['order', 'Order', 'number']],
-  objective: [['statement', 'Statement', 'text'], ['divisionId', 'Division', 'ref:division'], ['initiativeId', 'Initiative', 'ref:initiative'], ['quarter', 'Quarter', 'quarter'], ['owner', 'Owners', 'owners'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['milestoneIds', 'Linked milestones', 'milestones'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['order', 'Order', 'number']]
+  objective: [['statement', 'Statement', 'text'], ['divisionId', 'Division', 'ref:division'], ['initiativeId', 'Initiative', 'ref:initiative'], ['quarter', 'Quarter', 'quarter'], ['owner', 'Owners', 'owners'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['milestoneIds', 'Linked milestones', 'milestones'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['orders', 'Customer orders', 'orders'], ['order', 'Order', 'number']]
 };
 const PED_STATS = [['average', 'Average'], ['median', 'Median'], ['stddev', 'Std dev'], ['cv', 'CV %'], ['range', 'Range'], ['max', 'Max'], ['min', 'Min']];
 const PED_TAG = { unit: 'Unit', division: 'Division', product: 'Product', model: 'Model', initiative: 'Initiative', milestone: 'Milestone', objective: 'Objective' };
@@ -53,6 +61,9 @@ function pedDraftFrom(type, rec, P) {
     else if (kind === 'owners') d[k] = RD.ownersOf(rec).slice();
     else if (kind === 'milestones') d[k] = Array.isArray(v) ? v.slice() : [];
     else if (kind === 'kind') d[k] = v === 'biz' ? 'biz' : 'rd';
+    else if (kind === 'orders') d[k] = ORD.flags(rec);
+    else if (kind === 'process') d[k] = typeof v === 'string' ? v : '';
+    else if (kind === 'ptype') d[k] = typeof ORD !== 'undefined' && ORD.isKind(v) ? v : '';
     else if (kind.indexOf('ref:') === 0) {
       const ent = kind.slice(4).replace('?', '');
       const opt = /\?$/.test(kind);
@@ -217,6 +228,9 @@ function pedRead(type, d, P) {
       else { const day = F.fromIso(raw); if (day == null) return { err: label + ' must be a date.' }; data[k] = day; }
     } else if (kind === 'owners' || kind === 'milestones') data[k] = (d[k] || []).slice();
     else if (kind === 'kind') data[k] = d[k] === 'biz' ? 'biz' : 'rd';
+    else if (kind === 'orders') data[k] = pedOrdersOf(d, P);
+    else if (kind === 'process') data[k] = d[k] ? String(d[k]) : null;
+    else if (kind === 'ptype') data[k] = d[k] && typeof ORD !== 'undefined' && ORD.isKind(d[k]) ? d[k] : null;
     else if (kind === 'quarter') data[k] = d[k] ? String(d[k]) : null;
     else if (kind.indexOf('ref:') === 0) {
       const ent = kind.slice(4).replace('?', '');
@@ -243,6 +257,11 @@ function pedSave(C, ctx) {
   const data = r.data;
   if (type === 'objective') pedCollapseInherited(data, P);
   let cleared = false, msg;
+  pedDropUnset(data, id ? PLAN.byId(P, type, id) : null);
+  if (id && type === 'objective') {
+    const stuck = pedOrdersStuck(D, PLAN.byId(P, type, id), data);
+    if (stuck) { C.sheetErr(stuck); return; }
+  }
   if (id) {
     const rec = PLAN.byId(P, type, id);
     if (!rec) { C.sheetErr('This ' + type + ' was deleted, so it can’t be saved.'); return; }
@@ -267,6 +286,65 @@ function pedSave(C, ctx) {
     if (!C.mutate((DD) => { const key = PLAN.KEY[type]; DD.portfolio[key] = DD.portfolio[key] || []; DD.portfolio[key].push(rec); }, { msg: msg })) return;
   }
   if ((C.state.sheets || []).length > 1) C.closeSheet(); else C.closeAllSheets();
+}
+
+/* ---------------------------------------------------------------- customer orders (November 9) */
+/* the editor shows the box that fits the objective's division (Takes orders for business, Delivers orders and its
+   products for R&D) and stores what the draft holds, so moving an objective to another division never drops a
+   flag by itself: the apps read takes in Sales and delivers in Execution */
+function pedOrdersOf(d, P) {
+  const f = d.orders || {};
+  const out = {};
+  if (f.takes) out.takes = true;
+  if (f.delivers) { out.delivers = true; out.productIds = (f.productIds || []).filter((x) => pedHas(P, 'product', x)); }
+  return out.takes || out.delivers ? out : null;
+}
+/* a field the record never had stays off it when the editor leaves it empty (additive: no new null keys) */
+function pedDropUnset(data, rec) {
+  ['orders', 'orderProcessId', 'kind'].forEach((k) => { if (k in data && data[k] == null && !(rec && Object.prototype.hasOwnProperty.call(rec, k))) delete data[k]; });
+}
+/* unticking waits until the objective has no open orders on that side */
+function pedOrdersStuck(D, rec, data) {
+  if (!rec || !('orders' in data) || !D.orders) return '';
+  const was = ORD.flags(rec), now = ORD.flags({ orders: data.orders });
+  const open = ORD.openOrdersOf(D.orders, rec.id);
+  const n = (was.takes && !now.takes ? open.filter((o) => o.salesObjectiveId === rec.id).length : 0) + (was.delivers && !now.delivers ? open.filter((o) => o.deliveringObjectiveId === rec.id).length : 0);
+  if (!n) return '';
+  return 'Move its ' + F.plural(n, 'open order') + ' to another objective first' + (was.takes && !now.takes ? ' (Change order in Sales)' : ' (Change order in Sales, Delivered by)') + '.';
+}
+function pedOrdersVM(C, ctx, d, set) {
+  const P = ctx.P;
+  const f = d.orders || { takes: false, delivers: false, productIds: [] };
+  const dv = PLAN.byId(P, 'division', d.divisionId);
+  const biz = !!(dv && dv.kind === 'biz');
+  const doc = C.D.orders;
+  const procName = (pid) => { const p = doc && doc.processes && doc.processes[pid]; return p ? p.name : 'no order process'; };
+  const q = d.quarter ? F.q(d.quarter) : 'its quarter';
+  const toggle = (e) => {
+    const on = !!(e && e.target ? e.target.checked : !(biz ? f.takes : f.delivers));
+    const cur = C.draft().orders || { takes: false, delivers: false, productIds: [] };
+    set({ orders: Object.assign({}, cur, biz ? { takes: on } : { delivers: on }) });
+  };
+  return {
+    on: biz ? !!f.takes : !!f.delivers,
+    word: biz ? 'Takes orders' : 'Delivers orders',
+    desc: biz ? 'Adds an Orders tab to this objective in Sales. Orders entered there can count toward its key results.' : 'Adds an Orders tab to this objective in Execution, for orders of the products below.',
+    toggle: toggle,
+    showProducts: !biz && !!f.delivers,
+    products: PLAN.byOrder(P.products || []).map((p) => ({
+      label: p.name || p.id,
+      sub: PLAN.nameOf(PLAN.byId(P, 'division', p.divisionId)) + ', ' + procName(p.orderProcessId),
+      on: (f.productIds || []).indexOf(p.id) >= 0,
+      toggle: (e) => {
+        const cur = C.draft().orders || { takes: false, delivers: true, productIds: [] };
+        const ids = (cur.productIds || []).filter((x) => x !== p.id);
+        if (e && e.target ? e.target.checked : ids.length === (cur.productIds || []).length) ids.push(p.id);
+        set({ orders: Object.assign({}, cur, { productIds: ids }) });
+      }
+    })),
+    prodHint: 'When Sales adds an order for one of these products shipping in ' + q + ', this objective is suggested to deliver it.',
+    note: 'Business objectives take orders; R&D objectives deliver them.'
+  };
 }
 
 /* ---------------------------------------------------------------- delete */
@@ -463,7 +541,7 @@ function pedFieldsVM(C, ctx, s) {
   PED_SCHEMA[type].forEach((f) => {
     const k = f[0], label = f[1], kind = f[2];
     const fl = { key: k, label: label, v: d[k] == null ? '' : d[k], cls: 'ped-f', hasTag: false, hasHint: false, hint: '', placeholder: '',
-      isText: false, isTextRest: false, first: false, isArea: false, isNum: false, isDate: false, isSel: false, isKind: false, isChecks: false, disabled: false, opts: [], checks: [], segs: [], noChecks: false, emptyChecks: '',
+      isText: false, isTextRest: false, first: false, isArea: false, isNum: false, isDate: false, isSel: false, isKind: false, isChecks: false, isOrders: false, ord: null, disabled: false, opts: [], checks: [], segs: [], noChecks: false, emptyChecks: '',
       on: (e) => set({ [k]: e && e.target ? e.target.value : '' }) };
     if (kind === 'text' || kind === 'code') {
       fl.isText = true;
@@ -481,6 +559,20 @@ function pedFieldsVM(C, ctx, s) {
       fl.isKind = true;
       fl.segs = [['rd', 'R&D'], ['biz', 'Business']].map((x) => ({ label: x[1], on: (d.kind || 'rd') === x[0] ? 'true' : 'false', pick: () => set({ kind: x[0] }) }));
       fl.hasHint = true; fl.hint = 'R&D divisions are executed in Execution; Business divisions in Sales.';
+    } else if (kind === 'orders') {
+      fl.isOrders = true; fl.cls = 'ped-f wide';
+      fl.ord = pedOrdersVM(C, ctx, d, set);
+    } else if (kind === 'process') {
+      fl.isSel = true;
+      const doc = C.D.orders;
+      const procs = doc && doc.processes ? ORD.processList(doc) : [];
+      fl.opts = [{ v: '', label: procs.length ? 'None' : 'No order processes loaded' }].concat(procs.map((p) => ({ v: p.id, label: p.name || p.id })));
+      if (d.orderProcessId && !procs.some((p) => p.id === d.orderProcessId)) fl.opts.push({ v: d.orderProcessId, label: 'A process that no longer exists' });
+      fl.hasHint = true; fl.hint = 'New orders for this product start with it. Sales can switch it on an order until technical agrees. Processes are edited in Sales settings.';
+    } else if (kind === 'ptype') {
+      fl.isSel = true;
+      fl.opts = [{ v: '', label: 'No type yet' }].concat((typeof ORD !== 'undefined' ? ORD.KINDS : []).map((x) => ({ v: x[0], label: x[1] })));
+      fl.hasHint = true; fl.hint = 'Sets what an order line asks for, and the PO number’s type code. With none, orders read as before.';
     } else if (kind === 'quarter') {
       fl.isSel = true;
       const list = RD.quarterList(PLAN.quarters(P), F.dateOf(ctx.today).getUTCFullYear(), 1, 2);

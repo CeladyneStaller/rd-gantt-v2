@@ -400,6 +400,31 @@ function execScenarios() {
     s.clean('auto-pass');
   });
 
+  /* November 10: an order's tracking can put its requirements on the gate of its agreement, or on one gate per
+     order that passes when it ships. Those gates follow their step, whatever their targets read */
+  s.step('a gate that follows an order\'s agreement or shipment never passes by its targets', () => {
+    const g0 = gate(s, 'SG-EL-2026Q4-01-2');
+    s.c.mutate((D) => {
+      const x = D.docs[KEY];
+      ['shipped', 'answer'].forEach((p, i) => {
+        x.stageGates.push({ id: 'SG-ORD-T' + i, objectiveId: g0.objectiveId, setId: g0.setId, name: 'Order gate, ' + p, plannedDate: TODAY + 5, actualDate: null, status: 'pending', order: 90 + i, orderId: 'o-none', orderStepId: p === 'shipped' ? 'ship' : 'agree', orderPasses: p, orderTargets: true });
+        x.kpis.push({ id: 'KPI-ORD-T' + i, objectiveId: g0.objectiveId, hostType: 'stageGate', hostId: 'SG-ORD-T' + i, name: 'Weight', targetType: 'demonstration', direction: 'down', target: 900, unit: 'kg', order: 0, orderId: 'o-none' });
+      });
+    });
+    s.c.mutate((D) => { [0, 1].forEach((i) => D.docs[KEY].kpiUpdates.push({ id: 'UPD-ORD-T' + i, kpiId: 'KPI-ORD-T' + i, value: 850, timestamp: Date.UTC(2026, 9, 13, 12), note: '', batch: '' })); }, { msg: 'Reading posted.' });
+    s.flush(0);
+    s.eq('both at target, neither passed', [RD.stageGateScore('SG-ORD-T0', em(s)), RD.stageGateScore('SG-ORD-T1', em(s)), gate(s, 'SG-ORD-T0').actualDate, gate(s, 'SG-ORD-T1').actualDate], [100, 100, null, null]);
+    const copy = JSON.parse(JSON.stringify(doc(s)));
+    s.eq('nor when the document loads', [s.ns.REPAIR.autoPass(copy, 'DIV-EL', s.c.D.portfolio, TODAY), copy.stageGates.find((g) => g.id === 'SG-ORD-T0').actualDate], [0, null]);
+    s.c.mutate((D) => {
+      const x = D.docs[KEY];
+      x.stageGates = x.stageGates.filter((g) => !/^SG-ORD-T/.test(g.id));
+      x.kpis = x.kpis.filter((k) => !/^KPI-ORD-T/.test(k.id));
+      x.kpiUpdates = x.kpiUpdates.filter((u) => !/^UPD-ORD-T/.test(u.id));
+    });
+    s.clean('order gates follow their step');
+  });
+
   s.step('duplicate gate: choose a workstream, definition copies, the sheet closes (fixed quirk)', () => {
     const nK = doc(s).kpis.length;
     s.click('Durability screen, 500 h', { within: wsKey(W1) });
@@ -791,6 +816,258 @@ function execScenarios() {
     r.eq('v1 holds the original date', vs[0].snapshot.gates[0].plannedDate, day('2027-02-05'));
     r.expect('revision');
     r.clean('first commit');
+  });
+
+  /* November 24, Corey: "For the "revise plan" function on stage-gates, allow entire workstreams to be deleted or added
+     so that the plan history can reflect those changes." Decided: a removed workstream takes every gate in it, passed
+     ones too (the history keeps them); workstreams can be renamed in the draft as well. */
+  s.step('Revise plan: remove a workstream with its gates (undo), rename one, add one and drop a new one, commit v3; history and Compare say so', () => {
+    const r = new Sim(FILE);
+    gotoGates(r);
+    r.click('Revise plan', { within: 'gates-history' });
+    const B = () => r.vals.gates.shRev.blocks;
+    const setOf = (id) => r.c.state.gates_rp.gates.find((g) => g.id === id).setId;
+    r.eq('each workstream named in a box', B().map((b) => [b.label, b.name, b.canEdit, b.isDel]), [['Workstream A', 'Durability', true, false], ['Workstream B', 'Teardown and analysis', true, false]]);
+    r.eq('Teardown\'s first gate can move up into Durability', B()[1].rows[0].canUp, true);
+    /* Durability goes with its three gates, the passed build too, and what hangs off them; the 500 h screen was
+       already removed on its own */
+    r.click('Remove Durability screen, 500 h from the plan', ED);
+    r.click('Remove workstream Durability from the plan', ED);
+    r.expect('Will be removed with its 3 gates (1 passed), their 4 targets, 5 readings, 1 predecessor link and 2 FMEA gate links.');
+    r.ok(/ del/.test(B()[0].cls), 'the workstream struck');
+    r.eq('its gates go with it: locked, struck, no Undo of their own', B()[0].rows.map((x) => [x.note, x.noteCls, x.isDel, x.canDrag, x.canEditRow, / del/.test(x.cls)]),
+      [['Passed, will be removed', 'small tx-bad', false, false, false, true], ['Will be removed', 'small tx-bad', false, false, false, true], ['Will be removed', 'small tx-bad', false, false, false, true]]);
+    r.eq('counts', r.vals.gates.shRev.counts, '1 workstream removed, 3 gates removed');
+    r.ok(!r.has('Add a gate to Durability', ED) && !r.has('Name of workstream A', ED) && !r.has('Remove workstream Durability from the plan', ED), 'a removed workstream takes no gate, no new name, no second remove');
+    r.eq('nothing above Teardown to move into now', B()[1].rows[0].canUp, false);
+    r.eq('the plan now ends with Teardown', r.vals.gates.shRev.finishText, 'This plan ends Dec 15, 2026, inside the committed finish.');
+    r.click('Undo', { within: 'rpws-' + W1 });
+    r.eq('the workstream back; the screen still removed on its own, with its own Undo', [B()[0].isDel, B()[0].rows.map((x) => x.note + (x.isDel ? ' (undo)' : ''))], [false, ['Passed, locked', 'Will be removed (undo)', '']]);
+    r.click('Undo', { within: 'rp-SG-EL-2026Q4-01-2' });
+    r.eq('undone', [B()[0].rows.map((x) => x.note), r.vals.gates.shRev.hasCounts], [['Passed, locked', '', ''], false]);
+    /* rename Durability; the failure-mode review moves up into it; Teardown goes with the teardown */
+    r.eq('the box shows its name', r.find('Name of workstream A', { within: 'Editor', tag: 'input' }).attrs.value, 'Durability');
+    r.type('Name of workstream A', 'Durability and endurance', ED);
+    r.eq('…and the new one', r.find('Name of workstream A', { within: 'Editor', tag: 'input' }).attrs.value, 'Durability and endurance');
+    r.eq('a rename counts', r.vals.gates.shRev.counts, '1 workstream renamed');
+    for (let i = 0; i < 4 && setOf('SG-EL-2026Q4-01-5') !== W1; i++) r.click('Move Failure-mode review up', ED);
+    r.eq('the review crossed into Durability', setOf('SG-EL-2026Q4-01-5'), W1);
+    r.click('Remove workstream Teardown and analysis from the plan', ED);
+    r.expect('Will be removed with its gate, its 1 target and 1 predecessor link.');
+    r.click('Undo', { within: 'rpws-' + W2 });
+    r.click('Add a gate to Teardown and analysis', ED);
+    r.click('Remove workstream Teardown and analysis from the plan', ED);
+    r.expect('Will be removed with its 2 gates, their 1 target and 1 predecessor link.');
+    r.eq('a new gate in it goes too, uncounted', r.vals.gates.shRev.counts, '1 workstream removed, 1 workstream renamed, 1 gate removed');
+    r.eq('the review, moved out first, stays', B()[0].rows.map((x) => x.id).slice(-1), ['SG-EL-2026Q4-01-5']);
+    r.drag('Drag to move this gate', (el) => el.attrs['data-k'] === 'rpws-' + W2, { from: { within: 'rp-SG-EL-2026Q4-01-3' } });
+    r.flush(0);
+    r.drag('Drag to move this gate', (el) => el.attrs['data-k'] === 'rp-SG-EL-2026Q4-01-4', { from: { within: 'rp-SG-EL-2026Q4-01-3' } });
+    r.flush(0);
+    r.eq('nothing joins a removed workstream, dropped on it or on its gate', setOf('SG-EL-2026Q4-01-3'), W1);
+    r.c._gxRpDrag = 'SG-EL-2026Q4-01-3';
+    fireOn(r, r.find((el) => el.attrs['data-k'] === 'rpws-' + W2, { handler: 'onDragOver' }), 'onDragOver');
+    fireOn(r, r.find((el) => el.attrs['data-k'] === 'rp-SG-EL-2026Q4-01-4', { handler: 'onDragOver' }), 'onDragOver');
+    r.eq('…nor lights up as a drop target', r.c.state.gates_rpOver, '');
+    r.c._gxRpDrag = null;
+    /* a new workstream, a gate in it and the hold moved in, then dropped: its gate goes, the hold goes back */
+    r.click('Add workstream', ED);
+    const c1 = B()[2].id;
+    r.eq('a new workstream, last, unnamed', [B()[2].label, B()[2].name, / new/.test(B()[2].cls)], ['Workstream C, new', '', true]);
+    r.click('Add a gate to workstream C', ED);
+    r.drag('Drag to move this gate', (el) => el.attrs['data-k'] === 'rpws-' + c1, { from: { within: 'rp-SG-EL-2026Q4-01-3' } });
+    r.flush(0);
+    r.eq('the hold moved into it', setOf('SG-EL-2026Q4-01-3'), c1);
+    r.click('Remove workstream C from the plan', ED);
+    r.eq('a new workstream is dropped outright, its new gate with it; the hold is back in Durability, last',
+      [B().length, r.c.state.gates_rp.gates.filter((g) => g.isNew && g.setId !== W2).length, B()[0].rows.map((x) => x.id).slice(-1)], [2, 0, ['SG-EL-2026Q4-01-3']]);
+    /* Validation, with a burst test that moves across the removed Teardown and back by keyboard */
+    r.click('Add workstream', ED);
+    const c2 = B()[2].id;
+    r.click('Add a gate to workstream C', ED);
+    r.type('Gate name, new gate', 'Burst test', { within: 'rpws-' + c2 });
+    r.type('Planned date, Burst test', '2027-01-08', { within: 'rpws-' + c2 });
+    r.click('Commit v3', ED);
+    r.eq('a new workstream needs a name', top(r).err, 'Every workstream needs a name before committing.');
+    r.type('Name of workstream C', 'Validation', ED);
+    const burst = r.c.state.gates_rp.gates.find((g) => g.isNew && g.setId === c2).id;
+    r.click('Move Burst test up', ED);
+    r.eq('up skips the removed Teardown into Durability', setOf(burst), W1);
+    r.click('Move Burst test down', ED);
+    r.eq('down skips it back into Validation', setOf(burst), c2);
+    r.drag('Drag to move this gate', (el) => el.attrs['data-k'] === 'rpws-' + c2, { from: { within: 'rp-SG-EL-2026Q4-01-3' } });
+    r.flush(0);
+    r.eq('the hold moved into Validation', setOf('SG-EL-2026Q4-01-3'), c2);
+    r.eq('counts', r.vals.gates.shRev.counts, '1 workstream added, 1 workstream removed, 1 workstream renamed, 1 gate added, 1 gate removed');
+    r.type('Why this revision', 'Teardown folded into Durability; validation before close-out.', ED);
+    r.click('Commit v3', ED);
+    hadToast(r, 'Revised plan committed as v3.');
+    const d = doc(r);
+    r.eq('workstreams: Durability renamed, Teardown gone, Validation after it under an id history never used, chained',
+      d.stageGateSets.filter((x) => x.objectiveId === EL1).map((x) => [x.id, x.name, x.order, x.chained]),
+      [[W1, 'Durability and endurance', 0, true], ['SGSET-EL-2026Q4-01-3', 'Validation', 1, true]]);
+    r.eq('gates: the teardown gone with its workstream, the review in Durability, the burst test and the hold in Validation',
+      d.stageGates.filter((g) => g.objectiveId === EL1).map((g) => [g.id, g.setId, g.name]).sort(),
+      [['SG-EL-2026Q4-01-1', W1, 'Build and leak-test the stack'], ['SG-EL-2026Q4-01-2', W1, 'Durability screen, 500 h'], ['SG-EL-2026Q4-01-3', 'SGSET-EL-2026Q4-01-3', '1,000 h endurance hold'],
+        ['SG-EL-2026Q4-01-5', W1, 'Failure-mode review'], ['SG-EL-2026Q4-01-6', 'SGSET-EL-2026Q4-01-3', 'Burst test']]);
+    r.eq('the teardown took its target and its link', [d.kpis.filter((k) => k.hostId === 'SG-EL-2026Q4-01-4').length, d.stageGateEdges.filter((e) => e.fromGate === 'SG-EL-2026Q4-01-4' || e.toGate === 'SG-EL-2026Q4-01-4').length], [0, 0]);
+    const vs = RD.planVersionsOf(d, EL1);
+    r.eq('v3 = the live plan', JSON.stringify(vs[2].snapshot), JSON.stringify(RD.capturePlanSnapshot(d, r.c.D.portfolio, EL1)));
+    r.eq('v3 chips', r.vals.gates.hist.rows[0].chips.map((c) => c.t), ['1 workstream added', '1 workstream removed', '1 workstream renamed', '1 gate added', '1 gate removed', '2 changed workstream']);
+    r.click('Compare to v2', { within: 'pv-3' });
+    r.eq('Compare: the workstreams first, each with the gates that came or went with it', r.vals.gates.shCmp.lines.map((l) => l.k + ' | ' + l.t), [
+      'Added | Workstream Validation, with Burst test, Jan 8, 2027',
+      'Removed | Workstream Teardown and analysis, with Post-test teardown and SEM',
+      'Renamed | Workstream Durability to Durability and endurance',
+      'Workstream | Failure-mode review: Teardown and analysis to Durability and endurance',
+      'Workstream | 1,000 h endurance hold: Durability to Validation']);
+    r.eq('their tags', r.vals.gates.shCmp.lines.slice(0, 3).map((l) => l.cls), ['tag gates-add', 'tag gates-rem', 'tag']);
+    r.click('Close', ED);
+    r.click('View', { within: 'pv-1' });
+    r.eq('v1 under its workstreams, as it stood', r.vals.gates.shCmp.groups.map((w) => [w.name, w.gates.map((g) => g.name)]),
+      [['Workstream A: Durability', ['Build and leak-test the stack', 'Durability screen, 500 h', '1,000 h endurance hold']], ['Workstream B: Teardown and analysis', ['Post-test teardown and SEM']]]);
+    r.expect('Workstream B: Teardown and analysis');
+    r.click('Close', ED);
+    r.eq('the tab: the hold in Validation', rowOf(r, 'SG-EL-2026Q4-01-3') && r.vals.gates.tab.sets.map((w) => w.letter + ' ' + w.name), ['Workstream A Durability and endurance', 'Workstream B Validation']);
+    r.clean('workstreams revised');
+  });
+
+  s.step('Revise plan: a removed workstream takes its passed gate and one added meanwhile; a name changed elsewhere stays unless the draft changed it', () => {
+    const r = new Sim(FILE);
+    gotoGates(r);
+    r.click('Revise plan', { within: 'gates-history' });
+    /* meanwhile, on another page: a gate added to Durability, Teardown renamed */
+    r.c.mutate((D) => {
+      const d = D.docs[KEY];
+      d.stageGates.push({ id: 'SG-EL-2026Q4-01-9', objectiveId: EL1, setId: W1, name: 'Added elsewhere', intention: null, gate_id: null, plannedDate: day('2026-12-20'), actualDate: null, status: 'pending', order: 9 });
+      d.stageGateSets.find((x) => x.id === W2).name = 'Teardown (renamed elsewhere)';
+    }, { quiet: true });
+    r.render();
+    const kids = doc(r).kpis.filter((k) => k.hostType === 'stageGate' && /^SG-EL-2026Q4-01-[123]$/.test(k.hostId)).map((k) => k.id);
+    r.eq('Durability\'s gates hold targets and readings', [kids.length, doc(r).kpiUpdates.filter((u) => kids.indexOf(u.kpiId) >= 0).length], [4, 5]);
+    /* its name and a gate's name cleared first: neither is asked for once it goes */
+    r.type('Name of workstream A', '', ED);
+    r.type('Gate name, SG-A2', '', ED);
+    r.click('Remove workstream A from the plan', ED);
+    r.expect('Unnamed workstream');
+    r.eq('counts: removed, not renamed', r.vals.gates.shRev.counts, '1 workstream removed, 3 gates removed');
+    r.click('Commit v3', ED);
+    r.eq('committed', top(r), null);
+    const d = doc(r);
+    r.eq('Durability gone with every gate in it: the passed build, and the one added meanwhile',
+      [d.stageGateSets.some((x) => x.id === W1), ['1', '2', '3', '9'].map((n) => !!gate(r, 'SG-EL-2026Q4-01-' + n))], [false, [false, false, false, false]]);
+    r.eq('their targets, readings, predecessor links and FMEA links went too',
+      [d.kpis.filter((k) => kids.indexOf(k.id) >= 0).length, d.kpiUpdates.filter((u) => kids.indexOf(u.kpiId) >= 0).length,
+        d.stageGateEdges.filter((e) => /^SG-EL-2026Q4-01-[1239]$/.test(e.fromGate) || /^SG-EL-2026Q4-01-[1239]$/.test(e.toGate)).length,
+        (d.risks || []).filter((x) => /^SG-EL-2026Q4-01-[1239]$/.test(x.gateId || '')).length], [0, 0, 0, 0]);
+    r.eq('Teardown keeps the name it was given elsewhere', d.stageGateSets.find((x) => x.id === W2).name, 'Teardown (renamed elsewhere)');
+    const vs = RD.planVersionsOf(d, EL1);
+    r.eq('the history keeps the passed build as it was', vs[1].snapshot.gates.find((g) => g.id === 'SG-EL-2026Q4-01-1').actualDate, day('2026-09-30'));
+    r.click('Compare to v2', { within: 'pv-3' });
+    r.eq('Compare', r.vals.gates.shCmp.lines.map((l) => l.k + ' | ' + l.t).slice(0, 2), [
+      'Removed | Workstream Durability, with Build and leak-test the stack; Durability screen, 500 h; 1,000 h endurance hold',
+      'Renamed | Workstream Teardown and analysis to Teardown (renamed elsewhere)']);
+    r.click('Close', ED);
+    r.eq('the tab: Teardown is workstream A now', r.vals.gates.tab.sets.map((w) => w.letter + ' ' + w.name), ['Workstream A Teardown (renamed elsewhere)']);
+    r.clean('removed with passed gates');
+  });
+
+  s.step('Revise plan: what a removed workstream says it takes; a new one never takes the id of one removed with it; a v1 gate in no workstream', () => {
+    const r = new Sim(FILE);
+    /* Teardown's two gates passed; Spares, one passed gate with nothing hanging off it; Empty, no gates */
+    r.c.mutate((D) => {
+      const d = D.docs[KEY];
+      d.stageGates.filter((g) => g.setId === W2).forEach((g) => { g.actualDate = day('2026-11-02'); g.status = 'hit'; });
+      d.stageGateSets.push({ id: 'SGSET-EL-2026Q4-01-3', objectiveId: EL1, name: 'Spares', order: 2, chained: true }, { id: 'SGSET-EL-2026Q4-01-4', objectiveId: EL1, name: 'Empty', order: 3, chained: true });
+      d.stageGates.push({ id: 'SG-EL-2026Q4-01-7', objectiveId: EL1, setId: 'SGSET-EL-2026Q4-01-3', name: 'Spare kit check', intention: null, gate_id: null, plannedDate: day('2026-12-10'), actualDate: day('2026-11-03'), status: 'hit', order: 7 });
+    }, { quiet: true });
+    r.render();
+    gotoGates(r);
+    r.click('Revise plan', { within: 'gates-history' });
+    r.click('Remove workstream Teardown and analysis from the plan', ED);
+    r.expect('Will be removed with its 2 gates (all passed), their 1 target, 1 predecessor link and 1 FMEA gate link.');
+    r.click('Remove workstream Spares from the plan', ED);
+    r.expect('Will be removed with its gate (passed).');
+    r.click('Remove workstream Empty from the plan', ED);
+    r.expect('Will be removed; it holds no gates.');
+    r.click('Add workstream', ED);
+    r.type('Name of workstream E', 'Validation', ED);
+    r.click('Commit v3', ED);
+    r.eq('Validation takes an id none of the removed ones had, nor history', doc(r).stageGateSets.filter((x) => x.objectiveId === EL1).map((x) => x.id + ' ' + x.name), [W1 + ' Durability', 'SGSET-EL-2026Q4-01-5 Validation']);
+    r.eq('the passed gates went with their workstreams', ['4', '5', '7'].map((n) => !!gate(r, 'SG-EL-2026Q4-01-' + n)), [false, false, false]);
+    const v1 = () => doc(r).planVersions.find((v) => v.objectiveId === EL1 && v.v === 1).snapshot;
+    r.c.mutate(() => { v1().gates[0].setId = null; v1().sets.push({ id: 'SGSET-X', name: 'Spare capacity', order: 5 }); }, { quiet: true });
+    r.render();
+    r.click('View', { within: 'pv-1' });
+    r.eq('a v1 workstream with no gates says so; a gate in none of them is listed last', r.vals.gates.shCmp.groups.map((w) => [w.name, w.gates.map((g) => g.name), w.empty]).slice(-2),
+      [['Workstream C: Spare capacity', [], true], ['In no workstream', ['Build and leak-test the stack'], false]]);
+    r.expect('No gates.');
+    r.click('Close', ED);
+    r.c.mutate(() => { v1().gates = []; }, { quiet: true });
+    r.render();
+    r.click('View', { within: 'pv-1' });
+    r.eq('workstreams but no gates: each says so, once', [r.vals.gates.shCmp.groups.map((w) => w.empty), r.vals.gates.shCmp.noGates], [[true, true, true], false]);
+    r.click('Close', ED);
+    r.clean('what a removal takes');
+  });
+
+  s.step('Revise plan starts a plan: no workstreams yet, add one with a gate, commit v2 over an empty v1', () => {
+    const r = new Sim(FILE);
+    pickObj(r, 'Cut stack cost 18%');
+    gotoGates(r);
+    r.click('Revise plan', { within: 'gates-history' });
+    r.expect('This objective has no workstreams yet. Add one to start its plan.');
+    r.click('Add workstream', ED);
+    r.expectNot('This objective has no workstreams yet.');
+    r.type('Name of workstream A', 'Supplier qualification', ED);
+    r.click('Add a gate to Supplier qualification', ED);
+    r.type('Gate name, new gate', 'Supplier audit', ED);
+    r.type('Planned date, Supplier audit', '2027-02-05', ED);
+    r.click('Commit v2', ED);
+    const O = 'OBJ-EL-2027Q1-01';
+    const vs = RD.planVersionsOf(doc(r), O);
+    r.eq('v1 the empty plan, v2 the new one', vs.map((v) => [v.v, v.snapshot.sets.map((x) => x.name), v.snapshot.gates.map((g) => g.name)]), [[1, [], []], [2, ['Supplier qualification'], ['Supplier audit']]]);
+    r.eq('the workstream: its own id, first, chained', doc(r).stageGateSets.filter((x) => x.objectiveId === O).map((x) => [x.id, x.order, x.chained]), [['SGSET-EL-2027Q1-01-1', 0, true]]);
+    r.eq('chips', r.vals.gates.hist.rows[0].chips.map((c) => c.t), ['1 workstream added', '1 gate added']);
+    r.click('Compare to v1', { within: 'pv-2' });
+    r.eq('Compare', r.vals.gates.shCmp.lines.map((l) => l.k + ' | ' + l.t), ['Added | Workstream Supplier qualification, with Supplier audit, Feb 5, 2027']);
+    r.click('Close', ED);
+    r.click('View', { within: 'pv-1' });
+    r.eq('v1 had nothing', [r.vals.gates.shCmp.groups, r.vals.gates.shCmp.noGates], [[], true]);
+    r.click('Close', ED);
+    /* the workstream deleted on the tab, then a gate added there: its General takes a new id, history has the old */
+    const sq = doc(r).stageGateSets.find((x) => x.objectiveId === O).id;
+    r.click('Actions for workstream Supplier qualification', { within: wsKey(sq) });
+    r.click('Delete workstream', { within: wsKey(sq) });
+    r.check('~Delete the workstream and its 1 stage-gate', true, ED);
+    r.click('Continue', ED);
+    r.click('Add gate', { within: 'gates-panel' });
+    r.type('Name', 'Cost model review', ED);
+    r.type('Planned date', '2027-02-19', ED);
+    r.click('Add gate', ED);
+    r.eq('General under a new id', doc(r).stageGateSets.filter((x) => x.objectiveId === O).map((x) => x.id + ' ' + x.name), ['SGSET-EL-2027Q1-01-2 General']);
+    r.clean('a plan started');
+  });
+
+  s.step('a workstream deleted on the tab hands no id on: the next revision reads removed and added, not renamed', () => {
+    const r = new Sim(FILE);
+    gotoGates(r);
+    r.click('Actions for workstream Teardown and analysis', { within: wsKey(W2) });
+    r.click('Edit workstream', { within: wsKey(W2) });
+    r.click('Delete workstream', ED);
+    r.check('~Delete them with the workstream', true, ED);
+    r.click('Continue', ED);
+    r.click('Add workstream', { within: 'gates-panel' });
+    r.type('Name', 'Validation', ED);
+    r.click('Create workstream', ED);
+    r.eq('a new id: Teardown\'s is still in the history', doc(r).stageGateSets.filter((x) => x.objectiveId === EL1).map((x) => x.id), [W1, 'SGSET-EL-2026Q4-01-3']);
+    r.click('Revise plan', { within: 'gates-history' });
+    r.click('Commit v3', ED);
+    r.click('Compare to v2', { within: 'pv-3' });
+    r.eq('Compare', r.vals.gates.shCmp.lines.map((l) => l.k + ' | ' + l.t).slice(0, 2), [
+      'Added | Workstream Validation, no gates', 'Removed | Workstream Teardown and analysis, with Post-test teardown and SEM; Failure-mode review']);
+    r.click('Close', ED);
+    r.clean('tab delete then revise');
   });
 
   s.step('search finds gates by name or gate id and opens the gate', () => {

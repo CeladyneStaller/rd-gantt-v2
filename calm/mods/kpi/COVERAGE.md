@@ -81,3 +81,6 @@ Files: `mods/kpi/mod.js` (KPI.* API + MODS.kpi), `part-table.html` (the KPI tabl
 ## Pulled KPIs (added October 19; mods/pull)
 - [x] A KPI with `pull` is drawn by `PULL.row` from `rowVM` (the "Pulled" tag, the value as a dropdown of what was pulled, Edit / Delete for leaders only); `openEdit` / `openTarget` open its own sheet (`pull.build`); the target sheet offers leaders "Readings: Posted here | Pulled from other work" on a new KPI or target (`tg.pulledSeg`).
 - [x] It takes no readings by any route (`openPost` opens the drawer, `addReading` and `commitPost` refuse), is no sample to borrow, no metric to link to and no Connect data target.
+
+## Worked-out KPIs (November 12; mods/ord)
+- [x] A KPI with `calc` (an order's area or volume, `kpi.calc` = the sizes it multiplies) is worked out by the orders module inside every change: its row has the "Worked out" tag; nobody adds or removes its readings (`addReading` and `removeReading` refuse, the drawer has no Add reading or Remove and says "Worked out: each unit's length × width, from their readings. Post those instead."); its value opens the drawer to look at, in Execution, Sales, the Overview's review table and My Projects; it is no Connect data target, and an experiment's key read can't link to it (mods/etb).

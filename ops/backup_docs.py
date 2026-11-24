@@ -3,8 +3,8 @@
 backup_docs.py — copy every unified-app document OUT of the broker into a timestamped folder, and (only
 when asked) put a saved copy back.
 
-Reads go through the broker exactly as the apps read: GET /state/portfolio and /state/gantt-view, then for
-every division in portfolio.divisions EXEC-<id> (BIZ-<id> when the division's kind is "biz" — the same rule
+Reads go through the broker exactly as the apps read: GET /state/portfolio, /state/gantt-view and /state/orders
+(the customer orders, November 9), then for every division in portfolio.divisions EXEC-<id> (BIZ-<id> when the division's kind is "biz" — the same rule
 as rdcore's divisionKind) plus SPEC-<id> for every non-biz division, and GET /roster. Each document file
 holds the broker's full answer ({version, etag, updatedAt, doc}). A document the broker does not have (404)
 is listed in manifest.json instead of being written. The roster is the broker's projection, so it carries no
@@ -179,6 +179,7 @@ def backup(broker, out_dir, log=print):
 
     portfolio = get_doc("portfolio")
     get_doc("gantt-view")
+    get_doc("orders")              # customer orders and order processes; missing (404) until ORDERS_BIN is set
     if portfolio is None:
         log("  warning: the broker has no portfolio, so no division documents could be listed")
     for doc_id in doc_ids_for(portfolio.get("doc") if portfolio else None):

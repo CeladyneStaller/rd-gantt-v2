@@ -1,0 +1,506 @@
+<div class="cw" data-theme="{{theme}}">
+<sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
+<div class="app">
+  <aside class="side" aria-label="Navigation">
+    <a class="brand oa-home" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" title="Back to all apps" aria-label="Back to all apps (the Celadyne hub)">
+      <span class="brand-mark"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"></path></svg></span>
+      <span class="brand-name"><b>Celadyne</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->R&amp;D suite<!--@endif--></span></span>
+    </a>
+    <nav aria-label="Apps" class="side-sec" style="gap: 2px">
+      <a class="nav" href="Mine-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l1.5 3h5l1.5-3h4"></path><path d="M5.5 6.5L4 13v5h16v-5l-1.5-6.5z"></path></svg>My Projects</a>
+      <a class="nav" href="Plan-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M8 12h11M6 18h7"></path></svg>Planning</a>
+      <a class="nav" href="Main.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle></svg>Execution</a>
+      <a class="nav" href="Sales-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 2v-8z"></path></svg>Sales</a>
+      <a class="nav on" href="#main" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"></path><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"></path></svg>Orders</a>
+      <a class="nav" href="Spec-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4z"></path><path d="M4 12l8 4 8-4"></path><path d="M4 16l8 4 8-4"></path></svg>Product spec</a>
+    </nav>
+    <nav aria-label="Orders pages" class="side-sec oa-pages" data-k="oa-pages">
+      <sc-for list="{{sh.pages}}" as="p" hint-placeholder-count="2"><button class="{{p.cls}}" type="button" aria-current="{{p.cur}}" data-k="{{p.k}}" onClick="{{p.go}}">{{p.label}}</button></sc-for>
+      <span class="oa-grp">By type</span>
+      <sc-for list="{{sh.types}}" as="t" hint-placeholder-count="6"><button class="{{t.cls}}" type="button" aria-current="{{t.cur}}" data-k="{{t.k}}" onClick="{{t.go}}"><span class="{{t.swCls}}"></span>{{t.label}}<span class="n">{{t.n}}</span></button></sc-for>
+      <button class="nav" type="button" data-k="nav-settings" onClick="{{sh.openSettings}}">Settings</button>
+    </nav>
+    <div class="me">
+      <div class="avatar">{{sh.me.initials}}</div>
+      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div>
+    </div>
+  </aside>
+
+  <div class="main" id="main">
+    <header class="top">
+      <nav aria-label="Breadcrumb" class="crumb"><span>Orders</span><span class="sep" aria-hidden="true">/</span><span class="oa-ink">{{sh.crumb}}</span></nav>
+      <label class="search push oa-find"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg><input aria-label="Find an order" placeholder="Find a PO number or customer" value="{{sh.find.v}}" onChange="{{sh.find.on}}" onKeyDown="{{sh.find.key}}"></label>
+      <div class="row g12 wrap">
+        <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="Nothing saves"><span class="dot"></span>Read-only</span></sc-if>
+        <sc-if value="{{sh.showSave}}" hint-placeholder-val="{{true}}">
+          <span class="saveind {{ui.saveTone}}"><sc-if value="{{ui.saving}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{!ui.saving}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{ui.saveText}}</span>
+        </sc-if>
+        <sc-if value="{{sh.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn pri sm" type="button" data-k="oa-add" onClick="{{sh.add}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add order</button></sc-if>
+        <button class="btn ic q" type="button" aria-label="Settings" title="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
+      </div>
+    </header>
+    <sc-if value="{{sh.offline}}" hint-placeholder-val="{{false}}">
+      <div class="banner t-warn" role="status" data-k="offline"><span>Offline: changes are kept here and save when the connection returns.</span><button class="btn sm push" type="button" onClick="{{sh.goOnline}}">Try again</button></div>
+    </sc-if>
+    <sc-if value="{{sh.banner}}" hint-placeholder-val="{{false}}">
+      <div class="{{sh.banner.cls}}" role="status" data-k="banner"><span>{{sh.banner.text}}</span><button class="btn sm q push" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    </sc-if>
+
+    <main class="page oa-page">
+      <sc-if value="{{sh.empty}}" hint-placeholder-val="{{false}}">
+        <div class="panel" data-k="empty">
+          <div class="empty">{{sh.empty.text}}</div>
+          <sc-if value="{{sh.empty.hasAct}}" hint-placeholder-val="{{false}}"><div class="row wrap g8 oa-emptyacts"><button class="btn sm" type="button" onClick="{{sh.empty.act}}">{{sh.empty.actLabel}}</button></div></sc-if>
+        </div>
+      </sc-if>
+
+      <!-- ====================================================== Overview (board 6.2) -->
+      <sc-if value="{{sh.isOverview}}" hint-placeholder-val="{{true}}">
+        <div class="oa-ph">
+          <div class="col g2"><h1 class="h1">Overview</h1><span class="sub">Every objective that takes or delivers orders</span></div>
+          <div class="act"><label class="fld"><span class="lab">Period</span><select class="sel sm" aria-label="Period" value="{{sh.period.v}}" onChange="{{sh.period.on}}"><sc-for list="{{sh.period.opts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></div>
+        </div>
+        <div class="oa-tiles" data-k="oa-tiles"><sc-for list="{{sh.ov.tiles}}" as="t" hint-placeholder-count="6"><div class="oa-tile" data-k="{{t.k}}"><span class="l">{{t.label}}</span><span class="v">{{t.value}}</span><span class="s">{{t.sub}}</span></div></sc-for></div>
+
+        <section class="panel" aria-label="By product type" data-k="oa-types">
+          <div class="ph"><h2 class="h2">By product type</h2><span class="sub">A type opens its page. An order with lines of two types counts under each, at each line’s value; the totals count it once.</span></div>
+          <div class="oa-pb"><div class="tbox"><table class="tbl oa-tt">
+            <thead><tr><th scope="col">Type</th><th scope="col" class="r">Orders</th><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><th scope="col">Ordered</th><th scope="col">Shipped of ordered</th></sc-if><th scope="col">Units shipped</th><th scope="col" class="r">On time</th><th scope="col" class="r">Median lead, working days</th></tr></thead>
+            <tbody>
+              <sc-for list="{{sh.ov.types}}" as="t" hint-placeholder-count="6"><tr class="{{t.cls}}" data-k="{{t.k}}">
+                <td><button class="oa-ty" type="button" aria-label="{{t.goAria}}" onClick="{{t.go}}"><span class="{{t.swCls}}"></span>{{t.word}}</button></td>
+                <td class="r num">{{t.orders}}<sc-if value="{{t.hasOpen}}" hint-placeholder-val="{{true}}"><span class="sub"> · {{t.open}}</span></sc-if></td>
+                <sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><td><div class="oa-hb"><span class="b"><i style="{{t.barStyle}}"></i></span><span class="v num">{{t.value}}</span></div></td>
+                <td><div class="oa-mt"><span class="track sm"><span class="fill" style="{{t.shipStyle}}"></span></span><span class="v num">{{t.shipPct}}</span></div><span class="sub num">{{t.shipped}}</span></td></sc-if>
+                <td class="num"><sc-for list="{{t.units}}" as="u" hint-placeholder-count="1"><div data-k="{{u.k}}">{{u.text}}</div></sc-for></td>
+                <td class="r num">{{t.onTime}}</td><td class="r num">{{t.lead}}</td>
+              </tr></sc-for>
+              <tr class="tot" data-k="tt-total"><td>All types</td><td class="r num">{{sh.ov.tot.orders}}<sc-if value="{{sh.ov.tot.hasOpen}}" hint-placeholder-val="{{true}}"><span class="sub"> · {{sh.ov.tot.open}}</span></sc-if></td>
+                <sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><td><div class="oa-hb"><span class="b"></span><span class="v num">{{sh.ov.tot.value}}</span></div></td>
+                <td><div class="oa-mt"><span class="track sm"><span class="fill" style="{{sh.ov.tot.shipStyle}}"></span></span><span class="v num">{{sh.ov.tot.shipPct}}</span></div><span class="sub num">{{sh.ov.tot.shipped}}</span></td></sc-if>
+                <td class="sub">In each type’s own unit</td><td class="r num">{{sh.ov.tot.onTime}}</td><td class="r num">{{sh.ov.tot.lead}}</td></tr>
+            </tbody>
+          </table></div></div>
+        </section>
+
+        <div class="oa-two">
+          <section class="panel" aria-label="Orders received, by month" data-k="oa-months">
+            <div class="ph"><h2 class="h2">Orders received, by month</h2><span class="sub">{{sh.ov.monthsSub}}</span></div>
+            <div class="oa-pb col g10">
+              <div class="oa-leg" aria-label="Types"><sc-for list="{{sh.ov.legend}}" as="l" hint-placeholder-count="6"><span data-k="{{l.k}}"><span class="{{l.swCls}}"></span>{{l.word}}</span></sc-for></div>
+              <sc-if value="{{sh.ov.months}}" hint-placeholder-val="{{true}}">
+                <div class="oa-chart" onMouseLeave="{{sh.ov.months.leave}}">
+                  <svg class="oa-svg" viewBox="{{sh.ov.months.viewBox}}" role="img" aria-label="{{sh.ov.months.aria}}">
+                    <sc-if value="{{sh.ov.months.hov}}" hint-placeholder-val="{{false}}"><rect class="hov" x="{{sh.ov.months.hov.x}}" y="{{sh.ov.months.hov.y}}" width="{{sh.ov.months.hov.w}}" height="{{sh.ov.months.hov.h}}" rx="6"></rect></sc-if>
+                    <sc-for list="{{sh.ov.months.grid}}" as="g" hint-placeholder-count="2"><g><line class="gr" x1="{{g.x1}}" x2="{{g.x2}}" y1="{{g.y}}" y2="{{g.y}}"></line><text x="{{g.tx}}" y="{{g.ty}}" text-anchor="end">{{g.label}}</text></g></sc-for>
+                    <text x="{{sh.ov.months.zeroX}}" y="{{sh.ov.months.zeroY}}" text-anchor="end">0</text>
+                    <sc-for list="{{sh.ov.months.segs}}" as="b" hint-placeholder-count="12"><path class="{{b.cls}}" d="{{b.d}}"></path></sc-for>
+                    <sc-for list="{{sh.ov.months.labels}}" as="l" hint-placeholder-count="11"><text x="{{l.x}}" y="{{l.y}}" text-anchor="middle">{{l.label}}</text></sc-for>
+                    <line class="ax" x1="{{sh.ov.months.x1}}" x2="{{sh.ov.months.x2}}" y1="{{sh.ov.months.base}}" y2="{{sh.ov.months.base}}"></line>
+                    <sc-for list="{{sh.ov.months.hits}}" as="h" hint-placeholder-count="11"><rect class="hit" x="{{h.x}}" y="{{h.y}}" width="{{h.w}}" height="{{h.h}}" aria-label="{{h.aria}}" onMouseEnter="{{h.enter}}"></rect></sc-for>
+                  </svg>
+                  <sc-if value="{{sh.ov.months.tip}}" hint-placeholder-val="{{false}}"><div class="oa-tip" style="{{sh.ov.months.tip.style}}" data-k="oa-tip"><b>{{sh.ov.months.tip.title}}</b><sc-for list="{{sh.ov.months.tip.rows}}" as="r" hint-placeholder-count="3"><span class="r"><span class="{{r.swCls}}"></span>{{r.word}}<span class="num">{{r.n}}</span></span></sc-for></div></sc-if>
+                </div>
+              </sc-if>
+            </div>
+          </section>
+          <section class="panel" aria-label="Lead time, PO to shipped complete" data-k="oa-lead">
+            <div class="ph"><h2 class="h2">Lead time, PO to shipped complete</h2><span class="sub">Working days, by type</span></div>
+            <div class="oa-pb col g10">
+              <sc-if value="{{sh.ov.noLead}}" hint-placeholder-val="{{false}}"><div class="sub">No order received in this period has shipped complete yet.</div></sc-if>
+              <sc-if value="{{sh.ov.lead}}" hint-placeholder-val="{{true}}">
+                <div class="oa-leg"><span><span class="oa-rk"></span>Fastest to slowest order</span><span><span class="oa-rg"></span>Median</span></div>
+                <div class="oa-chart">
+                  <svg class="oa-svg" viewBox="{{sh.ov.lead.viewBox}}" role="img" aria-label="{{sh.ov.lead.aria}}">
+                    <sc-for list="{{sh.ov.lead.ticks}}" as="t" hint-placeholder-count="5"><g><line class="gr" x1="{{t.x}}" x2="{{t.x}}" y1="{{t.y1}}" y2="{{t.y2}}"></line><text x="{{t.x}}" y="{{t.ty}}" text-anchor="middle">{{t.label}}</text></g></sc-for>
+                    <sc-for list="{{sh.ov.lead.rows}}" as="r" hint-placeholder-count="6"><g class="{{r.cls}}">
+                      <rect class="sw" x="0" y="{{r.swY}}" width="10" height="10" rx="3"></rect><text class="lbm" x="16" y="{{r.ty}}">{{r.word}}</text>
+                      <sc-if value="{{r.range}}" hint-placeholder-val="{{true}}"><line class="rng" x1="{{r.x1}}" x2="{{r.x2}}" y1="{{r.y}}" y2="{{r.y}}"></line></sc-if>
+                      <circle class="med" cx="{{r.mx}}" cy="{{r.y}}" r="6"></circle><text class="lb" x="{{r.mx}}" y="{{r.my}}" text-anchor="middle">{{r.med}}</text>
+                      <text x="{{r.nx}}" y="{{r.ty}}" text-anchor="end">{{r.n}}</text>
+                    </g></sc-for>
+                  </svg>
+                </div>
+              </sc-if>
+            </div>
+          </section>
+        </div>
+
+        <div class="oa-two wl">
+          <section class="panel" aria-label="{{sh.ov.custHead}}" data-k="oa-customers">
+            <div class="ph"><h2 class="h2">{{sh.ov.custHead}}</h2><span class="sub">Split by type</span></div>
+            <div class="oa-pb col g10">
+              <div class="oa-leg"><sc-for list="{{sh.ov.custLegend}}" as="l" hint-placeholder-count="6"><span data-k="{{l.k}}"><span class="{{l.swCls}}"></span>{{l.word}}</span></sc-for></div>
+              <sc-if value="{{!sh.ov.hasCustomers}}" hint-placeholder-val="{{false}}"><div class="sub">No orders in this period.</div></sc-if>
+              <div class="oa-cus"><sc-for list="{{sh.ov.customers}}" as="c" hint-placeholder-count="8"><div class="oa-cr" data-k="{{c.k}}">
+                <span class="nm col g2"><span>{{c.name}}</span><span class="sub">{{c.sub}}</span></span>
+                <span class="oa-segw"><span class="oa-seg" style="{{c.style}}" role="img" aria-label="{{c.aria}}"><sc-for list="{{c.segs}}" as="g" hint-placeholder-count="2"><i class="{{g.cls}}" style="{{g.style}}"></i></sc-for></span></span>
+                <span class="v num">{{c.value}}</span>
+              </div></sc-for></div>
+            </div>
+          </section>
+          <section class="panel" aria-label="Needs attention" data-k="oa-attention">
+            <div class="ph"><h2 class="h2">Needs attention</h2><span class="sub">Open orders late, or due within 2 working days</span></div>
+            <div class="oa-pb">
+              <sc-if value="{{sh.ov.noAtt}}" hint-placeholder-val="{{false}}"><div class="sub">Nothing is late or due within 2 working days.</div></sc-if>
+              <div class="oa-att"><sc-for list="{{sh.ov.att}}" as="a" hint-placeholder-count="4"><div class="{{a.cls}}" data-k="{{a.k}}">
+                <span class="w"><span class="{{a.swCls}}"></span><button class="lnk oa-ref" type="button" aria-label="{{a.openAria}}" onClick="{{a.open}}">{{a.ref}}</button><span class="sub">{{a.customer}}</span></span>
+                <span class="{{a.pillCls}}">{{a.pill}}</span>
+                <span class="d"><span><b>{{a.what}}</b><sc-if value="{{a.hasLeft}}" hint-placeholder-val="{{false}}"> · {{a.left}}</sc-if></span><span>{{a.status}}</span><span>{{a.wait}}</span></span>
+              </div></sc-for></div>
+              <sc-if value="{{sh.ov.hasAttMore}}" hint-placeholder-val="{{false}}"><div class="row"><button class="btn xs" type="button" onClick="{{sh.ov.seeAll}}">{{sh.ov.attMore}}</button></div></sc-if>
+            </div>
+          </section>
+        </div>
+      </sc-if>
+
+      <!-- ====================================================== a type's page (board 6.3) -->
+      <sc-if value="{{sh.isType}}" hint-placeholder-val="{{false}}">
+        <div class="oa-ph">
+          <div class="row g12">
+            <span class="{{sh.ty.iconCls}}" aria-hidden="true">
+              <sc-if value="{{sh.ty.icon.mem}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="8" r="4.5"></circle><circle cx="7.5" cy="8" r="1.4"></circle><path d="M12 8h8.5v11H7.5v-6.5"></path></svg></sc-if>
+              <sc-if value="{{sh.ty.icon.ccm}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="18" height="4" rx="1"></rect><path d="M3 6.5h18M3 17.5h18"></path></svg></sc-if>
+              <sc-if value="{{sh.ty.icon.frame}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><rect x="7.5" y="8.5" width="9" height="7" rx="1"></rect></svg></sc-if>
+              <sc-if value="{{sh.ty.icon.stack}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="3" rx="1"></rect><path d="M6.5 8.5h11M6.5 11h11M6.5 13.5h11M6.5 16h11"></path><rect x="5" y="18" width="14" height="3" rx="1"></rect></svg></sc-if>
+              <sc-if value="{{sh.ty.icon.system}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="11.5" rx="1.5"></rect><path d="M7.5 5.5v11.5M12 5.5v11.5M16.5 5.5v11.5M4 20h16"></path></svg></sc-if>
+              <sc-if value="{{sh.ty.icon.none}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"></path><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"></path></svg></sc-if>
+            </span>
+            <div class="col g2"><h1 class="h1">{{sh.ty.word}}</h1><span class="sub">{{sh.ty.sub}}</span></div>
+          </div>
+          <div class="act">
+            <label class="fld"><span class="lab">Period</span><select class="sel sm" aria-label="Period" value="{{sh.period.v}}" onChange="{{sh.period.on}}"><sc-for list="{{sh.period.opts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <sc-if value="{{sh.ty.canAdd}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" data-k="oa-addtype" onClick="{{sh.ty.add}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{sh.ty.addLabel}}</button></sc-if>
+          </div>
+        </div>
+        <div class="oa-tiles" data-k="oa-tiles"><sc-for list="{{sh.ty.tiles}}" as="t" hint-placeholder-count="6"><div class="oa-tile" data-k="{{t.k}}"><span class="l">{{t.label}}</span><span class="v">{{t.value}}</span><span class="s">{{t.sub}}</span></div></sc-for></div>
+        <sc-if value="{{sh.ty.none}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty" data-k="oa-tynone">{{sh.ty.noneText}}</div></div></sc-if>
+        <sc-if value="{{sh.ty.hasPairs}}" hint-placeholder-val="{{true}}">
+          <div class="oa-two">
+            <sc-for list="{{sh.ty.pairs}}" as="p" hint-placeholder-count="2"><section class="panel" aria-label="{{p.head}}" data-k="{{p.k}}">
+              <div class="ph"><h2 class="h2">{{p.head}}</h2><span class="sub">{{p.sub}}</span></div>
+              <div class="oa-pb col g10">
+                <div class="oa-leg"><span><span class="oa-ko"></span>Ordered</span><span><span class="{{p.swCls}}"></span>Shipped</span></div>
+                <div class="oa-chart" onMouseLeave="{{p.chart.leave}}">
+                  <svg class="oa-svg" viewBox="{{p.chart.viewBox}}" role="img" aria-label="{{p.chart.aria}}">
+                    <sc-if value="{{p.chart.hov}}" hint-placeholder-val="{{false}}"><rect class="hov" x="{{p.chart.hov.x}}" y="{{p.chart.hov.y}}" width="{{p.chart.hov.w}}" height="{{p.chart.hov.h}}" rx="6"></rect></sc-if>
+                    <sc-for list="{{p.chart.grid}}" as="g" hint-placeholder-count="2"><g><line class="gr" x1="{{g.x1}}" x2="{{g.x2}}" y1="{{g.y}}" y2="{{g.y}}"></line><text x="{{g.tx}}" y="{{g.ty}}" text-anchor="end">{{g.label}}</text></g></sc-for>
+                    <text x="{{p.chart.zeroX}}" y="{{p.chart.zeroY}}" text-anchor="end">0</text>
+                    <sc-for list="{{p.chart.bars}}" as="b" hint-placeholder-count="12"><path class="{{b.cls}}" d="{{b.d}}"></path></sc-for>
+                    <sc-for list="{{p.chart.labels}}" as="l" hint-placeholder-count="11"><text x="{{l.x}}" y="{{l.y}}" text-anchor="middle">{{l.label}}</text></sc-for>
+                    <line class="ax" x1="{{p.chart.x1}}" x2="{{p.chart.x2}}" y1="{{p.chart.base}}" y2="{{p.chart.base}}"></line>
+                    <sc-for list="{{p.chart.hits}}" as="h" hint-placeholder-count="11"><rect class="hit" x="{{h.x}}" y="{{h.y}}" width="{{h.w}}" height="{{h.h}}" aria-label="{{h.aria}}" onMouseEnter="{{h.enter}}"></rect></sc-for>
+                  </svg>
+                  <sc-if value="{{p.chart.tip}}" hint-placeholder-val="{{false}}"><div class="oa-tip" style="{{p.chart.tip.style}}"><b>{{p.chart.tip.title}}</b><sc-for list="{{p.chart.tip.rows}}" as="r" hint-placeholder-count="2"><span class="r"><span class="{{r.swCls}}"></span>{{r.word}}<span class="num">{{r.n}}</span></span></sc-for></div></sc-if>
+                </div>
+              </div>
+            </section></sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{sh.ty.hasModels}}" hint-placeholder-val="{{true}}">
+          <section class="panel" aria-label="By model" data-k="oa-models">
+            <div class="ph"><h2 class="h2">By model</h2><span class="sub">{{sh.ty.modelsSub}}</span></div>
+            <div class="oa-pb"><div class="tbox"><table class="tbl oa-tt">
+              <thead><tr><th scope="col">Model</th><th scope="col">Unit</th><th scope="col" class="r">Orders</th><th scope="col" class="r">Ordered</th><th scope="col" class="r">Shipped</th><th scope="col" class="r">To ship</th><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><th scope="col" class="r">Value</th></sc-if><th scope="col">Customers</th></tr></thead>
+              <tbody><sc-for list="{{sh.ty.models}}" as="m" hint-placeholder-count="4"><tr data-k="{{m.k}}"><td><span class="strong">{{m.name}}</span></td><td>{{m.unit}}</td><td class="r num">{{m.orders}}</td><td class="r num">{{m.qty}}</td><td class="r num">{{m.shipped}}</td><td class="r num">{{m.toShip}}</td><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><td class="r num">{{m.value}}</td></sc-if><td>{{m.customers}}</td></tr></sc-for></tbody>
+            </table></div></div>
+          </section>
+        </sc-if>
+        <sc-if value="{{sh.ty.hasWorked}}" hint-placeholder-val="{{false}}">
+          <section class="panel" aria-label="Worked out from the spec" data-k="oa-worked">
+            <div class="ph"><h2 class="h2">Worked out from the spec</h2><span class="sub">Ordered in the period, and how much of it has shipped</span></div>
+            <div class="oa-pb"><div class="facts"><sc-for list="{{sh.ty.worked}}" as="w" hint-placeholder-count="2"><div class="fact" data-k="{{w.k}}"><span class="sub">{{w.label}}</span><span class="strong num">{{w.value}}</span><span class="sub">{{w.sub}}</span></div></sc-for></div></div>
+          </section>
+        </sc-if>
+        <sc-if value="{{sh.ty.hasOrders}}" hint-placeholder-val="{{true}}">
+          <div class="oa-two">
+            <section class="panel" aria-label="Lead time, order by order" data-k="oa-dots">
+              <div class="ph"><h2 class="h2">Lead time, order by order</h2><span class="sub">{{sh.ty.leadSub}}</span></div>
+              <div class="oa-pb col g10">
+                <sc-if value="{{sh.ty.noDots}}" hint-placeholder-val="{{false}}"><div class="sub">None has shipped complete yet.</div></sc-if>
+                <sc-if value="{{sh.ty.dots}}" hint-placeholder-val="{{true}}">
+                  <div class="oa-leg"><span><span class="{{sh.ty.iconCls}} oa-dotk"></span>An order</span><span><span class="oa-ml"></span>Median</span><span><span class="oa-lt"></span>Shipped after its date</span></div>
+                  <div class="oa-chart">
+                    <svg class="oa-svg" viewBox="{{sh.ty.dots.viewBox}}" role="img" aria-label="{{sh.ty.dots.aria}}">
+                      <sc-for list="{{sh.ty.dots.ticks}}" as="t" hint-placeholder-count="5"><g><line class="gr" x1="{{t.x}}" x2="{{t.x}}" y1="{{t.y1}}" y2="{{t.y2}}"></line><text x="{{t.x}}" y="{{t.ty}}" text-anchor="middle">{{t.label}}</text></g></sc-for>
+                      <line class="ax" x1="{{sh.ty.dots.x1}}" x2="{{sh.ty.dots.x2}}" y1="{{sh.ty.dots.axisY}}" y2="{{sh.ty.dots.axisY}}"></line>
+                      <sc-if value="{{sh.ty.dots.median}}" hint-placeholder-val="{{true}}"><line class="mdl" x1="{{sh.ty.dots.median.x}}" x2="{{sh.ty.dots.median.x}}" y1="{{sh.ty.dots.median.y1}}" y2="{{sh.ty.dots.median.y2}}"></line></sc-if>
+                      <sc-for list="{{sh.ty.dots.dots}}" as="d" hint-placeholder-count="8"><g><circle class="{{d.cls}}" cx="{{d.cx}}" cy="{{d.cy}}" r="5" aria-label="{{d.title}}"></circle><sc-if value="{{d.late}}" hint-placeholder-val="{{false}}"><circle class="late" cx="{{d.cx}}" cy="{{d.cy}}" r="8"></circle></sc-if></g></sc-for>
+                    </svg>
+                  </div>
+                </sc-if>
+              </div>
+            </section>
+            <section class="panel" aria-label="Customers" data-k="oa-tycust">
+              <div class="ph"><h2 class="h2">Customers</h2><span class="sub">{{sh.ty.word}} only</span></div>
+              <div class="oa-pb"><div class="tbox"><table class="tbl">
+                <thead><tr><th scope="col">Customer</th><th scope="col" class="r">Orders</th><th scope="col">Ordered</th><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><th scope="col" class="r">Value</th></sc-if></tr></thead>
+                <tbody><sc-for list="{{sh.ty.customers}}" as="c" hint-placeholder-count="5"><tr data-k="{{c.k}}"><td>{{c.name}}</td><td class="r num">{{c.orders}}</td><td class="num">{{c.units}}</td><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><td class="r num">{{c.value}}</td></sc-if></tr></sc-for></tbody>
+              </table></div></div>
+            </section>
+          </div>
+          <section class="panel" aria-label="Open orders" data-k="oa-tyopen">
+            <div class="ph"><h2 class="h2">Open {{sh.ty.word}} orders</h2><span class="sub">{{sh.ty.openSub}}</span></div>
+            <div class="oa-pb">
+              <sc-if value="{{sh.ty.noOpen}}" hint-placeholder-val="{{false}}"><div class="sub">Every one has shipped complete.</div></sc-if>
+              <sc-if value="{{sh.ty.hasOpen}}" hint-placeholder-val="{{true}}">
+                <div class="oa-tbox"><table class="tbl oa-tbl">
+                  <thead><tr><th scope="col">Order</th><th scope="col">What’s ordered</th><th scope="col">Ordered</th><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><th scope="col" class="r">Value</th></sc-if><th scope="col">Shipped</th><th scope="col">Held to</th><th scope="col">Where it is</th><th scope="col"><span class="oa-sr">Actions</span></th></tr></thead>
+                  <tbody><sc-for list="{{sh.ty.open}}" as="r" hint-placeholder-count="3"><!--@include apps/orders/part-row.html--></sc-for></tbody>
+                </table></div>
+              </sc-if>
+            </div>
+          </section>
+        </sc-if>
+      </sc-if>
+
+      <!-- ====================================================== Ordered and shipped (board 6.4) -->
+      <sc-if value="{{sh.isTable}}" hint-placeholder-val="{{false}}">
+        <div class="oa-ph">
+          <div class="col g2"><h1 class="h1">Ordered and shipped</h1><span class="sub">Every order, every objective</span></div>
+          <div class="act"><sc-if value="{{sh.tb.canExport}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" data-k="oa-export" onClick="{{sh.tb.exportCsv}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export CSV</button></sc-if><sc-if value="{{sh.tb.canImport}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" data-k="oa-import" onClick="{{sh.tb.importCsv}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg>Import CSV</button></sc-if><sc-if value="{{sh.tb.canPick}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" data-k="oa-select" aria-pressed="{{sh.tb.pickPressed}}" aria-label="{{sh.tb.pickAria}}" onClick="{{sh.tb.togglePick}}">{{sh.tb.pickLabel}}</button></sc-if></div>
+        </div>
+        <div class="oa-bar" data-k="oa-filters">
+          <label class="search"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg><input aria-label="Find in the table" placeholder="PO number, customer or product" value="{{sh.tb.text}}" onChange="{{sh.tb.onText}}" onKeyDown="{{sh.tb.textKey}}"></label>
+          <div class="seg" role="group" aria-label="Show"><sc-for list="{{sh.tb.shows}}" as="x" hint-placeholder-count="4"><button type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <label class="fld"><span class="oa-sr">Customer</span><select class="sel sm" aria-label="Customer" value="{{sh.tb.cust.v}}" onChange="{{sh.tb.cust.on}}"><sc-for list="{{sh.tb.cust.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+          <label class="fld"><span class="oa-sr">Period</span><select class="sel sm" aria-label="Period" value="{{sh.period.v}}" onChange="{{sh.period.on}}"><sc-for list="{{sh.period.opts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+          <sc-if value="{{sh.tb.canClear}}" hint-placeholder-val="{{false}}"><button class="btn xs q" type="button" onClick="{{sh.tb.clear}}">Clear filters</button></sc-if>
+        </div>
+        <div class="oa-chips" role="group" aria-label="Type"><sc-for list="{{sh.tb.chips}}" as="c" hint-placeholder-count="7"><button class="{{c.cls}}" type="button" aria-pressed="{{c.on}}" data-k="{{c.k}}" onClick="{{c.pick}}"><sc-if value="{{c.hasSw}}" hint-placeholder-val="{{true}}"><span class="{{c.swCls}}"></span></sc-if>{{c.label}}<span class="cnt">{{c.n}}</span></button></sc-for></div>
+        <div class="oa-sum oa-view" data-k="oa-sum"><sc-for list="{{sh.tb.sum}}" as="x" hint-placeholder-count="5"><span data-k="{{x.k}}">{{x.a}}<b>{{x.b}}</b>{{x.c}}</span></sc-for><div class="oa-arr" role="group" aria-label="Arrange" data-k="tb-arr">
+            <label class="fld"><span>Group by</span><select class="sel sm" aria-label="Group by" value="{{sh.tb.groupBy.v}}" onChange="{{sh.tb.groupBy.on}}"><sc-for list="{{sh.tb.groupBy.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <sc-if value="{{sh.tb.foldAll}}" hint-placeholder-val="{{false}}"><button class="btn xs q" type="button" data-k="tb-foldall" onClick="{{sh.tb.foldAll.go}}">{{sh.tb.foldAll.label}}</button></sc-if>
+            <sc-for list="{{sh.tb.levels}}" as="l" hint-placeholder-count="2"><span class="oa-lv" data-k="{{l.k}}"><label class="fld"><span>{{l.label}}</span><select class="sel sm" aria-label="{{l.label}}" value="{{l.v}}" onChange="{{l.on}}"><sc-for list="{{l.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label><sc-if value="{{l.dir}}" hint-placeholder-val="{{true}}"><button class="btn xs" type="button" data-k="{{l.dir.k}}" title="{{l.dir.title}}" onClick="{{l.dir.go}}">{{l.dir.label}}</button></sc-if></span></sc-for>
+          </div></div>
+        <sc-if value="{{sh.tb.pick}}" hint-placeholder-val="{{false}}"><div class="oa-pickbar" role="status" data-k="oa-pickbar"><span>{{sh.tb.pick.words}}</span><sc-if value="{{sh.tb.pick.has}}" hint-placeholder-val="{{true}}"><button class="btn xs q" type="button" onClick="{{sh.tb.pick.clear}}">Clear</button><button class="btn sm danger push" type="button" data-k="oa-del" onClick="{{sh.tb.pick.del}}">{{sh.tb.pick.delLabel}}</button></sc-if></div></sc-if>
+        <div class="oa-tbox" data-k="oa-table">
+          <table class="tbl oa-tbl">
+            <thead><tr><sc-if value="{{sh.tb.pick}}" hint-placeholder-val="{{false}}"><th scope="col" class="pk"><input class="cb" type="checkbox" aria-label="{{sh.tb.pick.allAria}}" checked="{{sh.tb.pick.all}}" onChange="{{sh.tb.pick.onAll}}"></th></sc-if><sc-for list="{{sh.tb.heads}}" as="h" hint-placeholder-count="7"><!--@include apps/orders/part-th.html--></sc-for><th scope="col"><span class="oa-sr">Actions</span></th></tr></thead>
+            <tbody><sc-for list="{{sh.tb.flat}}" as="r" hint-placeholder-count="8"><!--@include apps/orders/part-row.html--></sc-for><sc-for list="{{sh.tb.groups}}" as="g" hint-placeholder-count="0"><tr class="oa-gr" data-k="{{g.k}}"><th scope="rowgroup" colSpan="{{g.span}}"><button class="oa-grb" type="button" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><svg class="{{g.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span class="oa-grl">{{g.label}}</span></button><span class="sub">{{g.sub}}</span></th></tr><sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3"><!--@include apps/orders/part-row.html--></sc-for></sc-for></tbody>
+          </table>
+          <sc-if value="{{sh.tb.noRows}}" hint-placeholder-val="{{false}}"><div class="empty" data-k="oa-norows">{{sh.tb.noRowsText}}</div></sc-if>
+          <div class="oa-foot"><span>{{sh.tb.foot}}</span><sc-if value="{{sh.tb.more}}" hint-placeholder-val="{{false}}"><button class="btn xs" type="button" onClick="{{sh.tb.more.go}}">{{sh.tb.more.label}}</button></sc-if><span class="push">Totals count whatever the filters show.</span></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{sh.isShip}}" hint-placeholder-val="{{false}}">
+        <div class="oa-ph">
+          <div class="col g2"><h1 class="h1">Ship Out Samples</h1><span class="sub">Everything Export CSV writes, a row per order line, arranged your way</span></div>
+          <div class="act"><sc-if value="{{sh.sp.fixBtn}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" data-k="oa-fixbtn" onClick="{{sh.sp.fixBtn.go}}">{{sh.sp.fixBtn.label}}</button></sc-if><button class="btn sm" type="button" data-k="oa-cols" onClick="{{sh.sp.openCols}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M10 5v14M15 5v14"></path></svg>{{sh.sp.colsLabel}}</button></div>
+        </div>
+        <div class="oa-bar" data-k="oa-sfilters">
+          <label class="search"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg><input aria-label="Find in Ship Out Samples" placeholder="PO number, customer or product" value="{{sh.sp.text}}" onChange="{{sh.sp.onText}}" onKeyDown="{{sh.sp.textKey}}"></label>
+          <div class="seg" role="group" aria-label="Show"><sc-for list="{{sh.sp.shows}}" as="x" hint-placeholder-count="4"><button type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <label class="fld"><span class="oa-sr">Period</span><select class="sel sm" aria-label="Period" value="{{sh.period.v}}" onChange="{{sh.period.on}}"><sc-for list="{{sh.period.opts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+        </div>
+        <sc-if value="{{sh.sp.fixing}}" hint-placeholder-val="{{false}}"><div class="note oa-fixbar" role="status" data-k="oa-fixbar"><span class="col g2 oa-fixtext"><span>{{sh.sp.fixing.text}}</span><span class="strong">{{sh.sp.fixing.why}}</span></span><span class="row g8 oa-fixacts"><button class="btn sm q" type="button" onClick="{{sh.sp.fixing.change}}">Change why</button><button class="btn sm pri" type="button" data-k="oa-fixdone" onClick="{{sh.sp.fixing.done}}">Done correcting</button></span></div></sc-if>
+        <div class="oa-sum oa-view" data-k="oa-ssum"><span><b>{{sh.sp.lines}}</b>{{sh.sp.linesSub}}</span><span data-k="oa-scols">{{sh.sp.colsCount}}</span><sc-if value="{{sh.sp.editHint}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="oa-sedit">{{sh.sp.editHint}}</span></sc-if><div class="oa-arr" role="group" aria-label="Arrange" data-k="sp-arr">
+            <label class="fld"><span>Group by</span><select class="sel sm" aria-label="Group by" value="{{sh.sp.groupBy.v}}" onChange="{{sh.sp.groupBy.on}}"><sc-for list="{{sh.sp.groupBy.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <sc-if value="{{sh.sp.foldAll}}" hint-placeholder-val="{{false}}"><button class="btn xs q" type="button" data-k="sp-foldall" onClick="{{sh.sp.foldAll.go}}">{{sh.sp.foldAll.label}}</button></sc-if>
+            <sc-for list="{{sh.sp.levels}}" as="l" hint-placeholder-count="2"><span class="oa-lv" data-k="{{l.k}}"><label class="fld"><span>{{l.label}}</span><select class="sel sm" aria-label="{{l.label}}" value="{{l.v}}" onChange="{{l.on}}"><sc-for list="{{l.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label><sc-if value="{{l.dir}}" hint-placeholder-val="{{true}}"><button class="btn xs" type="button" data-k="{{l.dir.k}}" title="{{l.dir.title}}" onClick="{{l.dir.go}}">{{l.dir.label}}</button></sc-if></span></sc-for>
+          </div></div>
+        <div class="oa-tbox" data-k="oa-grid">
+          <div class="oa-gscroll">
+            <table class="tbl oa-tbl oa-grid">
+              <thead><tr><th scope="col" class="oa-op"><span class="oa-sr">Open</span></th><sc-for list="{{sh.sp.head}}" as="h" hint-placeholder-count="8"><!--@include apps/orders/part-th.html--></sc-for></tr></thead>
+              <tbody><sc-for list="{{sh.sp.flat}}" as="r" hint-placeholder-count="8"><!--@include apps/orders/part-grow.html--></sc-for><sc-for list="{{sh.sp.groups}}" as="g" hint-placeholder-count="0"><tr class="oa-gr" data-k="{{g.k}}"><th scope="rowgroup" colSpan="{{g.span}}"><button class="oa-grb" type="button" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><svg class="{{g.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span class="oa-grl">{{g.label}}</span></button><span class="sub">{{g.sub}}</span></th></tr><sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3"><!--@include apps/orders/part-grow.html--></sc-for></sc-for></tbody>
+            </table>
+          </div>
+          <sc-if value="{{sh.sp.noRows}}" hint-placeholder-val="{{false}}"><div class="empty" data-k="oa-snorows">{{sh.sp.noRowsText}}</div></sc-if>
+          <div class="oa-foot"><span>{{sh.sp.foot}}</span><sc-if value="{{sh.sp.more}}" hint-placeholder-val="{{false}}"><button class="btn xs" type="button" onClick="{{sh.sp.more.go}}">{{sh.sp.more.label}}</button></sc-if><span class="push">{{sh.sp.saved}}</span></div>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+</div>
+
+<sc-if value="{{ui.sheetOpen}}" hint-placeholder-val="{{false}}">
+  <button class="sheet-scrim" type="button" aria-label="Close panel" onClick="{{ui.dismissAll}}"></button>
+  <aside class="{{ui.sheetCls}}" role="dialog" aria-modal="true" aria-label="Editor" onKeyDown="{{sh.sheetKey}}">
+    <sc-if value="{{sh.fix}}" hint-placeholder-val="{{false}}">
+      <div class="sh-head">
+        <div class="sh-title"><h2>{{sh.fix.title}}</h2><span class="sub">{{sh.fix.sub}}</span></div>
+        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="sh-body" data-k="oa-fixsheet">
+        <section class="sh-sec" aria-label="Why">
+          <div class="sub">{{sh.fix.body}}</div>
+          <label class="fld">Why you’re correcting them<textarea class="ta" rows="2" placeholder="e.g. The November 18 import read the dates day first" value="{{sh.fix.why}}" onChange="{{sh.fix.onWhy}}" autoFocus=""></textarea></label>
+          <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
+        </section>
+      </div>
+      <div class="sh-foot"><button class="btn pri" type="button" onClick="{{sh.fix.save}}">{{sh.fix.saveLabel}}</button><button class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button></div>
+    </sc-if>
+    <sc-if value="{{sh.cols}}" hint-placeholder-val="{{false}}">
+      <div class="sh-head">
+        <div class="sh-title"><h2>{{sh.cols.title}}</h2><span class="sub">{{sh.cols.sub}}</span></div>
+        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="sh-body" data-k="oa-colsheet">
+        <section class="sh-sec" aria-label="Shown, in this order" data-k="oa-cols-order">
+          <h3>Shown, in this order</h3>
+          <div class="hint">Drag a column, or use its arrows, to move it.</div>
+          <ol class="oa-cord"><sc-for list="{{sh.cols.order}}" as="o" hint-placeholder-count="6"><li class="{{o.cls}}" data-k="{{o.k}}" draggable="true" onDragStart="{{o.start}}" onDragOver="{{o.over}}" onDrop="{{o.drop}}" onDragEnd="{{o.end}}"><span class="grip" aria-hidden="true"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><circle cx="3.5" cy="3" r="1.3"></circle><circle cx="8.5" cy="3" r="1.3"></circle><circle cx="3.5" cy="7" r="1.3"></circle><circle cx="8.5" cy="7" r="1.3"></circle><circle cx="3.5" cy="11" r="1.3"></circle><circle cx="8.5" cy="11" r="1.3"></circle></svg></span><span class="n">{{o.n}}</span><span class="nm">{{o.label}}</span><button class="btn ic xs q" type="button" aria-label="{{o.upAria}}" title="{{o.upAria}}" disabled="{{o.upOff}}" onClick="{{o.up}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button><button class="btn ic xs q" type="button" aria-label="{{o.downAria}}" title="{{o.downAria}}" disabled="{{o.downOff}}" onClick="{{o.down}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></button><button class="btn ic xs q" type="button" aria-label="{{o.hideAria}}" title="{{o.hideAria}}" disabled="{{o.hideOff}}" onClick="{{o.hide}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></li></sc-for></ol>
+        </section>
+        <sc-for list="{{sh.cols.groups}}" as="g" hint-placeholder-count="4"><section class="sh-sec" aria-label="{{g.label}}" data-k="{{g.k}}">
+          <h3>{{g.label}}</h3>
+          <div class="oa-cols"><sc-for list="{{g.cols}}" as="c" hint-placeholder-count="6"><label class="check" data-k="{{c.k}}"><input class="cb" type="checkbox" checked="{{c.on}}" disabled="{{c.lock}}" onChange="{{c.flip}}">{{c.label}}</label></sc-for></div>
+        </section></sc-for>
+      </div>
+      <div class="sh-foot"><button class="btn pri" type="button" onClick="{{ui.closeSheet}}">Done</button><button class="btn" type="button" data-k="oa-cols-all" disabled="{{sh.cols.noAll}}" onClick="{{sh.cols.all}}">Show every column</button><button class="btn q" type="button" data-k="oa-cols-reset" disabled="{{sh.cols.noReset}}" onClick="{{sh.cols.reset}}">Default columns</button></div>
+    </sc-if>
+    <sc-if value="{{sh.settings}}" hint-placeholder-val="{{false}}">
+      <div class="sh-head">
+        <div class="sh-title"><h2>Settings</h2><span class="sub"><!--@if live-->Your theme and broker token stay in this browser.<!--@else-->These settings apply to this prototype only.<!--@endif--></span></div>
+        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="sh-body">
+        <section class="sh-sec" aria-label="Appearance">
+          <h3>Appearance</h3>
+          <div class="seg" role="group" aria-label="Theme"><sc-for list="{{sh.settings.themes}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <div class="hint">{{sh.settings.themeHint}}</div>
+        </section>
+        <section class="sh-sec" aria-label="Hub sign-in">
+          <h3>Hub sign-in</h3>
+          <label class="fld">Signed in as<select class="sel" value="{{sh.settings.hub.value}}" disabled="{{sh.settings.hub.fixed}}" onChange="{{sh.settings.hub.pick}}"><sc-for list="{{sh.settings.hub.opts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+          <div class="hint">{{sh.settings.hub.hint}}</div>
+          <div class="hint">What you may do on an order comes from who is signed in, as in Sales and Execution. {{sh.settings.moneyHint}}</div>
+        </section>
+<!--@include mods/ord/part-settings.html-->
+        <section class="sh-sec" aria-label="Broker">
+          <h3>Broker</h3>
+          <div class="sub">The broker address is built in and the token lives in this browser only, shared with the other apps.</div>
+          <div class="row g8 wrap">
+            <label class="fld grow">Broker token<input class="in" type="password" autoComplete="off" placeholder="Paste token" value="{{sh.settings.tokenDraft}}" onChange="{{sh.settings.onToken}}" onKeyDown="{{sh.settings.tokenKey}}"></label>
+            <button class="btn" type="button" onClick="{{sh.settings.saveToken}}">Save token</button>
+          </div>
+          <div class="{{sh.settings.tokenCls}}">{{sh.settings.tokenState}}</div>
+          <sc-if value="{{sh.settings.hasNet}}" hint-placeholder-val="{{false}}"><div class="row wrap g8" data-k="connection"><span class="{{sh.settings.net.cls}}"><span class="dot"></span>{{sh.settings.net.word}}</span><span class="sub">{{sh.settings.net.text}}</span></div></sc-if>
+          <div class="row wrap g8"><button class="btn sm" type="button" onClick="{{sh.settings.reload}}">Load from the broker</button></div>
+          <div class="hint">{{sh.settings.build}}</div>
+        </section>
+        <section class="sh-sec" aria-label="Access">
+          <h3>Access</h3>
+          <label class="check"><input class="cb" type="checkbox" checked="{{sh.settings.roOn}}" disabled="{{sh.settings.roLocked}}" onChange="{{sh.settings.toggleRo}}">Preview the read-only view</label>
+          <div class="hint">{{sh.settings.roHint}}</div>
+        </section>
+<!--@if !live-->
+        <section class="sh-sec" aria-label="Sample data">
+          <h3>Sample data</h3>
+          <div class="row"><button class="btn sm" type="button" onClick="{{sh.settings.reset}}">Restore the sample data</button></div>
+        </section>
+<!--@endif-->
+      </div>
+    </sc-if>
+    <sc-if value="{{sh.exp}}" hint-placeholder-val="{{false}}">
+      <div class="sh-head">
+        <div class="sh-title"><h2>{{sh.exp.title}}</h2><span class="sub">{{sh.exp.sub}}</span></div>
+        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="sh-body" data-k="oa-exp">
+        <section class="sh-sec" aria-label="The file">
+          <div class="sub">A row per order line, with its type, for a spreadsheet. {{sh.exp.note}}</div>
+          <div class="row wrap g8"><a class="btn pri sm" href="{{sh.exp.href}}" download="{{sh.exp.file}}" data-k="oa-download">Download CSV</a><button class="btn sm" type="button" onClick="{{sh.exp.copy}}">Copy as CSV</button></div>
+          <div class="hint">{{sh.exp.file}}</div>
+        </section>
+        <section class="sh-sec" aria-label="The first lines">
+          <h3>The first lines</h3>
+          <div class="tbox oa-xbox"><table class="tbl oa-xtbl">
+            <thead><tr><sc-for list="{{sh.exp.head}}" as="h" hint-placeholder-count="12"><th scope="col">{{h.t}}</th></sc-for></tr></thead>
+            <tbody><sc-for list="{{sh.exp.preview}}" as="r" hint-placeholder-count="5"><tr data-k="{{r.k}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="12"><td>{{c.t}}</td></sc-for></tr></sc-for></tbody>
+          </table></div>
+          <sc-if value="{{sh.exp.hasMore}}" hint-placeholder-val="{{true}}"><div class="hint">{{sh.exp.more}}</div></sc-if>
+        </section>
+      </div>
+    </sc-if>
+    <sc-if value="{{sh.imp}}" hint-placeholder-val="{{false}}">
+      <div class="sh-head">
+        <div class="sh-title"><h2>Import CSV</h2><span class="sub">{{sh.imp.sub}}</span></div>
+        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.dismissSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="sh-body" data-k="oa-imp">
+        <section class="sh-sec" aria-label="The file">
+          <div class="sub">The columns Export CSV writes, matched by name. The shipped, delivered, invoiced and paid dates mark those steps done, and the technical update’s columns (what was made, how, its dimensions as made and notes, when it was finished) go on each line. A PO number that is here already is skipped.</div>
+          <div class="row wrap g8"><label class="btn pri sm oa-file" data-k="oa-imp-file"><input class="oa-sr" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" aria-label="Choose a CSV file" onChange="{{sh.imp.pickFile}}">Choose a file</label><a class="btn sm" href="{{sh.imp.template.href}}" download="{{sh.imp.template.file}}" data-k="oa-imp-template">Download a template</a></div>
+          <label class="fld">Or paste the rows, their header first<textarea class="ta" rows="4" data-k="oa-imp-paste" placeholder="PO number, Customer, Order date, Product, Quantity, Unit price …" value="{{sh.imp.text}}" onChange="{{sh.imp.onText}}"></textarea></label>
+          <sc-if value="{{sh.imp.hasFile}}" hint-placeholder-val="{{true}}"><div class="hint" data-k="oa-imp-read">{{sh.imp.fileWords}}</div></sc-if>
+        </section>
+        <sc-if value="{{sh.imp.hasFile}}" hint-placeholder-val="{{true}}">
+          <section class="sh-sec" aria-label="Its columns" data-k="oa-imp-cols">
+            <h3>Its columns</h3>
+            <div class="sub">Pick another where a match is wrong, or Not in the file to leave one out.</div>
+            <div class="oa-imap"><sc-for list="{{sh.imp.fields}}" as="f" hint-placeholder-count="6"><label class="fld" data-k="{{f.k}}">{{f.label}}<select class="sel sm" aria-label="{{f.aria}}" value="{{f.v}}" onChange="{{f.on}}"><sc-for list="{{f.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></sc-for></div>
+            <h4 class="oa-imh">Its history</h4>
+            <div class="oa-imap"><sc-for list="{{sh.imp.hist}}" as="f" hint-placeholder-count="4"><label class="fld" data-k="{{f.k}}">{{f.label}}<select class="sel sm" aria-label="{{f.aria}}" value="{{f.v}}" onChange="{{f.on}}"><sc-for list="{{f.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></sc-for></div>
+            <h4 class="oa-imh">Its technical update</h4>
+            <div class="row wrap g8 oa-imtech"><span class="hint" data-k="oa-imp-techsum">{{sh.imp.techSum}}</span><button class="btn sm q" type="button" data-k="oa-imp-techall" onClick="{{sh.imp.onTechToggle}}">{{sh.imp.techToggle}}</button></div>
+            <div class="oa-imap"><sc-for list="{{sh.imp.tech}}" as="f" hint-placeholder-count="4"><label class="fld" data-k="{{f.k}}">{{f.label}}<select class="sel sm" aria-label="{{f.aria}}" value="{{f.v}}" onChange="{{f.on}}"><sc-for list="{{f.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></sc-for></div>
+            <sc-if value="{{sh.imp.hasNotRead}}" hint-placeholder-val="{{true}}"><div class="hint" data-k="oa-imp-notread">{{sh.imp.notRead}}</div></sc-if>
+            <sc-if value="{{sh.imp.hasMissing}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="status" data-k="oa-imp-missing">{{sh.imp.missing}}</div></sc-if>
+          </section>
+        </sc-if>
+        <sc-if value="{{sh.imp.plan}}" hint-placeholder-val="{{true}}">
+          <section class="sh-sec" aria-label="What it adds" data-k="oa-imp-adds">
+            <h3>What it adds</h3>
+            <div class="sub" role="status" data-k="oa-imp-sum">{{sh.imp.plan.sum}}</div>
+            <sc-if value="{{sh.imp.plan.hasAdds}}" hint-placeholder-val="{{true}}">
+              <div class="tbox oa-xbox"><table class="tbl oa-xtbl">
+                <thead><tr><th scope="col">PO number</th><th scope="col">Customer</th><th scope="col">Ordered</th><th scope="col">What</th><sc-if value="{{sh.imp.plan.money}}" hint-placeholder-val="{{true}}"><th scope="col" class="r">Value</th></sc-if><th scope="col">Where it is</th><th scope="col">Objectives</th></tr></thead>
+                <tbody><sc-for list="{{sh.imp.plan.adds}}" as="a" hint-placeholder-count="4"><tr data-k="{{a.k}}"><td><b>{{a.label}}</b><sc-if value="{{a.hasFrom}}" hint-placeholder-val="{{false}}"><span class="hint"> {{a.from}}</span></sc-if></td><td>{{a.customer}}</td><td>{{a.date}}</td><td>{{a.what}}</td><sc-if value="{{sh.imp.plan.money}}" hint-placeholder-val="{{true}}"><td class="r">{{a.money}}</td></sc-if><td>{{a.where}}</td><td>{{a.objs}}</td></tr></sc-for></tbody>
+              </table></div>
+            </sc-if>
+            <sc-if value="{{sh.imp.plan.hasMore}}" hint-placeholder-val="{{false}}"><div class="hint">{{sh.imp.plan.more}}</div></sc-if>
+            <label class="check" data-k="oa-imp-close"><input class="cb" type="checkbox" checked="{{sh.imp.close}}" onChange="{{sh.imp.onClose}}">Close the steps the file has no date for, on orders that shipped complete</label>
+            <div class="hint">{{sh.imp.closeHint}}</div>
+            <label class="check" data-k="oa-imp-serials"><input class="cb" type="checkbox" checked="{{sh.imp.serials}}" onChange="{{sh.imp.onSerials}}">Name the units of orders not shipped yet CT-1, CT-2 … where the file names none</label>
+            <div class="hint">{{sh.imp.serialsHint}}</div>
+          </section>
+          <sc-if value="{{sh.imp.plan.hasProblems}}" hint-placeholder-val="{{false}}">
+            <section class="sh-sec" aria-label="Left out" data-k="oa-imp-problems">
+              <h3>Left out, fix the file to add them</h3>
+              <ul class="oa-imlist"><sc-for list="{{sh.imp.plan.problems}}" as="x" hint-placeholder-count="2"><li data-k="{{x.k}}">{{x.text}}</li></sc-for></ul>
+            </section>
+          </sc-if>
+          <sc-if value="{{sh.imp.plan.hasSkipped}}" hint-placeholder-val="{{false}}">
+            <section class="sh-sec" aria-label="Skipped" data-k="oa-imp-skipped">
+              <h3>Skipped</h3>
+              <ul class="oa-imlist"><sc-for list="{{sh.imp.plan.skipped}}" as="x" hint-placeholder-count="2"><li data-k="{{x.k}}"><b>{{x.po}}</b>: {{x.why}}</li></sc-for></ul>
+              <sc-if value="{{sh.imp.plan.hasSkippedMore}}" hint-placeholder-val="{{false}}"><div class="hint">{{sh.imp.plan.skippedMore}}</div></sc-if>
+            </section>
+          </sc-if>
+          <sc-if value="{{sh.imp.plan.hasWarns}}" hint-placeholder-val="{{false}}">
+            <section class="sh-sec" aria-label="Worth a look" data-k="oa-imp-warns">
+              <h3>Worth a look</h3>
+              <ul class="oa-imlist"><sc-for list="{{sh.imp.plan.warns}}" as="x" hint-placeholder-count="2"><li data-k="{{x.k}}">{{x.text}}</li></sc-for></ul>
+              <sc-if value="{{sh.imp.plan.hasWarnsMore}}" hint-placeholder-val="{{false}}"><div class="hint">{{sh.imp.plan.warnsMore}}</div></sc-if>
+            </section>
+          </sc-if>
+        </sc-if>
+        <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
+      </div>
+      <div class="sh-foot"><button class="btn pri" type="button" data-k="oa-imp-go" disabled="{{sh.imp.noGo}}" onClick="{{sh.imp.go}}">{{sh.imp.goLabel}}</button><button class="btn" type="button" onClick="{{ui.dismissSheet}}">Cancel</button></div>
+    </sc-if>
+    <!--@slot orders-sheets-->
+  </aside>
+</sc-if>
+<sc-if value="{{ui.hasDlg}}" hint-placeholder-val="{{false}}">
+  <button class="dlg-scrim" type="button" aria-label="Cancel" onClick="{{ui.dlg.cancelFn}}"></button>
+  <div class="dlg" role="alertdialog" aria-modal="true" aria-label="{{ui.dlg.title}}">
+    <h2>{{ui.dlg.title}}</h2>
+    <sc-if value="{{ui.dlg.hasBody}}" hint-placeholder-val="{{true}}"><div class="muted">{{ui.dlg.body}}</div></sc-if>
+    <sc-if value="{{ui.dlg.isAsk}}" hint-placeholder-val="{{false}}">
+      <label class="fld">{{ui.dlg.label}}<input class="in" value="{{ui.dlg.value}}" placeholder="{{ui.dlg.placeholder}}" onChange="{{ui.dlg.onValue}}" onKeyDown="{{ui.dlg.onKey}}" autoFocus=""></label>
+      <sc-if value="{{ui.dlg.hasErr}}" hint-placeholder-val="{{false}}"><div class="err">{{ui.dlg.err}}</div></sc-if>
+    </sc-if>
+    <div class="acts">
+      <button class="btn" type="button" onClick="{{ui.dlg.cancelFn}}">{{ui.dlg.cancel}}</button>
+      <button class="{{ui.dlg.okCls}}" type="button" onClick="{{ui.dlg.okFn}}">{{ui.dlg.ok}}</button>
+    </div>
+  </div>
+</sc-if>
+<div class="toasts" role="status" aria-live="polite">
+  <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
+    <div class="{{t.cls}}"><span>{{t.text}}</span><button class="x" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+  </sc-for>
+</div>
+</div>

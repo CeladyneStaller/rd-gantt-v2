@@ -189,20 +189,26 @@ function gxNewGateId(doc, objId, extra) {
   ((doc && doc.catchupPlans) || []).forEach((p) => (((p && p.gates) || [])).forEach((e) => { if (e && e.gateId) ids.push(e.gateId); }));
   return RD.allocId('stageGate', objId, ids.concat(extra || []));
 }
+/* the same for workstreams (November 24): plan history lists them, so a removed one never hands its id on */
+function gxNewSetId(doc, objId, extra) {
+  const ids = ((doc && doc.stageGateSets) || []).map((s) => s.id);
+  ((doc && doc.planVersions) || []).forEach((v) => (((v && v.snapshot && v.snapshot.sets) || [])).forEach((s) => { if (s && s.id) ids.push(s.id); }));
+  return RD.allocId('stageGateSet', objId, ids.concat(extra || []));
+}
 function gxNewKpiId(doc, objId) {
   const ids = ((doc && doc.kpis) || []).map((k) => k.id);
   ((doc && doc.planVersions) || []).forEach((v) => (((v && v.snapshot && v.snapshot.gates) || [])).forEach((g) => (((g && g.kpis) || [])).forEach((k) => { if (k && k.kpiId) ids.push(k.kpiId); })));
   return RD.allocId('kpi', objId, ids);
 }
-/* what deleting these gates takes with it, for the confirm text */
-function gxLossText(doc, ids) {
+/* what deleting these gates takes with it, for the confirm text (quiet: only what there is, '' for nothing) */
+function gxLossText(doc, ids, quiet) {
   const idset = {}; ids.forEach((i) => { idset[i] = 1; });
   const ks = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && idset[k.hostId]);
   const kid = {}; ks.forEach((k) => { kid[k.id] = 1; });
   const nr = (doc.kpiUpdates || []).filter((u) => u && kid[u.kpiId]).length;
   const nl = (doc.stageGateEdges || []).filter((e) => e && (idset[e.fromGate] || idset[e.toGate])).length;
   const nf = (doc.risks || []).filter((r) => r && r.gateId && idset[r.gateId]).length;
-  const parts = [F.plural(ks.length, 'target')];
+  const parts = quiet && !ks.length ? [] : [F.plural(ks.length, 'target')];
   if (nr) parts.push(F.plural(nr, 'reading'));
   if (nl) parts.push(F.plural(nl, 'predecessor link'));
   if (nf) parts.push(F.plural(nf, 'FMEA gate link'));
@@ -237,7 +243,7 @@ function gxAutoPass(D, keys, before) {
     if (!doc) return;
     (doc.stageGates || []).forEach((g) => {
       const k = key + '|' + g.id;
-      if (g && g.actualDate == null && after[k] && !(before && before[k])) {
+      if (g && g.actualDate == null && after[k] && !(before && before[k]) && !REPAIR.followsStep(g)) {
         g.actualDate = D.today; g.completionMethod = 'auto';
         passed.push({ key: key, g: g });
       }
@@ -335,7 +341,7 @@ function gxSaveGate(C, ctx, thenLink) {
       let sets = gxSetsOf(doc, objId);
       let setId = sets.some((s) => s.id === d.setId) ? d.setId : (sets[0] ? sets[0].id : '');
       if (!setId) {
-        const set = { id: RD.allocId('stageGateSet', objId, (doc.stageGateSets || []).map((s) => s.id)), objectiveId: objId, name: 'General', order: 0, chained: true };
+        const set = { id: gxNewSetId(doc, objId), objectiveId: objId, name: 'General', order: 0, chained: true };
         (doc.stageGateSets = doc.stageGateSets || []).push(set);
         setId = set.id;
       }
@@ -534,9 +540,10 @@ function gxOpenRevise(C, ctx) {
   if (!ctx || !ctx.objId) return;
   if (APP === 'sales') { gxOpenRecommit(C, ctx); return; }
   const doc = ctx.doc, objId = ctx.objId;
-  const sets = gxSetsOf(doc, objId).map((s) => ({ id: s.id, name: s.name || '' }));
+  /* workstreams too (November 24): renamed, added (isNew) or removed (del) in the draft; name0 is the name it opened with */
+  const sets = gxSetsOf(doc, objId).map((s) => ({ id: s.id, name: s.name || '', name0: s.name || '', isNew: false, del: false }));
   const gates = gxGatesOf(doc, objId).slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map((g, i) => ({
-    id: g.id, setId: g.setId || null, name: g.name || '', planned: g.plannedDate == null ? null : g.plannedDate,
+    id: g.id, setId: g.setId || null, ws0: g.setId || null, name: g.name || '', planned: g.plannedDate == null ? null : g.plannedDate,
     passed: g.actualDate != null, order: g.order == null ? i : g.order, del: false, isNew: false, targets: []
   }));
   const obj = ((ctx.P && ctx.P.objectives) || []).find((o) => o.id === objId);
@@ -551,6 +558,30 @@ function gxRpRow(C, rowId, patch) {
   if (!rp) return;
   gxRpSet(C, { gates: rp.gates.map((g) => (g.id === rowId ? Object.assign({}, g, patch) : g)) });
 }
+/* the draft's removed workstreams: their gates go with them, stay put and take no gate in */
+function gxRpOut(rp) { const m = {}; ((rp && rp.sets) || []).forEach((s) => { if (s.del) m[s.id] = 1; }); return m; }
+function gxRpWs(C, setId, patch) {
+  const rp = gxRp(C);
+  if (!rp) return;
+  gxRpSet(C, { sets: rp.sets.map((s) => (s.id === setId ? Object.assign({}, s, patch) : s)) });
+}
+function gxRpAddWs(C) {
+  const rp = gxRp(C);
+  if (!rp) return;
+  const seq = (rp.seq || 0) + 1;
+  gxRpSet(C, { seq: seq, sets: rp.sets.concat([{ id: 'new-ws-' + seq, name: '', name0: '', isNew: true, del: false }]) });
+}
+/* an existing workstream is marked (Undo keeps it); a new one is dropped outright, its new gates with it, and a
+   gate moved into it goes back to the workstream it came from */
+function gxRpDelWs(C, setId) {
+  const rp = gxRp(C);
+  const s = rp && rp.sets.find((x) => x.id === setId);
+  if (!s || s.del) return;
+  if (!s.isNew) { gxRpWs(C, setId, { del: true }); return; }
+  let gs = rp.gates.filter((g) => !(g.isNew && g.setId === setId));
+  gs.filter((g) => g.setId === setId).forEach((g) => { gs = gxRpPlace(gs, g.id, g.ws0); });
+  gxRpSet(C, { sets: rp.sets.filter((x) => x.id !== setId), gates: gs });
+}
 /* today's rpWireDrag: the dragged row takes the target row's workstream and lands at its index */
 function gxRpMove(C, fromId, toId) {
   const rp = gxRp(C);
@@ -558,39 +589,46 @@ function gxRpMove(C, fromId, toId) {
   const gs = rp.gates.map((g) => Object.assign({}, g));
   const from = gs.findIndex((g) => g.id === fromId), to = gs.findIndex((g) => g.id === toId);
   if (from < 0 || to < 0) return;
+  if (gxRpOut(rp)[gs[to].setId]) return;
   const moved = gs.splice(from, 1)[0];
   moved.setId = gs[to > from ? to - 1 : to].setId;
   gs.splice(to, 0, moved);
   gs.forEach((g, i) => { g.order = i; });
   gxRpSet(C, { gates: gs });
 }
-/* dropping on a workstream (also an empty one) puts the row last in it */
-function gxRpMoveToSet(C, fromId, setId) {
-  const rp = gxRp(C);
-  if (!rp || !fromId) return;
-  const gs = rp.gates.map((g) => Object.assign({}, g));
-  const from = gs.findIndex((g) => g.id === fromId);
-  if (from < 0) return;
+/* the row, last in the workstream: a copy of the list, its order renumbered */
+function gxRpPlace(list, rowId, setId) {
+  const gs = list.map((g) => Object.assign({}, g));
+  const from = gs.findIndex((g) => g.id === rowId);
+  if (from < 0) return gs;
   const moved = gs.splice(from, 1)[0];
   moved.setId = setId;
   let at = -1;
   gs.forEach((g, i) => { if (g.setId === setId) at = i; });
   gs.splice(at < 0 ? gs.length : at + 1, 0, moved);
   gs.forEach((g, i) => { g.order = i; });
-  gxRpSet(C, { gates: gs });
+  return gs;
+}
+/* dropping on a workstream (also an empty one) puts the row last in it */
+function gxRpMoveToSet(C, fromId, setId) {
+  const rp = gxRp(C);
+  if (!rp || !fromId) return;
+  if (!rp.gates.some((x) => x.id === fromId) || gxRpOut(rp)[setId]) return;
+  gxRpSet(C, { gates: gxRpPlace(rp.gates, fromId, setId) });
 }
 /* keyboard alternative to dragging: move one place up or down in the plan, crossing into the next
-   workstream at the edges */
+   workstream at the edges (a removed one is skipped, its gates stay put) */
 function gxRpStep(C, rowId, dir) {
   const rp = gxRp(C);
   if (!rp) return;
+  const sets = rp.sets.filter((s) => !s.del);
   const order = [];
-  rp.sets.forEach((s) => rp.gates.forEach((g) => { if (g.setId === s.id) order.push(g); }));
+  sets.forEach((s) => rp.gates.forEach((g) => { if (g.setId === s.id) order.push(g); }));
   rp.gates.forEach((g) => { if (!rp.sets.some((s) => s.id === g.setId)) order.push(g); });
   const i = order.findIndex((g) => g.id === rowId);
   if (i < 0) return;
   const me = order[i];
-  const setIdx = rp.sets.findIndex((s) => s.id === me.setId);
+  const setIdx = sets.findIndex((s) => s.id === me.setId);
   const nb = order[i + dir];
   const gs = rp.gates.map((g) => Object.assign({}, g));
   const mine = gs.find((g) => g.id === rowId);
@@ -598,7 +636,7 @@ function gxRpStep(C, rowId, dir) {
     const a = gs.findIndex((g) => g.id === rowId), b = gs.findIndex((g) => g.id === nb.id);
     const tmp = gs[a]; gs[a] = gs[b]; gs[b] = tmp;
   } else {
-    const ns = rp.sets[setIdx + dir];
+    const ns = sets[setIdx + dir];
     if (!ns) return;
     mine.setId = ns.id;
     const a = gs.findIndex((g) => g.id === rowId);
@@ -627,7 +665,10 @@ function gxRpDel(C, rowId) {
 function gxCommitRevise(C, ctx) {
   const rp = gxRp(C);
   if (!rp) return;
-  const bad = rp.gates.filter((g) => !g.del && (!gxTxt(g.name) || g.planned == null));
+  const out = gxRpOut(rp);
+  const gone = (g) => g.del || !!out[g.setId];
+  if (rp.sets.some((s) => !s.del && !gxTxt(s.name))) { C.sheetErr('Every workstream needs a name before committing.'); return; }
+  const bad = rp.gates.filter((g) => !gone(g) && (!gxTxt(g.name) || g.planned == null));
   if (bad.length) { C.sheetErr('Every gate needs a name and a date before committing.'); return; }
   const doc0 = C.D.docs[rp.docKey];
   if (!doc0) return;
@@ -640,12 +681,31 @@ function gxCommitRevise(C, ctx) {
       doc.planVersions.push({ id: 'PV-' + objId + '-1', objectiveId: objId, v: 1, committedDay: D.today,
         reason: 'plan as first committed', snapshot: RD.capturePlanSnapshot(doc, P, objId) });
     }
-    const goneIds = rp.gates.filter((g) => g.del && !g.isNew).map((g) => g.id);
+    /* a removed workstream goes with every gate still in it (passed ones too: the history keeps them), one added
+       on the tab since the draft opened included */
+    const dropSets = rp.sets.filter((s) => s.del && !s.isNew).map((s) => s.id);
+    const goneIds = rp.gates.filter((g) => gone(g) && !g.isNew).map((g) => g.id);
+    gxGatesOf(doc, objId).forEach((g) => { if (out[g.setId] && !rp.gates.some((x) => x.id === g.id)) goneIds.push(g.id); });
     gxRemoveGates(doc, goneIds);
+    doc.stageGateSets = (doc.stageGateSets || []).filter((s) => !(s && s.objectiveId === objId && dropSets.indexOf(s.id) >= 0));
+    /* new workstreams get ids plan history has never used, after the others, chained as on the tab; a renamed
+       one takes its new name (one renamed elsewhere meanwhile keeps that name unless the draft changed it) */
+    const setIds = {};
+    let ord = gxSetsOf(doc, objId).reduce((m, s) => Math.max(m, s.order || 0), -1);
+    rp.sets.forEach((s) => {
+      if (s.del) return;
+      if (s.isNew) {
+        setIds[s.id] = gxNewSetId(doc, objId, dropSets);
+        doc.stageGateSets.push({ id: setIds[s.id], objectiveId: objId, name: gxTxt(s.name), order: ++ord, chained: true });
+        return;
+      }
+      const rec = doc.stageGateSets.find((x) => x && x.id === s.id);
+      if (rec && gxTxt(s.name) !== gxTxt(s.name0)) rec.name = gxTxt(s.name);
+    });
     const taken = goneIds.slice();
     doc.kpis = doc.kpis || [];
     rp.gates.forEach((g) => {
-      if (g.del) return;
+      if (gone(g)) return;
       let rec = null;
       if (g.isNew) {
         const id = gxNewGateId(doc, objId, taken);                 /* fixed: today kept the temporary SGNEW-… id */
@@ -658,7 +718,7 @@ function gxCommitRevise(C, ctx) {
         });
       } else rec = gxGate(doc, g.id);
       if (!rec) return;
-      rec.setId = g.setId; rec.name = gxTxt(g.name); rec.plannedDate = g.planned; rec.order = g.order;
+      rec.setId = setIds[g.setId] || g.setId; rec.name = gxTxt(g.name); rec.plannedDate = g.planned; rec.order = g.order;
     });
     /* fixed: today the new committed finish only changed the in-memory portfolio and was never saved */
     const obj = ((P && P.objectives) || []).find((o) => o.id === objId);
@@ -755,6 +815,9 @@ function gxGateRow(C, ctx, g, setGates, info) {
     if (g.status === 'active') { if (st === 'pending') { word = 'In progress'; stTone = 'info'; } else { note = 'In progress'; noteCls = 'small tx-info'; } }
     if (g.status === 'missed') { note = 'Marked failed'; noteCls = 'small tx-bad'; }
   }
+  /* bound to a customer order (mods/ord, November 9): says so; the agreement and shipped gates follow the order */
+  const oi = g.orderId && typeof ORDERS !== 'undefined' ? ORDERS.gateInfo(C, g) : null;
+  if (oi && !note) { note = oi.note; noteCls = 'small'; }
   /* schedule line: planned, forecast, and today's delta badges in words (gateForecastMeta) */
   const when = [];
   when.push({ text: g.plannedDate != null ? 'Planned ' + gxD(ctx, g.plannedDate) : 'No planned date', cls: '' });
@@ -816,7 +879,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     hatchStyle: raw != null && sc != null ? 'left: ' + K.clamp(sc, 0, 100) + '%; width: ' + (K.clamp(raw, 0, 100) - K.clamp(sc, 0, 100)) + '%' : '',
     hasPartial: !!smp.partial,
     partialText: smp.partial ? 'Partial check-in: ' + Math.round(raw == null ? 0 : raw) + '% without discount, ' + smp.n + ' of ' + smp.expected + ' samples. Readiness reaches 100 only once all ' + smp.expected + ' are in.' : '',
-    canMark: canEdit && !passed && !cancelled,
+    canMark: canEdit && !passed && !cancelled && !(oi && oi.follows),
     markLabel: 'Mark ' + label + ' complete',
     markComplete: () => gxOpenMark(C, ctx, g.id),
     isPassed: passed && !cancelled,
@@ -869,7 +932,7 @@ function gxTabVM(C, ctx) {
       toggleChain: () => gxToggleChain(C, ctx, s.id),
       pct: pct == null ? '—' : Math.round(pct) + '%',
       fillCls: 'fill ' + F.tone(F.band(pct)), fillStyle: 'width: ' + (pct == null ? 0 : Math.round(pct)) + '%',
-      passedText: passedN + ' of ' + gs.length + ' passed',
+      passedText: ((s.orderId || s.orderStepSet || s.orderShared) && typeof ORDERS !== 'undefined' && ORDERS.setInfo(C, s) ? ORDERS.setInfo(C, s) + ' · ' : '') + passedN + ' of ' + gs.length + ' passed',
       gates: gs.map((g) => gxGateRow(C, ctx, g, gs, info)),
       empty: !gs.length,
       emptyText: canEdit ? 'No gates in this workstream yet. Use Add gate to give it its first checkpoint.' : 'No gates in this workstream yet.',
@@ -952,11 +1015,15 @@ function gxHistVM(C, ctx) {
     const sm = RD.planVersionSummary(doc, objId, r.v) || { counts: {} };
     const c = sm.counts || {};
     const chips = [];
+    if (c.wsAdded) chips.push({ t: F.plural(c.wsAdded, 'workstream') + ' added', cls: 'tag gates-add' });
+    if (c.wsRemoved) chips.push({ t: F.plural(c.wsRemoved, 'workstream') + ' removed', cls: 'tag gates-rem' });
+    if (c.wsRenamed) chips.push({ t: F.plural(c.wsRenamed, 'workstream') + ' renamed', cls: 'tag' });
     if (c.added) chips.push({ t: F.plural(c.added, 'gate') + ' added', cls: 'tag gates-add' });
     if (c.removed) chips.push({ t: F.plural(c.removed, 'gate') + ' removed', cls: 'tag gates-rem' });
     if (c.moved) chips.push({ t: c.moved + ' moved', cls: 'tag' });
     if (c.retargeted) chips.push({ t: c.retargeted + ' retargeted', cls: 'tag' });
     if (c.renamed) chips.push({ t: c.renamed + ' renamed', cls: 'tag' });
+    if (c.wsMoved) chips.push({ t: c.wsMoved + ' changed workstream', cls: 'tag' });
     if (sm.reordered) chips.push({ t: 'Reordered', cls: 'tag' });
     if (sm.finishChanged) chips.push({ t: 'Finish moved', cls: 'tag gates-rem' });
     return {
@@ -1146,7 +1213,8 @@ function gxSheetComp(C, ctx, sh) {
   const d = sh.d || {};
   if (!g) return { gone: true, ro: true, title: 'Completion', sub: 'This gate no longer exists', isAuto: false, isManual: false, rows: [], noRows: true };
   const method = g.completionMethod || 'manual';
-  const ro = !!ctx.ro;
+  const oi = g.orderId && typeof ORDERS !== 'undefined' ? ORDERS.gateInfo(C, g) : null;
+  const ro = !!ctx.ro || !!(oi && oi.follows);   /* a gate that follows its order changes with the order */
   const rows = gxKpiRows(C, ctx, g);
   return {
     gone: false, ro: ro, canEdit: !ro,
@@ -1215,7 +1283,7 @@ function gxSaveWs(C, ctx) {
   } else {
     ok = gxMutDoc(C, ctx, (doc) => {
       doc.stageGateSets = doc.stageGateSets || [];
-      doc.stageGateSets.push({ id: RD.allocId('stageGateSet', objId, doc.stageGateSets.map((x) => x.id)), objectiveId: objId, name: name, order: gxSetsOf(doc, objId).length, chained: chained });
+      doc.stageGateSets.push({ id: gxNewSetId(doc, objId), objectiveId: objId, name: name, order: gxSetsOf(doc, objId).length, chained: chained });
     }, 'Workstream added.');
   }
   if (ok) C.closeSheet();
@@ -1269,19 +1337,25 @@ function gxSheetRevise(C, ctx, sh) {
   const rp = gxRp(C);
   if (!rp || rp.objId !== sh.data.objId) return { gone: true, title: 'Revise plan', sub: '', blocks: [] };
   const doc = C.D.docs[rp.docKey] || ctx.doc;
-  const live = rp.gates.filter((g) => !g.del && g.planned != null).map((g) => g.planned);
+  const out = gxRpOut(rp);
+  const gone = (g) => g.del || !!out[g.setId];
+  const live = rp.gates.filter((g) => !gone(g) && g.planned != null).map((g) => g.planned);
   const planEnd = live.length ? Math.max.apply(null, live) : null;
   const over = rp.finish != null && planEnd != null && planEnd > rp.finish;
-  const nAdd = rp.gates.filter((g) => g.isNew && !g.del).length, nDel = rp.gates.filter((g) => g.del && !g.isNew).length;
+  const nAdd = rp.gates.filter((g) => g.isNew && !gone(g)).length, nDel = rp.gates.filter((g) => gone(g) && !g.isNew).length;
+  const wsAdd = rp.sets.filter((s) => s.isNew).length, wsDel = rp.sets.filter((s) => s.del).length;
+  const wsRen = rp.sets.filter((s) => !s.isNew && !s.del && gxTxt(s.name) !== gxTxt(s.name0)).length;
   const flat = [];
-  rp.sets.forEach((s) => rp.gates.forEach((g) => { if (g.setId === s.id) flat.push(g.id); }));
+  rp.sets.forEach((s) => { if (!s.del) rp.gates.forEach((g) => { if (g.setId === s.id) flat.push(g.id); }); });
   const rowVM = (g) => {
-    const locked = g.passed || g.del;
+    const wsOut = !!out[g.setId];
+    const locked = g.passed || g.del || wsOut;
     const kn = g.isNew ? (g.targets || []).length : (doc.kpis || []).filter((k) => k.hostType === 'stageGate' && k.hostId === g.id).length;
     const pos = flat.indexOf(g.id);
+    const note = wsOut ? (g.passed ? 'Passed, will be removed' : 'Will be removed') : g.del ? 'Will be removed' : g.passed ? 'Passed, locked' : '';
     return {
       key: 'rp-' + g.id, id: g.id,
-      cls: 'gates-rp-row' + (g.del ? ' del' : '') + (g.isNew ? ' new' : '') + (C.state.gates_rpOver === g.id ? ' hot' : ''),
+      cls: 'gates-rp-row' + (gone(g) ? ' del' : '') + (g.isNew ? ' new' : '') + (C.state.gates_rpOver === g.id ? ' hot' : ''),
       idText: g.isNew ? 'New' : gxLabel(doc, g.id),
       idCls: g.passed ? 'tid tx-ok' : 'tid',
       name: g.name, nameRo: locked,
@@ -1294,7 +1368,7 @@ function gxSheetRevise(C, ctx, sh) {
       onDragStart: (e) => { C._gxRpDrag = g.id; try { if (e && e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', g.id); } } catch (x) { /* ignore */ } },
       onDragEnd: () => { C._gxRpDrag = null; if (C.state.gates_rpOver) C.setState({ gates_rpOver: '' }); },
       onOver: (e) => {
-        if (!C._gxRpDrag) return;
+        if (!C._gxRpDrag || wsOut) return;
         if (e && e.stopPropagation) e.stopPropagation();          /* the row, not its workstream, is the drop target */
         if (C._gxRpDrag === g.id) return;
         if (e && e.preventDefault) e.preventDefault();
@@ -1307,9 +1381,10 @@ function gxSheetRevise(C, ctx, sh) {
         if (C.state.gates_rpOver) C.setState({ gates_rpOver: '' });
         if (src && src !== g.id) gxRpMove(C, src, g.id);
       },
-      isDel: !!g.del, isPassed: !!g.passed, canEditRow: !locked,
-      note: g.del ? 'Will be removed' : g.passed ? 'Passed, locked' : '',
-      noteCls: g.del ? 'small tx-bad' : 'small tx-ok',
+      /* a gate in a removed workstream goes with it: Undo is the workstream's */
+      isDel: !!g.del && !wsOut, canEditRow: !locked,
+      note: note, hasNote: !!note,
+      noteCls: gone(g) ? 'small tx-bad' : 'small tx-ok',
       tgtLabel: kn ? F.plural(kn, 'target') : 'Add target',
       tgtTitle: 'Targets for ' + (gxTxt(g.name) || 'this gate'),
       openTargets: () => C.pushSheet('gates.rtgt', { row: g.id }, {}),
@@ -1322,15 +1397,29 @@ function gxSheetRevise(C, ctx, sh) {
     };
   };
   const blocks = rp.sets.map((s, si) => {
-    const rows = rp.gates.filter((g) => g.setId === s.id).map(rowVM);
+    const mine = rp.gates.filter((g) => g.setId === s.id);
+    const rows = mine.map(rowVM);
+    const letter = String.fromCharCode(65 + si), nm = gxTxt(s.name);
+    /* what removing it takes: its gates (passed ones too) and what hangs off them */
+    const n = mine.length, np = mine.filter((g) => g.passed).length;
+    const loss = gxLossText(doc, mine.map((g) => g.id), true);
     return {
       key: 'rpws-' + s.id, id: s.id,
-      cls: 'gates-rp-ws dz' + (C.state.gates_rpOver === 'ws:' + s.id ? ' hot' : ''),
-      label: 'Workstream ' + String.fromCharCode(65 + si), name: s.name || 'Unnamed workstream',
-      addLabel: 'Add a gate to ' + (s.name || 'this workstream'),
+      cls: 'gates-rp-ws dz' + (s.del ? ' del' : '') + (s.isNew ? ' new' : '') + (C.state.gates_rpOver === 'ws:' + s.id ? ' hot' : ''),
+      label: 'Workstream ' + letter + (s.isNew ? ', new' : ''),
+      name: s.name, nameShown: nm || 'Unnamed workstream', nameLabel: 'Name of workstream ' + letter,
+      onName: (e) => gxRpWs(C, s.id, { name: e && e.target ? e.target.value : '' }),
+      canEdit: !s.del, isDel: !!s.del,
+      addLabel: 'Add a gate to ' + (nm || 'workstream ' + letter),
       add: () => gxRpAdd(C, s.id),
+      delLabel: 'Remove workstream ' + (nm || letter) + ' from the plan',
+      del: () => gxRpDelWs(C, s.id),
+      undo: () => gxRpWs(C, s.id, { del: false }),
+      delNote: 'Will be removed' + (n
+        ? ' with ' + (n === 1 ? 'its gate' : 'its ' + n + ' gates') + (np ? ' (' + (np < n ? np + ' passed' : n === 1 ? 'passed' : 'all passed') + ')' : '') + (loss ? ', ' + (n === 1 ? 'its ' : 'their ') + loss : '') + '.'
+        : '; it holds no gates.'),
       rows: rows, empty: !rows.length,
-      onOver: (e) => { if (!C._gxRpDrag) return; if (e && e.preventDefault) e.preventDefault(); if (C.state.gates_rpOver !== 'ws:' + s.id) C.setState({ gates_rpOver: 'ws:' + s.id }); },
+      onOver: (e) => { if (!C._gxRpDrag || s.del) return; if (e && e.preventDefault) e.preventDefault(); if (C.state.gates_rpOver !== 'ws:' + s.id) C.setState({ gates_rpOver: 'ws:' + s.id }); },
       onDrop: (e) => {
         if (e && e.preventDefault) e.preventDefault();
         const src = C._gxRpDrag; C._gxRpDrag = null;
@@ -1340,6 +1429,9 @@ function gxSheetRevise(C, ctx, sh) {
     };
   });
   const counts = [];
+  if (wsAdd) counts.push(F.plural(wsAdd, 'workstream') + ' added');
+  if (wsDel) counts.push(F.plural(wsDel, 'workstream') + ' removed');
+  if (wsRen) counts.push(F.plural(wsRen, 'workstream') + ' renamed');
   if (nAdd) counts.push(F.plural(nAdd, 'gate') + ' added');
   if (nDel) counts.push(F.plural(nDel, 'gate') + ' removed');
   return {
@@ -1348,6 +1440,7 @@ function gxSheetRevise(C, ctx, sh) {
     sub: 'Drafting v' + rp.v + ' for ' + gxObjName(ctx, rp.objId),
     v: 'v' + rp.v,
     blocks: blocks, noSets: !rp.sets.length,
+    addWs: () => gxRpAddWs(C),
     hasFinish: rp.finish != null, noFinish: rp.finish == null,
     finish: rp.finish == null ? '' : F.iso(rp.finish),
     onFinish: (e) => { const v = F.fromIso(e && e.target ? e.target.value : ''); if (v != null) gxRpSet(C, { finish: v }); },
@@ -1384,16 +1477,25 @@ function gxSheetCmp(C, ctx, sh) {
   const doc = ctx.doc, objId = sh.data.objId, v = sh.data.v;
   const vs = RD.planVersionsOf(doc, objId);
   const to = vs.find((r) => r.v === v), from = vs.find((r) => r.v === v - 1);
-  if (!to) return { gone: true, title: 'Plan history', sub: '', lines: [], gates: [], isFirst: false, isDiff: false };
+  if (!to) return { gone: true, title: 'Plan history', sub: '', lines: [], groups: [], isFirst: false, isDiff: false };
   if (!from) {
     const gs = ((to.snapshot && to.snapshot.gates) || []);
+    /* under its workstreams, as the tab shows them (November 24); a gate in none of them last */
+    const ws = ((to.snapshot && to.snapshot.sets) || []).filter(Boolean);
+    const row = (g, i) => ({ key: 'cg-' + g.id + '-' + i, name: g.name || g.id, date: g.plannedDate != null ? F.dayY(g.plannedDate) : 'No date' });
+    const groups = ws.map((s, si) => {
+      const mine = gs.filter((g) => g.setId === s.id);
+      return { key: 'cw-' + s.id, name: 'Workstream ' + String.fromCharCode(65 + si) + ': ' + (s.name || 'Unnamed workstream'), gates: mine.map(row), empty: !mine.length };
+    });
+    const loose = gs.filter((g) => !ws.some((s) => s.id === g.setId));
+    if (loose.length) groups.push({ key: 'cw-none', name: 'In no workstream', gates: loose.map(row), empty: false });
     return {
       gone: false, isFirst: true, isDiff: false,
       title: 'Plan v' + v + ', as first committed',
       sub: to.committedDay != null ? 'Committed ' + F.dayY(to.committedDay) : '',
       reason: '', hasReason: false,
-      gates: gs.map((g, i) => ({ key: 'cg-' + i, name: g.name || g.id, date: g.plannedDate != null ? F.dayY(g.plannedDate) : 'No date' })),
-      noGates: !gs.length,
+      groups: groups,
+      noGates: !groups.length,
       finish: to.snapshot && to.snapshot.finishDay != null ? 'Committed finish ' + F.dayY(to.snapshot.finishDay) : 'No committed finish',
       lines: [], none: false
     };
@@ -1401,11 +1503,23 @@ function gxSheetCmp(C, ctx, sh) {
   const df = RD.diffPlanSnapshots(from.snapshot, to.snapshot);
   const lines = [];
   const dt = (x) => (x != null ? F.dayY(x) : 'no date');
-  df.added.forEach((g) => lines.push({ k: 'Added', cls: 'tag gates-add', t: (g.name || g.id) + ', ' + dt(g.plannedDate) }));
-  df.removed.forEach((g) => lines.push({ k: 'Removed', cls: 'tag gates-rem', t: g.name || g.id }));
+  /* workstreams first, each with the gates that came or went with it; those gates aren't listed again below */
+  const told = {};
+  df.wsAdded.forEach((s) => {
+    s.gates.forEach((g) => { told[g.id] = 1; });
+    lines.push({ k: 'Added', cls: 'tag gates-add', t: 'Workstream ' + s.name + (s.gates.length ? ', with ' + s.gates.map((g) => (g.name || g.id) + ', ' + dt(g.plannedDate)).join('; ') : ', no gates') });
+  });
+  df.wsRemoved.forEach((s) => {
+    s.gates.forEach((g) => { told[g.id] = 1; });
+    lines.push({ k: 'Removed', cls: 'tag gates-rem', t: 'Workstream ' + s.name + (s.gates.length ? ', with ' + s.gates.map((g) => g.name || g.id).join('; ') : ', no gates') });
+  });
+  df.wsRenamed.forEach((s) => lines.push({ k: 'Renamed', cls: 'tag', t: 'Workstream ' + s.from + ' to ' + s.to }));
+  df.added.forEach((g) => { if (!told[g.id]) lines.push({ k: 'Added', cls: 'tag gates-add', t: (g.name || g.id) + ', ' + dt(g.plannedDate) }); });
+  df.removed.forEach((g) => { if (!told[g.id]) lines.push({ k: 'Removed', cls: 'tag gates-rem', t: g.name || g.id }); });
   df.moved.forEach((m) => lines.push({ k: 'Moved', cls: 'tag', t: (m.name || m.id) + ': ' + dt(m.from) + ' to ' + dt(m.to) + (m.deltaDays != null ? ' (' + (m.deltaDays > 0 ? '+' : m.deltaDays < 0 ? '−' : '') + gxDays(m.deltaDays) + ')' : '') }));
   df.retargeted.forEach((m) => lines.push({ k: 'Retargeted', cls: 'tag', t: m.name || m.id }));
   df.renamed.forEach((m) => lines.push({ k: 'Renamed', cls: 'tag', t: (m.from || '') + ' to ' + (m.to || '') }));
+  df.wsMoved.forEach((m) => lines.push({ k: 'Workstream', cls: 'tag', t: (m.name || m.id) + ': ' + m.fromName + ' to ' + m.toName }));
   if (df.finishChanged) lines.push({ k: 'Finish', cls: 'tag gates-rem', t: dt(df.fromFinish) + ' to ' + dt(df.toFinish) });
   if (df.reordered) lines.push({ k: 'Reordered', cls: 'tag', t: 'The gate order changed.' });
   return {
@@ -1414,7 +1528,7 @@ function gxSheetCmp(C, ctx, sh) {
     sub: to.committedDay != null ? 'v' + v + ' committed ' + F.dayY(to.committedDay) : '',
     reason: gxTxt(to.reason) ? '“' + gxTxt(to.reason) + '”' : '', hasReason: !!gxTxt(to.reason),
     lines: lines.map((l, i) => Object.assign({ key: 'cl-' + i }, l)), none: !lines.length,
-    gates: [], noGates: false, finish: ''
+    groups: [], noGates: false, finish: ''
   };
 }
 function gxSheetRecommit(C, ctx, sh) {

@@ -729,7 +729,7 @@ const ETB = (function () {
     return C.memo('etb.pk:' + ctx.docKey + ':' + ctx.objId, () => {
       const AK = E.pool(C, ctx), out = [], seen = {};
       AK.forEach((k) => {
-        if (k.objectiveId !== ctx.objId || k.hostType === 'task' || k.pull || seen[k.id]) return; seen[k.id] = 1;   // a pulled KPI takes no readings (mods/pull)
+        if (k.objectiveId !== ctx.objId || k.hostType === 'task' || k.pull || (Array.isArray(k.calc) && k.calc.length) || seen[k.id]) return; seen[k.id] = 1;   // a pulled KPI takes no readings (mods/pull), nor an order's area or volume (worked out)
         const dir = RD.kpiDirection(k, AK);
         const lab = E.kpiHostLabel(ctx, k);
         out.push({ gid: k.id, name: (RD.kpiName(k, AK) || k.id), unit: (RD.kpiUnit(k, AK) || ''), direction: ((dir === 'down' || dir === 'decrease') ? '<=' : '>='), label: lab.long, short: lab.short, group: GROUP[linkRank(k)] || 'Other' });

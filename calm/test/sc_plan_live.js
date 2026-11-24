@@ -66,7 +66,7 @@ const SEED = (function () {
     while ((m = re.exec(s))) names.push(m[1]);
   });
   const S = new Function('RD', srcs.join('\n') + '\nvar S = calmSample();\n' + names.map((n) => n + '(S);').join('\n') + '\nreturn S;')(RD);
-  return clone({ portfolio: S.portfolio, docs: S.docs || {}, spec: S.spec || {}, roster: (S.roster && S.roster.users) || [] });
+  return clone({ portfolio: S.portfolio, docs: S.docs || {}, spec: S.spec || {}, orders: S.orders || null, roster: (S.roster && S.roster.users) || [] });
 })();
 
 /* ------------------------------------------------------------ the browser pieces the live kit uses */
@@ -133,6 +133,7 @@ function broker(o) {
     Object.keys(SEED.docs).forEach((id) => { if ((o.skip || []).indexOf(id) < 0) B.save(id, SEED.docs[id]); });
     Object.keys(SEED.spec).forEach((id) => { if ((o.skip || []).indexOf(id) < 0) B.save(id, SEED.spec[id]); });
     B.save('gantt-view', { overrides: {} });          // today's pass-through document: Calm never reads or writes it
+    if (SEED.orders && (o.skip || []).indexOf('orders') < 0) B.save('orders', SEED.orders);   // read only here (November 9)
     B.save('SPEC-DIV-BD', { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [], modelSpec: {} });   // a business division has no spec to read
   }
   B.gets = () => B.log.filter((r) => r.method === 'GET').map((r) => r.path);
@@ -245,7 +246,7 @@ function editObjective(s, from, to) {
   s.type('Statement', to, { within: 'Editor' });
   s.click('Save objective', { within: 'Editor' });
 }
-const DOCS = ['EXEC-DIV-FC', 'SPEC-DIV-FC', 'EXEC-DIV-EL', 'SPEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT'];
+const DOCS = ['EXEC-DIV-FC', 'SPEC-DIV-FC', 'EXEC-DIV-EL', 'SPEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT', 'orders'];
 
 /* ===================================================================== loading */
 step('the page starts empty, says it is loading, and asks the broker for nothing yet', async () => {
@@ -653,7 +654,7 @@ step('Settings: no simulations; the broker section works on the real connection'
   const n0 = B.gets().length;
   s.click('Load from the broker');
   await settle(s);
-  s.eq('loads again: portfolio and the six documents', B.gets().length - n0, 8);
+  s.eq('loads again: portfolio, the six documents and the Orders document', B.gets().length - n0, 9);
   s.ok(hasToast(s, 'Loaded portfolio + 4 exec + 2 spec docs.'), 'load message');
   s.check('Preview the read-only view', true);
   s.eq('read-only preview', [s.c.state.ro, s.c.ctx.ro], [true, true]);
@@ -747,7 +748,7 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
     s.eq('an empty plan, loaded', [s.c.state.pl_load.loaded, s.vals.sh.ready, s.c.ctx.ro], [true, true, false]);
     if (s.c.state.pl_load.phase === 'noportfolio') s.expect('There is no plan on the broker yet. Your first change creates it.');
     s.expect('No divisions yet. Add one in the Structure tab to begin.');
-    s.eq('no documents to read', B.gets(), ['/roster', '/state/portfolio']);
+    s.eq('no division documents to read; the Orders document is still asked for (read only)', B.gets(), ['/roster', '/state/portfolio', '/state/orders']);
     await settle(s, 3000);
     s.eq('nothing written until a change', B.puts().length, 0);
     go(s, 'Structure');

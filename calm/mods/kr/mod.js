@@ -13,6 +13,9 @@
      KR.tag(ctx, krId)             'KR2' / 'KR-M1', the label this tab shows for a key result
    State keys: kr_open (expanded rows), kr_cell (inline step completion edit), kr_hot (step drop target),
    kr_focus (the key result the Overview's review table just opened; mods/review draws the Overview rows).
+   Milestones from orders (November 10, Patch B; canvas 4.2): a step with orderId follows its order (RD.milestoneLiveSteps:
+   its completion, its weight by value, gone with a cancelled order); it is never ticked by hand, and its name and
+   date come from the order (ORDERS.msStep). Made from the Orders tab (mods/ord, Use in a key result).
    ========================================================================== */
 
 const KR_TYPES = [['percentage', '% completion'], ['kpi', 'KPI-based'], ['milestone', 'Milestone steps']];
@@ -66,6 +69,9 @@ function krDueDay(due) {
   return F.fromIso(String(due).trim());
 }
 function krHasKpiApi(name) { return typeof KPI !== 'undefined' && KPI && typeof KPI[name] === 'function'; }
+/* milestone steps from orders (Patch B): the order behind a step, as mods/ord words it (null where it isn't loaded) */
+function krMsOrder(C, x) { return x && x.orderId && typeof ORDERS !== 'undefined' && ORDERS.msStep ? ORDERS.msStep(C, x) : null; }
+function krFromOrders(kr) { return !!(kr && (kr.trackingType || 'kpi') === 'milestone' && (kr.steps || []).some((x) => x && x.orderId)); }
 function krObjOf(C, objId) { return ((C.D.portfolio && C.D.portfolio.objectives) || []).find((o) => o.id === objId) || null; }
 function krDocOf(C, ctx, docKey) { return (docKey && C.D.docs[docKey]) || ctx.doc; }
 
@@ -200,9 +206,11 @@ function krRow(C, ctx, kr, b, pool) {
   let detail = '';
   if (isKpi) detail = kk.length ? met + ' of ' + F.plural(kk.length, 'KPI') + ' on target' + (b.partial ? ', ' + b.smp.partialCount + ' partial' : '') : 'No KPIs yet';
   else if (isMs) {
-    const st = kr.steps || [];
+    const st = RD.milestoneLiveSteps(kr, ctx.em);
     const done = st.filter((x) => (Number(x.completion) || 0) >= 100).length;
-    detail = st.length ? done + ' of ' + F.plural(st.length, 'step') + ' done' : 'No steps yet';
+    const part = (at) => st.filter((x) => x.orderId && (x.orderAt || 'shipped') === at && (Number(x.completion) || 0) > 0 && (Number(x.completion) || 0) < 100).length;
+    const ps = part('shipped'), pp = part('paid');
+    detail = st.length ? done + ' of ' + F.plural(st.length, 'step') + ' done' + (ps ? ', ' + ps + ' part shipped' : '') + (pp ? ', ' + pp + ' part paid' : '') : 'No steps yet';
   } else if (isSub) detail = F.plural((kr.subKrs || []).length, 'sub-key result');
   else if (isPct && kr.progress == null) detail = 'No progress set';
   /* today's toggle reads "KPIs N of M on target" on any key result that hosts KPIs (exec L4558) */
@@ -215,7 +223,7 @@ function krRow(C, ctx, kr, b, pool) {
   const focus = !!C.state.kr_focus && C.state.kr_focus === kr.id;
   const row = Object.assign({}, b, {
     itemCls: 'kr-item' + (focus ? ' is-focus' : ''), focus: focus,
-    typeLabel: krTypeLabel(tt), detail: detail, hasDetail: !!detail,
+    typeLabel: krFromOrders(kr) ? 'Milestones from orders' : isKpi && kk.length && typeof PULL !== 'undefined' && PULL.isOrders && kk.every((k) => PULL.isOrders(k)) ? 'From the orders' : krTypeLabel(tt), detail: detail, hasDetail: !!detail,
     exp: open, chevCls: open ? 'kr-chev on' : 'kr-chev',
     toggle: () => C.setState({ kr_open: Object.assign({}, C.state.kr_open, { [kr.id]: !open }), kr_cell: null }),
     hasMenu: !ro, menuOpen: C.isMenu(menuId), menuLabel: 'Actions for ' + b.tag,
@@ -264,6 +272,8 @@ function krRow(C, ctx, kr, b, pool) {
 
   /* milestone steps: today's Sales status drawer (L3149–3173), now in both apps */
   if (isMs) row.ms = krDrawer(C, ctx, kr, ro);
+  /* the orders behind its KPIs that read them (November 10, Patch C; board 4.3): views drawn by mods/ord */
+  row.ov = kk.length && typeof ORDERS !== 'undefined' && ORDERS.krViews ? ORDERS.krViews(C, ctx, kr, kk) : null;
   /* legacy sub-key results: shown and scored as today (RD.subKrScore) */
   if (isSub) { row.subs = krSubRows(kr.subKrs || []); row.noSubs = !row.subs.length; row.hasSubs = row.subs.length > 0; }
   return row;
@@ -282,7 +292,8 @@ function krKpiTable(C, ctx, host) {
 }
 
 function krDrawer(C, ctx, kr, ro) {
-  const steps = kr.steps || [];
+  const steps = RD.milestoneLiveSteps(kr, ctx.em);   // a step from an order follows it (Patch B)
+  const orders = steps.some((x) => x && x.orderId);
   const eff = RD.milestoneEffectiveWeights(steps);
   const byId = {};
   eff.forEach((e) => { byId[e.id] = e; });
@@ -293,18 +304,22 @@ function krDrawer(C, ctx, kr, ro) {
     const e = byId[x.id] || { w: 0, auto: true };
     const c = krClampPct(x.completion);
     const done = c >= 100;
-    const dd = krDueDay(x.due);
+    const bound = !!x.orderId, ms = bound ? krMsOrder(C, x) : null;
+    const dd = ms && ms.due != null ? ms.due : krDueDay(x.due);
     const overdue = !done && dd != null && dd < ctx.today;
-    const name = x.name || 'Unnamed step';
-    const editing = !!(cell && cell.kr === kr.id && cell.step === x.id);
+    const name = (ms ? ms.name : x.name) || 'Unnamed step';
+    const editing = !bound && !!(cell && cell.kr === kr.id && cell.step === x.id);
     const commit = () => krCommitCell(C, ctx);
     return {
-      k: String(x.id || i), name: name, done: done, off: ro,
+      k: String(x.id || i), name: name, done: done, off: ro || bound,
+      bound: bound, own: !bound, now: ms ? ms.now : done ? 'Done' : c > 0 ? (Math.round(c * 10) / 10) + '%' : 'Not yet',
+      credit: Math.round(partial ? c : done ? 100 : 0) + '%',
+      hasOpen: !!ms, openOrder: ms ? ms.open : null, openLabel: ms ? 'Open ' + ms.label : '',
       binary: !partial, partial: partial,
       checkLabel: 'Done: ' + name,
       onCheck: (ev) => krSetStepCompletion(C, ctx, kr.id, x.id, ev && ev.target && ev.target.checked ? 100 : 0),
       pct: (Math.round(c * 10) / 10) + '%',
-      editing: editing, notEditing: !editing, canCell: !ro,
+      editing: editing, notEditing: !editing, canCell: !ro && !bound,
       cellLabel: 'Completion of ' + name + ', in %',
       cellVal: editing ? String(cell.v) : '',
       startCell: () => C.setState({ kr_cell: { kr: kr.id, step: x.id, v: String(Math.round(c * 10) / 10) }, menu: '' }),
@@ -319,13 +334,26 @@ function krDrawer(C, ctx, kr, ro) {
       due: dd != null ? F.dayAuto(dd, ctx.today) : '—', overdue: overdue
     };
   });
+  /* from the orders: the board 4.3 table (Step, Due, Now, Weight, Credit), its progress, and what finishes a step */
+  const first = steps.find((x) => x && x.orderId), fm = first ? krMsOrder(C, first) : null;
+  const at = first ? first.orderAt || 'shipped' : '';
+  const same = steps.every((x) => !x || !x.orderId || (x.orderAt || 'shipped') === at);
+  const score = RD.milestoneKrScore(kr, ctx.em);
+  const lo = kr.leftOut && typeof kr.leftOut === 'object' ? Object.keys(kr.leftOut) : [];
   return {
+    orders: orders, plain: !orders,
+    progress: score == null ? '—' : Math.round(score) + '%',
+    ordNote: orders ? 'Each step from an order is done when its order ' + (same && fm ? fm.atWords : 'reaches its step') + (partial ? (at === 'paid' && same ? ', with credit by the share paid' : at === 'shipped' && same ? ', with credit by units shipped' : ', with partial credit as it gets there') : '') +
+      '. These steps follow their orders and can’t be ticked by hand; on the Gantt they sit on their due dates.' + (kr.orderWeight === 'value' ? ' Weighed by the orders’ value.' : '') : '',
+    leftOut: lo.map((id) => ({ k: 'lo-' + id, text: ((typeof ORDERS !== 'undefined' && C.D.orders && C.D.orders.orders && C.D.orders.orders[id] && typeof ORD !== 'undefined') ? ORD.label(C.D.orders.orders[id]) : 'An order') + ' left out: ' + (kr.leftOut[id].reason || 'by hand') })),
+    hasLeftOut: lo.length > 0,
     partial: partial, binary: !partial,
     modeWord: partial ? 'Partial credit' : 'Binary credit',
     modeHint: partial ? 'Each step adds its weight scaled by its % complete.' : 'A step adds its full weight only when it is done.',
-    hint: ro ? '' : 'Update status here. Names, weights and due dates are edited in the key result.',
-    hasHint: !ro,
+    hint: ro ? '' : !orders ? 'Update status here. Names, weights and due dates are edited in the key result.' : steps.some((x) => x && !x.orderId) ? 'Tick its own steps here. Names, weights and due dates are edited in the key result.' : '',
+    hasHint: !ro && (!orders || steps.some((x) => x && !x.orderId)),
     has: steps.length > 0, none: !steps.length,
+    plainHas: !orders && steps.length > 0, ordersHas: orders && steps.length > 0,
     rows: rows,
     sum: tot.toFixed(0) + '%',
     canEdit: !ro,
@@ -359,7 +387,7 @@ function krSetStepCompletion(C, ctx, krId, stepId, value) {
   C.mutate((D) => {
     const kr = (krDocOf(C, ctx, ctx.docKey).keyResults || []).find((x) => x.id === krId);
     const st = kr && (kr.steps || []).find((x) => x.id === stepId);
-    if (!st) return false;
+    if (!st || st.orderId) return false;   // a step from an order follows it
     const v = krClampPct(value);
     if (Number(st.completion) === v) return false;
     st.completion = v;
@@ -484,10 +512,12 @@ function krDuplicate(C, ctx, krId) {
   C.closeMenus();
   if (!C.guard()) return null;
   let newId = null;
-  /* pulled KPIs (mods/pull) are copied only by the people who make them: leads, the CTO and the CEO */
+  /* pulled KPIs (mods/pull) are copied only by the people who make them: leads, the CTO and the CEO; one reading the
+     customer orders, also the objective's owners when it takes or delivers orders (PULL.canOrders) */
   const src0 = (krDocOf(C, ctx, ctx.docKey).keyResults || []).find((k) => k.id === krId);
-  const leftPulled = typeof PULL === 'undefined' || !src0 || PULL.isLeaderOfObj(C, src0.objectiveId) ? 0
-    : (krDocOf(C, ctx, ctx.docKey).kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId && k.pull).length;
+  const mayCopy = (k) => typeof PULL === 'undefined' || !src0 || (PULL.isOrders && PULL.isOrders(k) ? PULL.canOrders(C, src0.objectiveId) : PULL.isLeaderOfObj(C, src0.objectiveId));
+  const leftIds = (krDocOf(C, ctx, ctx.docKey).kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId && k.pull && !mayCopy(k)).map((k) => k.id);
+  const leftPulled = leftIds.length;
   const ok = C.mutate((D) => {
     const doc = krDocOf(C, ctx, ctx.docKey);
     const kr = (doc.keyResults || []).find((k) => k.id === krId);
@@ -497,6 +527,7 @@ function krDuplicate(C, ctx, krId) {
     const copy = { id: id, objectiveId: kr.objectiveId, statement: (kr.statement || '') + ' (copy)', trackingType: tt };
     if (tt === 'percentage') copy.progress = 0;
     if (kr.creditMode) copy.creditMode = kr.creditMode;
+    if (kr.orderWeight) copy.orderWeight = kr.orderWeight;
     if (Array.isArray(kr.steps)) copy.steps = kr.steps.map((s) => { const n = K.clone(s); delete n.doneDate; delete n.done; delete n.progress; n.completion = 0; return n; });
     if (Array.isArray(kr.subKrs)) copy.subKrs = kr.subKrs.map((s) => {
       const n = K.clone(s);
@@ -505,7 +536,7 @@ function krDuplicate(C, ctx, krId) {
       return n;
     });
     doc.keyResults.push(copy);
-    (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId && !(leftPulled && k.pull)).forEach((k) => {
+    (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId && leftIds.indexOf(k.id) < 0).forEach((k) => {
       const kid = RD.allocId('kpi', kr.objectiveId, doc.kpis.map((x) => x.id));
       const nk = Object.assign(K.clone(k), { id: kid, hostId: id });
       delete nk.current;              // a measured value belongs to the key result it was measured on
@@ -541,6 +572,7 @@ function krDraftKpi(k, pool, doc) {
     kpiReadCount: k && k.readCount != null && k.readCount !== '' ? String(k.readCount) : '',
     linked: linked,
     pulled: !!(k && k.pull),          // pulled from other work (mods/pull): shown here, edited from the KPI table
+    fromOrders: !!(k && k.pull && typeof PULL !== 'undefined' && PULL.isOrders && PULL.isOrders(k)),   // reads the customer orders
     wasRange: range,
     reads: k ? ((doc && doc.kpiUpdates) || []).filter((u) => u.kpiId === k.id).length : 0
   };
@@ -559,7 +591,8 @@ function krInitDraft(C, ctx, kr) {
     kpis: existing.length ? existing.map((k) => krDraftKpi(k, pool, doc)) : [krDraftKpi(null, pool, doc)],
     openKpi: 0,                                   // today's modal opens with the first KPI row expanded
     creditMode: (kr && kr.creditMode) || 'binary',
-    steps: krDraftSteps((kr && kr.steps) || []),
+    orderWeight: (kr && kr.orderWeight) || '',
+    steps: krDraftSteps(kr ? RD.milestoneLiveSteps(kr, ctx.em) : []),
     subKrs: K.clone((kr && kr.subKrs) || [])
   };
   return d;
@@ -573,10 +606,12 @@ function krDraftSteps(steps) {
     let id = x.id;
     if (id == null || id === '' || used[id] === 2) { do { n++; id = 'ST-' + n; } while (used[id]); }
     used[id] = 2;
-    return { id: id, name: x.name || '', weight: (x.weight == null || x.weight === '') ? '' : String(x.weight), due: krIso(x.due), completion: String(krClampPct(x.completion)) };
+    const out = { id: id, name: x.name || '', weight: (x.weight == null || x.weight === '') ? '' : String(x.weight), due: krIso(x.due), completion: String(krClampPct(x.completion)) };
+    if (x.orderId) { out.orderId = x.orderId; out.orderAt = x.orderAt || 'shipped'; }   // follows its order (Patch B)
+    return out;
   });
 }
-function krDraftSig(d) { return JSON.stringify([d.statement, d.trackingType, d.progress, d.kpis, d.creditMode, d.steps, d.subKrs]); }
+function krDraftSig(d) { return JSON.stringify([d.statement, d.trackingType, d.progress, d.kpis, d.creditMode, d.steps, d.subKrs, d.orderWeight || '']); }
 
 const KR = {
   openEditor(C, ctx, krId) {
@@ -653,6 +688,9 @@ function krSheetKpis(C, ctx, d, doc, objId, pool) {
   const rows = d.kpis || [];
   /* a pulled KPI is listed but not edited here: its sheet is on the KPI table, for leads, the CTO and the CEO */
   const leader = typeof PULL !== 'undefined' && PULL.isLeaderOfObj(C, objId);
+  const ordOk = typeof PULL !== 'undefined' && !!PULL.canOrders && PULL.canOrders(C, objId);   // owners too, for one reading the orders
+  const ordObj = ((C.D.portfolio && C.D.portfolio.objectives) || []).find((x) => x.id === objId);
+  const ordF = ordObj && typeof ORD !== 'undefined' ? ORD.flags(ordObj) : {};
   const kpis = rows.map((k, i) => {
     const P = 'kpis.' + i + '.';
     const open = i === d.openKpi && !k.linked && !k.pulled;
@@ -672,8 +710,11 @@ function krSheetKpis(C, ctx, d, doc, objId, pool) {
     if (k.wasRange) dirs.push(['range', 'Range']);
     return {
       k: 'kpi-' + i, name: name, linked: !!k.linked, summary: summary, open: open,
-      pulled: !!k.pulled, pulledTitle: leader ? 'Pulled from other work. Change it with Edit KPI in the key result’s KPI table.' : 'Pulled from other work. Leads, the CTO and the CEO change it.',
-      canToggle: !k.linked && !k.pulled, canRemove: !k.pulled || leader,
+      pulled: !!k.pulled, pulledTag: k.fromOrders ? 'Orders' : 'Pulled',
+      pulledTitle: k.fromOrders ? (ordOk ? 'From the customer orders. Change it with Edit KPI in the key result’s KPI table.'
+        : ordF.takes || ordF.delivers ? 'From the customer orders. Its objective’s owners change it, as do leads, the CTO and the CEO.' : 'From the customer orders. Leads, the CTO and the CEO change it.')
+        : leader ? 'Pulled from other work. Change it with Edit KPI in the key result’s KPI table.' : 'Pulled from other work. Leads, the CTO and the CEO change it.',
+      canToggle: !k.linked && !k.pulled, canRemove: !k.pulled || (k.fromOrders ? ordOk : leader),
       toggleLabel: open ? 'Done' : 'Edit',
       toggleAria: (open ? 'Done editing ' : 'Edit ') + name,
       toggle: () => C.setDraft({ openKpi: open ? -1 : i }),
@@ -769,8 +810,11 @@ function krSheetSteps(C, d) {
     const e = byId[s.id] || { w: 0, auto: true };
     const label = s.name ? '“' + krTrunc(s.name, 30) + '”' : 'step ' + (i + 1);
     const c = parsed[i].completion;
+    const bound = !!s.orderId, ms = bound ? krMsOrder(C, s) : null;
     return {
       k: 'step-' + i, num: String(i + 1),
+      bound: bound, nameOff: bound, dueOff: bound, compOff: bound, weightOff: bound && d.orderWeight === 'value',
+      boundText: bound ? 'Follows ' + (ms ? ms.label + ': done when it ' + ms.atWords : 'its order') : '',
       rowCls: hot === i ? 'dz hot' : 'dz',
       name: s.name, onName: C.bindDraftPath(P + 'name'), ph: 'Step ' + (i + 1), nameAria: 'Name of step ' + (i + 1),
       weight: s.weight, onWeight: C.bindDraftPath(P + 'weight'), weightAria: 'Weight of ' + label + ', in %',
@@ -796,6 +840,10 @@ function krSheetSteps(C, d) {
   });
   return {
     creditModes: [['binary', 'Binary'], ['partial', 'Partial']].map((x) => ({ label: x[1], on: (d.creditMode || 'binary') === x[0] ? 'true' : 'false', pick: () => C.setDraft({ creditMode: x[0] }) })),
+    /* steps from orders weigh the same, or by their orders' value (the engine shares out what they would have had) */
+    hasOrders: steps.some((x) => x && x.orderId),
+    orderWeights: [['', 'Equal'], ['value', 'By value']].map((x) => ({ label: x[1], on: (d.orderWeight || '') === x[0] ? 'true' : 'false', pick: () => krPickOrderWeight(C, x[0]) })),
+    orderWeightHint: (d.orderWeight || '') === 'value' ? 'Each order’s step weighs its share of the orders’ value.' : 'Blank weights share what is left; type one to fix it.',
     creditHint: partial ? 'Weight scales by % complete.' : 'Full weight only when a step is done, strictly at 100%.',
     compHead: partial ? 'Completion' : 'Done',
     steps: rows, hasSteps: n > 0, noSteps: n === 0,
@@ -811,6 +859,20 @@ function krSheetSteps(C, d) {
       C.setDraft({ steps: list });
     }
   };
+}
+/* equal: the order steps' weights go blank and share what is left; by value: the engine works them out at once */
+function krPickOrderWeight(C, v) {
+  const cur = C.draft().steps || [];
+  if ((C.draft().orderWeight || '') === v) return;
+  let steps = cur;
+  if (v === 'value') {
+    const num = (y) => { const w = krParse(y.weight); return w == null || krBad(w) ? null : w; };
+    const w = {};
+    RD.milestoneLiveSteps({ orderWeight: 'value', steps: cur.map((y) => ({ id: y.id, orderId: y.orderId, orderAt: y.orderAt, weight: y.orderId ? null : num(y), completion: 0 })) }, null)
+      .forEach((z) => { if (z.orderId) w[z.id] = z.weight; });
+    steps = cur.map((y) => (y.orderId && w[y.id] != null ? Object.assign({}, y, { weight: String(w[y.id]) }) : y));
+  } else steps = cur.map((y) => (y.orderId ? Object.assign({}, y, { weight: '' }) : y));
+  C.setDraft({ orderWeight: v, steps: steps });
 }
 function krMoveStep(C, from, to) {
   const list = (C.draft().steps || []).slice();
@@ -881,16 +943,19 @@ function krSave(C, ctx, thenLink) {
     savedId = kr.id;
     kr.statement = statement;
     kr.trackingType = tt;
-    if (tt === 'percentage') { kr.progress = krClampPct(d.progress); delete kr.subKrs; delete kr.steps; delete kr.creditMode; }
-    else if (tt === 'subkr') { kr.subKrs = K.clone(d.subKrs || []); delete kr.progress; delete kr.steps; delete kr.creditMode; }
+    if (tt === 'percentage') { kr.progress = krClampPct(d.progress); delete kr.subKrs; delete kr.steps; delete kr.creditMode; delete kr.orderWeight; delete kr.leftOut; }
+    else if (tt === 'subkr') { kr.subKrs = K.clone(d.subKrs || []); delete kr.progress; delete kr.steps; delete kr.creditMode; delete kr.orderWeight; delete kr.leftOut; }
     else if (tt === 'milestone') {
       kr.creditMode = d.creditMode || 'binary';
       kr.steps = (d.steps || []).map((x) => {
         const w = krParse(x.weight), c = krParse(x.completion);
-        return { id: x.id, name: String(x.name || '').trim(), weight: w == null ? null : w, due: krIso(x.due), completion: c == null ? 0 : krClampPct(c) };
+        const st = { id: x.id, name: String(x.name || '').trim(), weight: w == null ? null : w, due: krIso(x.due), completion: c == null ? 0 : krClampPct(c) };
+        if (x.orderId) { st.orderId = x.orderId; st.orderAt = x.orderAt || 'shipped'; }   // follows its order (mods/ord keeps it in step)
+        return st;
       });
+      if (d.orderWeight === 'value' && kr.steps.some((x) => x.orderId)) kr.orderWeight = 'value'; else delete kr.orderWeight;
       delete kr.progress; delete kr.subKrs;
-    } else { delete kr.progress; delete kr.subKrs; delete kr.steps; delete kr.creditMode; }
+    } else { delete kr.progress; delete kr.subKrs; delete kr.steps; delete kr.creditMode; delete kr.orderWeight; delete kr.leftOut; }
     if (tt === 'kpi') {
       /* existing KPIs are updated in place so their readings survive; an unnamed KPI takes the
          statement; KPIs removed here go with their readings. Linked KPIs keep what they inherit. */

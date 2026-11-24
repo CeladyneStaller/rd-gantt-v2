@@ -47,21 +47,24 @@
       "divisionId": "DIV-FC",
       "name": "HP membrane",
       "order": 1,
-      "code": "HP"
+      "code": "HP",
+      "orderProcessId": "from-stock"
     },
     {
       "id": "PRD-EL-1",
       "divisionId": "DIV-EL",
       "name": "Tera stack",
       "order": 1,
-      "code": "TS"
+      "code": "TS",
+      "orderProcessId": "built-to-order"
     },
     {
       "id": "PRD-EL-2",
       "divisionId": "DIV-EL",
       "name": "Tera system",
       "order": 2,
-      "code": "TY"
+      "code": "TY",
+      "orderProcessId": "built-to-order"
     }
   ],
   "models": [
@@ -284,7 +287,13 @@
       ],
       "productId": null,
       "modelId": null,
-      "order": 2
+      "order": 2,
+      "orders": {
+        "delivers": true,
+        "productIds": [
+          "PRD-FC-1"
+        ]
+      }
     },
     {
       "id": "OBJ-FC-2026Q4-02",
@@ -353,7 +362,14 @@
       ],
       "productId": null,
       "modelId": null,
-      "order": 1
+      "order": 1,
+      "orders": {
+        "delivers": true,
+        "productIds": [
+          "PRD-EL-1",
+          "PRD-EL-2"
+        ]
+      }
     },
     {
       "id": "OBJ-EL-2026Q4-02",
@@ -408,7 +424,10 @@
       ],
       "productId": null,
       "modelId": null,
-      "order": 1
+      "order": 1,
+      "orders": {
+        "takes": true
+      }
     },
     {
       "id": "OBJ-BD-2027Q1-01",

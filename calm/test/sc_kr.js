@@ -614,6 +614,45 @@ T.milestones = () => {
     s.eq('existing id kept', ids[2], 'ST-1');
     s.eq('score unchanged by the ids', row(s, 'KR-TEST-NOIDS').score, '25');
   });
+  s.step('milestones from orders (November 10, Patch B): a step follows its order; the others are ticked here', () => {
+    const d = doc(s), all = s.c.D.orders.orders, byNo = (no) => Object.values(all).find((o) => o.no === no);
+    const o36 = byNo(1036), o41 = byNo(1041);
+    d.keyResults.push({ id: 'KR-TEST-ORD', objectiveId: ctx(s).objId, statement: 'Deliver the membrane orders', trackingType: 'milestone', creditMode: 'binary',
+      steps: [{ id: 'ST-1', name: 'Customer sign-off', weight: null, due: '2026-12-01', completion: 0 },
+        { id: 'ST-2', name: 'PO-1036', weight: null, due: '', completion: 0, orderId: o36.id, orderAt: 'shipped' },
+        { id: 'ST-3', name: 'PO-1041', weight: null, due: '', completion: 0, orderId: o41.id, orderAt: 'shipped' }] });
+    s.render();
+    s.eq('its row: from orders; PO-1036 shipped, PO-1041 half', [row(s, 'KR-TEST-ORD').typeLabel, row(s, 'KR-TEST-ORD').detail, row(s, 'KR-TEST-ORD').score], ['Milestones from orders', '1 of 3 steps done, 1 part shipped', '33']);
+    s.click('~Deliver the membrane orders', { within: 'KR-TEST-ORD' });
+    const ms = () => row(s, 'KR-TEST-ORD').ms;
+    s.eq('the table from the orders', [ms().ordersHas, ms().plainHas, ms().rows.map((x) => [x.name, x.due, x.now, x.weight, x.credit, x.bound])],
+      [true, false, [['Customer sign-off', 'Dec 1', 'Not yet', '33.3%', '0%', false], ['PO-1036 · Ridgeline Power', 'Oct 5', 'Done Oct 2', '33.3%', '100%', true], ['PO-1041 · Tamarack Energy', 'Oct 16', '20 of 40 shipped', '33.3%', '0%', true]]]);
+    s.ok(!s.has('Done: PO-1036 · Ridgeline Power') && s.has('Done: Customer sign-off'), 'only its own step has a box');
+    s.eq('the hint says which', ms().hint, 'Tick its own steps here. Names, weights and due dates are edited in the key result.');
+    s.click('Open PO-1036');
+    s.eq('a step’s order opens', top(s).kind, 'ord.order');
+    s.c.closeAllSheets(); s.render();
+    s.check('Done: Customer sign-off', true);
+    s.eq('ticked: its own step', [kr(s, 'KR-TEST-ORD').steps[0].completion, row(s, 'KR-TEST-ORD').score], [100, '67']);
+    s.eq('the steps from orders are saved as they stand', kr(s, 'KR-TEST-ORD').steps.map((x) => [x.completion, x.due]), [[100, '2026-12-01'], [100, '2026-10-05'], [50, '2026-10-16']]);
+    kr(s, 'KR-TEST-ORD').creditMode = 'partial'; s.render();
+    s.click('Completion of Customer sign-off, in %');
+    s.type('Completion of Customer sign-off, in %', '40');
+    s.key('Completion of Customer sign-off, in %', 'Enter');
+    s.click('Completion of Customer sign-off, in %');
+    s.type('Completion of Customer sign-off, in %', '50');
+    s.blur('Completion of Customer sign-off, in %');
+    s.eq('partial: its own step by hand, the orders by units shipped', [kr(s, 'KR-TEST-ORD').steps[0].completion, ms().rows.map((x) => x.credit), ms().progress], [50, ['50%', '100%', '50%'], '67%']);
+    s.ok(!s.has('Completion of PO-1041 · Tamarack Energy, in %'), 'no completion to type for a step from an order');
+    edit(s, row(s, 'KR-TEST-ORD').tag);
+    s.eq('in the editor: the order decides its name, date and completion', s.vals.kr.sheet.steps.map((x) => [x.bound, x.nameOff, x.dueOff, x.compOff, x.weightOff, x.boundText]),
+      [[false, false, false, false, false, ''], [true, true, true, true, false, 'Follows PO-1036: done when it ships complete'], [true, true, true, true, false, 'Follows PO-1041: done when it ships complete']]);
+    s.click('By value', { within: 'Steps from orders weigh' });
+    s.eq('by value: the orders share the two thirds left, $3,100 and $12,400', s.c.draft().steps.map((x) => x.weight), ['', '13.33', '53.34']);
+    s.click('Save key result');
+    s.eq('saved', [kr(s, 'KR-TEST-ORD').orderWeight, kr(s, 'KR-TEST-ORD').steps.map((x) => [x.weight, x.orderId ? x.orderAt : '-'])], ['value', [[null, '-'], [13.33, 'shipped'], [53.34, 'shipped']]]);
+    s.eq('weights in the drawer', ms().rows.map((x) => x.weight), ['33.3%', '13%', '53%']);
+  });
 };
 
 /* ===================================================== 8. duplicate */

@@ -4,7 +4,10 @@
    or a rule reads the way the modules expect. The sample (data/sample.js plus the seeds) already
    carries these repairs; test/sc_repair.js checks that running them on the sample changes nothing.
 
-     REPAIR.blank(kind)                 an empty document: 'portfolio' | 'exec' | 'spec'
+     REPAIR.blank(kind)                 an empty document: 'portfolio' | 'exec' | 'spec' | 'orders' (the two
+                                        default order processes, numbering from PO-1001)
+     REPAIR.orders(doc)                 the shared Orders document: ORD.repair (fills what is missing, keeps
+                                        every field it doesn't know)
      REPAIR.portfolio(P)                missing lists filled (today's blankPortfolio merge)
      REPAIR.exec(doc)                   missing lists filled (blankExec), workstream clean-up
                                         (migrateStageGateSets without today's forced chaining: the
@@ -29,6 +32,7 @@ const REPAIR = (function () {
   function blank(kind) {
     const o = {};
     if (kind === 'portfolio') arr(o, PORTFOLIO_LISTS);
+    else if (kind === 'orders') return ORD.blank();
     else if (kind === 'spec') { arr(o, SPEC_LISTS); o.modelSpec = {}; }
     else { arr(o, EXEC_LISTS); obj(o, EXEC_MAPS); }
     return o;
@@ -97,6 +101,9 @@ const REPAIR = (function () {
     });
     return changed;
   }
+  /* a gate bound to an order's agreement or shipment passes with that step only, whatever its targets read
+     (November 10: one gate per order carries the requirements and passes when the order ships) */
+  function followsStep(g) { return !!g.orderId && (g.orderPasses === 'answer' || g.orderPasses === 'shipped'); }
   function autoPass(doc, divId, P, today) {
     if (!doc || !(doc.stageGates || []).length) return 0;
     const m = {};
@@ -104,9 +111,10 @@ const REPAIR = (function () {
     const em = RD.withPortfolio(P, m);
     let n = 0;
     doc.stageGates.forEach((g) => {
-      if (g && g.actualDate == null && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
+      if (g && g.actualDate == null && !followsStep(g) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
     });
     return n;
   }
-  return { blank: blank, portfolio: portfolio, exec: exec, spec: spec, autoPass: autoPass, PORTFOLIO_LISTS: PORTFOLIO_LISTS, EXEC_LISTS: EXEC_LISTS };
+  function orders(doc) { return ORD.repair(doc); }
+  return { blank: blank, portfolio: portfolio, exec: exec, spec: spec, orders: orders, autoPass: autoPass, followsStep: followsStep, PORTFOLIO_LISTS: PORTFOLIO_LISTS, EXEC_LISTS: EXEC_LISTS };
 })();

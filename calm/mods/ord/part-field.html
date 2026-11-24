@@ -1,0 +1,17 @@
+<!-- one spec field (Patch 2): sizes (an input per size, and the tolerance), a choice, text, or a tick; f is the field's view model -->
+<div class="col g4 ord-fld" data-k="{{f.k}}">
+  <sc-if value="{{f.isSizes}}" hint-placeholder-val="{{true}}">
+    <sc-if value="{{f.many}}" hint-placeholder-val="{{false}}"><span class="lab">{{f.label}}</span></sc-if>
+    <div class="row wrap g12 ord-bot">
+      <sc-for list="{{f.axes}}" as="a" hint-placeholder-count="1"><label class="fld">{{a.label}}<input class="in num ord-dn" inputMode="decimal" aria-label="{{a.aria}}" value="{{a.v}}" onChange="{{a.on}}"></label></sc-for>
+      <sc-if value="{{f.hasTol}}" hint-placeholder-val="{{false}}"><label class="fld">{{f.tolLabel}}<input class="in num ord-dn" inputMode="decimal" aria-label="{{f.tolAria}}" value="{{f.tol}}" onChange="{{f.onTol}}"></label></sc-if>
+    </div>
+  </sc-if>
+  <sc-if value="{{f.isChoice}}" hint-placeholder-val="{{false}}">
+    <sc-if value="{{f.hasLab}}" hint-placeholder-val="{{true}}"><span class="lab">{{f.label}}</span></sc-if>
+    <div class="seg" role="group" aria-label="{{f.aria}}" style="align-self: flex-start"><sc-for list="{{f.segs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+  </sc-if>
+  <sc-if value="{{f.isText}}" hint-placeholder-val="{{false}}"><label class="fld">{{f.label}}<input class="in ord-tx" aria-label="{{f.aria}}" placeholder="{{f.ph}}" value="{{f.v}}" onChange="{{f.on}}"></label></sc-if>
+  <sc-if value="{{f.isFlag}}" hint-placeholder-val="{{false}}"><label class="check"><input class="cb" type="checkbox" aria-label="{{f.aria}}" checked="{{f.checked}}" onChange="{{f.toggle}}"><span>{{f.label}}</span></label></sc-if>
+  <sc-if value="{{f.hasHint}}" hint-placeholder-val="{{false}}"><span class="hint">{{f.hint}}</span></sc-if>
+</div>

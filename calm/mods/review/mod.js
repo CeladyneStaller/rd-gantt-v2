@@ -305,7 +305,7 @@ const REVIEW = (function () {
       const kk = P.filter((k) => k.objectiveId === ctx.objId && k.hostType === 'keyResult' && k.hostId === kr.id);
       /* what kind of key result, in a few words */
       let sub;
-      const steps = kr.steps || [];
+      const steps = RD.milestoneLiveSteps(kr, em);   // steps from orders follow them (November 10, Patch B)
       const eff = tt === 'milestone' ? RD.milestoneEffectiveWeights(steps) : [];
       if (tt === 'percentage') sub = '% completion, set by hand';
       else if (tt === 'milestone') sub = steps.length ? F.plural(steps.length, 'step') + (eff.every((e) => e.auto) ? ', equal weight' : ', weighted') + (kr.creditMode === 'partial' ? ', partial credit' : '') : 'Milestone steps, none yet';

@@ -66,7 +66,7 @@
               <sc-if value="{{krw.ms.none}}" hint-placeholder-val="{{false}}">
                 <div class="note"><span>No steps yet.</span><sc-if value="{{krw.ms.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk" type="button" onClick="{{krw.ms.edit}}">Add steps in the key result</button></sc-if></div>
               </sc-if>
-              <sc-if value="{{krw.ms.has}}" hint-placeholder-val="{{true}}">
+              <sc-if value="{{krw.ms.plainHas}}" hint-placeholder-val="{{true}}">
                 <div class="tbox">
                   <table class="tbl kr-mst">
                     <thead><tr><th>Status</th><th>Step</th><th class="r">Weight</th><th>Due</th></tr></thead>
@@ -93,6 +93,40 @@
                   <div class="kr-ms-foot"><span class="sub">Sum of weights</span><span class="strong num">{{krw.ms.sum}}</span></div>
                 </div>
               </sc-if>
+              <!-- milestones from orders (November 10, Patch B; board 4.3): each step follows its order -->
+              <sc-if value="{{krw.ms.ordersHas}}" hint-placeholder-val="{{false}}">
+                <div class="tbox" data-k="kr-msord">
+                  <table class="tbl kr-mst">
+                    <thead><tr><th>Step</th><th>Due</th><th>Now</th><th class="r">Weight</th><th class="r">Credit</th></tr></thead>
+                    <tbody>
+                      <sc-for list="{{krw.ms.rows}}" as="mst" hint-placeholder-count="3">
+                        <tr>
+                          <td><sc-if value="{{mst.hasOpen}}" hint-placeholder-val="{{true}}"><button class="lnk ink kr-mst-n" type="button" aria-label="{{mst.openLabel}}" onClick="{{mst.openOrder}}">{{mst.name}}</button></sc-if><sc-if value="{{!mst.hasOpen}}" hint-placeholder-val="{{false}}"><span class="kr-mst-n">{{mst.name}}</span></sc-if></td>
+                          <td class="num">{{mst.due}}<sc-if value="{{mst.overdue}}" hint-placeholder-val="{{false}}"><span class="st t-bad kr-od"><span class="dot"></span>Overdue</span></sc-if></td>
+                          <td>
+                            <sc-if value="{{mst.bound}}" hint-placeholder-val="{{true}}"><span>{{mst.now}}</span></sc-if>
+                            <sc-if value="{{mst.own}}" hint-placeholder-val="{{false}}">
+                              <sc-if value="{{mst.binary}}" hint-placeholder-val="{{true}}"><label class="check"><input class="cb" type="checkbox" checked="{{mst.done}}" disabled="{{mst.off}}" onChange="{{mst.onCheck}}" aria-label="{{mst.checkLabel}}"><span class="sub">Done</span></label></sc-if>
+                              <sc-if value="{{mst.partial}}" hint-placeholder-val="{{false}}">
+                                <sc-if value="{{mst.editing}}" hint-placeholder-val="{{false}}"><input class="in sm num kr-cell" inputMode="decimal" value="{{mst.cellVal}}" onChange="{{mst.onCell}}" onKeyDown="{{mst.onCellKey}}" onBlur="{{mst.onCellBlur}}" aria-label="{{mst.cellLabel}}" autoFocus=""></sc-if>
+                                <sc-if value="{{mst.notEditing}}" hint-placeholder-val="{{true}}">
+                                  <sc-if value="{{mst.canCell}}" hint-placeholder-val="{{true}}"><button class="kr-cellbtn" type="button" title="Change completion" aria-label="{{mst.cellLabel}}" onClick="{{mst.startCell}}">{{mst.pct}}</button></sc-if>
+                                  <sc-if value="{{mst.off}}" hint-placeholder-val="{{false}}"><span>{{mst.pct}}</span></sc-if>
+                                </sc-if>
+                              </sc-if>
+                            </sc-if>
+                          </td>
+                          <td class="r num">{{mst.weight}}</td>
+                          <td class="r num">{{mst.credit}}</td>
+                        </tr>
+                      </sc-for>
+                    </tbody>
+                  </table>
+                  <div class="kr-ms-foot"><span class="sub">Progress</span><span class="strong num">{{krw.ms.progress}}</span></div>
+                </div>
+                <span class="sub">{{krw.ms.ordNote}}</span>
+              </sc-if>
+              <sc-if value="{{krw.ms.hasLeftOut}}" hint-placeholder-val="{{false}}"><div class="col g2" data-k="kr-leftout"><sc-for list="{{krw.ms.leftOut}}" as="lo" hint-placeholder-count="1"><span class="faint small">{{lo.text}}</span></sc-for></div></sc-if>
             </div>
           </sc-if>
           <sc-if value="{{krw.isSub}}" hint-placeholder-val="{{false}}">
@@ -119,6 +153,8 @@
               <!--@include mods/kpi/part-table.html KT=krw.kt-->
             </div>
           </sc-if>
+          <!-- the orders behind its KPIs that read them (November 10, Patch C; mods/ord) -->
+          <!--@include mods/ord/part-krviews.html V=krw.ov-->
           <sc-if value="{{krw.canEdit}}" hint-placeholder-val="{{true}}">
             <div class="kr-foot"><button class="btn xs q" type="button" onClick="{{krw.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit key result</button></div>
           </sc-if>

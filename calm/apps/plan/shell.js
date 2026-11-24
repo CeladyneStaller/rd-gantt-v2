@@ -819,6 +819,7 @@ function planLiveDocs(P) {
     ids.push((biz ? 'BIZ-' : 'EXEC-') + d.id);
     if (!biz) ids.push('SPEC-' + d.id);
   });
+  ids.push('orders');   // read only (November 9): the order processes Edit product names, and open orders
   return ids;
 }
 function APP_LIVE_PLAN(C) {

@@ -129,7 +129,7 @@ seeds/<name>/bins/*.json        raw bin records, stored exactly as written
 
 - Each `state/<docId>.json` is stored as the broker's wrapper `{"version": 1, "updatedAt": <now>, "doc": ...}`
   (`stateVersion` and `versions: {docId: n}` change the version; `updatedAt` fixes the time).
-- A document the divisions imply (`portfolio`, `gantt-view`, `EXEC-`/`SPEC-` per R&D division, `BIZ-`
+- A document the divisions imply (`portfolio`, `gantt-view`, `orders`, `EXEC-`/`SPEC-` per R&D division, `BIZ-`
   per business division) with no file is stored as `{"version": 0, "updatedAt": null, "doc": {}}`, what
   `create_bins.py` leaves in a new bin (`"missingState": "absent"` configures no bin for it instead).
 - `bins`: `{alias: {"env": "USERS_BIN", "file": "bins/users.json"}}`; the alias is the admin name.
@@ -138,7 +138,7 @@ seeds/<name>/bins/*.json        raw bin records, stored exactly as written
 **sample**: the Calm sample dataset, from `node test/live/export_sample.js [board] [outDir] [--prefs]`
 (default board `out/Main.dc.html`; every board gives the same data; `Math.random` is seeded, so the
 export is reproducible). Portfolio, `EXEC-DIV-FC`, `EXEC-DIV-EL`, `BIZ-DIV-BD`, `BIZ-DIV-PT`,
-`SPEC-DIV-FC`, `SPEC-DIV-EL`, `gantt-view`; `UNIFIED_DIVISIONS=DIV-FC,DIV-EL`,
+`SPEC-DIV-FC`, `SPEC-DIV-EL`, `gantt-view`, `orders` (the shared Orders document, November 9); `UNIFIED_DIVISIONS=DIV-FC,DIV-EL`,
 `BIZ_DIVISIONS=DIV-BD,DIV-PT` (from each division's `kind`). The users bin is the sample roster as the
 Hub stores it (`email, name, role` (`admin` for cto/ceo), `orgRole, leadOf, leadUnits, leadDivisions,
 disabled`) with obviously fake `pinHash`/`salt`/`iterations: 1`; the analysis index is `D.analysis`

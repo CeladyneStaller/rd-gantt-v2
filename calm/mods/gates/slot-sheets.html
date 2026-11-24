@@ -264,13 +264,21 @@
   </div>
   <div class="sh-body">
     <sc-if value="{{!gates.shRev.gone}}" hint-placeholder-val="{{true}}">
-      <div class="note t-info"><span>Rewrite the plan however it needs to be: rename, re-date, add, delete and reorder gates, and set their targets. The revised plan accounts for every delay so far, whether you move dates or keep them to make up the time; after it, only new slips count. Nothing changes until you commit {{gates.shRev.v}}.</span></div>
-      <sc-if value="{{gates.shRev.noSets}}" hint-placeholder-val="{{false}}"><div class="sub">This objective has no workstreams yet. Add one from the Stage-gates tab first.</div></sc-if>
+      <div class="note t-info"><span>Rewrite the plan however it needs to be: add, rename and remove workstreams; rename, re-date, add, delete and reorder gates, and set their targets. A removed workstream takes every gate in it, passed ones too; Plan history keeps them. The revised plan accounts for every delay so far, whether you move dates or keep them to make up the time; after it, only new slips count. Nothing changes until you commit {{gates.shRev.v}}.</span></div>
+      <sc-if value="{{gates.shRev.noSets}}" hint-placeholder-val="{{false}}"><div class="sub">This objective has no workstreams yet. Add one to start its plan.</div></sc-if>
       <sc-for list="{{gates.shRev.blocks}}" as="b" hint-placeholder-count="2">
         <div class="{{b.cls}}" data-k="{{b.key}}" onDragOver="{{b.onOver}}" onDrop="{{b.onDrop}}">
           <div class="row g12">
-            <div class="col g2 grow"><span class="sub">{{b.label}}</span><span class="strong">{{b.name}}</span></div>
-            <button class="btn sm q" type="button" aria-label="{{b.addLabel}}" title="{{b.addLabel}}" onClick="{{b.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
+            <div class="col g2 grow">
+              <span class="sub">{{b.label}}</span>
+              <sc-if value="{{b.canEdit}}" hint-placeholder-val="{{true}}"><input class="in sm gates-rp-wsn" aria-label="{{b.nameLabel}}" value="{{b.name}}" onChange="{{b.onName}}" placeholder="Workstream name"></sc-if>
+              <sc-if value="{{b.isDel}}" hint-placeholder-val="{{false}}"><span class="strong gates-rp-wsx">{{b.nameShown}}</span><span class="small tx-bad">{{b.delNote}}</span></sc-if>
+            </div>
+            <sc-if value="{{b.canEdit}}" hint-placeholder-val="{{true}}">
+              <button class="btn sm q" type="button" aria-label="{{b.addLabel}}" title="{{b.addLabel}}" onClick="{{b.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
+              <button class="btn sm ic q" type="button" aria-label="{{b.delLabel}}" title="Remove workstream" onClick="{{b.del}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+            </sc-if>
+            <sc-if value="{{b.isDel}}" hint-placeholder-val="{{false}}"><button class="btn xs" type="button" onClick="{{b.undo}}">Undo</button></sc-if>
           </div>
           <sc-if value="{{b.empty}}" hint-placeholder-val="{{false}}"><div class="sub gates-rp-empty">No gates. Drag one here or add one.</div></sc-if>
           <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3">
@@ -287,13 +295,14 @@
                   <button class="btn xs ic q" type="button" aria-label="{{r.downLabel}}" title="Move down" disabled="{{!r.canDown}}" onClick="{{r.down}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
                   <button class="btn xs ic q" type="button" aria-label="{{r.delLabel}}" title="Delete gate" onClick="{{r.del}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
                 </sc-if>
-                <sc-if value="{{r.isPassed}}" hint-placeholder-val="{{false}}"><span class="{{r.noteCls}}">{{r.note}}</span></sc-if>
-                <sc-if value="{{r.isDel}}" hint-placeholder-val="{{false}}"><span class="{{r.noteCls}}">{{r.note}}</span><button class="btn xs" type="button" onClick="{{r.undo}}">Undo</button></sc-if>
+                <sc-if value="{{r.hasNote}}" hint-placeholder-val="{{false}}"><span class="{{r.noteCls}}">{{r.note}}</span></sc-if>
+                <sc-if value="{{r.isDel}}" hint-placeholder-val="{{false}}"><button class="btn xs" type="button" onClick="{{r.undo}}">Undo</button></sc-if>
               </div>
             </div>
           </sc-for>
         </div>
       </sc-for>
+      <div class="row"><button class="btn sm" type="button" onClick="{{gates.shRev.addWs}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add workstream</button></div>
       <section class="sh-sec" aria-label="Committed finish">
         <div class="row wrap g12" style="align-items: flex-end">
           <label class="fld">Committed finish<input class="in" type="date" value="{{gates.shRev.finish}}" onChange="{{gates.shRev.onFinish}}"></label>
@@ -353,8 +362,12 @@
     </sc-if>
     <sc-if value="{{gates.shCmp.isFirst}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Gates">
-        <sc-for list="{{gates.shCmp.gates}}" as="g" hint-placeholder-count="3">
-          <div class="row g12 gates-cmp"><span class="grow">{{g.name}}</span><span class="sub num">{{g.date}}</span></div>
+        <sc-for list="{{gates.shCmp.groups}}" as="w" hint-placeholder-count="2">
+          <div class="strong gates-cmpws" data-k="{{w.key}}">{{w.name}}</div>
+          <sc-for list="{{w.gates}}" as="g" hint-placeholder-count="3">
+            <div class="row g12 gates-cmp"><span class="grow">{{g.name}}</span><span class="sub num">{{g.date}}</span></div>
+          </sc-for>
+          <sc-if value="{{w.empty}}" hint-placeholder-val="{{false}}"><div class="sub gates-cmp">No gates.</div></sc-if>
         </sc-for>
         <sc-if value="{{gates.shCmp.noGates}}" hint-placeholder-val="{{false}}"><div class="sub">No gates.</div></sc-if>
         <div class="sub">{{gates.shCmp.finish}}</div>

@@ -58,11 +58,13 @@ button.kpi-val.pull-dd:focus-visible{outline:2px solid var(--accent);outline-off
 
 /* targets: one row per statistic */
 .pull-tgs{display:flex;flex-direction:column;gap:6px}
-.pull-tgr{display:grid;grid-template-columns:150px minmax(0,1fr) 112px 84px 104px;gap:8px;align-items:center}
+.pull-tgr{display:grid;grid-template-columns:150px minmax(0,1fr) 112px 120px 104px;gap:8px;align-items:center}
 .pull-tgr .in,.pull-tgr .sel{width:100%}
 .pull-tgh{font-size:12px;font-weight:500;color:var(--muted)}
 .pull-tgl{font-size:13.5px}
-@media (max-width:760px){.pull-tgr{grid-template-columns:minmax(0,1fr) 104px 84px}.pull-tgr>:first-child,.pull-tgr>:nth-child(2){grid-column:1 / -1}.pull-tgh{display:none}}
+.pull-tgd{display:flex;align-items:center;box-sizing:border-box;height:36px;padding:0 10px;border:1px dashed var(--line-2);border-radius:8px;font-size:13.5px;color:var(--muted)}
+.pull-tgh2{display:block;margin-top:6px}
+@media (max-width:760px){.pull-tgr{grid-template-columns:minmax(0,1fr) 120px 84px}.pull-tgr>:first-child,.pull-tgr>:nth-child(2){grid-column:1 / -1}.pull-tgh{display:none}}
 
 /* which work, and the items it pulls */
 .pull-sels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -86,3 +88,17 @@ button.kpi-val.pull-dd:focus-visible{outline:2px solid var(--accent);outline-off
 .pull-it.out .pull-ix{order:2;flex:1 0 100%;max-width:none;margin-top:-2px;padding-left:26px;text-align:left}
 .pull-it.hit.bad .pull-iv{color:var(--bad-ink)}
 .pull-it.hit.good .pull-iv{color:var(--ok-ink)}
+/* orders: the measures in families (November 10, canvas board 4.1); a measure's description shows once picked */
+.pull-fams{gap:10px}
+.pull-fam{display:flex;flex-direction:column;gap:2px}
+.pull-famh{display:flex;align-items:baseline;gap:8px;padding:2px 9px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.pull-famh .sub{margin-left:auto;font-weight:400;font-size:12px}
+.pull-types{display:flex;flex-direction:column;gap:6px}
+.pull-type{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:30px}
+/* why a type's lines don't count (November 15), under its row */
+.pull-tnote{flex:1 0 100%;padding-left:26px}
+.pull-type>.check{flex:0 0 190px}
+.pull-type .sel{flex:1;min-width:0}
+.pull-err{color:var(--bad-ink)}
+/* what to track (November 14, row 7): the amount and the stage sit at their own width under the track */
+.pull-seg{align-self:flex-start}

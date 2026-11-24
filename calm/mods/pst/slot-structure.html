@@ -127,7 +127,8 @@
                 <sc-if value="{{r.isInit}}" hint-placeholder-val="{{true}}"><div class="row g12"><sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if><sc-if value="{{r.noToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if><button class="lnk ink strong" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></sc-if>
                 <sc-if value="{{r.isObj}}" hint-placeholder-val="{{false}}"><div class="row wrap pst-ind" style="gap: 4px 10px"><span class="tag">Objective</span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span>
                   <sc-if value="{{r.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{r.endCls}}" title="{{r.endTitle}}"><span class="dot"></span>{{r.endText}}</span></sc-if>
-                  <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if></div></sc-if>
+                  <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if>
+                  <sc-if value="{{r.hasOrd}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-tag">{{r.ordText}}</span></sc-if></div></sc-if>
                 <sc-if value="{{r.isMs}}" hint-placeholder-val="{{false}}"><div class="row g12 pst-ind"><span class="{{r.dmdCls}}" aria-hidden="true"></span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></sc-if>
               </td>
               <td>{{r.div}}</td>
@@ -185,6 +186,7 @@
               <div class="row wrap" style="gap: 4px 10px"><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button>
                 <sc-if value="{{r.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{r.endCls}}" title="{{r.endTitle}}"><span class="dot"></span>{{r.endText}}</span></sc-if>
                 <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if>
+                <sc-if value="{{r.hasOrd}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-tag">{{r.ordText}}</span></sc-if>
               </div>
               <div class="row wrap sub" style="gap: 2px 14px"><span>{{r.quarter}}</span><span>{{r.initiative}}</span><span>{{r.owners}}</span></div>
             </div>

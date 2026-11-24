@@ -14,6 +14,7 @@
      state/EXEC-*.json, BIZ-*   D.docs
      state/SPEC-*.json          D.spec
      state/gantt-view.json      D.ganttView ({"overrides": {}})
+     state/orders.json          D.orders, the shared Orders document (November 9)
      bins/users.json            D.roster.users as the Hub stores its users bin (email, name, role, orgRole,
                                 leadOf, leadUnits, leadDivisions, disabled + OBVIOUSLY FAKE pinHash/salt/iterations)
      bins/analysis-index.json   D.analysis (schema 2)
@@ -65,10 +66,11 @@ function plain(v, where) {
 const state = {};
 state.portfolio = plain(D.portfolio, 'portfolio');
 state['gantt-view'] = plain(D.ganttView || { overrides: {} }, 'ganttView');
+if (D.orders) state.orders = plain(D.orders, 'orders');   // the shared Orders document (November 9)
 Object.keys(D.docs || {}).forEach((id) => { state[id] = plain(D.docs[id], id); });
 Object.keys(D.spec || {}).forEach((id) => { state[id] = plain(D.spec[id], id); });
 
-const implied = ['portfolio', 'gantt-view'].concat(unified.map((d) => 'EXEC-' + d), unified.map((d) => 'SPEC-' + d), biz.map((d) => 'BIZ-' + d));
+const implied = ['portfolio', 'gantt-view', 'orders'].concat(unified.map((d) => 'EXEC-' + d), unified.map((d) => 'SPEC-' + d), biz.map((d) => 'BIZ-' + d));
 const missing = implied.filter((id) => !state[id]);
 const extra = Object.keys(state).filter((id) => implied.indexOf(id) < 0);
 if (missing.length) console.warn('export_sample: no sample document for ' + missing.join(', ') + ' (seeded as fresh version-0 bins)');

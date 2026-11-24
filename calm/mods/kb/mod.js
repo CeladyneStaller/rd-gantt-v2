@@ -140,7 +140,7 @@ const KB = (function () {
       const me = viewer(C);
       const kd = Object.assign({}, server(C));
       keys.forEach((k) => { if (r.push[k]) kd[k] = r.push[k]; else delete kd[k]; });
-      C.D.prefs = { kbDone: kd };
+      C.D.prefs = Object.assign({}, C.D.prefs || {}, { kbDone: kd });   // the other areas stay (Orders’ views, November 18)
       NET.pushPrefs(C, me, r.push).then((ok) => {
         if (!ok) return;
         const accts = Object.assign({}, C.state.kb_acct || {});
@@ -317,6 +317,9 @@ const KB = (function () {
     const lane = (b0.swimlanes || []).find((l) => l.id === laneId);
     const lastId = cols.length ? cols[cols.length - 1].id : null;
     const colMoved = t0.col !== colId, laneMoved = t0.lane !== laneId;
+    /* a tile bound to an order moves as the order's steps allow (mods/ord, board 3.4): into the next step's stage it
+       marks the step it leaves, into the shipped stage it records the shipment, back it reopens; that opens instead */
+    if (colMoved && t0.orderId && typeof ORDERS !== 'undefined' && ORDERS.tileMove(C, t0, b0, colId)) return;
     let msg;
     if (RD.tileInBacklog(t0)) msg = 'Started in ' + stageName(col) + '. Its stage clock starts today.';
     else if (colMoved && colId === lastId) msg = 'Moved to ' + stageName(col) + '. It counts as done from today.';
@@ -388,6 +391,9 @@ const KB = (function () {
         row: false, card: true, when: '',
         hasDays: false, days: '', hasNote: false, note: '', noteCls: 'sub', hasGate: false, gate: '', gateCls: 'sub', hasLate: false, late: ''
       };
+      /* a tile bound to a customer order (mods/ord, November 9): the order and where its shipping stands */
+      const oi = t.orderId && typeof ORDERS !== 'undefined' ? ORDERS.tileInfo(C, t) : null;
+      base.hasOrd = !!oi; base.ord = oi ? oi.text : ''; base.ordTitle = oi ? oi.title : '';
       /* a tile opened from the Overview's review table stays highlighted for a moment and takes focus */
       const lift = (S.kb_drag === t.id ? ' lift' : '') + (S.kb_focus && S.kb_focus === t.id ? ' is-focus' : '');
       base.focus = !!S.kb_focus && S.kb_focus === t.id;
@@ -427,8 +433,10 @@ const KB = (function () {
     /* column heads; the last column is the Done column with this viewer's menu */
     out.heads = cols.map((c) => {
       const isDone = c.id === lastId;
+      /* the order steps this stage stands for, when the board holds orders' tiles (mods/ord, board 3.4) */
+      const step = typeof ORDERS !== 'undefined' ? ORDERS.stageCaption(C, board, c.id) : '';
       return {
-        name: stageName(c), isDone: isDone,
+        name: stageName(c), isDone: isDone, step: step, hasStep: !!step,
         cls: 'kb-ch' + (isDone ? ' kb-ch-done' : ''),
         count: isDone && dFiltered ? dsplit.shown + ' of ' + dsplit.total : String(sum.perColumn[c.id] || 0)
       };
@@ -661,6 +669,8 @@ const KB = (function () {
       if (!nm) { C.sheetErr('A tile needs a name.'); return; }
       const st = String(dd.start || '').trim(), en = String(dd.entered || '').trim();
       if (!validIso(st) || !validIso(en)) { C.sheetErr('Use a real date, like 2026-10-13.'); return; }
+      /* a tile bound to an order changes stage as its steps allow, as when dragged (mods/ord, board 3.4) */
+      if (!isNew && t.orderId && dd.col && dd.col !== t.col && typeof ORDERS !== 'undefined' && ORDERS.tileColRefusal(C, t, board, dd.col)) { C.sheetErr(ORDERS.tileColRefusal(C, t, board, dd.col)); return; }
       const ok2 = C.mutate((D) => {
         const b = boardById(D.docs[ctx.docKey], board.id);
         if (!b) return false;

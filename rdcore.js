@@ -448,7 +448,11 @@
   function groupMembers(kpi, kpis){ var r=rootOf(kpi,kpis), out=[]; for(var i=0;i<kpis.length;i++) if(rootOf(kpis[i],kpis)===r) out.push(kpis[i]); return out; }
   // identity lives on the root (a lone KPI is its own root)
   function definerOf(kpi, kpis){ return rootOf(kpi, kpis); }
-  function kpiDirection(kpi, kpis){ return rootOf(kpi, kpis).direction; }
+  function kpiDirection(kpi, kpis){
+    var r = rootOf(kpi, kpis);
+    if (pullTargetBlank(r)) { var at = pulledTarget(r); if (at) return at.direction; }   // with its target from the orders
+    return r.direction;
+  }
   function kpiUnit(kpi, kpis){ return rootOf(kpi, kpis).unit; }
   /* A linked target shows the metric it inherits from, EXCEPT where this copy has been given its own
      label. `localName` is that label: it belongs to this gate's row and is never followed up the link, so
@@ -480,6 +484,7 @@
 
   // effective TARGET — walk UP the parent chain (§6)
   function effectiveTarget(kpi, kpis, seen){
+    if (pullTargetBlank(kpi)) { var at = pulledTarget(kpi); return at ? at.target : null; }   // none typed: the orders' (November 13)
     seen=seen||{}; if(seen[kpi.id]) return null; seen[kpi.id]=1;
     var lk=linkOf(kpi,kpis);
     if(lk.parent==null) return kpi.target!=null?kpi.target:null;
@@ -765,10 +770,11 @@
     return mode === 'binary' ? (c >= 100 ? w : 0) : w * c / 100;
   }
   // 0..100, or null when the KR has no steps (so it drops out of the objective mean,
-  // exactly like a KPI KR with nothing measured).
-  function milestoneKrScore(kr) {
+  // exactly like a KPI KR with nothing measured). A step bound to an order (November 10) follows the order when the
+  // page has the Orders document (milestoneLiveSteps); without it, the completion last saved counts.
+  function milestoneKrScore(kr, execDocs) {
     if (!kr) return null;
-    var steps = kr.steps || [];
+    var steps = milestoneLiveSteps(kr, execDocs);
     if (!steps.length) return null;
     var eff = milestoneEffectiveWeights(steps);
     var wOf = {};
@@ -1085,7 +1091,7 @@
       return clamp(Number(kr.progress), 0, 100);
     }
     if (tt === 'subkr') return subKrScore(kr.subKrs || []);
-    if (tt === 'milestone') return milestoneKrScore(kr);
+    if (tt === 'milestone') return milestoneKrScore(kr, execDocs);
     return meanScorable(kpisFor('keyResult', krId, execDocs), execDocs, raw);
   }
   function keyResultSample(krId, execDocs) {
@@ -2288,11 +2294,40 @@
     }).sort().join(',');
   }
   /* What changed between two snapshots. A gate counts once, under the most significant thing that
-     happened to it: removed > added > moved > retargeted > renamed. */
+     happened to it: removed > added > moved > retargeted > renamed.
+     Workstreams too (November 24), when both snapshots list them: wsAdded and wsRemoved each with the gates that
+     came or went with it, wsRenamed, and wsMoved, a gate kept in the plan that changed workstream (also counted
+     under its own change above, if it had one). */
   function diffPlanSnapshots(from, to){
     var a = gatesById(from), b = gatesById(to);
     var out = { added: [], removed: [], moved: [], retargeted: [], renamed: [], reordered: false,
-                finishChanged: false, fromFinish: (from && from.finishDay), toFinish: (to && to.finishDay) };
+                finishChanged: false, fromFinish: (from && from.finishDay), toFinish: (to && to.finishDay),
+                wsAdded: [], wsRemoved: [], wsRenamed: [], wsMoved: [] };
+    if (from && to && Array.isArray(from.sets) && Array.isArray(to.sets)) {
+      var sa = {}, sb = {};
+      from.sets.forEach(function (s) { if (s) sa[s.id] = s; });
+      to.sets.forEach(function (s) { if (s) sb[s.id] = s; });
+      from.sets.forEach(function (s) {
+        if (s && !sb[s.id]) out.wsRemoved.push({ id: s.id, name: s.name || '',
+          gates: (from.gates || []).filter(function (g) { return g && g.setId === s.id && !b[g.id]; }) });
+      });
+      to.sets.forEach(function (s) {
+        if (!s) return;
+        if (!sa[s.id]) {
+          out.wsAdded.push({ id: s.id, name: s.name || '',
+            gates: (to.gates || []).filter(function (g) { return g && g.setId === s.id && !a[g.id]; }) });
+          return;
+        }
+        if ((sa[s.id].name || '') !== (s.name || '')) out.wsRenamed.push({ id: s.id, from: sa[s.id].name || '', to: s.name || '' });
+      });
+      Object.keys(b).forEach(function (id) {
+        var g = b[id], o = a[id];
+        if (o && o.setId != null && g.setId != null && o.setId !== g.setId) {
+          out.wsMoved.push({ id: id, name: g.name, from: o.setId, to: g.setId,
+                             fromName: sa[o.setId] ? (sa[o.setId].name || '') : '', toName: sb[g.setId] ? (sb[g.setId].name || '') : '' });
+        }
+      });
+    }
     Object.keys(a).forEach(function (id) { if (!b[id]) out.removed.push(a[id]); });
     Object.keys(b).forEach(function (id) {
       var g = b[id], o = a[id];
@@ -2333,7 +2368,8 @@
       var d = diffPlanSnapshots(vs[i - 1].snapshot, vs[i].snapshot);
       return { v: v, first: false, counts: {
         added: d.added.length, removed: d.removed.length, moved: d.moved.length,
-        retargeted: d.retargeted.length, renamed: d.renamed.length },
+        retargeted: d.retargeted.length, renamed: d.renamed.length,
+        wsAdded: d.wsAdded.length, wsRemoved: d.wsRemoved.length, wsRenamed: d.wsRenamed.length, wsMoved: d.wsMoved.length },
         reordered: d.reordered, finishChanged: d.finishChanged };
     }
     return null;
@@ -2906,7 +2942,20 @@
     finishedIn: ['tile', 'event'], daysToFinish: ['tile', 'number'],
     concluded: ['experiment', 'event'], hypothesis: ['experiment', 'state'], expStatus: ['experiment', 'state'],
     daysRunning: ['experiment', 'number'],
-    treeOutcome: ['tree', 'state']
+    treeOutcome: ['tree', 'state'],
+    // customer orders (November 9): see "orders as a source" below
+    booked: ['order', 'number'], agreedIn: ['order', 'state'], paidInTerms: ['order', 'state'],
+    shipOnTime: ['shipment', 'state'], unitsShipped: ['shipment', 'number'], cash: ['payment', 'number'],
+    // more readings over orders (November 10, row 4 of the canvas): money, delivery and delays, requirements, volume
+    valueShipped: ['shipment', 'number'], invoiced: ['order', 'number'], backlog: ['order', 'number'], owed: ['order', 'number'],
+    overdue: ['order', 'number'], daysToPaid: ['order', 'number'], completeOnTime: ['order', 'state'], wdLate: ['order', 'number'],
+    forecastSlip: ['order', 'number'], leadTime: ['order', 'number'], daysToAgree: ['order', 'number'],
+    reqReading: ['order', 'number'], reqMet: ['order', 'state'], received: ['order', 'event'],
+    // the product-type spec (November 14): a line's spec value, or one worked out from it
+    spec: ['order', 'number'], specCalc: ['order', 'number'],
+    // the two kinds (November 14, row 7): units on the POs; value, units and spec amounts made, shipped, delivered
+    unitsOrdered: ['order', 'number'], valueMade: ['order', 'number'], unitsMade: ['order', 'number'], valueDelivered: ['order', 'number'],
+    unitsDelivered: ['order', 'number'], specMade: ['order', 'number'], specShipped: ['order', 'number'], specDelivered: ['order', 'number']
   };
   var PULL_STATES = {                              // each status reading's states, and the default pick
     status: [['on-track', 'at-risk', 'off-track'], ['on-track']],
@@ -2916,11 +2965,16 @@
     stageHealth: [['on-track', 'at-risk', 'breached'], ['on-track']],
     hypothesis: [['confirmed', 'refuted', 'none'], ['confirmed']],
     expStatus: [['planned', 'in_progress', 'complete'], ['in_progress']],
-    treeOutcome: [['success', 'pause', 'stop', 'open'], ['success']]
+    treeOutcome: [['success', 'pause', 'stop', 'open'], ['success']],
+    agreedIn: [['within', 'late'], ['within']],
+    paidInTerms: [['interms', 'late'], ['interms']],
+    shipOnTime: [['ontime', 'late'], ['ontime']],
+    completeOnTime: [['ontime', 'late'], ['ontime']],
+    reqMet: [['met', 'missed'], ['met']]
   };
   var PULL_STATS = {
-    number: ['average', 'median', 'min', 'max', 'sum', 'stddev', 'cv', 'range', 'countAbove', 'countBelow', 'shareAbove', 'shareBelow'],
-    state: ['share', 'count'],
+    number: ['average', 'median', 'min', 'max', 'sum', 'stddev', 'cv', 'range', 'countAbove', 'countBelow', 'shareAbove', 'shareBelow', 'count'],
+    state: ['share', 'count', 'shareByValue'],
     event: ['count', 'perWeek']
   };
   var PULL_WINDOWS = { d7: 7, d30: 30, d90: 90 };
@@ -2948,7 +3002,7 @@
     return src;
   }
   function pullCache(src) {
-    if (!src.__pullCache) pullHide(src, '__pullCache', { em: null, casc: undefined, vals: {}, busy: {}, depth: 0, cycle: false });
+    if (!src.__pullCache) pullHide(src, '__pullCache', { em: null, casc: undefined, vals: {}, tgts: {}, busy: {}, depth: 0, cycle: false });
     return src.__pullCache;
   }
   function pullEm(src, c) {
@@ -3137,6 +3191,7 @@
   // one item's reading: { counts, num | state, why (when it waits), det (what the screens show) }
   function pullEval(it, measure, src, c, win) {
     var no = function (why, det) { return { counts: false, why: why, det: det || {} }; };
+    if (it.ord) return pullOrderEval(it, measure, src, c);
     var rec = pullRecord(it, src);
     if (!rec) return no('missing');
     var em = pullEm(src, c), today = pullToday(src), todayIso = pullTodayIso(src);
@@ -3241,14 +3296,21 @@
   }
 
   // the statistic over the counted readings
-  function pullStatistic(kind, stat, xs, k, n, win) {
+  // w (state readings): { k, n } the weights of the items picked and of all counted; shareByValue is k over n
+  function pullStatistic(kind, stat, xs, k, n, win, w) {
     if (kind === 'event') return stat === 'perWeek' ? (win.weeks > 0 ? k / win.weeks : null) : k;
-    if (kind === 'state') return n ? (stat === 'count' ? k : 100 * k / n) : null;
+    if (kind === 'state') {
+      if (!n) return null;
+      if (stat === 'count') return k;
+      if (stat === 'shareByValue') return w && w.n > 0 ? 100 * w.k / w.n : null;
+      return 100 * k / n;
+    }
     if (!xs.length) return null;
     switch (stat) {
       case 'countAbove': case 'countBelow': return k;
       case 'shareAbove': case 'shareBelow': return 100 * k / xs.length;
       case 'sum': return statSum(xs);
+      case 'count': return xs.length;
     }
     return computeStat(stat, xs);
   }
@@ -3256,6 +3318,1138 @@
   // pulledResult(kpi, src?, opts?) -> { value, n, k, kind, measure, stat, thr, states, win, items } | null
   //   items: [{ id, kind, name, divId, objId, objName, quarter, counts, num?, state?, hit, why?, det, host, hand }]
   //   opts.fresh: compute without the cache (a draft being edited)
+  // ---- orders as a source (November 9, "Sales & Execution: linking orders", Patch 3) -------------------------
+  // A key result can read the customer orders themselves, so nobody posts readings for it. The page hands in the
+  // Orders document as src.orders (Calm's C.pullSource); without it (the Hub, the broker) these read no value.
+  // Calm's kit/orders.js is the reference these rules mirror, and its tests compare the two.
+  //   each 'order'     booked (its value, dated when the PO arrived; summed), agreedIn (Technical agreement done,
+  //                    approval included, within pull.n working days of the PO, 2 by default: within | late; the
+  //                    first agreement counts, so a change that reopens it later doesn't; not agreed yet, late once
+  //                    past them and waiting before), paidInTerms (the invoice paid in full by its due date: interms |
+  //                    late; unpaid, late once due and waiting before; dated by the due date)
+  //   each 'shipment'  shipOnTime (on or before the agreed ship date, else the date asked: ontime | late),
+  //                    unitsShipped (units in it, catalog products and custom items; summed)
+  //   each 'payment'   cash (its amount; summed)
+  //   scope.orders     'taken' (the KPI's objective takes them) | 'delivered' (it delivers them) | 'all' (default)
+  //   scope.product    a product id: orders with a line of it ('' any)
+  //   scope.quarter    as for work ('current' | 'next' | 'YYYYQn' | ''), against each item's date
+  //   scope.type       a product type (membrane | ccm | uccm | mea | stack | system): orders with a line of it ('' any)
+  //   scope.spec       { kind, key, axis?, v, def?, opts? }: orders with a line of that type whose spec value is v (a
+  //                    size's number on its axis, V for one; a choice's value, def when unset or not in opts; a flag's
+  //                    true or false), as kit/orders.js specFilters gives it
+  // The product-type spec (November 14): each order line has a type (line.kind, else its product's kind in Planning)
+  // and that type's spec (line.spec: sizes as { V } or { L, W, H, T, M } with tol, a choice as its value, a flag).
+  //   each 'order'     spec (each line of a type picked, its spec value: { kind, key, axis }), specCalc (each line of
+  //                    a type picked, a value worked out from its spec, as the order sheet works it out: m², areas,
+  //                    metal, rated current, hydrogen, water: { kind, calc }); pull.fields, a value per type (several
+  //                    types read as one, as membrane m² on membrane and CCM orders; pull.field, one, before them);
+  //                    dated by the PO, a line without the value waits ("noSpec"); no target from the orders. A Total
+  //                    counts every unit: one unit's value × the units on its line (its rolls for roll goods, else its
+  //                    quantity; none, it waits, "noQty"); a value for the line in all (m² for the order, test cells)
+  //                    counts once, and every other statistic reads one value a line
+  // The two kinds (November 14, row 7): on the POs (what the POs ask for, when each arrives: booked, received,
+  // unitsOrdered, spec) or delivering them (how much of it has reached a stage, against what the POs received in the
+  // period ask for: the figure on the POs gives, November 18):
+  //   each 'order'     unitsOrdered (the units on its PO, dated by the PO); valueMade, unitsMade, valueDelivered,
+  //                    unitsDelivered (each order: its value or units made or delivered in the period); specMade,
+  //                    specShipped, specDelivered (each line of the types picked, as spec: its amount made, shipped
+  //                    or delivered in the period). Made: technical's count in each update, kept with its date
+  //                    (line.made.log [{ on, count }]; before it, the count as of its update), never less than what
+  //                    has shipped; shipped: each shipment; delivered: the shipped units once the delivery is accepted;
+  //                    each at most the line's quantity. An order (or line) is listed when its PO arrived in the
+  //                    period (any time: every PO, dated or not) or it reached the stage in it; its target, left
+  //                    blank, is what those POs ask for, as on the POs counts it (Corey, November 18: "These numbers
+  //                    should be the same")
+  // Cancelled orders never count.
+  var PULL_ORDER_EACH = { order: 1, shipment: 1, payment: 1 };
+  var ORD_SPEC_MS = { spec: 1, specCalc: 1, specMade: 1, specShipped: 1, specDelivered: 1 };
+  // delivering them: [amount, stage] (November 14, row 7)
+  var ORD_PROG = { valueMade: ['value', 'made'], unitsMade: ['units', 'made'], valueDelivered: ['value', 'delivered'], unitsDelivered: ['units', 'delivered'],
+    specMade: ['spec', 'made'], specShipped: ['spec', 'shipped'], specDelivered: ['spec', 'delivered'] };
+  var ORD_KINDS = { membrane: 1, ccm: 1, uccm: 1, mea: 1, stack: 1, system: 1 };
+  var ORD_F = 96485.33212, ORD_MH2 = 2.01588, ORD_MH2O = 18.01528;   // kit/orders.js FARADAY, M_H2, M_H2O
+  // values for the line in all, not one unit's (kit/orders.js specNumFields and calcFields, per 'line')
+  var ORD_LINE_SPEC = { rolls: 1, testCells: 1 }, ORD_LINE_CALC = { m2: 1, memM2: 1, anG: 1, caG: 1, powerOrder: 1, h2Order: 1 };
+  var ORD_EPOCH_DOW = 3;                                       // day 0, 2020-01-01, was a Wednesday
+  function ordNum(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+  /* delivered: received and not rejected (November 13: a rejection leaves Delivered open), as kit/orders.js */
+  function ordDelivered(o) { return !!(o && o.acceptance && ordNum(o.acceptance.on) != null && o.acceptance.verdict !== 'rejects'); }
+  function ordIsWd(d) { var w = (((d % 7) + 7) % 7 + ORD_EPOCH_DOW) % 7; return w !== 0 && w !== 6; }
+  // working days from a to b: b counted, a not; negative when b is earlier (kit/orders.js wdBetween)
+  function ordWdBetween(a, b) {
+    if (ordNum(a) == null || ordNum(b) == null) return null;
+    if (a === b) return 0;
+    var s = b > a ? 1 : -1, n = 0, d = a, g = 0;
+    while (d !== b && g < 20000) { d += s; g++; if (ordIsWd(d)) n += s; }
+    return n;
+  }
+  function ordAnswered(o) { var a = o && o.agreement; return !!(a && (a.answer === 'agree' || a.answer === 'deviate')); }
+  // the ship date the order is held to: the agreed one once it holds (no later than asked, a tentative date, or the
+  // customer accepted it), else the date asked (kit/orders.js committedShip)
+  function ordCommittedShip(o) {
+    var asked = ordNum(o && o.shipBy), a = ordAnswered(o) ? o.agreement : null, agreed = a ? ordNum(a.shipOn) : null;
+    if (agreed == null) return asked;
+    if (asked == null || agreed <= asked || o.firmness === 'tentative' || a.customer === 'accepted') return agreed;
+    return asked;
+  }
+  /* the PO number (TAM-MEM-1052 once given, November 13), as kit/orders.js labels it */
+  function ordLabel(o) { return (typeof o.ref === 'string' && o.ref ? o.ref : ordNum(o.no) != null ? 'PO-' + o.no : 'New order') + (o.customer ? ' · ' + o.customer : ''); }
+  function ordValue(o) {
+    var v = 0;
+    (o.lines || []).forEach(function (l) { var q = ordNum(l && l.qty), p = ordNum(l && l.unitPrice); if (q != null && p != null) v += Math.round(q * p * 100) / 100; });
+    return Math.round(v * 100) / 100;
+  }
+  // units in a shipment: its lines of a catalog product or a custom item (kit/orders.js isUnitLine), or everything
+  // when the order has none
+  function ordUnitLine(l) { return !!(l && (l.productId || l.modelId || l.custom === true)); }
+  function ordShipUnits(o, s) {
+    var byId = {}, units = 0, all = 0, prod = false;
+    (o.lines || []).forEach(function (l) { if (l && l.id) { byId[l.id] = l; if (ordUnitLine(l)) prod = true; } });
+    (s.lines || []).forEach(function (x) { var q = ordNum(x && x.qty) || 0, l = byId[x && x.lineId]; all += q; if (ordUnitLine(l)) units += q; });
+    return prod ? units : all;
+  }
+  // a total of an area or volume (November 14): the units a shipment carries on the requirement's lines (those it
+  // names, else every line; product lines, else every line, as its targets count readings), the lines' unit when
+  // they share one, and the area (or volume) of one unit: the average of the readings its target has now
+  function ordReqLineMap(o, q) {
+    var ids = q && Array.isArray(q.lineIds) ? q.lineIds : null, by = {}, prod = false;
+    (o.lines || []).forEach(function (l) { if (l && l.id && (!ids || ids.indexOf(l.id) >= 0)) { by[l.id] = l; if (ordUnitLine(l)) prod = true; } });
+    return { by: by, prod: prod };
+  }
+  function ordShipReqUnits(o, s, q) {
+    var lm = ordReqLineMap(o, q), units = 0, all = 0;
+    (s && s.lines || []).forEach(function (x) { var l = x && lm.by[x.lineId]; if (!l) return; var n = ordNum(x.qty) || 0; all += n; if (ordUnitLine(l)) units += n; });
+    return lm.prod ? units : all;
+  }
+  function ordReqUnitWord(o, q) {
+    var lm = ordReqLineMap(o, q), us = [];
+    for (var id in lm.by) if (lm.by.hasOwnProperty(id) && (!lm.prod || ordUnitLine(lm.by[id]))) { var u = String(lm.by[id].unit || ''); if (us.indexOf(u) < 0) us.push(u); }
+    return us.length === 1 ? us[0] : '';
+  }
+  // does a KPI total an area or volume: a requirement reading of a dimension's area or volume, its statistic Total?
+  function ordAreaTotal(kpi) {
+    var p = kpi && kpi.pull, r = p && p.req;
+    if (!p || p.measure !== 'reqReading' || p.each !== 'order' || !r || typeof r !== 'object' || r.all || (r.part !== 'A' && r.part !== 'V')) return false;
+    return (PULL_STATS.number.indexOf(kpi.statistic) >= 0 ? kpi.statistic : PULL_STATS.number[0]) === 'sum';
+  }
+  function ordUnitMean(k, kAll, em) {
+    var ups = currentBatchReadings(readingsFor(readingSourceId(k, kAll), em)), s = 0, n = 0;
+    for (var i = 0; i < ups.length; i++) {
+      var r = ups[i];
+      if (!r || r.value == null || r.value === '' || !isFinite(Number(r.value))) continue;
+      s += Number(r.value); n++;
+    }
+    return n ? s / n : null;
+  }
+  // the day payments first covered the invoice
+  function ordPaidOn(o) {
+    var amt = o.invoice ? ordNum(o.invoice.amount) : null;
+    if (amt == null) return null;
+    var ps = (o.payments || []).filter(function (p) { return p && ordNum(p.on) != null; }).slice().sort(function (a, b) { return a.on - b.on; });
+    for (var i = 0, sum = 0; i < ps.length; i++) { sum += ordNum(ps[i].amount) || 0; if (sum >= amt - 0.005) return ps[i].on; }
+    return null;
+  }
+  function ordAgreeStep(o) { return (o.steps || []).filter(function (s) { return s && s.done === 'answer'; })[0] || null; }
+  // the agreement step skipped by hand, or on its own for catalog items with no requirements (kit/orders.js stepState)
+  /* skipped by hand, or a From stock order with nothing asked beyond the catalog: no requirement typed in (checks made
+     from the spec are the type's own, November 13) and no spec value off the catalog, as kit/orders.js needsAgreement */
+  function ordAgreeSkipped(o, st) { return !!(st.skipped && typeof st.skipped === 'object') || !!(st.skipCatalog && !(o.requirements || []).some(function (q) { return q && !q.fromSpec; }) && !o.offCatalog && !o.agreement); }
+  // the day the order was first agreed: an answer of agree or agree with deviations, once approved when its step
+  // names an approver (then the day of the approval); answers a change reopened since are in pastAgreements
+  function ordAgreedOn(o, st) {
+    var appr = !!(st && st.approver && typeof st.approver === 'object' && st.approver.kind);
+    var all = (Array.isArray(o.pastAgreements) ? o.pastAgreements : []).concat(o.agreement ? [o.agreement] : []);
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i];
+      if (!a || typeof a !== 'object' || (a.answer !== 'agree' && a.answer !== 'deviate')) continue;
+      if (!appr) { if (ordNum(a.on) != null) return a.on; continue; }
+      if (a.approval && typeof a.approval === 'object' && a.approval.state === 'approved' && ordNum(a.approval.on) != null) return a.approval.on;
+    }
+    return null;
+  }
+  /* ---- more readings over orders (November 10): money, delivery and delays, requirements, volume ---- */
+  // the units shipped of each line, by line id (kit/orders.js shippedOf)
+  function ordShippedOf(o) {
+    var got = {};
+    (o.shipments || []).forEach(function (s) { ((s && s.lines) || []).forEach(function (x) { if (x && x.lineId) got[x.lineId] = (got[x.lineId] || 0) + (ordNum(x.qty) || 0); }); });
+    return got;
+  }
+  // the day the order shipped complete, every line in full: its latest shipment (kit/orders.js shipInfo all, last)
+  function ordCompleteOn(o) {
+    var got = ordShippedOf(o), ls = (o.lines || []).filter(function (l) { return l && (ordNum(l.qty) || 0) > 0; });
+    if (!ls.length || !ls.every(function (l) { return (got[l.id] || 0) >= l.qty - 1e-9; })) return null;
+    var last = null;
+    (o.shipments || []).forEach(function (s) { if (s && ordNum(s.on) != null && (last == null || s.on > last)) last = s.on; });
+    return last;
+  }
+  function ordLineTotal(q, p) { return q != null && p != null ? Math.round(q * p * 100) / 100 : 0; }
+  // a shipment's lines at the order's prices
+  function ordShipValue(o, s) {
+    var byId = {}, v = 0;
+    (o.lines || []).forEach(function (l) { if (l && l.id) byId[l.id] = l; });
+    ((s && s.lines) || []).forEach(function (x) { var l = byId[x && x.lineId]; if (l) v += ordLineTotal(ordNum(x.qty), ordNum(l.unitPrice)); });
+    return Math.round(v * 100) / 100;
+  }
+  // the order's value shipped so far, no line past its quantity
+  function ordShippedValue(o) {
+    var got = ordShippedOf(o), v = 0;
+    (o.lines || []).forEach(function (l) { var q = ordNum(l && l.qty); if (q != null) v += ordLineTotal(Math.min(q, got[l.id] || 0), ordNum(l.unitPrice)); });
+    return Math.round(v * 100) / 100;
+  }
+  function ordPaidSum(o) { return (o.payments || []).reduce(function (a, p) { return a + ((p && ordNum(p.amount)) || 0); }, 0); }
+  // what is still owed on the invoices sent (kit/orders.js balance); null with none sent
+  function ordBalance(o) {
+    if (ordHasPlan(o)) {
+      var amts = ordMsAmounts(o), al = ordAllocate(o), sent = false, b = 0;
+      ordPlanOf(o).forEach(function (m) { if (ordSent(m)) { sent = true; b += amts[m.id] - (al.paid[m.id] || 0); } });
+      return sent ? ordR2(b) : null;
+    }
+    return o.invoice && ordNum(o.invoice.amount) != null ? Math.round((o.invoice.amount - ordPaidSum(o)) * 100) / 100 : null;
+  }
+  // ---- payment schedules (November 13, Patch 3, board 5.6): o.payPlan [{ id, share (percent), at (the step that sends
+  // its invoice), invoice? }], each milestone its own invoice, its share of the order's value (the last one not sent
+  // takes what is left); a payment names the invoice it pays (invoiceId). kit/orders.js is the reference (planOf,
+  // msAmounts, allocate, invoices) and its tests compare the two.
+  function ordIsRec(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function ordR2(x) { return Math.round(x * 100) / 100; }
+  function ordPlanOf(o) { return o && Array.isArray(o.payPlan) ? o.payPlan.filter(ordIsRec) : []; }
+  function ordHasPlan(o) { return ordPlanOf(o).length > 0; }
+  function ordSent(m) { return ordIsRec(m) && ordIsRec(m.invoice) && ordNum(m.invoice.on) != null ? m.invoice : null; }
+  function ordMsAmounts(o) {
+    var ms = ordPlanOf(o), V = ordR2(ordValue(o)), out = {}, lastOpen = -1;
+    ms.forEach(function (m, k) { var inv = ordSent(m); out[m.id] = inv && ordNum(inv.amount) != null ? inv.amount : ordR2(V * (ordNum(m.share) || 0) / 100); if (!inv) lastOpen = k; });
+    if (lastOpen >= 0 && Math.abs(ms.reduce(function (a, m) { return a + (ordNum(m.share) || 0); }, 0) - 100) <= 0.01) {
+      var others = ms.reduce(function (a, m, k) { return a + (k === lastOpen ? 0 : out[m.id]); }, 0);
+      out[ms[lastOpen].id] = Math.max(0, ordR2(V - others));
+    }
+    return out;
+  }
+  // the payments against the invoices sent: each pays the one it names first, then (as does one naming none) the
+  // oldest still open; undated payments wait. before: only payments dated before that day (null: all)
+  function ordAllocate(o, before) {
+    var sent = [], left = {}, paid = {}, paidOn = {}, ps = [];
+    ordPlanOf(o).forEach(function (m, k) { var inv = ordSent(m); if (inv) sent.push({ m: m, k: k, inv: inv }); });
+    sent.sort(function (a, b) { return a.inv.on - b.inv.on || a.k - b.k; });
+    sent.forEach(function (x) { left[x.m.id] = Math.max(0, ordNum(x.inv.amount) || 0); paid[x.m.id] = 0; });
+    (o.payments || []).forEach(function (p, k) { if (ordIsRec(p) && ordNum(p.on) != null && (ordNum(p.amount) || 0) > 0 && (before == null || p.on < before)) ps.push({ p: p, k: k }); });
+    ps.sort(function (a, b) { return a.p.on - b.p.on || a.k - b.k; });
+    ps.forEach(function (x) {
+      var a = x.p.amount, own = x.p.invoiceId && Object.prototype.hasOwnProperty.call(left, x.p.invoiceId) ? [x.p.invoiceId] : [];
+      own.concat(sent.map(function (y) { return y.m.id; }).filter(function (id) { return own.indexOf(id) < 0; })).forEach(function (id) {
+        if (a <= 0.005 || left[id] <= 0.005) return;
+        var take = Math.min(a, left[id]);
+        left[id] = ordR2(left[id] - take); paid[id] = ordR2(paid[id] + take); a = ordR2(a - take);
+        if (left[id] <= 0.005 && paidOn[id] == null) paidOn[id] = x.p.on;
+      });
+    });
+    return { paid: paid, paidOn: paidOn };
+  }
+  // a milestone in words, from its step (kit/orders.js msName)
+  function ordMsName(o, at) {
+    var list = o.steps || [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (ordIsRec(s) && s.id === at) return s.done === 'added' ? 'With the order' : s.done === 'shipped' ? 'On shipping' : s.done === 'accepted' ? 'On delivery' : s.name || 'Step';
+    }
+    return 'A step no longer in the process';
+  }
+  function ordStepById(o, id) { var list = o.steps || []; for (var i = 0; i < list.length; i++) if (ordIsRec(list[i]) && list[i].id === id) return list[i]; return null; }
+  // the day a step was done (kit/orders.js stepState on); null while open
+  function ordStepOn(o, s) {
+    if (!s || !ordStepDone(o, s)) return null;
+    if (s.skipped && typeof s.skipped === 'object') return ordNum(s.skipped.on);
+    if (s.done === 'answer' && ordAgreeSkipped(o, s)) return ordNum(o.receivedOn);
+    switch (s.done) {
+      case 'added': return ordNum(o.receivedOn);
+      case 'answer': return s.approver && typeof s.approver === 'object' && s.approver.kind ? ordNum(o.agreement.approval.on) : ordNum(o.agreement.on);
+      case 'manual': return ordNum(s.doneOn);
+      case 'shipped': return ordCompleteOn(o);
+      case 'accepted': return o.acceptance.on;
+    }
+    return null;
+  }
+  // a schedule's last invoice day (sent, else its step's date) and, once all are sent, the last due date
+  function ordPlanDays(o, dueOf) {
+    var last = null, lastDue = null, all = true;
+    ordPlanOf(o).forEach(function (m) {
+      var inv = ordSent(m), d = null;
+      if (inv) { d = inv.on; if (ordNum(inv.dueOn) != null && (lastDue == null || inv.dueOn > lastDue)) lastDue = inv.dueOn; }
+      else { all = false; var st = ordStepById(o, m.at); d = !st ? null : ordStepDone(o, st) ? ordStepOn(o, st) : dueOf(st); }
+      if (d != null && (last == null || d > last)) last = d;
+    });
+    return { last: last, lastDue: all ? lastDue : null };
+  }
+  // the invoices of a schedule, one per milestone: its amount, when it is (or is planned to be) sent and due, what is
+  // paid of it and when it was covered (kit/orders.js invoices). An order without one reads its own invoice as before.
+  function ordInvoices(o) {
+    if (!ordHasPlan(o)) return [];
+    var amts = ordMsAmounts(o), al = ordAllocate(o), terms = ordNum(o.terms) || 0;
+    return ordPlanOf(o).map(function (m) {
+      var inv = ordSent(m), st = ordStepById(o, m.at);
+      var plannedOn = inv ? inv.on : !st ? null : ordStepDone(o, st) ? ordStepOn(o, st) : ordStepDueOn(o, st);
+      return { id: m.id, share: ordNum(m.share), at: m.at, name: ordMsName(o, m.at), sent: !!inv, number: inv ? inv.number || '' : '', amount: amts[m.id],
+        on: inv ? inv.on : null, dueOn: inv ? ordNum(inv.dueOn) : null, plannedOn: plannedOn,
+        plannedDue: inv && ordNum(inv.dueOn) != null ? inv.dueOn : plannedOn != null ? plannedOn + terms : null,
+        paid: inv ? al.paid[m.id] || 0 : 0, balance: inv ? ordR2(amts[m.id] - (al.paid[m.id] || 0)) : null, paidOn: inv && al.paidOn[m.id] != null ? al.paidOn[m.id] : null };
+    });
+  }
+  // the measures read invoice by invoice: an order on a schedule lists each of its invoices
+  var ORD_INV_MEASURES = { paidInTerms: 1, invoiced: 1, owed: 1, overdue: 1, daysToPaid: 1 };
+  // n working days after (n < 0: before) a day (kit/orders.js addWd)
+  function ordAddWd(day, n) {
+    if (ordNum(day) == null) return null;
+    n = Math.round(Number(n) || 0);
+    var d = day, left = Math.abs(n), s = n < 0 ? -1 : 1;
+    while (left > 0) { d += s; if (ordIsWd(d)) left--; }
+    return d;
+  }
+  // is a step done (kit/orders.js stepState)
+  function ordStepDone(o, s) {
+    if (s.skipped && typeof s.skipped === 'object') return true;
+    if (s.done === 'answer' && ordAgreeSkipped(o, s)) return true;
+    switch (s.done) {
+      case 'added': return true;
+      case 'answer': return ordAnswered(o) && (!(s.approver && typeof s.approver === 'object' && s.approver.kind) || !!(o.agreement.approval && o.agreement.approval.state === 'approved'));
+      case 'manual': return ordNum(s.doneOn) != null;
+      case 'shipped': return ordCompleteOn(o) != null;
+      case 'accepted': return ordDelivered(o);
+      case 'invoiced': return ordHasPlan(o) ? ordPlanOf(o).every(function (m) { return !!ordSent(m); }) : !!(o.invoice && ordNum(o.invoice.on) != null);
+      case 'paid': {
+        if (ordHasPlan(o)) { var al = ordAllocate(o); return ordPlanOf(o).every(function (m) { return !!ordSent(m) && al.paidOn[m.id] != null; }); }
+        var bal = ordBalance(o); return bal != null && bal <= 0.005 && (o.payments || []).length > 0;
+      }
+    }
+    return false;
+  }
+  // a step dated from the ship date, before it (kit/orders.js ruleDue with the planned ship date)
+  function ordShipRuleDue(o, r) {
+    var base = ordCommittedShip(o), n = ordNum(r.n) || 0;
+    if (base == null) return null;
+    if (r.terms) return base + (ordNum(o.terms) || 0) + n;
+    return r.unit === 'd' ? base + n : ordAddWd(base, n);
+  }
+  // when the order is now expected to ship complete (kit/orders.js expectedShip): the date it is held to, pushed out
+  // by a technical step before shipping that is late or expected later (a gate moved in Stage-gates sets its
+  // expected date), and never earlier than today while it hasn't shipped
+  function ordExpectedShip(o, today) {
+    var done = ordCompleteOn(o);
+    if (done != null) return done;
+    var e = ordCommittedShip(o);
+    if (e == null) return null;
+    var list = o.steps || [], shipAt = -1, i;
+    for (i = 0; i < list.length; i++) if (list[i] && list[i].done === 'shipped') { shipAt = i; break; }
+    for (i = 0; i < list.length; i++) {
+      var st = list[i];
+      if (!st || ordStepDone(o, st) || (shipAt >= 0 && i > shipAt)) continue;
+      var exp = ordNum(st.expectedOn);
+      if (st.done === 'shipped') { if (exp != null && exp > e) e = exp; continue; }
+      var r = st.due && typeof st.due === 'object' ? st.due : { from: 'po', n: 0, unit: 'wd' }, nn = ordNum(r.n) || 0;
+      if (r.from !== 'ship' || !(nn < 0)) continue;
+      var t = exp != null ? exp : ordShipRuleDue(o, r);
+      if (t == null) continue;
+      var ship = ordAddWd(today != null && today > t ? today : t, -nn);
+      if (ship > e) e = ship;
+    }
+    if (today != null && today > e) e = today;
+    return e;
+  }
+  // not waiting on technical agreement: agreed (its approval included), skipped, or no agreement step
+  function ordCommitted(o) {
+    var st = ordAgreeStep(o);
+    if (!st || ordAgreeSkipped(o, st)) return true;
+    return ordAgreedOn(o, st) != null;
+  }
+  // the order's requirement with the name picked (any case), and the targets it became on the gate carrying them
+  function ordReqOf(o, req) {
+    var nm = String((req && req.name) || '').trim().toLowerCase(), rs = o.requirements || [];
+    if (!nm) return null;
+    for (var i = 0; i < rs.length; i++) if (rs[i] && String(rs[i].name || '').trim().toLowerCase() === nm) return rs[i];
+    return null;
+  }
+  function ordReqKpis(o, em) {
+    var out = [], ks = em ? allKpis(em) : [];
+    for (var i = 0; i < ks.length; i++) if (ks[i] && ks[i].orderId === o.id && ks[i].orderReqId) out.push(ks[i]);
+    return out;
+  }
+  // the KPIs read: the one for the requirement (and size) picked, or every one for { all: true }
+  function ordReqTargets(o, em, req) {
+    var ks = ordReqKpis(o, em);
+    if (req && req.all) return ks;
+    var q = ordReqOf(o, req), part = (req && req.part) || '';
+    return q ? ks.filter(function (k) { return k.orderReqId === q.id && (k.orderPart || '') === part; }) : [];
+  }
+  // dated by the gate carrying the targets: when it passed, else its planned date
+  function ordReqDay(o, em, req) {
+    var ks = em ? ordReqTargets(o, em, req) : [];
+    if (!ks.length) return null;
+    var gid = ks[0].hostId;
+    for (var d in em) {
+      if (!em.hasOwnProperty(d)) continue;
+      var gs = (em[d] && em[d].stageGates) || [];
+      for (var i = 0; i < gs.length; i++) if (gs[i] && gs[i].id === gid) return ordNum(gs[i].actualDate) != null ? gs[i].actualDate : ordNum(gs[i].plannedDate);
+    }
+    return null;
+  }
+  var PULL_ORDER_SNAPSHOT = { backlog: 1, owed: 1, overdue: 1, forecastSlip: 1 };   // read as of today
+  // the date that puts an order in the period, for each measure over orders
+  function pullOrderDay(o, measure, em, req) {
+    switch (measure) {
+      case 'paidInTerms': return o.invoice ? ordNum(o.invoice.dueOn) : null;
+      case 'invoiced': return o.invoice ? ordNum(o.invoice.on) : null;
+      case 'daysToPaid': return ordPaidOn(o);
+      case 'completeOnTime': case 'wdLate': return ordCommittedShip(o);
+      case 'leadTime': return ordCompleteOn(o);
+      case 'reqReading': case 'reqMet': return ordReqDay(o, em, req);
+    }
+    return ordNum(o.receivedOn);
+  }
+  function pullOrderQuarter(sc, src) {
+    var todayQ = pullQuarterOf(pullTodayIso(src));
+    return sc.quarter === 'current' ? todayQ : sc.quarter === 'next' ? pullNextQuarter(todayQ) : (sc.quarter || '');
+  }
+  // a dated count over orders runs over its period so far: the quarter up to today (all of a past one), or, any
+  // time, from the first order counted
+  function pullOrderWindow(pull, src, items) {
+    var today = pullToday(src), q = pullOrderQuarter(pull.scope || {}, src), from = null, to = today;
+    if (q) {
+      var qr = quarterRange(q);
+      if (qr) { from = pullDayOfIso(qr.start); to = Math.min(today, pullDayOfIso(qr.end)); }
+    } else items.forEach(function (x) { if (x.day != null && (from == null || x.day < from)) from = x.day; });
+    var days = from == null ? 0 : Math.max(0, to - from + 1);
+    return { key: 'period', from: from == null ? today : from - 1, to: to, days: days, weeks: days / 7 };
+  }
+  // what an item weighs in a share by value: its order's value, a shipment's lines, a payment's amount
+  function pullItemWeight(it) {
+    if (!it.ord) return 1;
+    if (it.ship) return ordShipValue(it.ord, it.ship);
+    if (it.pay) return ordNum(it.pay.amount) || 0;
+    if (it.inv) return it.inv.amount || 0;                         // an invoice of a schedule: its amount
+    return ordValue(it.ord);
+  }
+  // a milestone step bound to an order (November 10, "Use in a key result"): step.orderId, and step.orderAt, the step
+  // of the order that finishes it: a kind of step ('answer' agreed, 'shipped' shipped complete, 'accepted' delivered,
+  // 'invoiced', 'paid') or the id of one of the order's own steps (e.g. 'build', Built and tested). Its completion
+  // follows the order: 100 once that step is done, else 0; part way (credit by units), the share of units shipped
+  // (lines of a product or a custom item, when the order has any), or of the invoice paid. Short of done, never 100.
+  function ordMilestoneCompletion(o, at) {
+    if (!o || typeof o !== 'object') return null;
+    if (at === 'shipped') {
+      if (ordCompleteOn(o) != null) return 100;
+      var got = ordShippedOf(o), ls = (o.lines || []).filter(function (l) { return l && (ordNum(l.qty) || 0) > 0; }), q = 0, sh = 0;
+      var un = ls.filter(ordUnitLine);
+      (un.length ? un : ls).forEach(function (l) { q += l.qty; sh += Math.min(l.qty, got[l.id] || 0); });
+      return q > 0 ? Math.min(99, Math.round(10000 * sh / q) / 100) : 0;
+    }
+    if (at === 'paid' && ordHasPlan(o)) {                          // a schedule: done once every invoice is paid; part way, the share paid
+      var pms = ordPlanOf(o), pal = ordAllocate(o), pam = ordMsAmounts(o), tot = 0, pd = 0;
+      if (pms.every(function (m) { return !!ordSent(m) && pal.paidOn[m.id] != null; })) return 100;
+      pms.forEach(function (m) { tot += pam[m.id]; pd += pal.paid[m.id] || 0; });
+      return tot > 0 ? Math.max(0, Math.min(99, Math.round(10000 * pd / tot) / 100)) : 0;
+    }
+    if (at === 'invoiced' && ordHasPlan(o)) return ordPlanOf(o).every(function (m) { return !!ordSent(m); }) ? 100 : 0;
+    if (at === 'paid') {
+      var bal = ordBalance(o);
+      if (bal == null) return 0;
+      if (bal <= 0.005 && (o.payments || []).length) return 100;
+      return o.invoice.amount > 0 ? Math.max(0, Math.min(99, Math.round(10000 * ordPaidSum(o) / o.invoice.amount) / 100)) : 0;
+    }
+    var kinds = { answer: 1, accepted: 1, invoiced: 1 }, steps = o.steps || [];
+    for (var i = 0; i < steps.length; i++) {
+      var st = steps[i];
+      if (st && (kinds[at] ? st.done === at : st.id === at)) return ordStepDone(o, st) ? 100 : 0;
+    }
+    return 0;
+  }
+  // the KR's steps as they stand: those bound to an order take its completion, and a cancelled or removed order's step
+  // leaves (blank weights share again). Weighed by value (kr.orderWeight 'value'), the order steps share what they
+  // would have had as blanks, in proportion to their orders' value (two decimals, the last takes what is left).
+  // Without the Orders document (a page that doesn't load it), the steps as saved: the page that does keeps them.
+  function milestoneLiveSteps(kr, execDocs) {
+    var steps = (kr && kr.steps) || [];
+    if (!steps.some(function (x) { return x && x.orderId; })) return steps;
+    var src = execDocs ? pullSourceFor(execDocs) : (PULL_SOURCE ? pullSourceFor(null) : null);
+    var all = src && src.orders && src.orders.orders && typeof src.orders.orders === 'object' ? src.orders.orders : null;
+    if (!all) return steps;
+    var out = [], bound = [];
+    steps.forEach(function (x) {
+      if (!x || !x.orderId) { if (x) out.push(x); return; }
+      var o = all.hasOwnProperty(x.orderId) ? all[x.orderId] : null;
+      if (!o || typeof o !== 'object' || o.cancelled) return;
+      var y = {};
+      for (var k in x) if (x.hasOwnProperty(k)) y[k] = x[k];
+      y.completion = ordMilestoneCompletion(o, x.orderAt || 'shipped');
+      out.push(y); bound.push([y, ordValue(o)]);
+    });
+    var V = bound.reduce(function (a, b) { return a + b[1]; }, 0);
+    if (kr.orderWeight === 'value' && bound.length && V > 0) {
+      var eff = milestoneEffectiveWeights(out.map(function (x) { return x.orderId ? { id: x.id, weight: null } : x; })), G = 0, acc = 0;
+      eff.forEach(function (e, i) { if (out[i].orderId) G += e.w; });
+      bound.forEach(function (b, i) {
+        var w = i < bound.length - 1 ? Math.round(G * b[1] / V * 100) / 100 : Math.round((G - acc) * 100) / 100;
+        acc += w; b[0].weight = w;
+      });
+    }
+    return out;
+  }
+  // the orders, shipments or payments a KPI counts: { id, kind, name, day, ord, ship?, pay?, objId (the order),
+  // objName (its label), quarter }
+  //   scope.customer   a customer's name ('' any; any case)    scope.process   an order process id ('' any)
+  //   pull.req         the requirement read: { name, part } (part '' | 'L' | 'W' | 'T'), or { all: true } for
+  //                    every requirement on the order (reqMet only)
+  // Each measure is dated by one date (pullOrderDay); backlog, amounts owed and overdue, and forecast slip are
+  // read as of today, whatever the period.
+  function pullOrderItems(kpi, src, c) {
+    var pull = kpi.pull || {}, sc = pull.scope || {}, each = pull.each, measure = pull.measure;
+    var doc = src.orders && typeof src.orders === 'object' && src.orders.orders && typeof src.orders.orders === 'object' ? src.orders : null;
+    if (!doc || !PULL_ORDER_EACH[each]) return [];
+    var want = pullOrderQuarter(sc, src);
+    var snap = !!PULL_ORDER_SNAPSHOT[measure], today = pullToday(src);
+    var reqM = measure === 'reqReading' || measure === 'reqMet', req = pull.req && typeof pull.req === 'object' ? pull.req : null;
+    var em = reqM && c ? pullEm(src, c) : null;
+    var perShip = ordAreaTotal(kpi);   // a total of an area or volume: each shipment, its units × one unit's (November 14)
+    var list = Object.keys(doc.orders).map(function (k) { return doc.orders[k]; }).filter(function (o) { return o && typeof o === 'object' && !Array.isArray(o); })
+      .sort(function (a, b) { return (ordNum(a.no) || 0) - (ordNum(b.no) || 0); });
+    var out = [];
+    var qr = want ? quarterRange(want) : null, qStart = qr ? pullDayOfIso(qr.start) : null, qEnd = qr ? pullDayOfIso(qr.end) : null, prog = ORD_PROG[measure];
+    function add(o, x) {
+      if (snap) x.day = today;
+      else if (want && !x.keep && (x.day == null || pullQuarterOf(pullIsoOfDay(x.day)) !== want)) return;
+      x.ord = o; x.n = pull.n; x.host = false; x.divId = '';
+      if (reqM) { x.req = req; x.unitK = { k: pull.k, unit: typeof pull.unit === 'string' ? pull.unit : '' }; }   // a requirement's reading in the KPI's unit (November 15)
+      x.objId = o.id; x.objName = ordLabel(o);                  // grouped by order (its shipments, its payments)
+      x.quarter = x.keep && want ? want : x.day != null ? pullQuarterOf(pullIsoOfDay(x.day)) : '';
+      out.push(x);
+    }
+    list.forEach(function (o) {
+      if (!pullOrderKeeps(kpi, o, src)) return;
+      if (reqM && !(req && (req.all ? measure === 'reqMet' && (o.requirements || []).length > 0 : ordReqOf(o, req)))) return;   // an order without it isn't listed
+      if (each === 'order' && ORD_INV_MEASURES[measure] && ordHasPlan(o)) ordInvoices(o).forEach(function (iv) {   // each invoice of its schedule (Patch 3)
+        add(o, { id: o.id + '/' + iv.id, kind: 'order', name: ordLabel(o) + ' · ' + (iv.number ? iv.number + ', ' : '') + iv.share + '% ' + iv.name.charAt(0).toLowerCase() + iv.name.slice(1),
+          day: measure === 'paidInTerms' ? iv.dueOn : measure === 'invoiced' ? iv.on : measure === 'daysToPaid' ? iv.paidOn : ordNum(o.receivedOn), inv: iv });
+      });
+      else if (each === 'order' && measure === 'unitsOrdered') {     // on the POs: the units on it (row 7)
+        var lsU = ordLinesIn(o, sc, src), prodU = lsU.some(ordUnitLine), nU = 0;
+        lsU.forEach(function (l) { if (!prodU || ordUnitLine(l)) nU += ordNum(l.qty) || 0; });
+        add(o, { id: o.id, kind: 'order', name: ordLabel(o), day: ordNum(o.receivedOn), unitsIn: nU });
+      }
+      else if (each === 'order' && prog && prog[0] !== 'spec') {     // delivering them: the order's value or units at a stage (row 7)
+        var lsP = ordLinesIn(o, sc, src), prod = prog[0] === 'units' && lsP.some(ordUnitLine), pv = { done: 0, before: 0, due: 0, ordered: 0, last: null, on: ordNum(o.receivedOn), dq: 0, bq: 0, qq: 0 };
+        lsP.forEach(function (l) {
+          if (prod && !ordUnitLine(l)) return;
+          var g = ordLineProg(o, l, prog[1], qStart, qEnd, today), w = prog[0] === 'value' ? ordNum(l.unitPrice) || 0 : 1;
+          /* what the PO asks for, line by line as on the POs prices it (to the cent) */
+          var val = function (u) { return prog[0] === 'value' ? ordLineTotal(u, w) : u * w; };
+          pv.done += g.done * w; pv.before += g.before * w; pv.due += val(g.due); pv.ordered += val(g.qty); pv.dq += g.done; pv.bq += g.before; pv.qq += g.qty;
+          if (g.last != null && (pv.last == null || g.last > pv.last)) pv.last = g.last;
+        });
+        ['done', 'before', 'due', 'ordered'].forEach(function (k) { pv[k] = prog[0] === 'value' ? ordR2(pv[k]) : Number(pv[k].toPrecision(12)); });
+        if (pv.due > 0.0005 || pv.done > 0.0005) add(o, { id: o.id, kind: 'order', name: ordLabel(o), day: pv.last != null ? pv.last : pv.on, keep: true, prog: pv });
+      }
+      else if (each === 'order' && ORD_SPEC_MS[measure]) {           // each line of the types picked (November 14)
+        var fds = ordSpecFields(pull) || {}, km = ordKindsOf(src), ls = o.lines || [], sf = ordRec(sc.spec) && sc.spec.key ? sc.spec : null;
+        var total = (PULL_STATS.number.indexOf(kpi.statistic) >= 0 ? kpi.statistic : PULL_STATS.number[0]) === 'sum';
+        ls.forEach(function (l, li) {
+          var lk = l && l.id ? ordLineKind(l, km) : '', fd = lk ? fds[lk] : null;
+          if (!fd) return;
+          if (sf && sf.kind === lk && !ordSpecIs(l, sf)) return;   // a spec value of a type read keeps to its lines; of another, to its orders
+          var it = { id: o.id + '/' + l.id, kind: 'order', name: ordLabel(o) + (ls.length > 1 ? ' · line ' + (li + 1) : ''), day: ordNum(o.receivedOn), line: l, field: fd, lineNo: li + 1, total: total };
+          if (prog) {                                              // delivering them: the line's amount at a stage (row 7)
+            var g = ordLineProg(o, l, prog[1], qStart, qEnd, today);
+            if (!(g.inP || g.done > 0)) return;                    // its PO arrived in the period, or it moved in it
+            it.keep = true; it.prog = g; it.day = g.last != null ? g.last : g.on;
+          }
+          add(o, it);
+        });
+      }
+      else if (each === 'order' && perShip) {
+        var rq = ordReqOf(o, req), sent = 0;
+        (o.shipments || []).forEach(function (s) {
+          if (!s || !s.id) return;
+          var u = ordShipReqUnits(o, s, rq);
+          if (!(u > 0)) return;
+          sent++;
+          add(o, { id: o.id + '/' + s.id, kind: 'order', name: ordLabel(o), day: ordNum(s.on), ship: s, units: u });
+        });
+        if (!sent) add(o, { id: o.id, kind: 'order', name: ordLabel(o), day: null, units: 0 });   // nothing of it shipped yet: it waits
+      }
+      else if (each === 'order') add(o, { id: o.id, kind: 'order', name: ordLabel(o), day: pullOrderDay(o, measure, em, req) });
+      else if (each === 'shipment') (o.shipments || []).forEach(function (s) { if (s && s.id) add(o, { id: s.id, kind: 'shipment', name: ordLabel(o), day: ordNum(s.on), ship: s }); });
+      else (o.payments || []).forEach(function (p) { if (p && p.id) add(o, { id: p.id, kind: 'payment', name: ordLabel(o), day: ordNum(p.on), pay: p }); });
+    });
+    return out;
+  }
+  // does a KPI over orders read this one: not cancelled, taken or delivered by its objective as set, with a line of
+  // the product, of the customer and on the process picked
+  function pullOrderKeeps(kpi, o, src) {
+    var sc = (kpi.pull && kpi.pull.scope) || {};
+    if (!o || typeof o !== 'object' || o.cancelled) return false;
+    var who = sc.orders === 'taken' || sc.orders === 'delivered' ? sc.orders : 'all', prod = sc.product || '';
+    var cust = String(sc.customer || '').trim().toLowerCase(), proc = sc.process || '';
+    if (who === 'taken' && o.salesObjectiveId !== kpi.objectiveId) return false;
+    if (who === 'delivered' && o.deliveringObjectiveId !== kpi.objectiveId) return false;
+    if (prod && !(o.lines || []).some(function (l) { return l && l.productId === prod; })) return false;
+    if (cust && String(o.customer || '').trim().toLowerCase() !== cust) return false;
+    if (proc && o.processId !== proc) return false;
+    if (ordTypeScoped(sc)) { var km = src ? ordKindsOf(src) : null; if (!(o.lines || []).some(function (l) { return ordLineFits(l, sc, km); })) return false; }
+    return true;
+  }
+  /* ---- the product-type spec (November 14) ---- */
+  function ordRec(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  // each product's type, from Planning (kept with what the page worked out)
+  function ordKindsOf(src) {
+    var c = pullCache(src);
+    if (!c.kinds) { c.kinds = {}; ((src.portfolio && src.portfolio.products) || []).forEach(function (p) { if (p && p.id && ORD_KINDS[p.kind]) c.kinds[p.id] = p.kind; }); }
+    return c.kinds;
+  }
+  // a line's type: the one it was added with, else its product's (kit/orders.js lineKind)
+  function ordLineKind(l, km) {
+    if (!l) return '';
+    if (typeof l.kind === 'string' && ORD_KINDS[l.kind]) return l.kind;
+    var k = l.productId && km ? km[l.productId] : '';
+    return k && ORD_KINDS[k] ? k : '';
+  }
+  // a size from a line's spec: its axis (V for a single value), or null
+  function ordSpecNum(l, key, axis) { var sp = l && ordRec(l.spec) ? l.spec : null, x = sp ? sp[key] : null; return ordRec(x) ? ordNum(x[axis || 'V']) : null; }
+  // is a field shown for a line's values (kit/orders.js specFields: a membrane's size for samples, its rolls for roll
+  // goods; diffusion layers and assembly on a MEA only)? A value kept from before a change of form doesn't count
+  var ORD_MEA_ONLY = { gdlA: 1, gdlAThick: 1, gdlAPor: 1, gdlACoat: 1, gdlC: 1, gdlCThick: 1, gdlCPtfe: 1, gdlCComp: 1, contactR: 1, assembly: 1, seal: 1 };
+  var ORD_ROLL_ONLY = { rollW: 1, rollL: 1, rolls: 1 };
+  function ordSpecShown(kind, sp, key) {
+    sp = ordRec(sp) ? sp : {};
+    if (kind === 'membrane') return key === 'size' ? sp.form !== 'roll' : ORD_ROLL_ONLY[key] ? sp.form === 'roll' : true;
+    if (kind === 'uccm' || kind === 'ccm') return !ORD_MEA_ONLY[key];
+    return true;
+  }
+  // is a line's spec value the one a filter names?
+  function ordSpecIs(l, f) {
+    var sp = l && ordRec(l.spec) ? l.spec : {}, x = sp[f.key];
+    if (!ordSpecShown(f.kind, sp, f.key)) return false;
+    if (typeof f.v === 'number') { var n = ordRec(x) ? ordNum(x[f.axis || 'V']) : null; return n != null && Math.abs(n - f.v) < 1e-9; }
+    if (typeof f.v === 'boolean') return (typeof x === 'boolean' ? x : !!f.def) === f.v;
+    var known = typeof x === 'string' && x && (!Array.isArray(f.opts) || f.opts.indexOf(x) >= 0);   // kit/orders.js choiceOf
+    return (known ? x : String(f.def || '')) === String(f.v);
+  }
+  function ordTypeScoped(sc) { return !!(sc && (sc.type || (ordRec(sc.spec) && sc.spec.key))); }
+  // does a line fit the scope's type and spec value?
+  function ordLineFits(l, sc, km) {
+    var kd = ordLineKind(l, km);
+    if (!kd) return false;
+    if (sc.type && kd !== sc.type) return false;
+    var f = ordRec(sc.spec) && sc.spec.key ? sc.spec : null;
+    return !f || (kd === f.kind && ordSpecIs(l, f));
+  }
+  // the values a spec measure reads, a value per type: { kind: field } (pull.fields; pull.field before several types),
+  // the first of a type kept; null when none is whole
+  function ordSpecFields(pull) {
+    var fs = pull && Array.isArray(pull.fields) ? pull.fields : pull && ordRec(pull.field) ? [pull.field] : [], out = {}, n = 0;
+    fs.forEach(function (f) { if (ordRec(f) && ORD_KINDS[f.kind] && (typeof f.calc === 'string' ? f.calc : typeof f.key === 'string' && f.key) && !out[f.kind]) { out[f.kind] = f; n++; } });
+    return n ? out : null;
+  }
+  // one unit's value ('unit') or the line's in all ('line')
+  function ordSpecPer(f) { return f && f.calc ? (ORD_LINE_CALC[f.calc] ? 'line' : 'unit') : f && ORD_LINE_SPEC[f.key] ? 'line' : 'unit'; }
+  // the units on a line, for a total of one unit's value: roll goods, their rolls (as their m² is worked out, at least
+  // one); else its quantity, or null
+  function ordSpecUnits(kind, l) {
+    if (kind === 'membrane' && l && ordRec(l.spec) && l.spec.form === 'roll') { var n = ordSpecNum(l, 'rolls', 'V'); return n != null && n > 0 ? n : 1; }
+    var q = ordNum(l && l.qty);
+    return q != null && q > 0 ? q : null;
+  }
+  // ---- delivering the orders (November 14, row 7): a line's units at a stage by a day ----
+  // the lines a measure added on November 14 counts: with a type or spec value picked, only the lines with it
+  function ordLinesIn(o, sc, src) {
+    var ls = (o.lines || []).filter(function (l) { return l && l.id; });
+    if (!ordTypeScoped(sc)) return ls;
+    var km = ordKindsOf(src);
+    return ls.filter(function (l) { return ordLineFits(l, sc, km); });
+  }
+  // what technical made: each update's count with its date (line.made.log); a record from before the log counts as of
+  // the order's finished date, else the day it was recorded
+  function ordMadeLog(o, l) {
+    var m = l && ordRec(l.made) ? l.made : null, out = [];
+    if (!m) return out;
+    if (Array.isArray(m.log)) m.log.forEach(function (e) { if (ordRec(e) && ordNum(e.on) != null && ordNum(e.count) != null) out.push({ on: e.on, count: e.count }); });
+    if (!out.length && ordNum(m.count) != null) {
+      var on = o && ordRec(o.made) && ordNum(o.made.finishedOn) != null ? o.made.finishedOn : ordNum(m.at) != null ? Math.floor((m.at - PULL_EPOCH) / 86400000) : null;
+      if (on != null) out.push({ on: on, count: m.count });
+    }
+    return out.sort(function (a, b) { return a.on - b.on; });
+  }
+  function ordShippedBy(o, l, day) {
+    var n = 0;
+    (o.shipments || []).forEach(function (s) { if (s && ordNum(s.on) != null && s.on <= day) (s.lines || []).forEach(function (x) { if (x && x.lineId === l.id) n += ordNum(x.qty) || 0; }); });
+    return n;
+  }
+  // a line's units made, shipped or delivered by a day (null: none yet), at most its quantity: made, the latest count by
+  // then and never less than what has shipped; delivered, what had shipped when the delivery was received and accepted
+  function ordLineDone(o, l, stage, day) {
+    var q = ordNum(l && l.qty);
+    if (q == null || !(q > 0) || day == null) return 0;
+    var n = 0;
+    if (stage === 'made') { ordMadeLog(o, l).forEach(function (e) { if (e.on <= day) n = e.count; }); n = Math.max(n, ordShippedBy(o, l, day)); }
+    else if (stage === 'shipped') n = ordShippedBy(o, l, day);
+    else if (stage === 'delivered') n = ordDelivered(o) && o.acceptance.on <= day ? ordShippedBy(o, l, o.acceptance.on) : 0;
+    return Math.max(0, Math.min(q, n));
+  }
+  // the days a line moved at a stage, in order
+  function ordLineDays(o, l, stage) {
+    var ds = [];
+    if (stage === 'made') ordMadeLog(o, l).forEach(function (e) { ds.push(e.on); });
+    if (stage === 'made' || stage === 'shipped') (o.shipments || []).forEach(function (s) { if (s && ordNum(s.on) != null && (s.lines || []).some(function (x) { return x && x.lineId === l.id; })) ds.push(s.on); });
+    if (stage === 'delivered' && ordDelivered(o)) ds.push(o.acceptance.on);
+    return ds.sort(function (a, b) { return a - b; });
+  }
+  // did the order's PO arrive in the period (start, end: days; both null: any time, every PO, dated or not), as on the
+  // POs dates it?
+  function ordPoIn(o, start, end) {
+    if (start == null && end == null) return true;
+    var on = ordNum(o && o.receivedOn);
+    return on != null && (start == null || on >= start) && (end == null || on <= end);
+  }
+  // a line's progress in a period (start, end: days; start null: from the first): units done in it, before it, and
+  // what its PO asks for when the PO arrived in the period: its quantity, the same on the POs counts (November 18;
+  // before, what it had due by the period's end less what was done before it)
+  function ordLineProg(o, l, stage, start, end, today) {
+    var q = ordNum(l && l.qty) || 0, upto = end == null ? today : Math.min(end, today);
+    var before = start == null ? 0 : ordLineDone(o, l, stage, start - 1), now = ordLineDone(o, l, stage, upto);
+    var inP = ordPoIn(o, start, end), due = inP ? q : 0;
+    var last = null;
+    ordLineDays(o, l, stage).forEach(function (d) { if ((start == null || d >= start) && d <= upto) last = d; });
+    return { qty: q, before: before, done: Math.max(0, now - before), now: now, due: due, last: last, on: ordNum(o && o.receivedOn), inP: inP };
+  }
+  // a line ordered in an area unit (November 15, as kit/orders.js areaQty): its quantity in m², else null. The units and
+  // the way people type them are the kit's (unitKey), for areas
+  var ORD_AREA_U = { 'mm²': 1e-6, 'cm²': 1e-4, 'm²': 1, 'in²': 0.00064516, 'ft²': 0.09290304 };
+  var ORD_AREA_ALIAS = { m2: 'm²', sqm: 'm²', 'sq m': 'm²', 'sq. m': 'm²', 'm^2': 'm²', 'square meter': 'm²', 'square meters': 'm²', 'square metre': 'm²', 'square metres': 'm²', 'sq meters': 'm²', 'sq metres': 'm²',
+    cm2: 'cm²', 'cm^2': 'cm²', 'sq cm': 'cm²', mm2: 'mm²', 'mm^2': 'mm²', in2: 'in²', 'sq in': 'in²', ft2: 'ft²', 'sq ft': 'ft²', sqft: 'ft²', 'sq. ft': 'ft²', 'square foot': 'ft²', 'square feet': 'ft²', 'sq feet': 'ft²' };
+  function ordAreaUnit(u) {
+    var t = String(u == null ? '' : u).trim();
+    if (!t) return '';
+    if (ORD_AREA_U.hasOwnProperty(t)) return t;
+    var lo = t.toLowerCase().replace(/\s+/g, ' '), a = ORD_AREA_ALIAS[lo] || ORD_AREA_ALIAS[lo.replace(/ /g, '')];
+    if (a) return a;
+    for (var k in ORD_AREA_U) if (ORD_AREA_U.hasOwnProperty(k) && k.toLowerCase() === lo) return k;
+    return '';
+  }
+  function ordAreaQty(l) {
+    var u = ordAreaUnit(l && l.unit), q = ordNum(l && l.qty);
+    return u && q != null && q > 0 ? Number((q * ORD_AREA_U[u]).toPrecision(12)) : null;
+  }
+  // a KPI's values in another unit (November 15): each type's value times its field's k, a requirement's reading times
+  // pull.k (what kit/orders.js unitFactor gave when the KPI was saved); 1 when none
+  function ordUnitK(x) { return x && typeof x.k === 'number' && isFinite(x.k) && x.k > 0 ? x.k : 1; }
+  function ordTimesK(x, k) { return k === 1 || x == null ? x : typeof x === 'number' ? Number((x * k).toPrecision(12)) : ordRec(x) && x.lo != null && x.hi != null ? { lo: Number((x.lo * k).toPrecision(12)), hi: Number((x.hi * k).toPrecision(12)) } : x; }
+  // a value worked out from a line's spec, as kit/orders.js calcNum (and its specCalcs show): sizes in mm make areas in
+  // cm²; a loading in mg/cm² times the active area makes mg each; current is A/cm² times cm²; hydrogen is I·N/2F
+  function ordCalc(kind, l, key) {
+    var sp = l && ordRec(l.spec) ? l.spec : {}, q = ordNum(l && l.qty), r = null;
+    var v = function (k) { return ordSpecNum(l, k, 'V'); };
+    var lw = function (k) { var x = sp[k]; return ordRec(x) && ordNum(x.L) != null && ordNum(x.W) != null ? x : null; };
+    var area = function (k) { var x = lw(k); return x ? Number((x.L * x.W / 100).toPrecision(12)) : null; };   // as the kit's dimArea
+    var perQ = function (x, f) { return x != null && q > 0 ? x * q / f : null; };
+    if (kind === 'membrane') {
+      // the membrane for the order in m²: roll goods' rolls, samples' size × their number, else (November 15) a quantity
+      // ordered in an area unit; one sample's area, or one roll's, in cm²
+      var each = null, m2 = null;
+      if (sp.form === 'roll') { var w = v('rollW'), len = v('rollL'), n = v('rolls'); if (w != null && len != null) { each = w * len * 10; m2 = w / 1000 * len * (n || 1); } }
+      else { each = area('size'); m2 = perQ(each, 10000); }
+      if (m2 == null) m2 = ordAreaQty(l);
+      r = key === 'areaEach' ? each : key === 'm2' ? m2 : null;
+    } else if (kind === 'ccm' || kind === 'uccm' || kind === 'mea') {
+      var am = area('membrane'), aa = area('active'), m = lw('membrane'), ac = lw('active');
+      if (key === 'memArea') r = am;
+      else if (key === 'actArea') r = aa;
+      else if (key === 'actShare') r = am && aa != null ? 100 * aa / am : null;
+      else if (key === 'border') r = m && ac ? ((m.L - ac.L) + (m.W - ac.W)) / 4 : null;
+      else if (key === 'memM2') r = perQ(am, 10000);
+      else if (key === 'anMg' || key === 'anG' || key === 'caMg' || key === 'caG') {
+        var ld = v(key.charAt(0) === 'a' ? 'anLoad' : 'caLoad'), each = ld != null && aa != null ? ld * aa : null;
+        r = key.slice(2) === 'Mg' ? each : perQ(each, 1000);
+      }
+    } else if (kind === 'stack') {
+      var cells = v('cells'), act = v('active'), j = v('j'), cv = v('cellV'), I = act != null && j != null ? act * j : null;
+      var h = I != null && cells != null ? I * cells / (2 * ORD_F) * ORD_MH2 * 86.4 : null;
+      if (key === 'current') r = I;
+      else if (key === 'h2') r = h;
+      else if (key === 'h2Order') r = perQ(h, 1);
+      else if (key === 'limitKw') r = I != null && cells != null && cv != null ? I * cells * cv / 1000 : null;
+      else if (key === 'powerOrder') r = perQ(v('power'), 1);
+    } else if (kind === 'system') {
+      var pw = v('power'), sec = v('sec'), hs = pw != null && sec ? pw * 24 / sec : null;
+      if (key === 'h2') r = hs;
+      else if (key === 'h2Order') r = perQ(hs, 1);
+      else if (key === 'water') r = hs != null ? hs * ORD_MH2O / ORD_MH2 / 1000 : null;
+      else if (key === 'powerOrder') r = perQ(pw, 1);
+    }
+    return r == null || !isFinite(r) ? null : Number(r.toPrecision(12));
+  }
+  function pullOrderEval(it, measure, src, c) {
+    var no = function (why, det) { return { counts: false, why: why, det: det || {} }; };
+    var o = it.ord, today = pullToday(src);
+    switch (measure) {
+      case 'booked': return { counts: true, num: ordValue(o), det: { on: ordNum(o.receivedOn) } };
+      case 'agreedIn': {
+        var n = ordNum(it.n) != null && it.n >= 0 ? it.n : 2, rec = ordNum(o.receivedOn), st = ordAgreeStep(o);
+        if (!st || ordAgreeSkipped(o, st)) return no('noAgreement');
+        if (rec == null) return no('noDate');
+        var on = ordAgreedOn(o, st);
+        if (on != null) { var wd = ordWdBetween(rec, on); return { counts: true, state: wd != null && wd <= n ? 'within' : 'late', det: { wd: wd, on: on, n: n } }; }
+        var age = ordWdBetween(rec, today), pend = ordAnswered(o) ? 'approval' : '';   // answered, its approval waits
+        if (age != null && age > n) return { counts: true, state: 'late', det: { wd: age, open: true, n: n, pend: pend } };
+        return no('notAnswered', { wd: age, n: n, pend: pend });
+      }
+      case 'paidInTerms': {
+        if (it.inv) {
+          if (!it.inv.sent) return no('notInvoiced');
+          var idue = it.inv.dueOn, ipaid = it.inv.paidOn;
+          if (idue == null) return no('noDate');
+          if (ipaid != null) return { counts: true, state: ipaid <= idue ? 'interms' : 'late', det: { paid: ipaid, due: idue } };
+          if (today > idue) return { counts: true, state: 'late', det: { open: true, due: idue } };
+          return no('notDue', { planned: idue });
+        }
+        var due = o.invoice ? ordNum(o.invoice.dueOn) : null;
+        if (due == null) return no('notInvoiced');
+        var paid = ordPaidOn(o);
+        if (paid != null) return { counts: true, state: paid <= due ? 'interms' : 'late', det: { paid: paid, due: due } };
+        if (today > due) return { counts: true, state: 'late', det: { open: true, due: due } };
+        return no('notDue', { planned: due });
+      }
+      case 'shipOnTime': {
+        var sOn = ordNum(it.ship.on), ref = ordCommittedShip(o);
+        if (sOn == null) return no('noDate');
+        if (ref == null) return no('noShipDate');
+        return { counts: true, state: sOn <= ref ? 'ontime' : 'late', det: { on: sOn, ref: ref, late: sOn - ref } };
+      }
+      case 'unitsShipped': return { counts: true, num: ordShipUnits(o, it.ship), det: { on: ordNum(it.ship.on) } };
+      case 'cash': return { counts: true, num: ordNum(it.pay.amount) || 0, det: { on: ordNum(it.pay.on) } };
+      case 'valueShipped': return { counts: true, num: ordShipValue(o, it.ship), det: { on: ordNum(it.ship.on) } };
+      case 'invoiced': {
+        if (it.inv) return it.inv.sent ? { counts: true, num: it.inv.amount, det: { on: it.inv.on, due: it.inv.dueOn } } : no('notInvoiced', { planned: it.inv.plannedOn });
+        if (!o.invoice || ordNum(o.invoice.amount) == null) return no('notInvoiced');
+        return { counts: true, num: o.invoice.amount, det: { on: ordNum(o.invoice.on), due: ordNum(o.invoice.dueOn) } };
+      }
+      case 'owed': case 'overdue': {
+        var bal = it.inv ? it.inv.balance : ordBalance(o), dueOn = it.inv ? it.inv.dueOn : o.invoice ? ordNum(o.invoice.dueOn) : null;
+        if (bal == null) return no('notInvoiced');
+        if (bal <= 0.005) return no('paid', { due: dueOn });
+        if (measure === 'overdue' && !(dueOn != null && today > dueOn)) return no('notDue', { planned: dueOn });
+        return { counts: true, num: bal, det: { due: dueOn, over: dueOn != null && today > dueOn ? today - dueOn : 0 } };
+      }
+      case 'daysToPaid': {
+        if (it.inv) {
+          if (!it.inv.sent) return no('notInvoiced');
+          if (it.inv.paidOn == null) return no('notPaid', { due: it.inv.dueOn });
+          return { counts: true, num: it.inv.paidOn - it.inv.on, det: { on: it.inv.on, paid: it.inv.paidOn } };
+        }
+        if (!o.invoice || ordNum(o.invoice.amount) == null) return no('notInvoiced');
+        var invOn = ordNum(o.invoice.on), paidOn = ordPaidOn(o);
+        if (paidOn == null) return no('notPaid', { due: ordNum(o.invoice.dueOn) });
+        if (invOn == null) return no('noDate');
+        return { counts: true, num: paidOn - invOn, det: { on: invOn, paid: paidOn } };
+      }
+      case 'backlog': {
+        if (ordCompleteOn(o) != null) return no('shippedAll');
+        if (!ordCommitted(o)) return no('notAgreed');
+        return { counts: true, num: Math.round((ordValue(o) - ordShippedValue(o)) * 100) / 100, det: { ref: ordCommittedShip(o) } };
+      }
+      case 'completeOnTime': case 'wdLate': {
+        var held = ordCommittedShip(o), comp = ordCompleteOn(o);
+        if (held == null) return no('noShipDate');
+        if (comp == null && !(today > held)) return no('notDue', { planned: held });
+        var lateBy = Math.max(0, ordWdBetween(held, comp != null ? comp : today)), cdet = { ref: held, on: comp, late: lateBy, open: comp == null };
+        if (measure === 'wdLate') return { counts: true, num: lateBy, det: cdet };
+        return { counts: true, state: comp != null && comp <= held ? 'ontime' : 'late', det: cdet };
+      }
+      case 'forecastSlip': {
+        var heldTo = ordCommittedShip(o);
+        if (ordCompleteOn(o) != null) return no('shippedAll');
+        if (heldTo == null) return no('noShipDate');
+        var expOn = ordExpectedShip(o, today);
+        return { counts: true, num: Math.max(0, ordWdBetween(heldTo, expOn)), det: { ref: heldTo, exp: expOn } };
+      }
+      case 'leadTime': {
+        var fin = ordCompleteOn(o), recd = ordNum(o.receivedOn);
+        if (fin == null) return no('notShipped');
+        if (recd == null) return no('noDate');
+        return { counts: true, num: ordWdBetween(recd, fin), det: { on: recd, done: fin } };
+      }
+      case 'daysToAgree': {
+        var ast = ordAgreeStep(o), r0 = ordNum(o.receivedOn);
+        if (!ast || ordAgreeSkipped(o, ast)) return no('noAgreement');
+        if (r0 == null) return no('noDate');
+        var agOn = ordAgreedOn(o, ast);
+        if (agOn == null) return no('notAnswered', { wd: ordWdBetween(r0, today), pend: ordAnswered(o) ? 'approval' : '' });
+        return { counts: true, num: ordWdBetween(r0, agOn), det: { on: agOn } };
+      }
+      case 'reqReading': case 'reqMet': {
+        var em = c ? pullEm(src, c) : null;
+        var ks = em ? ordReqTargets(o, em, it.req) : [];
+        if (!ks.length) return no('notTracked');
+        var kAll = allKpis(em), vals = [], scores = [], readN = 0, readOf = 0, part = false;
+        for (var ri = 0; ri < ks.length; ri++) {
+          var v = effValue(ks[ri], kAll, em);
+          if (v == null) return no('notTested', { n: ks.length });
+          /* partly read, it counts what has been read so far, met or not on those readings (November 14: "the current
+             values should update on any update to the order status from technical"); it no longer waits for every sample */
+          var sp = kpiScoreParts(ks[ri], kAll, em);
+          if (sp.expected > 0) { readN += Math.min(sp.n, sp.expected); readOf += sp.expected; if (sp.n < sp.expected) part = true; }
+          vals.push(v); scores.push(sp.raw);
+        }
+        var met = scores.every(function (x) { return x != null && x >= 100 - 1e-9; }), nMet = scores.filter(function (x) { return x != null && x >= 100 - 1e-9; }).length;
+        var rk = ordUnitK(it.unitK), rdet = { n: ks.length, met: nMet, unit: (rk !== 1 && it.unitK.unit) || ks[0].unit || '', target: ordTimesK(ks[0].target, rk), dir: ks[0].direction || null };
+        if (part) rdet.part = { n: readN, of: readOf };
+        if (measure === 'reqReading') {
+          if (ks.length !== 1 || ks[0].targetType === 'binary') return no('notNumber', rdet);
+          if (it.units != null) {                                   // a total of an area or volume (November 14)
+            if (!(it.units > 0)) return no('noneShipped', rdet);
+            var one = ordUnitMean(ks[0], kAll, em);
+            if (one == null) return no('notTested', { n: ks.length });
+            rdet.each = ordTimesK(one, rk); rdet.units = it.units; rdet.on = it.day; rdet.uw = ordReqUnitWord(o, ordReqOf(o, it.req));
+            return { counts: true, num: ordTimesK(Number((one * it.units).toPrecision(12)), rk), det: rdet };
+          }
+          return { counts: true, num: ordTimesK(Number(vals[0]), rk), det: rdet };
+        }
+        return { counts: true, state: met ? 'met' : 'missed', det: rdet };
+      }
+      case 'received': return { counts: true, det: { on: ordNum(o.receivedOn) } };
+      case 'unitsOrdered': return { counts: true, num: it.unitsIn, det: { on: ordNum(o.receivedOn) } };
+      case 'valueMade': case 'unitsMade': case 'valueDelivered': case 'unitsDelivered': {
+        var pv = it.prog;                                          // delivering them: worked out with the items (row 7)
+        return { counts: true, num: pv.done, det: { stage: ORD_PROG[measure][1], amt: ORD_PROG[measure][0], done: pv.done, before: pv.before, due: pv.due, ordered: pv.ordered, units: pv.dq, unitsBefore: pv.bq, unitsOrdered: pv.qq, last: pv.last, on: pv.on } };
+      }
+      case 'specMade': case 'specShipped': case 'specDelivered': {
+        var fp = it.field || {}, lp = it.line, gp = it.prog, vp = fp.calc ? ordCalc(fp.kind, lp, fp.calc) : ordSpecShown(fp.kind, lp && lp.spec, fp.key) ? ordSpecNum(lp, fp.key, fp.axis) : null;
+        if (vp == null) return no('noSpec');
+        vp = ordTimesK(vp, ordUnitK(fp));                          // in the KPI's unit (November 15)
+        var amtAll = vp;                                           // the line's amount: one unit's × its units, or the line's
+        if (ordSpecPer(fp) === 'unit') { var up = ordSpecUnits(fp.kind, lp); if (up == null) return no('noQty'); amtAll = vp * up; }
+        /* what its PO asks for, the amount on the POs counts for the line (November 18) */
+        var asks = gp.inP ? (ordSpecPer(fp) === 'unit' ? Number(amtAll.toPrecision(12)) : amtAll) : 0;
+        if (!(gp.qty > 0)) return no('noQty', { due: asks });     // no quantity to count it made against; its PO still asks for it
+        var share = function (u) { return Number((amtAll * u / gp.qty).toPrecision(12)); };
+        return { counts: true, num: share(gp.done), det: { stage: ORD_PROG[measure][1], amt: 'spec', kind: fp.kind, done: share(gp.done), before: share(gp.before), due: asks, ordered: Number(amtAll.toPrecision(12)),
+          units: gp.done, unitsBefore: gp.before, unitsNow: gp.now, unitsOrdered: gp.qty, uw: String(lp.unit || ''), last: gp.last, on: gp.on, line: it.lineNo } };
+      }
+      case 'spec': case 'specCalc': {                               // a line's spec value, or one worked out from it (November 14)
+        var fl = it.field || {}, lsp = it.line && it.line.spec;
+        var lv = fl.calc ? ordCalc(fl.kind, it.line, fl.calc) : ordSpecShown(fl.kind, lsp, fl.key) ? ordSpecNum(it.line, fl.key, fl.axis) : null;
+        if (lv == null) return no('noSpec');
+        lv = ordTimesK(lv, ordUnitK(fl));                          // in the KPI's unit (November 15)
+        var sd = { on: ordNum(o.receivedOn), line: it.lineNo, kind: fl.kind };
+        if (it.total && ordSpecPer(fl) === 'unit') {                 // a Total counts every unit: one unit's value × the units on the line
+          var u = ordSpecUnits(fl.kind, it.line), roll = fl.kind === 'membrane' && ordRec(lsp) && lsp.form === 'roll';
+          if (u == null) return no('noQty');
+          sd.each = lv; sd.units = u; sd.uw = roll ? 'rolls' : String(it.line.unit || '');
+          return { counts: true, num: Number((lv * u).toPrecision(12)), det: sd };
+        }
+        return { counts: true, num: lv, det: sd };
+      }
+    }
+    return no('missing');
+  }
+
+  // ---- a target from the orders (November 13) ------------------------------------------------------------------
+  // A KPI over the orders with no target typed takes its target from the orders it reads; typing one overrides it.
+  //   Its statistic over each order's own target: for a requirement reading, the target the requirement became on
+  //     the order's gate (as agreed); lead time, the working days from the PO to the date the order is held to;
+  //     days to agree, those to its agreement step's due date; days to get paid, the invoice's terms; amount owed,
+  //     what is owed and not yet due; working days late, forecast slip and amount overdue, 0. Every order the KPI
+  //     lists counts, read yet or not, save those left out by hand.
+  //   A total of what reaches a stage, delivering them (value or units made, shipped or delivered, value invoiced,
+  //     cash collected, a spec amount made, shipped or delivered): what the POs received in its period ask for, the
+  //     figure on the POs gives for the same orders (Corey, November 18: "These numbers should be the same"). Each
+  //     order counts its value (units: its units) when its PO arrived in the period, any time every PO, dated or
+  //     not; made and delivered, and a spec amount, count the lines they read. No PO in the period: no target.
+  //     (Before, what the orders held to a date by the period's end had due, less what reached the stage before it.)
+  //   A share or count of a status: every one in the good state (100%, or all of them) when the good state is the
+  //     one counted, none (0) when only bad ones are; a count or share above or below a threshold the same way,
+  //     by which side the target's direction makes the good one.
+  // A count of readings, a spread (std deviation, CV, range), order value received, backlog and orders received get
+  // none. It carries its direction: a requirement's own (at least, at most, within; orders whose targets point
+  // different ways give none), else the measure's.
+  //   -> { target: number | { lo, hi }, direction: 'up' | 'down' | 'range', how, n } | null
+  //      how: 'req' | 'zero' | 'lead' | 'agree' | 'terms' | 'owedOk' | 'po' | 'all' | 'none'; n: the orders,
+  //      invoices or items it came from
+  var ORD_TGT = { reqReading: 'req', wdLate: 'zero', forecastSlip: 'zero', overdue: 'zero', leadTime: 'lead', daysToAgree: 'agree', daysToPaid: 'terms', owed: 'owedOk', valueShipped: 'po', unitsShipped: 'po', invoiced: 'po', cash: 'po',
+    valueMade: 'prog', unitsMade: 'prog', valueDelivered: 'prog', unitsDelivered: 'prog', specMade: 'prog', specShipped: 'prog', specDelivered: 'prog' };
+  var ORD_TGT_DIR = { wdLate: 'down', forecastSlip: 'down', overdue: 'down', leadTime: 'down', daysToAgree: 'down', daysToPaid: 'down', owed: 'down', valueShipped: 'up', unitsShipped: 'up', invoiced: 'up', cash: 'up',
+    valueMade: 'up', unitsMade: 'up', valueDelivered: 'up', unitsDelivered: 'up', specMade: 'up', specShipped: 'up', specDelivered: 'up' };
+  var ORD_GOOD = { agreedIn: 'within', paidInTerms: 'interms', shipOnTime: 'ontime', completeOnTime: 'ontime', reqMet: 'met' };
+  function pullTargetBlank(kpi) { return !!(kpi && kpi.pull && typeof kpi.pull === 'object' && PULL_ORDER_EACH[kpi.pull.each] && (kpi.target == null || kpi.target === '')); }
+  function ordRuleDue(r, anchors, o) {                         // kit/orders.js ruleDue
+    if (r.from === 'invoice' && r.terms && anchors.invoiceDue !== undefined) { if (anchors.invoiceDue != null) return anchors.invoiceDue; }   // a schedule's last invoice
+    else if (r.from === 'invoice' && r.terms && o.invoice && ordNum(o.invoice.dueOn) != null) return o.invoice.dueOn;
+    var base = anchors[r.from];
+    if (ordNum(base) == null) return null;
+    if (r.terms) return base + (ordNum(o.terms) || 0) + (ordNum(r.n) || 0);
+    return r.unit === 'd' ? base + (ordNum(r.n) || 0) : ordAddWd(base, ordNum(r.n) || 0);
+  }
+  // a step's planned due date (kit/orders.js steps): its rule from the PO, the date the order is held to (a step after
+  // shipping, from the last shipment once it shipped complete), delivery (when accepted, else that step's due) or the
+  // invoice (when sent, else that step's due)
+  function ordStepDueOn(o, s) {
+    var list = o.steps || [], complete = ordCompleteOn(o);
+    var anchors = { po: ordNum(o.receivedOn), ship: ordCommittedShip(o), delivery: null, invoice: null };
+    var dueOf = function (st) {
+      var r = st && st.due && typeof st.due === 'object' ? st.due : { from: 'po', n: 0, unit: 'wd' };
+      if (r.from === 'ship') { var nn = ordNum(r.n) || 0; return ordRuleDue(r, { po: anchors.po, ship: nn > 0 && complete != null ? complete : anchors.ship, delivery: anchors.delivery, invoice: anchors.invoice, invoiceDue: anchors.invoiceDue }, o); }
+      return ordRuleDue(r, anchors, o);
+    };
+    var at = function (k) { for (var i = 0; i < list.length; i++) if (list[i] && list[i].done === k) return list[i]; return null; };
+    var ds = at('accepted'), is = at('invoiced');
+    if (ordDelivered(o)) anchors.delivery = o.acceptance.on; else if (ds) anchors.delivery = dueOf(ds);
+    if (ordHasPlan(o)) { var pd = ordPlanDays(o, dueOf); anchors.invoice = pd.last; anchors.invoiceDue = pd.lastDue; }
+    else if (o.invoice && ordNum(o.invoice.on) != null) anchors.invoice = o.invoice.on; else if (is) anchors.invoice = dueOf(is);
+    return dueOf(s);
+  }
+  // units on an order: its lines of a catalog product or a custom item, or every line when it has none (ordShipUnits)
+  function ordUnits(o) {
+    var units = 0, all = 0, prod = false;
+    (o.lines || []).forEach(function (l) { var q = ordNum(l && l.qty) || 0; all += q; if (ordUnitLine(l)) { prod = true; units += q; } });
+    return prod ? units : all;
+  }
+  // picked by hand, a KPI that keeps to what was picked: the order itself, or one of its shipments, payments or
+  // invoices (as the result counts an order's shipments when the order is picked)
+  function ordPicked(o, only) {
+    if (only.indexOf(o.id) >= 0) return true;
+    var mine = function (xs) { return (xs || []).some(function (x) { return !!x && x.id != null && only.indexOf(x.id) >= 0; }); };
+    return mine(o.shipments) || mine(o.payments) || only.some(function (id) { return typeof id === 'string' && id.indexOf(o.id + '/') === 0; });
+  }
+  // a total of value or units shipped, value invoiced or cash collected, left blank: what the POs received in its
+  // period ask for, as on the POs counts them, each order's value (units shipped: its units) (November 18)
+  function ordPoTarget(kpi, src, measure) {
+    var pull = kpi.pull || {}, doc = src.orders && src.orders.orders && typeof src.orders.orders === 'object' ? src.orders.orders : null;
+    if (!doc) return null;
+    var q = pullOrderQuarter(pull.scope || {}, src), qr = q ? quarterRange(q) : null;
+    var start = qr ? pullDayOfIso(qr.start) : null, end = qr ? pullDayOfIso(qr.end) : null;
+    var only = pull.follow === false && Array.isArray(pull.items) ? pull.items : null, ex = Array.isArray(pull.exclude) ? pull.exclude : [];
+    var sum = 0, n = 0;
+    Object.keys(doc).forEach(function (id) {
+      var o = doc[id];
+      if (!o || typeof o !== 'object' || Array.isArray(o) || !pullOrderKeeps(kpi, o, src)) return;
+      if (only ? !ordPicked(o, only) : ex.indexOf(o.id) >= 0) return;
+      if (!ordPoIn(o, start, end)) return;
+      var d = measure === 'unitsShipped' ? ordUnits(o) : ordValue(o);
+      if (d > 0.005) { sum += d; n++; }
+    });
+    return n ? { target: Math.round(sum * 100) / 100, direction: 'up', how: 'po', n: n } : null;
+  }
+  // one listed item's own target: { t: number | { lo, hi }, dir? } | null
+  function ordItemTarget(it, mode, em, today) {
+    var o = it.ord;
+    if (!o) return null;
+    switch (mode) {
+      case 'zero': return { t: 0 };
+      case 'req': {
+        var ks = ordReqTargets(o, em, it.req);
+        if (ks.length !== 1 || ks[0].targetType === 'binary') return null;
+        var k0 = ks[0], tt = k0.target, d = k0.direction === 'down' ? 'down' : k0.direction === 'range' ? 'range' : 'up';
+        if (it.units != null && !(it.units > 0)) return null;      // a total of an area: nothing shipped, nothing due from it
+        var x = function (v) { return it.units != null ? Number((v * it.units).toPrecision(12)) : v; };   // one unit's, for each unit shipped
+        if (d === 'range') return tt && typeof tt === 'object' && ordNum(tt.lo) != null && ordNum(tt.hi) != null ? { t: { lo: x(tt.lo), hi: x(tt.hi) }, dir: 'range' } : null;
+        return ordNum(tt) != null ? { t: x(tt), dir: d } : null;
+      }
+      case 'lead': { var r = ordNum(o.receivedOn), h = ordCommittedShip(o); return r == null || h == null ? null : { t: ordWdBetween(r, h) }; }
+      case 'agree': {
+        var st = ordAgreeStep(o), r0 = ordNum(o.receivedOn);
+        if (!st || ordAgreeSkipped(o, st) || r0 == null) return null;
+        var due = ordStepDueOn(o, st);
+        return due == null ? null : { t: ordWdBetween(r0, due) };
+      }
+      case 'terms': {
+        var inv = it.inv ? (it.inv.sent ? it.inv : null) : o.invoice, on = inv ? ordNum(inv.on) : null, dueOn = inv ? ordNum(inv.dueOn) : null;
+        if (on != null && dueOn != null) return { t: dueOn - on };
+        return ordNum(o.terms) != null ? { t: o.terms } : null;
+      }
+      case 'owedOk': {
+        if (!it.counts) return null;
+        var dd = it.inv ? it.inv.dueOn : o.invoice ? ordNum(o.invoice.dueOn) : null;
+        return { t: dd != null && today > dd ? 0 : it.inv ? it.inv.balance : ordBalance(o) };
+      }
+    }
+    return null;
+  }
+  function pullTargetStat(stat, xs) { if (!xs.length) return null; var v = stat === 'sum' ? statSum(xs) : computeStat(stat, xs); return v == null ? null : Number(v.toPrecision(12)); }
+  // the rule a blank target follows for this measure, statistic and picks: 'all' | 'none' (states), a number mode (ORD_TGT), or null: never
+  function ordTargetRule(kpi, res) {
+    var measure = kpi.pull.measure, stat = res.stat;
+    if (res.kind === 'state') {
+      var good = ORD_GOOD[measure], picks = res.states || [];
+      if (!good || !picks.length) return null;
+      var allGood = picks.every(function (x) { return x === good; }), noneGood = picks.indexOf(good) < 0;
+      return allGood ? 'all' : noneGood ? 'none' : null;
+    }
+    var mode = ORD_TGT[measure];
+    if (res.kind !== 'number' || !mode || stat === 'count' || stat === 'stddev' || stat === 'cv' || stat === 'range') return null;
+    return (mode === 'po' || mode === 'prog') && stat !== 'sum' ? null : mode;
+  }
+  // delivering them (row 7): what the POs of the items listed ask for, those left out by hand or not picked apart
+  function ordProgTarget(res) {
+    var sum = 0, n = 0;
+    (res.items || []).forEach(function (it) {
+      if (it.host || it.hand || it.why === 'notPicked' || !it.det || it.det.due == null) return;
+      if (it.det.due > 0) { sum += it.det.due; n++; }
+    });
+    return n ? { target: Number(sum.toPrecision(12)), direction: 'up', how: 'po', n: n } : null;
+  }
+  function pulledTargetCompute(kpi, src, c, opts) {
+    var pull = kpi.pull, measure = pull.measure, ms = PULL_MEASURES[measure];
+    if (!ms || ms[0] !== pull.each) return null;
+    var od = src.orders && src.orders.orders;
+    if (!od || typeof od !== 'object') return null;                 // no Orders document (the Hub): no target from it, as no value
+    var res = pulledResult(kpi, src, opts);
+    if (!res) return null;
+    var stat = res.stat, kind = res.kind, mode = ordTargetRule(kpi, res);
+    if (!mode) return null;
+    if (kind === 'state') return { target: mode === 'all' ? (stat === 'count' ? res.n : 100) : 0, direction: mode === 'all' ? 'up' : 'down', how: mode, n: res.n };
+    if (mode === 'po') return ordPoTarget(kpi, src, measure);
+    if (mode === 'prog') return ordProgTarget(res);
+    var em = mode === 'req' ? pullEm(src, c) : null, today = pullToday(src), ts = [], dirs = [];
+    (res.items || []).forEach(function (it) {
+      if (it.host || it.hand || it.why === 'notPicked') return;
+      var t = ordItemTarget(it, mode, em, today);
+      if (t == null) return;
+      ts.push(mode === 'req' ? ordTimesK(t.t, ordUnitK(pull)) : t.t);
+      var d = mode === 'req' ? t.dir : ORD_TGT_DIR[measure];
+      if (dirs.indexOf(d) < 0) dirs.push(d);
+    });
+    var dir = mode === 'req' ? (dirs.length === 1 ? dirs[0] : null) : ORD_TGT_DIR[measure];
+    if (!dir) return null;
+    if (/^(count|share)(Above|Below)$/.test(stat)) {                // which side of the threshold is the good one
+      if (dir === 'range') return null;
+      var bad = (dir === 'down') === /Above$/.test(stat);
+      return bad ? { target: 0, direction: 'down', how: 'none', n: res.n } : { target: /^count/.test(stat) ? res.n : 100, direction: 'up', how: 'all', n: res.n };
+    }
+    if (!ts.length) return null;
+    if (dir === 'range') {
+      var lo = pullTargetStat(stat, ts.map(function (x) { return x.lo; })), hi = pullTargetStat(stat, ts.map(function (x) { return x.hi; }));
+      return lo == null || hi == null ? null : { target: { lo: lo, hi: hi }, direction: 'range', how: mode, n: ts.length };
+    }
+    var v = pullTargetStat(stat, ts);
+    return v == null ? null : { target: v, direction: dir, how: mode, n: ts.length };
+  }
+  // pulledTarget(kpi, src?, opts?) -> the target the orders give a KPI over them with none typed (above), or null.
+  //   opts.fresh: a draft being edited, worked out without the cache
+  function pulledTarget(kpi, src, opts) {
+    if (!pullTargetBlank(kpi)) return null;
+    src = src || pullSourceFor(null);
+    var c = pullCache(src), fresh = !!(opts && opts.fresh) || !kpi.id;
+    if (!fresh && c.tgts.hasOwnProperty(kpi.id)) return c.tgts[kpi.id];
+    var t = null;
+    try { t = pulledTargetCompute(kpi, src, c, fresh ? { fresh: true } : null); } catch (e) { t = null; }
+    if (!fresh) c.tgts[kpi.id] = t;
+    return t;
+  }
+  // pulledTargetRule(kpi, src?, opts?) -> true where the orders set this KPI's target when it is left blank, though they may give
+  //   none yet (pulledTarget is null until one they read does: no order shipped complete, no PO in the period); false where they never do
+  function pulledTargetRule(kpi, src, opts) {
+    if (!kpi || !kpi.pull || typeof kpi.pull !== 'object') return false;
+    var ms = PULL_MEASURES[kpi.pull.measure];
+    if (!ms || ms[0] !== kpi.pull.each) return false;
+    var res = null;
+    try { res = pulledResult(kpi, src || pullSourceFor(null), opts); } catch (e) { res = null; }
+    return !!res && !!ordTargetRule(kpi, res);
+  }
+
   function pulledCompute(kpi, src, c) {
     var pull = kpi.pull || {}, ms = PULL_MEASURES[pull.measure];
     var win = pullWindow(pull.window, src);
@@ -3268,13 +4462,17 @@
     var above = /Above$/.test(stat), thrStat = /^(count|share)(Above|Below)$/.test(stat);
     var only = (pull.follow === false && Array.isArray(pull.items)) ? pull.items : null;
     var ex = Array.isArray(pull.exclude) ? pull.exclude : [];
-    var items = pullItems(kpi, src, pullObjectives(kpi, src));
-    var xs = [], n = 0, k = 0;
+    var ordKind = !!PULL_ORDER_EACH[pull.each];
+    var items = ordKind ? pullOrderItems(kpi, src, c) : pullItems(kpi, src, pullObjectives(kpi, src));
+    if (ordKind && kind === 'event') win = pullOrderWindow(pull, src, items);
+    // picked by hand: an item, or (over orders) its order, so the shipments of an order picked count
+    var picked = function (x) { return only.indexOf(x.id) >= 0 || (!!x.ord && only.indexOf(x.ord.id) >= 0); };
+    var xs = [], n = 0, k = 0, wk = 0, wn = 0;
     for (var i = 0; i < items.length; i++) {
       var it = items[i], ev;
       if (it.host) ev = { counts: false, why: 'host', det: {} };
-      else if (only && only.indexOf(it.id) < 0) ev = { counts: false, why: 'notPicked', det: {} };
-      else if (!only && ex.indexOf(it.id) >= 0) { ev = pullEval(it, pull.measure, src, c, win); ev = { counts: false, why: 'hand', det: ev.det || {} }; it.hand = true; }
+      else if (only && !picked(it)) ev = { counts: false, why: 'notPicked', det: {} };
+      else if (!only && (ex.indexOf(it.id) >= 0 || (!!it.ord && ex.indexOf(it.ord.id) >= 0))) { ev = pullEval(it, pull.measure, src, c, win); ev = { counts: false, why: 'hand', det: ev.det || {} }; it.hand = true; }
       else ev = pullEval(it, pull.measure, src, c, win);
       it.counts = !!ev.counts; it.why = ev.counts ? null : ev.why; it.det = ev.det || {};
       it.hand = !!it.hand; it.hit = false;
@@ -3285,11 +4483,12 @@
           if (thrStat && (above ? ev.num > thr : ev.num < thr)) { it.hit = true; k++; }
         } else if (kind === 'state') {
           it.state = ev.state;
-          if (picks.indexOf(ev.state) >= 0) { it.hit = true; k++; }
+          var wv = pullItemWeight(it); it.weight = wv; wn += wv;
+          if (picks.indexOf(ev.state) >= 0) { it.hit = true; k++; wk += wv; }
         } else k++;
       }
     }
-    return { value: pullStatistic(kind, stat, xs, k, n, win), n: n, k: k, kind: kind, measure: pull.measure, stat: stat, thr: thrStat ? thr : null, states: picks, win: win, items: items };
+    return { value: pullStatistic(kind, stat, xs, k, n, win, { k: wk, n: wn }), n: n, k: k, wk: wk, wn: wn, kind: kind, measure: pull.measure, stat: stat, thr: thrStat ? thr : null, states: picks, win: win, items: items };
   }
   function pulledResult(kpi, src, opts) {
     if (!kpi || !kpi.pull || typeof kpi.pull !== 'object') return null;
@@ -3364,6 +4563,7 @@
     milestoneEffectiveWeights: milestoneEffectiveWeights,
     milestoneStepContribution: milestoneStepContribution,
     milestoneKrScore: milestoneKrScore,
+    milestoneLiveSteps: milestoneLiveSteps, ordMilestoneCompletion: ordMilestoneCompletion,
     tileHealth: tileHealth,
     boardSummary: boardSummary, tileInBacklog: tileInBacklog, backlogByLane: backlogByLane,
     normDoneWindow: normDoneWindow, doneTileAge: doneTileAge, doneSplit: doneSplit, doneByRecency: doneByRecency,
@@ -3482,7 +4682,7 @@
     blankCause: blankCause,
     migrateProblem: migrateProblem,
     // pulled KPIs
-    setPullSource: setPullSource, pulledResult: pulledResult, pulledValue: pulledValue,
+    setPullSource: setPullSource, pulledResult: pulledResult, pulledValue: pulledValue, pulledTarget: pulledTarget, pulledTargetRule: pulledTargetRule, ordStepDueOn: ordStepDueOn, ordAreaTotal: ordAreaTotal, ordAreaQty: ordAreaQty, ordAreaUnit: ordAreaUnit, ordCalc: ordCalc, ordSpecNum: ordSpecNum, ordSpecShown: ordSpecShown, ordLineKind: ordLineKind, ordSpecFields: ordSpecFields, ordSpecPer: ordSpecPer, ordSpecUnits: ordSpecUnits, ordMadeLog: ordMadeLog, ordLineDone: ordLineDone, ordLineProg: ordLineProg,
     PULL_MEASURES: PULL_MEASURES, PULL_STATES: PULL_STATES, PULL_STATS: PULL_STATS,
     pullDayOfIso: pullDayOfIso, pullIsoOfDay: pullIsoOfDay, pullTreeEnd: pullTreeEnd,
     // exposed for tests / shells

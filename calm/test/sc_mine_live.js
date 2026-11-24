@@ -137,6 +137,7 @@ function sampleDocs() {
   const docs = { portfolio: S.portfolio };
   Object.keys(S.docs || {}).forEach((k) => { docs[k] = S.docs[k]; });
   Object.keys(S.spec || {}).forEach((k) => { docs[k] = S.spec[k]; });
+  if (S.orders) docs.orders = S.orders;   // the shared Orders document (November 9)
   return { docs: docs, users: S.roster.users };
 }
 const SAMPLE = sampleDocs();
@@ -224,7 +225,7 @@ step('constructed with no data: "Loading…", and nothing asked of the broker', 
 step('plan: every division’s documents; writes only to EXEC- and BIZ-; no prefs', async () => {
   const s = await boot(PRIYA);
   const got = B.log.filter((x) => x.method === 'GET' && x.id && !x.version).map((x) => x.id);
-  const want = ['portfolio', 'EXEC-DIV-FC', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT', 'SPEC-DIV-FC', 'SPEC-DIV-EL'];
+  const want = ['portfolio', 'EXEC-DIV-FC', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT', 'SPEC-DIV-FC', 'SPEC-DIV-EL', 'orders'];
   s.eq('roster first', B.log[0].path, '/roster');
   s.eq('documents loaded', got, want);
   s.ok(!B.log.some((x) => /^\/prefs\//.test(x.path)), 'no /prefs: My Projects shows no kanban board');
@@ -235,6 +236,7 @@ step('plan: every division’s documents; writes only to EXEC- and BIZ-; no pref
   s.eq('writable: the division documents of both apps', ids.map((id) => plan.writable(id)), [false, true, true, true, true, false, false]);
   s.eq('quiet: the specifications', ids.map((id) => !!plan.quiet(id)), [false, false, false, false, false, true, true]);
   s.eq('registered read-only', ['portfolio', 'SPEC-DIV-EL'].map((id) => s.c.net.reg[id] && s.c.net.reg[id].writable), [false, false]);
+  s.eq('the Orders document is written here too (Needs you answers order steps)', [plan.writable('orders'), !!plan.quiet('orders')], [true, false]);
   s.eq('nothing written on load', B.puts().length, 0);
   s.eq('every request went to the broker with the token', [B.foreign.length, B.log.every((x) => x.auth === 'Bearer ' + TOKEN)], [0, true]);
   s.eq('loaded', [s.c.state.mine_load, s.c.ctx.loaded, s.vals.sh.hasTree, banner(s)], ['ok', true, true, '']);
@@ -621,6 +623,23 @@ step('Group by and Sort by: kept in this browser, nothing to the broker; the pan
   const R = s.vals.sh.roll.score;
   s.eq('the mark at the time elapsed today', [R.mark.label, R.mark.style], [Math.round(e) + '% elapsed', 'left: ' + e.toFixed(1) + '%']);
   s.clean('live arrange');
+});
+
+/* Needs you (November 9): the CTO approves an order step here; it saves to the shared Orders document only */
+step('Needs you: an approval given here is saved to the Orders document', async () => {
+  const s = await boot(COREY);
+  s.ok(!!s.vals.ord.needs, 'Needs you shows for the CTO');
+  s.eq('the approval waiting on him', s.vals.ord.needs.rows.map((r) => r.text), ['Approve technical agreement: PO-1042, Sawtooth H2 Hub']);
+  const etag0 = B.state.orders.etag;
+  s.click('Review: Approve technical agreement: PO-1042, Sawtooth H2 Hub');
+  s.click('Approve agreement');
+  await saveNow(s);
+  const puts = B.puts();
+  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [['orders'], etag0, 'calm-1']);
+  const o = Object.values(B.doc('orders').orders).find((x) => x.no === 1042);
+  s.eq('the broker has the approval', [o.agreement.approval.state, o.agreement.approval.by], ['approved', 'corey@celadyne.com']);
+  s.eq('nothing waits on him now', s.vals.ord.needs, null);
+  s.clean('after approving');
 });
 
 if (require.main === module) {

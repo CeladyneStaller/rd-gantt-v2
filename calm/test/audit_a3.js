@@ -1185,11 +1185,11 @@ s.step('Editor: fields per entity', () => {
   const want = {
     unit: ['Name', 'Order'],
     division: ['Name', 'Unit', 'Kind', 'Order'],
-    product: ['Name', 'Division', 'Code', 'Order'],
+    product: ['Name', 'Division', 'Code', 'Product type', 'Order process', 'Order'],   // Order process: November 9; Product type: November 13
     model: ['Name', 'Product', 'Order'],
     initiative: ['Name', 'Division', 'Description', 'Planned start', 'Planned end', 'Product', 'Model', 'Order'],
     milestone: ['Name', 'Initiative', 'Planned date', 'Completed date', 'TRL achieved', 'MRL achieved', 'Order'],
-    objective: ['Statement', 'Division', 'Initiative', 'Quarter', 'Owners', 'Planned start', 'Planned end', 'Linked milestones', 'Product', 'Model', 'Order']
+    objective: ['Statement', 'Division', 'Initiative', 'Quarter', 'Owners', 'Planned start', 'Planned end', 'Linked milestones', 'Product', 'Model', 'Customer orders', 'Order']   // Customer orders: November 9
   };
   Object.keys(want).forEach((t) => { NS.PED.open(s.c, s.c.ctx, t, null); s.render(); s.eq(t + ' fields', fieldLabels(), want[t]); closeSheets(); });
   NS.PED.open(s.c, s.c.ctx, 'division', null); s.render();

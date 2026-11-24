@@ -13,7 +13,9 @@
    broker: they change C.D through C.mutate, and NET saves every writable document whose content changed
    (a whole-document PUT, like today) 0.7 s after the last change and within 2.5 s while editing.
    A refused save (412): the portfolio merges field by field (MERGE.three: your fields, their everything
-   else) and saves again; any other document reloads and your unsaved change is dropped, as today.
+   else) and saves again, and so does the shared Orders document ("orders", November 9: ORD.merge, which also
+   gives two orders added at once different numbers); any other document reloads and your unsaved change is
+   dropped, as today.
    A dropped connection keeps unsaved changes in the page and retries; closing the page with unsaved
    changes asks first. A load that fails for a passing reason (offline, a 5xx) tries again by itself.
 
@@ -27,6 +29,8 @@
      APP_LIVE_STATUS(C, s)      s = { phase, status } with phase 'loading' | 'ok' | 'notoken' | 'badtoken' |
                                 'noportfolio' | 'fail' | 'offline' | 'outdated'
      APP_LIVE_NOTICE(C, tone, text)   conflicts and other editors' changes (default: a toast)
+     APP_PREFS_READY(C)         after /prefs answers for the signed-in person (plan.prefs): C.D.prefs holds every
+                                area the broker keeps for them (November 18: Orders' saved views, area ordersApp)
    ========================================================================== */
 const NET = (function () {
   const BROKER = 'https://web-production-b17a2.up.railway.app';
@@ -41,12 +45,13 @@ const NET = (function () {
     try { if (t) window.localStorage.setItem(TOKEN_KEY, t); else window.localStorage.removeItem(TOKEN_KEY); } catch (e) { /* storage blocked */ }
   }
   function enc(id) { return encodeURIComponent(id); }
-  function kindOf(id) { return id === 'portfolio' ? 'portfolio' : /^SPEC-/.test(id) ? 'spec' : 'exec'; }
+  function kindOf(id) { return id === 'portfolio' ? 'portfolio' : id === 'orders' ? 'orders' : /^SPEC-/.test(id) ? 'spec' : 'exec'; }
   function divOf(id) { return String(id).replace(/^(EXEC|BIZ|SPEC)-/, ''); }
-  function getObj(C, id) { const D = C.D; return id === 'portfolio' ? D.portfolio : kindOf(id) === 'spec' ? (D.spec || {})[id] : (D.docs || {})[id]; }
+  function getObj(C, id) { const D = C.D; return id === 'portfolio' ? D.portfolio : id === 'orders' ? D.orders : kindOf(id) === 'spec' ? (D.spec || {})[id] : (D.docs || {})[id]; }
   function setObj(C, id, o) {
     const D = C.D;
     if (id === 'portfolio') D.portfolio = o;
+    else if (id === 'orders') D.orders = o;
     else if (kindOf(id) === 'spec') { D.spec = D.spec || {}; D.spec[id] = o; }
     else { D.docs = D.docs || {}; D.docs[id] = o; }
     D.version = (D.version || 0) + 1;
@@ -106,6 +111,7 @@ const NET = (function () {
   function repair(C, id, doc) {
     const kind = kindOf(id);
     if (kind === 'portfolio') REPAIR.portfolio(doc);
+    else if (kind === 'orders') REPAIR.orders(doc);
     else if (kind === 'spec') REPAIR.spec(doc);
     else REPAIR.exec(doc);
   }
@@ -339,6 +345,8 @@ const NET = (function () {
       if (e.status === 412) { await conflict(C, item.id); return true; }
       if (e.status === 401) { status(C, 'badtoken', 401); setSave(C, 'error', { why: 'Not saved: the broker refused the token.' }); return 'stop'; }
       if (e.status === 426) { status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
+      /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
+      if (e.status === 500 && item.id === 'orders' && /ORDERS_BIN/.test(String((e.data && e.data.detail) || ''))) { setSave(C, 'error', { why: 'Orders not saved: the broker has no ORDERS_BIN yet.' }); return 'stop'; }
       if (transient(e)) { goOffline(C); return 'stop'; }
       setSave(C, 'error', { why: 'Not saved (' + e.status + ').' });
       return 'stop';
@@ -353,18 +361,20 @@ const NET = (function () {
       notice(C, 'bad', 'Save conflict couldn’t resolve (' + (e.status || 'error') + ').');
       return;
     }
-    if (r.kind === 'portfolio') {
-      const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' ? fresh.doc : REPAIR.blank('portfolio');
-      REPAIR.portfolio(theirs);
-      const m = MERGE.three(JSON.parse(r.base), getObj(C, id), theirs);
+    if (r.kind === 'portfolio' || r.kind === 'orders') {
+      const ord = r.kind === 'orders';
+      const fix = ord ? REPAIR.orders : REPAIR.portfolio;
+      const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' ? fresh.doc : REPAIR.blank(r.kind);
+      fix(theirs);
+      const m = ord ? ORD.merge(JSON.parse(r.base), getObj(C, id), theirs, MERGE.three) : MERGE.three(JSON.parse(r.base), getObj(C, id), theirs);
       if (!m.ok) {
-        warnOnce('portfolio merge gave up: ' + m.clashes.join('; '));
+        warnOnce(r.kind + ' merge gave up: ' + m.clashes.join('; '));
         adopt(C, id, fresh);
-        notice(C, 'bad', 'Another editor changed the same part of the plan first. Their version is loaded; re-apply your change.');
+        notice(C, 'bad', ord ? 'Another editor changed the same order first. Their version is loaded; re-apply your change.' : 'Another editor changed the same part of the plan first. Their version is loaded; re-apply your change.');
         C.bump();
         return;
       }
-      REPAIR.portfolio(m.value);
+      fix(m.value);
       setObj(C, id, m.value);
       r.etag = fresh ? String(fresh.etag) : '0';
       r.version = fresh ? Number(fresh.version) || 0 : 0;
@@ -375,14 +385,20 @@ const NET = (function () {
         r.etag = String(res.etag);
         r.version = Number(res.version) || 0;
         r.base = json;
-        notice(C, 'ok', 'Saved, merged with a change another editor saved first.');
+        /* an order renumbered, or its customer's code taken by a customer added at the same time (November 13) */
+        const num = (m.moved || []).filter((x) => x.from !== x.to).map((x) => (x.fromRef || 'PO-' + x.from) + ' is now ' + (x.toRef || 'PO-' + x.to));
+        const code = (m.moved || []).filter((x) => x.from === x.to).map((x) => x.fromRef + ' is now ' + x.toRef);
+        /* serial numbers another order was given at the same time (November 19): "TAM-MEM-1052's CT-11 thru CT-15 are now CT-16 thru CT-20" */
+        const sn = (m.serials || []).map((x) => x.label + '’s ' + x.from + (/,| thru /.test(x.from) ? ' are' : ' is') + ' now ' + x.to);
+        notice(C, 'ok', 'Saved, merged with a change another editor saved first.' + (num.length ? ' ' + num.join(', ') + ': another order took its number.' : '') + (code.length ? ' ' + code.join(', ') + ': another customer took its code.' : '') +
+          (sn.length ? ' ' + sn.join('; ') + ': another order was given ' + (sn.length > 1 || /,| thru /.test(m.serials[0].from) ? 'those serial numbers' : 'that serial number') + ' at the same time.' : ''));
       } catch (e2) {
         if (transient(e2)) { goOffline(C); C.bump(); return; }
         if (e2.status === 412) {
           let again = null;
           try { again = await call('GET', '/state/' + enc(id)); } catch (e3) { again = fresh; }
           adopt(C, id, again);
-          notice(C, 'bad', 'The plan changed again while your change was merging. The latest version is loaded; re-apply your change.');
+          notice(C, 'bad', r.kind === 'orders' ? 'The orders changed again while your change was merging. The latest version is loaded; re-apply your change.' : 'The plan changed again while your change was merging. The latest version is loaded; re-apply your change.');
         } else notice(C, 'bad', 'Save failed (' + (e2.status || 'error') + ').');
       }
       C.bump();
@@ -472,24 +488,34 @@ const NET = (function () {
     window.addEventListener('beforeunload', n.on.leave);
   }
 
-  /* ------------------------------------------------------------ per-person kanban choices (/prefs) */
+  /* ------------------------------------------------------------ per-person view settings (/prefs)
+     kbDone: the kanban's Done-column choices; ordersApp (November 18): Orders' saved views. Every area the broker
+     keeps comes back, kbDone always there. */
   function viewerEmail(C) { const v = typeof C.viewer === 'function' ? C.viewer() : null; return v && v.email ? String(v.email).toLowerCase() : ''; }
+  function prefsOf(r) {
+    const p = r && r.prefs && typeof r.prefs === 'object' && !Array.isArray(r.prefs) ? r.prefs : {};
+    return Object.assign({}, p, { kbDone: p.kbDone || {} });
+  }
   async function pullPrefs(C) {
     const n = C.net;
     const me = viewerEmail(C);
     if (!n || !n.loaded || !me) return;
     try {
       const r = await call('GET', '/prefs/' + enc(me));
-      C.D.prefs = { kbDone: (r && r.prefs && r.prefs.kbDone) || {} };
+      C.D.prefs = prefsOf(r);
       n.prefsReady = true;
       C.bump();
       if (typeof KB !== 'undefined' && KB && typeof KB.liveSettle === 'function') KB.liveSettle(C);
+      if (typeof APP_PREFS_READY === 'function') APP_PREFS_READY(C);
     } catch (e) { if (transient(e) && !e.status) goOffline(C); }
   }
-  /* send this person's Done-column changes; resolves true once the broker has them */
-  function pushPrefs(C, email, push) {
-    return call('PATCH', '/prefs/' + enc(email), { kbDone: push }, null, { keepalive: true }).then((r) => {
-      if (r && r.prefs) C.D.prefs = { kbDone: r.prefs.kbDone || {} };
+  /* send this person's changes to one area (the Done column's when none is named); resolves true once the broker
+     has them */
+  function pushPrefs(C, email, push, area) {
+    const body = {};
+    body[area || 'kbDone'] = push;
+    return call('PATCH', '/prefs/' + enc(email), body, null, { keepalive: true }).then((r) => {
+      if (r && r.prefs) C.D.prefs = prefsOf(r);
       return true;
     }, (e) => { if (transient(e) && !e.status) goOffline(C); return false; });
   }

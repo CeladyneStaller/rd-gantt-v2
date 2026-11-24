@@ -19,8 +19,9 @@ first; this file adds what changes when Calm talks to the real broker.
 - `C.mutate` works as before; in LIVE, markDirty hands over to NET, which saves every writable document whose
   JSON changed (whole-document PUT with If-Match, 700 ms debounce, 2.5 s cap, queued), shows the real save
   state in C.state.save ('saving' | 'saved' | 'offline' | 'error' with .why), polls every 25 s
-  ("Updated from another editor."), and resolves 412s: the portfolio merges (MERGE.three) and re-saves; every
-  other document reloads and drops the unsaved change ("Another editor saved first — reloaded; re-apply your
+  ("Updated from another editor."), and resolves 412s: the portfolio merges (MERGE.three) and re-saves, and so does `orders` (ORD.merge,
+  November 9: order by order, field by field; a new order whose number the other editor took is renumbered and
+  the notice says so); every other document reloads and drops the unsaved change ("Another editor saved first — reloaded; re-apply your
   change."). C.state.sim.offline is now the REAL connection state (modules already read it).
 - `C.guard()` refuses edits until something is loaded. `C.saveNow()` flushes. `C.resetData()` reloads.
 - Identity: only the Hub sign-in (hub_session_v1). No session: signed out (C.viewer() null). The roster from
@@ -30,20 +31,23 @@ first; this file adds what changes when Calm talks to the real broker.
 - Prefs (kanban Done column) and Connect data's analysis index are wired in mods/kb and mods/kpi.
 - Pulled KPIs (mods/pull) are computed, never stored: the engine reads every document the page loaded through
   `RD.setPullSource(() => C.pullSource())` (registered on every render and change), one source object per
-  `D.version`, which C.mutate, every document NET installs and a gate passing on its own bump.
+  `D.version`, which C.mutate, every document NET installs and a gate passing on its own bump. Since November 9 the
+  source carries the Orders document too (`orders`), for key results that read the customer orders (Patch 3); a page
+  without it (Product spec, the Hub) reads no value for them.
 
 ## Hooks a shell defines (all in apps/<app>/shell.js; only called when LIVE)
 ```
 APP_LIVE_PLAN(C) -> {
   roster: true,                 // load GET /roster before the documents
-  prefs: true|false,            // Execution and Sales: per-person Done-column choices (/prefs)
+  prefs: true|false,            // Execution and Sales: per-person Done-column choices (/prefs); Orders (November 18):
+                                //   its saved views (area ordersApp); APP_PREFS_READY(C) runs once /prefs answers
   autoPass: true|false,         // Execution and Sales: pass gates at target on load (today's first render), once
                                 //   every document of the load is in: a pulled target (mods/pull) reads the others
   createPortfolio: true|false,  // Planning: no portfolio on the broker yet -> load a blank one; its first save
                                 //   creates it (If-Match "0"). Status phase 'noportfolio' still reports it.
   docs(P) -> [ids],             // documents to load after the portfolio, from P.divisions (Execution and Sales:
                                 //   every division's EXEC-… or BIZ-… since October 19, so pulled KPIs reach any objective)
-  writable(id) -> bool,         // documents this app may save ('portfolio', 'EXEC-…', 'BIZ-…', 'SPEC-…')
+  writable(id) -> bool,         // documents this app may save ('portfolio', 'EXEC-…', 'BIZ-…', 'SPEC-…', 'orders')
   quiet(id) -> bool             // optional: a change the poll brings in shows no "Updated from another editor."
                                 //   (Execution and Sales: the other app's documents)
 }
@@ -66,19 +70,49 @@ APP_LIVE_NOTICE(C, tone, text)  // optional; tone 'ok' | 'info' | 'bad'. Default
 ```
 Which documents (mirror today's apps; never write a document today's app doesn't write):
 - Planning: loads every division's EXEC-<div> (R&D) or BIZ-<div> (business) and SPEC-<div> (R&D); writes only
-  `portfolio`. No autoPass, no prefs.
+  `portfolio`. No autoPass, no prefs. Also loads `orders`, read-only (November 9): the order processes a
+  product can follow, and the open orders that keep an objective from being switched off.
 - Execution: loads EXEC-<div> for every R&D division, then BIZ-<div> for every business division (read-only, quiet:
   pulled KPIs reach any objective, October 19), and SPEC-<div> for every R&D division; writes EXEC-* and
-  `portfolio` (Revise plan's new planned finish). autoPass (its own documents only) and prefs on.
+  `portfolio` (Revise plan's new planned finish). autoPass (its own documents only) and prefs on. Since
+  November 9 also loads and writes `orders` (the technical agreement, building and testing, packing, shipments).
+  An order's tile and gates live in the delivering objective's EXEC-<div> (Patch 2); after every change the Orders
+  module keeps them and the order in step (ORD.sync, a C.mutate hook installed after the gates' auto-pass hook), so
+  one change can save both documents. Sales, which doesn't write EXEC-*, changes only the order's side: the gates
+  catch up at the next change made in Execution or My Projects.
 - Sales: loads BIZ-<div> for every business division, then EXEC-<div> for every R&D division (read-only, quiet),
   and SPEC-<div> for every R&D division; writes BIZ-* and `portfolio`. autoPass (its own documents only) and
-  prefs on.
+  prefs on. Since November 9 also loads and writes `orders` (adding and running orders, the order processes).
 - Product spec: loads SPEC-<div> for every R&D division; writes SPEC-* and `portfolio` (product KPIs, their
   readings, composition edges). No autoPass, no prefs.
 - My Projects: loads EXEC-<div> for every R&D division and BIZ-<div> for every business division (both written:
   a reading, a % key result or a milestone step posted here saves to the objective's own document), and SPEC-<div>
   for every R&D division (read-only, quiet). Never writes `portfolio`. autoPass on for both kinds (a reading posted
-  here can pass a gate in either), prefs off. APP_LIVE_READY reads `view=owned|team` and `quarter=all|<quarter>`.
+  here can pass a gate in either), prefs off. Since November 9 also loads and writes `orders` (Needs you: an
+  approval or a step the viewer is asked to mark). APP_LIVE_READY reads `view=owned|team` and `quarter=all|<quarter>`.
+- Orders (November 15): loads EXEC-<div> for every R&D division, BIZ-<div> for every business division (read-only),
+  SPEC-<div> for every R&D division (read-only; Add order's Product spec check) and `orders`. Writes `orders` and
+  EXEC-* (an order's change that passes a gate, through the gates module's auto-pass and ORD.sync, saves the
+  delivering objective's document in the same save, as My Projects does); never `portfolio`, BIZ-* or SPEC-*. quiet:
+  every document but `orders`, so only another editor's change to the orders is said. autoPass on, prefs on since
+  November 18: Ship Out Samples' and Ordered and shipped's views, area `ordersApp` (keys `ship`, `shipCols` and
+  `table`, only what differs from the default: sort levels `[{ k, dir }]`, the group, folded groups `{ all, x }` by
+  hash, Show; `shipCols` the columns shown, in order; a `ship` saved in the first form, with `cols`, `sort` and `dir`,
+  is read and moves over on the next change); a change the broker hasn't confirmed waits in the browser
+  (`rd_orders_views`) and goes again from APP_PREFS_READY; signed out, the browser keeps them. A Ship Out Samples
+  cell changed in place (November 19) is a change to `orders` like any other (merged on a 412); rich production notes
+  are the line's `made.notes` with their marks, saved as before. A completed order corrected (November 19) is one save
+  of `orders`, with a line in the order's history and one in the document's log of corrections (`corrections`, merged
+  on a 412 as the log of deletions is: both sides' lines kept); Execution's documents only when its PO number changed
+  and a key result step there was named with the old one. An order added names its units (November 19) in the same
+  save of `orders`: its lines' names and its customer's count (`numbering.customers[key].sn`, additive); two pages
+  naming units for one customer at once merge on a 412 with the later page's names moved to the customer's next, its
+  history and the notice saying so. Renumbering by
+  customer (November 19) is one save of `orders`, with Execution's documents where a tile, gate or key result step
+  is named with a number an order had; two orders added for one customer at once merge with the later page's on the
+  customer's next number.
+  APP_LIVE_READY reads `period=year|lastYear|quarter|lastQuarter|last12|all`, `type=<kind>`, `view=table|ship` and
+  `order=<PO number or id>` (that order's sheet opens, by a number it had too; one not there is said in a toast).
 NET warns in the console when a module changes a document the app may not write; the change is not saved.
 
 ## Settings in live builds
