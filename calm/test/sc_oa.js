@@ -561,8 +561,8 @@ s.step('the find box opens the table, filtered', () => {
 });
 s.step('Settings: theme, sign-in, who sees money, order processes and PO numbers', () => {
   s.click('Settings', { within: 'oa-pages' });
-  s.eq('its sections; the CTO also sees the orders deleted and the corrections (November 19)', s.all((e) => e.tag === 'section' && e.parent && s.c.sheet()).map((e) => e.attrs['aria-label']).filter(Boolean).slice(0, 8),
-    ['Appearance', 'Hub sign-in', 'Order processes', 'PO numbers', 'Deleted orders', 'Corrections', 'Broker', 'Access']);
+  s.eq('its sections; the CTO also sees the orders deleted, the corrections (November 19) and the older orders’ serial numbers (December 1)', s.all((e) => e.tag === 'section' && e.parent && s.c.sheet()).map((e) => e.attrs['aria-label']).filter(Boolean).slice(0, 9),
+    ['Appearance', 'Hub sign-in', 'Order processes', 'PO numbers', 'Serial numbers', 'Deleted orders', 'Corrections', 'Broker', 'Access']);
   s.expect('Prices and values show for the CTO, the CEO, leads and the owners of objectives that take orders. Everyone else sees units, dates and steps.');
   s.click('Dark');
   s.eq('the theme, kept in this browser for the suite', [s.vals.theme, store.rd_theme], ['dark', 'dark']);
@@ -2019,7 +2019,7 @@ s.step('Technical renames them, in the update or the cell; a typed list shows in
   s.click('Technical update');
   const U = () => s.vals.ord.update.lines;
   s.eq('the update: the names given, and how they came', [U().map((l) => l.names), U()[0].namesHint],
-    [['CT-1 thru CT-12, CT-18 thru CT-19', '', 'CT-13'], 'Named when the order was added, one per unit, counting on for each customer. Rename any; “CT-1 thru CT-10” reads as each of the ten.']);
+    [['CT-1 thru CT-12, CT-18 thru CT-19', '', 'CT-13'], 'One name a unit, counting on for each customer. Rename any; “CT-1 thru CT-10” reads as each of the ten.']);
   s.type('Line 1 sample nomenclature', 'CT-1 thru CT-4, CT-5R, CT-6 thru CT-12, CT-18 thru CT-19', ED);
   s.click('Save update');
   s.eq('renamed as typed; the update recorded now', [snNames(1056)[0], s.vals.ord.order.upd.label, s.vals.ord.order.upd.none], ['CT-1 thru CT-4, CT-5R, CT-6 thru CT-12, CT-18 thru CT-19', 'Change the update', false]);
@@ -2096,6 +2096,176 @@ s.step('A correction moving a completed order to another customer moves its name
   s.eq('moved, in its history, Kestrel counting from them', [snNames(1001), lastWhat(1001), doc().numbering.customers['kestrel fuel systems'].sn],
     [[now], ['Corrected: customer Tamarack Energy to Kestrel Fuel Systems; serial numbers ' + was + ' to ' + now + '; PO number TAM-MEM-1001 to KES-MEM-1001. Why: Entered under the wrong customer'], 5 + q]);
   s.clean('corrected');
+});
+
+/* ---------------------------------------------------------- 20. serial numbers for older orders (December 1) */
+const NEXT_HINT = 'Its customer’s next serial numbers, one per unit, given when you save. Rename any; “CT-1 thru CT-10” reads as each of the ten.';
+const openOrder = (no) => { s.ns.ORDERS.open(s.c, byNo(no).id); s.render(); };
+const updLines = () => s.vals.ord.update.lines;
+s.step('An older order not shipped: the technical update offers each line its customer’s next CT names, given when it’s saved; a line typed keeps its own; one that shipped keeps the PO number’s', () => {
+  big('corey@celadyne.com');
+  openOrder(1052);
+  s.click('Technical update');
+  s.eq('offered: Tamarack’s next, one a unit, given when saved', updLines().map((l) => [l.names, l.namesHint]), [['CT-1 thru CT-10', NEXT_HINT]]);
+  if (!doc().numbering) doc().numbering = { customers: {}, types: {} };
+  doc().numbering.customers['tamarack energy'] = Object.assign({ name: 'Tamarack Energy' }, doc().numbering.customers['tamarack energy'] || {}, { sn: 3 });   // given meanwhile, on another page
+  s.click('Save update');
+  s.eq('saved: given from the orders as they are then, so two at once never share one; said, in its history; it follows them; Tamarack counts from them',
+    [toasts().slice(-1), snNames(1052), byNo(1052).serials, lastWhat(1052), doc().numbering.customers['tamarack energy'].sn],
+    [['Technical update saved. Serial numbers CT-4 thru CT-13.'], ['CT-4 thru CT-13'], true, ['Recorded the technical update: serial numbers CT-4 thru CT-13'], 13]);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1051);
+  s.click('Technical update');
+  s.eq('two lines: each its own', updLines().map((l) => [l.names, l.namesHint]), [['CT-1', NEXT_HINT], ['CT-2', NEXT_HINT]]);
+  s.type('Line 2 stack serial numbers', 'KIT-A', ED);
+  s.click('Save update');
+  s.eq('the line left as it was takes the next; the one typed keeps its name', [toasts().slice(-1), snNames(1051), byNo(1051).serials, doc().numbering.customers['sawtooth h2 hub'].sn],
+    [['Technical update saved. Serial number CT-1.'], ['CT-1', 'KIT-A'], true, 1]);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1039);
+  s.click('~Technical update');
+  s.eq('an order that shipped: the PO number’s, as on its labels and certificate', updLines().map((l) => [l.names, l.namesHint]),
+    [['ROC-CCM-1039-01 to -60', 'Shipped before serial numbers, named from the PO number and a count: its labels and certificate keep these.']]);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1049);
+  s.click('Technical update');
+  s.eq('one sold by area: nothing offered', updLines().map((l) => [l.names, l.namesHint]), [['', 'One name a unit, counting on for each customer. Rename any; “CT-1 thru CT-10” reads as each of the ten.']]);
+  s.c.closeAllSheets(); s.render();
+  s.clean('offered');
+});
+s.step('Settings names the units of older orders not shipped yet, each customer’s from its next, oldest first; listed before it saves; once', () => {
+  nav('Settings');
+  const sn = () => s.vals.ord.settings.sn, so = () => s.vals.ord.snolder;
+  s.eq('Settings says how many, and offers the CTO the list', [sn().text, !!sn().open],
+    ['9 orders not shipped yet have no serial numbers on 153 units: they were added before serial numbers, or imported without them. Naming them gives each its customer’s next CT numbers, oldest order first.', true]);
+  s.expect('9 orders not shipped yet have no serial numbers on 153 units');
+  s.click('Name their units…');
+  s.expect('9 orders get serial numbers for 153 units.');
+  s.expect('CT-31 thru CT-70');
+  s.expect('Each customer’s orders take its next CT numbers, oldest order first');
+  const dl = s.find('Download the list', { tag: 'a' });
+  s.eq('the file, from the page', [dl.attrs.href === so().href, dl.attrs.download], [true, 'serial-numbers-for-older-orders.csv']);
+  const csv = decodeURIComponent(so().href.slice(so().href.indexOf(',') + 1)).replace(/^﻿/, '').split('\r\n');
+  s.eq('the list: each order, its date, PO number and the names it gets, oldest first; a tie by number; Sawtooth after the CT-1 just given; every line in the file',
+    [s.c.sheet().kind, so().title, so().sum, so().rows.map((r) => [r.customer, r.on, r.ref, r.names]), so().more, so().file, csv[0], csv[1], csv.length, so().goLabel],
+    ['ord.snolder', 'Name the units of older orders?', '9 orders get serial numbers for 153 units.',
+      [['Sawtooth H2 Hub', 'Oct 9', 'SAW-STK-1042', 'CT-2'], ['Ridgeline Power', 'Oct 12', 'RID-STK-1043', 'CT-1 thru CT-2'], ['Larkspur Hydrogen', 'Oct 26', 'LAR-CCM-1045', 'CT-1 thru CT-50'],
+        ['Larkspur Hydrogen', 'Nov 2', 'LAR-STK-1046', 'CT-51'], ['Northfork Utilities', 'Nov 3', 'NOR-MEA-1048', 'CT-1 thru CT-16'], ['Rockfish Hydrogen', 'Nov 4', 'ROC-CCM-1050', 'CT-1 thru CT-30'],
+        ['Rockfish Hydrogen', 'Nov 16', 'ROC-CCM-1053', 'CT-31 thru CT-70'], ['Ridgeline Power', 'Nov 16', 'RID-MEA-1054', 'CT-3 thru CT-14'], ['Sawtooth H2 Hub', 'Nov 16', 'SAW-SYS-1055', 'CT-3']],
+      '', 'serial-numbers-for-older-orders.csv', 'Customer,Order date,PO number,Line,Serial numbers', 'Sawtooth H2 Hub,2026-10-09,SAW-STK-1042,1,CT-2', 11, 'Name the units of 9 orders']);
+  s.eq('what it does, and what it leaves', so().body, 'Each customer’s orders take its next CT numbers, oldest order first, so CT names already given don’t change. Lines technical has named keep their names, and orders that shipped keep the names on their labels and certificates. Each order’s history says what it was given, and from then on its names follow its quantity, as an order added since November 19 does.');
+  s.click('Name the units of 9 orders');
+  s.eq('named: back in Settings, which says when, by whom and how many', [toasts().slice(-1), s.c.sheet().kind, sn().text, sn().open],
+    [['Named the units of 9 orders: 153 serial numbers.'], 'oa.settings', 'Corey Staller named the units of 9 older orders on Oct 13, 4:00 PM: 153 serial numbers. Orders added since are named when they’re added.', null]);
+  s.expect('Corey Staller named the units of 9 older orders');
+  s.ok(!s.has('Name their units…'), 'and offers it no more');
+  s.eq('each order its names and a line in its history; it follows them from now on; each customer counts from them',
+    [snNames(1042), snNames(1053), snNames(1055), byNo(1053).serials, lastWhat(1053), ['sawtooth h2 hub', 'rockfish hydrogen', 'larkspur hydrogen', 'tamarack energy'].map((k) => doc().numbering.customers[k].sn)],
+    [['CT-2'], ['CT-31 thru CT-70'], ['CT-3'], true, ['Serial numbers given from Settings: CT-31 thru CT-70'], [3, 70, 51, 13]]);
+  s.eq('those named before keep theirs; one that shipped keeps what it has', [snNames(1052), snNames(1051), snNames(1039), byNo(1039).serials], [['CT-4 thru CT-13'], ['CT-1', 'KIT-A'], [null], undefined]);
+  s.ns.ORDERS.openSnOlder(s.c);
+  s.eq('once: not offered again', s.c.sheet().kind, 'oa.settings');
+  s.c.closeAllSheets(); s.render();
+  nav('Ship Out Samples');
+  s.click('Change Quantity: ROC-CCM-1053, line 1, now 40');
+  s.type('Quantity: ROC-CCM-1053, line 1', '42');
+  s.key('Quantity: ROC-CCM-1053, line 1', 'Enter');
+  s.eq('from now on its names follow its quantity, from Rockfish’s next', [snNames(1053), doc().numbering.customers['rockfish hydrogen'].sn], [['CT-31 thru CT-72'], 72]);
+  s.clean('named older');
+});
+s.step('Only the CTO and the CEO name them; someone else signed in with the list open isn’t offered it; once named elsewhere, the list says so', () => {
+  big('dana@celadyne.com');
+  nav('Settings');
+  const sn = () => s.vals.ord.settings.sn, so = () => s.vals.ord.snolder;
+  s.eq('the CEO', !!(sn() && sn().open), true);
+  s.click('Name their units…');
+  as('sam@celadyne.com');
+  s.eq('someone else signed in with the list open: not theirs to do', [so().gone, so().sub], [true, 'Only the CTO and the CEO name them.']);
+  s.c.closeAllSheets();
+  nav('Settings');
+  s.eq('a lead', sn(), null);
+  as('maya@celadyne.com');
+  s.eq('an engineer', sn(), null);
+  as('');
+  s.eq('signed out', sn(), null);
+  as('corey@celadyne.com');
+  s.c.setState({ ro: true });
+  s.render();
+  s.eq('read-only', sn(), null);
+  s.ns.ORDERS.openSnOlder(s.c);
+  s.eq('nor by asking', s.c.sheet().kind, 'oa.settings');
+  s.c.setState({ ro: false });
+  s.render();
+  s.click('Name their units…');
+  const csv = decodeURIComponent(so().href.slice(so().href.indexOf(',') + 1)).replace(/^\ufeff/, '').split('\r\n');
+  s.eq('an order of two lines: a row each in the file, in words in the list', [csv.filter((r) => /SAW-STK-1051/.test(r)), so().rows.find((r) => r.ref === 'SAW-STK-1051').names],
+    [['Sawtooth H2 Hub,2026-11-05,SAW-STK-1051,1,CT-2', 'Sawtooth H2 Hub,2026-11-05,SAW-STK-1051,2,CT-3'], 'line 1 CT-2; line 2 CT-3']);
+  s.expect('line 1 CT-2; line 2 CT-3');
+  s.ns.ORD.snOlder(doc(), s.c.D.portfolio, { now: s.c.now(), who: 'dana@celadyne.com' });   // on another page, come in as this one saves
+  s.click('Name the units of 11 orders');
+  s.eq('named on another page as it saves: nothing named twice, and it says so', [toasts(), s.c.sheet().kind, doc().numbering.snOlder.by], [['Nothing named: they were named on another page.'], 'ord.snolder', 'dana@celadyne.com']);
+  s.eq('… and the list says it’s done', [so().gone, so().sub], [true, 'Done: every order not shipped yet has its serial numbers.']);
+  s.expect('Done: every order not shipped yet has its serial numbers.');
+  s.c.closeAllSheets(); s.render();
+  as('sam@celadyne.com');
+  nav('Settings');
+  s.eq('then everyone sees when, by whom and how many', [sn().text, sn().open], ['Dana Whitcomb named the units of 11 older orders on Oct 13, 4:00 PM: 165 serial numbers. Orders added since are named when they’re added.', null]);
+  s.expect('Dana Whitcomb named the units of 11 older orders');
+  s.clean('who names them');
+});
+
+s.step('More than forty orders to name: the first forty listed, the rest said; the file has them all', () => {
+  big('corey@celadyne.com');
+  const o = byNo(1053);
+  for (let i = 0; i < 31; i++) { const c = clone(o); c.id = 'o-more-' + i; c.no = 1100 + i; c.ref = 'ROC-CCM-' + (1100 + i); c.history = []; doc().orders[c.id] = c; }
+  s.c.D.version++;
+  nav('Settings');
+  s.click('Name their units…');
+  const so = () => s.vals.ord.snolder, csv = decodeURIComponent(so().href.slice(so().href.indexOf(',') + 1)).replace(/^﻿/, '').split('\r\n');
+  s.eq('forty, the rest said; every one in the file', [so().sum, so().rows.length, so().more, csv.length, csv[csv.length - 2]],
+    ['42 orders get serial numbers for 1,405 units.', 40, 'And 2 more orders; the list has them all.', 45, 'Rockfish Hydrogen,2026-11-16,ROC-CCM-1130,1,CT-1271 thru CT-1310']);
+  s.expect('And 2 more orders; the list has them all.');
+  s.c.closeAllSheets();
+  s.clean('more than forty');
+});
+
+s.step('An update open while its order is named or shipped elsewhere: names given since are kept, none given twice, none to an order that shipped', () => {
+  big('corey@celadyne.com');
+  const P = s.c.D.portfolio, ORD = s.ns.ORD;
+  if (!doc().numbering) doc().numbering = { customers: {}, types: {} };
+  const asItSaves = (fn) => { const m0 = s.c.mutate; s.c.mutate = function () { s.c.mutate = m0; fn(); return m0.apply(this, arguments); }; };   // another page's change, pulled in as this one saves
+  openOrder(1043);
+  s.click('Technical update');
+  s.eq('offered Ridgeline’s next', updLines().map((l) => l.names), ['CT-1 thru CT-2']);
+  asItSaves(() => { doc().numbering.customers['ridgeline power'] = { name: 'Ridgeline Power', sn: 5 }; ORD.snGive(doc(), P, byNo(1043)); });
+  s.click('Save update');
+  s.eq('named as it saved: those names kept, none given again', [toasts().slice(-1), snNames(1043), doc().numbering.customers['ridgeline power'].sn, lastWhat(1043)],
+    [['Technical update saved.'], ['CT-6 thru CT-7'], 7, ['Recorded the technical update']]);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1054);
+  s.click('Technical update');
+  s.eq('the next order offered past them', updLines().map((l) => l.names), ['CT-8 thru CT-19']);
+  ORD.snGive(doc(), P, byNo(1054));
+  s.c.D.version++;
+  s.render();
+  s.eq('named before it saves: the box shows them', [updLines()[0].names, updLines()[0].namesHint], ['CT-8 thru CT-19', 'One name a unit, counting on for each customer. Rename any; “CT-1 thru CT-10” reads as each of the ten.']);
+  s.click('Save update');
+  s.eq('… and keeps them', [toasts().slice(-1), snNames(1054), doc().numbering.customers['ridgeline power'].sn], [['Technical update saved.'], ['CT-8 thru CT-19'], 19]);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1050);
+  s.click('Technical update');
+  s.eq('offered Rockfish’s next', updLines().map((l) => l.names), ['CT-1 thru CT-30']);
+  asItSaves(() => { const o = byNo(1050); o.shipments = (o.shipments || []).concat([{ id: 'sh-meanwhile', on: s.c.D.today, lines: [{ lineId: o.lines[0].id, qty: o.lines[0].qty }], files: [], by: 'sam@celadyne.com', at: 1 }]); });
+  s.click('Save update');
+  s.eq('shipped as it saved: none given', [toasts().slice(-1), snNames(1050), byNo(1050).serials, (doc().numbering.customers['rockfish hydrogen'] || {}).sn], [['Technical update saved.'], [null], undefined, undefined]);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1051);
+  s.click('Technical update');
+  s.type('Line 1 stack serial numbers', '', ED);
+  s.click('Save update');
+  s.eq('a line cleared: none for it; the other the next', [toasts().slice(-1), snNames(1051)], [['Technical update saved. Serial number CT-1.'], [null, 'CT-1']]);
+  s.c.closeAllSheets(); s.render();
+  s.clean('named elsewhere');
 });
 
 done();

@@ -245,8 +245,14 @@ a real broker on this machine are described in `test/live/README.md`.
   Ship Out Samples, the order's sheet and Record delivery show each run that way (`ORD.snShow`). The names follow the
   order (`ORD.snFollow`): a new line is named, more units take the customer's next, fewer drop the last ones, another
   customer gives its own next, each said in the history; two pages naming at once merge with the later page's moved on
-  (`ORD.snMerge`). Import CSV names the units of orders not shipped yet, unless unticked; orders saved before keep what
-  they have. Requirements the spec makes count as an order's from the start, so an order imported or
+  (`ORD.snMerge`). Import CSV names the units of orders not shipped yet, unless unticked. Orders added before then, or
+  imported without names, that haven't shipped (`ORD.snOpen`) take CT names too (December 1): once, by the CTO or the
+  CEO from Settings › Serial numbers, listed first with a CSV, each customer's next numbers, oldest order first, on the
+  lines technical hasn't named (`ORD.snOlderPlan`, `snOlder`; `numbering.snOlder` says when, by whom, how many), each
+  order following them from then on with a line in its history. Until then their technical update offers each such
+  line its customer's next (`ORD.snNext`), given from the document as it is when saved (`ORD.snGive` with the lines left
+  as they were); names given meanwhile are kept. Orders that shipped keep the names on their labels and certificates,
+  the PO number and a count. Requirements the spec makes count as an order's from the start, so an order imported or
   saved before its spec made them isn't reopened by saving them (`ORD.reopens` given the catalog). PO numbers count by
   customer once the CTO or the CEO renumbers them in Settings › PO numbers (November 19, once): each customer's orders
   from 1001 by order date, across their types (TAM-MEM-1001, TAM-CCM-1002), then each new order its customer's next

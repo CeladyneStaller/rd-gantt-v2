@@ -6926,7 +6926,8 @@ const MERGE = (function () {
               codes, set on a customer's first numbered order; type codes when changed from MEM, CCM, UCC,
               MEA, STK, SYS. One counter (seq) numbers every order (decided November 13).
      order.serials, numbering.customers[key].sn   serial numbers (November 19): an order added from then on names
-              each unit CT-1, CT-2 … from its customer's count (sn, the highest given), in line.made.names
+              each unit CT-1, CT-2 … from its customer's count (sn, the highest given), in line.made.names;
+              numbering.snOlder { at, by, orders, units }: older orders not shipped named from Settings (December 1)
    Every list holds records with ids, so kit/merge.js merges two editors' changes record by record;
    ORD.merge adds the one rule it can't know: two orders added at once get different numbers.
 
@@ -7333,9 +7334,10 @@ const ORD = (function () {
     if (Object.keys(m).length) l.made = m; else delete l.made;
   }
   /* an order added from now on names its units: each line with units and no names takes its customer's next, and the
-     order follows them from then on (o.serials). high: snHigh(doc), kept up across a batch. Returns the names given,
-     as shown ('' none) */
-  function snGive(doc, P, o, high) {
+     order follows them from then on (o.serials). high: snHigh(doc), kept up across a batch; only: the ids of the lines
+     to name (December 1: the technical update names the lines left as they were), else every one. Returns the names
+     given, as shown ('' none) */
+  function snGive(doc, P, o, high, only) {
     if (!rec(doc) || !rec(o)) return '';
     o.serials = true;
     const k = custKey(o.customer), h = high || snHigh(doc);
@@ -7343,7 +7345,7 @@ const ORD = (function () {
     const from = (h[k] || 0) + 1;
     arr(o.lines).forEach((l) => {
       const n = snUnits(P, l);
-      if (!n || (rec(l.made) && String(l.made.names || '').trim())) return;
+      if (!n || (rec(l.made) && String(l.made.names || '').trim()) || (only && only.indexOf(l.id) < 0)) return;
       const a = (h[k] || 0) + 1;
       h[k] = a + n - 1;
       snPut(l, n === 1 ? SN_PRE + a : SN_PRE + a + ' thru ' + SN_PRE + h[k]);
@@ -7385,6 +7387,72 @@ const ORD = (function () {
   function snWords(list, o) {
     const ls = arr(o && o.lines);
     return arr(list).map((x) => (ls.length > 1 ? 'line ' + (ls.findIndex((l) => rec(l) && l.id === x.lineId) + 1) + ' ' : '') + 'serial numbers ' + fixTxt(x.from) + ' to ' + fixTxt(x.to));
+  }
+  /* ------------------------------------------------------------ serial numbers for older orders (December 1)
+     Asked (Corey, December 1): "There is an error on the Orders system. Sample nomenclature should be CT-1, CT-2, CT-3,
+     etc for every customer and automatically number based on the total samples to that customer. The order current show
+     "The PO number and a count, one per item; labels and the certificate use it." for nomenclature. That is wrong."
+     Decided (S-1 to S-3, the defaults): an order not named when it was added (saved before November 19, or imported
+     without names) that hasn't shipped takes CT names on the lines technical hasn't named, from its customer's next
+     numbers, each customer's oldest order first, so no CT name already given changes; once, by the CTO or the CEO from
+     Settings, listed before it saves (snOlder). Orders that shipped keep the names on their labels and certificates.
+     Until then, the technical update offers such an order its customer's next CT names (snNext), given when it's saved. */
+  /* an order whose units may still take CT names: not named when added, not shipped, not cancelled */
+  function snOpen(o) { return rec(o) && !o.serials && !o.cancelled && !arr(o.shipments).length; }
+  /* its lines that would take them: units, and no names yet */
+  function snBare(P, o) { return arr(o && o.lines).filter((l) => rec(l) && snUnits(P, l) > 0 && !(rec(l.made) && String(l.made.names || '').trim())); }
+  /* the names an open order's bare lines would take now, a preview: { <line id>: 'CT-13 thru CT-22' } */
+  function snNext(doc, P, o) {
+    const out = {}, k = custKey(o && o.customer);
+    if (!snOpen(o) || !k) return out;
+    let n = snHigh(doc)[k] || 0;
+    snBare(P, o).forEach((l) => { const u = snUnits(P, l), a = n + 1; n += u; out[l.id] = u === 1 ? SN_PRE + a : SN_PRE + a + ' thru ' + SN_PRE + n; });
+    return out;
+  }
+  /* what naming the older orders would do: each open order with bare lines, by order date, oldest first (ties by
+     number), each line from its customer's next. { rows: [{ id, o, customer, on, ref, lines: [{ lineId, n, text }] }],
+     orders, units, high: { <customer key>: the highest it would give } } */
+  function snOlderPlan(doc, P) {
+    const out = { rows: [], orders: 0, units: 0, high: {} };
+    if (!rec(doc) || !rec(doc.orders)) return out;
+    const high = snHigh(doc);
+    orderList(doc).filter((o) => snOpen(o) && custKey(o.customer) && snBare(P, o).length)
+      .sort((a, b) => (num(a.receivedOn) == null ? 1e12 : a.receivedOn) - (num(b.receivedOn) == null ? 1e12 : b.receivedOn) || (num(a.no) || 0) - (num(b.no) || 0))
+      .forEach((o) => {
+        const k = custKey(o.customer), lines = [];
+        snBare(P, o).forEach((l) => {
+          const u = snUnits(P, l), a = (high[k] || 0) + 1;
+          high[k] = a + u - 1;
+          out.high[k] = high[k];
+          out.units += u;
+          lines.push({ lineId: l.id, n: u, text: u === 1 ? SN_PRE + a : SN_PRE + a + ' thru ' + SN_PRE + high[k] });
+        });
+        out.rows.push({ id: o.id, o: o, customer: String(o.customer || '').trim(), on: num(o.receivedOn), ref: label(o), lines: lines });
+        out.orders++;
+      });
+    return out;
+  }
+  /* each line of a row as its history and the list say it: "CT-6 thru CT-8", or "line 2 CT-9 thru CT-12" */
+  function snOlderWords(r) {
+    const ls = arr(r && r.o && r.o.lines);
+    return arr(r && r.lines).map((x) => (ls.length > 1 ? 'line ' + (ls.findIndex((l) => rec(l) && l.id === x.lineId) + 1) + ' ' : '') + x.text).join('; ');
+  }
+  /* when they were named, by whom, how many: numbering.snOlder, or null */
+  function snOlderDone(doc) { return rec(doc) && rec(doc.numbering) && rec(doc.numbering.snOlder) ? doc.numbering.snOlder : null; }
+  /* name them as snOlderPlan says: each bare line its names, each order follows them from then on (o.serials) with a line
+     in its history, each customer's count its highest; numbering.snOlder says when, who and how many. ctx: { now, who }.
+     Returns { orders, units } */
+  function snOlder(doc, P, ctx) {
+    const c = rec(ctx) ? ctx : {}, plan = snOlderPlan(doc, P);
+    if (!plan.orders) return { orders: 0, units: 0 };
+    plan.rows.forEach((r) => {
+      r.lines.forEach((x) => { snPut(arr(r.o.lines).find((l) => rec(l) && l.id === x.lineId), x.text); });
+      r.o.serials = true;
+      r.o.history = arr(r.o.history).concat([{ id: newId('h'), at: c.now, by: String(c.who || ''), what: 'Serial numbers given from Settings: ' + snOlderWords(r) }]);
+    });
+    Object.keys(plan.high).forEach((k) => { snKeep(doc, plan.rows.find((r) => custKey(r.customer) === k).customer, plan.high[k]); });
+    doc.numbering.snOlder = { at: c.now, by: String(c.who || ''), orders: plan.orders, units: plan.units };
+    return { orders: plan.orders, units: plan.units };
   }
   /* two editors naming units at once: the merged document's CT names this page gave that the other editor also gave,
      to another line of the same customer, move to the customer's next (with a line in the order's history), and each
@@ -11126,6 +11194,7 @@ const ORD = (function () {
     AXIS_WORD: AXIS_WORD, DIMS: DIMS, dimsOf: dimsOf, dimText: dimText, dimArea: dimArea, specWords: specWords, sizesProblem: sizesProblem,
     MADE: MADE, PROC: PROC, madeWords: madeWords, procOf: procOf, nameRange: nameRange, madeNames: madeNames, madeLog: madeLog, madeLogNext: madeLogNext, rejected: rejected, delivered: delivered,
     SN_PRE: SN_PRE, SN_MAX: SN_MAX, snItems: snItems, snText: snText, snShow: snShow, snUnits: snUnits, snHigh: snHigh, snGive: snGive, snFollow: snFollow, snWords: snWords, snMerge: snMerge,
+    snOpen: snOpen, snBare: snBare, snNext: snNext, snOlderPlan: snOlderPlan, snOlderWords: snOlderWords, snOlder: snOlder, snOlderDone: snOlderDone,
     custKey: custKey, numbering: numbering, typeCode: typeCode, cleanCode: cleanCode, codeOk: codeOk, codeCandidates: codeCandidates, proposeCode: proposeCode, codes: codes,
     customerCode: customerCode, codeProblem: codeProblem, storeCode: storeCode, refFor: refFor, number: number, findText: findText,
     perCustomer: perCustomer, custNos: custNos, custNext: custNext, findRef: findRef, renamed: renamed, renumberPlan: renumberPlan, renumber: renumber,

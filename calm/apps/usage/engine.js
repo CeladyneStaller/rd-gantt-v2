@@ -55,7 +55,7 @@ const USG = (function () {
     'kb.tile': 'Kanban tile', 'kb.config': 'Board settings',
     'fmea.edit': 'Add or edit a problem (FMEA)', 'fmea.exp': 'Evidence experiment (FMEA)', 'step.trees': 'Logic trees', 'step.rec': 'Record the outcome',
     'etb.exp': 'Experiment', 'etb.detail': 'Experiment result', 'etb.issues': 'Validation issues', 'etb.settings': 'Logic tree settings',
-    'ord.add': 'Add order', 'ord.order': 'Open an order', 'ord.procs': 'Order processes', 'ord.renum': 'Renumber by customer', 'ord.delete': 'Delete orders',
+    'ord.add': 'Add order', 'ord.order': 'Open an order', 'ord.procs': 'Order processes', 'ord.renum': 'Renumber by customer', 'ord.snolder': 'Name older orders’ units', 'ord.delete': 'Delete orders',
     'ord.answer': 'Answer technical agreement', 'ord.approve': 'Approve technical agreement', 'ord.update': 'Technical update',
     'ord.mark': 'Mark a step', 'ord.ship': 'Record shipment', 'ord.po': 'PO numbers', 'ord.usekr': 'Use in a key result',
     'ord.rule': 'Order tracking', 'ord.custom': 'Custom tracking', 'ord.align': 'Bring orders in line with the rule',

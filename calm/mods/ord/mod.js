@@ -2123,8 +2123,10 @@ const ORDERS = (function () {
     });
     pushOr(C, 'ord.update', { id: id }, { lines: lines, finished: iso(o.made && o.made.finishedOn), shipOn: '', exporterRef: '', carrier: '', tracking: '', site: {} });
   }
-  /* the names each line's items take, from the counts as typed */
+  /* the names each line's items take: an older order not shipped, its customer's next CT names, given when the update is
+     saved (December 1); one that shipped, from the PO number, with the counts as typed (its labels and certificates) */
   function updNames(C, o, d) {
+    if (ORD.snOpen(o)) return ORD.snNext(docOf(C), P(C), o);
     return ORD.madeNames(P(C), Object.assign({}, o, { lines: (o.lines || []).map((l) => Object.assign({}, l, { made: { count: num(((d.lines || {})[l.id] || {}).count) } })) }));
   }
   function updPlan(C, o, d) {
@@ -2180,9 +2182,11 @@ const ORDERS = (function () {
       return {
         k: 'ul-' + l.id, title: 'Line ' + (i + 1) + ' · ' + ORD.lineText(Pf, l), showTitle: many, what: w.what, fromKey: many ? 'Line ' + (i + 1) : 'Quantity',
         qty: ORD.qtyText(l.qty, l.unit) + (l.unit ? '' : ' × ' + ORD.lineName(Pf, l)), dims: ORD.specWords(Pf, l), hasDims: !!ORD.specWords(Pf, l),
-        namesLabel: w.names, names: x.names == null ? names[l.id] || '' : x.names, onNames: bind(base + 'names'), namesAria: ar(w.names),
-        namesHint: o.serials ? 'Named when the order was added, one per unit, counting on for each customer. Rename any; “CT-1 thru CT-10” reads as each of the ten.'   // November 19
-          : w.fromRef && o.ref ? 'The PO number and a count, one per item; labels and the certificate use it.' : w.fromRef ? 'Made from the PO number once the order has one in the new format.' : 'Their own serial series.',
+        namesLabel: w.names, names: x.names == null ? (l.made && String(l.made.names || '').trim() ? l.made.names : names[l.id] || '') : x.names, onNames: bind(base + 'names'), namesAria: ar(w.names),   // named since it opened: those
+        namesHint: o.serials || (ORD.snOpen(o) && !names[l.id]) ? 'One name a unit, counting on for each customer. Rename any; “CT-1 thru CT-10” reads as each of the ten.'   // November 19
+          : ORD.snOpen(o) ? 'Its customer’s next serial numbers, one per unit, given when you save. Rename any; “CT-1 thru CT-10” reads as each of the ten.'   // an older order (December 1)
+          : w.fromRef && o.ref && (o.shipments || []).length ? 'Shipped before serial numbers, named from the PO number and a count: its labels and certificate keep these.'   // as it shipped (December 1)
+          : w.fromRef && o.ref ? 'Named from the PO number and a count, as before serial numbers.' : w.fromRef ? 'Made from the PO number once the order has one in the new format.' : 'Their own serial series.',
         countLabel: w.count, count: str(x.count), onCount: bind(base + 'count'), countAria: ar(w.count),
         countHint: (ORD.madeLog(o, l).length ? 'So far ' + logWords(C, ORD.madeLog(o, l)) + '. ' : '') + 'A new count is dated by the finished date, or today.',
         proc: ORD.procOf(lk).map((p) => ({ k: 'up-' + l.id + '-' + p[0], label: p[1], aria: ar(p[1]), v: str((x.proc || {})[p[0]]), isNum: p[2] === 'num', on: bind(base + 'proc.' + p[0]) })),
@@ -2245,11 +2249,17 @@ const ORDERS = (function () {
     const badSite = pl.site.find((x) => x.bad);
     if (badSite) { C.sheetErr((badSite.r.step.doneLabel || badSite.r.name) + ' must be a date.'); return; }
     const names = updNames(C, o, d);
+    /* an older order not shipped (December 1): the lines offered their customer's next CT names, left as they were, take
+       them from the document as it is when saved, so two at once never share one; a line left as it was keeps names
+       given since the update opened (from Settings, or another page) */
+    const open = ORD.snOpen(o), giveTo = [], untouched = [];
     const made = {};
     for (let i = 0; i < (o.lines || []).length; i++) {
       const l = o.lines[i], x = (d.lines || {})[l.id] || {}, lk = ORD.lineKind(Pf, l), at = (o.lines.length > 1 ? 'Line ' + (i + 1) + ': ' : '');
       const m = {};
-      const nm = x.names == null ? names[l.id] || '' : String(x.names).trim();
+      if (x.names == null) untouched.push(l.id);
+      if (open && x.names == null && names[l.id]) giveTo.push(l.id);
+      const nm = x.names == null ? (open ? '' : names[l.id] || '') : String(x.names).trim();
       if (nm) m.names = nm;
       const cTxt = String(x.count == null ? '' : x.count).trim();
       if (cTxt) { const c = num(cTxt); if (c == null || c < 0) { C.sheetErr(at + 'the number made must be a number.'); return; } m.count = c; }
@@ -2268,18 +2278,21 @@ const ORDERS = (function () {
       made[l.id] = m;
     }
     const step = pl.mrow;
+    let given = '';
     const ok = change(C, o.id, (oo, x) => {
       oo.lines.forEach((l) => {
         const m = made[l.id];
         if (!m) return;
+        if (untouched.indexOf(l.id) >= 0 && l.made && String(l.made.names || '').trim()) m.names = l.made.names;   // named meanwhile: kept
         /* the count kept with its date, for key results on what's made (November 14, row 7) */
         const log = ORD.madeLogNext(oo, l, m.count, pl.fin != null ? pl.fin : x.today);
         if (log.length) m.log = log;
         if (Object.keys(m).length) l.made = Object.assign(m, { at: x.now, by: x.who }); else delete l.made;
       });
+      given = giveTo.length && ORD.snOpen(oo) ? ORD.snGive(x.doc, Pf, oo, null, giveTo) : '';   // before a shipment it records
       oo.made = Object.assign({}, oo.made || {}, { at: x.now, by: x.who });
       if (pl.fin != null) oo.made.finishedOn = pl.fin; else delete oo.made.finishedOn;
-      const did = [];
+      const did = given ? ['serial number' + (/,| thru /.test(given) ? 's ' : ' ') + given] : [];
       const markOne = (i, on) => {
         const st = oo.steps[i];
         st.doneOn = on; st.doneAt = x.now; st.doneBy = x.who;
@@ -2302,7 +2315,7 @@ const ORDERS = (function () {
     });
     if (!ok) return;
     const siteDone = pl.site.filter((y) => y.mark).map((y) => y.r.name);
-    C.toast('Technical update saved.' + (pl.markBuild ? ' ' + F.list(pl.mrows.map((r) => r.name)) + (pl.mrows.length > 1 ? ' are' : ' is') + ' done.' : '') + (pl.doShip ? ' Shipped; Sales is asked to confirm delivery.' : '') + (siteDone.length ? ' ' + F.list(siteDone) + (siteDone.length > 1 ? ' are' : ' is') + ' done.' : ''), 'ok');
+    C.toast('Technical update saved.' + (given ? ' Serial number' + (/,| thru /.test(given) ? 's ' : ' ') + given + '.' : '') + (pl.markBuild ? ' ' + F.list(pl.mrows.map((r) => r.name)) + (pl.mrows.length > 1 ? ' are' : ' is') + ' done.' : '') + (pl.doShip ? ' Shipped; Sales is asked to confirm delivery.' : '') + (siteDone.length ? ' ' + F.list(siteDone) + (siteDone.length > 1 ? ' are' : ' is') + ' done.' : ''), 'ok');
     C.closeSheet();
   }
 
@@ -4130,6 +4143,7 @@ const ORDERS = (function () {
       open: () => openProcs(C),
       hint: 'Shared by every business division, not just this browser. Sales leads, the CTO and the CEO can edit; everyone else can view.',
       po: poSummary(C),
+      sn: snOlderSummary(C),   // serial numbers for older orders (December 1)
       deleted: canDelete(C) ? deletedLog(C) : null,
       fixes: canDelete(C) ? fixLogVM(C) : null   // corrections to completed orders (November 19)
     };
@@ -4271,6 +4285,60 @@ const ORDERS = (function () {
         if (!ok || !res) { C.sheetErr('Nothing renumbered: each customer counts its own orders already.'); return; }
         C.closeSheet();   // back to Settings, which says so
         C.toast(res.moved ? 'Renumbered ' + F.plural(res.moved, 'order') + ' by customer.' : 'PO numbers count by customer now.', 'ok');
+      }
+    };
+  }
+
+  /* ------------------------------------------------------------ serial numbers for older orders (December 1)
+     Asked: "Sample nomenclature should be CT-1, CT-2, CT-3, etc for every customer and automatically number based on the
+     total samples to that customer." Decided (S-1 to S-3): older orders not shipped yet take CT names on the lines
+     technical hasn't named, from each customer's next numbers, oldest order first, so no CT name already given changes;
+     once, by the CTO or the CEO from Settings, listed before it saves. Orders that shipped keep theirs (ORD.snOlder). */
+  const snCount = (n, one) => F.n(n) + ' ' + (n === 1 ? one : one + 's');   // 1,405 units
+  function snOlderSummary(C) {
+    const doc = docOf(C);
+    if (!doc) return null;
+    const plan = canDelete(C) ? ORD.snOlderPlan(doc, P(C)) : { orders: 0 }, done = ORD.snOlderDone(doc);
+    if (plan.orders) {
+      const one = plan.orders === 1;
+      return { text: snCount(plan.orders, 'order') + ' not shipped yet ' + (one ? 'has' : 'have') + ' no serial numbers on ' + snCount(plan.units, 'unit') + ': ' + (one ? 'it was' : 'they were') +
+        ' added before serial numbers, or imported without them. Naming ' + (one ? 'it gives it its' : 'them gives each its') + ' customer’s next CT numbers, oldest order first.', open: () => openSnOlder(C) };
+    }
+    if (!done) return null;
+    return { text: personName(C, done.by) + ' named the units of ' + snCount(num(done.orders) || 0, 'older order') + (num(done.at) != null ? ' on ' + F.stamp(done.at) : '') + ': ' +
+      snCount(num(done.units) || 0, 'serial number') + '. Orders added since are named when they’re added.', open: null };
+  }
+  function openSnOlder(C) {
+    if (!canDelete(C) || !docOf(C) || !ORD.snOlderPlan(docOf(C), P(C)).orders) return;
+    C.closeMenus();
+    if (C.sheet()) C.pushSheet('ord.snolder', {}, {}); else C.openSheet('ord.snolder', {}, {});
+  }
+  function snOlderVM(C) {
+    const doc = docOf(C);
+    if (!doc || !canDelete(C)) return { gone: true, title: 'Serial numbers for older orders', sub: doc ? 'Only the CTO and the CEO name them.' : 'The orders aren’t loaded yet.' };
+    const plan = ORD.snOlderPlan(doc, P(C));
+    if (!plan.orders) return { gone: true, title: 'Serial numbers for older orders', sub: 'Done: every order not shipped yet has its serial numbers.' };
+    const rows = plan.rows.slice(0, 40).map((r) => ({ k: 'so-' + r.id, customer: r.customer, on: r.on != null ? F.dayAuto(r.on, C.D.today) : '—', ref: r.ref, names: ORD.snOlderWords(r) }));
+    const csv = ORD.csvText([['Customer', 'Order date', 'PO number', 'Line', 'Serial numbers']].concat([].concat.apply([], plan.rows.map((r) => r.lines.map((x) =>
+      [r.customer, r.on != null ? F.iso(r.on) : '', r.ref, String(arr(r.o.lines).findIndex((l) => l && l.id === x.lineId) + 1), x.text])))));
+    return {
+      title: 'Name the units of older orders?', sub: 'Serial numbers, for orders not shipped yet',
+      sum: snCount(plan.orders, 'order') + ' ' + (plan.orders === 1 ? 'gets' : 'get') + ' serial numbers for ' + snCount(plan.units, 'unit') + '.',
+      rows: rows, more: plan.rows.length > rows.length ? 'And ' + snCount(plan.rows.length - rows.length, 'more order') + '; the list has them all.' : '', hasMore: plan.rows.length > rows.length,
+      body: 'Each customer’s orders take its next CT numbers, oldest order first, so CT names already given don’t change. Lines technical has named keep their names, and orders that shipped keep the names on their labels and certificates. Each order’s history says what it was given, and from then on its names follow its quantity, as an order added since November 19 does.',
+      href: 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + csv), file: 'serial-numbers-for-older-orders.csv',
+      goLabel: 'Name the units of ' + snCount(plan.orders, 'order'),
+      go: () => {
+        const who = me(C), now = C.now();
+        let res = null;
+        const ok = C.mutate((D) => {
+          if (!D.orders || !D.orders.orders) return false;
+          res = ORD.snOlder(D.orders, P(C), { now: now, who: who });
+          return res.orders ? undefined : false;
+        });
+        if (!ok) { C.toast('Nothing named: they were named on another page.', 'info'); return; }   // the sheet then says it's done
+        C.closeSheet();   // back to Settings, which says so
+        C.toast('Named the units of ' + snCount(res.orders, 'order') + ': ' + snCount(res.units, 'serial number') + '.', 'ok');
       }
     };
   }
@@ -4506,7 +4574,7 @@ const ORDERS = (function () {
   }
 
   return { numberSoon: numberSoon, tabOn: tabOn, tabVM: tabVM, count: count, open: openOrder, openFor: openFor, openProcs: openProcs, needsVM: needsVM, settingsVM: settingsVM, search: search,
-    orderVM: orderVM, addVM: addVM, answerVM: answerVM, approveVM: approveVM, shipVM: shipVM, markVM: markVM, procsVM: procsVM, updateVM: updateVM, poVM: poVM, openPo: openPo,
+    orderVM: orderVM, addVM: addVM, answerVM: answerVM, approveVM: approveVM, shipVM: shipVM, markVM: markVM, procsVM: procsVM, updateVM: updateVM, poVM: poVM, openPo: openPo, snOlderVM: snOlderVM, openSnOlder: openSnOlder,
     hook: hook, tileInfo: tileInfo, gateInfo: gateInfo, setInfo: setInfo, targetLock: targetLock, tileMove: tileMove, tileColRefusal: tileColRefusal, stageCaption: stageCaption,
     ruleVM: ruleVM, customVM: customVM, alignVM: alignVM, openRule: openRule,
     useKrVM: useKrVM, openUseKr: openUseKr, msStep: msStep, canUseKr: canUseKr, krViews: krViews,
@@ -4541,6 +4609,7 @@ MODS.ord = {
       usekr: kind === 'ord.usekr' ? ORDERS.useKrVM(C, s) : null,
       del: kind === 'ord.delete' ? ORDERS.deleteVM(C, s) : null,
       renum: kind === 'ord.renum' ? ORDERS.renumVM(C, s) : null,
+      snolder: kind === 'ord.snolder' ? ORDERS.snOlderVM(C) : null,
       back: (C.state.sheets || []).length > 1
     };
   },

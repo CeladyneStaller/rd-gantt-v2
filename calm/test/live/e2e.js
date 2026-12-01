@@ -1953,6 +1953,7 @@ add('Orders: a From stock order, its agreement skipped, is tracked from its shee
   const o41 = (await ordersOn()).find((o) => o.no === 1041);
   const d = (await broker.get('EXEC-DIV-FC')).doc;
   T.eq('on the broker: Picked and packed (passed) and Shipped, bound to PO-1041', d.stageGates.filter((g) => g.orderId === o41.id).map((g) => [g.name, g.actualDate != null]), [['Picked and packed', true], ['Shipped', false]]);
+  await live.waitFor(async () => puts(r).some((x) => x.path === '/state/orders'), { timeout: 10000, what: 'the order’s history on the broker' });   // saved after the objective's document
   T.eq('Execution: wrote the objective\'s document, and the order\'s history in the Orders document', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))].sort(), ['/state/EXEC-DIV-FC 200', '/state/orders 200']);
   T.eq('Execution: no errors', clean(r), []);
   await r.close();
@@ -2912,6 +2913,77 @@ add('Orders app: an order added names its units CT-1, CT-2 … for its customer,
   T.eq('no errors', clean(r), []);
   await r.close();
   await broker.saveAs('orders', (d) => { delete d.orders[o.id]; if (d.numbering && d.numbering.customers) delete d.numbering.customers['serial test co']; return d; });
+});
+
+add('Orders app: older orders not shipped yet take their customer’s next CT names, once, from Settings: listed first, one PUT, the broker keeps each line’s names and the count; Ship Out Samples shows each run; an older order’s technical update gives its own as it saves', async () => {
+  const CO = 'Older Test Co';
+  let keep = null, day = 0;
+  const mk = (t, id, no, on, lines, extra) => Object.assign(JSON.parse(JSON.stringify(t)), {
+    id: id, no: no, cno: no - 200, ref: 'OTC-STK-' + (no - 200), formerRefs: [], customer: CO, receivedOn: on, shipBy: on - 30, lines: lines, serials: false, shipments: [], acceptance: null, invoice: null, payments: [],
+    cancelled: null, agreement: null, pastAgreements: [], made: null, history: [], files: [], requirements: [],
+    steps: t.steps.map((st) => { const x = JSON.parse(JSON.stringify(st)); ['doneOn', 'doneAt', 'doneBy', 'skipped', 'note', 'expectedOn'].forEach((k) => { delete x[k]; }); return x; })
+  }, extra || {});
+  const ln = (id, qty, names) => Object.assign({ id: id, productId: 'PRD-EL-1', modelId: 'MDL-EL-1-1', kind: 'stack', qty: qty, unit: 'stacks', unitPrice: 1000 }, names ? { made: { names: names } } : {});
+  await broker.saveAs('orders', (d) => {
+    keep = JSON.parse(JSON.stringify(d));
+    const t = Object.values(d.orders).find((o) => o.no === 1043);
+    day = t.receivedOn;
+    Object.values(d.orders).forEach((o) => { if (!o.cancelled && !(o.shipments || []).length) o.serials = true; });   // the others named already, for this section
+    d.orders['otc-a'] = mk(t, 'otc-a', 1201, day, [ln('l1', 3)]);
+    d.orders['otc-b'] = mk(t, 'otc-b', 1202, day - 5, [ln('l1', 1), ln('l2', 2)]);
+    d.orders['otc-n'] = mk(t, 'otc-n', 1203, day - 9, [ln('l1', 2, 'CT-1 thru CT-2')], { serials: true });
+    d.numbering = Object.assign({ customers: {}, types: {} }, d.numbering || {});
+    d.numbering.customers = Object.assign({}, d.numbering.customers, { 'older test co': { name: CO, code: 'OTC', seq: 1003, sn: 2 } });
+    return d;
+  });
+  let r = await page(FILES.orders);   // the CTO
+  await waitText(r, 'Needs attention');
+  const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+  await p.getByRole('navigation', { name: 'Orders pages' }).getByRole('button', { name: 'Settings' }).click();
+  await waitText(r, '2 orders not shipped yet have no serial numbers on 6 units');
+  await p.getByRole('button', { name: 'Name their units…' }).click();
+  await waitText(r, '2 orders get serial numbers for 6 units.');
+  const tbl = ed.locator('[data-k="ord-snolder-tbl"] tbody tr');
+  T.eq('the list: oldest order first, each from the customer’s next, past the names it gave', [await tbl.locator('td:nth-child(3)').allInnerTexts(), await tbl.locator('td:nth-child(4)').allInnerTexts()],
+    [['OTC-STK-1002', 'OTC-STK-1001'], ['line 1 CT-3; line 2 CT-4 thru CT-5', 'CT-6 thru CT-8']]);
+  T.eq('the list to download', await ed.locator('[data-k="ord-snolder-csv"]').getAttribute('download'), 'serial-numbers-for-older-orders.csv');
+  await ed.getByRole('button', { name: 'Name the units of 2 orders', exact: true }).click();
+  await live.waitFor(async () => !!((await ordersOn()).find((o) => o.id === 'otc-a') || {}).serials, { timeout: 10000, what: 'the names on the broker' });
+  const os = await ordersOn(), by = (id) => os.find((o) => o.id === id), nb = (await broker.get('orders')).doc.numbering;
+  T.eq('on the broker: each line its names, each order following them with a line in its history; the count; when and by whom',
+    [['otc-b', 'otc-a', 'otc-n'].map((id) => by(id).lines.map((l) => (l.made || {}).names || null)), ['otc-b', 'otc-a'].map((id) => [by(id).serials, by(id).history.slice(-1)[0].what]),
+      nb.customers['older test co'].sn, [nb.snOlder.by, nb.snOlder.orders, nb.snOlder.units]],
+    [[['CT-3', 'CT-4 thru CT-5'], ['CT-6 thru CT-8'], ['CT-1 thru CT-2']], [[true, 'Serial numbers given from Settings: line 1 CT-3; line 2 CT-4 thru CT-5'], [true, 'Serial numbers given from Settings: CT-6 thru CT-8']],
+      8, ['corey@celadyne.com', 2, 6]]);
+  await waitText(r, 'Corey Staller named the units of 2 older orders');
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship');
+  await waitText(r, 'columns shown');
+  const p2 = r.page, grid = p2.locator('[data-k="oa-grid"]'), ed2 = p2.locator('aside[aria-label="Editor"]');
+  await p2.getByRole('button', { name: 'Columns', exact: true }).click();
+  await ed2.getByRole('checkbox', { name: 'Serial numbers or names', exact: true }).check();
+  await ed2.locator('.sh-foot').getByRole('button', { name: 'Done' }).click();
+  await grid.getByRole('button', { name: 'Change Serial numbers or names: OTC-STK-1001, line 1, now CT-6 thru CT-8', exact: true }).waitFor({ timeout: 5000 });
+  T.ok(true, 'Ship Out Samples shows the run');
+  T.eq('no errors, nothing written', [clean(r), puts(r).filter((x) => /^\/state\//.test(x.path)).length], [[], 0]);
+  await r.close();
+  await broker.saveAs('orders', (d) => { d.orders['otc-c'] = mk(d.orders['otc-a'], 'otc-c', 1204, day + 1, [ln('l1', 2)]); d.numbering.customers['older test co'].seq = 1004; return d; });
+  r = await page(FILES.orders + '?order=OTC-STK-1004');
+  await waitText(r, 'OTC-STK-1004 · Older Test Co');
+  const ed3 = r.page.locator('aside[aria-label="Editor"]');
+  await ed3.locator('[data-k="ord-upd"]').getByRole('button', { name: 'Technical update' }).click();
+  T.eq('its technical update offers the customer’s next', await ed3.getByLabel('Stack serial numbers', { exact: true }).inputValue(), 'CT-9 thru CT-10');
+  await ed3.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await waitText(r, 'Technical update saved. Serial numbers CT-9 thru CT-10.');
+  await live.waitFor(async () => !!((await ordersOn()).find((o) => o.id === 'otc-c') || {}).serials, { timeout: 10000, what: 'the update on the broker' });
+  const c = (await ordersOn()).find((o) => o.id === 'otc-c');
+  T.eq('on the broker: given as it saved; the count', [c.lines[0].made.names, (await broker.get('orders')).doc.numbering.customers['older test co'].sn], ['CT-9 thru CT-10', 10]);
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  await broker.saveAs('orders', () => keep);
 });
 
 add('Random walks as the CTO: no errors, only allowed documents written, everything saved', async () => {

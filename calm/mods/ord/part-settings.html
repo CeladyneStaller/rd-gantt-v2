@@ -19,6 +19,13 @@
             </div></sc-if>
           </section>
         </sc-if>
+        <sc-if value="{{ord.settings.sn}}" hint-placeholder-val="{{false}}">
+          <section class="sh-sec" aria-label="Serial numbers" data-k="ord-snsettings">
+            <h3>Serial numbers</h3>
+            <div class="sub">{{ord.settings.sn.text}}</div>
+            <sc-if value="{{ord.settings.sn.open}}" hint-placeholder-val="{{false}}"><div class="row"><button class="btn sm" type="button" onClick="{{ord.settings.sn.open}}">Name their units…</button></div></sc-if>
+          </section>
+        </sc-if>
         <sc-if value="{{ord.settings.deleted}}" hint-placeholder-val="{{false}}">
           <section class="sh-sec" aria-label="Deleted orders" data-k="ord-deleted">
             <h3>Deleted orders</h3>

@@ -945,9 +945,57 @@ function snTests(ORD) {
     ORD.madeNames(P3, { ref: 'BAS-MEM-1001', lines: [{ id: 'l1', productId: 'M', qty: 2 }] })], [{ l1: '' }, { l1: 'BAS-MEM-1001-01 to -02' }]);
   snMergeTests(ORD, P3);
   snImportTests(ORD);
+  snOlderTests(ORD, P3);
   eq('the grid: the column as shown, sorted and grouped that way', [ORD.gridCol('Serial numbers or names').kind, ORD.sortBy(['CT-11, CT-12', 'CT-5 thru CT-9', 'CT-10', 'CT-5, CT-6'], (x) => x, 'names', 'asc'),
     ORD.groupBy(['CT-1, CT-2', 'CT-1 thru CT-2', 'ct-1 thru ct-2'], (x) => x, 'names', 'asc').map((g) => g.label + ' ' + g.items.length)],
     ['names', ['CT-5, CT-6', 'CT-5 thru CT-9', 'CT-10', 'CT-11, CT-12'], ['CT-1 thru CT-2 3']]);
+}
+/* orders not named when added that haven't shipped (December 1): their customer's next CT names, each customer's
+   oldest order first; once, from Settings; until then the technical update offers them */
+function snOlderTests(ORD, P3) {
+  const doc = ORD.blank(), D1 = D('2026-10-01');
+  doc.numbering = { customers: { 'basin hydrogen': { name: 'Basin Hydrogen', code: 'BAS', sn: 5 } }, types: {} };
+  const add = (id, no, cust, on, lines, extra) => { doc.orders[id] = order(Object.assign({ id: id, no: no, customer: cust, receivedOn: on, lines: lines }, extra || {})); return doc.orders[id]; };
+  const names = (o) => o.lines.map((l) => (l.made ? l.made.names : null));
+  const o1 = add('o1', 1001, 'Basin Hydrogen', D1, [{ id: 'l1', productId: 'S', qty: 2 }, { id: 'l2', productId: 'M', qty: 40, unit: 'm²' }, { id: 'l3', productId: 'M', qty: 3, made: { names: 'BAS-MEM-1001-01 to -03', at: 1 } }]);
+  const o3 = add('o3', 1000, 'Basin Hydrogen', D1, [{ id: 'l1', productId: 'S', qty: 1 }]);
+  const o2 = add('o2', 999, 'Basin Hydrogen', D1 + 4, [{ id: 'l1', productId: 'X', qty: 1 }, { id: 'l2', productId: 'S', qty: 2 }]);
+  const o4 = add('o4', 1003, 'basin  hydrogen ', null, [{ id: 'l1', productId: 'S', qty: 1 }]);
+  const k1 = add('k1', 1005, 'Kestrel Fuel', D1 + 1, [{ id: 'l1', productId: 'S', qty: 2 }]);
+  const shipped = add('sh', 998, 'Basin Hydrogen', D1 - 30, [{ id: 'l1', productId: 'S', qty: 2 }], { shipments: [{ id: 's1', on: D1, lines: { l1: 2 } }] });
+  const gone = add('cx', 997, 'Basin Hydrogen', D1 - 20, [{ id: 'l1', productId: 'S', qty: 2 }], { cancelled: { at: 1, by: 'x', why: 'x' } });
+  const named = add('sr', 1004, 'Basin Hydrogen', D1 - 10, [{ id: 'l1', productId: 'S', qty: 5, made: { names: 'CT-1 thru CT-5' } }, { id: 'l2', productId: 'S', qty: 1 }], { serials: true });
+  add('ks', 990, 'Kestrel Fuel', D1 - 40, [{ id: 'l1', productId: 'S', qty: 1, made: { names: 'CT-3' } }], { shipments: [{ id: 's1', on: D1, lines: { l1: 1 } }] });
+  const none = add('nc', 1006, ' ', D1 - 50, [{ id: 'l1', productId: 'S', qty: 1 }]);
+  const area = add('ar', 1007, 'Kestrel Fuel', D1 - 50, [{ id: 'l1', productId: 'M', qty: 10, unit: 'm²' }]);
+  eq('open: not named when added, not shipped, not cancelled', [o1, shipped, gone, named, null].map((o) => ORD.snOpen(o)), [true, false, false, false, false]);
+  eq('its lines to name: units, no names yet', [ORD.snBare(P3, o1).map((l) => l.id), ORD.snBare(P3, o2).map((l) => l.id), ORD.snBare(P3, area), ORD.snBare(P3, null)], [['l1'], ['l1', 'l2'], [], []]);
+  eq('offered now: its customer’s next, one name a unit; none for an order shipped, cancelled, named when added or with no customer',
+    [ORD.snNext(doc, P3, o1), ORD.snNext(doc, P3, o2), ORD.snNext(doc, P3, k1), ORD.snNext(doc, P3, shipped), ORD.snNext(doc, P3, gone), ORD.snNext(doc, P3, named), ORD.snNext(doc, P3, none), ORD.snNext(doc, P3, area)],
+    [{ l1: 'CT-6 thru CT-7' }, { l1: 'CT-6', l2: 'CT-7 thru CT-8' }, { l1: 'CT-4 thru CT-5' }, {}, {}, {}, {}, {}]);
+  const plan = ORD.snOlderPlan(doc, P3);
+  eq('the plan: oldest order first, a tie by number, no date last; each customer from its next; the names technical gave kept',
+    [plan.rows.map((r) => [r.id, r.customer, r.on, r.ref, r.lines]), plan.orders, plan.units, plan.high],
+    [[['o3', 'Basin Hydrogen', D1, 'PO-1000', [{ lineId: 'l1', n: 1, text: 'CT-6' }]],
+      ['o1', 'Basin Hydrogen', D1, 'PO-1001', [{ lineId: 'l1', n: 2, text: 'CT-7 thru CT-8' }]],
+      ['k1', 'Kestrel Fuel', D1 + 1, 'PO-1005', [{ lineId: 'l1', n: 2, text: 'CT-4 thru CT-5' }]],
+      ['o2', 'Basin Hydrogen', D1 + 4, 'PO-999', [{ lineId: 'l1', n: 1, text: 'CT-9' }, { lineId: 'l2', n: 2, text: 'CT-10 thru CT-11' }]],
+      ['o4', 'basin  hydrogen', null, 'PO-1003', [{ lineId: 'l1', n: 1, text: 'CT-12' }]]], 5, 9, { 'basin hydrogen': 12, 'kestrel fuel': 5 }]);
+  eq('in words: “line 2 …” when there are several', plan.rows.map((r) => ORD.snOlderWords(r)), ['CT-6', 'line 1 CT-7 thru CT-8', 'CT-4 thru CT-5', 'line 1 CT-9; line 2 CT-10 thru CT-11', 'CT-12']);
+  eq('a plan changes nothing', [names(o1), o1.serials, doc.numbering.customers['basin hydrogen'].sn, ORD.snOlderDone(doc)], [[null, null, 'BAS-MEM-1001-01 to -03'], undefined, 5, null]);
+  const was = clone({ sh: shipped, cx: gone, sr: named, nc: none, ar: area });
+  eq('named: the lines, the orders follow them, each a line in its history, each customer’s count its highest, when and who',
+    [ORD.snOlder(doc, P3, { now: 7, who: 'corey@x.com' }), names(o3), names(o1), names(k1), names(o2), names(o4), [o1, o2, o3, o4, k1].map((o) => o.serials),
+      o2.history.map((h) => [h.at, h.by, h.what]), o1.lines[2].made, doc.numbering.customers, doc.numbering.snOlder],
+    [{ orders: 5, units: 9 }, ['CT-6'], ['CT-7 thru CT-8', null, 'BAS-MEM-1001-01 to -03'], ['CT-4 thru CT-5'], ['CT-9', 'CT-10 thru CT-11'], ['CT-12'], [true, true, true, true, true],
+      [[7, 'corey@x.com', 'Serial numbers given from Settings: line 1 CT-9; line 2 CT-10 thru CT-11']], { names: 'BAS-MEM-1001-01 to -03', at: 1 },
+      { 'basin hydrogen': { name: 'Basin Hydrogen', code: 'BAS', sn: 12 }, 'kestrel fuel': { name: 'Kestrel Fuel', sn: 5 } }, { at: 7, by: 'corey@x.com', orders: 5, units: 9 }]);
+  eq('when, who, how many, as read back; none on a document without it', [ORD.snOlderDone(doc), ORD.snOlderDone({ numbering: { snOlder: 'x' } }), ORD.snOlderDone(null)], [{ at: 7, by: 'corey@x.com', orders: 5, units: 9 }, null, null]);
+  eq('the orders shipped, cancelled, named when added, with no customer or nothing to name: as they were', clone({ sh: shipped, cx: gone, sr: named, nc: none, ar: area }), was);
+  eq('again: nothing to name, the record kept', [ORD.snOlder(doc, P3, { now: 9, who: 'x' }), ORD.snOlderPlan(doc, P3).orders, doc.numbering.snOlder], [{ orders: 0, units: 0 }, 0, { at: 7, by: 'corey@x.com', orders: 5, units: 9 }]);
+  eq('no orders: nothing', [ORD.snOlderPlan(null, P3), ORD.snOlderWords(null)], [{ rows: [], orders: 0, units: 0, high: {} }, '']);
+  const t = add('t', 1010, 'Basin Hydrogen', D1, [{ id: 'l1', productId: 'S', qty: 2 }, { id: 'l2', productId: 'S', qty: 1 }, { id: 'l3', productId: 'S', qty: 1 }]);
+  eq('the technical update gives only the lines it left as they were', [ORD.snGive(doc, P3, t, null, ['l2', 'l3']), names(t), t.serials, doc.numbering.customers['basin hydrogen'].sn], ['CT-13 thru CT-14', [null, 'CT-13', 'CT-14'], true, 14]);
 }
 /* two editors naming units at once */
 function snMergeTests(ORD, P3) {
@@ -2419,7 +2467,7 @@ const MUTANTS = [
   ["serials: names never cleared", "    if (t) m.names = t; else delete m.names;\n    if (Object.keys(m).length) l.made", "    if (t) m.names = t;\n    if (Object.keys(m).length) l.made"],
   ["serials: new names last", "const m = Object.assign(t ? { names: t } : {}, rec(l.made) ? l.made : {});", "const m = Object.assign({}, rec(l.made) ? l.made : {});"],
   ["serials: an added order doesn't follow", "    o.serials = true;\n", ""],
-  ["serials: names given over a line's own", "if (!n || (rec(l.made) && String(l.made.names || '').trim())) return;", "if (!n) return;"],
+  ["serials: names given over a line's own", "if (!n || (rec(l.made) && String(l.made.names || '').trim()) || (only && only.indexOf(l.id) < 0)) return;", "if (!n || (only && only.indexOf(l.id) < 0)) return;"],
   ["serials: one unit shown as a run", "snPut(l, n === 1 ? SN_PRE + a : SN_PRE + a + ' thru ' + SN_PRE + h[k]);", "snPut(l, SN_PRE + a + ' thru ' + SN_PRE + h[k]);"],
   ["serials: the count not kept when given", "    snKeep(doc, o.customer, h[k]);\n    return h[k] === from", "    return h[k] === from"],
   ["serials: one given said as a run", "return h[k] === from ? SN_PRE + from : SN_PRE + from", "return SN_PRE + from"],
@@ -2456,7 +2504,31 @@ const MUTANTS = [
   ["serials: the file's CT names not counted", "      const high = snHigh(doc);\n      named", "      const high = {};\n      named"],
   ["serials: the column as typed", "'Serial numbers or names': ['names', 'names', 'tech']", "'Serial numbers or names': ['names', 'text', 'tech']"],
   ["serials: sorted as typed", "    if (kind === 'names') return (a, b) => words(snShow(a), snShow(b));\n", ""],
-  ["serials: grouped as typed", "    if (kind === 'names') { const w = snShow(t); return { k: w.toLowerCase(), label: w }; }\n", ""]
+  ["serials: grouped as typed", "    if (kind === 'names') { const w = snShow(t); return { k: w.toLowerCase(), label: w }; }\n", ""],
+  ["serials: the technical update names lines it was given", "(only && only.indexOf(l.id) < 0)) return;", "false) return;"],
+  ["older orders: named when added counted open", "function snOpen(o) { return rec(o) && !o.serials && !o.cancelled", "function snOpen(o) { return rec(o) && !o.cancelled"],
+  ["older orders: cancelled counted open", "!o.serials && !o.cancelled && !arr(o.shipments).length; }", "!o.serials && !arr(o.shipments).length; }"],
+  ["older orders: shipped counted open", "!o.serials && !o.cancelled && !arr(o.shipments).length; }", "!o.serials && !o.cancelled; }"],
+  ["older orders: a line with no units named", "filter((l) => rec(l) && snUnits(P, l) > 0 && !(rec(l.made)", "filter((l) => rec(l) && !(rec(l.made)"],
+  ["older orders: technical's names named over", "snUnits(P, l) > 0 && !(rec(l.made) && String(l.made.names || '').trim())); }", "snUnits(P, l) > 0); }"],
+  ["older orders: offered to any order", "    if (!snOpen(o) || !k) return out;\n", "    if (!k) return out;\n"],
+  ["older orders: offered with no customer", "    if (!snOpen(o) || !k) return out;\n", "    if (!snOpen(o)) return out;\n"],
+  ["older orders: offered from CT-1", "    let n = snHigh(doc)[k] || 0;\n", "    let n = 0;\n"],
+  ["older orders: one unit offered as a run", "out[l.id] = u === 1 ? SN_PRE + a : SN_PRE + a + ' thru ' + SN_PRE + n; });", "out[l.id] = SN_PRE + a + ' thru ' + SN_PRE + n; });"],
+  ["older orders: by number, not date", ".sort((a, b) => (num(a.receivedOn) == null ? 1e12 : a.receivedOn) - (num(b.receivedOn) == null ? 1e12 : b.receivedOn) || (num(a.no) || 0) - (num(b.no) || 0))", ".sort((a, b) => (num(a.no) || 0) - (num(b.no) || 0))"],
+  ["older orders: no date first", "(num(a.receivedOn) == null ? 1e12 : a.receivedOn) - (num(b.receivedOn) == null ? 1e12 : b.receivedOn)", "(num(a.receivedOn) == null ? -1 : a.receivedOn) - (num(b.receivedOn) == null ? -1 : b.receivedOn)"],
+  ["older orders: a tie not by number", " || (num(a.no) || 0) - (num(b.no) || 0))\n      .forEach((o) => {", ")\n      .forEach((o) => {"],
+  ["older orders: no customer named", "filter((o) => snOpen(o) && custKey(o.customer) && snBare(P, o).length)", "filter((o) => snOpen(o) && snBare(P, o).length)"],
+  ["older orders: nothing to name listed", "filter((o) => snOpen(o) && custKey(o.customer) && snBare(P, o).length)", "filter((o) => snOpen(o) && custKey(o.customer))"],
+  ["older orders: each order from the count", "          high[k] = a + u - 1;\n", ""],
+  ["older orders: units not counted", "          out.units += u;\n", ""],
+  ["older orders: one line said as line 1", "map((x) => (ls.length > 1 ? 'line ' + (ls.findIndex((l) => rec(l) && l.id === x.lineId) + 1) + ' ' : '') + x.text).join('; ');", "map((x) => 'line ' + (ls.findIndex((l) => rec(l) && l.id === x.lineId) + 1) + ' ' + x.text).join('; ');"],
+  ["older orders: named orders not followed", "      r.o.serials = true;\n      r.o.history", "      r.o.history"],
+  ["older orders: not in the history", "      r.o.history = arr(r.o.history).concat([{ id: newId('h'), at: c.now, by: String(c.who || ''), what: 'Serial numbers given from Settings: ' + snOlderWords(r) }]);\n", ""],
+  ["older orders: the counts not raised", "    Object.keys(plan.high).forEach((k) => { snKeep(", "    Object.keys(plan.high).forEach((k) => { if (0) snKeep("],
+  ["older orders: when and who not kept", "    doc.numbering.snOlder = { at: c.now, by: String(c.who || ''), orders: plan.orders, units: plan.units };\n", ""],
+  ["older orders: nothing to name still recorded", "    if (!plan.orders) return { orders: 0, units: 0 };\n", ""],
+  ["older orders: when they were named not read", "function snOlderDone(doc) { return rec(doc) && rec(doc.numbering) && rec(doc.numbering.snOlder) ? doc.numbering.snOlder : null; }", "function snOlderDone(doc) { return null; }"]
 ];
 MUTANTS.forEach(([name, from, to]) => {
   if (SRC.indexOf(from) < 0) { FAIL++; console.log('FAIL mutant "' + name + '": its code is gone from kit/orders.js (update the mutant)'); return; }

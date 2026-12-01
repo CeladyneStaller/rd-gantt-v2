@@ -125,7 +125,9 @@ Which documents (mirror today's apps; never write a document today's app doesn't
   and a key result step there was named with the old one. An order added names its units (November 19) in the same
   save of `orders`: its lines' names and its customer's count (`numbering.customers[key].sn`, additive); two pages
   naming units for one customer at once merge on a 412 with the later page's names moved to the customer's next, its
-  history and the notice saying so. Renumbering by
+  history and the notice saying so. Naming older orders' units from Settings (December 1) is one save of `orders`:
+  the lines' names, each order's `serials` and history line, each customer's count and `numbering.snOlder`
+  (additive); a technical update saving an older order's names as Settings names them merges the same way. Renumbering by
   customer (November 19) is one save of `orders`, with Execution's documents where a tile, gate or key result step
   is named with a number an order had; two orders added for one customer at once merge with the later page's on the
   customer's next number.

@@ -206,6 +206,7 @@ async function saveNow(s) { s.flush(3000); await settle(s); s.flush(0); await se
 
 const ord = (s, no) => Object.values(s.c.D.orders.orders).find((o) => o.no === no);
 const brokerOrd = (no) => Object.values(B.doc('orders').orders).find((o) => o.no === no);
+const SAMPLE_ORD = (no) => Object.values(SAMPLE.docs.orders.orders).find((o) => o.no === no);
 const banner = (s) => (s.vals.sh.banner ? s.vals.sh.banner.text : '');
 const toasts = (s) => (s.c.state.toasts || []).map((t) => t.text);
 const closeSheets = (s) => { s.c.closeAllSheets(); s.render(); return s; };
@@ -379,6 +380,47 @@ step('PO numbers by customer: the CTO renumbers from Settings in one save; a lin
   s = await boot(Object.assign({ search: '?order=RID-STK-1043', keepBroker: true }, COREY));
   s.eq('a link with the number it had opens it', [s.c.sheet() && s.c.sheet().kind, s.vals.ord.order && s.vals.ord.order.title], ['ord.order', 'RID-STK-1003 · Ridgeline Power']);
   s.clean('link');
+});
+
+/* December 1: older orders not shipped yet take their customers' next CT names, once, from Settings */
+step('Serial numbers for older orders: the CTO names them from Settings in one save; the broker keeps each line’s names, each customer’s count and when', async () => {
+  const s = await boot(COREY);
+  s.click('Settings', { within: 'oa-pages' });
+  s.click('Name their units…');
+  s.eq('the list', s.vals.ord.snolder.rows.map((r) => [r.ref, r.names]), [['PO-1038', 'CT-1 thru CT-4'], ['PO-1042', 'CT-1'], ['PO-1043', 'CT-5 thru CT-6']]);
+  const etag0 = B.state.orders.etag;
+  s.click('Name the units of 3 orders');
+  await saveNow(s);
+  const puts = B.puts(), bd = B.doc('orders');
+  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch], [['orders'], etag0]);
+  s.eq('on the broker: the names, each order following them, its history; each customer’s count; when, by whom, how many',
+    [[1038, 1042, 1043].map((n) => [brokerOrd(n).lines[0].made.names, brokerOrd(n).serials, brokerOrd(n).history.slice(-1)[0].what]),
+      [bd.numbering.customers['ridgeline power'].sn, bd.numbering.customers['sawtooth h2 hub'].sn], [bd.numbering.snOlder.by, bd.numbering.snOlder.orders, bd.numbering.snOlder.units]],
+    [[['CT-1 thru CT-4', true, 'Serial numbers given from Settings: CT-1 thru CT-4'], ['CT-1', true, 'Serial numbers given from Settings: CT-1'], ['CT-5 thru CT-6', true, 'Serial numbers given from Settings: CT-5 thru CT-6']],
+      [6, 1], ['corey@celadyne.com', 3, 7]]);
+  s.eq('orders that shipped as they were', [1036, 1041].map((n) => [brokerOrd(n).serials, brokerOrd(n).lines.map((l) => (l.made && l.made.names) || null)]), [1036, 1041].map((n) => [SAMPLE_ORD(n).serials, SAMPLE_ORD(n).lines.map((l) => (l.made && l.made.names) || null)]));
+  s.eq('never the portfolio, Sales’ or the specifications', ['portfolio', 'BIZ-DIV-BD', 'SPEC-DIV-FC'].map((id) => B.puts(id).length), [0, 0, 0]);
+  s.clean('older orders named');
+});
+step('an older order’s update saved as the CTO named the older orders (412): no CT name is given twice, and it says so', async () => {
+  const s = await boot(TORU);
+  s.ns.ORDERS.open(s.c, Object.values(s.c.D.orders.orders).find((o) => o.no === 1043).id); s.render();
+  s.click('Technical update', { within: 'Technical update' });
+  s.eq('offered Ridgeline’s next', s.vals.ord.update.lines.map((l) => l.names), ['CT-1 thru CT-2']);
+  const theirs = B.doc('orders');
+  s.ns.ORD.snOlder(theirs, SAMPLE.docs.portfolio, { now: Date.now(), who: 'corey@celadyne.com' });
+  B.put('orders', theirs);                 // named from Settings on another page; this page hasn't polled yet
+  s.click('Save update');
+  await saveNow(s);
+  await settle(s, 40);
+  s.flush(3000);
+  await settle(s, 40);
+  const bd = B.doc('orders');
+  s.eq('on the broker: Settings’ names kept; this page’s moved past them, in its history; the count the highest',
+    [brokerOrd(1038).lines[0].made.names, brokerOrd(1043).lines[0].made.names, brokerOrd(1043).history.slice(-1)[0].what, bd.numbering.customers['ridgeline power'].sn],
+    ['CT-1 thru CT-4', 'CT-7 thru CT-8', 'Serial numbers CT-1 thru CT-2 were given to another order at the same time: now CT-7 thru CT-8', 8]);
+  s.ok(toasts(s).some((t) => /PO-1043’s CT-1 thru CT-2 are now CT-7 thru CT-8: another order was given those serial numbers at the same time\./.test(t)), 'and it says so');
+  s.clean('412, older orders');
 });
 
 /* a sample order made complete, as an import closes one: shipped whole, delivered, invoiced and paid, the rest skipped */

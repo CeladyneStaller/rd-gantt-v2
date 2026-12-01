@@ -2798,7 +2798,7 @@ if (APP === 'exec') {
     s.click('Technical update', { within: 'Technical update' });
     const u = () => s.vals.ord.update;
     s.eq('from the order, then what a stack records', [u().title, u().sub, u().lines[0].qty, u().lines[0].dims, u().lines[0].what, u().lines[0].namesLabel, u().lines[0].names, u().lines[0].count, u().lines[0].proc.map((p) => p.label), u().lines[0].mdims.map((f) => f.label), u().finLabel, u().finHint],
-      ['Technical update', 'Update RID-STK-1038 · Ridgeline Power · Qualify the 10-cell short stack for durability testing', '4 × Tera 25-30-R5', 'Height 820 ± 3 mm', 'Stacks built', 'Stack serial numbers', '', '4', ['Cells per stack, as built', 'Compression'], ['Height as built', 'Weight as built'], 'Factory test passed', 'Marks Built and tested.']);
+      ['Technical update', 'Update RID-STK-1038 · Ridgeline Power · Qualify the 10-cell short stack for durability testing', '4 × Tera 25-30-R5', 'Height 820 ± 3 mm', 'Stacks built', 'Stack serial numbers', 'CT-1 thru CT-4', '4', ['Cells per stack, as built', 'Compression'], ['Height as built', 'Weight as built'], 'Factory test passed', 'Marks Built and tested.']);
     s.eq('abroad: the exporter ref is asked', u().exportHint, 'Shipping to Canada: it goes on the commercial invoice.');
     s.type('Stack serial numbers', 'T25-R5-0038 to -0041', ED);
     s.type('Cells per stack, as built', 'ten', ED);
@@ -2828,7 +2828,7 @@ if (APP === 'exec') {
     s.clean('after the update');
   });
 
-  s.step('November 13, Execution: membrane samples are named from the PO number; a step with targets waits', () => {
+  s.step('November 13, Execution: membrane samples take their customer’s next serial numbers, given when the update is saved (December 1); a step with targets waits', () => {
     fresh('toru@celadyne.com'); typed();
     const o = byNo(1043);
     o.lines = [{ id: 'l1', productId: 'PRD-FC-1', modelId: 'MDL-FC-1-1', desc: '', qty: 10, unit: 'samples', unitPrice: 120, kind: 'membrane', spec: { size: { L: 150, W: 150, tol: 1 } } }];
@@ -2838,15 +2838,20 @@ if (APP === 'exec') {
     s.ns.ORDERS.open(s.c, o.id); s.render();
     s.click('Technical update', { within: 'Technical update' });
     const u = () => s.vals.ord.update;
-    s.eq('samples: nomenclature from the PO number; the blade height; dimensions as made', [u().lines[0].names, u().lines[0].namesHint, u().lines[0].proc.map((p) => p.label), u().lines[0].mdims.map((f) => f.axes.map((a) => a.label).join(', ')), u().finLabel],
-      ['RID-MEM-1043-01 to -10', 'The PO number and a count, one per item; labels and the certificate use it.', ['Total blade height, mil'], ['Length, mm, Width, mm', 'Thickness as made, µm'], 'Samples finished']);
+    s.eq('samples: Ridgeline’s next serial numbers, one a sample; the blade height; dimensions as made', [u().lines[0].names, u().lines[0].namesHint, u().lines[0].proc.map((p) => p.label), u().lines[0].mdims.map((f) => f.axes.map((a) => a.label).join(', ')), u().finLabel],
+      ['CT-1 thru CT-10', 'Its customer’s next serial numbers, one per unit, given when you save. Rename any; “CT-1 thru CT-10” reads as each of the ten.', ['Total blade height, mil'], ['Length, mm, Width, mm', 'Thickness as made, µm'], 'Samples finished']);
     s.type('Number of samples made', '12', ED);
-    s.eq('the names follow the count', u().lines[0].names, 'RID-MEM-1043-01 to -12');
+    s.eq('one a sample ordered, whatever the count made', u().lines[0].names, 'CT-1 thru CT-10');
     s.type('~Samples finished', '2026-10-13', ED);
     s.eq('before the agreement: Technical agreement is current, so nothing is marked', [u().says, u().finHint, u().canShip, u().shipLater], ['Saving records what was made. It marks no step yet.', 'Marks Built and tested once the order reaches it.', false, 'The ship date is recorded here once the order reaches Shipped.']);
     s.type('Total blade height, mil', '12.5', ED);
+    if (!doc().numbering) doc().numbering = { customers: {}, types: {} };
+    doc().numbering.customers['ridgeline power'] = Object.assign({ name: 'Ridgeline Power' }, doc().numbering.customers['ridgeline power'] || {}, { sn: 4 });   // given meanwhile, on another page
     s.click('Save update');
-    s.eq('stored, with the names', [o.lines[0].made.names, o.lines[0].made.count, o.lines[0].made.proc, o.made.finishedOn], ['RID-MEM-1043-01 to -12', 12, { blade: 12.5 }, D('2026-10-13')]);
+    const o2 = byNo(1043);
+    s.eq('stored: the names given as it saves, past those given meanwhile; the order follows them; Ridgeline counts from them',
+      [o2.lines[0].made.names, o2.lines[0].made.count, o2.lines[0].made.proc, o2.made.finishedOn, o2.serials, doc().numbering.customers['ridgeline power'].sn],
+      ['CT-5 thru CT-14', 12, { blade: 12.5 }, D('2026-10-13'), true, 14]);
     s.clean('samples');
   });
 }
@@ -3152,7 +3157,9 @@ if (APP === 'exec') {
     s.type('Installed', '2026-10-20', ED);
     s.eq('what saving marks: not Installed, waiting on the receipt at site', s.vals.ord.update.says, 'Saving marks Built and Factory acceptance on Oct 12 and Shipped on Oct 13.');
     s.click('Save update', ED);
-    s.ok(hasToast('Technical update saved. Built and Factory acceptance are done. Shipped; Sales is asked to confirm delivery.'), 'saved');
+    s.ok(hasToast('Technical update saved. Serial number CT-1. Built and Factory acceptance are done. Shipped; Sales is asked to confirm delivery.'), 'saved, the system named before it ships (December 1)');
+    s.eq('named as Ridgeline’s next before the shipment; it follows it from then on', [byNo(1038).lines[0].made.names, byNo(1038).serials, byNo(1038).history.slice(-1)[0].what],
+      ['CT-1', true, 'Recorded the technical update: serial number CT-1, Built done, Factory acceptance done, shipped Oct 13']);
     const st = (id) => byNo(1038).steps.find((x) => x.id === id);
     s.eq('stored: both steps done on the date, shipped; Installed not yet', [st('build').doneOn, st('fat').doneOn, byNo(1038).shipments.length, st('install').doneOn == null], [D('2026-10-12'), D('2026-10-12'), 1, true]);
     s.eq('the shipment makes the second invoice ready; the third waits', s.ns.ORD.invoices(byNo(1038)).map((x) => x.ready), [true, true, false]);
