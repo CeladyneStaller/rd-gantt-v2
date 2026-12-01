@@ -739,6 +739,18 @@ step('another editor’s change: the Orders document says so, the others come in
   s.clean('poll');
 });
 
+/* usage counts (kit/usage.js, November 30): the Orders app's pages are its tabs */
+step('usage: Orders counts its opening and each page chosen, by its code name', async () => {
+  const s = await boot(COREY);
+  const U = s.ns.USAGE;
+  const tabs = () => U.peek().counts.filter((c) => c[1] === 'tab').map((c) => c[2]);
+  s.eq('opened once', U.peek().counts.filter((c) => c[1] === 'open').map((c) => c[4]), [1]);
+  s.eq('the page it opened on', tabs(), ['overview']);
+  s.click('Ship Out Samples', { within: 'oa-pages' });
+  s.eq('Ship Out Samples counts as ship', tabs(), ['overview', 'ship']);
+  s.ok(U.peek().counts.every((c) => !/PO-|Sawtooth|Ridgeline|Tamarack/.test(c.join(' '))), 'no order or customer in any count');
+});
+
 if (require.main === module) {
   (async function run() {
     for (const [label, fn] of STEPS) {

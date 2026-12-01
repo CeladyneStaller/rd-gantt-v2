@@ -988,6 +988,8 @@ function APP_LIVE_NOTICE(C, tone, text) {
 }
 
 /* ---------------------------------------------------------- context for modules */
+/* the tab the Usage page counts (kit/usage.js): a name from the code, never content */
+function APP_USAGE_TAB(C) { return C.state.tab || 'overview'; }
 function APP_CTX(C) {
   const D = C.D;
   const S = C.state;

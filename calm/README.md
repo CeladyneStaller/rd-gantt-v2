@@ -1,4 +1,4 @@
-# calm/ — the source of the six apps
+# calm/ — the source of the six apps and the Usage page
 
 The pages at the repo root are built from this folder. Edit here, never the built pages.
 
@@ -10,13 +10,17 @@ The pages at the repo root are built from this folder. Edit here, never the buil
 | `product_designer.html` | `apps/spec` | `Spec-A` |
 | `my_projects.html` | `apps/mine` | `Mine-A` |
 | `orders_app.html` | `apps/orders` | `Orders-A` |
+| `usage_app.html` | `apps/usage` | `Usage-A` |
+
+`usage_app.html` is the CTO's Usage page (November 30): nothing links to it, and it opens only with the broker's
+usage key (see Live behaviour in brief).
 
 ## Build
 
 From the repo root:
 
 ```
-python build.py            # writes the six pages beside build.py
+python build.py            # writes the seven pages beside build.py
 python build.py --check    # runs core.test.js and every Calm suite first
 ```
 
@@ -30,8 +34,8 @@ markers so `build_rdcore.py` can check every copy.
 
 - `kit/` — shared by every app: `core.js` (component, formatting, dialogs, save state, Hub sign-in),
   `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge for the
-  portfolio), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `repair.js`
-  (load-time clean-up of stored documents), `kit.css`.
+  portfolio), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
+  counts for the Usage page), `repair.js` (load-time clean-up of stored documents), `kit.css`.
 - `mods/<name>/` — feature modules (key results, KPIs, pulled KPIs, stage gates, kanban, FMEA, experiments,
   initiative metrics, the Overview's review table, Gantt, specifications …): `mod.js`, its templates and
   CSS, and `seed.js` for the sample data.
@@ -250,6 +254,16 @@ a real broker on this machine are described in `test/live/README.md`.
   and writes the Orders document and Execution's when a change passes a gate (the gates module's auto-pass), never the
   portfolio. `?period=year|lastYear|quarter|lastQuarter|last12|all`, `?type=membrane…`, `?view=table|ship` and
   `?order=<PO number>` apply on the first load. The Hub tile for `orders_app.html` is added in the Hub.
+- Usage (November 30): each app's live page counts, per day and person, its opening, the tab or sidebar page chosen,
+  each sheet opened (by its kind), each save and each refused save (conflict, offline, outdated), and each minute
+  with a click, key, scroll or touch while the page shows (`kit/usage.js`); never what anyone typed or what the
+  documents say. The counts go to the broker as `POST /usage` with the broker token, a minute at a time and when the
+  page is hidden, and nothing waits on them. The broker keeps them in SQLite on its volume (`USAGE_DB`; 13 months by
+  default) and ignores them when `USAGE_DB` isn't set. Only the Usage page (`apps/usage`) reads them, with its own key
+  (`USAGE_KEY`), which the broker token can't stand in for. It reads the roster and the documents but writes none,
+  doesn't count itself, and nothing links to it. The other pages say nothing about counting (Corey's decision,
+  November 30). `?page=overview|people|apps|settings`, `?person=<email>` and `?app=exec|sales|plan|spec|mine|orders`
+  apply on the first load.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

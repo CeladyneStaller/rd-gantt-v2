@@ -167,6 +167,8 @@ function APP_RESET(C) {
 }
 
 /* ---- context for modules */
+/* the tab the Usage page counts (kit/usage.js): a name from the code, never content */
+function APP_USAGE_TAB(C) { return 'models'; }
 function APP_CTX(C) {
   const D = C.D, S = C.state;
   /* live: the portfolio is the broker's (blank until NET loads it, and kept after a failed reload) */

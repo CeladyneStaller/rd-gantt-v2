@@ -81,7 +81,7 @@ const B = {
     let body;
     try { body = opts.body ? JSON.parse(opts.body) : undefined; } catch (e) { body = undefined; }
     const m = /^\/state\/([^/]+)(\/version)?$/.exec(p);
-    const entry = { method: method, path: p, id: m ? m[1] : '', version: !!(m && m[2]), ifMatch: h['If-Match'], auth: h.Authorization, body: body, n: this.log.length };
+    const entry = { method: method, path: p, id: m ? m[1] : '', version: !!(m && m[2]), ifMatch: h['If-Match'], auth: h.Authorization, body: body, n: this.log.length, keepalive: !!opts.keepalive };
     this.log.push(entry);
     for (let i = 0; i < this.rules.length; i++) {
       const r = this.rules[i];
@@ -1329,6 +1329,227 @@ step('orders: a broker with no Orders document yet: the page starts one, the fir
     const put = B.puts('orders')[0];
     s.eq('created with If-Match "0", numbered PO-1001', [put && put.ifMatch, ordersOf(B.doc('orders')).map((o) => o.no)], ['0', [1001]]);
   }
+});
+
+/* ------------------------------------------------------------------------ usage counts (kit/usage.js, November 30) */
+/* a document whose listeners can be driven: pointer, keys, hiding the page */
+function usageDoc() {
+  const ls = {};
+  return { visibilityState: 'visible', ls: ls,
+    addEventListener(t, fn) { (ls[t] = ls[t] || []).push(fn); },
+    removeEventListener(t, fn) { ls[t] = (ls[t] || []).filter((f) => f !== fn); },
+    fire(t) { (ls[t] || []).slice().forEach((f) => f({ type: t })); } };
+}
+const usagePosts = () => B.log.filter((x) => x.method === 'POST' && x.path === '/usage');
+const localDay = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+step('usage: the page counts its opening, tabs, sheets, saves and active minutes, and sends code names only to POST /usage', async () => {
+  const before = global.document;
+  const D = usageDoc();
+  global.document = D;
+  try {
+    const s = await boot({ hub: 'corey@celadyne.com', role: 'cto' });
+    const U = s.ns.USAGE;
+    const base = usagePosts().length;
+    const num = (kind, key) => U.peek().counts.filter((c) => c[1] === kind && c[2] === key).reduce((a, c) => a + c[4], 0);
+    s.ok(U.peek().on, 'counting once the page is mounted');
+    s.eq('the first load: one open', num('open', ''), 1);
+    s.eq('the tab it opened on', num('tab', 'overview'), 1);
+    s.click('Stage-gates', { within: 'Objective sections' });
+    s.eq('a tab chosen: Stage-gates', num('tab', 'gates'), 1);
+    s.render();
+    s.eq('a render on the same tab counts nothing more', num('tab', 'gates'), 1);
+    s.c.openSheet('shell.settings', {}, {});
+    s.render();
+    s.eq('a sheet, by its kind', num('sheet', 'shell.settings'), 1);
+    s.ok(U.peek().counts.some((c) => c[1] === 'sheet' && c[3] === 'gates'), 'with the tab it was opened from');
+    closeSheets(s);
+    s.c.mutate((d) => { d.portfolio.usageProbe = 1; });
+    await saveNow(s);
+    s.eq('a save, by its document kind', num('save', 'portfolio'), 1);
+    B.once({ method: 'PUT', path: '/state/portfolio', status: 412 });
+    s.c.mutate((d) => { d.portfolio.usageProbe = 2; });
+    await saveNow(s);
+    s.eq('a save someone else got to first: refused, conflict', num('refused', 'conflict'), 1);
+    s.eq('and the merged save that followed counts', num('save', 'portfolio'), 2);
+    B.once({ method: 'PUT', path: '/state/portfolio', offline: true });
+    s.c.mutate((d) => { d.portfolio.usageProbe = 3; });
+    await saveNow(s);
+    s.eq('a save with no connection: refused, offline', num('refused', 'offline'), 1);
+    D.fire('pointerdown'); D.fire('keydown'); D.fire('scroll');
+    s.eq('a click, a key and a scroll in one minute: one active minute', num('active', ''), 1);
+    s.eq('nothing sent before a minute has passed', usagePosts().length, base);
+    s.advance(60000);
+    await settle(s);
+    s.eq('a minute after the first count, the counts went (POST /usage)', usagePosts().length, base + 1);
+    const first = usagePosts()[base];
+    const b = (first && first.body) || {};
+    s.eq('who, which app, where, device, client', [b.email, b.app, b.src, b.dev, b.client], ['corey@celadyne.com', APPNAME, 'direct', 'desktop', 'calm-1']);
+    s.eq('with the broker token, not kept alive (the page is still open)', [first && first.auth, first && first.keepalive], ['Bearer ' + TOKEN, false]);
+    const got = {};
+    (b.counts || []).forEach((c) => { got[c[1] + ':' + c[2]] = (got[c[1] + ':' + c[2]] || 0) + c[4]; });
+    s.eq('everything counted, in one request', got, { 'open:': 1, 'tab:overview': 1, 'tab:gates': 1, 'sheet:shell.settings': 1, 'save:portfolio': 2, 'refused:conflict': 1, 'refused:offline': 1, 'active:': 1 });
+    const kinds = ['open', 'tab', 'sheet', 'save', 'refused', 'active'];
+    s.ok((b.counts || []).every((c) => c.length === 5 && /^\d{4}-\d{2}-\d{2}$/.test(c[0]) && kinds.indexOf(c[1]) >= 0 && /^([a-z0-9][a-z0-9._:-]*)?$/.test(c[2]) && /^([a-z0-9][a-z0-9._:-]*)?$/.test(c[3]) && Number.isInteger(c[4]) && c[4] > 0),
+      'only days, kinds, code names and counts');
+    s.eq('the day is the browser\'s own', (b.counts || [[]])[0][0], localDay(Date.now()));
+    s.ok(!/OBJ-|KR-|SG-|PO-|Tera|Sawtooth|Ridgeline|Staller/.test(JSON.stringify(b)), 'no objective, key result, gate, order, product, customer or name in it');
+    s.eq('nothing waits once sent', U.peek().n, 0);
+    D.fire('wheel');
+    s.eq('a new minute counts again', num('active', ''), 1);
+    D.visibilityState = 'hidden';
+    s.advance(60000);
+    await settle(s);
+    D.fire('touchstart');
+    s.eq('nothing counts while the page is hidden', U.peek().n, 0);
+    D.visibilityState = 'visible';
+
+    /* a send that fails changes nothing on the page */
+    const saveBefore = s.c.state.save.state, offBefore = !!s.c.state.sim.offline;
+    B.once({ method: 'POST', path: '/usage', status: 500 });
+    s.click('Kanban', { within: 'Objective sections' });
+    s.advance(61000); await settle(s);
+    B.once({ method: 'POST', path: '/usage', offline: true });
+    s.click('Risks', { within: 'Objective sections' });
+    s.advance(61000); await settle(s);
+    s.eq('a refused or lost send: the save state and the connection are as they were', [s.c.state.save.state, !!s.c.state.sim.offline], [saveBefore, offBefore]);
+    s.ok(!toasts(s).some((t) => /usage/i.test(t)), 'and nothing is said about it');
+    s.eq('a lost batch is dropped, not sent again', U.peek().n, 0);
+
+    /* 200 different counts go at once */
+    const n0 = usagePosts().length;
+    for (let i = 0; i < 200; i++) U.sheet('probe.' + i);
+    await settle(s);
+    s.eq('at 200 counts the batch goes without waiting', usagePosts().length, n0 + 1);
+    s.eq('with all 200', ((usagePosts()[n0] || {}).body || { counts: [] }).counts.length, 200);
+
+    /* hiding the page sends what's waiting, kept alive */
+    s.click('Overview', { within: 'Objective sections' });
+    D.visibilityState = 'hidden';
+    D.fire('visibilitychange');
+    await settle(s);
+    const last = usagePosts()[usagePosts().length - 1];
+    s.eq('hidden: sent at once, kept alive', [last.keepalive, (last.body.counts || []).some((c) => c[1] === 'tab' && c[2] === 'overview')], [true, true]);
+    D.visibilityState = 'visible';
+    s.c.componentWillUnmount();
+    s.eq('unmounted: the counter lets go of the page', [U.peek().on, Object.keys(D.ls).filter((t) => D.ls[t].length)], [false, []]);
+  } finally {
+    global.document = before;
+  }
+});
+
+step('usage: the minute runs from the first count; an embedded phone page says so; the timing and the edges', async () => {
+  const before = global.document;
+  const D = usageDoc();
+  global.document = D;
+  const keep = { top: W.top, self: W.self, matchMedia: W.matchMedia, screen: W.screen, add: W.addEventListener, remove: W.removeEventListener };
+  const winL = {};
+  W.addEventListener = (t, fn) => { (winL[t] = winL[t] || []).push(fn); };
+  W.removeEventListener = (t, fn) => { winL[t] = (winL[t] || []).filter((f) => f !== fn); };
+  /* inside a frame (a Confluence embed), on a phone */
+  W.self = W; W.top = {};
+  W.matchMedia = (q) => ({ matches: /coarse/.test(q) });
+  W.screen = { width: 390, height: 844 };
+  try {
+    const s = await boot({ hub: 'corey@celadyne.com', role: 'cto' });
+    const U = s.ns.USAGE;
+    const n0 = usagePosts().length;
+    const num = (kind, key) => U.peek().counts.filter((c) => c[1] === kind && c[2] === key).reduce((a, c) => a + c[4], 0);
+    s.advance(30000);
+    D.fire('pointerdown');
+    s.advance(31000); await settle(s);
+    s.eq('sent a minute after the first count, not the last', usagePosts().length, n0 + 1);
+    s.eq('embedded, on a phone', [usagePosts()[n0].body.src, usagePosts()[n0].body.dev], ['embed', 'phone']);
+    for (let i = 0; i < 300; i++) U.save('portfolio');
+    await settle(s);
+    s.eq('one thing counted 300 times waits as one count', [usagePosts().length, U.peek().n], [n0 + 1, 1]);
+    s.advance(20000);
+    D.fire('visibilitychange');
+    await settle(s);
+    s.eq('back in view: nothing sent', usagePosts().length, n0 + 1);
+    (winL.pagehide || []).forEach((f) => f({ type: 'pagehide' }));
+    await settle(s);
+    s.eq('leaving the page: sent at once, kept alive', [usagePosts().length, (usagePosts()[n0 + 1] || {}).keepalive], [n0 + 2, true]);
+    D.visibilityState = 'hidden'; D.fire('visibilitychange'); await settle(s);
+    D.visibilityState = 'visible';
+    s.eq('nothing waiting: nothing sent', usagePosts().length, n0 + 2);
+    U.sheet('probe.a');
+    s.advance(50000); await settle(s);
+    s.eq('50 s after a new first count: still waiting (the sent batch\'s minute is over)', usagePosts().length, n0 + 2);
+    s.advance(11000); await settle(s);
+    s.eq('a minute after it: sent', usagePosts().length, n0 + 3);
+    await s.ns.NET.reload(s.c); await settle(s);
+    s.eq('a reload: the opening counted once a page', num('open', ''), 0);
+    s.c.openSheet('shell.settings', {}, {}); s.c.pushSheet('shell.link', {}, {}); s.render();
+    s.eq('a sheet stacked on another counts too', num('sheet', 'shell.link'), 1);
+    closeSheets(s);
+    B.once({ method: 'PUT', path: '/state/portfolio', status: 426 });
+    s.c.mutate((d) => { d.portfolio.usageProbe = 9; });
+    await saveNow(s);
+    s.eq('a save refused as out of date: refused, outdated', num('refused', 'outdated'), 1);
+    s.c.componentWillUnmount(); await settle(s);
+    const n1 = usagePosts().length;
+    U.save('portfolio'); U.sheet('probe.b');
+    s.advance(61000); await settle(s);
+    s.eq('after the page let go, nothing counts or goes', [U.peek().n, usagePosts().length], [0, n1]);
+    s.eq('nothing left listening on the window', Object.keys(winL).filter((t) => winL[t].length), []);
+  } finally {
+    global.document = before;
+    W.top = keep.top; W.self = keep.self; W.matchMedia = keep.matchMedia; W.screen = keep.screen; W.addEventListener = keep.add; W.removeEventListener = keep.remove;
+  }
+});
+
+step('usage: every kind of activity counts; a tablet and a small window aren\'t phones; a second page takes over cleanly', async () => {
+  const before = global.document;
+  const D = usageDoc();
+  global.document = D;
+  const keep = { matchMedia: W.matchMedia, screen: W.screen };
+  try {
+    /* a tablet: a coarse pointer on a big screen */
+    W.matchMedia = (q) => ({ matches: /coarse/.test(q) }); W.screen = { width: 1024, height: 1366 };
+    const a = await boot({ hub: 'corey@celadyne.com', role: 'cto' });
+    const U = a.ns.USAGE;
+    const active = () => U.peek().counts.filter((c) => c[1] === 'active').reduce((x, c) => x + c[4], 0);
+    ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((t) => { a.advance(60000); const b0 = active(); D.fire(t); a.eq(t + ': an active minute', active() - b0, 1); });
+    const n0 = usagePosts().length;
+    a.advance(61000); await settle(a);
+    a.eq('a tablet counts as a desktop', (usagePosts()[n0] || { body: {} }).body.dev, 'desktop');
+    /* a second page on the same script */
+    a.advance(60000);
+    D.fire('pointerdown');
+    W.matchMedia = () => ({ matches: false }); W.screen = { width: 390, height: 844 };   // a small window with a mouse
+    const b = await boot({ hub: 'corey@celadyne.com', role: 'cto', keepBroker: true });
+    b.eq('the new page counts its own first tab', U.peek().counts.some((c) => c[1] === 'tab' && c[2] === 'overview'), true);
+    D.fire('keydown');
+    b.eq('and its own active minute', active(), 1);
+    a.c.componentWillUnmount();
+    b.eq('the old page leaving doesn\'t stop the new one', U.peek().on, true);
+    const n1 = usagePosts().length;
+    b.advance(61000); await settle(b);
+    b.eq('a small window with a mouse is a desktop', (usagePosts()[n1] || { body: {} }).body.dev, 'desktop');
+    b.c.componentWillUnmount();
+  } finally {
+    global.document = before;
+    W.matchMedia = keep.matchMedia; W.screen = keep.screen;
+  }
+});
+
+step('usage: no broker token, nothing is sent', async () => {
+  const s = await boot({ token: null, hub: 'corey@celadyne.com', role: 'cto' });
+  const n0 = usagePosts().length;
+  s.ns.USAGE.sheet('probe.c');
+  s.advance(61000); await settle(s);
+  s.eq('nothing sent', usagePosts().length, n0);
+});
+
+step('usage: without a Hub sign-in the counts carry no one; the page closing sends them', async () => {
+  const s = await boot({});
+  const n0 = usagePosts().length;
+  s.c.componentWillUnmount();
+  await settle(s);
+  const p = usagePosts()[n0];
+  s.ok(!!p, 'closing the page sends what is waiting');
+  s.eq('no sign-in: no one, kept alive', [p && p.body.email, p && p.keepalive], ['', true]);
 });
 
 module.exports = { B: B, SAMPLE: SAMPLE, page: page, boot: boot, settle: settle, saveNow: saveNow };

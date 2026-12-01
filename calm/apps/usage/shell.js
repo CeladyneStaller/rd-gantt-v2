@@ -1,0 +1,507 @@
+/* ============================================================================
+   Usage (APP = 'usage'), November 30, 2026: the CTO's page of how the six apps are used. Drawn on the "App usage:
+   adoption and use" canvas (boards 1 to 5) and built with Corey's answers to U-1 to U-8: every default, except U-4 (the
+   team is not told: no line in the other apps). The figures are apps/usage/engine.js (USG); the counts come from every
+   app (kit/usage.js) through the broker (broker/usage_routes.py).
+
+   Who can see it: anyone may open the page, but usage loads only with the usage key (USAGE_KEY on Railway), kept in
+   this browser (rd_usage_key) once it has opened usage. The broker checks the key; the page only carries it. Nothing
+   links here: not the Hub, not another app.
+   What it reads: the roster and every EXEC-, BIZ- document and the Orders document (NET, with the broker token, for
+   names and the work the documents record), and GET /usage/settings and /usage/days (24 weeks) with the key. It writes
+   no document; Settings changes the usage settings (PATCH /usage/settings) and forgets a person (POST /usage/forget).
+   Pages (state us_page): overview, people, person (us_person), apps (us_app), settings. Links: ?page=, ?person=, ?app=.
+   The sample board reads C.D.usage from apps/usage/seed_usage.js; its key is US_SAMPLE_KEY, and Settings can forget it
+   to show the key screen.
+   ========================================================================== */
+const US_KEY_LS = 'rd_usage_key';
+const US_SAMPLE_KEY = 'sample-usage-key';
+const US_DAYS = 168;   // 24 weeks loaded: 12 weeks, and the 12 before them for the comparison
+const US_PERIODS = [[7, 'Last 7 days', 'the week before'], [28, 'Last 28 days', 'the 28 days before'], [84, '12 weeks', 'the 12 weeks before']];
+const US_PAGE_WORD = { overview: 'Overview', people: 'People', person: 'People', apps: 'Apps and features', settings: 'Settings' };
+const US_KEEP = [[396, '13 months'], [183, '6 months'], [0, 'For good']];
+const US_NEVER_SHOWN = 8;   // Not used in twelve weeks: the first few, then Show all
+const US_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const US_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function usLs(k, v) {
+  try {
+    if (v === undefined) return window.localStorage ? window.localStorage.getItem(k) : null;
+    if (v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v);
+  } catch (e) { /* storage blocked: this visit only */ }
+  return null;
+}
+function usVal(e) { return e && e.target && e.target.value != null ? String(e.target.value) : ''; }
+function usDay(iso) { if (!iso) return ''; const p = iso.split('-'); return US_MON[Number(p[1]) - 1] + ' ' + Number(p[2]); }
+function usDayW(iso) { return US_WD[USG.weekday(iso)] + ' ' + usDay(iso); }
+function usSpan(a, b) { return a.slice(0, 7) === b.slice(0, 7) ? usDay(a) + ' to ' + Number(b.slice(8)) : usDay(a) + ' to ' + usDay(b); }
+function usH(min) { return min < 60 ? Math.round(min) + ' min' : (Math.round(min / 6) / 10).toFixed(1) + ' h'; }
+function usPct(n) { return n + '%'; }
+
+/* ------------------------------------------------------------- state */
+function APP_INIT(C, st) {
+  C.MODS = MODS;
+  st.us_page = 'overview';
+  st.us_person = '';
+  st.us_app = 'exec';
+  st.us_per = 7;
+  st.us_filter = 'all';
+  st.us_q = '';
+  st.us_rel = '';
+  st.us_hov = null;              // { c: chart, i: index } or { c: 'strip' | 'cal', email, day }
+  st.us_me = null;               // Include me: null follows the saved default (Settings)
+  st.us_key = LIVE ? (usLs(US_KEY_LS) || '') : US_SAMPLE_KEY;
+  st.us_keyDraft = '';
+  st.us_keyErr = '';
+  st.us_busy = false;
+  st.us_banner = null;
+  st.us_retry = false;           // the usage of a kept key didn't load: Try again
+  st.us_forget = '';
+  st.us_allSheets = false;       // Apps and features: the sheets never opened, shown too
+  st.us_allNever = false;        // Apps and features: all of Not used in twelve weeks
+  st.us_rev = 0;
+  const th = usLs('rd_theme');
+  st.theme = th === 'light' || th === 'dark' || th === 'system' ? th : 'light';
+}
+function APP_RESET(C) { const st = {}; APP_INIT(C, st); C.setState(st); }
+/* no APP_USAGE_TAB: the Usage page doesn't count itself (kit/usage.js stays off here) */
+
+/* ------------------------------------------------------------- live builds (LIVE.md) */
+function APP_LIVE_PLAN(C) {
+  return {
+    roster: true, prefs: false, autoPass: false,
+    /* names and work recorded: every division's document of both apps, and the Orders document */
+    docs(P) {
+      const ds = ((P && P.divisions) || []).filter((d) => d && d.id);
+      return ds.map((d) => (RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).concat(['orders']);
+    },
+    writable() { return false; },
+    quiet() { return true; }
+  };
+}
+function APP_LIVE_READY(C, url) {
+  if (url) {
+    const patch = {};
+    if (['overview', 'people', 'apps', 'settings'].indexOf(String(url.page || '')) >= 0) patch.us_page = String(url.page);
+    if (url.person) { patch.us_page = 'person'; patch.us_person = String(url.person).toLowerCase(); }
+    if (USG.APPS.indexOf(String(url.app || '')) >= 0) { patch.us_app = String(url.app); if (!url.page && !url.person) patch.us_page = 'apps'; }
+    C.setState(patch);
+  }
+  if (C.state.us_key) usLoad(C, C.state.us_key);
+}
+const US_LIVE_LOAD = {
+  notoken: 'No broker token in this browser yet. Open the Hub or another app first, then come back.',
+  badtoken: 'The broker didn’t accept the token (401). Open the Hub or another app to refresh it.',
+  noportfolio: 'No portfolio on the broker yet.',
+  offline: 'Couldn’t reach the broker. Check your connection; this page keeps trying.',
+  outdated: 'This page is out of date. Reload it.'
+};
+/* the documents' load: a trouble banner, gone once the load works (it comes before usage loads) */
+function APP_LIVE_STATUS(C, s) {
+  const phase = (s && s.phase) || '';
+  if (phase === 'ok') { C.setState({ us_banner: null }); return; }
+  const text = phase === 'fail' ? 'Load failed (' + (s.status || 'error') + '). This page keeps trying.' : US_LIVE_LOAD[phase];
+  if (text) C.setState({ us_banner: { tone: 'warn', text: text } });
+}
+
+/* the usage routes, with the usage key (never the broker token) */
+function usCall(method, path, key, body) {
+  return Promise.resolve(fetch(NET.BROKER + path, {
+    method: method, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }
+  })).then((r) => Promise.resolve(r.json ? r.json() : null).then((j) => ({ status: r.status, ok: !!r.ok, data: j }), () => ({ status: r.status, ok: !!r.ok, data: null })),
+    () => ({ status: 0, ok: false }));
+}
+const US_KEY_BAD = 'That key didn’t open usage. Nothing was loaded.';
+function usTrouble(r) {
+  const why = String((r && r.data && r.data.detail) || '');
+  if (r.status === 503 && /USAGE_DB/.test(why)) return 'Usage isn’t kept on this broker yet: add a volume to the broker on Railway and set USAGE_DB.';
+  if (r.status === 503) return 'The broker has no usage key yet: set USAGE_KEY on Railway.';
+  if (!r.status) return 'Couldn’t reach the broker. Check your connection and try again.';
+  return 'Usage didn’t load (' + r.status + '). Try again.';
+}
+/* open usage with a key: its settings, then 24 weeks of counts; the key is kept in this browser once it works */
+async function usLoad(C, key) {
+  key = String(key || '').trim();
+  if (!key) { C.setState({ us_keyErr: 'Paste the usage key first.' }); return false; }
+  /* a key is plain characters: a curly quote or a dash from a document can't be sent (fetch throws), and isn't the key */
+  if (/[^\x20-\x7e]/.test(key)) { C.setState({ us_keyErr: US_KEY_BAD }); return false; }
+  if (!LIVE) {
+    if (key !== US_SAMPLE_KEY) { C.setState({ us_keyErr: US_KEY_BAD }); return false; }
+    C.setState({ us_key: key, us_keyDraft: '', us_keyErr: '', us_page: C.state.us_page });
+    return true;
+  }
+  C.setState({ us_busy: true, us_keyErr: '' });
+  const s = await usCall('GET', '/usage/settings', key);
+  if (s.status === 401) { usLs(US_KEY_LS, null); C.setState({ us_busy: false, us_key: '', us_keyErr: US_KEY_BAD }); return false; }
+  /* trouble with a key kept from before: a banner and Try again; with a key just typed: said under the key */
+  const kept = !!C.state.us_key;
+  const trouble = (r) => { C.setState({ us_busy: false, us_retry: kept, us_keyErr: usTrouble(r), us_banner: kept ? { tone: 'warn', text: usTrouble(r) } : null }); return false; };
+  if (!s.ok) return trouble(s);
+  const today = F.iso(C.D.today);
+  const d = await usCall('GET', '/usage/days?from=' + USG.addDays(today, -US_DAYS) + '&to=' + today, key);
+  if (!d.ok) return trouble(d);
+  usLs(US_KEY_LS, key);
+  C.D.usage = { raw: d.data, settings: s.data };
+  C.setState({ us_key: key, us_busy: false, us_keyDraft: '', us_keyErr: '', us_banner: null, us_rev: (C.state.us_rev || 0) + 1 });
+  return true;
+}
+function usForgetKey(C) {
+  usLs(US_KEY_LS, null);
+  if (LIVE) C.D.usage = null;
+  C.setState({ us_key: '', us_keyDraft: '', us_keyErr: '' });
+  C.toast('The usage key is forgotten in this browser.', 'ok');
+}
+/* Settings' changes: the broker's, or the sample's */
+async function usSettings(C, patch, msg) {
+  const U = C.D.usage;
+  if (!U) return;
+  /* a new Include me default applies now too */
+  const now = 'includeMe' in patch ? { us_me: null } : {};
+  if (!LIVE) { U.settings = Object.assign({}, U.settings, patch); C.setState(Object.assign({ us_rev: (C.state.us_rev || 0) + 1 }, now)); C.toast(msg, 'ok'); return; }
+  const r = await usCall('PATCH', '/usage/settings', C.state.us_key, patch);
+  if (!r.ok) { C.toast(r.status === 401 ? US_KEY_BAD : usTrouble(r), 'err'); return; }
+  U.settings = r.data;
+  C.setState(Object.assign({ us_rev: (C.state.us_rev || 0) + 1 }, now));
+  C.toast(msg, 'ok');
+}
+/* from Settings' Delete, with a person chosen, on a page that has its counts */
+async function usForgetPerson(C, email) {
+  const U = C.D.usage;
+  const name = F.name(email);
+  if (!LIVE) {
+    const at = (U.raw.cols || []).indexOf('email');
+    U.raw = { cols: U.raw.cols, rows: U.raw.rows.filter((r) => String(r[at]).toLowerCase() !== email) };
+  } else {
+    const r = await usCall('POST', '/usage/forget', C.state.us_key, { email: email });
+    if (!r.ok) { C.toast(r.status === 401 ? US_KEY_BAD : usTrouble(r), 'err'); return; }
+    U.raw = { cols: U.raw.cols, rows: U.raw.rows.filter((x) => String(x[(U.raw.cols || []).indexOf('email')]).toLowerCase() !== email) };
+  }
+  U.rows = null;
+  C.setState({ us_forget: '', us_rev: (C.state.us_rev || 0) + 1 });
+  C.toast(name + '’s usage is deleted.', 'ok');
+}
+
+/* ------------------------------------------------------------- context */
+function APP_CTX(C) {
+  const D = C.D, S = C.state;
+  const U = D.usage && D.usage.raw ? D.usage : null;
+  const me = (C.viewer() || {}).email || '';
+  const settings = Object.assign({ keepDays: 396, includeMe: false, firstDay: null, bytes: null }, (U && U.settings) || {});
+  const includeMe = S.us_me == null ? !!settings.includeMe : !!S.us_me;
+  if (U && !U.rows) U.rows = USG.rows(U.raw);
+  const users = (D.roster && D.roster.users) || [];
+  const page = S.us_page;   // only ever one of US_PAGE_WORD's (links are checked in APP_LIVE_READY)
+  return {
+    today: F.iso(D.today), me: me, rows: U ? U.rows : [], settings: settings, includeMe: includeMe,
+    ps: USG.people(users, me, includeMe), users: users, P: D.portfolio || {}, page: page,
+    keyed: !!S.us_key, ready: !!S.us_key && !!U,
+    releases: (U && U.releases) || USG.RELEASES,
+    /* what the figures depend on: the usage loaded or changed (us_rev), Include me and the documents (the roster and
+       the day are in before usage loads) */
+    stamp: [S.us_rev || 0, includeMe ? 1 : 0, D.version || 0].join('|')
+  };
+}
+/* the figures, worked out once for the data in hand (hovering re-renders, it doesn't recount) */
+function usCache(C, ctx, key, fn) {
+  const c = C._usc && C._usc.stamp === ctx.stamp ? C._usc : (C._usc = { stamp: ctx.stamp, v: {} });
+  if (!(key in c.v)) c.v[key] = fn();
+  return c.v[key];
+}
+function usHover(C, c, i) { return () => { const h = C.state.us_hov; if (!h || h.c !== c || h.i !== i) C.setState({ us_hov: { c: c, i: i } }); }; }
+function usLeave(C) { return () => { if (C.state.us_hov) C.setState({ us_hov: null }); }; }
+function usGo(C, page, extra) { C.setState(Object.assign({ us_page: page, us_hov: null, menu: '' }, extra || {})); }
+function usRole(ctx, p) {
+  if (p.orgRole === 'lead') {
+    const names = (p.leadDivisions || []).map((id) => ((ctx.P.divisions || []).find((d) => d.id === id) || {}).name).filter(Boolean);
+    return names.length ? 'Lead, ' + F.list(names) : 'Lead';
+  }
+  return F.roleLabel(p.orgRole);
+}
+function usInitials(p) { const w = String(p.name || p.email).split(/\s+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); }
+
+/* a bar chart: one series, baseline-anchored bars, a hover label; `max` is the axis top */
+function usBars(C, id, vals, max, ticks, labels, aria, tipOf, ref) {
+  const H = 150;
+  const hov = C.state.us_hov && C.state.us_hov.c === id ? C.state.us_hov.i : null;
+  const n = vals.length;
+  return {
+    ticks: ticks.map((t) => ({ label: String(t), style: 'bottom: ' + Math.round(H * t / max) + 'px' })),
+    grid: ticks.filter((t) => t).map((t) => ({ style: 'bottom: ' + Math.round(H * t / max) + 'px' })),
+    ref: ref ? { style: 'bottom: ' + Math.round(H * ref.v / max) + 'px', label: ref.label } : null,
+    bars: vals.map((v, i) => ({
+      k: id + '-' + i, cls: 'us-bar' + (hov === i ? ' on' : ''), style: 'height: ' + Math.max(v ? 2 : 0, Math.round(H * v / max)) + 'px',
+      aria: aria(i), showVal: i === n - 1 && hov == null, val: String(vals[i]), hover: usHover(C, id, i), leave: usLeave(C)
+    })),
+    labels: labels.map((t, i) => ({ k: id + '-x' + i, t: t })),
+    tip: hov == null ? null : Object.assign({ style: 'left: ' + Math.min(78, Math.max(0, Math.round(100 * (hov + 0.5) / n) - 11)) + '%' }, tipOf(hov)),
+    aria: aria(-1)
+  };
+}
+function usNiceMax(m) { const steps = [4, 8, 10, 20, 30, 40, 60, 80, 100, 150, 200, 300, 400, 600, 800, 1000]; return steps.find((s) => s >= m * 1.15) || Math.ceil(m * 1.2); }
+function usTicks(max) { return [0, max / 4, max / 2, 3 * max / 4, max].map((x) => Math.round(x * 10) / 10); }
+function usSpark(vals) {
+  const W = 132, H = 30, n = vals.length, max = Math.max(4, ...vals);
+  const first = vals.findIndex((v) => v > 0);
+  const from = first < 0 ? n - 1 : first;
+  const pts = [];
+  for (let i = from; i < n; i++) pts.push([Math.round((4 + (W - 8) * i / (n - 1)) * 10) / 10, Math.round((H - 4 - (H - 8) * vals[i] / max) * 10) / 10]);
+  return { pts: pts.map((p) => p.join(',')).join(' '), ex: pts[pts.length - 1][0], ey: pts[pts.length - 1][1] };
+}
+
+/* ------------------------------------------------------------- Overview (board 1) */
+function usPeopleTicks(max) { const step = Math.max(1, Math.ceil(max / 4)); const out = []; for (let t = 0; t <= max; t += step) out.push(t); return out; }
+function usPickupText(pk, rel, of) {
+  const noun = rel.kind === 'tab' ? 'visit' : rel.kind === 'save' ? 'change' : 'use';
+  if (!pk.people) return 'No one has used it yet.';
+  if (!rel.kind || pk.people > 2) return pk.people + ' of ' + of + ' people have used it, ' + pk.last7 + ' in the last 7 days.';
+  if (pk.people === 1) return pk.first[0].name + ', ' + F.plural(pk.uses, noun) + '. No one else yet.';
+  return pk.first[0].name + ' and ' + pk.first[1].name + ', ' + F.plural(pk.uses, noun) + ' between them.';
+}
+function usOverviewVM(C, ctx) {
+  const n = C.state.us_per;
+  const per = US_PERIODS.find((p) => p[0] === n) || US_PERIODS[0];
+  const w = USG.period(ctx.today, per[0]);
+  const fig = usCache(C, ctx, 'ov:' + per[0], () => ({
+    T: USG.totals(ctx.rows, ctx.ps, w.from, w.to), Pv: USG.totals(ctx.rows, ctx.ps, w.prevFrom, w.prevTo), regs: USG.regulars(ctx.rows, ctx.ps, ctx.today),
+    weeks: USG.weekly(ctx.rows, ctx.ps, ctx.today, 12), apps: USG.apps(ctx.rows, ctx.ps, ctx.today, w.from, w.to), quiet: USG.quiet(ctx.rows, ctx.ps, ctx.today)
+  }));
+  const T = fig.T, Pv = fig.Pv, before = per[2], wk = fig.weeks;
+  const tiles = [
+    ['us-t-people', 'People active', String(T.people), 'of ' + T.of, Pv.people + ' ' + before],
+    ['us-t-days', 'Active days', String(T.activeDays), '', Pv.activeDays + ' ' + before],
+    ['us-t-time', 'Time in the apps', usH(T.minutes), '', usH(Pv.minutes) + ' ' + before + (T.people ? '; ' + usH(T.medianMinutes) + ' each at the median' : '')],
+    ['us-t-saves', 'Changes saved', String(T.saves), '', Pv.saves + ' ' + before],
+    ['us-t-regs', 'Regulars', String(fig.regs.length), 'of ' + T.of, '2 or more days in 3 of the last 4 weeks']
+  ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
+  const lab = wk.map((x, i) => (i % 4 === 0 || i === wk.length - 1 ? usDay(x.start) : ''));
+  const team = T.of;
+  const pmax = Math.max(team, ...wk.map((x) => x.people)) + 1;
+  const wkTip = (i) => ({ title: 'Week of ' + usDay(wk[i].start), text: F.plural(wk[i].people, 'person', 'people') + ' active, ' + usH(wk[i].minutes) });
+  const ppl = usBars(C, 'ppl', wk.map((x) => x.people), pmax, usPeopleTicks(pmax), lab,
+    (i) => (i < 0 ? 'People active each week, twelve weeks' : 'Week of ' + usDay(wk[i].start) + ': ' + F.plural(wk[i].people, 'person', 'people') + ' active'), wkTip, { v: team, label: 'Team: ' + team });
+  const hmax = usNiceMax(Math.max(1, ...wk.map((x) => x.hours)));
+  const hrs = usBars(C, 'hrs', wk.map((x) => x.hours), hmax, usTicks(hmax), lab,
+    (i) => (i < 0 ? 'Hours in the apps each week, twelve weeks' : 'Week of ' + usDay(wk[i].start) + ': ' + usH(wk[i].minutes)), wkTip, null);
+  const apps = fig.apps.slice().sort((a, b) => b.people - a.people || b.minutes - a.minutes || USG.APPS.indexOf(a.app) - USG.APPS.indexOf(b.app)).map((a) => {
+    const sp = usSpark(a.weekly);
+    const since = a.first && a.first > wk[0].start ? 'Since ' + usDay(a.first) : '';
+    return { k: 'us-app-' + a.app, name: a.name, since: since, hasSince: !!since, fill: 'width: ' + (team ? Math.round(100 * a.people / team) : 0) + '%', people: a.people + ' of ' + team,
+      pts: sp.pts, ex: sp.ex, ey: sp.ey, sparkAria: a.name + ', people active each week: ' + a.weekly.join(', '), time: usH(a.minutes), saves: String(a.saves),
+      open: () => usGo(C, 'apps', { us_app: a.app }), openAria: 'Open ' + a.name + ' in Apps and features' };
+  });
+  const quiet = fig.quiet.map((q) => {
+    const p = ctx.ps.find((x) => x.email === q.email);
+    return { k: 'us-q-' + q.email, initials: usInitials(p), name: p.name, sub: usRole(ctx, p) + '. ' + (q.last ? 'Last active ' + usDay(q.last) + '.' : 'Nothing in the last 24 weeks.'),
+      pill: q.days == null ? 'Not seen' : q.days + ' days', open: () => usGo(C, 'person', { us_person: q.email }), openLabel: 'Open ' + p.name.split(' ')[0] + '’s usage' };
+  });
+  const rels = USG.recentReleases(ctx.releases, ctx.today, 30).slice().reverse().map((r) => {
+    const pk = usCache(C, ctx, 'pk:' + r.id, () => USG.pickup(ctx.rows, ctx.ps, r, ctx.today));
+    return { k: 'us-rel-' + r.id, name: r.name, day: usDay(r.day), text: usPickupText(pk, r, team), open: () => usGo(C, 'apps', { us_rel: r.id }), openAria: 'See who picked up ' + r.name };
+  });
+  return {
+    sub: usSpan(w.from, w.to) + ', against ' + usSpan(w.prevFrom, w.prevTo) + '. ' + F.plural(team, 'person', 'people') + ' counted, ' + (ctx.includeMe ? 'you included.' : 'you left out.'),
+    tiles: tiles, anon: T.anonMinutes ? 'Also ' + usH(T.anonMinutes) + ' from pages that couldn’t see a Hub sign-in, mostly Confluence embeds. It counts toward no one.' : '',
+    ppl: ppl, hrs: hrs, apps: apps, quiet: quiet, hasQuiet: quiet.length > 0, quietN: String(quiet.length), rels: rels, hasRels: rels.length > 0
+  };
+}
+
+/* ------------------------------------------------------------- People (board 2) */
+function usPeopleVM(C, ctx) {
+  const w = USG.period(ctx.today, 28);
+  const fig = usCache(C, ctx, 'pp', () => {
+    const work = USG.work(C.D, w.from, w.to), last = USG.lastActive(ctx.rows, ctx.ps), quiet = {};
+    USG.quiet(ctx.rows, ctx.ps, ctx.today).forEach((q) => { quiet[q.email] = q; });
+    return ctx.ps.map((p) => ({ p: p, d: USG.personDays(ctx.rows, p.email, w.from, w.to), last: last[p.email] || null, quiet: quiet[p.email] || null, reads: (work[p.email] || {}).readings || 0 }));
+  });
+  const quietOf = (x) => !!x.quiet;
+  const F_ = C.state.us_filter, q = String(C.state.us_q || '').trim().toLowerCase();
+  const pass = (x) => (F_ === 'leads' ? x.p.orgRole === 'lead' : F_ === 'ics' ? x.p.orgRole === 'ic' : F_ === 'quiet' ? quietOf(x) : true) && (!q || x.p.name.toLowerCase().indexOf(q) >= 0);
+  const hov = C.state.us_hov && C.state.us_hov.c === 'strip' ? String(C.state.us_hov.i) : '';
+  const rows = fig.filter(pass).slice().sort((a, b) => b.d.days - a.d.days || b.d.minutes - a.d.minutes || a.p.name.localeCompare(b.p.name)).map((x) => {
+    const p = x.p;
+    let tip = null;
+    const strip = x.d.strip.map((c, i) => {
+      const id = p.email + '|' + c.day;
+      if (hov === id) {
+        tip = { title: usDayW(c.day), text: c.min ? usH(c.min) + ' in ' + F.list(c.apps.map((a) => USG.APP_NAME[a])) : 'Not active', style: 'left: ' + Math.min(70, Math.max(0, Math.round(100 * i / 28) - 10)) + '%' };
+      }
+      return { k: 'c' + i, cls: 'us-c l' + c.level + (i === 7 || i === 14 || i === 21 ? ' wk' : '') + (hov === id ? ' on' : ''), hover: usHover(C, 'strip', id), leave: usLeave(C) };
+    });
+    return {
+      k: 'us-p-' + p.email, initials: usInitials(p), name: p.name, open: () => usGo(C, 'person', { us_person: p.email }), openAria: 'Open ' + p.name + '’s usage',
+      sub: usRole(ctx, p) + '. ' + (x.last ? 'Last active ' + usDay(x.last) + '.' : 'Nothing in the last 24 weeks.'),
+      quiet: quietOf(x), quietText: !x.quiet ? '' : x.quiet.days == null ? 'Not seen in 24 weeks' : 'Quiet ' + x.quiet.days + ' days', left: p.left,
+      strip: strip, stripAria: p.name + ', active on ' + x.d.days + ' of the last 28 days', days: String(x.d.days), tip: tip, hasTip: !!tip,
+      chips: x.d.apps.map((a) => ({ k: 'a-' + a.app, name: a.name, days: String(a.days) })), noChips: !x.d.apps.length,
+      time: usH(x.d.minutes), saves: F.plural(x.d.saves, 'change') + ' saved', reads: String(x.reads)
+    };
+  });
+  const count = (f) => String(fig.filter((x) => (f === 'leads' ? x.p.orgRole === 'lead' : f === 'ics' ? x.p.orgRole === 'ic' : f === 'quiet' ? quietOf(x) : true)).length);
+  const chips = [['all', 'Everyone'], ['leads', 'Leads'], ['ics', 'Engineers'], ['quiet', 'Gone quiet']].map((c) => ({
+    k: 'us-f-' + c[0], label: c[1], n: count(c[0]), cls: F_ === c[0] ? 'chip on' : 'chip', pressed: F_ === c[0] ? 'true' : 'false', pick: () => C.setState({ us_filter: c[0] })
+  }));
+  const half = fig.filter((x) => x.d.days >= 14).length;
+  const anon = USG.totals(ctx.rows, ctx.ps, w.from, w.to).anonMinutes;
+  return {
+    sub: usSpan(w.from, w.to) + '. ' + half + ' of ' + fig.length + ' active on 14 days or more.',
+    q: C.state.us_q, onQ: (e) => C.setState({ us_q: usVal(e) }), chips: chips, rows: rows, empty: rows.length ? '' : 'No one matches.', hasEmpty: !rows.length,
+    anon: anon ? 'Not signed in: ' + usH(anon) + ', mostly Confluence embeds.' : ''
+  };
+}
+
+/* ------------------------------------------------------------- one person (board 3) */
+function usPersonVM(C, ctx) {
+  const email = C.state.us_person;
+  const p = ctx.ps.find((x) => x.email === email) || USG.people(ctx.users, '', true).find((x) => x.email === email);
+  const back = () => usGo(C, 'people');
+  if (!p) return { missing: true, text: 'No one on the roster has that email.', back: back, name: '', initials: '' };
+  const fig = usCache(C, ctx, 'pr:' + email, () => USG.person(ctx.rows, email, ctx.today, 12));
+  const work = usCache(C, ctx, 'wk12', () => USG.work(C.D, fig.from, fig.to))[email] || { readings: 0, versions: 0, orders: 0 };
+  const last = USG.lastActive(ctx.rows, [p])[email];
+  const tiles = [
+    ['us-pt-days', 'Active days', String(fig.weekdayDays), 'of ' + fig.weekdays + ' weekdays', 'and ' + fig.weekendDays + ' at weekends'],
+    ['us-pt-time', 'Time in the apps', usH(fig.minutes), '', usH(fig.medianDay) + ' on a middle day'],
+    ['us-pt-saves', 'Changes saved', String(fig.saves), '', 'every app together'],
+    ['us-pt-reads', 'Readings posted', String(work.readings), '', 'from the documents'],
+    ['us-pt-from', 'Opened from', usPct(100 - fig.embedPct), 'direct links', usPct(fig.embedPct) + ' embedded, as in Confluence']
+  ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
+  const hov = C.state.us_hov && C.state.us_hov.c === 'cal' ? String(C.state.us_hov.i) : '';
+  let tip = null;
+  const cal = [0, 1, 2, 3, 4, 5, 6].map((wd) => ({
+    k: 'r' + wd, label: ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'][wd],
+    cells: fig.calendar.map((week, wi) => {
+      const c = week[wd];
+      if (hov === c.day) tip = { title: usDayW(c.day), text: c.min ? usH(c.min) : 'Not active', style: 'left: ' + Math.min(80, Math.round(100 * wi / 12)) + '%; top: ' + (wd * 19 + 8) + 'px' };
+      return { k: 'c' + wi, cls: 'us-c l' + c.level + (hov === c.day ? ' on' : ''), hover: usHover(C, 'cal', c.day), leave: usLeave(C) };
+    })
+  }));
+  const heads = fig.weeks.map((wk, i) => ({ k: 'h' + i, t: i % 4 === 0 ? usDay(wk.start) : '' }));
+  const amax = Math.max(1, ...fig.apps.map((a) => a.minutes));
+  const apps = fig.apps.map((a) => ({ k: 'a-' + a.app, name: a.name, style: 'width: ' + Math.round(100 * a.minutes / amax) + '%', value: a.minutes ? usH(a.minutes) : 'Never', never: !a.minutes }));
+  const recent = fig.recent.map((r) => ({ k: 'd-' + r.day, day: usDayW(r.day), apps: r.apps.map((a) => USG.APP_NAME[a]).join(', '), time: usH(r.minutes), saves: String(r.saves),
+    from: r.src === 'both' ? 'Both' : r.src === 'embed' ? 'Embedded' : 'Direct link' }));
+  return {
+    missing: false, name: p.name, initials: usInitials(p), back: back,
+    sub: usRole(ctx, p) + '. ' + (last ? 'Last active ' + usDay(last) + '. ' : '') + usSpan(fig.from, fig.to) + '.',
+    left: p.left, tiles: tiles, heads: heads, cal: cal, tip: tip, hasTip: !!tip, apps: apps,
+    sheets: fig.sheets.slice(0, 8).map((s) => ({ k: 's-' + s.key, name: s.name, uses: String(s.uses) })), noSheets: !fig.sheets.length,
+    tabsTitle: fig.topApp ? USG.APP_NAME[fig.topApp] + ' tabs' : 'Tabs', tabs: fig.tabs.map((t) => ({ k: 't-' + t.key, name: t.name, visits: String(t.visits) })), noTabs: !fig.tabs.length,
+    work: [['Readings posted', work.readings, 'who and when, on each reading'], ['Plan versions committed', work.versions, 'from November 30, who committed each'], ['Order changes', work.orders, 'each order’s history']]
+      .map((x, i) => ({ k: 'w' + i, name: x[0], n: String(x[1]), sub: x[2] })),
+    recent: recent, noRecent: !recent.length
+  };
+}
+
+/* ------------------------------------------------------------- Apps and features (board 4) */
+function usAppsVM(C, ctx) {
+  const app = C.state.us_app;   // only ever one of USG.APPS (links are checked in APP_LIVE_READY)
+  const w = USG.period(ctx.today, 28), w7 = USG.period(ctx.today, 7), wks = USG.weeks(ctx.today, 12);
+  const fig = usCache(C, ctx, 'ap', () => ({ apps: USG.apps(ctx.rows, ctx.ps, ctx.today, w.from, w.to), apps7: USG.apps(ctx.rows, ctx.ps, ctx.today, w7.from, w7.to),
+    rows12: ctx.rows.filter((r) => r.day >= wks[0].start) }));
+  const a = fig.apps.find((x) => x.app === app), a7 = fig.apps7.find((x) => x.app === app);
+  const of = ctx.ps.filter((x) => !x.left).length;
+  const tabsApps = fig.apps.slice().sort((x, y) => y.people - x.people || y.minutes - x.minutes || USG.APPS.indexOf(x.app) - USG.APPS.indexOf(y.app)).map((x) => ({
+    k: 'us-at-' + x.app, label: x.name, n: String(x.people), cls: x.app === app ? 'tab on' : 'tab', sel: x.app === app ? 'true' : 'false', pick: () => C.setState({ us_app: x.app, us_hov: null })
+  }));
+  const tiles = [
+    ['us-at-people', 'People', String(a.people), 'of ' + of, a7.people + ' in the last 7 days'],
+    ['us-at-time', 'Time', usH(a.minutes), '', 'in the last 28 days'],
+    ['us-at-saves', 'Changes saved', String(a.saves), '', 'in the last 28 days'],
+    ['us-at-from', 'Opened from', usPct(a.embedPct), 'embedded', usPct(a.minutes ? 100 - a.embedPct : 0) + ' from a direct link'],
+    ['us-at-phone', 'On a phone', usPct(a.phonePct), '', 'of its active minutes']
+  ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
+  const tabs = usCache(C, ctx, 'tabs:' + app, () => USG.tabs(ctx.rows, ctx.ps, app, w.from, w.to));
+  const tmax = Math.max(1, ...tabs.map((t) => t.visits));
+  const sheets = usCache(C, ctx, 'sheets:' + app, () => USG.sheets(fig.rows12, ctx.ps, app, w.from, w.to));
+  const never = usCache(C, ctx, 'never', () => USG.neverUsed(fig.rows12, ctx.ps));
+  /* long lists stay short: the sheets nobody opened in twelve weeks, and Not used past the first few, on request */
+  const allSheets = !!C.state.us_allSheets, allNever = !!C.state.us_allNever;
+  const unopened = sheets.filter((s) => !s.usesAll).length;
+  const rels = ctx.releases.slice().sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
+  const rel = rels.find((r) => r.id === C.state.us_rel) || rels[0] || null;
+  let pick = null;
+  if (rel) {
+    const pk = usCache(C, ctx, 'pk:' + rel.id, () => USG.pickup(ctx.rows, ctx.ps, rel, ctx.today));
+    const curve = pk.curve.slice(-42);
+    const cmax = Math.max(of, ...curve.map((c) => c.people)) + 1;
+    pick = {
+      opts: rels.map((r) => ({ v: r.id, label: r.name + ', ' + usDay(r.day) })), v: rel.id, on: (e) => C.setState({ us_rel: usVal(e), us_hov: null }),
+      sub: 'People who had used it, by each day since ' + usDay(rel.day),
+      chart: curve.length ? usBars(C, 'pick', curve.map((c) => c.people), cmax, usPeopleTicks(cmax), curve.map((c, i) => (i === 0 || i === curve.length - 1 || i === Math.floor(curve.length / 2) ? usDay(c.day) : '')),
+        (i) => (i < 0 ? 'People who had used ' + rel.name + ', by day' : usDay(curve[i].day) + ': ' + F.plural(curve[i].people, 'person', 'people')),
+        (i) => ({ title: usDayW(curve[i].day), text: F.plural(curve[i].people, 'person', 'people') + ' so far' }), { v: of, label: 'Team: ' + of }) : null,
+      first: pk.first.length ? 'First use: ' + pk.first.map((f) => f.name + ' ' + usDay(f.day)).join('; ') + '.' : 'No one has used it yet.',
+      older: rel.day < USG.addDays(ctx.today, -US_DAYS) ? 'It shipped before the 24 weeks loaded here, so its first uses may be earlier.' : ''
+    };
+  }
+  return {
+    app: app, name: a.name, appTabs: tabsApps, tiles: tiles,
+    isExec: app === 'exec', isSales: app === 'sales', isPlan: app === 'plan', isSpec: app === 'spec', isMine: app === 'mine', isOrders: app === 'orders',
+    tabs: tabs.map((t) => ({ k: 'us-tab-' + t.key, name: t.name, style: 'width: ' + Math.round(100 * t.visits / tmax) + '%', visits: F.plural(t.visits, 'visit'), people: F.plural(t.people, 'person', 'people') })),
+    noTabs: !tabs.length,
+    sheets: (allSheets ? sheets : sheets.filter((s) => s.usesAll)).map((s) => ({ k: 'us-sh-' + s.key, name: s.name, code: s.listed ? '' : 'Not on the list', hasCode: !s.listed, never: !s.usesAll,
+      people: s.people ? s.people + ' of ' + a.people : 'None', uses: String(s.uses), usesAll: String(s.usesAll), last: s.last ? usDay(s.last) : 'Not in 12 weeks' })),
+    noSheets: !sheets.length,
+    sheetsMore: unopened ? { open: allSheets ? 'true' : 'false', text: (allSheets ? 'Hide the ' : 'Show the ') + F.plural(unopened, 'sheet') + ' never opened',
+      toggle: () => C.setState({ us_allSheets: !allSheets }) } : null,
+    never: (allNever ? never : never.slice(0, US_NEVER_SHOWN)).map((x) => ({ k: 'us-nv-' + x.key, name: x.name, apps: x.apps.join(', ') })), neverN: String(never.length), hasNever: never.length > 0,
+    neverMore: never.length > US_NEVER_SHOWN ? { open: allNever ? 'true' : 'false', text: allNever ? 'Show fewer' : 'Show all ' + never.length,
+      toggle: () => C.setState({ us_allNever: !allNever }) } : null,
+    pick: pick, hasPick: !!pick, hasChart: !!(pick && pick.chart), hasOlder: !!(pick && pick.older)
+  };
+}
+
+/* ------------------------------------------------------------- Settings (board 5) */
+function usBytes(b) { return b == null ? 'size unknown' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (Math.round(b / 104857.6) / 10).toFixed(1) + ' MB'; }
+function usSettingsVM(C, ctx) {
+  const s = ctx.settings;
+  const opts = ctx.users.filter((u) => u && u.email).map((u) => ({ v: String(u.email).toLowerCase(), label: (u.name || u.email) + (u.disabled ? ' (left)' : '') }));
+  const pick = C.state.us_forget || '';
+  const name = pick ? F.name(pick) : '';
+  return {
+    keyText: 'Saved in this browser',
+    forgetKey: () => usForgetKey(C),
+    keep: { v: String(s.keepDays), opts: US_KEEP.map((k) => ({ v: String(k[0]), label: k[1] })),
+      on: (e) => { const v = Number(usVal(e)); const k = US_KEEP.find((x) => x[0] === v); if (k) usSettings(C, { keepDays: v }, k[0] ? 'Usage is kept for ' + k[1] + '.' : 'Usage is kept for good.'); } },
+    incl: { on: s.includeMe ? 'true' : 'false', aria: 'Include me when the page opens', label: s.includeMe ? 'On when the page opens' : 'Off when the page opens',
+      toggle: () => usSettings(C, { includeMe: !s.includeMe }, s.includeMe ? 'You are left out when the page opens.' : 'You are included when the page opens.') },
+    store: usBytes(s.bytes) + (s.firstDay ? ', from ' + usDay(s.firstDay) + ', ' + s.firstDay.slice(0, 4) : ', nothing kept yet'),
+    people: [{ v: '', label: 'Choose a person' }].concat(opts), who: pick, onWho: (e) => C.setState({ us_forget: usVal(e) }),
+    del: () => {
+      C.confirm({ title: 'Delete ' + name + '’s usage?', body: 'Every count for ' + name + ' goes, for good. Readings and other work in the documents stay.',
+        ok: 'Delete usage', danger: true, onOk: () => { usForgetPerson(C, pick); } });
+    },
+    delLabel: pick ? 'Delete ' + name.split(' ')[0] + '’s usage' : 'Delete usage', noDel: !pick
+  };
+}
+
+/* ------------------------------------------------------------- the shell */
+function APP_SHELL(C, ctx) {
+  const S = C.state, v = C.viewer();
+  const page = ctx.page;
+  const on = (k) => page === k || (k === 'people' && page === 'person');
+  const nav = (k) => ({ cls: on(k) ? 'nav on' : 'nav', cur: on(k) ? 'page' : undefined, go: () => usGo(C, k) });
+  const ready = ctx.ready;
+  return {
+    me: v ? { initials: F.initials(v.email), name: F.first(v.email), role: v.role } : { initials: '?', name: 'Not signed in', role: 'Hub sign-in' },
+    nav: { overview: nav('overview'), people: nav('people'), apps: nav('apps'), settings: nav('settings') },
+    crumb: US_PAGE_WORD[page], hasPerson: page === 'person' && ready,
+    crumbPerson: page === 'person' ? (F.person(S.us_person) || {}).name || S.us_person : '',
+    per: { show: ready && page === 'overview', opts: US_PERIODS.map((p) => ({ k: 'per-' + p[0], label: p[1], pressed: S.us_per === p[0] ? 'true' : 'false', pick: () => C.setState({ us_per: p[0], us_hov: null }) })) },
+    incl: { show: ready && page !== 'settings', on: ctx.includeMe ? 'true' : 'false', toggle: () => C.setState({ us_me: !ctx.includeMe, us_hov: null }) },
+    banner: S.us_banner ? { text: S.us_banner.text, dismiss: () => C.setState({ us_banner: null }) } : null,
+    gate: !ctx.keyed ? {
+      draft: S.us_keyDraft, onDraft: (e) => C.setState({ us_keyDraft: usVal(e), us_keyErr: '' }), open: () => { usLoad(C, S.us_keyDraft); },
+      onKey: (e) => { if (e && e.key === 'Enter') usLoad(C, S.us_keyDraft); }, busy: !!S.us_busy, err: S.us_keyErr, hasErr: !!S.us_keyErr,
+      hint: LIVE ? 'Paste USAGE_KEY from the broker’s settings on Railway. It stays in this browser, and nothing loads without it.' : 'This sample’s key is ' + US_SAMPLE_KEY + '.'
+    } : null,
+    loading: ctx.keyed && !ready ? { text: S.us_retry && !S.us_busy ? 'Usage didn’t load.' : 'Loading usage…', retry: S.us_retry && !S.us_busy ? () => { usLoad(C, S.us_key); } : null } : null,
+    isOverview: ready && page === 'overview', isPeople: ready && page === 'people', isPerson: ready && page === 'person', isApps: ready && page === 'apps', isSettings: ready && page === 'settings',
+    ov: ready && page === 'overview' ? usOverviewVM(C, ctx) : null,
+    pp: ready && page === 'people' ? usPeopleVM(C, ctx) : null,
+    pr: ready && page === 'person' ? usPersonVM(C, ctx) : null,
+    ap: ready && page === 'apps' ? usAppsVM(C, ctx) : null,
+    st: ready && page === 'settings' ? usSettingsVM(C, ctx) : null
+  };
+}

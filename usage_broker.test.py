@@ -1,0 +1,240 @@
+"""
+App usage on the broker Railway runs (November 30, 2026): broker/broker.py's `app` (CORS and all), which mounts
+broker/usage_routes.py over broker/usage_store.py. Driven over HTTP in-process (FastAPI TestClient) against a
+real SQLite file in a temporary folder; nothing else is faked.
+
+What it holds: POST /usage takes the shared broker token and keeps only code names and counts; the reads, the
+settings and forgetting a person answer only to USAGE_KEY; with no USAGE_DB nothing is kept and the reads say
+so; the kept span prunes; /health says whether usage is kept without showing any of it.
+"""
+import datetime
+import importlib
+import logging
+import os
+import shutil
+import sys
+import tempfile
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.environ.get("RD_SRC") or HERE
+BROKER_DIR = next((d for d in (os.path.join(ROOT, "broker"), os.path.join(ROOT, "Broker"), os.path.join(HERE, "broker"))
+                   if os.path.exists(os.path.join(d, "usage_routes.py"))), None)
+if not BROKER_DIR:
+    print("FAIL could not find broker/usage_routes.py (the deployed broker) under " + ROOT)
+    sys.exit(1)
+
+TMP = tempfile.mkdtemp(prefix="usage-broker-")
+DB = os.path.join(TMP, "usage.db")
+TOKEN = "test-token-not-a-secret"
+KEY = "test-usage-key-not-a-secret"
+os.environ["ALLOWED_ORIGINS"] = "https://celadynestaller.github.io,https://celadyne.atlassian.net"
+os.environ["BROKER_TOKEN"] = TOKEN
+os.environ.pop("USAGE_DB", None)
+os.environ.pop("USAGE_KEY", None)
+sys.path.insert(0, BROKER_DIR)
+for m in ("broker", "broker_patch", "broker_core", "usage_routes", "usage_store"):
+    sys.modules.pop(m, None)
+broker = importlib.import_module("broker")
+store = importlib.import_module("usage_store")
+from fastapi.testclient import TestClient  # noqa: E402
+
+out, fails = [], 0
+
+
+def ok(c, msg):
+    global fails
+    out.append(("ok   " if c else "FAIL ") + msg)
+    if not c:
+        fails += 1
+
+
+def eq(got, want, msg):
+    ok(got == want, msg + ("" if got == want else f"  (got {got!r}, want {want!r})"))
+
+
+T = TestClient(broker.app, raise_server_exceptions=False)
+AUTH = {"Authorization": "Bearer " + TOKEN}
+UKEY = {"Authorization": "Bearer " + KEY}
+TODAY = datetime.datetime.now(datetime.timezone.utc).date()
+D0 = TODAY.isoformat()
+D1 = (TODAY - datetime.timedelta(days=1)).isoformat()
+
+
+def batch(counts, **kw):
+    b = {"client": "calm-1", "email": "toru@celadyne.com", "app": "exec", "src": "direct", "dev": "desktop", "counts": counts}
+    b.update(kw)
+    return b
+
+
+def days(frm=None, to=None, headers=UKEY):
+    return T.get(f"/usage/days?from={frm or D1}&to={to or D0}", headers=headers)
+
+
+try:
+    # ---- nothing kept: no USAGE_DB --------------------------------------------------------------------
+    r = T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=AUTH)
+    eq(r.status_code, 204, "no USAGE_DB: POST /usage answers 204")
+    eq(T.post("/usage", json=batch([], app="hub"), headers=AUTH).status_code, 204, "no USAGE_DB: nothing is checked either (204)")
+    ok(not os.path.exists(DB), "no USAGE_DB: no file is made")
+    os.environ["USAGE_KEY"] = KEY
+    eq(days().status_code, 503, "no USAGE_DB: the reads answer 503")
+    ok("USAGE_DB" in days().json().get("detail", ""), "no USAGE_DB: the 503 says what to set")
+    h = T.get("/health").json().get("usage")
+    eq(h, {"kept": False, "readable": True}, "/health: not kept, readable")
+
+    # ---- kept --------------------------------------------------------------------------------------------
+    os.environ["USAGE_DB"] = DB
+    eq(T.post("/usage", json=batch([[D0, "open", "", "", 1]])).status_code, 401, "POST /usage without the broker token: 401")
+    eq(T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=UKEY).status_code, 401, "POST /usage with the usage key instead: 401")
+    r = T.post("/usage", json=batch([[D0, "open", "", "gates", 1], [D0, "tab", "gates", "gates", 2], [D0, "sheet", "gates.revise", "gates", 1],
+                                     [D0, "save", "exec", "gates", 3], [D0, "refused", "conflict", "gates", 1], [D0, "active", "", "gates", 7]]),
+               headers=AUTH)
+    eq(r.status_code, 204, "a page's counts: 204")
+    ok(os.path.exists(DB), "the store's file is made on the first write")
+    r = days()
+    eq(r.status_code, 200, "GET /usage/days with the usage key: 200")
+    j = r.json()
+    eq(j["cols"], ["day", "email", "app", "kind", "key", "tab", "src", "dev", "n"], "the columns")
+    eq(len(j["rows"]), 6, "six rows kept")
+    got = {(x[3], x[4]): x[8] for x in j["rows"]}
+    eq(got, {("open", ""): 1, ("tab", "gates"): 2, ("sheet", "gates.revise"): 1, ("save", "exec"): 3, ("refused", "conflict"): 1, ("active", ""): 7},
+       "each kind with its count")
+    ok(all(x[0] == D0 and x[1] == "toru@celadyne.com" and x[2] == "exec" and x[5] == "gates" and x[6] == "direct" and x[7] == "desktop"
+           for x in j["rows"]), "day, person, app, tab, where and device on every row")
+
+    T.post("/usage", json=batch([[D0, "active", "", "gates", 5], [D0, "active", "", "gates", 2]]), headers=AUTH)
+    got = {(x[3], x[4]): x[8] for x in days().json()["rows"]}
+    eq(got[("active", "")], 14, "the same count again adds up, within a request and across requests")
+    T.post("/usage", json=batch([[D0, "active", "", "gates", 1]], src="embed", dev="phone"), headers=AUTH)
+    rows = [x for x in days().json()["rows"] if x[3] == "active"]
+    eq(len(rows), 2, "embedded on a phone is its own row")
+    T.post("/usage", json=batch([[D1, "open", "", "", 1]], email="TORU@Celadyne.com"), headers=AUTH)
+    ok(any(x[0] == D1 and x[1] == "toru@celadyne.com" for x in days().json()["rows"]), "yesterday is kept, and the person is in lower case")
+    T.post("/usage", json=batch([[D0, "open", "", "", 1]], email=""), headers=AUTH)
+    ok(any(x[1] == "" for x in days().json()["rows"]), "a page with no sign-in is kept as ''")
+
+    # ---- refused requests ------------------------------------------------------------------------------
+    for body, what in ((batch([], app="hub"), "an unknown app"), (batch([], email="not an email"), "a bad email"),
+                       (batch([], src="iframe"), "an unknown where"), (batch([], dev="tablet"), "an unknown device"),
+                       (dict(batch([]), counts="many"), "counts that aren't a list"), ([1, 2], "a list for a body"),
+                       (batch([], email=7), "an email that isn't text")):
+        eq(T.post("/usage", json=body, headers=AUTH).status_code, 400, "400 for " + what)
+    eq(T.post("/usage", json=batch([[D0, "active", "", "", 1]] * 201), headers=AUTH).status_code, 413, "413 for more than 200 counts")
+    eq(T.post("/usage", json=batch([[D0, "active", "", "", 1]] * 200), headers=AUTH).status_code, 204, "200 counts are fine")
+
+    # ---- counts left out: only code names and counts are kept ---------------------------------------------
+    before = len(days(frm=(TODAY - datetime.timedelta(days=30)).isoformat(), to=(TODAY + datetime.timedelta(days=5)).isoformat()).json()["rows"])
+    three = (TODAY - datetime.timedelta(days=3)).isoformat()
+    ahead = (TODAY + datetime.timedelta(days=2)).isoformat()
+    bad = [[D0, "keystroke", "", "", 1], [D0, "tab", "Stage gates", "", 1], [D0, "tab", "PO-1051 Sawtooth", "", 1],
+           [D0, "sheet", "", "Gates", 1], [D0, "open", "x", "", 1], [D0, "active", "typed text", "", 1],
+           [D0, "refused", "teapot", "", 1], [D0, "save", "exec", "", 0], [D0, "save", "exec", "", -2], [D0, "save", "exec", "", True],
+           [D0, "save", "exec", "", 1.5], [D0, "save", "exec", "", 1441], [three, "open", "", "", 1], [ahead, "open", "", "", 1],
+           ["2026-02-30", "open", "", "", 1], ["yesterday", "open", "", "", 1], [D0, "tab", None, "", 1], [D0, "tab", "gates", 3, 1],
+           [D0, "tab", "gates"], "a string", [D0, "tab", "x" * 65, "", 1]]
+    r = T.post("/usage", json=batch(bad), headers=AUTH)
+    eq(r.status_code, 204, "a request of counts that can't be kept still answers 204")
+    after = len(days(frm=(TODAY - datetime.timedelta(days=30)).isoformat(), to=(TODAY + datetime.timedelta(days=5)).isoformat()).json()["rows"])
+    eq(after, before, "none of them is kept: unknown kinds, names with spaces or capitals, keys on opens, unknown reasons, "
+                      "bad counts, days out of range or not real, malformed counts")
+    e, a, s, d, rows = store.clean_batch(batch([[D0, "save", "exec", "", 1440], [D0, "save", "exec", "", 5]]))
+    eq(rows, [(D0, "save", "exec", "", 1440)], "a count adds up to at most a day's minutes")
+
+    # ---- the reads take only the usage key ----------------------------------------------------------------
+    eq(days(headers={}).status_code, 401, "GET /usage/days with no key: 401")
+    eq(days(headers=AUTH).status_code, 401, "GET /usage/days with the broker token: 401")
+    eq(days(headers={"Authorization": KEY}).status_code, 401, "GET /usage/days with the key but not as Bearer: 401")
+    eq(T.get("/usage/settings", headers=AUTH).status_code, 401, "GET /usage/settings with the broker token: 401")
+    eq(T.post("/usage/forget", json={"email": "toru@celadyne.com"}, headers=AUTH).status_code, 401, "forget with the broker token: 401")
+    eq(T.patch("/usage/settings", json={"includeMe": True}, headers=AUTH).status_code, 401, "settings change with the broker token: 401")
+    eq(days(frm="2026-13-01").status_code, 400, "a day that isn't real: 400")
+    eq(days(frm=D0, to=D1).status_code, 400, "to before from: 400")
+    eq(days(frm=(TODAY - datetime.timedelta(days=401)).isoformat()).status_code, 400, "more than 400 days: 400")
+    eq(days(frm=(TODAY - datetime.timedelta(days=400)).isoformat()).status_code, 200, "400 days: 200")
+    eq(len(days(frm=D0, to=D0).json()["rows"]) < len(days().json()["rows"]), True, "the range is applied")
+    os.environ["USAGE_KEY"] = ""
+    eq(days().status_code, 503, "USAGE_KEY unset: the reads stay closed (503)")
+    eq(T.get("/health").json()["usage"]["readable"], False, "/health: not readable without USAGE_KEY")
+    os.environ["USAGE_KEY"] = KEY
+
+    # ---- settings and the kept span ------------------------------------------------------------------------
+    s = T.get("/usage/settings", headers=UKEY).json()
+    eq((s["keepDays"], s["includeMe"]), (396, False), "settings: 13 months kept, you left out, by default")
+    eq(s["firstDay"], D1, "settings: the first day kept")
+    ok(isinstance(s["bytes"], int) and s["bytes"] > 0, "settings: the store's size")
+    old = (TODAY - datetime.timedelta(days=200)).isoformat()
+    older = (TODAY - datetime.timedelta(days=400)).isoformat()
+    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(old, "open", "", "", 1), (older, "open", "", "", 1)], today=TODAY - datetime.timedelta(days=400))
+    span = lambda: [x[0] for x in days(frm=(TODAY - datetime.timedelta(days=400)).isoformat()).json()["rows"] if x[1] == "erin@celadyne.com"]
+    eq(sorted(span()), sorted([old, older]), "rows written on their own day are there")
+    store._PRUNED["day"] = None
+    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(D0, "open", "", "", 1)])
+    eq(sorted(span()), sorted([old, D0]), "the first write of a day deletes what is older than 13 months")
+    r = T.patch("/usage/settings", json={"keepDays": 183}, headers=UKEY)
+    eq(r.status_code, 200, "keep 6 months: 200")
+    eq(r.json()["keepDays"], 183, "keep 6 months: kept")
+    eq(span(), [D0], "changing to 6 months deletes what is older at once")
+    eq(T.patch("/usage/settings", json={"keepDays": 0, "includeMe": True}, headers=UKEY).json()["includeMe"], True, "include me by default: kept")
+    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(older, "open", "", "", 1)], today=TODAY - datetime.timedelta(days=400))
+    store._PRUNED["day"] = None
+    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(D0, "open", "", "", 1)])
+    eq(sorted(span()), sorted([older, D0]), "kept for good: nothing is deleted")
+    for body, what in (({"keepDays": 30}, "a span not offered"), ({"keepDays": True}, "a span that's true"), ({"keepDays": False}, "a span that's false"), ({"includeMe": "yes"}, "include me as text"),
+                       ({"colour": "blue"}, "an unknown setting"), ({}, "nothing"), ([1], "a list")):
+        eq(T.patch("/usage/settings", json=body, headers=UKEY).status_code, 400, "settings: 400 for " + what)
+    T.patch("/usage/settings", json={"keepDays": 396, "includeMe": False}, headers=UKEY)
+
+    # ---- forgetting a person ------------------------------------------------------------------------------
+    T.post("/usage", json=batch([[D0, "open", "", "", 1]], email="lena@celadyne.com"), headers=AUTH)
+    T.post("/usage", json=batch([[D0, "active", "", "", 3]], email="lena@celadyne.com", app="mine"), headers=AUTH)
+    r = T.post("/usage/forget", json={"email": "Lena@celadyne.com"}, headers=UKEY)
+    eq(r.status_code, 200, "forget a person: 200")
+    eq(r.json(), {"email": "lena@celadyne.com", "deleted": 2}, "forget a person: how many rows went")
+    rows = days().json()["rows"]
+    ok(not any(x[1] == "lena@celadyne.com" for x in rows), "her rows are gone")
+    ok(any(x[1] == "toru@celadyne.com" for x in rows), "everyone else's stay")
+    for body, what in (({"email": "nobody"}, "a bad email"), ({}, "no email"), ([], "a list")):
+        eq(T.post("/usage/forget", json=body, headers=UKEY).status_code, 400, "forget: 400 for " + what)
+
+    # ---- /health says whether usage is kept, never what ------------------------------------------------------
+    h = T.get("/health").json()["usage"]
+    eq((h["kept"], h["readable"]), (True, True), "/health: kept and readable")
+    ok(h.get("firstDay") and isinstance(h.get("bytes"), int), "/health: since when, and the store's size")
+    ok(not any(k in h for k in ("rows", "cols", "email")), "/health: no counts and no people")
+
+    # ---- the browser can make these calls (CORS) --------------------------------------------------------------
+    pre = {"Origin": "https://celadynestaller.github.io", "Access-Control-Request-Headers": "authorization,content-type"}
+    for method, path in (("POST", "/usage"), ("GET", "/usage/days?from=" + D1 + "&to=" + D0), ("PATCH", "/usage/settings"), ("POST", "/usage/forget")):
+        r = T.options(path, headers=dict(pre, **{"Access-Control-Request-Method": method}))
+        eq(r.status_code, 200, f"CORS preflight for {method} {path.split('?')[0]}: 200")
+    r = T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=dict(AUTH, Origin="https://celadynestaller.github.io"))
+    eq(r.headers.get("access-control-allow-origin"), "https://celadynestaller.github.io", "POST /usage answers the page's origin")
+
+    # ---- an unexpected error is a readable 500, inside CORS ---------------------------------------------------------
+    real = store.record
+    store.record = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("disk"))
+    logging.getLogger("uvicorn.error").disabled = True       # the route logs the failure in full; not wanted here
+    try:
+        r = T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=dict(AUTH, Origin="https://celadynestaller.github.io"))
+    finally:
+        store.record = real
+        logging.getLogger("uvicorn.error").disabled = False
+    eq(r.status_code, 500, "a failure in the store: 500")
+    eq(r.headers.get("access-control-allow-origin"), "https://celadynestaller.github.io", "the 500 carries CORS, so the page can read it")
+
+    # ---- writers at once ----------------------------------------------------------------------------------------------
+    def writer():
+        for _ in range(25):
+            T.post("/usage", json=batch([[D0, "active", "", "kanban", 1]], email="maya@celadyne.com"), headers=AUTH)
+    th = [threading.Thread(target=writer) for _ in range(8)]
+    [t.start() for t in th]
+    [t.join() for t in th]
+    n = sum(x[8] for x in days().json()["rows"] if x[1] == "maya@celadyne.com" and x[5] == "kanban")
+    eq(n, 200, "eight pages writing at once: every count kept")
+finally:
+    shutil.rmtree(TMP, ignore_errors=True)
+
+print("\n".join(out))
+print(f"\n{fails}/{len(out)} FAILED" if fails else f"\nPASS - {len(out)} usage-broker assertions green")
+sys.exit(1 if fails else 0)

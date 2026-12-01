@@ -244,6 +244,10 @@ def conflict_response(current):
 app = FastAPI(title='Division Tracker Broker')
 from broker_patch import state_router
 app.include_router(state_router)
+# app usage for the CTO's Usage page (November 30, 2026): usage_routes.py, usage_store.py
+from usage_routes import usage_router
+import usage_store
+app.include_router(usage_router)
 
 _origins = [o.strip() for o in _env('ALLOWED_ORIGINS').split(',') if o.strip()]
 app.add_middleware(
@@ -267,6 +271,7 @@ def health():
             'electrolyzer': div_bin_id('electrolyzer') is not None,
             'exploration': div_bin_id('exploration') is not None,
         },
+        'usage': usage_store.health(),
     }
 
 

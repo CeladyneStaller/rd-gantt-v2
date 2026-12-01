@@ -1,0 +1,12 @@
+<div class="us-chart" role="group" aria-label="{{$BARS.aria}}">
+  <div class="us-y" aria-hidden="true"><sc-for list="{{$BARS.ticks}}" as="t" hint-placeholder-count="5"><span style="{{t.style}}">{{t.label}}</span></sc-for></div>
+  <div class="us-plot">
+    <sc-for list="{{$BARS.grid}}" as="g" hint-placeholder-count="4"><div class="us-gl" style="{{g.style}}"></div></sc-for>
+    <sc-if value="{{$BARS.ref}}" hint-placeholder-val="{{false}}"><div class="us-ref" style="{{$BARS.ref.style}}"><span>{{$BARS.ref.label}}</span></div></sc-if>
+    <div class="us-bars">
+      <sc-for list="{{$BARS.bars}}" as="b" hint-placeholder-count="12"><div class="us-col" data-k="{{b.k}}"><sc-if value="{{b.showVal}}" hint-placeholder-val="{{false}}"><span class="us-bv">{{b.val}}</span></sc-if><button class="{{b.cls}}" type="button" style="{{b.style}}" aria-label="{{b.aria}}" onMouseEnter="{{b.hover}}" onMouseLeave="{{b.leave}}" onFocus="{{b.hover}}" onBlur="{{b.leave}}"></button></div></sc-for>
+    </div>
+    <sc-if value="{{$BARS.tip}}" hint-placeholder-val="{{false}}"><div class="us-tip" role="status" style="{{$BARS.tip.style}}"><b>{{$BARS.tip.title}}</b><span class="t2">{{$BARS.tip.text}}</span></div></sc-if>
+  </div>
+  <div class="us-x" aria-hidden="true"><sc-for list="{{$BARS.labels}}" as="l" hint-placeholder-count="12"><span>{{l.t}}</span></sc-for></div>
+</div>

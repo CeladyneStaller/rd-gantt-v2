@@ -814,6 +814,9 @@ function execScenarios() {
     const vs = RD.planVersionsOf(doc(r), 'OBJ-EL-2027Q1-01');
     r.eq('v1 and v2', vs.map((v) => [v.v, v.reason]), [[1, 'plan as first committed'], [2, '']]);
     r.eq('v1 holds the original date', vs[0].snapshot.gates[0].plannedDate, day('2027-02-05'));
+    /* November 30: who committed a version (the Usage page's work recorded); v1 is the plan as first committed, by no one here */
+    r.eq('v2 says who committed it; v1 doesn\u2019t', vs.map((v) => v.committedBy), [undefined, r.c.D.me.email]);
+    r.ok(/@/.test(r.c.D.me.email || ''), 'the person signed in: ' + r.c.D.me.email);
     r.expect('revision');
     r.clean('first commit');
   });

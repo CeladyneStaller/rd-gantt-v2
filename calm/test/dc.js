@@ -64,7 +64,7 @@ function load(file) {
   const parsed = JSON.parse(execFileSync(PY, [path.join(__dirname, 'parse.py'), abs], { maxBuffer: 1 << 28 }).toString());
   installGlobals();
   /* the board's script scope also holds the modules' public namespaces; hand them to tests as s.ns */
-  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'NET', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS'];
+  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'NET', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG'];
   const tail = '\n;return { C: (typeof Component!=="undefined"&&Component)||undefined, ns: {' + NAMES.map((n) => n + ': (typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined)').join(', ') + '} };';
   const got = new Function('DCLogic', 'StreamableLogic', 'React', parsed.script + tail)(DCLogic, DCLogic, {});
   const Component = got.C;

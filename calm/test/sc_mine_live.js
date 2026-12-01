@@ -642,6 +642,17 @@ step('Needs you: an approval given here is saved to the Orders document', async 
   s.clean('after approving');
 });
 
+/* usage counts (kit/usage.js, November 30): My Projects' tab is the view a lead chooses */
+step('usage: My Projects counts its opening and the view, by its code name', async () => {
+  const s = await boot(Object.assign({ search: '?quarter=all' }, TORU));
+  const U = s.ns.USAGE;
+  const tabs = () => U.peek().counts.filter((c) => c[1] === 'tab').map((c) => c[2]);
+  s.eq('opened once', U.peek().counts.filter((c) => c[1] === 'open').map((c) => c[4]), [1]);
+  s.eq('Owned Projects counts as owned', tabs(), ['owned']);
+  s.click('Team Projects');
+  s.eq('Team Projects counts as team', tabs(), ['owned', 'team']);
+});
+
 if (require.main === module) {
   (async function run() {
     for (const [label, fn] of STEPS) {

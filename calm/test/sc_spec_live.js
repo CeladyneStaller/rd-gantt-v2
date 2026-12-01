@@ -702,6 +702,15 @@ async function main() {
       w.s.eq('console errors', ERR, []);
     });
   }
+  /* ================================================================ usage counts (kit/usage.js, November 30) */
+  {
+    const w = world({});
+    await boot(w);
+    await step(w.s, 'usage: Product Designer counts its opening, on its one page', async () => {
+      const U = w.s.ns.USAGE;
+      w.s.eq('opened once, on models', U.peek().counts.filter((c) => c[1] === 'open' || c[1] === 'tab').map((c) => c[1] + ':' + c[2] + ':' + c[4]).sort(), ['open::1', 'tab:models:1']);
+    });
+  }
   done();
 }
 

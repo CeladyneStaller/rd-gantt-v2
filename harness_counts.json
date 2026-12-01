@@ -4,7 +4,7 @@
   "broker_analysis.test.py": 20,
   "broker_suites.test.py": 408,
   "broker_sync.test.py": 16,
-  "calm_suites.test.js": 16437,
+  "calm_suites.test.js": 17092,
   "catchup_slip.cjs": 51,
   "connected_reconstruct.cjs": 43,
   "core.test.js": 393,
@@ -25,5 +25,6 @@
   "rdcore_resolve.test.py": 15,
   "roster_projection.test.py": 26,
   "sg_complete.cjs": 6,
-  "stat_key_reads.cjs": 56
+  "stat_key_reads.cjs": 56,
+  "usage_broker.test.py": 79
 }

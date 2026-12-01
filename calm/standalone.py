@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the six calm boards as standalone pages that run outside the design canvas.
+"""Package the calm boards (the six apps and the Usage page) as standalone pages that run outside the design canvas.
 
     python3 standalone.py                 # prototype: build with --flag=deploy, write deploy/calm-*.html
     python3 standalone.py --no-build      # package whatever is already in out/deploy
@@ -7,8 +7,8 @@
                                           # the apps themselves: build with --flag=live (broker data, the
                                           # Hub sign-in, the suite's own browser keys) and write
                                           # planning_app.html, execution_app.html, sales_app.html,
-                                          # product_designer.html, my_projects.html and orders_app.html into
-                                          # DIR (default: live/)
+                                          # product_designer.html, my_projects.html, orders_app.html and
+                                          # usage_app.html into DIR (default: live/)
 
 Each page is one self-contained file: React 18.3.1 (the same builds the canvas loads, checked against the
 canvas's integrity hashes), standalone/runtime.js, the board's template and the board's code. Pages link to
@@ -31,9 +31,10 @@ BOARDS = [  # (built board, deployed page, app name)
     ('Spec-A.dc.html', 'product_designer.html' if LIVE else 'calm-product-spec.html', 'Product spec'),
     ('Mine-A.dc.html', 'my_projects.html' if LIVE else 'calm-my-projects.html', 'My Projects'),
     ('Orders-A.dc.html', 'orders_app.html' if LIVE else 'calm-orders.html', 'Orders'),
+    ('Usage-A.dc.html', 'usage_app.html' if LIVE else 'calm-usage.html', 'Usage'),   # the CTO's usage page (November 30): linked from nowhere
 ]
 LIVE_TITLES = {'Execution': 'R&amp;D Execution', 'Sales': 'Sales', 'Planning': 'R&amp;D Planning', 'Product spec': 'Product Specification',
-               'My Projects': 'My Projects', 'Orders': 'Orders'}
+               'My Projects': 'My Projects', 'Orders': 'Orders', 'Usage': 'Usage'}
 VENDOR = [  # the canvas runtime loads exactly these builds, with these integrity hashes
     ('standalone/vendor/react.production.min.js', 'sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z'),
     ('standalone/vendor/react-dom.production.min.js', 'sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1'),

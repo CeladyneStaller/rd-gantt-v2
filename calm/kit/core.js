@@ -340,8 +340,8 @@ class Component extends DCLogic {
     };
   }
 
-  componentDidMount() { if (LIVE) NET.boot(this); }
-  componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) NET.stop(this); }
+  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } }
+  componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
 
   /* ---------------------------------------------------------------- time */
   now() { return this.D.nowMs + Math.max(0, Date.now() - this._t0); }
@@ -488,8 +488,8 @@ class Component extends DCLogic {
   /* -------------------------------------------------------------- sheets */
   sheet() { const s = this.state.sheets || []; return s.length ? s[s.length - 1] : null; }
   sheetOf(prefix) { const s = this.sheet(); return s && s.kind.indexOf(prefix + '.') === 0 ? s : null; }
-  openSheet(kind, data, draft) { this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
-  pushSheet(kind, data, draft) { this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
+  openSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
+  pushSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
   /* has this sheet's draft changed since it opened? (a module may move the baseline with setSheetData({ d0: JSON.stringify(d) }) after a save) */
   sheetDirty(s) {
     if (!s) return false;
@@ -652,6 +652,7 @@ class Component extends DCLogic {
     this._vmErrors = [];
     const ctx = APP_CTX(this);
     this.ctx = ctx;
+    USAGE.tab(this);   // counts a tab when it changes (kit/usage.js: nothing unless a live page started it)
     const vals = { ro: this.isRo(), theme: this.themeNow() };
     MOD_ORDER.forEach((n) => { vals[n] = this.lazy(n); });
     vals.sh = APP_SHELL(this, ctx);

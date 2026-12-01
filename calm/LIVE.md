@@ -35,6 +35,16 @@ first; this file adds what changes when Calm talks to the real broker.
   source carries the Orders document too (`orders`), for key results that read the customer orders (Patch 3); a page
   without it (Product spec, the Hub) reads no value for them.
 
+- Usage counts (kit/usage.js, November 30): `USAGE.start(C)` on mount and `USAGE.stop(C)` on unmount (live only; not
+  on the Usage page). Counted per local day with the tab, `src` (direct | embed) and `dev` (desktop | phone): `open`
+  (NET's first load), `tab` (APP_USAGE_TAB changed; checked every render), `sheet` (openSheet / pushSheet, by kind),
+  `save` and `refused` (conflict | offline | outdated) from NET, and `active` (a minute with a pointer, key, wheel,
+  touch or scroll while the page shows). Keys are names from the code, never content. `NET.usage(body, keepalive)`
+  POSTs a batch to /usage with the broker token a minute after the first count, at 200 counts and on
+  visibilitychange (hidden) and pagehide (keepalive); fire and forget, and it never touches `C.state.save` or the
+  offline state. The broker answers 204 and keeps nothing without USAGE_DB. Its listeners on `document` (capture,
+  passive) and `pagehide` on window are the kit's one exception to "no global listeners".
+
 ## Hooks a shell defines (all in apps/<app>/shell.js; only called when LIVE)
 ```
 APP_LIVE_PLAN(C) -> {
@@ -114,6 +124,18 @@ Which documents (mirror today's apps; never write a document today's app doesn't
   APP_LIVE_READY reads `period=year|lastYear|quarter|lastQuarter|last12|all`, `type=<kind>`, `view=table|ship` and
   `order=<PO number or id>` (that order's sheet opens, by a number it had too; one not there is said in a toast).
 NET warns in the console when a module changes a document the app may not write; the change is not saved.
+```
+APP_USAGE_TAB(C) -> string      // optional (November 30): the tab or sidebar page the page is on, a name from the
+                                // code ('overview', 'gates', 'ship'); kit/usage.js counts a `tab` when it changes.
+                                // Execution and Sales C.state.tab, Planning C.state.tab, My Projects the view,
+                                // Orders C.state.oa_page, Product spec 'models'.
+```
+The Usage page (apps/usage, November 30) loads the roster and the documents read-only (writable: none; quiet), then
+reads usage with its own key, never the broker token: GET /usage/settings, then GET /usage/days for 24 weeks to
+today (`usLoad`); PATCH /usage/settings (keepDays 396 | 183 | 0, includeMe) and POST /usage/forget {email} from
+Settings. The key is kept in this browser (`rd_usage_key`) only after it opened usage; a 401 forgets it and shows the
+key screen; a 503 says which of USAGE_DB and USAGE_KEY the broker lacks. APP_LIVE_READY reads `page`, `person` and
+`app`.
 
 ## Settings in live builds
 - Hide every simulation (offline / teammate / conflict / slow or failed loads / "Restore the sample data" /

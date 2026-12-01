@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /* ============================================================================
-   e2e.js: the six built pages against the REAL broker on this machine (JSONBin faked by fakebin.py), in
-   headless Chromium. Nothing leaves the machine: the broker refuses non-loopback hosts and the pages'
+   e2e.js: the seven built pages (the six apps and the Usage page) against the REAL broker on this machine (JSONBin
+   faked by fakebin.py; usage kept in a temporary SQLite file), in headless Chromium. Nothing leaves the machine: the broker refuses non-loopback hosts and the pages'
    external requests are answered locally or blocked (lib.js).
 
-     python build.py                                   (repo root: the six pages)
+     python build.py                                   (repo root: the seven pages)
      node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N]
 
-   --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html and
-             orders_app.html are
+   --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html,
+             orders_app.html and usage_app.html are
              (default: the repo root, where build.py writes them)
    --only    run the sections whose title contains WORD (e.g. --only Sales)
    --steps   random-walk length per page (default 150)
@@ -22,6 +22,7 @@
    ========================================================================== */
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const live = require('./lib');
@@ -33,7 +34,10 @@ const REPO = path.resolve(__dirname, '..', '..', '..');
 const PAGES = path.resolve(arg('--pages', REPO));
 const ONLY = arg('--only', '');
 const STEPS = Number(arg('--steps', 150));
-const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html' };
+const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html', usage: 'usage_app.html' };
+/* the broker of this run keeps usage (November 30) in a temporary SQLite file and opens it with this key */
+const USAGE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-usage-'));
+const USAGE_KEY = 'e2e-usage-key';
 const CTO = { email: 'corey@celadyne.com', orgRole: 'cto' };
 const LEAD = { email: 'toru@celadyne.com', orgRole: 'lead' };
 const IC = { email: 'maya@celadyne.com', orgRole: 'ic' };
@@ -48,7 +52,9 @@ const WRITES = {
   /* My Projects: readings, progress and steps go to the objective's own document, of either app; never the portfolio */
   mine: (p) => p === '/state/orders' || /^\/state\/(EXEC|BIZ)-/.test(p),
   /* Orders (November 15): the Orders document, and Execution's when an order's change passes a gate; never the portfolio */
-  orders: (p) => p === '/state/orders' || /^\/state\/EXEC-/.test(p)
+  orders: (p) => p === '/state/orders' || /^\/state\/EXEC-/.test(p),
+  /* the Usage page (November 30) reads the documents and never writes one */
+  usage: () => false
 };
 /* the browser logs every non-2xx answer as a console error; these are the ones a scenario provokes on purpose */
 const PROVOKED = /Failed to load resource: the server responded with a status of (412|426|401|502|503)/;
@@ -159,7 +165,10 @@ add('Every page loads from the broker and writes nothing on load', async () => {
     /* My Projects: every division's document of both apps (objectives from anywhere), and the specifications */
     mine: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     /* Orders (November 15): every division's document, the specifications (Add order's Product spec check) and the Orders document */
-    orders: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders']
+    orders: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
+    /* Usage (November 30): the roster, every division's document of both apps and Orders, for its figures from the
+       documents; nothing of usage without its key */
+    usage: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/orders']
   };
   for (const app of Object.keys(FILES)) {
     const r = await page(FILES[app]);
@@ -170,7 +179,7 @@ add('Every page loads from the broker and writes nothing on load', async () => {
     T.ok(r.log.broker.every((x) => x.status === 200), app + ': every call answered 200');
     T.eq(app + ': wrote nothing on load', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
     T.ok(!(await has(r, 'Prototype with sample data')) && !(await has(r, 'Restore the sample data')), app + ': no prototype wording');
-    T.eq(app + ': title', await r.page.title(), { planning: 'R&D Planning', execution: 'R&D Execution', sales: 'Sales', spec: 'Product Specification', mine: 'My Projects', orders: 'Orders' }[app]);
+    T.eq(app + ': title', await r.page.title(), { planning: 'R&D Planning', execution: 'R&D Execution', sales: 'Sales', spec: 'Product Specification', mine: 'My Projects', orders: 'Orders', usage: 'Usage' }[app]);
     T.eq(app + ': nothing sent to the production broker', r.log.prodBroker, []);
     T.eq(app + ': no errors', clean(r), []);
     await r.close();
@@ -2905,7 +2914,8 @@ add('Orders app: an order added names its units CT-1, CT-2 … for its customer,
 add('Random walks as the CTO: no errors, only allowed documents written, everything saved', async () => {
   for (const app of Object.keys(FILES)) {
     await broker.reset();
-    const r = await page(FILES[app]);
+    /* the Usage page walks its pages with the key (the walk never types in the key's password field) */
+    const r = await page(FILES[app], app === 'usage' ? { storage: { rd_usage_key: USAGE_KEY } } : {});
     await r.page.waitForLoadState('networkidle');
     await r.page.waitForTimeout(1500);
     const acted = await walk(r.page, STEPS, 7 + app.length);
@@ -3198,6 +3208,101 @@ add('My Projects: Group and sort arranges the timeline and the tree; the mark is
   await r.close();
 });
 
+/* ---------------------------------------------------------------------------------------------- Usage (November 30) */
+const isoDay = (k) => { const d = new Date(Date.now() + k * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const shortDay = (iso) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(iso.slice(5, 7)) - 1] + ' ' + Number(iso.slice(8));
+async function usageRows(from, to) {
+  const r = await broker.api('/usage/days?from=' + from + '&to=' + to, { token: USAGE_KEY });
+  if (r.status !== 200) throw new Error('GET /usage/days -> ' + r.status);
+  return r.body.rows.map((x) => Object.fromEntries(r.body.cols.map((c, i) => [c, x[i]])));
+}
+/* the page goes out of sight (another tab, a closed laptop): it sends what it counted, with keepalive */
+const hidePage = (r) => r.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+const usagePosts = (r) => r.log.broker.filter((x) => x.path === '/usage');
+
+add('Usage: every app counts to the broker; only the Usage page reads the counts, with its key', async () => {
+  /* a clean start: the pages of the sections before counted too, and a walk may have changed the settings */
+  const roster = ((await broker.api('/roster')).body || {}).users || [];
+  for (const u of roster) await broker.api('/usage/forget', { method: 'POST', body: { email: u.email }, token: USAGE_KEY });
+  T.eq('the settings back to the defaults', (await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false }, token: USAGE_KEY })).status, 200);
+  const today = isoDay(0), yday = isoDay(-1);
+  T.eq('nothing counted for anyone on the roster', (await usageRows(isoDay(-30), today)).filter((x) => x.email).length, 0);
+
+  /* each app, as the CTO: a key pressed (an active minute), then its counts go. Execution's after the minute, as
+     they do while someone works; the others' when the page goes out of sight, with keepalive */
+  const APPKEY = { planning: 'plan', execution: 'exec', sales: 'sales', spec: 'spec', mine: 'mine', orders: 'orders' };
+  for (const app of Object.keys(APPKEY)) {
+    const r = await page(FILES[app]);
+    await r.page.waitForLoadState('networkidle');
+    await r.page.waitForTimeout(1500);
+    await r.page.keyboard.press('Shift');
+    if (app === 'execution') await live.waitFor(async () => usagePosts(r).length > 0, { timeout: 75000, what: 'Execution\'s counts after a minute' });
+    else { await hidePage(r); await live.waitFor(async () => usagePosts(r).length > 0, { timeout: 10000, what: app + '\'s counts when hidden' }); }
+    T.ok(usagePosts(r).every((x) => x.method === 'POST' && x.status === 204), app + ': its counts went as POST /usage and were taken (204)');
+    T.eq(app + ': nothing links to the Usage page', await r.page.locator('a[href*="usage_app"]').count(), 0);
+    T.eq(app + ': no errors', clean(r), []);
+    await r.close();
+  }
+  const rows = (await usageRows(today, today)).filter((x) => x.email === CTO.email);
+  for (const app of Object.keys(APPKEY)) {
+    const kinds = new Set(rows.filter((x) => x.app === APPKEY[app]).map((x) => x.kind));
+    T.ok(kinds.has('open') && kinds.has('tab') && kinds.has('active'), app + ': its opening, its tab and an active minute are on the broker, for the CTO');
+  }
+  T.ok(rows.length > 0 && rows.every((x) => x.src === 'direct' && x.dev === 'desktop'), 'opened directly, on a desktop');
+  T.eq('the broker token can\'t read usage', (await broker.api('/usage/days?from=' + today + '&to=' + today)).status, 401);
+  /* yesterday's counts from two people's pages, sent as their pages send them */
+  for (const [who, app, tab, min] of [[LEAD.email, 'exec', 'gates', 35], [IC.email, 'mine', 'mine', 20]]) {
+    const r = await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: who, app: app, src: 'direct', dev: 'desktop', counts: [[yday, 'open', '', tab, 1], [yday, 'active', '', tab, min]] } });
+    T.eq('a page\'s counts for ' + who + ' taken', r.status, 204);
+  }
+
+  /* the Usage page: nothing without its key; a wrong key loads nothing and isn't kept; the right one opens it */
+  let r = await page(FILES.usage);
+  await waitText(r, 'Usage needs its key');
+  await r.page.waitForLoadState('networkidle');
+  T.eq('usage: nothing of usage asked for without the key', r.log.broker.filter((x) => /^\/usage/.test(x.path)).map((x) => x.path), []);
+  await r.page.getByRole('textbox', { name: 'Usage key', exact: true }).fill('not-the-key');
+  await r.page.getByRole('button', { name: 'Open usage', exact: true }).click();
+  await waitText(r, 'That key didn’t open usage. Nothing was loaded.');
+  T.eq('usage: a wrong key isn\'t kept', await r.page.evaluate(() => localStorage.getItem('rd_usage_key')), null);
+  await r.page.getByRole('textbox', { name: 'Usage key', exact: true }).fill(USAGE_KEY);
+  await r.page.getByRole('textbox', { name: 'Usage key', exact: true }).press('Enter');
+  await waitText(r, 'People active');
+  T.eq('usage: the key is kept in this browser', await r.page.evaluate(() => localStorage.getItem('rd_usage_key')), USAGE_KEY);
+  T.eq('usage: its calls', r.log.broker.filter((x) => /^\/usage/.test(x.path)).map((x) => x.method + ' ' + x.path + ' ' + x.status),
+    ['GET /usage/settings 401', 'GET /usage/settings 200', 'GET /usage/days 200']);
+  T.eq('usage: people active in the last 7 days (Toru and Maya; the CTO left out)', (await r.page.locator('[data-k="us-t-people"] .v').innerText()).trim().split(/\s/)[0], '2');
+  T.ok(await has(r, 'you left out.'), 'usage: says the CTO is left out');
+  await r.page.getByRole('switch', { name: 'Include me' }).click();
+  await waitText(r, 'you included.');
+  await r.page.getByRole('button', { name: 'People', exact: true }).click();
+  await waitText(r, 'Active days, last 28');
+  T.ok(await has(r, 'Last active ' + shortDay(yday) + '.'), 'usage: People says when someone was last active');
+  T.ok(await has(r, 'Last active ' + shortDay(today) + '.'), 'usage: and the CTO, included, active today');
+
+  /* Settings: the kept span and a person's history, on the broker, with the key */
+  await r.page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await r.page.getByLabel('Keep usage for', { exact: true }).selectOption('183');
+  await waitText(r, 'Usage is kept for 6 months.');
+  T.eq('usage: kept 6 months, on the broker', (await broker.api('/usage/settings', { token: USAGE_KEY })).body.keepDays, 183);
+  await r.page.getByLabel('Person', { exact: true }).selectOption(LEAD.email);
+  await r.page.getByRole('button', { name: /^Delete Toru/ }).click();
+  await r.page.getByRole('button', { name: 'Delete usage', exact: true }).click();
+  await waitText(r, 'usage is deleted.');
+  T.eq('usage: Toru\'s counts are gone from the broker', (await usageRows(isoDay(-30), today)).filter((x) => x.email === LEAD.email).length, 0);
+  T.eq('usage: the page wrote no document and counted nothing of itself', r.log.broker.filter((x) => /^\/state\//.test(x.path) && x.method !== 'GET' || x.path === '/usage').length, 0);
+  T.eq('usage: no errors but the wrong key\'s 401', clean(r, PROVOKED), []);
+  await r.close();
+
+  /* a link to a person, with the key already in this browser */
+  r = await page(FILES.usage + '?person=' + IC.email, { storage: { rd_usage_key: USAGE_KEY } });
+  await waitText(r, 'Plan versions committed');
+  T.ok(await has(r, 'Maya Okafor') && await has(r, 'Last active ' + shortDay(yday) + '.'), 'usage: ?person= opens that person');
+  T.eq('usage: no errors', clean(r), []);
+  await r.close();
+  await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false }, token: USAGE_KEY });
+});
+
 /* ---------------------------------------------------------------------------------------------- real data */
 add('Rehearsal on the real snapshot (mapped/)', async () => {
   const seedDir = path.join(live.SEEDS, 'mapped');
@@ -3386,7 +3491,7 @@ add('Pages first: the new pages work with the broker from before the patch', asy
   for (const f of Object.values(FILES)) {
     if (!fs.existsSync(path.join(PAGES, f))) { console.log('FAIL missing ' + path.join(PAGES, f) + ' (run python build.py first)'); process.exit(1); }
   }
-  broker = await live.startBroker({ seed: 'sample' });
+  broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY } });
   site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])) });
   browser = await live.chromium.launch();
   const t0 = Date.now();
@@ -3396,6 +3501,7 @@ add('Pages first: the new pages work with the broker from before the patch', asy
     await browser.close();
     await site.close();
     await broker.stop();
+    fs.rmSync(USAGE_DIR, { recursive: true, force: true });
   }
   console.log('\n(' + Math.round((Date.now() - t0) / 1000) + ' s)');
   T.done();

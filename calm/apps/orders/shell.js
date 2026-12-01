@@ -212,6 +212,8 @@ function APP_LIVE_NOTICE(C, tone, text) {
 }
 
 /* ------------------------------------------------------------- context */
+/* the tab the Usage page counts (kit/usage.js): a name from the code, never content */
+function APP_USAGE_TAB(C) { return C.state.oa_page || 'overview'; }
 function APP_CTX(C) {
   const D = C.D, S = C.state, P = D.portfolio || {};
   const loaded = !LIVE || !!(C.net && C.net.loaded);

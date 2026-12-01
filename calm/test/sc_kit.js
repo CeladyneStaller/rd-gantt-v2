@@ -50,4 +50,12 @@ s.step('dialogs, toasts and the read-only guard', () => {
   s.expect('Read-only view — editing is disabled.');
 });
 s.clean('kit');
+/* usage counts (kit/usage.js, November 30) live only: the sample boards count nothing */
+s.step('usage: the canvas counts nothing', () => {
+  s.c.openSheet('kit.probe', {}, {});
+  s.render();
+  s.c.closeAllSheets();
+  s.render();
+  s.eq('the counter stays off on a sample board, with nothing waiting', [s.ns.USAGE.peek().on, s.ns.USAGE.peek().n], [false, 0]);
+});
 done();

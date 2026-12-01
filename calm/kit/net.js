@@ -251,6 +251,7 @@ const NET = (function () {
       if (typeof C.liveRoster === 'function') C.liveRoster();
       n.retryMs = 0;
       if (typeof APP_LIVE_READY === 'function') APP_LIVE_READY(C, n.urlUsed ? null : n.url);   // the page's parameters apply once
+      USAGE.opened();   // once a page: the first load that worked (kit/usage.js)
       n.urlUsed = true;
       C.setState({ sim: Object.assign({}, C.state.sim, { offline: false }), save: { state: 'saved', at: now() }, rev: (C.state.rev || 0) + 1 });
       status(C, pr ? 'ok' : 'noportfolio');
@@ -339,15 +340,16 @@ const NET = (function () {
       r.version = Number(res.version) || 0;
       r.base = item.json;
       r.missing = false;
+      USAGE.save(kindOf(item.id));
       if (n.offline) backOnline(C, true);
       return true;
     } catch (e) {
-      if (e.status === 412) { await conflict(C, item.id); return true; }
+      if (e.status === 412) { USAGE.refused('conflict'); await conflict(C, item.id); return true; }
       if (e.status === 401) { status(C, 'badtoken', 401); setSave(C, 'error', { why: 'Not saved: the broker refused the token.' }); return 'stop'; }
-      if (e.status === 426) { status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
+      if (e.status === 426) { USAGE.refused('outdated'); status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
       /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
       if (e.status === 500 && item.id === 'orders' && /ORDERS_BIN/.test(String((e.data && e.data.detail) || ''))) { setSave(C, 'error', { why: 'Orders not saved: the broker has no ORDERS_BIN yet.' }); return 'stop'; }
-      if (transient(e)) { goOffline(C); return 'stop'; }
+      if (transient(e)) { USAGE.refused('offline'); goOffline(C); return 'stop'; }
       setSave(C, 'error', { why: 'Not saved (' + e.status + ').' });
       return 'stop';
     }
@@ -385,6 +387,7 @@ const NET = (function () {
         r.etag = String(res.etag);
         r.version = Number(res.version) || 0;
         r.base = json;
+        USAGE.save(kindOf(id));   // the merged save went through
         /* an order renumbered, or its customer's code taken by a customer added at the same time (November 13) */
         const num = (m.moved || []).filter((x) => x.from !== x.to).map((x) => (x.fromRef || 'PO-' + x.from) + ' is now ' + (x.toRef || 'PO-' + x.to));
         const code = (m.moved || []).filter((x) => x.from === x.to).map((x) => x.fromRef + ' is now ' + x.toRef);
@@ -592,11 +595,19 @@ const NET = (function () {
   function putAs(C, id, doc, etag) {
     return call('PUT', '/state/' + enc(id), { doc: doc, client: CLIENT }, etag || '0');
   }
+  /* POST /usage: a page's usage counts (kit/usage.js). Fire and forget: no retry, no toast, and the page's
+     connection state is never touched, so a broker without /usage (404) or a dropped batch changes nothing */
+  function usage(body, keepalive) {
+    const t = token();
+    if (!t) return Promise.resolve(false);
+    return Promise.resolve(fetch(BROKER + '/usage', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), cache: 'no-store', keepalive: !!keepalive })).then((r) => !!(r && r.ok), () => false);
+  }
   return {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
     boot: boot, stop: stop, reload: reload, changed: changed, flush: flush, poll: pollOnce,
     token: token, saveToken: saveToken, info: info, dirty: dirty,
-    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis,
+    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
   };
 })();

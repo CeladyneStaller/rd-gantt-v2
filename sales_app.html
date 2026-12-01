@@ -7175,8 +7175,8 @@ class Component extends DCLogic {
     };
   }
 
-  componentDidMount() { if (LIVE) NET.boot(this); }
-  componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) NET.stop(this); }
+  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } }
+  componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
 
   /* ---------------------------------------------------------------- time */
   now() { return this.D.nowMs + Math.max(0, Date.now() - this._t0); }
@@ -7323,8 +7323,8 @@ class Component extends DCLogic {
   /* -------------------------------------------------------------- sheets */
   sheet() { const s = this.state.sheets || []; return s.length ? s[s.length - 1] : null; }
   sheetOf(prefix) { const s = this.sheet(); return s && s.kind.indexOf(prefix + '.') === 0 ? s : null; }
-  openSheet(kind, data, draft) { this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
-  pushSheet(kind, data, draft) { this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
+  openSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
+  pushSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
   /* has this sheet's draft changed since it opened? (a module may move the baseline with setSheetData({ d0: JSON.stringify(d) }) after a save) */
   sheetDirty(s) {
     if (!s) return false;
@@ -7487,6 +7487,7 @@ class Component extends DCLogic {
     this._vmErrors = [];
     const ctx = APP_CTX(this);
     this.ctx = ctx;
+    USAGE.tab(this);   // counts a tab when it changes (kit/usage.js: nothing unless a live page started it)
     const vals = { ro: this.isRo(), theme: this.themeNow() };
     MOD_ORDER.forEach((n) => { vals[n] = this.lazy(n); });
     vals.sh = APP_SHELL(this, ctx);
@@ -12259,6 +12260,7 @@ const NET = (function () {
       if (typeof C.liveRoster === 'function') C.liveRoster();
       n.retryMs = 0;
       if (typeof APP_LIVE_READY === 'function') APP_LIVE_READY(C, n.urlUsed ? null : n.url);   // the page's parameters apply once
+      USAGE.opened();   // once a page: the first load that worked (kit/usage.js)
       n.urlUsed = true;
       C.setState({ sim: Object.assign({}, C.state.sim, { offline: false }), save: { state: 'saved', at: now() }, rev: (C.state.rev || 0) + 1 });
       status(C, pr ? 'ok' : 'noportfolio');
@@ -12347,15 +12349,16 @@ const NET = (function () {
       r.version = Number(res.version) || 0;
       r.base = item.json;
       r.missing = false;
+      USAGE.save(kindOf(item.id));
       if (n.offline) backOnline(C, true);
       return true;
     } catch (e) {
-      if (e.status === 412) { await conflict(C, item.id); return true; }
+      if (e.status === 412) { USAGE.refused('conflict'); await conflict(C, item.id); return true; }
       if (e.status === 401) { status(C, 'badtoken', 401); setSave(C, 'error', { why: 'Not saved: the broker refused the token.' }); return 'stop'; }
-      if (e.status === 426) { status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
+      if (e.status === 426) { USAGE.refused('outdated'); status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
       /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
       if (e.status === 500 && item.id === 'orders' && /ORDERS_BIN/.test(String((e.data && e.data.detail) || ''))) { setSave(C, 'error', { why: 'Orders not saved: the broker has no ORDERS_BIN yet.' }); return 'stop'; }
-      if (transient(e)) { goOffline(C); return 'stop'; }
+      if (transient(e)) { USAGE.refused('offline'); goOffline(C); return 'stop'; }
       setSave(C, 'error', { why: 'Not saved (' + e.status + ').' });
       return 'stop';
     }
@@ -12393,6 +12396,7 @@ const NET = (function () {
         r.etag = String(res.etag);
         r.version = Number(res.version) || 0;
         r.base = json;
+        USAGE.save(kindOf(id));   // the merged save went through
         /* an order renumbered, or its customer's code taken by a customer added at the same time (November 13) */
         const num = (m.moved || []).filter((x) => x.from !== x.to).map((x) => (x.fromRef || 'PO-' + x.from) + ' is now ' + (x.toRef || 'PO-' + x.to));
         const code = (m.moved || []).filter((x) => x.from === x.to).map((x) => x.fromRef + ' is now ' + x.toRef);
@@ -12600,12 +12604,138 @@ const NET = (function () {
   function putAs(C, id, doc, etag) {
     return call('PUT', '/state/' + enc(id), { doc: doc, client: CLIENT }, etag || '0');
   }
+  /* POST /usage: a page's usage counts (kit/usage.js). Fire and forget: no retry, no toast, and the page's
+     connection state is never touched, so a broker without /usage (404) or a dropped batch changes nothing */
+  function usage(body, keepalive) {
+    const t = token();
+    if (!t) return Promise.resolve(false);
+    return Promise.resolve(fetch(BROKER + '/usage', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), cache: 'no-store', keepalive: !!keepalive })).then((r) => !!(r && r.ok), () => false);
+  }
   return {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
     boot: boot, stop: stop, reload: reload, changed: changed, flush: flush, poll: pollOnce,
     token: token, saveToken: saveToken, info: info, dirty: dirty,
-    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis,
+    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
+  };
+})();
+
+/* ================= kit/usage.js */
+/* ============================================================================
+   Calm kit: usage counts for the CTO's Usage page (apps/usage), November 30, 2026. Live builds only: LIVE is
+   false on the canvas and in the sample suites, and the Usage page does not count itself.
+
+   Counted per local day, with the tab the page was on, where it was opened and the device:
+     open      the page loaded its documents (once)                         NET, first load
+     tab       a tab or sidebar page was chosen: APP_USAGE_TAB(C) changed    core.js, every render
+     sheet     a sheet opened, by its kind ('gates.revise')                  core.js openSheet / pushSheet
+     save      a document saved, by its kind (exec, portfolio, orders, spec) NET
+     refused   a save refused: conflict (412), offline, outdated (426)       NET
+     active    a minute with a click, key, scroll or touch while the page shows
+   Never what anyone typed, what documents say, or the names of objectives, orders, customers or files: keys
+   are names from the code. Who: the Hub sign-in (C._hub), '' when the page can't see one (a Confluence embed).
+   Where: 'embed' inside a frame, else 'direct'. Device: 'phone' for a coarse pointer on a small screen.
+
+   Sent as POST /usage (broker/usage_routes.py) a minute after the first count, at 200 counts, and when the
+   page is hidden: fetch with keepalive (sendBeacon can't carry the Authorization header). Nothing waits on it,
+   and a batch that fails is dropped; the page's connection state is never touched.
+   The page-wide listeners are passive and change nothing on the page (the kit's one exception to "no global
+   listeners": counting a minute of activity needs the whole page).
+   ========================================================================== */
+const USAGE = (function () {
+  const FLUSH_MS = 60000, MAX = 200, SEP = '\u0001';
+  const ACTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+  let C = null, q = {}, n = 0, tab = '', lastMin = -1, timer = null, opened = false, hooks = false;
+
+  function pad(x) { return (x < 10 ? '0' : '') + x; }
+  function day() { const d = new Date(Date.now()); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function doc() { return typeof document !== 'undefined' ? document : null; }
+  function showing() { const d = doc(); return !d || d.visibilityState !== 'hidden'; }
+  function where() { try { return window.self && window.top && window.self !== window.top ? 'embed' : 'direct'; } catch (e) { return 'embed'; } }
+  function device() {
+    try {
+      const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const s = window.screen || {};
+      return coarse && Math.min(s.width || 9999, s.height || 9999) < 768 ? 'phone' : 'desktop';
+    } catch (e) { return 'desktop'; }
+  }
+
+  function add(kind, key) {
+    if (!C) return;
+    const k = day() + SEP + kind + SEP + key + SEP + tab;
+    if (!(k in q)) n++;
+    q[k] = (q[k] || 0) + 1;
+    if (n >= MAX) send(false);
+    else if (timer == null) timer = setTimeout(() => { timer = null; send(false); }, FLUSH_MS);
+  }
+
+  /* everything counted so far as one request's body; the queue starts again */
+  function take() {
+    const counts = Object.keys(q).map((k) => { const p = k.split(SEP); return [p[0], p[1], p[2], p[3], q[k]]; });
+    q = {}; n = 0;
+    return { client: 'calm-1', email: (C && C._hub && C._hub.email) || '', app: APP, src: where(), dev: device(), counts: counts };
+  }
+  function send(keepalive) {
+    if (!C || !n) return null;
+    if (timer != null) { clearTimeout(timer); timer = null; }
+    return NET.usage(take(), keepalive);   // never rejects: a batch that fails is dropped
+  }
+
+  function act() {
+    if (!showing()) return;
+    const m = Math.floor(Date.now() / 60000);
+    if (m === lastMin) return;
+    lastMin = m;
+    add('active', '');
+  }
+  function hidden() { if (!showing()) send(true); }
+
+  function pageHide() { send(true); }
+  function unbind() {
+    const d = doc();
+    if (d && hooks) { ACTS.forEach((t) => d.removeEventListener(t, act, { capture: true })); d.removeEventListener('visibilitychange', hidden); }
+    if (hooks && typeof window.removeEventListener === 'function') window.removeEventListener('pagehide', pageHide);
+    hooks = false;
+  }
+
+  return {
+    /* live pages only (core.js): a page has one component; a second one (the suites build many pages on one
+       script) takes over */
+    start(c) {
+      if (APP === 'usage') return;
+      if (C) { send(false); unbind(); }
+      C = c; tab = ''; opened = false;
+      const d = doc();
+      if (d && typeof d.addEventListener === 'function') {
+        hooks = true;
+        ACTS.forEach((t) => d.addEventListener(t, act, { capture: true, passive: true }));
+        d.addEventListener('visibilitychange', hidden);
+        if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', pageHide);
+      }
+    },
+    stop(c) {
+      if (!C || (c && c !== C)) return;
+      unbind();
+      send(true);
+      C = null;
+    },
+    /* every render: count a tab when the page's tab changes (the first one too) */
+    tab(c) {
+      if (!C) return;
+      const t = String(APP_USAGE_TAB(c));   // every app that counts names its tab (test/usage_engine.js)
+      if (t === tab) return;
+      tab = t;
+      add('tab', t);
+    },
+    sheet(kind) { add('sheet', kind); },
+    save(kind) { add('save', kind); },
+    refused(why) { add('refused', why); },
+    opened() { if (opened) return; opened = true; add('open', ''); },
+    active: act,
+    send: send,
+    /* for the suites: what is waiting to be sent */
+    peek() { return { counts: Object.keys(q).map((k) => k.split(SEP).concat([q[k]])), n: n, tab: tab, on: !!C }; }
   };
 })();
 
@@ -17948,8 +18078,11 @@ function gxCommitRevise(C, ctx) {
     const obj = ((P && P.objectives) || []).find((o) => o.id === objId);
     if (obj && rp.finish != null) obj.plannedEnd = rp.finish;
     const v = RD.nextPlanVersionNumber(doc, objId);
-    doc.planVersions.push({ id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, committedDay: D.today,
-      reason: gxTxt(rp.reason), snapshot: RD.capturePlanSnapshot(doc, P, objId) });
+    const pv = { id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, committedDay: D.today,
+      reason: gxTxt(rp.reason), snapshot: RD.capturePlanSnapshot(doc, P, objId) };
+    /* who committed it (November 30, additive): the Usage page's work recorded counts it for them */
+    if (D.me && D.me.email) pv.committedBy = D.me.email;
+    doc.planVersions.push(pv);
   }, { msg: 'Revised plan committed as v' + vNext + '.' });   /* fixed: today the commit ended in a ReferenceError before this message */
   if (!ok) return;
   C.setState({ gates_rp: null });
@@ -27188,6 +27321,8 @@ function APP_LIVE_NOTICE(C, tone, text) {
 }
 
 /* ---------------------------------------------------------- context for modules */
+/* the tab the Usage page counts (kit/usage.js): a name from the code, never content */
+function APP_USAGE_TAB(C) { return C.state.tab || 'overview'; }
 function APP_CTX(C) {
   const D = C.D;
   const S = C.state;

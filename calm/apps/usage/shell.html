@@ -1,0 +1,270 @@
+<div class="cw" data-theme="{{theme}}">
+<sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
+<div class="app">
+  <aside class="side" aria-label="Navigation">
+    <a class="brand" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" title="Back to all apps" aria-label="Back to all apps (the Celadyne hub)">
+      <span class="brand-mark"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg></span>
+      <span class="brand-name"><b>Usage</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->Celadyne<!--@endif--></span></span>
+    </a>
+    <nav aria-label="Usage pages" class="side-sec" data-k="us-pages">
+      <button class="{{sh.nav.overview.cls}}" type="button" aria-current="{{sh.nav.overview.cur}}" data-k="us-nav-overview" onClick="{{sh.nav.overview.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>Overview</button>
+      <button class="{{sh.nav.people.cls}}" type="button" aria-current="{{sh.nav.people.cur}}" data-k="us-nav-people" onClick="{{sh.nav.people.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2"></path></svg>People</button>
+      <button class="{{sh.nav.apps.cls}}" type="button" aria-current="{{sh.nav.apps.cur}}" data-k="us-nav-apps" onClick="{{sh.nav.apps.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 4.5-9 4.5-9-4.5z"></path><path d="M3 12l9 4.5 9-4.5"></path><path d="M3 16.5l9 4.5 9-4.5"></path></svg>Apps and features</button>
+    </nav>
+    <nav aria-label="Settings" class="side-sec">
+      <button class="{{sh.nav.settings.cls}}" type="button" aria-current="{{sh.nav.settings.cur}}" data-k="us-nav-settings" onClick="{{sh.nav.settings.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg>Settings</button>
+    </nav>
+    <div class="me">
+      <div class="avatar">{{sh.me.initials}}</div>
+      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div>
+    </div>
+  </aside>
+
+  <div class="main" id="main">
+    <header class="top">
+      <nav aria-label="Breadcrumb" class="crumb"><span>Usage</span><span class="sep" aria-hidden="true">/</span><span class="us-ink">{{sh.crumb}}</span><sc-if value="{{sh.hasPerson}}" hint-placeholder-val="{{false}}"><span class="sep" aria-hidden="true">/</span><span class="us-ink">{{sh.crumbPerson}}</span></sc-if></nav>
+      <div class="row g12 wrap push">
+        <sc-if value="{{sh.per.show}}" hint-placeholder-val="{{true}}"><div class="seg" role="group" aria-label="Period" data-k="us-period"><sc-for list="{{sh.per.opts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.pressed}}" data-k="{{o.k}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></sc-if>
+        <sc-if value="{{sh.incl.show}}" hint-placeholder-val="{{true}}"><button class="us-sw" type="button" role="switch" aria-checked="{{sh.incl.on}}" data-k="us-incl" onClick="{{sh.incl.toggle}}"><span class="knob"></span>Include me</button></sc-if>
+      </div>
+    </header>
+    <sc-if value="{{sh.banner}}" hint-placeholder-val="{{false}}">
+      <div class="banner t-warn" role="status" data-k="us-banner"><span>{{sh.banner.text}}</span><button class="btn sm q push" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    </sc-if>
+
+    <main class="page us-page">
+      <!-- ====================================================== the key (board 5) -->
+      <sc-if value="{{sh.gate}}" hint-placeholder-val="{{false}}">
+        <section class="panel us-key" aria-label="The usage key" data-k="us-gate">
+          <span class="us-keymark"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="M10.7 12.3L20 3M16 7l3 3M14 9l2 2"></path></svg></span>
+          <div class="col g4"><h1 class="h2">Usage needs its key</h1><div class="muted">{{sh.gate.hint}}</div></div>
+          <label class="fld"><span class="lab">Usage key</span><input class="in" type="password" autoComplete="off" placeholder="Paste the key" value="{{sh.gate.draft}}" onChange="{{sh.gate.onDraft}}" onKeyDown="{{sh.gate.onKey}}" autoFocus=""></label>
+          <sc-if value="{{sh.gate.hasErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert" data-k="us-gate-err">{{sh.gate.err}}</div></sc-if>
+          <div class="row g8"><button class="btn pri" type="button" disabled="{{sh.gate.busy}}" data-k="us-gate-open" onClick="{{sh.gate.open}}">Open usage</button></div>
+        </section>
+      </sc-if>
+      <sc-if value="{{sh.loading}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty" role="status">{{sh.loading.text}}<sc-if value="{{sh.loading.retry}}" hint-placeholder-val="{{false}}"> <button class="btn sm" type="button" data-k="us-retry" onClick="{{sh.loading.retry}}">Try again</button></sc-if></div></div></sc-if>
+
+      <!-- ====================================================== Overview (board 1) -->
+      <sc-if value="{{sh.isOverview}}" hint-placeholder-val="{{true}}">
+        <div class="us-ph"><div class="col g2"><h1 class="h1">Overview</h1><span class="sub">{{sh.ov.sub}}</span></div></div>
+        <section class="panel" aria-label="The period in figures" data-k="us-tiles">
+          <div class="us-tiles"><sc-for list="{{sh.ov.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div>
+          <sc-if value="{{sh.ov.anon}}" hint-placeholder-val="{{false}}"><div class="us-foot sub" data-k="us-anon">{{sh.ov.anon}}</div></sc-if>
+        </section>
+        <div class="grid2">
+          <section class="panel" aria-label="People active each week" data-k="us-ppl">
+            <div class="ph"><div class="col g2"><h2 class="h2">People active each week</h2><span class="sub">Twelve weeks. The dashed line is everyone counted.</span></div></div>
+            <div class="us-pb"><!--@include apps/usage/part-bars.html BARS=sh.ov.ppl--></div>
+          </section>
+          <section class="panel" aria-label="Hours in the apps each week" data-k="us-hrs">
+            <div class="ph"><div class="col g2"><h2 class="h2">Hours in the apps each week</h2><span class="sub">Active minutes only. Hover a week for its figures.</span></div></div>
+            <div class="us-pb"><!--@include apps/usage/part-bars.html BARS=sh.ov.hrs--></div>
+          </section>
+        </div>
+        <section class="panel" aria-label="Apps" data-k="us-apps">
+          <div class="ph"><div class="col g2"><h2 class="h2">Apps</h2><span class="sub">The same period. Each week is people active in the app, over twelve weeks.</span></div></div>
+          <div class="tbox"><table class="tbl">
+            <thead><tr><th scope="col">App</th><th scope="col">People</th><th scope="col">Each week</th><th scope="col" class="r">Time</th><th scope="col" class="r">Changes saved</th><th scope="col" class="r"><span class="us-sr">Open</span></th></tr></thead>
+            <tbody><sc-for list="{{sh.ov.apps}}" as="a" hint-placeholder-count="6"><tr data-k="{{a.k}}">
+              <td><span class="strong">{{a.name}}</span><sc-if value="{{a.hasSince}}" hint-placeholder-val="{{false}}"><div class="sub">{{a.since}}</div></sc-if></td>
+              <td><div class="us-mtr"><span class="track"><span class="fill" style="{{a.fill}}"></span></span><span class="num">{{a.people}}</span></div></td>
+              <td><svg class="us-spark" width="132" height="30" viewBox="0 0 132 30" role="img" aria-label="{{a.sparkAria}}"><line x1="4" y1="26" x2="128" y2="26" class="us-sbase"></line><polyline points="{{a.pts}}" class="us-sline"></polyline><circle cx="{{a.ex}}" cy="{{a.ey}}" r="4" class="us-sdot"></circle></svg></td>
+              <td class="r num">{{a.time}}</td><td class="r num">{{a.saves}}</td>
+              <td class="r"><button class="lnk" type="button" aria-label="{{a.openAria}}" onClick="{{a.open}}">Open</button></td>
+            </tr></sc-for></tbody>
+          </table></div>
+        </section>
+        <div class="grid2">
+          <section class="panel" aria-label="Gone quiet" data-k="us-quiet">
+            <div class="ph"><h2 class="h2">Gone quiet</h2><span class="cnt">{{sh.ov.quietN}}</span></div>
+            <sc-if value="{{!sh.ov.hasQuiet}}" hint-placeholder-val="{{false}}"><div class="empty">No one has gone 14 days without an active day.</div></sc-if>
+            <sc-for list="{{sh.ov.quiet}}" as="q" hint-placeholder-count="1"><div class="us-row sec" data-k="{{q.k}}">
+              <span class="avatar">{{q.initials}}</span><div class="col g2 grow"><b>{{q.name}}</b><span class="sub">{{q.sub}}</span></div>
+              <span class="pill t-warn"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4l9 16H3z"></path><path d="M12 10v4M12 17v.5"></path></svg>{{q.pill}}</span>
+              <button class="btn sm" type="button" onClick="{{q.open}}">{{q.openLabel}}</button>
+            </div></sc-for>
+          </section>
+          <section class="panel" aria-label="New since it shipped" data-k="us-new">
+            <div class="ph"><h2 class="h2">New since it shipped</h2><span class="sub">The last 30 days</span></div>
+            <sc-if value="{{!sh.ov.hasRels}}" hint-placeholder-val="{{false}}"><div class="empty">Nothing has shipped in the last 30 days.</div></sc-if>
+            <sc-for list="{{sh.ov.rels}}" as="r" hint-placeholder-count="4"><div class="us-rel sec" data-k="{{r.k}}">
+              <div class="col g2 grow"><b>{{r.name}}</b><span class="sub">{{r.text}}</span></div><span class="tag">{{r.day}}</span>
+              <button class="btn sm q" type="button" aria-label="{{r.openAria}}" onClick="{{r.open}}">Who</button>
+            </div></sc-for>
+          </section>
+        </div>
+      </sc-if>
+
+      <!-- ====================================================== People (board 2) -->
+      <sc-if value="{{sh.isPeople}}" hint-placeholder-val="{{false}}">
+        <div class="us-ph"><div class="col g2"><h1 class="h1">People</h1><span class="sub">{{sh.pp.sub}}</span></div></div>
+        <div class="row wrap g12">
+          <label class="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><input type="search" aria-label="Find a person" placeholder="Find a person" value="{{sh.pp.q}}" onChange="{{sh.pp.onQ}}"></label>
+          <div class="row wrap g6" role="group" aria-label="Show"><sc-for list="{{sh.pp.chips}}" as="c" hint-placeholder-count="4"><button class="{{c.cls}}" type="button" aria-pressed="{{c.pressed}}" data-k="{{c.k}}" onClick="{{c.pick}}">{{c.label}}<span class="cnt">{{c.n}}</span></button></sc-for></div>
+        </div>
+        <section class="panel" aria-label="Everyone, last 28 days" data-k="us-people">
+          <div class="tbox"><table class="tbl">
+            <thead><tr><th scope="col">Person</th><th scope="col">Active days, last 28</th><th scope="col">Apps, by days in them</th><th scope="col" class="r">Time</th><th scope="col" class="r">Readings posted</th></tr></thead>
+            <tbody><sc-for list="{{sh.pp.rows}}" as="p" hint-placeholder-count="7"><tr class="hov" data-k="{{p.k}}">
+              <td><div class="us-who"><span class="avatar">{{p.initials}}</span><div class="col g2"><button class="lnk ink" type="button" aria-label="{{p.openAria}}" onClick="{{p.open}}">{{p.name}}</button><span class="sub">{{p.sub}}</span>
+                <sc-if value="{{p.quiet}}" hint-placeholder-val="{{false}}"><span><span class="pill t-warn">{{p.quietText}}</span></span></sc-if><sc-if value="{{p.left}}" hint-placeholder-val="{{false}}"><span><span class="pill">Left</span></span></sc-if></div></div></td>
+              <td><div class="us-stripwrap"><span class="us-heat" role="img" aria-label="{{p.stripAria}}"><sc-for list="{{p.strip}}" as="c" hint-placeholder-count="28"><span class="{{c.cls}}" onMouseEnter="{{c.hover}}" onMouseLeave="{{c.leave}}"></span></sc-for></span><span class="num strong">{{p.days}}</span>
+                <sc-if value="{{p.hasTip}}" hint-placeholder-val="{{false}}"><div class="us-tip" role="status" style="{{p.tip.style}}"><b>{{p.tip.title}}</b><span class="t2">{{p.tip.text}}</span></div></sc-if></div></td>
+              <td><div class="us-chips"><sc-for list="{{p.chips}}" as="a" hint-placeholder-count="2"><span class="tag" data-k="{{a.k}}">{{a.name}}<b>{{a.days}}</b></span></sc-for><sc-if value="{{p.noChips}}" hint-placeholder-val="{{false}}"><span class="sub">None</span></sc-if></div></td>
+              <td class="r"><span class="num strong">{{p.time}}</span><div class="sub num">{{p.saves}}</div></td>
+              <td class="r num">{{p.reads}}</td>
+            </tr></sc-for></tbody>
+          </table></div>
+          <sc-if value="{{sh.pp.hasEmpty}}" hint-placeholder-val="{{false}}"><div class="empty">{{sh.pp.empty}}</div></sc-if>
+          <div class="us-foot us-legrow"><!--@include apps/usage/part-legend.html--><sc-if value="{{sh.pp.anon}}" hint-placeholder-val="{{false}}"><span class="sub push">{{sh.pp.anon}}</span></sc-if></div>
+        </section>
+      </sc-if>
+
+      <!-- ====================================================== one person (board 3) -->
+      <sc-if value="{{sh.isPerson}}" hint-placeholder-val="{{false}}">
+        <sc-if value="{{sh.pr.missing}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty">{{sh.pr.text}}</div><div class="us-foot"><button class="btn sm" type="button" onClick="{{sh.pr.back}}">All people</button></div></div></sc-if>
+        <sc-if value="{{!sh.pr.missing}}" hint-placeholder-val="{{true}}">
+          <div class="us-ph"><div class="row g12"><span class="avatar us-big">{{sh.pr.initials}}</span><div class="col g2"><h1 class="h1">{{sh.pr.name}}</h1><span class="sub">{{sh.pr.sub}}</span></div></div>
+            <div class="act"><sc-if value="{{sh.pr.left}}" hint-placeholder-val="{{false}}"><span class="pill">Left</span></sc-if><button class="btn sm" type="button" data-k="us-back" onClick="{{sh.pr.back}}">All people</button></div></div>
+          <section class="panel" aria-label="Twelve weeks in figures" data-k="us-ptiles"><div class="us-tiles"><sc-for list="{{sh.pr.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div></section>
+          <div class="grid2">
+            <section class="panel" aria-label="Day by day" data-k="us-cal">
+              <div class="ph"><h2 class="h2">Day by day</h2><span class="sub">Active minutes each day, Monday to Sunday</span></div>
+              <div class="us-pb">
+                <div class="us-calwrap">
+                  <div class="us-cal" role="img" aria-label="Active minutes each day for twelve weeks">
+                    <span></span><sc-for list="{{sh.pr.heads}}" as="h" hint-placeholder-count="12"><span class="us-calh">{{h.t}}</span></sc-for>
+                    <sc-for list="{{sh.pr.cal}}" as="r" hint-placeholder-count="7"><span class="us-call">{{r.label}}</span><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="12"><span class="{{c.cls}}" onMouseEnter="{{c.hover}}" onMouseLeave="{{c.leave}}"></span></sc-for></sc-for>
+                  </div>
+                  <sc-if value="{{sh.pr.hasTip}}" hint-placeholder-val="{{false}}"><div class="us-tip" role="status" style="{{sh.pr.tip.style}}"><b>{{sh.pr.tip.title}}</b><span class="t2">{{sh.pr.tip.text}}</span></div></sc-if>
+                </div>
+                <!--@include apps/usage/part-legend.html-->
+              </div>
+            </section>
+            <section class="panel" aria-label="Time by app" data-k="us-papps">
+              <div class="ph"><h2 class="h2">Time by app</h2><span class="sub">Twelve weeks</span></div>
+              <div class="us-pb"><div class="us-hb"><sc-for list="{{sh.pr.apps}}" as="a" hint-placeholder-count="6"><span data-k="{{a.k}}">{{a.name}}</span><span class="us-hbt"><span class="us-hbb" style="{{a.style}}"></span></span><span class="r num"><sc-if value="{{a.never}}" hint-placeholder-val="{{false}}"><span class="sub">{{a.value}}</span></sc-if><sc-if value="{{!a.never}}" hint-placeholder-val="{{true}}">{{a.value}}</sc-if></span></sc-for></div></div>
+            </section>
+          </div>
+          <div class="grid3">
+            <section class="panel" aria-label="Sheets opened" data-k="us-psheets">
+              <div class="ph"><h2 class="h2">Sheets opened</h2><span class="sub">Uses, twelve weeks</span></div>
+              <sc-if value="{{sh.pr.noSheets}}" hint-placeholder-val="{{false}}"><div class="empty">No sheets opened.</div></sc-if>
+              <div class="us-list"><sc-for list="{{sh.pr.sheets}}" as="s" hint-placeholder-count="6"><div class="us-li" data-k="{{s.k}}"><span class="grow">{{s.name}}</span><span class="num strong">{{s.uses}}</span></div></sc-for></div>
+            </section>
+            <section class="panel" aria-label="Tabs" data-k="us-ptabs">
+              <div class="ph"><h2 class="h2">{{sh.pr.tabsTitle}}</h2><span class="sub">Visits, twelve weeks</span></div>
+              <sc-if value="{{sh.pr.noTabs}}" hint-placeholder-val="{{false}}"><div class="empty">No tabs visited.</div></sc-if>
+              <div class="us-list"><sc-for list="{{sh.pr.tabs}}" as="t" hint-placeholder-count="6"><div class="us-li" data-k="{{t.k}}"><span class="grow">{{t.name}}</span><span class="num strong">{{t.visits}}</span></div></sc-for></div>
+            </section>
+            <section class="panel" aria-label="Work recorded" data-k="us-pwork">
+              <div class="ph"><h2 class="h2">Work recorded</h2><span class="sub">From the documents, twelve weeks</span></div>
+              <div class="us-list"><sc-for list="{{sh.pr.work}}" as="w" hint-placeholder-count="3"><div class="us-li" data-k="{{w.k}}"><span class="col g2 grow"><span>{{w.name}}</span><span class="sub">{{w.sub}}</span></span><span class="num strong">{{w.n}}</span></div></sc-for></div>
+            </section>
+          </div>
+          <section class="panel" aria-label="Recent days" data-k="us-precent">
+            <div class="ph"><h2 class="h2">Recent days</h2><span class="sub">The last eight days with activity</span></div>
+            <sc-if value="{{sh.pr.noRecent}}" hint-placeholder-val="{{false}}"><div class="empty">No activity in the last twelve weeks.</div></sc-if>
+            <div class="tbox"><table class="tbl"><thead><tr><th scope="col">Day</th><th scope="col">Apps, most time first</th><th scope="col" class="r">Time</th><th scope="col" class="r">Changes saved</th><th scope="col">Opened from</th></tr></thead>
+              <tbody><sc-for list="{{sh.pr.recent}}" as="r" hint-placeholder-count="8"><tr data-k="{{r.k}}"><td class="num">{{r.day}}</td><td>{{r.apps}}</td><td class="r num">{{r.time}}</td><td class="r num">{{r.saves}}</td><td>{{r.from}}</td></tr></sc-for></tbody></table></div>
+          </section>
+        </sc-if>
+      </sc-if>
+
+      <!-- ====================================================== Apps and features (board 4) -->
+      <sc-if value="{{sh.isApps}}" hint-placeholder-val="{{false}}">
+        <div class="us-ph"><div class="col g2"><h1 class="h1">Apps and features</h1><span class="sub">The last 28 days. Sheets also show twelve weeks.</span></div>
+          <div class="act">
+            <sc-if value="{{sh.ap.isExec}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Main.dc.html">Open Execution</a></sc-if>
+            <sc-if value="{{sh.ap.isSales}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Sales-A.dc.html">Open Sales</a></sc-if>
+            <sc-if value="{{sh.ap.isPlan}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Plan-A.dc.html">Open Planning</a></sc-if>
+            <sc-if value="{{sh.ap.isSpec}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Spec-A.dc.html">Open Product Designer</a></sc-if>
+            <sc-if value="{{sh.ap.isMine}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Mine-A.dc.html">Open My Projects</a></sc-if>
+            <sc-if value="{{sh.ap.isOrders}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Orders-A.dc.html">Open Orders</a></sc-if>
+          </div></div>
+        <div class="tabs" role="tablist" aria-label="App" data-k="us-apptabs"><sc-for list="{{sh.ap.appTabs}}" as="t" hint-placeholder-count="6"><button class="{{t.cls}}" type="button" role="tab" aria-selected="{{t.sel}}" data-k="{{t.k}}" onClick="{{t.pick}}">{{t.label}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
+        <section class="panel" aria-label="The app in figures" data-k="us-atiles"><div class="us-tiles"><sc-for list="{{sh.ap.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div></section>
+        <section class="panel" aria-label="Tabs" data-k="us-atabs">
+          <div class="ph"><div class="col g2"><h2 class="h2">Tabs</h2><span class="sub">Visits in the last 28 days, and by how many people</span></div></div>
+          <sc-if value="{{sh.ap.noTabs}}" hint-placeholder-val="{{false}}"><div class="empty">No tabs visited in the last 28 days.</div></sc-if>
+          <div class="us-pb"><div class="us-hb us-hbw"><sc-for list="{{sh.ap.tabs}}" as="t" hint-placeholder-count="6"><span data-k="{{t.k}}">{{t.name}}</span><span class="us-hbt"><span class="us-hbb" style="{{t.style}}"></span></span><span class="r"><span class="num strong">{{t.visits}}</span> <span class="sub num">{{t.people}}</span></span></sc-for></div></div>
+        </section>
+        <section class="panel" aria-label="Sheets" data-k="us-asheets">
+          <div class="ph"><div class="col g2"><h2 class="h2">Sheets</h2><span class="sub">Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.</span></div></div>
+          <sc-if value="{{sh.ap.noSheets}}" hint-placeholder-val="{{false}}"><div class="empty">This app opens no sheets on the list.</div></sc-if>
+          <div class="tbox"><table class="tbl"><thead><tr><th scope="col">Sheet</th><th scope="col" class="r">People, 28 days</th><th scope="col" class="r">Uses, 28 days</th><th scope="col" class="r">Uses, 12 weeks</th><th scope="col">Last used</th></tr></thead>
+            <tbody><sc-for list="{{sh.ap.sheets}}" as="s" hint-placeholder-count="8"><tr data-k="{{s.k}}"><td>{{s.name}}<sc-if value="{{s.never}}" hint-placeholder-val="{{false}}"> <span class="pill t-warn">Never</span></sc-if><sc-if value="{{s.hasCode}}" hint-placeholder-val="{{false}}"><div class="sub">{{s.code}}</div></sc-if></td><td class="r num">{{s.people}}</td><td class="r num">{{s.uses}}</td><td class="r num">{{s.usesAll}}</td><td class="num">{{s.last}}</td></tr></sc-for></tbody></table></div>
+          <sc-if value="{{sh.ap.sheetsMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-sheets-more" aria-expanded="{{sh.ap.sheetsMore.open}}" onClick="{{sh.ap.sheetsMore.toggle}}">{{sh.ap.sheetsMore.text}}</button></div></sc-if>
+        </section>
+        <h2 class="h2 us-h">Across the apps</h2>
+        <div class="grid2">
+          <section class="panel" aria-label="Not used in twelve weeks" data-k="us-never">
+            <div class="ph"><div class="col g2"><h2 class="h2">Not used in twelve weeks</h2><span class="sub">Sheets on the list nobody opened: worth simplifying, explaining or dropping.</span></div><span class="cnt">{{sh.ap.neverN}}</span></div>
+            <sc-if value="{{!sh.ap.hasNever}}" hint-placeholder-val="{{false}}"><div class="empty">Every sheet on the list was opened.</div></sc-if>
+            <div class="us-list"><sc-for list="{{sh.ap.never}}" as="x" hint-placeholder-count="3"><div class="us-li" data-k="{{x.k}}"><span class="grow">{{x.name}}</span><span class="sub">{{x.apps}}</span></div></sc-for></div>
+            <sc-if value="{{sh.ap.neverMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-never-more" aria-expanded="{{sh.ap.neverMore.open}}" onClick="{{sh.ap.neverMore.toggle}}">{{sh.ap.neverMore.text}}</button></div></sc-if>
+          </section>
+          <section class="panel" aria-label="Picked up since it shipped" data-k="us-pick">
+            <sc-if value="{{sh.ap.hasPick}}" hint-placeholder-val="{{true}}">
+              <div class="ph"><div class="col g2"><h2 class="h2">Picked up since it shipped</h2><span class="sub">{{sh.ap.pick.sub}}</span></div>
+                <label class="fld act"><span class="us-sr">Shipped</span><select class="sel sm" aria-label="What shipped" value="{{sh.ap.pick.v}}" onChange="{{sh.ap.pick.on}}"><sc-for list="{{sh.ap.pick.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></div>
+              <div class="us-pb">
+                <sc-if value="{{sh.ap.hasChart}}" hint-placeholder-val="{{true}}"><!--@include apps/usage/part-bars.html BARS=sh.ap.pick.chart--></sc-if>
+                <div class="sub">{{sh.ap.pick.first}}</div>
+                <sc-if value="{{sh.ap.hasOlder}}" hint-placeholder-val="{{false}}"><div class="hint">{{sh.ap.pick.older}}</div></sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{!sh.ap.hasPick}}" hint-placeholder-val="{{false}}"><div class="empty">Nothing on the list of what shipped.</div></sc-if>
+          </section>
+        </div>
+      </sc-if>
+
+      <!-- ====================================================== Settings (board 5) -->
+      <sc-if value="{{sh.isSettings}}" hint-placeholder-val="{{false}}">
+        <div class="us-ph"><div class="col g2"><h1 class="h1">Settings</h1><span class="sub">The usage key in this browser, and what the broker keeps</span></div></div>
+        <section class="panel" aria-label="Your key" data-k="us-skey">
+          <div class="ph"><h2 class="h2">Your key</h2></div>
+          <div class="sec us-srow"><span class="pill t-ok">{{sh.st.keyText}}</span><span class="sub grow">To change it, set a new USAGE_KEY on Railway, then forget this one and paste the new one.</span><button class="btn sm" type="button" data-k="us-forget-key" onClick="{{sh.st.forgetKey}}">Forget it here</button></div>
+        </section>
+        <section class="panel" aria-label="Keeping" data-k="us-skeep">
+          <div class="ph"><h2 class="h2">Keeping</h2></div>
+          <div class="sec us-sgrid">
+            <label class="fld"><span class="lab">Keep usage for</span><select class="sel" aria-label="Keep usage for" value="{{sh.st.keep.v}}" onChange="{{sh.st.keep.on}}"><sc-for list="{{sh.st.keep.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <div class="fld"><span class="lab">Include me</span><button class="us-sw" type="button" role="switch" aria-checked="{{sh.st.incl.on}}" aria-label="{{sh.st.incl.aria}}" data-k="us-incl-default" onClick="{{sh.st.incl.toggle}}"><span class="knob"></span>{{sh.st.incl.label}}</button></div>
+            <div class="fld"><span class="lab">The store</span><span class="us-ink" data-k="us-store">{{sh.st.store}}</span></div>
+          </div>
+        </section>
+        <section class="panel" aria-label="Delete a person’s history" data-k="us-sdel">
+          <div class="ph"><h2 class="h2">Delete a person’s history</h2></div>
+          <div class="sec us-srow">
+            <label class="fld"><span class="lab">Person</span><select class="sel" aria-label="Person" value="{{sh.st.who}}" onChange="{{sh.st.onWho}}"><sc-for list="{{sh.st.people}}" as="o" hint-placeholder-count="8"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <button class="btn danger" type="button" disabled="{{sh.st.noDel}}" data-k="us-del" onClick="{{sh.st.del}}">{{sh.st.delLabel}}</button>
+            <span class="sub grow">Removes every count for that person, for example when someone leaves. Readings and other work in the documents stay.</span>
+          </div>
+        </section>
+      </sc-if>
+    </main>
+  </div>
+</div>
+<sc-if value="{{ui.hasDlg}}" hint-placeholder-val="{{false}}">
+  <button class="dlg-scrim" type="button" aria-label="Cancel" onClick="{{ui.dlg.cancelFn}}"></button>
+  <div class="dlg" role="alertdialog" aria-modal="true" aria-label="{{ui.dlg.title}}">
+    <h2>{{ui.dlg.title}}</h2>
+    <sc-if value="{{ui.dlg.hasBody}}" hint-placeholder-val="{{true}}"><div class="muted">{{ui.dlg.body}}</div></sc-if>
+    <sc-if value="{{ui.dlg.isAsk}}" hint-placeholder-val="{{false}}">
+      <label class="fld">{{ui.dlg.label}}<input class="in" value="{{ui.dlg.value}}" placeholder="{{ui.dlg.placeholder}}" onChange="{{ui.dlg.onValue}}" onKeyDown="{{ui.dlg.onKey}}" autoFocus=""></label>
+      <sc-if value="{{ui.dlg.hasErr}}" hint-placeholder-val="{{false}}"><div class="err">{{ui.dlg.err}}</div></sc-if>
+    </sc-if>
+    <div class="acts">
+      <button class="btn" type="button" onClick="{{ui.dlg.cancelFn}}">{{ui.dlg.cancel}}</button>
+      <button class="{{ui.dlg.okCls}}" type="button" onClick="{{ui.dlg.okFn}}">{{ui.dlg.ok}}</button>
+    </div>
+  </div>
+</sc-if>
+<div class="toasts" role="status" aria-live="polite">
+  <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
+    <div class="{{t.cls}}"><span>{{t.text}}</span><button class="x" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+  </sc-for>
+</div>
+</div>

@@ -1,0 +1,19 @@
+{
+  "app": "usage",
+  "out": "Usage-A.dc.html",
+  "title": "Usage, calm workspace",
+  "preview": {
+    "width": 1440,
+    "height": 1800
+  },
+  "shell": "apps/usage/shell.html",
+  "css": [
+    "apps/usage/shell.css"
+  ],
+  "js": [
+    "apps/usage/engine.js",
+    "apps/usage/shell.js"
+  ],
+  "mods": [],
+  "flags": []
+}

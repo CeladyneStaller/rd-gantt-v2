@@ -775,10 +775,25 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
 });
 
 /* ===================================================================== run */
+/* usage counts (kit/usage.js, November 30): Planning's tabs by their code names */
+step('usage: Planning counts its opening and each tab chosen', async () => {
+  const s = await boot({ broker: broker(), hub: hub('corey@celadyne.com', 'cto') });
+  const U = s.ns.USAGE;
+  const tabs = () => U.peek().counts.filter((c) => c[1] === 'tab').map((c) => c[2]);
+  s.eq('opened once', U.peek().counts.filter((c) => c[1] === 'open').map((c) => c[4]), [1]);
+  s.eq('the tab it opened on', tabs(), ['overview']);
+  go(s, 'Gantt');
+  go(s, 'Milestones');
+  go(s, 'Milestones');
+  s.eq('each tab chosen once, by its code name', tabs(), ['overview', 'gantt', 'milestones']);
+  s.eq('counting', U.peek().on, true);
+});
+
 (async () => {
   for (const f of pending) await f();
-  /* the suite-wide rule: Planning writes the portfolio and nothing else, always as client calm-1 */
-  const writes = ALL.filter((r) => r.method !== 'GET');
+  /* the suite-wide rule: Planning writes the portfolio and nothing else, always as client calm-1 (usage counts,
+     POST /usage, are not writes to any document: the usage step checks them) */
+  const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage'));
   R.ok(writes.length > 0, 'the suite made writes to check');
   R.eq('every write is a PUT of the portfolio by calm-1', writes.filter((r) => !(r.method === 'PUT' && r.path === '/state/portfolio' && r.client === 'calm-1')).map((r) => r.method + ' ' + r.path), []);
   R.eq('never a gantt-view read or write', ALL.filter((r) => /gantt-view/.test(r.path)).length, 0);

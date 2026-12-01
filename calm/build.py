@@ -239,6 +239,7 @@ def build(app, publish=False):
         '/* ================= kit/orders.js */\n' + read('kit/orders.js'),
         '/* ================= kit/repair.js */\n' + read('kit/repair.js'),
         '/* ================= kit/net.js */\n' + read('kit/net.js'),
+        '/* ================= kit/usage.js */\n' + read('kit/usage.js'),
         *mod_js,
         *app_js,
         'const MOD_ORDER = ' + json.dumps(mods) + ';',

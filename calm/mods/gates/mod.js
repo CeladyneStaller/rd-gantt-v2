@@ -724,8 +724,11 @@ function gxCommitRevise(C, ctx) {
     const obj = ((P && P.objectives) || []).find((o) => o.id === objId);
     if (obj && rp.finish != null) obj.plannedEnd = rp.finish;
     const v = RD.nextPlanVersionNumber(doc, objId);
-    doc.planVersions.push({ id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, committedDay: D.today,
-      reason: gxTxt(rp.reason), snapshot: RD.capturePlanSnapshot(doc, P, objId) });
+    const pv = { id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, committedDay: D.today,
+      reason: gxTxt(rp.reason), snapshot: RD.capturePlanSnapshot(doc, P, objId) };
+    /* who committed it (November 30, additive): the Usage page's work recorded counts it for them */
+    if (D.me && D.me.email) pv.committedBy = D.me.email;
+    doc.planVersions.push(pv);
   }, { msg: 'Revised plan committed as v' + vNext + '.' });   /* fixed: today the commit ended in a ReferenceError before this message */
   if (!ok) return;
   C.setState({ gates_rp: null });

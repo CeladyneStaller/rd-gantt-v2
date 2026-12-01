@@ -18,17 +18,19 @@ const SUITES = [];
 });
 SUITES.push(['sc_plan.js', B('Plan-A.dc.html')], ['sc_gantt.js', B('Plan-A.dc.html')], ['sc_spec.js', B('Spec-A.dc.html')], ['sc_specparts.js', B('Spec-A.dc.html')]);
 SUITES.push(['sc_mine.js', B('Mine-A.dc.html')]);
-['Main', 'Sales-A', 'Plan-A', 'Spec-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_kit.js', B(b + '.dc.html')], ['sc_repair.js', B(b + '.dc.html')]); });
+['Main', 'Sales-A', 'Plan-A', 'Spec-A', 'Mine-A', 'Orders-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_kit.js', B(b + '.dc.html')], ['sc_repair.js', B(b + '.dc.html')]); });
 SUITES.push(['sc_roles.js', DIR]);
 SUITES.push(['audit_a1.js', B('Main.dc.html')], ['audit_a1.js', B('Sales-A.dc.html')], ['audit_a2.js', B('Main.dc.html')], ['audit_a2.js', B('Sales-A.dc.html')], ['audit_a3.js', B('Plan-A.dc.html')], ['audit_a4.js', B('Spec-A.dc.html')]);
 SUITES.push(['merge.js', '']);
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
+SUITES.push(['usage_engine.js', '']);   // the Usage page's figures (November 30)
+SUITES.push(['sc_usage.js', B('Usage-A.dc.html')]);   // the Usage page's screens (November 30)
 /* customer orders (November 9): the engine headless, then the screens on every board that shows them */
 SUITES.push(['orders.js', '']);
 SUITES.push(['orders_app.js', '']);   // the Orders app's figures (November 15)
 SUITES.push(['sc_oa.js', B('Orders-A.dc.html')]);   // the Orders app's screens (November 15)
 ['Sales-A', 'Main', 'Mine-A', 'Plan-A'].forEach((b) => { SUITES.push(['sc_ord.js', B(b + '.dc.html')]); });
-['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
+['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
 
 const LIMIT = Math.max(2, Math.min(8, require('os').cpus().length));
 let pass = 0, fail = 0, bad = 0, i = 0, running = 0;
