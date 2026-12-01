@@ -379,13 +379,15 @@ function usPersonVM(C, ctx) {
   const heads = fig.weeks.map((wk, i) => ({ k: 'h' + i, t: i % 4 === 0 ? usDay(wk.start) : '' }));
   const amax = Math.max(1, ...fig.apps.map((a) => a.minutes));
   const apps = fig.apps.map((a) => ({ k: 'a-' + a.app, name: a.name, style: 'width: ' + Math.round(100 * a.minutes / amax) + '%', value: a.minutes ? usH(a.minutes) : 'Never', never: !a.minutes }));
+  const shown = fig.sheets.slice(0, 8);   /* the sheets the page lists, and its title says what they are */
   const recent = fig.recent.map((r) => ({ k: 'd-' + r.day, day: usDayW(r.day), apps: r.apps.map((a) => USG.APP_NAME[a]).join(', '), time: usH(r.minutes), saves: String(r.saves),
     from: r.src === 'both' ? 'Both' : r.src === 'embed' ? 'Embedded' : 'Direct link' }));
   return {
     missing: false, name: p.name, initials: usInitials(p), back: back,
     sub: usRole(ctx, p) + '. ' + (last ? 'Last active ' + usDay(last) + '. ' : '') + usSpan(fig.from, fig.to) + '.',
     left: p.left, tiles: tiles, heads: heads, cal: cal, tip: tip, hasTip: !!tip, apps: apps,
-    sheets: fig.sheets.slice(0, 8).map((s) => ({ k: 's-' + s.key, name: s.name, uses: String(s.uses) })), noSheets: !fig.sheets.length,
+    sheets: shown.map((s) => ({ k: 's-' + s.key, name: s.name, uses: String(s.uses) })), noSheets: !fig.sheets.length,
+    sheetsTitle: shown.some((s) => /^portal\./.test(s.key)) ? 'Sheets and portal actions' : 'Sheets opened',
     tabsTitle: fig.topApp ? USG.APP_NAME[fig.topApp] + ' tabs' : 'Tabs', tabs: fig.tabs.map((t) => ({ k: 't-' + t.key, name: t.name, visits: String(t.visits) })), noTabs: !fig.tabs.length,
     work: [['Readings posted', work.readings, 'who and when, on each reading'], ['Plan versions committed', work.versions, 'from November 30, who committed each'], ['Order changes', work.orders, 'each order’s history']]
       .map((x, i) => ({ k: 'w' + i, name: x[0], n: String(x[1]), sub: x[2] })),
@@ -404,16 +406,18 @@ function usAppsVM(C, ctx) {
   const tabsApps = fig.apps.slice().sort((x, y) => y.people - x.people || y.minutes - x.minutes || USG.APPS.indexOf(x.app) - USG.APPS.indexOf(y.app)).map((x) => ({
     k: 'us-at-' + x.app, label: x.name, n: String(x.people), cls: x.app === app ? 'tab on' : 'tab', sel: x.app === app ? 'true' : 'false', pick: () => C.setState({ us_app: x.app, us_hov: null })
   }));
+  const sheets = usCache(C, ctx, 'sheets:' + app, () => USG.sheets(fig.rows12, ctx.ps, app, w.from, w.to));
+  /* the portal saves no document: its analyses run stand in for its saves */
+  const runs = sheets.find((s) => s.key === 'portal.run');
   const tiles = [
     ['us-at-people', 'People', String(a.people), 'of ' + of, a7.people + ' in the last 7 days'],
     ['us-at-time', 'Time', usH(a.minutes), '', 'in the last 28 days'],
-    ['us-at-saves', 'Changes saved', String(a.saves), '', 'in the last 28 days'],
+    app === 'portal' ? ['us-at-runs', 'Analyses run', String(runs ? runs.uses : 0), '', 'in the last 28 days'] : ['us-at-saves', 'Changes saved', String(a.saves), '', 'in the last 28 days'],
     ['us-at-from', 'Opened from', usPct(a.embedPct), 'embedded', usPct(a.minutes ? 100 - a.embedPct : 0) + ' from a direct link'],
     ['us-at-phone', 'On a phone', usPct(a.phonePct), '', 'of its active minutes']
   ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
   const tabs = usCache(C, ctx, 'tabs:' + app, () => USG.tabs(ctx.rows, ctx.ps, app, w.from, w.to));
   const tmax = Math.max(1, ...tabs.map((t) => t.visits));
-  const sheets = usCache(C, ctx, 'sheets:' + app, () => USG.sheets(fig.rows12, ctx.ps, app, w.from, w.to));
   const never = usCache(C, ctx, 'never', () => USG.neverUsed(fig.rows12, ctx.ps));
   /* long lists stay short: the sheets nobody opened in twelve weeks, and Not used past the first few, on request */
   const allSheets = !!C.state.us_allSheets, allNever = !!C.state.us_allNever;
@@ -438,12 +442,19 @@ function usAppsVM(C, ctx) {
   return {
     app: app, name: a.name, appTabs: tabsApps, tiles: tiles,
     isExec: app === 'exec', isSales: app === 'sales', isPlan: app === 'plan', isSpec: app === 'spec', isMine: app === 'mine', isOrders: app === 'orders',
+    isPortal: LIVE && app === 'portal',   // a link to the portal at its own address, on the live page only
+    sheetsTitle: app === 'portal' ? 'Actions' : 'Sheets', sheetCol: app === 'portal' ? 'Action' : 'Sheet',
+    /* the portal is named once a browser has come to it through the Hub's tile, until that sign-in ends */
+    note: app === 'portal' ? 'Named once someone has opened it from the Hub in that browser, until their Hub sign-in ends. Otherwise, as in Confluence embeds, it counts without a name'
+      + (a.anonMinutes ? ': ' + usH(a.anonMinutes) + ' in the last 28 days.' : '.') : '',
+    sheetsSub: app === 'portal' ? 'Each action the portal counts, by uses over twelve weeks.' : 'Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.',
+    neverSub: never.some((x) => /^portal\./.test(x.key)) ? 'Sheets and portal actions on the list nobody used: worth simplifying, explaining or dropping.' : 'Sheets on the list nobody opened: worth simplifying, explaining or dropping.',
     tabs: tabs.map((t) => ({ k: 'us-tab-' + t.key, name: t.name, style: 'width: ' + Math.round(100 * t.visits / tmax) + '%', visits: F.plural(t.visits, 'visit'), people: F.plural(t.people, 'person', 'people') })),
     noTabs: !tabs.length,
     sheets: (allSheets ? sheets : sheets.filter((s) => s.usesAll)).map((s) => ({ k: 'us-sh-' + s.key, name: s.name, code: s.listed ? '' : 'Not on the list', hasCode: !s.listed, never: !s.usesAll,
       people: s.people ? s.people + ' of ' + a.people : 'None', uses: String(s.uses), usesAll: String(s.usesAll), last: s.last ? usDay(s.last) : 'Not in 12 weeks' })),
     noSheets: !sheets.length,
-    sheetsMore: unopened ? { open: allSheets ? 'true' : 'false', text: (allSheets ? 'Hide the ' : 'Show the ') + F.plural(unopened, 'sheet') + ' never opened',
+    sheetsMore: unopened ? { open: allSheets ? 'true' : 'false', text: (allSheets ? 'Hide the ' : 'Show the ') + (app === 'portal' ? F.plural(unopened, 'action') + ' never used' : F.plural(unopened, 'sheet') + ' never opened'),
       toggle: () => C.setState({ us_allSheets: !allSheets }) } : null,
     never: (allNever ? never : never.slice(0, US_NEVER_SHOWN)).map((x) => ({ k: 'us-nv-' + x.key, name: x.name, apps: x.apps.join(', ') })), neverN: String(never.length), hasNever: never.length > 0,
     neverMore: never.length > US_NEVER_SHOWN ? { open: allNever ? 'true' : 'false', text: allNever ? 'Show fewer' : 'Show all ' + never.length,

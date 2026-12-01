@@ -17,16 +17,20 @@
 const USG = (function () {
   const DAYMS = 86400000;
   const EPOCH = 18262;   // 2020-01-01 as days since 1970-01-01: the documents' day numbers count from it
-  const APPS = ['exec', 'mine', 'sales', 'orders', 'plan', 'spec'];
-  const APP_NAME = { exec: 'Execution', mine: 'My Projects', sales: 'Sales', orders: 'Orders', plan: 'Planning', spec: 'Product Designer' };
-  /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree) */
+  /* the six apps, and the Analysis Portal (December 1): its own page (the portal repo's app/templates/index.html)
+     counts as 'portal' through its server, its tabs and actions named below */
+  const APPS = ['exec', 'mine', 'sales', 'orders', 'plan', 'spec', 'portal'];
+  const APP_NAME = { exec: 'Execution', mine: 'My Projects', sales: 'Sales', orders: 'Orders', plan: 'Planning', spec: 'Product Designer', portal: 'Analysis Portal' };
+  /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
+     is no calm app: its own repo, no modules */
   const APP_MODS = {
     exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'initm', 'review'],
     sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'initm', 'review'],
     plan: ['pov', 'pst', 'ped', 'pgt', 'pms'],
     spec: ['sspec', 'scomp', 'ssub'],
     mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review'],
-    orders: ['gates', 'ord']
+    orders: ['gates', 'ord'],
+    portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
   const TABS = {
@@ -36,7 +40,8 @@ const USG = (function () {
     mine: [['mine', 'My Projects'], ['owned', 'Owned Projects'], ['team', 'Team Projects']],
     orders: [['overview', 'Overview'], ['table', 'Ordered and shipped'], ['ship', 'Ship Out Samples'], ['membrane', 'Membrane'], ['ccm', 'CCM'],
       ['uccm', 'Unitized CCM'], ['mea', 'MEA'], ['stack', 'Stack'], ['system', 'System'], ['settings', 'Settings']],
-    spec: [['models', 'Products and models']]
+    spec: [['models', 'Products and models']],
+    portal: [['analysis', 'Analysis'], ['view', 'Recall'], ['compare', 'Comparisons'], ['trends', 'Trends']]
   };
   /* every sheet the apps open, by its kind (test/usage_engine.js checks the code opens no other): the ones "Not used
      in twelve weeks" looks for. A kind not here still counts, under its code name. The module (the part before the
@@ -60,9 +65,13 @@ const USG = (function () {
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
     'shell.settings': 'Settings', 'shell.link': 'Link to a view', 'shell.end': 'End objective',
-    'shell.model': 'Add or edit a model', 'shell.export': 'Export specifications', 'shell.import': 'Import specifications'
+    'shell.model': 'Add or edit a model', 'shell.export': 'Export specifications', 'shell.import': 'Import specifications',
+    /* the Analysis Portal's actions (its PortalUsage.ACTIONS; the browser test checks they agree) */
+    'portal.run': 'Run an analysis', 'portal.compare': 'Compare uploaded runs', 'portal.recall': 'Open a stored run',
+    'portal.plot': 'Open a stored plot', 'portal.overlay': 'Compare stored runs', 'portal.export': 'Export to Excel or PNG',
+    'portal.download': 'Download results', 'portal.view': 'Save a Trends view', 'portal.admin': 'Admin'
   };
-  const SHELL_SHEETS = { oa: ['orders'], mine: ['mine'] };
+  const SHELL_SHEETS = { oa: ['orders'], mine: ['mine'], portal: ['portal'] };
   /* the shells' own sheets, by the apps whose shell opens them (Execution's shell is Sales' too) */
   const SHELL_KINDS = { 'shell.settings': ['exec', 'sales', 'plan', 'spec'], 'shell.link': ['exec', 'sales'], 'shell.end': ['exec', 'sales'],
     'shell.model': ['spec'], 'shell.export': ['spec'], 'shell.import': ['spec'] };
@@ -199,6 +208,8 @@ const USG = (function () {
         app: app, name: APP_NAME[app], people: Object.keys(ppl).length, minutes: minutes,
         saves: inW.filter((r) => r.kind === 'save').reduce((a, r) => a + r.n, 0),
         embedPct: share((r) => r.src === 'embed'), phonePct: share((r) => r.dev === 'phone'),
+        /* its active minutes with no one signed in (a Confluence embed; the portal in a browser not come through the tile) */
+        anonMinutes: rs.filter((r) => r.app === app && r.email === '' && r.kind === 'active' && between(r.day, from, to)).reduce((a, r) => a + r.n, 0),
         weekly: wks.map((wk) => { const s = {}; ar.forEach((r) => { if (r.kind === 'active' && between(r.day, wk.start, wk.end)) s[r.email] = 1; }); return Object.keys(s).length; }),
         first: ar.length ? ar.reduce((a, r) => (r.day < a ? r.day : a), ar[0].day) : null
       };
@@ -314,9 +325,10 @@ const USG = (function () {
   }
   /* sheets on the list nobody opened, in any app that can open them, in everything loaded */
   function neverUsed(rs, ps) {
-    const w = whoMap(ps), used = {};
-    rs.forEach((r) => { if (r.kind === 'sheet' && w[r.email]) used[r.key] = 1; });
-    return Object.keys(SHEETS).filter((k) => !used[k]).map((k) => ({ key: k, name: SHEETS[k], apps: sheetApps(k).map((a) => APP_NAME[a]) }))
+    const w = whoMap(ps), used = {}, seen = {};
+    rs.forEach((r) => { if (!w[r.email]) return; seen[r.app] = 1; if (r.kind === 'sheet') used[r.key] = 1; });
+    /* only sheets of apps someone used: an app nobody opened (the portal before its counts began) says nothing */
+    return Object.keys(SHEETS).filter((k) => !used[k] && sheetApps(k).some((a) => seen[a])).map((k) => ({ key: k, name: SHEETS[k], apps: sheetApps(k).map((a) => APP_NAME[a]) }))
       .sort((a, b) => a.apps[0].localeCompare(b.apps[0]) || a.name.localeCompare(b.name));
   }
   /* releases, and who picked each up */

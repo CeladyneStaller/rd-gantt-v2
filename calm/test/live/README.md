@@ -17,6 +17,7 @@ python3 test/live/fakebin.py --selftest               # fakebin on its own
 |---|---|
 | `fakebin.py` | the fake JSONBin: store, HTTP server, fault injection, admin API, client redirect |
 | `broker_up.py` | starts the real broker with uvicorn against fakebin, seeded from a seed set |
+| `portal_up.py` | starts the real Analysis Portal server (the portal repo's `app.main`) for `e2e.js --portal` |
 | `lib.js` | Node helpers: start/stop the broker, static server with broker-URL rewriting, `open()` a page, `api()`, admin helpers |
 | `smoke.js` | the infrastructure's own test |
 | `export_sample.js` | regenerates `seeds/sample` from a built sample board |
@@ -200,6 +201,28 @@ T.done();                                                            // "N passe
   `errors` holds every page error and console error; `unexpected()` drops the console noise from requests
   the harness blocked on purpose; `log.broker` lists the page's broker calls with their statuses.
 - `T.ok / T.eq / T.section / T.done`, `waitFor(fn, {timeout})`, `httpJson`, `hubSession(email, orgRole, ttlMs)`.
+
+## portal_up.py
+
+```
+python3 -I test/live/portal_up.py <analysis-portal-lite> [--usage-url URL --usage-token TOKEN] [--jobs-dir DIR]
+                                  [--admin-code CODE] [--exit-with-parent]
+```
+
+The Analysis Portal's own server (December 1), imported by path from the portal folder (run it with `-I`, from
+another folder), on a port of 127.0.0.1; it prints `PORTAL_URL=http://127.0.0.1:<port>`. `USAGE_URL` and
+`USAGE_TOKEN` come from `--usage-url` and `--usage-token` (where it passes its page's usage counts on to; unset
+without them, as on the test portal), `JOBS_DIR` is a temporary folder, `ADMIN_CODE` only with `--admin-code`. Every
+other `JSONBIN_*` or `USAGE_*` variable and every proxy variable is removed and the process refuses connections to
+any other host, so analyses run and nothing is stored or read elsewhere: Recall, Comparisons, Trends and Admin,
+which read the stored runs, answer 502.
+
+`e2e.js --portal <folder>` starts this run's broker with `USAGE_POST_TOKEN`, runs two of these (the production
+portal, passing its counts on to that broker, and the test portal, not set up to), and opens the portal at its own
+address as the Hub's tile does (the tile's function is in `e2e.js`, `HUB_TILE`). It checks: two analyses run,
+downloaded and compared; its tabs and Admin; its counts on the broker for the person the tile named, then from a
+bookmark, then without a name once the sign-in ends, and without a name when embedded in another site; that the
+test portal's counts reach nothing; and the Usage page.
 
 ## smoke.js
 

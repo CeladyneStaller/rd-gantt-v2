@@ -148,8 +148,8 @@
             </section>
           </div>
           <div class="grid3">
-            <section class="panel" aria-label="Sheets opened" data-k="us-psheets">
-              <div class="ph"><h2 class="h2">Sheets opened</h2><span class="sub">Uses, twelve weeks</span></div>
+            <section class="panel" aria-label="{{sh.pr.sheetsTitle}}" data-k="us-psheets">
+              <div class="ph"><h2 class="h2">{{sh.pr.sheetsTitle}}</h2><span class="sub">Uses, twelve weeks</span></div>
               <sc-if value="{{sh.pr.noSheets}}" hint-placeholder-val="{{false}}"><div class="empty">No sheets opened.</div></sc-if>
               <div class="us-list"><sc-for list="{{sh.pr.sheets}}" as="s" hint-placeholder-count="6"><div class="us-li" data-k="{{s.k}}"><span class="grow">{{s.name}}</span><span class="num strong">{{s.uses}}</span></div></sc-for></div>
             </section>
@@ -182,25 +182,27 @@
             <sc-if value="{{sh.ap.isSpec}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Spec-A.dc.html">Open Product Designer</a></sc-if>
             <sc-if value="{{sh.ap.isMine}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Mine-A.dc.html">Open My Projects</a></sc-if>
             <sc-if value="{{sh.ap.isOrders}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Orders-A.dc.html">Open Orders</a></sc-if>
+            <sc-if value="{{sh.ap.isPortal}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="https://analysis-portal-production.up.railway.app/">Open the Analysis Portal</a></sc-if>
           </div></div>
         <div class="tabs" role="tablist" aria-label="App" data-k="us-apptabs"><sc-for list="{{sh.ap.appTabs}}" as="t" hint-placeholder-count="6"><button class="{{t.cls}}" type="button" role="tab" aria-selected="{{t.sel}}" data-k="{{t.k}}" onClick="{{t.pick}}">{{t.label}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
         <section class="panel" aria-label="The app in figures" data-k="us-atiles"><div class="us-tiles"><sc-for list="{{sh.ap.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div></section>
+        <sc-if value="{{sh.ap.note}}" hint-placeholder-val="{{false}}"><div class="hint" data-k="us-anote">{{sh.ap.note}}</div></sc-if>
         <section class="panel" aria-label="Tabs" data-k="us-atabs">
           <div class="ph"><div class="col g2"><h2 class="h2">Tabs</h2><span class="sub">Visits in the last 28 days, and by how many people</span></div></div>
           <sc-if value="{{sh.ap.noTabs}}" hint-placeholder-val="{{false}}"><div class="empty">No tabs visited in the last 28 days.</div></sc-if>
           <div class="us-pb"><div class="us-hb us-hbw"><sc-for list="{{sh.ap.tabs}}" as="t" hint-placeholder-count="6"><span data-k="{{t.k}}">{{t.name}}</span><span class="us-hbt"><span class="us-hbb" style="{{t.style}}"></span></span><span class="r"><span class="num strong">{{t.visits}}</span> <span class="sub num">{{t.people}}</span></span></sc-for></div></div>
         </section>
-        <section class="panel" aria-label="Sheets" data-k="us-asheets">
-          <div class="ph"><div class="col g2"><h2 class="h2">Sheets</h2><span class="sub">Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.</span></div></div>
+        <section class="panel" aria-label="{{sh.ap.sheetsTitle}}" data-k="us-asheets">
+          <div class="ph"><div class="col g2"><h2 class="h2">{{sh.ap.sheetsTitle}}</h2><span class="sub">{{sh.ap.sheetsSub}}</span></div></div>
           <sc-if value="{{sh.ap.noSheets}}" hint-placeholder-val="{{false}}"><div class="empty">This app opens no sheets on the list.</div></sc-if>
-          <div class="tbox"><table class="tbl"><thead><tr><th scope="col">Sheet</th><th scope="col" class="r">People, 28 days</th><th scope="col" class="r">Uses, 28 days</th><th scope="col" class="r">Uses, 12 weeks</th><th scope="col">Last used</th></tr></thead>
+          <div class="tbox"><table class="tbl"><thead><tr><th scope="col">{{sh.ap.sheetCol}}</th><th scope="col" class="r">People, 28 days</th><th scope="col" class="r">Uses, 28 days</th><th scope="col" class="r">Uses, 12 weeks</th><th scope="col">Last used</th></tr></thead>
             <tbody><sc-for list="{{sh.ap.sheets}}" as="s" hint-placeholder-count="8"><tr data-k="{{s.k}}"><td>{{s.name}}<sc-if value="{{s.never}}" hint-placeholder-val="{{false}}"> <span class="pill t-warn">Never</span></sc-if><sc-if value="{{s.hasCode}}" hint-placeholder-val="{{false}}"><div class="sub">{{s.code}}</div></sc-if></td><td class="r num">{{s.people}}</td><td class="r num">{{s.uses}}</td><td class="r num">{{s.usesAll}}</td><td class="num">{{s.last}}</td></tr></sc-for></tbody></table></div>
           <sc-if value="{{sh.ap.sheetsMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-sheets-more" aria-expanded="{{sh.ap.sheetsMore.open}}" onClick="{{sh.ap.sheetsMore.toggle}}">{{sh.ap.sheetsMore.text}}</button></div></sc-if>
         </section>
         <h2 class="h2 us-h">Across the apps</h2>
         <div class="grid2">
           <section class="panel" aria-label="Not used in twelve weeks" data-k="us-never">
-            <div class="ph"><div class="col g2"><h2 class="h2">Not used in twelve weeks</h2><span class="sub">Sheets on the list nobody opened: worth simplifying, explaining or dropping.</span></div><span class="cnt">{{sh.ap.neverN}}</span></div>
+            <div class="ph"><div class="col g2"><h2 class="h2">Not used in twelve weeks</h2><span class="sub">{{sh.ap.neverSub}}</span></div><span class="cnt">{{sh.ap.neverN}}</span></div>
             <sc-if value="{{!sh.ap.hasNever}}" hint-placeholder-val="{{false}}"><div class="empty">Every sheet on the list was opened.</div></sc-if>
             <div class="us-list"><sc-for list="{{sh.ap.never}}" as="x" hint-placeholder-count="3"><div class="us-li" data-k="{{x.k}}"><span class="grow">{{x.name}}</span><span class="sub">{{x.apps}}</span></div></sc-for></div>
             <sc-if value="{{sh.ap.neverMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-never-more" aria-expanded="{{sh.ap.neverMore.open}}" onClick="{{sh.ap.neverMore.toggle}}">{{sh.ap.neverMore.text}}</button></div></sc-if>

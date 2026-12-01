@@ -2,6 +2,8 @@
 usage_routes.py: the routes for app usage (November 30, 2026). The store and what it keeps: usage_store.py.
 
     POST  /usage            the shared broker token (every page sends it): add a page's counts. 204.
+                            Or USAGE_POST_TOKEN (December 1): the Analysis Portal's server passing on its page's
+                            counts; it adds the portal's counts only (403 for another app's) and opens nothing else.
                             USAGE_DB unset: 204 and nothing kept, so the pages may ship before the volume.
     GET   /usage/days?from=YYYY-MM-DD&to=YYYY-MM-DD      -> {cols, rows}    at most 400 days
     GET   /usage/settings   -> {keepDays, includeMe, firstDay, bytes}
@@ -19,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
 
 import usage_store as store
-from broker_patch import _CorsSafeRoute, require_token
+from broker_patch import _CorsSafeRoute
 
 usage_router = APIRouter(route_class=_CorsSafeRoute)
 
@@ -34,13 +36,30 @@ def require_usage_key(authorization: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
+def usage_poster(authorization: str = Header(default="")) -> str:
+    """Who may add counts: 'page' with the shared broker token, 'portal' with USAGE_POST_TOKEN (the Analysis
+    Portal's server). The broker token is tried first, so the two set to the same value still serve the pages.
+    401 for anything else; 500, as require_token, when there is no broker token and no portal token matched."""
+    parts = (authorization or "").split(" ", 1)
+    supplied = (parts[1] if len(parts) == 2 and parts[0] == "Bearer" else "").encode("utf-8")
+    page = (os.environ.get("BROKER_TOKEN") or "").strip().encode("utf-8")
+    portal = (os.environ.get("USAGE_POST_TOKEN") or "").strip().encode("utf-8")
+    if page and hmac.compare_digest(supplied, page):
+        return "page"
+    if portal and hmac.compare_digest(supplied, portal):
+        return "portal"
+    if not page:
+        raise HTTPException(status_code=500, detail="broker token not configured")
+    raise HTTPException(status_code=401, detail="unauthorized")
+
+
 def _kept():
     if not store.enabled():
         raise HTTPException(status_code=503, detail="usage is not kept on this broker: set USAGE_DB")
 
 
-@usage_router.post("/usage", dependencies=[Depends(require_token)], status_code=204)
-def post_usage(body: Any = Body(...)):
+@usage_router.post("/usage", status_code=204)
+def post_usage(body: Any = Body(...), poster: str = Depends(usage_poster)):
     if not store.enabled():
         return Response(status_code=204)
     try:
@@ -49,6 +68,8 @@ def post_usage(body: Any = Body(...)):
         raise HTTPException(status_code=413, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    if poster == "portal" and app != "portal":
+        raise HTTPException(status_code=403, detail="this token adds the Analysis Portal's counts only")
     store.record(email, app, src, dev, rows)
     return Response(status_code=204)
 

@@ -3,7 +3,8 @@ App usage on the broker Railway runs (November 30, 2026): broker/broker.py's `ap
 broker/usage_routes.py over broker/usage_store.py. Driven over HTTP in-process (FastAPI TestClient) against a
 real SQLite file in a temporary folder; nothing else is faked.
 
-What it holds: POST /usage takes the shared broker token and keeps only code names and counts; the reads, the
+What it holds: POST /usage takes the shared broker token and keeps only code names and counts; the Analysis
+Portal's server adds the portal's counts with USAGE_POST_TOKEN, which opens nothing else (December 1); the reads, the
 settings and forgetting a person answer only to USAGE_KEY; with no USAGE_DB nothing is kept and the reads say
 so; the kept span prunes; /health says whether usage is kept without showing any of it.
 """
@@ -28,10 +29,12 @@ TMP = tempfile.mkdtemp(prefix="usage-broker-")
 DB = os.path.join(TMP, "usage.db")
 TOKEN = "test-token-not-a-secret"
 KEY = "test-usage-key-not-a-secret"
+POST = "test-usage-post-token-not-a-secret"
 os.environ["ALLOWED_ORIGINS"] = "https://celadynestaller.github.io,https://celadyne.atlassian.net"
 os.environ["BROKER_TOKEN"] = TOKEN
 os.environ.pop("USAGE_DB", None)
 os.environ.pop("USAGE_KEY", None)
+os.environ.pop("USAGE_POST_TOKEN", None)
 sys.path.insert(0, BROKER_DIR)
 for m in ("broker", "broker_patch", "broker_core", "usage_routes", "usage_store"):
     sys.modules.pop(m, None)
@@ -56,6 +59,7 @@ def eq(got, want, msg):
 T = TestClient(broker.app, raise_server_exceptions=False)
 AUTH = {"Authorization": "Bearer " + TOKEN}
 UKEY = {"Authorization": "Bearer " + KEY}
+PKEY = {"Authorization": "Bearer " + POST}
 TODAY = datetime.datetime.now(datetime.timezone.utc).date()
 D0 = TODAY.isoformat()
 D1 = (TODAY - datetime.timedelta(days=1)).isoformat()
@@ -81,7 +85,7 @@ try:
     eq(days().status_code, 503, "no USAGE_DB: the reads answer 503")
     ok("USAGE_DB" in days().json().get("detail", ""), "no USAGE_DB: the 503 says what to set")
     h = T.get("/health").json().get("usage")
-    eq(h, {"kept": False, "readable": True}, "/health: not kept, readable")
+    eq(h, {"kept": False, "readable": True, "portal": False}, "/health: not kept, readable, no portal token")
 
     # ---- kept --------------------------------------------------------------------------------------------
     os.environ["USAGE_DB"] = DB
@@ -113,6 +117,41 @@ try:
     ok(any(x[0] == D1 and x[1] == "toru@celadyne.com" for x in days().json()["rows"]), "yesterday is kept, and the person is in lower case")
     T.post("/usage", json=batch([[D0, "open", "", "", 1]], email=""), headers=AUTH)
     ok(any(x[1] == "" for x in days().json()["rows"]), "a page with no sign-in is kept as ''")
+    eq(T.post("/usage", json=batch([[D0, "tab", "trends", "trends", 1], [D0, "sheet", "portal.run", "analysis", 2]], client="portal-1", app="portal"), headers=AUTH).status_code, 204,
+       "the Analysis Portal's counts are taken (December 1)")
+    eq(sorted(x[3] + ":" + x[4] for x in days().json()["rows"] if x[2] == "portal"), ["sheet:portal.run", "tab:trends"], "and kept as the portal's")
+
+    # ---- the Analysis Portal's server: USAGE_POST_TOKEN adds the portal's counts and nothing else (December 1) ---
+    pb = lambda counts, **kw: batch(counts, **dict({"client": "portal-1", "app": "portal", "email": "maya@celadyne.com"}, **kw))
+    eq(T.post("/usage", json=pb([[D0, "open", "", "analysis", 1]]), headers=PKEY).status_code, 401, "the portal's token before it is set: 401")
+    os.environ["USAGE_POST_TOKEN"] = POST
+    eq(T.post("/usage", json=pb([[D0, "open", "", "analysis", 1], [D0, "sheet", "portal.download", "analysis", 3]]), headers=PKEY).status_code, 204,
+       "the portal's server adds the portal's counts with its token: 204")
+    eq(sorted(x[3] + ":" + x[4] + ":" + str(x[8]) for x in days().json()["rows"] if x[1] == "maya@celadyne.com" and x[2] == "portal"),
+       ["open::1", "sheet:portal.download:3"], "kept as the portal's, for the person it names")
+    eq(T.post("/usage", json=pb([[D0, "active", "", "analysis", 2]], email=""), headers=PKEY).status_code, 204, "and with no name (an embed)")
+    before_p = len(days().json()["rows"])
+    r = T.post("/usage", json=pb([[D0, "open", "", "gates", 1]], app="exec", client="calm-1"), headers=PKEY)
+    eq((r.status_code, len(days().json()["rows"])), (403, before_p), "another app's counts with the portal's token: 403, nothing kept")
+    eq(T.post("/usage", json=pb([], app="hub"), headers=PKEY).status_code, 400, "an unknown app with it: 400, as for the pages")
+    eq(T.post("/usage", json=pb([[D0, "open", "", "analysis", 1]]), headers={"Authorization": "Bearer " + POST + "x"}).status_code, 401,
+       "a token that is nearly it: 401")
+    eq([T.post("/usage", json=pb([[D0, "open", "", "analysis", 1]]), headers={"Authorization": a}).status_code for a in (POST, "Basic " + POST)], [401, 401],
+       "it, but not as Bearer: 401")
+    shut = [("GET", "/usage/days?from=" + D1 + "&to=" + D0), ("GET", "/usage/settings"), ("PATCH", "/usage/settings"), ("POST", "/usage/forget"),
+            ("GET", "/state/portfolio"), ("GET", "/roster")]
+    got = [T.request(m, p, json={"includeMe": True} if m == "PATCH" else {"email": "x@y.z"} if p == "/usage/forget" else None, headers=PKEY).status_code for m, p in shut]
+    eq([c in (401, 403) for c in got], [True] * len(shut), "it opens nothing else: the reads, settings, forget, documents, the roster")
+    os.environ["USAGE_POST_TOKEN"] = " " + POST + "\n"
+    eq(T.post("/usage", json=pb([[D0, "open", "", "analysis", 1]]), headers=PKEY).status_code, 204, "set with a space or a line end around it: still it")
+    os.environ["USAGE_POST_TOKEN"] = TOKEN
+    eq(T.post("/usage", json=batch([[D0, "open", "", "gates", 1]]), headers=AUTH).status_code, 204, "set to the broker token's value by mistake: the pages still count")
+    os.environ["BROKER_TOKEN"] = ""
+    os.environ["USAGE_POST_TOKEN"] = POST
+    eq(T.post("/usage", json=pb([[D0, "open", "", "analysis", 1]]), headers=PKEY).status_code, 204, "no broker token set: the portal's still adds its counts")
+    eq([T.post("/usage", json=batch([[D0, "open", "", "gates", 1]]), headers=h).status_code for h in (AUTH, {})], [500, 500],
+       "and anything else is a 500, as without the broker token before, a request with no token too")
+    os.environ["BROKER_TOKEN"] = TOKEN
 
     # ---- refused requests ------------------------------------------------------------------------------
     for body, what in ((batch([], app="hub"), "an unknown app"), (batch([], email="not an email"), "a bad email"),
@@ -199,7 +238,7 @@ try:
 
     # ---- /health says whether usage is kept, never what ------------------------------------------------------
     h = T.get("/health").json()["usage"]
-    eq((h["kept"], h["readable"]), (True, True), "/health: kept and readable")
+    eq((h["kept"], h["readable"], h["portal"]), (True, True, True), "/health: kept, readable, and the portal's token set")
     ok(h.get("firstDay") and isinstance(h.get("bytes"), int), "/health: since when, and the store's size")
     ok(not any(k in h for k in ("rows", "cols", "email")), "/health: no counts and no people")
 

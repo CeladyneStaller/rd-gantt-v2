@@ -86,7 +86,7 @@ s.step('Overview: people and hours each week, the last bar labelled, a week hove
 
 s.step('Overview: the apps table, each opening its page in Apps and features', () => {
   const a = s.vals.sh.ov.apps;
-  s.eq('six apps', a.length, 6);
+  s.eq('seven: the six apps and the Analysis Portal', a.length, 7);
   s.ok(a.every((x) => /^[0-9.]+( h| min)$/.test(x.time) && /^\d+$/.test(x.saves) && /^[0-9., ]+$/.test(x.pts.replace(/,/g, ' '))), 'time, saves and a sparkline each');
   s.ok(a.some((x) => x.hasSince && /^Since /.test(x.since)), 'an app that arrived later says since when');
   s.click('Open Orders in Apps and features');
@@ -293,7 +293,9 @@ t.step('details: the Overview\'s wording, its charts\' axes and labels, the apps
   t.eq('weeks labelled every four and the last', v.ppl.labels.map((l) => l.t), ['Jul 20', '', '', '', 'Aug 17', '', '', '', 'Sep 14', '', '', 'Oct 5']);
   t.eq('apps: share of the team, since when, a sparkline from its first week', v.apps.map((a) => [a.name, a.people, a.fill, a.since, a.pts.split(' ').length]), [
     ['Execution', '6 of 7', 'width: 86%', '', 12], ['My Projects', '5 of 7', 'width: 71%', 'Since Aug 25', 7], ['Orders', '4 of 7', 'width: 57%', 'Since Sep 15', 4],
-    ['Planning', '4 of 7', 'width: 57%', '', 12], ['Sales', '2 of 7', 'width: 29%', '', 12], ['Product Designer', '1 of 7', 'width: 14%', '', 12]]);
+    ['Planning', '4 of 7', 'width: 57%', '', 12],
+    /* the portal, counted from Sep 29 (two weeks): Erin and Priya in the last 7 days, 2.7 h against Sales' 41 min */
+    ['Analysis Portal', '2 of 7', 'width: 29%', 'Since Sep 29', 2], ['Sales', '2 of 7', 'width: 29%', '', 12], ['Product Designer', '1 of 7', 'width: 14%', '', 12]]);
   t.eq('gone quiet: initials, role, last day, how long', v.quiet.map((q) => [q.initials, q.sub, q.pill]), [['KA', 'Engineer. Last active Sep 23.', '20 days']]);
   t.eq('what shipped, newest first', v.rels.map((r) => [r.name, r.day, r.text]), [
     ['Revise plan: workstreams', 'Oct 7', 'Toru Hayashi, 1 use. No one else yet.'],
@@ -355,6 +357,64 @@ t.step('details: Apps and features\' wording, its tabs and sheets', () => {
   t.eq('every sheet here is on the list', all.filter((x) => x.hasCode).length, 0);
 });
 
+t.step('details: the Analysis Portal on Apps and features: its tabs by their names, its actions, no link on the canvas', () => {
+  t.click('~Analysis Portal', { within: 'us-apptabs' });
+  const ap = tv().ap, rows = U.rows(t.c.D.usage.raw), ps28 = U.people(t.c.D.roster.users, ME, false), w28 = U.period(TODAY, 28);
+  t.eq('people in 28 days: Erin and Priya', [ap.tiles[0].value, ap.tiles[0].of], ['2', 'of 7']);
+  t.eq('tabs by their names, by visits', ap.tabs.map((x) => x.name), U.tabs(rows, ps28, 'portal', w28.from, w28.to).map((x) => x.name));
+  t.ok(ap.tabs.every((x) => ['Analysis', 'Recall', 'Comparisons', 'Trends'].indexOf(x.name) >= 0), 'Analysis, Recall, Comparisons, Trends');
+  t.eq('its actions, called so', [ap.sheetsTitle, ap.sheetsSub, ap.sheets[0].name], ['Actions', 'Each action the portal counts, by uses over twelve weeks.', 'Run an analysis']);
+  t.expect('Each action the portal counts, by uses over twelve weeks.');
+  t.eq('its table\'s first column', [tv().ap.sheetCol, t.has('Action', { tag: 'th' }), t.has('Sheet', { tag: 'th' })], ['Action', true, false]);
+  t.eq('it saves no document: its analyses run instead, in 28 days', [ap.tiles[2].label, ap.tiles[2].value, ap.tiles[2].of, ap.tiles[2].sub],
+    ['Analyses run', U.sheets(rows, ps28, 'portal', w28.from, w28.to).find((x) => x.key === 'portal.run').uses + '', '', 'in the last 28 days']);
+  t.ok(Number(ap.tiles[2].value) > 0, 'some analyses run in the sample');
+  const NOTE = 'Named once someone has opened it from the Hub in that browser, until their Hub sign-in ends. Otherwise, as in Confluence embeds, it counts without a name';
+  t.eq('a line on who it names, with no time unnamed in the sample', ap.note, NOTE + '.');
+  t.eq('the actions\' section is named for them', t.find((el) => el.attrs && el.attrs['data-k'] === 'us-asheets').attrs['aria-label'], 'Actions');
+  /* five weeks back (outside the 28 days, inside twelve weeks) Erin ran five analyses and exported forty times: the tile
+     counts the 28 days only, and only runs */
+  {
+    const raw = t.c.D.usage.raw, old = U.addDays(TODAY, -35), was = ap.tiles[2].value;
+    const runRow = () => tv().ap.sheets.find((x) => x.name === 'Run an analysis');
+    const runs12 = Number(runRow().usesAll);
+    raw.rows.push([old, 'erin@celadyne.com', 'portal', 'sheet', 'portal.run', 'analysis', 'direct', 'desktop', 5],
+      [old, 'erin@celadyne.com', 'portal', 'sheet', 'portal.export', 'trends', 'direct', 'desktop', 40]);
+    const redo = () => { t.c.D.usage.rows = null; t.c.setState({ us_rev: (t.c.state.us_rev || 0) + 1 }); t.render(); };
+    redo();
+    t.eq('older runs: in the twelve weeks, not in the tile', [tv().ap.tiles[2].value, Number(runRow().usesAll), tv().ap.sheets[0].name], [was, runs12 + 5, 'Export to Excel or PNG']);
+    raw.rows.splice(raw.rows.length - 2, 2);
+    redo();
+    t.eq('and back as it was', [tv().ap.tiles[2].value, Number(runRow().usesAll)], [was, runs12]);
+    /* three days back an embed with no one signed in, 12 minutes; five weeks back another, 30: the line says the 28 days' */
+    raw.rows.push([U.addDays(TODAY, -3), '', 'portal', 'active', '', 'analysis', 'embed', 'desktop', 12], [old, '', 'portal', 'active', '', 'analysis', 'embed', 'desktop', 30]);
+    redo();
+    t.eq('time with no name: in the line, the 28 days only', tv().ap.note, NOTE + ': 12 min in the last 28 days.');
+    t.expect(NOTE + ': 12 min in the last 28 days.');
+    raw.rows.splice(raw.rows.length - 2, 2);
+    redo();
+    t.eq('and gone again', tv().ap.note, NOTE + '.');
+  }
+  t.expect(NOTE + '.');
+  const open = tv().ap.sheetsMore.open === 'true';   /* as the step before left it */
+  if (!open) t.click('~actions never used');
+  const all = tv().ap.sheets, unused = all.filter((x) => x.never).length;
+  t.eq('every one of the portal\'s actions listed, the unused ones flagged', [all.length, unused > 0], [Object.keys(U.SHEETS).filter((k) => /^portal\./.test(k)).length, true]);
+  t.click('Hide the ' + F.plural(unused, 'action') + ' never used');
+  t.eq('the unused ones wait behind a button that calls them actions', [tv().ap.sheets.length, tv().ap.sheetsMore.text], [all.length - unused, 'Show the ' + F.plural(unused, 'action') + ' never used']);
+  if (open) t.click('Show the ' + F.plural(unused, 'action') + ' never used');
+  t.eq('no link to the portal on the canvas: its page is beside the live pages only', [ap.isPortal, t.has('Open the Analysis Portal')], [false, false]);
+  t.eq('Not used in twelve weeks names the portal\'s actions too', ap.neverSub, 'Sheets and portal actions on the list nobody used: worth simplifying, explaining or dropping.');
+  t.click('~Execution', { within: 'us-apptabs' });
+  t.eq('Execution\'s are sheets', [tv().ap.sheetsTitle, tv().ap.sheetsSub, tv().ap.sheetCol], ['Sheets', 'Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.', 'Sheet']);
+  t.eq('Execution: its saves, its sheets\' column, and no line on who is named', [tv().ap.tiles[2].label, t.has('Sheet', { tag: 'th' }), tv().ap.note, t.has('~Named once someone has opened it')], ['Changes saved', true, '', false]);
+  t.c.setState({ us_page: 'person', us_person: 'erin@celadyne.com' }); t.render();
+  t.eq('Erin\'s page: sheets and portal actions together', [tv().pr.sheetsTitle, tv().pr.sheets.some((x) => x.name === 'Run an analysis')], ['Sheets and portal actions', true]);
+  t.c.setState({ us_person: 'maya@celadyne.com' }); t.render();
+  t.eq('Maya never opened the portal: sheets only', tv().pr.sheetsTitle, 'Sheets opened');
+  t.click('Overview', { within: 'us-pages' });
+});
+
 t.step('details: People\'s wording, the strip\'s days and weeks, the chips', () => {
   t.click('People', { within: 'us-pages' });
   const pp = tv().pp;
@@ -386,7 +446,7 @@ t.step('details: one person\'s wording, and the work the documents record', () =
     ['Changes saved', '759', '', 'every app together'], ['Readings posted', '14', '', 'from the documents'], ['Opened from', '70%', 'direct links', '30% embedded, as in Confluence']]);
   t.eq('weeks headed every four', pr.heads.map((h) => h.t), ['Jul 20', '', '', '', 'Aug 17', '', '', '', 'Sep 14', '', '', '']);
   t.eq('days named Mon, Wed, Fri, Sun', pr.cal.map((c) => c.label), ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']);
-  t.eq('an app never opened', pr.apps.map((a) => [a.name, a.value, a.never]).slice(-2), [['Planning', '1.7 h', false], ['Sales', 'Never', true]]);
+  t.eq('apps never opened', pr.apps.map((a) => [a.name, a.value, a.never]).slice(-3), [['Planning', '1.7 h', false], ['Sales', 'Never', true], ['Analysis Portal', 'Never', true]]);
   t.eq('where each recent day was opened', pr.recent.map((r) => r.from), ['Direct link', 'Both', 'Embedded', 'Both', 'Both', 'Both', 'Both', 'Both']);
   t.eq('work: readings, the version he committed Oct 1, an order change', pr.work.map((w) => w.n), ['14', '1', '1']);
   t.eq('People is the page; the crumb says so', [tv().nav.people.cls, t.find('People', { within: 'us-pages' }).attrs['aria-current'], tv().crumb, tv().crumbPerson], ['nav on', 'page', 'People', 'Toru Hayashi']);

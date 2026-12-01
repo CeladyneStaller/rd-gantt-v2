@@ -64,6 +64,30 @@ function seed_usage(S) {
     if (w < 5 && rnd() < 0.6) put(d, '', rnd() < 0.7 ? 'exec' : 'mine', 'active', '', 'overview', 'embed', 'desktop', Math.round(4 + rnd() * 18));
   }
   put(iso(-6), 'toru@celadyne.com', 'exec', 'sheet', 'gates.revise', 'gates', 'direct', 'desktop', 1);   // the newest release, picked up once
+  /* the Analysis Portal (December 1): counted for the last two weeks only, named through the Hub's tile. Erin and
+     Priya, on days they were in the apps anyway, from a random run of its own, so the apps' sample stays as it was */
+  let y = 20261201;
+  const rnd2 = () => { y = (y + 0x6D2B79F5) | 0; let t = Math.imul(y ^ (y >>> 15), 1 | y); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const activeOn = {};
+  Object.keys(out).forEach((k) => { const p = k.split('|'); if (p[3] === 'active' && p[1]) activeOn[p[0] + '|' + p[1]] = 1; });
+  const PT = { 'erin@celadyne.com': [0.85, 34], 'priya@celadyne.com': [0.5, 18] };   // chance on a day in the apps, minutes
+  for (let k = -14; k <= -1; k++) {
+    const d = iso(k);
+    Object.keys(PT).forEach((email) => {
+      const [p, m] = PT[email];
+      if (!activeOn[d + '|' + email] || rnd2() >= p) return;
+      const mins = Math.max(4, Math.round(m * (0.6 + 0.8 * rnd2())));
+      const tabs = ['analysis'].concat(['view', 'compare', 'trends'].filter(() => rnd2() < 0.45));
+      put(d, email, 'portal', 'open', '', '', 'direct', 'desktop', 1);
+      put(d, email, 'portal', 'active', '', tabs[tabs.length - 1], 'direct', 'desktop', mins);
+      tabs.forEach((t) => put(d, email, 'portal', 'tab', t, t, 'direct', 'desktop', 1 + Math.floor(rnd2() * 2)));
+      put(d, email, 'portal', 'sheet', 'portal.run', 'analysis', 'direct', 'desktop', 1 + Math.floor(rnd2() * 3));
+      if (tabs.indexOf('view') > 0) put(d, email, 'portal', 'sheet', 'portal.recall', 'view', 'direct', 'desktop', 1 + Math.floor(rnd2() * 2));
+      if (tabs.indexOf('view') > 0 && rnd2() < 0.3) put(d, email, 'portal', 'sheet', 'portal.overlay', 'view', 'direct', 'desktop', 1);
+      if (tabs.indexOf('trends') > 0 && rnd2() < 0.5) put(d, email, 'portal', 'sheet', 'portal.export', 'trends', 'direct', 'desktop', 1);
+      if (rnd2() < 0.4) put(d, email, 'portal', 'sheet', 'portal.download', 'analysis', 'direct', 'desktop', 1);
+    });
+  }
   const rows = Object.keys(out).sort().map((k) => { const p = k.split('|'); return [p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], out[k]]; });
   S.usage = {
     raw: { cols: ['day', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'], rows: rows },

@@ -5,13 +5,16 @@
    external requests are answered locally or blocked (lib.js).
 
      python build.py                                   (repo root: the seven pages)
-     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N]
+     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N] [--portal DIR]
 
    --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html,
              orders_app.html and usage_app.html are
              (default: the repo root, where build.py writes them)
    --only    run the sections whose title contains WORD (e.g. --only Sales)
    --steps   random-walk length per page (default 150)
+   --portal  the Analysis Portal's analysis-portal-lite folder (or RD_PORTAL_DIR), for the "Analysis Portal" section:
+             its real server, run by portal_up.py, passing its page's counts on to this run's broker; skipped
+             without it (the portal's Python packages are needed then)
    RD_OLD_EXEC_APP=<file>   an execution_app.html from before the Calm patch, for the "old tab" section
                             (git show cfcbc3f:execution_app.html > old.html); skipped without it
    OLD_BROKER_DIR=<dir>     a broker/ folder from before the patch, for the "pages first" section; skipped
@@ -3303,6 +3306,237 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false }, token: USAGE_KEY });
 });
 
+/* ---------------------------------------------------------------------------------------------- the Analysis Portal (December 1) */
+/* The portal at its own address counts its use as the apps do and posts the counts to its server, which passes them
+   on to the broker with the broker's usage-only token (USAGE_POST_TOKEN); the Hub's portal tile names the browser
+   (#hub=) until that Hub sign-in ends. --portal DIR (the analysis-portal-lite folder): its real server runs here
+   (portal_up.py, python -I; no JSONBin, nothing stored anywhere). Skipped without it. */
+const PORTAL_DIR = arg('--portal', process.env.RD_PORTAL_DIR || '');
+const PORTAL_PROD = 'https://analysis-portal-production.up.railway.app';
+const USAGE_POST = 'e2e-usage-post-token';
+/* the Hub's portal tile, word for word as it goes in the Hub's tools list (url of 'analysis-portal') */
+const HUB_TILE = "(s) => 'https://analysis-portal-production.up.railway.app/' + (s && s.email ? '#hub=' + btoa(JSON.stringify({ email: s.email, expiresAt: s.expiresAt })) : '')";
+const tileTo = (server, who) => (0, eval)(HUB_TILE)(live.hubSession(who.email, who.orgRole, who.ttlMs)).replace(PORTAL_PROD, server);
+/* the portal's real server (portal_up.py, run isolated from another folder): {url, stop()} */
+function startPortal(dir, o) {
+  const args = ['-I', path.join(__dirname, 'portal_up.py'), path.resolve(dir), '--exit-with-parent'];
+  if (o.usageUrl) args.push('--usage-url', o.usageUrl, '--usage-token', o.usageToken);
+  if (o.jobsDir) args.push('--jobs-dir', o.jobsDir);
+  if (o.adminCode) args.push('--admin-code', o.adminCode);
+  const group = process.platform !== 'win32';
+  const proc = require('child_process').spawn(process.env.RD_PYTHON || (group ? 'python3' : 'python'), args, { cwd: os.tmpdir(), stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+  const err = [];
+  /* the server and the processes its analyses run in */
+  const kill = (sig) => { try { if (group) process.kill(-proc.pid, sig); else proc.kill(sig); } catch (e) { /* gone */ } };
+  const stop = () => new Promise((resolve) => {
+    if (proc.exitCode != null || proc.signalCode != null) { kill('SIGKILL'); resolve(); return; }
+    const t = setTimeout(() => kill('SIGKILL'), 5000);
+    proc.once('exit', () => { clearTimeout(t); kill('SIGKILL'); resolve(); });
+    kill('SIGTERM');
+  });
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => { stop(); reject(new Error('portal_up gave no PORTAL_URL in 120 s\n' + err.slice(-20).join('\n'))); }, 120000);
+    let buf = '';
+    proc.stdout.on('data', (d) => {
+      buf += d;
+      const m = /^PORTAL_URL=(\S+)$/m.exec(buf);
+      if (m && !done) { done = true; clearTimeout(timer); resolve({ url: m[1], stop: stop, stderr: () => err.join('\n') }); }
+    });
+    proc.stderr.on('data', (d) => { err.push(...String(d).split('\n')); if (err.length > 400) err.splice(0, err.length - 400); });
+    proc.on('exit', (code, sig) => { if (!done) { done = true; clearTimeout(timer); reject(new Error('portal_up exited with ' + (sig || code) + '\n' + err.slice(-20).join('\n'))); } });
+  });
+}
+/* a stepped polarization run as a potentiostat writes it: ten current holds of a minute each (dv: a cell a little
+   worse or better) */
+function polcurveCsv(dv) {
+  let x = 7;
+  const noise = () => { x = (x * 1103515245 + 12345) % 2147483648; return (x / 2147483648 - 0.5) * 0.002; };
+  const rows = ['Elapsed Time (s),Step Number,Voltage (V),Current (A)'];
+  let t = 0;
+  [0.5, 1, 2, 4, 6, 8, 10, 12, 15, 20].forEach((amps, i) => {
+    for (let k = 0; k < 60; k++) rows.push([t++, i + 1, (1.40 + (dv || 0) + 0.06 * Math.log10(amps / 0.1) + 0.012 * amps + noise()).toFixed(5), (amps + noise()).toFixed(5)].join(','));
+  });
+  return rows.join('\n') + '\n';
+}
+/* the portal page's one CDN script (JSZip), from a local copy when there is one; blocked otherwise, and only zipped
+   uploads need it */
+const JSZIP = [() => require.resolve('jszip/dist/jszip.min.js'), () => '/opt/npm-tools/node_modules/jszip/dist/jszip.min.js']
+  .map((f) => { try { return f(); } catch (e) { return null; } }).find((f) => f && fs.existsSync(f));
+const PORTAL_CDN = JSZIP ? { 'cdnjs\\.cloudflare\\.com/ajax/libs/jszip/': JSZIP } : {};
+/* the portal reads its stored runs from JSONBin, which this run doesn't reach: its 502s are expected here */
+const NO_STORE = /status of 502 \(Bad Gateway\) \(http:\/\/127\.0\.0\.1:\d+\/api\/(view\/runs|admin\/unlock)/;
+/* the portal's rows on the broker today, by person, src and kind:key, once the server has passed them on */
+async function portalRows(want) {
+  let rows = [];
+  await live.waitFor(async () => { rows = (await usageRows(isoDay(0), isoDay(0))).filter((x) => x.app === 'portal'); return want(rows); }, { timeout: 15000, what: 'the portal\'s counts on the broker' }).catch(() => {});
+  return rows;
+}
+const sumRows = (rows) => { const s = {}; rows.forEach((x) => { const k = x.kind + ':' + x.key; s[k] = (s[k] || 0) + x.n; }); return s; };
+/* the page goes out of sight, in a frame of its own */
+const hideFrame = (f) => f.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+
+add('Analysis Portal: at its own address it counts its use through its server, named by the Hub\'s tile', async () => {
+  if (!PORTAL_DIR || !fs.existsSync(path.join(PORTAL_DIR, 'app', 'main.py'))) { console.log('   skipped: pass --portal <the analysis-portal-lite folder>'); return; }
+  const USG = require(path.join(live.CALM, 'apps', 'usage', 'engine.js'));
+  const roster = ((await broker.api('/roster')).body || {}).users || [];
+  for (const u of roster) await broker.api('/usage/forget', { method: 'POST', body: { email: u.email }, token: USAGE_KEY });
+  const today = isoDay(0);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-portal-'));
+  fs.mkdirSync(path.join(tmp, 'jobs'));
+  fs.mkdirSync(path.join(tmp, 'jobs-test'));
+  const csvs = [['E2E-ELX-01', 0], ['E2E-ELX-02', 0.015]].map(([name, dv]) => { const f = path.join(tmp, name + '.csv'); fs.writeFileSync(f, polcurveCsv(dv)); return [name, f]; });
+  let portal = null, testPortal = null, embedSite = null;
+  try {
+    /* the production portal passes its counts on to this run's broker; the test portal isn't told where the broker is */
+    portal = await startPortal(PORTAL_DIR, { usageUrl: broker.url, usageToken: USAGE_POST, jobsDir: path.join(tmp, 'jobs'), adminCode: 'e2e-admin-code' });
+    testPortal = await startPortal(PORTAL_DIR, { jobsDir: path.join(tmp, 'jobs-test') });
+
+    /* Toru opens it from the Hub's tile: no broker token and no Hub sign-in at the portal's address, only the tile's */
+    let r = await live.open(browser, tileTo(portal.url, LEAD), { token: null, cdn: PORTAL_CDN });
+    const relayed = [];
+    const watch = (pg) => pg.on('response', (x) => { if (new URL(x.url()).pathname === '/api/usage') relayed.push(x.request().method() + ' ' + x.status()); });
+    watch(r.page);
+    await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
+    T.eq('portal: the tile\'s sign-in kept in this browser, and the address left clean', await r.page.evaluate(() => [location.href, (JSON.parse(localStorage.getItem('portal_hub_v1')) || {}).email]),
+      [portal.url + '/', LEAD.email]);
+    await r.page.waitForFunction(() => Array.from(document.querySelectorAll('#sel option')).some((o) => o.value === 'Electrolyzer Pol Curve'), null, { timeout: 30000 });
+    T.eq('portal: its scripts, from its server', await r.page.evaluate(() => Array.from(document.querySelectorAll('#sel option')).map((o) => o.value).filter(Boolean)),
+      ['FC Durability', 'Fuel Cell Full Analysis', 'Electrolyzer Pol Curve', 'Electrolyzer Durability']);
+    T.eq('portal: the tabs and actions it counts are the Usage page\'s', await r.page.evaluate(() => [PortalUsage.TABS, PortalUsage.ACTIONS]),
+      [USG.TABS.portal.map((t) => t[0]), Object.keys(USG.SHEETS).filter((k) => /^portal\./.test(k)).map((k) => k.slice(7))]);
+
+    /* two analyses, uploaded and run on the portal's server; their results downloaded and compared */
+    const runs = [];
+    for (const [name, file] of csvs) {
+      const before = await r.page.locator('.job').count();
+      await r.page.selectOption('#sel', 'Electrolyzer Pol Curve');
+      await r.page.locator('#param-sample_name').fill(name);
+      await r.page.setInputFiles('#fi', file);
+      await r.page.locator('#go:not([disabled])').click();
+      await live.waitFor(async () => (await r.page.locator('.job').count()) === before + 1, { timeout: 30000, what: name + '\'s job' });
+      const id = await r.page.locator('.job').first().getAttribute('id');
+      await r.page.waitForSelector('#' + id + ' .tag-complete, #' + id + ' .tag-failed', { timeout: 180000 });
+      runs.push(r.page.locator('#' + id));
+    }
+    T.eq('portal: both analyses ran on its server and finished', [await runs[0].locator('.tag').first().innerText(), await runs[1].locator('.tag').first().innerText()], ['complete', 'complete']);
+    const job = runs[0];
+    const links = await job.locator('a.fg-dl, a.dl-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    T.ok(links.length === 3 && links.every((h) => h.indexOf('/api/download/') === 0), 'portal: its two plots and workbook, each from its server');
+    await job.locator('button.fg-view').first().click();
+    const img = await (await r.page.waitForFunction(() => { const i = document.getElementById('lb-img'); return i && i.complete && i.naturalWidth > 0 && [i.naturalWidth, i.src]; }, null, { timeout: 15000 })).jsonValue();
+    T.ok(img[0] > 100 && img[1].indexOf(portal.url + '/api/download/') === 0, 'portal: a plot opens in the page');
+    await r.page.keyboard.press('Escape');
+    let [dl] = await Promise.all([r.page.waitForEvent('download', { timeout: 30000 }), job.locator('a.dl-link').first().click()]);
+    T.ok(/\.xlsx$/.test(dl.suggestedFilename()) && fs.statSync(await dl.path()).size > 1000, 'portal: the workbook downloads');
+    [dl] = await Promise.all([r.page.waitForEvent('download', { timeout: 30000 }), job.locator('a.dl-all-btn').click()]);
+    T.ok(/\.zip$/.test(dl.suggestedFilename()) && fs.statSync(await dl.path()).size > 1000, 'portal: Download All Results gives a zip');
+    for (const j of runs) await j.locator('.file-group', { hasText: 'polcurve_a1.png' }).locator('button.fg-cmp').click();
+    await r.page.locator('#compareFab').click();
+    await r.page.locator('#compareGoBtnAll').click();
+    await live.waitFor(async () => (await r.page.locator('.job').count()) === 3, { timeout: 30000, what: 'the comparison\'s job' });
+    await r.page.waitForSelector('.job:first-child .tag-complete, .job:first-child .tag-failed', { timeout: 180000 });
+    T.eq('portal: the comparison ran on its server and finished', await r.page.locator('.job').first().locator('.tag').first().innerText(), 'complete');
+
+    /* its tabs: Recall, Comparisons and Trends read the stored runs, which this run has none of (no JSONBin) */
+    for (const tab of ['view', 'compare', 'trends', 'analysis']) {
+      await r.page.locator('#tab-' + tab).click();
+      await r.page.waitForTimeout(400);
+    }
+    await r.page.locator('#tab-view').click();
+    await waitText(r, 'Could not load history: HTTP 502');
+    await r.page.locator('#tab-analysis').click();
+    /* Admin: the code goes to the server and its answer comes back; a gate that didn't open isn't counted */
+    await r.page.locator('#adminBtn').click();
+    await r.page.locator('#admCode').fill('e2e-admin-code');
+    await r.page.locator('#admUnlockBtn').click();
+    const answer = await live.waitFor(async () => { const t = await r.page.locator('#admGateErr').innerText(); return t.trim() && t; }, { timeout: 15000, what: 'the server\'s answer to the code' });
+    T.ok(/JSONBIN_API_KEY env var is not set/.test(answer), 'portal: Admin\'s code reached the server (accepted), and its answer came back: no store here');
+    await r.page.locator('#admGate').getByRole('button', { name: 'Cancel', exact: true }).click();
+    await r.page.keyboard.press('Shift');
+    await hidePage(r);
+    await live.waitFor(async () => relayed.length > 0, { timeout: 10000, what: 'the portal\'s counts when hidden' });
+    T.ok(relayed.every((x) => x === 'POST 204'), 'portal: its counts went to its own server as POST /api/usage (204)');
+    T.eq('portal: the page itself calls no broker', [r.log.broker.length, r.log.prodBroker, r.log.blocked], [0, [], []]);
+    T.eq('portal: no error but its store\'s 502s', clean(r, NO_STORE), []);
+
+    /* on the broker: Toru's use, by tab and action, passed on by the portal's server; Admin not opened, not counted */
+    let rows = await portalRows((rs) => sumRows(rs)['sheet:portal.compare'] === 1);
+    T.ok(rows.length > 0 && rows.every((x) => x.email === LEAD.email && x.src === 'direct' && x.dev === 'desktop'), 'portal: counted for Toru, opened directly, on a desktop');
+    const sum = sumRows(rows);
+    T.ok(sum['active:'] >= 1, 'portal: an active minute');
+    delete sum['active:'];
+    T.eq('portal: its opening, its tabs and its actions', sum, { 'open:': 1, 'sheet:portal.compare': 1, 'sheet:portal.download': 2, 'sheet:portal.run': 2,
+      'tab:analysis': 3, 'tab:compare': 1, 'tab:trends': 1, 'tab:view': 2 });
+
+    /* a bookmark in the same browser, later: no tile, still Toru */
+    const n0 = rows.length;
+    const bm = await r.ctx.newPage();
+    watch(bm);
+    await bm.goto(portal.url + '/', { waitUntil: 'load' });
+    await bm.waitForSelector('#tab-trends', { timeout: 30000 });
+    await bm.locator('#tab-trends').click();
+    await bm.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+    rows = await portalRows((rs) => rs.filter((x) => x.kind === 'open').reduce((a, x) => a + x.n, 0) === 2);
+    T.eq('portal from a bookmark: counted for Toru, as the tile named this browser', [rows.filter((x) => x.kind === 'open').map((x) => x.email + ':' + x.n), rows.every((x) => x.email === LEAD.email)],
+      [[LEAD.email + ':2'], true]);
+    /* Toru's Hub sign-in over: from then on, counted without a name */
+    await bm.evaluate(() => { const s = JSON.parse(localStorage.getItem('portal_hub_v1')); s.expiresAt = Date.now() - 1000; localStorage.setItem('portal_hub_v1', JSON.stringify(s)); });
+    await bm.reload({ waitUntil: 'load' });
+    await bm.waitForSelector('#tab-trends', { timeout: 30000 });
+    await bm.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+    rows = await portalRows((rs) => rs.some((x) => x.email === '' && x.kind === 'open'));
+    T.eq('portal after the Hub sign-in ends: counted, without a name', rows.filter((x) => x.email === '' && x.kind === 'open').map((x) => x.src + ':' + x.n), ['direct:1']);
+    await bm.close();
+
+    /* embedded in another site (Confluence, say), in the same browser: the frame can't see what the tile kept, so no name */
+    embedSite = await live.serve({ files: { 'embed.html': path.join(tmp, 'embed.html') } });
+    fs.writeFileSync(path.join(tmp, 'embed.html'), '<!DOCTYPE html><title>A wiki page</title><iframe id="p" src="' + portal.url + '/" style="width:1200px;height:800px"></iframe>');
+    const wiki = await r.ctx.newPage();
+    await wiki.goto(embedSite.url('embed.html').replace('127.0.0.1', 'localhost'), { waitUntil: 'load' });
+    const frame = await live.waitFor(async () => { const f = wiki.frames().find((x) => x.url().indexOf(portal.url) === 0); return f && (await f.locator('#tab-trends').count()) && f; }, { timeout: 30000, what: 'the embedded portal' });
+    await frame.locator('#tab-view').click();
+    await hideFrame(frame);
+    rows = await portalRows((rs) => rs.some((x) => x.src === 'embed'));
+    T.eq('portal embedded in another site: counted without a name, as embedded', rows.filter((x) => x.src === 'embed').map((x) => x.email + ':' + x.kind + ':' + x.key).sort(),
+      [':active:', ':open:', ':tab:analysis', ':tab:view']);
+    await wiki.close();
+    await r.close();
+
+    /* the test portal: its page counts as the production one, and its server drops the counts */
+    const before = (await usageRows(today, today)).filter((x) => x.app === 'portal').length;
+    r = await live.open(browser, tileTo(testPortal.url, LEAD), { token: null, cdn: PORTAL_CDN });
+    const testPosts = [];
+    r.page.on('response', (x) => { if (new URL(x.url()).pathname === '/api/usage') testPosts.push(x.status()); });
+    await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
+    await r.page.locator('#tab-compare').click();
+    await hidePage(r);
+    await live.waitFor(async () => testPosts.length > 0, { timeout: 10000, what: 'the test portal\'s counts' });
+    await r.page.waitForTimeout(2000);
+    T.eq('test portal: its page posts as usual (204), and nothing reaches the broker', [testPosts, (await usageRows(today, today)).filter((x) => x.app === 'portal').length], [[204], before]);
+    T.eq('test portal: no error but its store\'s 502s', clean(r, NO_STORE), []);
+    await r.close();
+
+    /* the Usage page: the portal's actions by name, used today (its 28-day figures are of whole days, so today's use
+       joins them tomorrow), who it names, and a link to it at its own address */
+    r = await page(FILES.usage + '?app=portal', { storage: { rd_usage_key: USAGE_KEY } });
+    await waitText(r, 'Each action the portal counts, by uses over twelve weeks.');
+    T.eq('usage: the portal chosen', await r.page.locator('[data-k="us-apptabs"] [aria-selected="true"]').getAttribute('data-k'), 'us-at-portal');
+    const acts = await r.page.locator('[data-k="us-asheets"] tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.cells[0].innerText.trim(), tr.cells[3].innerText.trim(), tr.cells[4].innerText.trim()]));
+    T.eq('usage: its actions, by name, uses in twelve weeks and when last used', [await r.page.locator('[data-k="us-asheets"] th').first().innerText(), acts.slice().sort()],
+      ['Action', [['Compare uploaded runs', '1', shortDay(today)], ['Download results', '2', shortDay(today)], ['Run an analysis', '2', shortDay(today)]]]);
+    T.ok(/^Named once someone has opened it from the Hub in that browser/.test(await r.page.locator('[data-k="us-anote"]').innerText()), 'usage: says who the portal\'s counts name');
+    T.eq('usage: a link to the portal at its own address', await r.page.getByRole('link', { name: 'Open the Analysis Portal', exact: true }).getAttribute('href'), PORTAL_PROD + '/');
+    T.eq('usage: no errors', clean(r), []);
+    await r.close();
+  } finally {
+    if (portal) await portal.stop();
+    if (testPortal) await testPortal.stop();
+    if (embedSite) await embedSite.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 /* ---------------------------------------------------------------------------------------------- real data */
 add('Rehearsal on the real snapshot (mapped/)', async () => {
   const seedDir = path.join(live.SEEDS, 'mapped');
@@ -3491,7 +3725,7 @@ add('Pages first: the new pages work with the broker from before the patch', asy
   for (const f of Object.values(FILES)) {
     if (!fs.existsSync(path.join(PAGES, f))) { console.log('FAIL missing ' + path.join(PAGES, f) + ' (run python build.py first)'); process.exit(1); }
   }
-  broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY } });
+  broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST } });
   site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])) });
   browser = await live.chromium.launch();
   const t0 = Date.now();

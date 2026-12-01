@@ -44,6 +44,14 @@ first; this file adds what changes when Calm talks to the real broker.
   visibilitychange (hidden) and pagehide (keepalive); fire and forget, and it never touches `C.state.save` or the
   offline state. The broker answers 204 and keeps nothing without USAGE_DB. Its listeners on `document` (capture,
   passive) and `pagehide` on window are the kit's one exception to "no global listeners".
+- The Analysis Portal's counts (December 1) are its own copy of the same rules (`PortalUsage` in the portal repo's
+  app/templates/index.html), sent as app `portal`, client `portal-1`: `open`, `tab` (analysis | view | compare |
+  trends), `active`, and `sheet` with `portal.<action>`. The page posts them to its own server (POST /api/usage, no
+  credential), which passes them on to POST /usage with the broker's `USAGE_POST_TOKEN` (`USAGE_URL` and
+  `USAGE_TOKEN` on the portal's server; unset, as on the test portal, the counts are dropped). The broker takes that
+  token for the portal's counts only (403 for another app's) and for nothing else. Who: the Hub's portal tile adds
+  `#hub=<base64 of {email, expiresAt}>` to the portal's address; the page keeps it (`portal_hub_v1`) until
+  `expiresAt` and takes it out of the address at once.
 
 ## Hooks a shell defines (all in apps/<app>/shell.js; only called when LIVE)
 ```
@@ -135,7 +143,8 @@ reads usage with its own key, never the broker token: GET /usage/settings, then 
 today (`usLoad`); PATCH /usage/settings (keepDays 396 | 183 | 0, includeMe) and POST /usage/forget {email} from
 Settings. The key is kept in this browser (`rd_usage_key`) only after it opened usage; a 401 forgets it and shows the
 key screen; a 503 says which of USAGE_DB and USAGE_KEY the broker lacks. APP_LIVE_READY reads `page`, `person` and
-`app`.
+`app`. The portal is a seventh app there (`portal`): its tabs by their names, its actions under Actions, its analyses
+run in place of saves, a line on who its counts name with its unnamed minutes, and a link to it at its own address.
 
 ## Settings in live builds
 - Hide every simulation (offline / teammate / conflict / slow or failed loads / "Restore the sample data" /

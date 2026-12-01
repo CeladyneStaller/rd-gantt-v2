@@ -135,7 +135,8 @@ function checks(U) {
   /* ---- apps */
   const ap = U.apps(rs, ps, TODAY, w7.from, w7.to);
   const ex = ap.find((a) => a.app === 'exec'), od = ap.find((a) => a.app === 'orders'), mi = ap.find((a) => a.app === 'mine');
-  eq('apps: in the order the page lists them', ap.map((a) => a.app), ['exec', 'mine', 'sales', 'orders', 'plan', 'spec']);
+  eq('apps: in the order the page lists them', ap.map((a) => a.app), ['exec', 'mine', 'sales', 'orders', 'plan', 'spec', 'portal']);
+  eq('apps: minutes with no one signed in, each app its own', ap.map((a) => a.app + ':' + a.anonMinutes), ['exec:7', 'mine:0', 'sales:0', 'orders:0', 'plan:0', 'spec:0', 'portal:0']);
   eq('Execution: people active in it (Maya only opened it), minutes, saves', [ex.people, ex.minutes, ex.saves], [1, 105, 4]);
   eq('Execution: phone share of its minutes, none embedded', [ex.phonePct, ex.embedPct], [Math.round(100 * 50 / 105), 0]);
   eq('Orders: all embedded, its saves', [od.people, od.embedPct, od.saves], [1, 100, 3]);
@@ -169,7 +170,7 @@ function checks(U) {
   eq('minutes, the middle day, saves', [pt.minutes, pt.medianDay, pt.saves], [235, 20, 9]);
   eq('embedded share of his minutes', pt.embedPct, Math.round(100 * 10 / 235));
   eq('the calendar: 12 weeks of 7', [pt.calendar.length, pt.calendar[11].length, pt.calendar[11][0].day, pt.calendar[11][5].level], [12, 7, '2026-11-23', 1]);
-  eq('time by app, most first, the never-opened ones at 0', pt.apps.map((a) => a.app + ':' + a.minutes), ['exec:225', 'orders:10', 'mine:0', 'sales:0', 'plan:0', 'spec:0']);
+  eq('time by app, most first, the never-opened ones at 0', pt.apps.map((a) => a.app + ':' + a.minutes), ['exec:225', 'orders:10', 'mine:0', 'sales:0', 'plan:0', 'spec:0', 'portal:0']);
   eq('sheets opened, by name; one off the list by its code name', pt.sheets.map((x) => [x.name, x.uses]), [['Revise plan', 2], ['Add or edit a gate', 1], ['Add or edit a key result', 1], ['probe.x', 1]]);
   eq('the tabs of his main app', [pt.topApp, pt.tabs.map((x) => [x.name, x.visits])], ['exec', [['Stage-gates', 3], ['Key results', 1]]]);
   eq('recent days: newest first', pt.recent.map((x) => x.day), ['2026-11-28', '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-18', '2026-11-16', '2026-11-11', '2026-11-09']);
@@ -195,6 +196,42 @@ function checks(U) {
   eq('never used: not the ones used', [nv.some((x) => x.key === 'kr.edit'), nv.some((x) => x.key === 'gates.revise'), nv.some((x) => x.key === 'kb.config')], [false, false, true]);
   eq('never used: with the apps that have it', nv.find((x) => x.key === 'oa.import').apps, ['Orders']);
   eq('names', [U.tabName('orders', 'ship'), U.tabName('exec', 'nope'), U.sheetName('ord.add'), U.sheetName('x.y')], ['Ship Out Samples', 'nope', 'Add order', 'x.y']);
+  /* an app nobody counted opened says nothing about its sheets: Planning only Corey used, the portal no one */
+  eq('never used: only the apps someone used', [nv.some((x) => x.key === 'ped.edit'), nv.some((x) => /^portal\./.test(x.key)), U.neverUsed(rs, all).some((x) => x.key === 'ped.edit')], [false, false, true]);
+
+  /* ---- the Analysis Portal (December 1): Toru ran two analyses and opened a stored run on Nov 24, 25 minutes
+     on Recall; Maya exported from Trends on Nov 25, 10 minutes */
+  const PR = U.rows({ cols: RAW.cols, rows: RAW.rows.concat([
+    ['2026-11-24', 'toru@celadyne.com', 'portal', 'open', '', '', 'direct', 'desktop', 1],
+    ['2026-11-24', 'toru@celadyne.com', 'portal', 'tab', 'analysis', 'analysis', 'direct', 'desktop', 1],
+    ['2026-11-24', 'toru@celadyne.com', 'portal', 'tab', 'view', 'view', 'direct', 'desktop', 2],
+    ['2026-11-24', 'toru@celadyne.com', 'portal', 'active', '', 'view', 'direct', 'desktop', 25],
+    ['2026-11-24', 'toru@celadyne.com', 'portal', 'sheet', 'portal.run', 'analysis', 'direct', 'desktop', 2],
+    ['2026-11-24', 'toru@celadyne.com', 'portal', 'sheet', 'portal.recall', 'view', 'direct', 'desktop', 1],
+    ['2026-11-25', 'maya@celadyne.com', 'portal', 'tab', 'trends', 'trends', 'direct', 'desktop', 1],
+    ['2026-11-25', 'maya@celadyne.com', 'portal', 'active', '', 'trends', 'direct', 'desktop', 10],
+    ['2026-11-25', 'maya@celadyne.com', 'portal', 'sheet', 'portal.export', 'trends', 'direct', 'desktop', 1],
+    /* no one: embedded, or a browser not come through the Hub's tile; one opening, and one day before the 7 */
+    ['2026-11-25', '', 'portal', 'active', '', 'analysis', 'embed', 'desktop', 6],
+    ['2026-11-25', '', 'portal', 'open', '', '', 'embed', 'desktop', 1],
+    ['2026-11-20', '', 'portal', 'active', '', 'analysis', 'embed', 'desktop', 4]
+  ]) });
+  const po = U.apps(PR, ps, TODAY, w7.from, w7.to).find((a) => a.app === 'portal');
+  eq('the portal: its name, people active in it, minutes, no saves', [po.name, po.people, po.minutes, po.saves], ['Analysis Portal', 2, 35, 0]);
+  eq('the portal: its minutes with no name, in the 7 days, apart', po.anonMinutes, 6);
+  eq('the portal\'s tabs, by visits', U.tabs(PR, ps, 'portal', w28.from, w28.to), [{ key: 'view', name: 'Recall', visits: 2, people: 1 },
+    { key: 'analysis', name: 'Analysis', visits: 1, people: 1 }, { key: 'trends', name: 'Trends', visits: 1, people: 1 }]);
+  const psh = U.sheets(PR, ps, 'portal', w7.from, w7.to);
+  eq('the portal\'s actions: the ones used, then the rest by name', psh.map((x) => x.key), ['portal.run', 'portal.export', 'portal.recall', 'portal.admin', 'portal.overlay',
+    'portal.compare', 'portal.download', 'portal.plot', 'portal.view']);
+  eq('an action used', psh[0], { key: 'portal.run', name: 'Run an analysis', listed: true, people: 1, uses: 2, usesAll: 2, last: '2026-11-24' });
+  eq('the portal\'s actions are its own', [U.sheetApps('portal.export'), U.sheets(PR, ps, 'exec', w7.from, w7.to).some((x) => /^portal\./.test(x.key))], [['portal'], false]);
+  eq('never used, once the portal was: its actions no one took', U.neverUsed(PR, ps).filter((x) => /^portal\./.test(x.key)).map((x) => x.key + ':' + x.apps.join()),
+    /* by name: Admin, Compare stored runs, Compare uploaded runs, Download results, Open a stored plot, Save a Trends view */
+    ['portal.admin:Analysis Portal', 'portal.overlay:Analysis Portal', 'portal.compare:Analysis Portal', 'portal.download:Analysis Portal', 'portal.plot:Analysis Portal', 'portal.view:Analysis Portal']);
+  const tpp = U.person(PR, 'toru@celadyne.com', TODAY);
+  eq('Toru: time in the portal, and its actions with his sheets', [tpp.apps.find((a) => a.app === 'portal').minutes, tpp.sheets.filter((x) => /^portal\./.test(x.key)).map((x) => x.key + ':' + x.uses)],
+    [25, ['portal.run:2', 'portal.recall:1']]);
 
   /* ---- releases and their pickup */
   eq('shipped in the last 30 days', U.recentReleases(U.RELEASES, TODAY).map((r) => r.id), ['orders-app', 'ship-out-samples', 'cells-in-place', 'revise-workstreams']);
@@ -223,7 +260,8 @@ checks(U);
 
 /* ---------------------------------------------------------------- the engine's lists against the code they name */
 const apps = fs.readdirSync(path.join(ROOT, 'apps')).filter((a) => fs.existsSync(path.join(ROOT, 'apps', a, 'app.json')) && a !== 'usage');
-eq('every app is listed', U.APPS.slice().sort(), apps.slice().sort());
+/* the Analysis Portal is listed too: its page is the portal repo's (analysis-portal-lite/app/templates/index.html) */
+eq('every app is listed', U.APPS.slice().sort(), apps.concat(['portal']).sort());
 apps.forEach((a) => eq('modules of ' + a + ' as in its app.json', U.APP_MODS[a], JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', a, 'app.json'), 'utf8')).mods));
 const shellSrc = (a) => fs.readFileSync(path.join(ROOT, 'apps', a === 'sales' ? 'exec' : a, 'shell.js'), 'utf8');
 const execTabs = /const SHELL_TABS = \[([\s\S]*?)\]\.concat/.exec(shellSrc('exec'))[1].match(/\['([a-z]+)', '([^']+)'\]/g).map((x) => x.match(/'([a-z]+)', '([^']+)'/).slice(1));
@@ -243,7 +281,8 @@ const opened = {};
   let m; while ((m = re.exec(code))) m.slice(1).forEach((k) => { if (k) opened[k] = 1; });
 });
 eq('every sheet the code opens is on the list', Object.keys(opened).filter((k) => !U.SHEETS[k]).sort(), []);
-eq('the code opens every listed sheet', Object.keys(U.SHEETS).filter((k) => !opened[k]).sort(), []);
+/* the portal's actions are opened in its own page; the browser test checks them against PortalUsage.ACTIONS */
+eq('the code opens every listed sheet', Object.keys(U.SHEETS).filter((k) => !opened[k] && !/^portal\./.test(k)).sort(), []);
 /* each shell's own sheets go to its apps */
 [['exec', ['exec', 'sales']], ['plan', ['plan']], ['spec', ['spec']], ['mine', ['mine']], ['orders', ['orders']]].forEach(([a, owners]) => {
   const own = (shellSrc(a).match(/(?:openSheet|pushSheet)\('(shell\.[a-z]+)'/g) || []).map((x) => /'(shell\.[a-z]+)'/.exec(x)[1]).filter((k, i, all) => all.indexOf(k) === i).sort();
@@ -287,7 +326,15 @@ const MUTANTS = [
   ['Orders\' own sheets everywhere', 'if (SHELL_SHEETS[mod]) return SHELL_SHEETS[mod].slice();', ''],
   ['unused listed sheets left out', "Object.keys(SHEETS).filter((k) => sheetApps(k).indexOf(app) >= 0).forEach(row);", ''],
   ['sheet uses outside the window', 'if (between(r.day, from, to)) { x.uses += r.n; x.people[r.email] = 1; }', '{ x.uses += r.n; x.people[r.email] = 1; }'],
-  ['never used counts Corey', "rs.forEach((r) => { if (r.kind === 'sheet' && w[r.email]) used[r.key] = 1; });", "rs.forEach((r) => { if (r.kind === 'sheet') used[r.key] = 1; });"],
+  ['never used counts Corey', "rs.forEach((r) => { if (!w[r.email]) return; seen[r.app] = 1; if (r.kind === 'sheet') used[r.key] = 1; });", "rs.forEach((r) => { seen[r.app] = 1; if (r.kind === 'sheet') used[r.key] = 1; });"],
+  ['never used in apps no one used', "!used[k] && sheetApps(k).some((a) => seen[a])", "!used[k]"],
+  ['the portal\'s actions belong to no app', "const SHELL_SHEETS = { oa: ['orders'], mine: ['mine'], portal: ['portal'] };", "const SHELL_SHEETS = { oa: ['orders'], mine: ['mine'] };"],
+  ['the portal\'s tabs unnamed', "portal: [['analysis', 'Analysis'], ['view', 'Recall'],", "portal: [['analysis', 'Analysis'], ['view', 'view'],"],
+  ['the portal left out', "const APPS = ['exec', 'mine', 'sales', 'orders', 'plan', 'spec', 'portal'];", "const APPS = ['exec', 'mine', 'sales', 'orders', 'plan', 'spec'];"],
+  ['an app\'s unnamed time from every app', "anonMinutes: rs.filter((r) => r.app === app && r.email === ''", "anonMinutes: rs.filter((r) => r.email === ''"],
+  ['an app\'s named time as unnamed', "anonMinutes: rs.filter((r) => r.app === app && r.email === '' && r.kind", "anonMinutes: rs.filter((r) => r.app === app && r.kind"],
+  ['an app\'s unnamed openings as minutes', "r.app === app && r.email === '' && r.kind === 'active' && between", "r.app === app && r.email === '' && between"],
+  ['an app\'s unnamed time outside the window', "r.kind === 'active' && between(r.day, from, to)).reduce((a, r) => a + r.n, 0),", "r.kind === 'active').reduce((a, r) => a + r.n, 0),"],
   ['a release matches any kind', 'if (rel.kind ? r.kind !== rel.kind : r.kind !== \'active\') return false;', ''],
   ['a release ignores its tab', 'if (rel.tab && r.tab !== rel.tab) return false;', ''],
   ['use before the release counts', 'return r.day >= rel.day;', 'return true;'],

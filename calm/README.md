@@ -15,6 +15,10 @@ The pages at the repo root are built from this folder. Edit here, never the buil
 `usage_app.html` is the CTO's Usage page (November 30): nothing links to it, and it opens only with the broker's
 usage key (see Live behaviour in brief).
 
+The Usage page also shows the Analysis Portal (December 1) as a seventh app. The portal counts its own use at its
+own address (the portal repo's `app/templates/index.html`, `PortalUsage`) and its server passes the counts on to
+the broker; nothing for it is built here.
+
 ## Build
 
 From the repo root:
@@ -262,8 +266,15 @@ a real broker on this machine are described in `test/live/README.md`.
   default) and ignores them when `USAGE_DB` isn't set. Only the Usage page (`apps/usage`) reads them, with its own key
   (`USAGE_KEY`), which the broker token can't stand in for. It reads the roster and the documents but writes none,
   doesn't count itself, and nothing links to it. The other pages say nothing about counting (Corey's decision,
-  November 30). `?page=overview|people|apps|settings`, `?person=<email>` and `?app=exec|sales|plan|spec|mine|orders`
-  apply on the first load.
+  November 30). `?page=overview|people|apps|settings`, `?person=<email>` and `?app=exec|sales|plan|spec|mine|orders|portal`
+  apply on the first load. The Analysis Portal (December 1) counts too, as app `portal`, at its own address: its
+  opening, its four tabs (Analysis, Recall, Comparisons, Trends), each active minute, and nine actions (`portal.run`,
+  `compare`, `recall`, `plot`, `overlay`, `export`, `download`, `view`, `admin`), which the Usage page lists as its
+  actions. Its page posts the counts to its own server, which passes them on to the broker with `USAGE_POST_TOKEN`
+  (the portal's counts only); the test portal's server isn't set up to, so it counts nothing. The Hub's portal tile
+  adds the Hub sign-in to the address (`#hub=`), which the page keeps in that browser until the sign-in ends, so
+  visits from a bookmark are named too; embedded in Confluence, or in a browser that hasn't come through the tile,
+  its counts carry no name.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

@@ -28,7 +28,7 @@ import re
 import sqlite3
 
 KINDS = ("open", "tab", "sheet", "save", "refused", "active")
-APPS = ("exec", "sales", "plan", "spec", "mine", "orders")
+APPS = ("exec", "sales", "plan", "spec", "mine", "orders", "portal")   # portal: the Analysis Portal, from the Hub's address (December 1)
 SRCS = ("direct", "embed")
 DEVS = ("desktop", "phone")
 MAX_COUNTS = 200            # counts in one request
@@ -260,8 +260,10 @@ def forget(email):
 
 
 def health():
-    """For /health: whether usage is kept and readable, and since when. Never the counts."""
-    out = {"kept": enabled(), "readable": bool((os.environ.get("USAGE_KEY") or "").strip())}
+    """For /health: whether usage is kept and readable, whether the Analysis Portal's server can add its counts
+    (USAGE_POST_TOKEN set), and since when. Never the counts."""
+    out = {"kept": enabled(), "readable": bool((os.environ.get("USAGE_KEY") or "").strip()),
+           "portal": bool((os.environ.get("USAGE_POST_TOKEN") or "").strip())}
     if out["kept"]:
         try:
             out.update(stats())

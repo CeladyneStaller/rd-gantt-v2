@@ -488,6 +488,11 @@ step('links: ?page=, ?person= and ?app= apply on the first load', async () => {
   s.expect('Toru Hayashi');
   s = await boot({ key: KEY, search: '?app=orders' });
   s.eq('?app=', [s.c.state.us_page, s.c.state.us_app], ['apps', 'orders']);
+  s.eq('another app: no link to the portal', [s.vals.sh.ap.isPortal, s.has((el) => el.tag === 'a' && el.attrs && el.attrs.href === 'https://analysis-portal-production.up.railway.app/')], [false, false]);
+  s = await boot({ key: KEY, search: '?app=portal' });
+  s.eq('?app=portal: the Analysis Portal, with a link to it at its own address', [s.c.state.us_app, s.vals.sh.ap.isPortal,
+    s.has((el) => el.tag === 'a' && el.attrs && el.attrs.href === 'https://analysis-portal-production.up.railway.app/')], ['portal', true, true]);
+  s.expect('Open the Analysis Portal');
   s = await boot({ key: KEY, search: '?page=person&app=nonsense' });
   s.eq('a page or an app it doesn\'t have: the Overview', [s.c.state.us_page, s.c.state.us_app, !!s.vals.sh.isOverview], ['overview', 'exec', true]);
 });
