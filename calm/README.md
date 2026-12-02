@@ -259,7 +259,23 @@ a real broker on this machine are described in `test/live/README.md`.
   order following them from then on with a line in its history. Until then their technical update offers each such
   line its customer's next (`ORD.snNext`), given from the document as it is when saved (`ORD.snGive` with the lines left
   as they were); names given meanwhile are kept. Orders that shipped keep the names on their labels and certificates,
-  the PO number and a count. Requirements the spec makes count as an order's from the start, so an order imported or
+  the PO number and a count. How a line was made (December 2, canvas row 8): the technical update, a wide sheet now,
+  takes for each CCM, unitized CCM and MEA line its base membrane (name, lot, order #), sPPSU (solution wt%, batch
+  #), blade height, crosslinker (type, amount per RU), solvent type, crosslinking conditions, glue layer once ticked
+  (solution wt%, layers, blade height) and decal conditions (pressure, time, temperature, each decal's L × W), a row
+  each in that order with its unit in the box (`ORD.buildRows`); then its anode and cathode catalyst tapes once (name,
+  species, loading; another tape adds a column to pick it) and a row per unit by its names (`ORD.unitNames`): its
+  decal %, each catalyst loading worked out as the tape's × the decal %, to two decimals, unless typed
+  (`ORD.workedLoad`), and notes. A membrane line takes the rows through the glue layer, its blade row the Total blade
+  height it has (the same field and column). The inputs, kept as typed (`line.made.build`, `tapes`, `units`;
+  `ORD.buildKeep`, checked by `ORD.buildProblem`), write the line's Production notes as they're typed, in that order
+  (`ORD.buildLines`: the line's items a line each, names in bold; each tape once, with its units when they differ; a
+  bullet per unit, its notes in italics): each line they wrote follows its input until someone edits that line by
+  hand, lines typed by hand stay, and a line changed both ways asks which to keep (`ORD.noteFollow`, `noteAnswer`,
+  `noteSettle`; `line.made.noteFrom` what they last wrote); editing the note, in the sheet or in Ship Out Samples,
+  never changes the inputs. CCM's Coating, Transfer press and blade heights are asked for no more: lines that have
+  them show them read only and keep their columns (`ORD.procOld`). Ship Out Samples and the CSVs keep the one
+  Production notes column. Requirements the spec makes count as an order's from the start, so an order imported or
   saved before its spec made them isn't reopened by saving them (`ORD.reopens` given the catalog). PO numbers count by
   customer once the CTO or the CEO renumbers them in Settings › PO numbers (November 19, once): each customer's orders
   from 1001 by order date, across their types (TAM-MEM-1001, TAM-CCM-1002), then each new order its customer's next

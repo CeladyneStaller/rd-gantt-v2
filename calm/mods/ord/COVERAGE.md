@@ -464,6 +464,28 @@ The app itself is `apps/orders` (its figures from `ORD.facts`, `rollup`, `typeRo
   as CT-x thru CT-y; technical renames them in the cell, kept as typed", and the Orders page in
   "Every page loads", the random walks and "View-only people never write documents".
 
+## How a line was made (December 2; canvas row 8)
+- [x] The technical update is a wide sheet (860 px). A CCM, unitized CCM or MEA line takes, under what was made, a row
+  per item in the order asked: base membrane (name, lot, order #), sPPSU (solution wt%, batch #), blade height,
+  crosslinker (type, amount per RU), solvent type, crosslinking conditions, glue layer once ticked (solution wt%,
+  layers, blade height), decal conditions (pressure, time, temperature, each decal's L × W), units in the boxes; then
+  its anode and cathode catalyst tapes once (name, species, loading; another tape adds a column to pick it) and a row
+  per unit by its names (a PO's "-01 to -60" too; at most 500, said): decal %, each loading worked out as the tape's ×
+  the decal % (dashed, two decimals, saying how) unless typed (marked, with the way back), notes; a unit renamed
+  keeps what's in its row.
+- [x] A membrane line: the rows through the glue layer, its blade row the Total blade height it has (the same field and
+  column); stacks and systems as before. CCM's Coating, Transfer press and blade heights: read only where recorded (the
+  update and Ship Out Samples), their columns kept; the rows behind Record how they were made until opened.
+- [x] The inputs write the line's Production notes (the box in place of Notes on the …) as they're typed, in the order
+  asked: each line they wrote follows its input until edited by hand; lines typed by hand stay; a line changed both
+  ways asks (use the inputs' line or keep the edited one; saving without an answer keeps it); what they wrote is said
+  in the box. Editing the note, in the sheet or in Ship Out Samples, never changes the inputs. Checks before saving.
+- Tests: test/orders.js (buildTests: types, rows, units, worked loadings, the note's layout, following line by line,
+  answers, checks, what's kept; 31 mutants); test/sc_oa.js ("The technical update: how a line was made …", "Editing
+  the note in Ship Out Samples, then an input changed …", "Other lines …"; 20 mutants of the module, each failing it,
+  run for this change); test/sc_ord.js (Execution: a membrane's Total blade height row); test/sc_oa_live.js (one PUT
+  of the Orders document); browser e2e "Orders app: how a CCM line was made (December 2) …".
+
 ## Live (broker)
 - [x] `orders` is a broker document (`ORDERS_BIN`); backup includes it (`ops/backup_docs.py`); `ops/create_bins.py`
   creates it alone with `ONLY=orders`. A broker without `ORDERS_BIN` gives "Orders not saved: the broker has no

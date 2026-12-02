@@ -34,7 +34,8 @@
               sample's size, a CCM's membrane and active areas, a frame, a stack's envelope, a system's footprint)
      line.made  { names, count, proc: { <PROC key>: value }, dims: { <DIMS key>: sizes }, notes, at, by }: the
               technical update, what was made (the order sheet kept today: nomenclature, number made, blade
-              height, dimensions as made, notes on sample details)
+              height, dimensions as made, notes on sample details); + build, tapes, units, noteFrom (December 2):
+              how the line was made and each unit's tapes and loadings, written into its notes (buildLines)
      order    + ref (the PO number, TAM-MEM-1052: the customer's code, the first line's type code, the number;
               fixed once given), contact { name } (point of contact), shipTo { address, country }, notes (order
               notes), customerReqs (the customer's requirements, in their words), made { finishedOn, at, by }
@@ -302,18 +303,20 @@ const ORD = (function () {
 
   /* the technical update, by type (board 5.8): its words, and the process record kept in place of the blade height */
   const MADE = {
-    membrane: { what: 'Samples made', names: 'Sample nomenclature', count: 'Number of samples made', done: 'Samples finished', notes: 'Notes on sample details', fromRef: true },
-    ccm: { what: 'CCMs made', names: 'CCM nomenclature', count: 'Number of CCMs made', done: 'CCMs finished', notes: 'Notes on the CCMs', fromRef: true },
-    uccm: { what: 'Unitized CCMs made', names: 'Unitized CCM serial numbers', count: 'Number of unitized CCMs made', done: 'Unitized CCMs finished', notes: 'Notes on the unitized CCMs', fromRef: true },
-    mea: { what: 'MEAs made', names: 'MEA serial numbers', count: 'Number of MEAs made', done: 'MEAs finished', notes: 'Notes on the MEAs', fromRef: true },
+    membrane: { what: 'Samples made', names: 'Sample nomenclature', count: 'Number of samples made', done: 'Samples finished', notes: 'Production notes', fromRef: true },
+    ccm: { what: 'CCMs made', names: 'CCM nomenclature', count: 'Number of CCMs made', done: 'CCMs finished', notes: 'Production notes', fromRef: true },
+    uccm: { what: 'Unitized CCMs made', names: 'Unitized CCM serial numbers', count: 'Number of unitized CCMs made', done: 'Unitized CCMs finished', notes: 'Production notes', fromRef: true },
+    mea: { what: 'MEAs made', names: 'MEA serial numbers', count: 'Number of MEAs made', done: 'MEAs finished', notes: 'Production notes', fromRef: true },
     stack: { what: 'Stacks built', names: 'Stack serial numbers', count: 'Number of stacks built', done: 'Factory test passed', notes: 'Notes on the build', fromRef: false },
     system: { what: 'Systems built', names: 'Serial numbers', count: 'Number of systems built', done: 'Factory acceptance passed', notes: 'Notes on the build', fromRef: false },
     '': { what: 'Made', names: 'Serial numbers or names', count: 'Number made', done: 'Finished', notes: 'Notes', fromRef: false }
   };
+  /* the notes' names before the inputs wrote them (December 2), still read by Import CSV */
+  const NOTES_WAS = ['notes on sample details', 'notes on the ccms', 'notes on the unitized ccms', 'notes on the meas'];
   const FRAMED_PROC = [['lamination', 'Frame lamination', 'text'], ['press', 'Bonding press', 'text']];
   const PROC = {
     membrane: [['blade', 'Total blade height, mil', 'num']],
-    ccm: [['coating', 'Coating', 'text'], ['press', 'Transfer press', 'text'], ['bladeA', 'Anode blade height, mil', 'num'], ['bladeC', 'Cathode blade height, mil', 'num']],
+    ccm: [['coating', 'Coating', 'text', 'old'], ['press', 'Transfer press', 'text', 'old'], ['bladeA', 'Anode blade height, mil', 'num', 'old'], ['bladeC', 'Cathode blade height, mil', 'num', 'old']],   // read only from December 2 (N-3)
     uccm: FRAMED_PROC, mea: FRAMED_PROC,
     stack: [['cells', 'Cells per stack, as built', 'num'], ['compression', 'Compression', 'text']],
     system: [['software', 'Control software', 'text'], ['stacks', 'Stacks fitted', 'text']],
@@ -3237,6 +3240,325 @@ const ORD = (function () {
     return { v: v.slice(0, a) + '\n' + next + v.slice(a), a: a + 1 + next.length, b: a + 1 + next.length };
   }
 
+  /* ------------------------------------------------------------ how a line was made (December 2)
+     Asked (Corey, December 2): the technical update takes, for each line, its base membrane (name, lot, order #),
+     sPPSU (solution wt%, batch #), blade height, crosslinker (type, amount per RU), solvent type, crosslinking
+     conditions, glue layer if present (solution wt%, layers, blade height) and decal conditions (pressure, time,
+     temperature, anode and cathode decal size, L and W); for each unit (CT-1, CT-2 …) its anode and cathode catalyst
+     tapes (name, catalyst species, catalyst loading), the sample's catalyst loading (anode and cathode decal %, and
+     each catalyst loading, mg/cm², worked out as the tape's loading × the decal % unless typed) and notes. "The inputs
+     should then be consolidated into the Production Notes cells of the Ship Out Samples view and editable as simple
+     rich text", in that order. Decided (Corey, December 2; canvas row 8):
+       N-1 each line the inputs write follows its input until someone edits that line by hand; lines typed by hand stay
+           put; a line changed both ways asks which to keep; editing the note never changes the inputs (noteFollow)
+       N-2 CCM, unitized CCM and MEA lines take all of it; membrane lines the line's rows through the glue layer, with
+           no decal conditions and no rows per unit; stack and system lines as they were
+       N-3 a membrane keeps its "Total blade height" (the process record's, its column too) as its blade row; CCM's
+           Coating, Transfer press and anode and cathode blade heights stop for new records, read only on lines that
+           have them, their columns kept; unitized CCM and MEA keep Frame lamination and Bonding press
+       N-4 fixed units in the boxes: mil, wt%, per RU, psi, min, °C, mm, mg/cm², %; solvent type, crosslinking
+           conditions, names and lots are words
+       N-5 a loading worked out to two decimals; the note says typed and worked-out loadings alike
+       N-6 the line's items one a line, their names in bold; each tape once, with the units that used it when they
+           differ; a bullet per unit with its decal %, loadings and notes (in italics)
+       N-7 Ship Out Samples and Export CSV keep the one Production notes column
+     line.made.build { base: { name, lot, ord }, sppsu: { wt, batch }, blade, xl: { type, amt }, solvent, xlc,
+     glue: { on, wt, layers, blade }, decal: { psi, min, temp, aL, aW, cL, cW } } as typed; .tapes { a: [{ id, name,
+     sp, load }], c: [...] }, the first of each every unit's unless it picks another; .units { <name>: { a, aL, c, cL,
+     note, ta, tc } } (decal %, a loading typed, notes, a tape picked); .noteFrom { <key>: the line they last wrote } */
+  const BUILD_KINDS = { membrane: 'line', ccm: 'all', uccm: 'all', mea: 'all' };
+  const UNIT_WORD = { ccm: 'CCM', uccm: 'unitized CCM', mea: 'MEA' };
+  /* the line's rows in their order; a field: k (its key in the row; '' the row's own value), sub (its name in the
+     row), unit, chk ('n' a number above 0, 'pct' 0 to 100, 'int' a whole number above 0, 't' any number, none words),
+     what (its full name: the box's label and the check's words), pair (two boxes, length × width) */
+  const BUILD_ROWS = [
+    { k: 'base', name: 'Base membrane', f: [{ k: 'name', sub: 'Name', what: 'Base membrane name' }, { k: 'lot', sub: 'Lot', what: 'Base membrane lot' }, { k: 'ord', sub: 'Order #', what: 'Base membrane order #' }] },
+    { k: 'sppsu', name: 'sPPSU', f: [{ k: 'wt', sub: 'Solution', unit: 'wt%', chk: 'pct', what: 'sPPSU solution, wt%' }, { k: 'batch', sub: 'Batch #', what: 'sPPSU batch #' }] },
+    { k: 'blade', name: 'Blade height', f: [{ k: '', unit: 'mil', chk: 'n', what: 'Blade height, mil' }] },
+    { k: 'xl', name: 'Crosslinker', f: [{ k: 'type', sub: 'Type', what: 'Crosslinker type' }, { k: 'amt', sub: 'Amount', unit: 'per RU', chk: 'n', what: 'Crosslinker amount per RU' }] },
+    { k: 'solvent', name: 'Solvent type', f: [{ k: '', what: 'Solvent type', w: 'm' }] },
+    { k: 'xlc', name: 'Crosslinking conditions', f: [{ k: '', what: 'Crosslinking conditions', w: 'w', ph: 'e.g. 120 °C, 4 h, under vacuum' }] },
+    { k: 'glue', name: 'Glue layer', sub: 'If present', check: 'Has a glue layer', f: [{ k: 'wt', sub: 'Solution', unit: 'wt%', chk: 'pct', what: 'Glue layer solution, wt%' },
+      { k: 'layers', sub: 'Layers', chk: 'int', what: 'Glue layers' }, { k: 'blade', sub: 'Blade height', unit: 'mil', chk: 'n', what: 'Glue layer blade height, mil' }] },
+    { k: 'decal', name: 'Decal conditions', f: [{ k: 'psi', sub: 'Pressure', unit: 'psi', chk: 'n', what: 'Decal pressure, psi' }, { k: 'min', sub: 'Time', unit: 'min', chk: 'n', what: 'Decal time, min' },
+      { k: 'temp', sub: 'Temperature', unit: '°C', chk: 't', what: 'Decal temperature, °C' }, { k: 'a', sub: 'Anode decal, L × W', unit: 'mm', pair: ['aL', 'aW'], what: 'Anode decal' },
+      { k: 'c', sub: 'Cathode decal, L × W', unit: 'mm', pair: ['cL', 'cW'], what: 'Cathode decal' }] }
+  ];
+  /* a membrane's blade row is its Total blade height, the process record's (N-3) */
+  const BUILD_PROC = { membrane: 'blade' };
+  function buildKind(kind) { return BUILD_KINDS[kind] || ''; }
+  function buildRows(kind) {
+    const bk = buildKind(kind);
+    if (!bk) return [];
+    return BUILD_ROWS.filter((r) => bk === 'all' || r.k !== 'decal').map((r) => (r.k === 'blade' && BUILD_PROC[kind]
+      ? Object.assign({}, r, { name: 'Total blade height', proc: BUILD_PROC[kind], f: [{ k: '', unit: 'mil', what: 'Total blade height, mil' }] }) : r));
+  }
+  /* the process record the update asks for now (N-3): a membrane's blade height is one of its rows, and CCM's fields
+     from before (procOld) are kept, read only, on lines that have them */
+  function procNow(kind) { return procOf(kind).filter((p) => !p[3] && p[0] !== BUILD_PROC[kind]); }
+  function procOld(kind) { return procOf(kind).filter((p) => p[3] === 'old'); }
+  /* a line's units by name: its names read as each of them (CT-1 thru CT-10; a PO's "TAM-MEM-1052-01 to -10" too), else
+     as many as the number made, numbered; each once, at most UNITS_MAX */
+  const UNITS_MAX = 500;
+  function unitNames(text, count) {
+    const out = [], one = (t) => { if (out.indexOf(t) < 0) out.push(t); };
+    arr(snItems(String(text == null ? '' : text))).forEach((t) => {
+      const m = /^(.*?)(\d{1,9}) to -(\d{1,9})$/.exec(t), a = m ? Number(m[2]) : 0, b = m ? Number(m[3]) : 0;
+      if (m && b > a && b - a < UNITS_MAX) { for (let n = a; n <= b; n++) one(m[1] + snPad(n, m[2].length)); } else one(t);
+    });
+    const c = typeof count === 'number' ? count : importNum(count);
+    if (!out.length && Number.isInteger(c) && c > 0) for (let n = 1; n <= Math.min(c, UNITS_MAX); n++) out.push(String(n));
+    return out.slice(0, UNITS_MAX);
+  }
+  /* a unit's catalyst loading worked out: the tape's loading × the decal %, to two decimals (N-5); '' wanting either */
+  function workedLoad(load, pct) {
+    const l = importNum(load), p = importNum(pct);
+    if (!(l > 0) || p == null || !(p >= 0)) return '';
+    return (Math.round(Number((l * p).toPrecision(12))) / 100).toFixed(2);
+  }
+  /* words put in a note as they read: a star, a backslash before a mark, an underscore that would start a mark */
+  function richEsc(s) {
+    return String(s == null ? '' : s).replace(/\\(?=[*_\\])|\*|(^|[^A-Za-z0-9])_/g, (m, pre) => (m === '\\' ? '\\\\' : m === '*' ? '\\*' : pre + '\\_'));
+  }
+  function bv(o, k) { const v = k ? (rec(o) ? o[k] : null) : o; return v == null || typeof v === 'object' ? '' : String(v).trim(); }
+  /* the lines a line's inputs write into its Production notes, in order (N-6): { k (its key), g ('b' the line's
+     rows, 'u' its units), h (how it starts), t (the line, with its marks) }; names, the line's unit names */
+  function buildLines(kind, m, names) {
+    const bk = buildKind(kind), out = [];
+    if (!bk) return out;
+    const md = rec(m) ? m : {}, b = rec(md.build) ? md.build : {}, e = richEsc;
+    const join = (bits, s) => bits.filter(Boolean).join(s || ', ');
+    const say = (k, name, t, g) => { if (t) out.push({ k: k, g: g || 'b', h: '**' + name + ':**', t: '**' + name + ':** ' + t }); };
+    buildRows(kind).forEach((r) => {
+      const o = b[r.k], v = (k) => (r.proc ? bv(rec(md.proc) ? md.proc[r.proc] : null) : k ? bv(o, k) : bv(o));
+      if (r.k === 'base') say(r.k, r.name, join([e(v('name')), v('lot') && 'lot ' + e(v('lot')), v('ord') && 'order #' + e(v('ord'))]));
+      else if (r.k === 'sppsu') say(r.k, r.name, join([v('wt') && e(v('wt')) + ' wt%', v('batch') && 'batch ' + e(v('batch'))]));
+      else if (r.k === 'blade') say(r.k, r.name, v('') && e(v('')) + ' mil');
+      else if (r.k === 'xl') say(r.k, r.name, join([e(v('type')), v('amt') && e(v('amt')) + ' per RU']));
+      else if (r.k === 'glue') {
+        if (!(rec(o) && o.on)) return;
+        say(r.k, r.name, join([v('wt') && e(v('wt')) + ' wt%', v('layers') && e(v('layers')) + (v('layers') === '1' ? ' layer' : ' layers'), v('blade') && e(v('blade')) + ' mil blade height']) || 'present');
+      } else if (r.k === 'decal') {
+        const size = (w, x, y) => (v(x) || v(y) ? w + ' decal ' + e(v(x) || '?') + ' × ' + e(v(y) || '?') + ' mm' : '');
+        say(r.k, r.name, join([join([v('psi') && e(v('psi')) + ' psi', v('min') && e(v('min')) + ' min', v('temp') && e(v('temp')) + ' °C']), join([size('anode', 'aL', 'aW'), size('cathode', 'cL', 'cW')])], '; '));
+      } else say(r.k, r.name, e(v('')));
+    });
+    if (bk !== 'all') return out;
+    const tp = rec(md.tapes) ? md.tapes : {}, us = rec(md.units) ? md.units : {}, ns = arr(names);
+    const list = (s) => arr(tp[s]).filter(rec);
+    const tapeOf = (s, u) => { const L = list(s), id = bv(u, 't' + s); return L.find((t) => t.id === id) || L[0] || null; };
+    [['a', 'tapeA', 'Anode catalyst tape'], ['c', 'tapeC', 'Cathode catalyst tape']].forEach(([s, k, name]) => {
+      const L = list(s);
+      say(k, name, join(L.map((t) => {
+        const w = join([e(bv(t, 'name')), e(bv(t, 'sp')), bv(t, 'load') && e(bv(t, 'load')) + ' mg/cm²']);
+        if (!w || L.length < 2 || !ns.length) return w;
+        const who = ns.filter((n) => tapeOf(s, us[n]) === t);
+        return who.length ? w + ' (' + e(snText(who)) + ')' : '';
+      }), '; '), 'u');
+    });
+    const rows = [];
+    ns.forEach((n) => {
+      const u = rec(us[n]) ? us[n] : {};
+      const side = (s, word) => {
+        const pct = bv(u, s), t = tapeOf(s, u), load = bv(u, s + 'L') || workedLoad(t && t.load, pct);
+        if (pct && load) return word + ' decal ' + e(pct) + '%, ' + e(load) + ' mg/cm²';
+        return pct ? word + ' decal ' + e(pct) + '%' : load ? word + ' ' + e(load) + ' mg/cm²' : '';
+      };
+      const t = join([side('a', 'anode'), side('c', 'cathode')], '; '), nt = bv(u, 'note');
+      const all = t && nt ? t + '. *' + e(nt) + '*' : t || (nt ? '*' + e(nt) + '*' : '');
+      if (all) rows.push({ k: 'u:' + n, g: 'u', h: '- ' + e(n) + ':', t: '- ' + e(n) + ': ' + all });
+    });
+    if (rows.length) out.push({ k: 'loads', g: 'u', h: '**Sample catalyst loading:**', t: '**Sample catalyst loading:**' });
+    return out.concat(rows);
+  }
+  /* the lines as a note: the line's rows, a blank line, then its units */
+  function buildText(lines) {
+    const L = arr(lines), out = [];
+    L.forEach((x, i) => { if (i && x.g !== L[i - 1].g) out.push(''); out.push(x.t); });
+    return out.join('\n');
+  }
+  function buildGroup(k) { return /^(u:|tape[AC]$|loads$)/.test(k) ? 'u' : 'b'; }
+  /* how a line the inputs no longer write starts: a unit's bullet, or the name in bold */
+  function lineHead(k, t) {
+    if (/^u:/.test(k)) return '- ' + richEsc(k.slice(2)) + ':';
+    const m = /^\*\*[^*]+:\*\*/.exec(String(t == null ? '' : t));
+    return m ? m[0] : '';
+  }
+  function noteRows(rs) {   // blank lines: one between two blocks, none first or last
+    const o = [];
+    rs.forEach((r) => { if (!r.t.trim() && (!o.length || !o[o.length - 1].t.trim())) return; o.push(r); });
+    while (o.length && !o[o.length - 1].t.trim()) o.pop();
+    return o;
+  }
+  /* the note with its inputs' lines (N-1). from: what they last wrote ({ key: line }); lines: what they write now.
+     A line as they last wrote it says what they say now, or goes when they say nothing; a line typed by hand stays; a
+     new one goes in its place in their order (the line's rows, a blank line, then its units), or, when none of theirs
+     is in the note, all of them go on top with a blank line before what was typed. A line edited by hand (it starts as
+     theirs do) stays while they say what they said when they last wrote it; changed both ways, taken out by hand, or
+     typed before they wrote it, it's asked: both [{ k, mine (null: taken out), theirs (null: they say nothing now) }].
+     Returns { v, from (what they wrote, as it is now), both, wrote (the keys whose lines changed) } */
+  function noteFollow(note, from, lines) {
+    const fr = rec(from) ? from : {}, has = (k) => Object.prototype.hasOwnProperty.call(fr, k);
+    const L = arr(lines).filter((x) => rec(x) && x.k), want = {};
+    L.forEach((x) => { want[x.k] = x; });
+    let rows = String(note == null ? '' : note).replace(/\r\n?/g, '\n').split('\n');
+    if (rows.length === 1 && rows[0] === '') rows = [];
+    const keys = Object.keys(fr).concat(L.map((x) => x.k).filter((k) => !has(k)));
+    const at = {}, held = {};
+    keys.forEach((k) => {
+      if (!has(k)) return;
+      const i = rows.findIndex((r, j) => !held[j] && r === fr[k]);
+      if (i >= 0) { at[k] = { i: i, own: true }; held[i] = k; }
+    });
+    keys.forEach((k) => {
+      if (at[k]) return;
+      const h = want[k] ? want[k].h : lineHead(k, fr[k]);
+      const i = h ? rows.findIndex((r, j) => !held[j] && r.trim().indexOf(h) === 0) : -1;
+      if (i >= 0) { at[k] = { i: i, own: false }; held[i] = k; }
+    });
+    const nf = {}, both = [], wrote = [], put = {}, drop = {}, add = [];
+    keys.forEach((k) => {
+      const w = want[k] ? want[k].t : null, was = has(k) ? fr[k] : null, p = at[k];
+      if (p && p.own) {
+        if (w == null) { drop[p.i] = 1; wrote.push(k); return; }
+        if (w !== rows[p.i]) { put[p.i] = w; wrote.push(k); }
+        nf[k] = w;
+      } else if (p) {
+        const mine = rows[p.i];
+        if (w === mine) { nf[k] = w; return; }
+        if (has(k) && w === was) { nf[k] = was; return; }
+        both.push({ k: k, mine: mine, theirs: w });
+        if (has(k)) nf[k] = was;
+      } else if (w != null) {
+        if (has(k) && w === was) { nf[k] = was; return; }
+        if (has(k)) { both.push({ k: k, mine: null, theirs: w }); nf[k] = was; return; }
+        add.push(k); nf[k] = w; wrote.push(k);
+      }
+    });
+    let out = [];
+    rows.forEach((r, i) => { if (!drop[i]) out.push({ t: put[i] != null ? put[i] : r, k: held[i] || '' }); });
+    const order = L.map((x) => x.k), pos = (k) => out.findIndex((r) => r.k === k);
+    if (add.length && !out.some((r) => r.k)) {
+      const top = buildText(L.filter((x) => add.indexOf(x.k) >= 0)).split('\n').map((t) => ({ t: t, k: '' }));
+      L.forEach((x) => { const j = top.findIndex((r) => !r.k && r.t === x.t); if (j >= 0 && add.indexOf(x.k) >= 0) top[j].k = x.k; });
+      out = top.concat(out.some((r) => r.t.trim()) ? [{ t: '', k: '' }] : [], out);
+    } else {
+      add.forEach((k) => {
+        const n = order.indexOf(k), x = want[k];
+        let j = -1;
+        for (let q = n - 1; q >= 0 && j < 0; q--) j = pos(order[q]);
+        if (j >= 0) {
+          if (x.g === 'u' && buildGroup(out[j].k) === 'b') {
+            if (out[j + 1] && !out[j + 1].t.trim()) out.splice(j + 2, 0, { t: x.t, k: k });
+            else out.splice(j + 1, 0, { t: '', k: '' }, { t: x.t, k: k });
+          } else out.splice(j + 1, 0, { t: x.t, k: k });
+          return;
+        }
+        for (let q = n + 1; q < order.length && j < 0; q++) j = pos(order[q]);
+        if (x.g === 'b' && j >= 0 && buildGroup(out[j].k) === 'u') {
+          if (j > 0 && !out[j - 1].t.trim()) out.splice(j - 1, 0, { t: x.t, k: k });
+          else out.splice(j, 0, { t: x.t, k: k }, { t: '', k: '' });
+        } else out.splice(Math.max(j, 0), 0, { t: x.t, k: k });
+      });
+    }
+    if (add.length || Object.keys(drop).length) out = noteRows(out);
+    return { v: out.map((r) => r.t).join('\n'), from: nf, both: both, wrote: wrote };
+  }
+  /* an answer to a line changed both ways: use theirs (take it out, or put it back) or keep the note's. Either way the
+     inputs count it as written, so it's asked again only when they change */
+  function noteAnswer(note, from, lines, k, use) {
+    const r = noteFollow(note, from, lines), c = r.both.find((x) => x.k === k), nf = Object.assign({}, r.from);
+    if (!c) return { v: r.v, from: nf };
+    if (!use) { if (c.theirs == null) delete nf[k]; else nf[k] = c.theirs; return { v: r.v, from: nf }; }
+    if (c.mine == null) { delete nf[k]; const x = noteFollow(r.v, nf, lines); return { v: x.v, from: x.from }; }
+    const rows = r.v.split('\n').map((t) => ({ t: t })), i = rows.findIndex((x) => x.t === c.mine);
+    if (c.theirs == null) { rows.splice(i, 1); delete nf[k]; } else { rows[i].t = c.theirs; nf[k] = c.theirs; }
+    return { v: noteRows(rows).map((x) => x.t).join('\n'), from: nf };
+  }
+  /* the note as saved: anything asked and not answered is kept as the note has it */
+  function noteSettle(note, from, lines) {
+    const r = noteFollow(note, from, lines), nf = Object.assign({}, r.from);
+    r.both.forEach((c) => { if (c.theirs == null) delete nf[c.k]; else nf[c.k] = c.theirs; });
+    return { v: r.v, from: nf, wrote: r.wrote };
+  }
+  const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  /* what's wrong with a line's inputs, in words ('' nothing): a number where one goes (N-4), a decal % from 0 to 100,
+     a decal's length with its width */
+  function buildProblem(kind, m, names) {
+    const md = rec(m) ? m : {}, b = rec(md.build) ? md.build : {};
+    const off = (t, chk) => {
+      if (!t || !chk) return false;
+      const n = importNum(t);
+      return chk === 't' ? !(n === n && n != null) : chk === 'pct' ? !(n >= 0 && n <= 100) : chk === 'int' ? !(Number.isInteger(n) && n > 0) : !(n > 0);
+    };
+    const says = { n: ' must be a number above 0.', pct: ' must be a number from 0 to 100.', int: ' must be a whole number above 0.', t: ' must be a number.' };
+    for (const r of buildRows(kind)) {
+      const o = b[r.k];
+      if (r.proc || (r.k === 'glue' && !(rec(o) && o.on))) continue;
+      for (const f of r.f) {
+        if (f.pair) {
+          const x = bv(o, f.pair[0]), y = bv(o, f.pair[1]);
+          if (!x !== !y) return f.what + ' size needs its length and width.';
+          if (off(x, 'n') || off(y, 'n')) return f.what + ' size, mm' + says.n.replace('a number', 'numbers');
+        } else if (off(f.k ? bv(o, f.k) : bv(o), f.chk)) return f.what + says[f.chk];
+      }
+    }
+    if (buildKind(kind) !== 'all') return '';
+    const tp = rec(md.tapes) ? md.tapes : {}, us = rec(md.units) ? md.units : {};
+    for (const [s, word] of [['a', 'anode'], ['c', 'cathode']]) {
+      const L = arr(tp[s]).filter(rec);
+      for (let i = 0; i < L.length; i++) {
+        if (off(bv(L[i], 'load'), 'n')) return 'The ' + (L.length > 1 ? (ORDINAL[i] || 'next') + ' ' : '') + word + ' catalyst tape’s loading must be a number above 0.';
+      }
+    }
+    for (const n of arr(names)) {
+      const u = rec(us[n]) ? us[n] : {};
+      for (const [s, word] of [['a', 'anode'], ['c', 'cathode']]) {
+        const p = bv(u, s), v = importNum(p);
+        if (p && !(v === v && v != null)) return n + '’s ' + word + ' decal % must be a number.';
+        if (p && (v < 0 || v > 100)) return n + '’s ' + word + ' decal is ' + p + '%. A decal % runs from 0 to 100.';
+        if (off(bv(u, s + 'L'), 'n')) return n + '’s ' + word + ' catalyst loading must be a number above 0.';
+      }
+    }
+    return '';
+  }
+  /* a line's inputs as kept: each as typed, trimmed, what's blank left out; the glue layer only when ticked; tapes with
+     something in them (a unit that picked one taken out uses the first); units by the names the line has now */
+  function buildKeep(kind, m, names) {
+    const bk = buildKind(kind), md = rec(m) ? m : {}, out = {};
+    if (!bk) return out;
+    const b = rec(md.build) ? md.build : {}, nb = {};
+    buildRows(kind).forEach((r) => {
+      const o = b[r.k];
+      if (r.proc || (r.k === 'glue' && !(rec(o) && o.on))) return;
+      if (r.f.length === 1 && !r.f[0].k) { const t = bv(o); if (t) nb[r.k] = t; return; }
+      const x = {};
+      r.f.forEach((f) => (f.pair || [f.k]).forEach((k) => { const t = bv(o, k); if (t) x[k] = t; }));
+      if (r.k === 'glue') x.on = true;
+      if (Object.keys(x).length) nb[r.k] = x;
+    });
+    if (Object.keys(nb).length) out.build = nb;
+    if (bk !== 'all') return out;
+    const tp = rec(md.tapes) ? md.tapes : {}, us = rec(md.units) ? md.units : {}, nt = {}, nu = {};
+    ['a', 'c'].forEach((s) => {
+      const L = arr(tp[s]).filter(rec).map((t) => {
+        const x = { id: bv(t, 'id') || newId('tp') };
+        ['name', 'sp', 'load'].forEach((k) => { const v = bv(t, k); if (v) x[k] = v; });
+        return x;
+      }).filter((x) => Object.keys(x).length > 1);
+      if (L.length) nt[s] = L;
+    });
+    if (Object.keys(nt).length) out.tapes = nt;
+    arr(names).forEach((n) => {
+      const u = rec(us[n]) ? us[n] : {}, x = {};
+      ['a', 'aL', 'c', 'cL', 'note'].forEach((k) => { const v = bv(u, k); if (v) x[k] = v; });
+      ['a', 'c'].forEach((s) => { const L = nt[s] || [], id = bv(u, 't' + s); if (id && L.length > 1 && L[0].id !== id && L.some((t) => t.id === id)) x['t' + s] = id; });
+      if (Object.keys(x).length) nu[n] = x;
+    });
+    if (Object.keys(nu).length) out.units = nu;
+    return out;
+  }
+
   /* ------------------------------------------------------------ Ship Out Samples (November 18)
      Decided (Corey, November 18): a page of the Orders app that holds everything Export CSV writes, a row per order
      line, whose columns, sorting and grouping each person chooses, saved to their account. Export CSV's rows with
@@ -3451,7 +3773,7 @@ const ORD = (function () {
     { key: 'names', label: 'Serial numbers or names', tech: true, alias: madeAlias('names').concat(['serial numbers', 'serial number', 'serial no', 'serial #', 'serials', 'names', 'nomenclature', 'sample names', 'sample ids']) },
     { key: 'made', label: 'Number made', tech: true, alias: madeAlias('count').concat(madeAlias('what'), ['qty made', 'quantity made', 'number built', 'qty built']) }
   ].concat(TECH_PROC, TECH_DIMS, [
-    { key: 'techNotes', label: 'Production notes', tech: true, alias: ['production notes', 'notes on production', 'technical notes', 'build notes', 'manufacturing notes', 'process notes'].concat(madeAlias('notes')) }
+    { key: 'techNotes', label: 'Production notes', tech: true, alias: ['production notes', 'notes on production', 'technical notes', 'build notes', 'manufacturing notes', 'process notes'].concat(madeAlias('notes').filter((a) => a !== 'production notes'), NOTES_WAS) }
   ]);
   IMPORT_FIELDS.splice(IMPORT_FIELDS.findIndex((f) => f.key === 'where'), 0, ...IMPORT_TECH);
   /* the types a column of the technical update is for, in words: "unitized CCM and MEA lines", "lines with no type" */
@@ -4311,7 +4633,9 @@ const ORD = (function () {
     blank: blank, defaultProcesses: defaultProcesses, repair: repair, processList: processList, orderList: orderList, newId: newId, label: label, nextNo: nextNo,
     KINDS: KINDS, KIND_WORD: KIND_WORD, KIND_CODE: KIND_CODE, KIND_UNIT: KIND_UNIT, CARDS: CARDS, isKind: isKind, cardOf: cardOf, productKind: productKind, lineKind: lineKind, orderKind: orderKind, orderKinds: orderKinds,
     AXIS_WORD: AXIS_WORD, DIMS: DIMS, dimsOf: dimsOf, dimText: dimText, dimArea: dimArea, specWords: specWords, sizesProblem: sizesProblem,
-    MADE: MADE, PROC: PROC, madeWords: madeWords, procOf: procOf, nameRange: nameRange, madeNames: madeNames, madeLog: madeLog, madeLogNext: madeLogNext, rejected: rejected, delivered: delivered,
+    MADE: MADE, PROC: PROC, madeWords: madeWords, procOf: procOf, procNow: procNow, procOld: procOld, nameRange: nameRange,
+    BUILD_ROWS: BUILD_ROWS, UNIT_WORD: UNIT_WORD, UNITS_MAX: UNITS_MAX, buildKind: buildKind, buildRows: buildRows, unitNames: unitNames, workedLoad: workedLoad, richEsc: richEsc,
+    buildLines: buildLines, buildText: buildText, noteFollow: noteFollow, noteAnswer: noteAnswer, noteSettle: noteSettle, buildProblem: buildProblem, buildKeep: buildKeep, madeNames: madeNames, madeLog: madeLog, madeLogNext: madeLogNext, rejected: rejected, delivered: delivered,
     SN_PRE: SN_PRE, SN_MAX: SN_MAX, snItems: snItems, snText: snText, snShow: snShow, snUnits: snUnits, snHigh: snHigh, snGive: snGive, snFollow: snFollow, snWords: snWords, snMerge: snMerge,
     snOpen: snOpen, snBare: snBare, snNext: snNext, snOlderPlan: snOlderPlan, snOlderWords: snOlderWords, snOlder: snOlder, snOlderDone: snOlderDone,
     custKey: custKey, numbering: numbering, typeCode: typeCode, cleanCode: cleanCode, codeOk: codeOk, codeCandidates: codeCandidates, proposeCode: proposeCode, codes: codes,

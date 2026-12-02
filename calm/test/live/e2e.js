@@ -3007,6 +3007,101 @@ add('Orders app: older orders not shipped yet take their customer’s next CT na
   await broker.saveAs('orders', () => keep);
 });
 
+add('Orders app: how a CCM line was made (December 2): the technical update’s rows in a wide sheet, a row per CCM with its loading worked out, the note written as typed, one PUT; Ship Out Samples shows it, in full when clicked (Maya); the CTO adds a line in the cell, then an input changed rewrites its line and keeps the typed one', async () => {
+  let keep = null;
+  await broker.saveAs('orders', (d) => {
+    keep = JSON.parse(JSON.stringify(d));
+    const t = Object.values(d.orders).find((o) => o.no === 1043);
+    d.orders['btc-a'] = Object.assign(JSON.parse(JSON.stringify(t)), {
+      id: 'btc-a', no: 1301, cno: 1101, ref: 'BTC-CCM-1101', formerRefs: [], customer: 'Build Test Co', serials: true, shipments: [], acceptance: null, invoice: null, payments: [],
+      cancelled: null, agreement: null, pastAgreements: [], made: null, history: [], files: [], requirements: [],
+      lines: [{ id: 'l1', productId: '', modelId: '', desc: 'Tera CCM TC-50', custom: true, kind: 'ccm', qty: 2, unit: 'pieces', unitPrice: 600, made: { names: 'CT-1 thru CT-2' } }],
+      steps: t.steps.map((st) => { const x = JSON.parse(JSON.stringify(st)); ['doneOn', 'doneAt', 'doneBy', 'skipped', 'note', 'expectedOn'].forEach((k) => { delete x[k]; }); return x; })
+    });
+    return d;
+  });
+  const NOTE = '**Base membrane:** BF-12\n**Blade height:** 10 mil\n**Glue layer:** 2 layers\n\n**Anode catalyst tape:** 0.44 mg/cm²\n**Sample catalyst loading:**\n- CT-1: anode decal 93%, 0.41 mg/cm²\n- CT-2: anode decal 92%, 0.40 mg/cm²';
+  const made = async () => ((((await ordersOn()).find((o) => o.id === 'btc-a') || {}).lines || [{}])[0].made || {});
+  const openUpdate = async (r, button) => {
+    await waitText(r, 'BTC-CCM-1101 · Build Test Co');
+    const ed = r.page.locator('aside[aria-label="Editor"]');
+    await ed.locator('[data-k="ord-upd"]').getByRole('button', { name: button }).click();
+    await ed.getByLabel('Base membrane name', { exact: true }).waitFor({ timeout: 5000 });
+    return ed;
+  };
+  let r = await page(FILES.orders + '?order=BTC-CCM-1101');   // the CTO
+  let ed = await openUpdate(r, 'Technical update');
+  T.eq('a wide sheet', await r.page.locator('aside.sheet').evaluate((el) => [el.classList.contains('wide'), Math.round(el.getBoundingClientRect().width)]), [true, 860]);
+  T.eq('the rows in the order asked; a row per CCM', [await ed.locator('.ord-brl > span:first-child').allInnerTexts(), await ed.locator('.ord-ut tbody td.nm').allInnerTexts()],
+    [['Base membrane', 'sPPSU', 'Blade height', 'Crosslinker', 'Solvent type', 'Crosslinking conditions', 'Glue layer', 'Decal conditions', 'Anode catalyst tape', 'Cathode catalyst tape'], ['CT-1', 'CT-2']]);
+  await ed.getByLabel('Base membrane name', { exact: true }).fill('BF-12');
+  await ed.getByLabel('Blade height, mil', { exact: true }).fill('10');
+  await ed.getByLabel('Has a glue layer', { exact: true }).check();
+  await ed.getByLabel('Glue layers', { exact: true }).fill('2');
+  await ed.getByLabel('Anode tape catalyst loading, mg/cm²', { exact: true }).fill('0.44');
+  await ed.getByLabel('CT-1 anode decal, %', { exact: true }).fill('93');
+  await ed.getByLabel('CT-2 anode decal, %', { exact: true }).fill('92');
+  const lo = ed.getByLabel('CT-1 anode catalyst loading, mg/cm²', { exact: true }), box = ed.getByLabel('Production notes', { exact: true });
+  await live.waitFor(async () => (await box.inputValue()) === NOTE, { timeout: 5000, what: 'the note written as typed' });
+  T.eq('the loading worked out: dashed, saying how', [await lo.inputValue(), await lo.evaluate((el) => getComputedStyle(el).borderTopStyle), (await ed.locator('.ord-ufx').first().innerText()).trim()], ['0.41', 'dashed', '0.44 × 93%']);
+  T.eq('the note: said, shown formatted', [(await ed.locator('[data-k="ord-nttag"]').innerText()).trim(), (await ed.locator('[data-k="ord-ntsaid"]').innerText()).trim(), await ed.locator('.rt-prev .rt-ul li').count(),
+    await ed.locator('.rt-prev .rt-b').first().evaluate((el) => getComputedStyle(el).fontWeight)], ['Follows the inputs', 'Wrote 7 lines from the inputs.', 2, '600']);
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await live.waitFor(async () => !!(await made()).noteFrom, { timeout: 10000, what: 'the update on the broker' });
+  const m = await made();
+  T.eq('on the broker: the inputs as typed, the note, what they wrote', [m.build, m.tapes.a.map((x) => x.load), m.units, m.notes, Object.keys(m.noteFrom).length],
+    [{ base: { name: 'BF-12' }, blade: '10', glue: { layers: '2', on: true } }, ['0.44'], { 'CT-1': { a: '93' }, 'CT-2': { a: '92' } }, NOTE, 7]);
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  const cols = async (p) => {
+    await p.getByRole('button', { name: 'Columns', exact: true }).click();
+    const e2 = p.locator('aside[aria-label="Editor"]');
+    await e2.getByRole('checkbox', { name: 'Production notes', exact: true }).check();
+    await e2.locator('.sh-foot').getByRole('button', { name: 'Done' }).click();
+  };
+  r = await page(FILES.orders + '?view=ship', { hubSession: IC });
+  await waitText(r, 'columns shown');
+  let p = r.page;
+  await cols(p);
+  const pn = () => p.locator('[data-k="oa-grid"] td[data-k^="oa-c:btc-a"][data-k$="|techNotes"]');
+  T.eq('Ship Out Samples: two lines of it, its lines between dots', (await pn().innerText()).trim(),
+    'Base membrane: BF-12 · Blade height: 10 mil · Glue layer: 2 layers · Anode catalyst tape: 0.44 mg/cm² · Sample catalyst loading: · CT-1: anode decal 93%, 0.41 mg/cm² · CT-2: anode decal 92%, 0.40 mg/cm²');
+  await pn().getByRole('button', { name: /^Base membrane/ }).click();
+  await live.waitFor(async () => (await pn().locator('.rt-ul li').count()) === 2, { timeout: 5000, what: 'the note in full' });
+  T.eq('clicked: in full, formatted', [(await pn().locator('.rt-b').first().innerText()).trim(), (await pn().locator('.rt-ul li').allInnerTexts()).map((x) => x.trim())],
+    ['Base membrane:', ['CT-1: anode decal 93%, 0.41 mg/cm²', 'CT-2: anode decal 92%, 0.40 mg/cm²']]);
+  T.eq('nothing written', puts(r).filter((x) => /^\/state\//.test(x.path)).length, 0);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?view=ship');   // the CTO
+  await waitText(r, 'columns shown');
+  p = r.page;
+  await cols(p);
+  await p.locator('[data-k="oa-grid"]').getByRole('button', { name: /^Change Production notes: BTC-CCM-1101, line 1/ }).click();
+  const cell = p.locator('[data-k="oa-grid"]').getByLabel('Production notes: BTC-CCM-1101, line 1', { exact: true });
+  await cell.fill(NOTE + '\n\nPacked with desiccant.');
+  await cell.press('Control+Enter');
+  await live.waitFor(async () => /Packed with desiccant\.$/.test((await made()).notes || ''), { timeout: 10000, what: 'the typed line on the broker' });
+  T.eq('the note as typed on the broker; the inputs and what they wrote as they were', [(await made()).units['CT-2'], Object.keys((await made()).noteFrom).length], [{ a: '92' }, 7]);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.orders + '?order=BTC-CCM-1101');
+  ed = await openUpdate(r, 'Change the update');
+  await ed.getByLabel('CT-2 anode decal, %', { exact: true }).fill('90');
+  const box2 = ed.getByLabel('Production notes', { exact: true });
+  await live.waitFor(async () => (await box2.inputValue()).indexOf('- CT-2: anode decal 90%, 0.40 mg/cm²') >= 0, { timeout: 5000, what: 'CT-2’s line rewritten' });
+  T.eq('CT-2 changed: its line rewritten, the typed line kept, said', [(await box2.inputValue()).split('\n').slice(-1)[0], (await ed.locator('[data-k="ord-ntsaid"]').innerText()).trim()],
+    ['Packed with desiccant.', 'Rewrote CT-2’s line from the inputs. Kept the line typed by hand.']);
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await live.waitFor(async () => ((await made()).units['CT-2'] || {}).a === '90', { timeout: 10000, what: 'the change on the broker' });
+  T.eq('on the broker: CT-2’s line as the inputs say, the typed line kept', (await made()).notes.split('\n').slice(-3), ['- CT-2: anode decal 90%, 0.40 mg/cm²', '', 'Packed with desiccant.']);
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  await broker.saveAs('orders', () => keep);
+});
+
 add('Random walks as the CTO: no errors, only allowed documents written, everything saved', async () => {
   for (const app of Object.keys(FILES)) {
     await broker.reset();

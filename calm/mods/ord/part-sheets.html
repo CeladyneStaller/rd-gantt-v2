@@ -905,6 +905,13 @@
           <label class="fld">{{l.namesLabel}}<input class="in" aria-label="{{l.namesAria}}" value="{{l.names}}" onChange="{{l.onNames}}"><span class="hint">{{l.namesHint}}</span></label>
           <label class="fld">{{l.countLabel}}<input class="in num" inputMode="decimal" aria-label="{{l.countAria}}" value="{{l.count}}" onChange="{{l.onCount}}"><span class="hint">{{l.countHint}}</span></label>
         </div>
+        <!-- how they were made (December 2, canvas row 8): the line's rows, in the order the note lists them; CCM's process record from before, read only -->
+        <sc-if value="{{l.build}}" hint-placeholder-val="{{false}}">
+          <sc-if value="{{l.build.old}}" hint-placeholder-val="{{false}}"><div class="ord-bro" data-k="{{l.build.old.k}}"><span class="h">{{l.build.old.title}}</span><sc-for list="{{l.build.old.items}}" as="y" hint-placeholder-count="2"><span class="k">{{y.label}}</span><span>{{y.value}}</span></sc-for></div></sc-if>
+          <sc-if value="{{l.build.closed}}" hint-placeholder-val="{{false}}"><div class="col g8" data-k="{{l.build.k}}"><div class="row wrap g8"><span class="strong">How they were made</span><span class="sub">Not recorded</span></div><div class="row wrap g8"><button class="btn sm" type="button" onClick="{{l.build.open}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Record how they were made</button></div><span class="hint">{{l.build.openHint}}</span></div></sc-if>
+          <sc-if value="{{l.build.shown}}" hint-placeholder-val="{{true}}"><div class="col g8" data-k="{{l.build.k}}"><div class="row wrap g8"><span class="strong">How they were made</span><span class="sub">{{l.build.sub}}</span></div>
+            <div class="ord-brec"><sc-for list="{{l.build.rows}}" as="r" hint-placeholder-count="8"><!--@include mods/ord/part-rec.html R=r--></sc-for></div></div></sc-if>
+        </sc-if>
         <div class="row wrap g12 ord-bot">
           <sc-for list="{{l.proc}}" as="p" hint-placeholder-count="1"><label class="fld">{{p.label}}<input class="in" aria-label="{{p.aria}}" value="{{p.v}}" onChange="{{p.on}}"></label></sc-for>
         </div>
@@ -917,7 +924,34 @@
           </sc-for>
         </div>
         <sc-if value="{{l.freeDims}}" hint-placeholder-val="{{false}}"><label class="fld">Dimensions as made<input class="in" aria-label="{{l.dimsTextAria}}" value="{{l.dimsText}}" onChange="{{l.onDimsText}}"></label></sc-if>
-        <div class="col g4 rt-box" data-k="{{l.rt.key}}"><span class="lab">{{l.notesLabel}}</span>
+        <!-- each unit (December 2): the tapes once, then a row per name with its decal %, catalyst loadings and notes -->
+        <sc-if value="{{l.build.units}}" hint-placeholder-val="{{false}}"><sc-if value="{{l.build.shown}}" hint-placeholder-val="{{true}}">
+          <div class="col g8" data-k="{{l.build.units.k}}"><div class="row wrap g8"><span class="strong">{{l.build.units.title}}</span><span class="sub">{{l.build.units.sub}}</span></div>
+            <div class="ord-brec"><sc-for list="{{l.build.units.tapes}}" as="r" hint-placeholder-count="2"><!--@include mods/ord/part-rec.html R=r--></sc-for></div>
+            <div class="row wrap g8"><button class="btn xs" type="button" onClick="{{l.build.units.addA}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add an anode tape</button><button class="btn xs" type="button" onClick="{{l.build.units.addC}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add a cathode tape</button><span class="hint">{{l.build.units.hint}}</span></div>
+            <sc-if value="{{l.build.units.has}}" hint-placeholder-val="{{true}}">
+              <div class="tbox ord-uscroll"><table class="ord-ut">
+                <thead><tr><th scope="col">{{l.build.units.col}}</th><sc-if value="{{l.build.units.colA}}" hint-placeholder-val="{{false}}"><th scope="col">Anode tape</th></sc-if><th scope="col">Anode decal<span class="u">%</span></th><th scope="col">Anode catalyst loading<span class="u">mg/cm²</span></th><sc-if value="{{l.build.units.colC}}" hint-placeholder-val="{{false}}"><th scope="col">Cathode tape</th></sc-if><th scope="col">Cathode decal<span class="u">%</span></th><th scope="col">Cathode catalyst loading<span class="u">mg/cm²</span></th><th scope="col">Notes</th></tr></thead>
+                <tbody><sc-for list="{{l.build.units.rows}}" as="u" hint-placeholder-count="3"><tr data-k="{{u.k}}"><td class="nm">{{u.name}}</td>
+                  <sc-if value="{{l.build.units.colA}}" hint-placeholder-val="{{false}}"><td><select class="sel" aria-label="{{u.a.tape.aria}}" value="{{u.a.tape.v}}" onChange="{{u.a.tape.on}}"><sc-for list="{{u.a.tape.opts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></td></sc-if>
+                  <td><input class="{{u.a.pct.cls}}" inputMode="decimal" aria-label="{{u.a.pct.aria}}" value="{{u.a.pct.v}}" onChange="{{u.a.pct.on}}"></td><td><!--@include mods/ord/part-load.html S=u.a.load--></td>
+                  <sc-if value="{{l.build.units.colC}}" hint-placeholder-val="{{false}}"><td><select class="sel" aria-label="{{u.c.tape.aria}}" value="{{u.c.tape.v}}" onChange="{{u.c.tape.on}}"><sc-for list="{{u.c.tape.opts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></td></sc-if>
+                  <td><input class="{{u.c.pct.cls}}" inputMode="decimal" aria-label="{{u.c.pct.aria}}" value="{{u.c.pct.v}}" onChange="{{u.c.pct.on}}"></td><td><!--@include mods/ord/part-load.html S=u.c.load--></td>
+                  <td><input class="in ord-uwide" aria-label="{{u.note.aria}}" value="{{u.note.v}}" onChange="{{u.note.on}}"></td></tr></sc-for></tbody>
+              </table></div>
+              <span class="hint">{{l.build.units.loadHint}}</span>
+              <sc-if value="{{l.build.units.capped}}" hint-placeholder-val="{{false}}"><span class="hint">{{l.build.units.capped}}</span></sc-if>
+            </sc-if>
+            <sc-if value="{{!l.build.units.has}}" hint-placeholder-val="{{false}}"><div class="tbox"><div class="empty" data-k="ord-unone">{{l.build.units.none}}</div></div></sc-if>
+          </div>
+        </sc-if></sc-if>
+        <sc-if value="{{l.problem}}" hint-placeholder-val="{{false}}"><span class="err" role="alert" data-k="ord-bprob">{{l.problem}}</span></sc-if>
+        <div class="col g4 rt-box" data-k="{{l.rt.key}}"><div class="row wrap g8"><span class="lab">{{l.notesLabel}}</span><sc-if value="{{l.nt}}" hint-placeholder-val="{{false}}"><sc-if value="{{l.nt.tag}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-nttag">{{l.nt.tag}}</span></sc-if><sc-if value="{{l.nt.sub}}" hint-placeholder-val="{{false}}"><span class="sub push">{{l.nt.sub}}</span></sc-if></sc-if></div>
+          <!-- the inputs' lines in the note (December 2, N-1): what they just wrote, and a line changed both ways -->
+          <sc-if value="{{l.nt}}" hint-placeholder-val="{{false}}">
+            <sc-if value="{{l.nt.said}}" hint-placeholder-val="{{false}}"><div class="note t-info" role="status" data-k="ord-ntsaid"><span>{{l.nt.said}}</span></div></sc-if>
+            <sc-for list="{{l.nt.both}}" as="c" hint-placeholder-count="0"><div class="note t-warn" role="status" data-k="{{c.k}}"><div class="col g8"><span>{{c.words}}</span><sc-if value="{{c.hasMine}}" hint-placeholder-val="{{true}}"><div class="ord-said"><span class="k">As edited</span><span class="ord-pre">{{c.mine}}</span></div></sc-if><sc-if value="{{c.hasTheirs}}" hint-placeholder-val="{{true}}"><div class="ord-said"><span class="k">From the inputs</span><span class="ord-pre">{{c.theirs}}</span></div></sc-if><div class="row wrap g8"><button class="btn sm" type="button" aria-label="{{c.use.aria}}" onClick="{{c.use.go}}">{{c.use.label}}</button><button class="btn sm q" type="button" aria-label="{{c.keep.aria}}" onClick="{{c.keep.go}}">{{c.keep.label}}</button></div></div></div></sc-for>
+          </sc-if>
           <!--@include mods/ord/part-rich-bar.html RE=l.rt-->
           <textarea class="ta" rows="{{l.notesRows}}" data-rt="{{l.rt.key}}" aria-label="{{l.notesAria}}" value="{{l.notes}}" onChange="{{l.onNotes}}" onKeyDown="{{l.rt.keys}}" onPointerUp="{{l.rt.seen}}" onBlur="{{l.rt.seen}}"></textarea>
           <sc-if value="{{l.rt.preview}}" hint-placeholder-val="{{false}}"><div class="rt-prev" data-k="rt-prev"><span class="hint">Shows as</span><!--@include mods/ord/part-rich.html RT=l.rt.preview--></div></sc-if>

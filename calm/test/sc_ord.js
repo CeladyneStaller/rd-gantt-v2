@@ -2838,8 +2838,8 @@ if (APP === 'exec') {
     s.ns.ORDERS.open(s.c, o.id); s.render();
     s.click('Technical update', { within: 'Technical update' });
     const u = () => s.vals.ord.update;
-    s.eq('samples: Ridgeline’s next serial numbers, one a sample; the blade height; dimensions as made', [u().lines[0].names, u().lines[0].namesHint, u().lines[0].proc.map((p) => p.label), u().lines[0].mdims.map((f) => f.axes.map((a) => a.label).join(', ')), u().finLabel],
-      ['CT-1 thru CT-10', 'Its customer’s next serial numbers, one per unit, given when you save. Rename any; “CT-1 thru CT-10” reads as each of the ten.', ['Total blade height, mil'], ['Length, mm, Width, mm', 'Thickness as made, µm'], 'Samples finished']);
+    s.eq('samples: Ridgeline’s next serial numbers, one a sample; the blade height, a row of how they were made (December 2); dimensions as made', [u().lines[0].names, u().lines[0].namesHint, u().lines[0].proc.map((p) => p.label).concat(u().lines[0].build.rows.filter((r) => /blade/.test(r.label)).map((r) => r.label + ': ' + r.fields[0].aria)), u().lines[0].mdims.map((f) => f.axes.map((a) => a.label).join(', ')), u().finLabel],
+      ['CT-1 thru CT-10', 'Its customer’s next serial numbers, one per unit, given when you save. Rename any; “CT-1 thru CT-10” reads as each of the ten.', ['Total blade height: Total blade height, mil'], ['Length, mm, Width, mm', 'Thickness as made, µm'], 'Samples finished']);
     s.type('Number of samples made', '12', ED);
     s.eq('one a sample ordered, whatever the count made', u().lines[0].names, 'CT-1 thru CT-10');
     s.type('~Samples finished', '2026-10-13', ED);

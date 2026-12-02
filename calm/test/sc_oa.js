@@ -726,11 +726,12 @@ s.step('Import CSV: the technical update’s columns, by the names the update sh
   s.click('Open JUN-CCM-1056, Juniper Labs');
   const u = () => s.vals.ord.order.upd;
   s.eq('its sheet: the update as technical would have recorded it', [u().fin, u().rows[0].items.map((x) => x.label + ': ' + x.value)],
-    ['CCMs finished Sep 18, recorded by Corey Staller', ['CCM nomenclature: JUN-CCM-01 to -42', 'Number of CCMs made: 42', 'Coating: Slot die', 'Anode blade height, mil: 5.5', 'Membrane area as made: 100 × 100 mm', 'Notes on the CCMs: Two scrapped for streaks']]);
+    ['CCMs finished Sep 18, recorded by Corey Staller', ['CCM nomenclature: JUN-CCM-01 to -42', 'Number of CCMs made: 42', 'Coating: Slot die', 'Anode blade height, mil: 5.5', 'Membrane area as made: 100 × 100 mm', 'Production notes: Two scrapped for streaks']]);   // the notes' name (December 2)
   s.click(u().label, ED);
   const t = () => s.vals.ord.update.lines[0];
-  s.eq('the technical update opens with it', [t().names, t().count, t().proc.map((p) => p.label + ' ' + p.v), t().notes, s.vals.ord.update.finished],
-    ['JUN-CCM-01 to -42', '42', ['Coating Slot die', 'Transfer press ', 'Anode blade height, mil 5.5', 'Cathode blade height, mil '], 'Two scrapped for streaks', '2026-09-18']);
+  s.eq('the technical update opens with it: CCM’s process record from before, read only, the rows for how they were made behind a button (December 2)',
+    [t().names, t().count, t().proc.map((p) => p.label + ' ' + p.v), t().build.old.items.map((p) => p.label + ' ' + p.value), t().build.closed, t().notes, s.vals.ord.update.finished],
+    ['JUN-CCM-01 to -42', '42', [], ['Coating Slot die', 'Anode blade height, mil 5.5'], true, 'Two scrapped for streaks', '2026-09-18']);
   s.c.closeAllSheets();
   s.clean('technical update');
 });
@@ -1284,11 +1285,11 @@ s.step('Sales’ cells save as Change order saves: its checks and history; a qua
 });
 s.step('Technical cells: the line’s update a column at a time, read as Import CSV reads it; leaving the cell saves it', () => {
   s.c.setState({ toasts: [] });
-  showCols(['Serial numbers or names', 'Number made', 'Coating', 'Membrane area as made', 'Production notes']);
-  s.eq('a CCM line: its process record and sizes as made; a membrane line neither of a CCM’s', [eds('LAR-CCM-1045').filter((k) => /:/.test(k)), eds('TAM-MEM-1047').filter((k) => /:/.test(k))],
-    [['proc:coating', 'dims:membrane-area-as-made'], []]);
+  showCols(['Serial numbers or names', 'Number made', 'Coating', 'Total blade height, mil', 'Membrane area as made', 'Production notes']);
+  s.eq('a CCM line: its sizes as made, its process record from before read only (December 2); a membrane line its Total blade height, none of a CCM’s',
+    [eds('LAR-CCM-1045').filter((k) => /:/.test(k)), eds('TAM-MEM-1047').filter((k) => /:/.test(k))], [['dims:membrane-area-as-made'], ['proc:total-blade-height-mil']]);
   s.click('All 55');
-  s.eq('a cancelled order: none of it; a closed one all of it', [eds('BFH-MEM-1037'), eds('TAM-MEM-1001')], [[], ['carrier', 'tracking', 'names', 'made', 'techNotes']]);
+  s.eq('a cancelled order: none of it; a closed one all of it', [eds('BFH-MEM-1037'), eds('TAM-MEM-1001')], [[], ['carrier', 'tracking', 'names', 'made', 'proc:total-blade-height-mil', 'techNotes']]);
   s.click('Open 13');
   s.click('Change Serial numbers or names: TAM-MEM-1047, line 1');
   s.type('Serial numbers or names: TAM-MEM-1047, line 1', 'TAM-15-01 to -15');
@@ -1304,9 +1305,9 @@ s.step('Technical cells: the line’s update a column at a time, read as Import 
   blur('Number made: TAM-MEM-1047, line 1');
   s.eq('a number: saved, its count logged by today', [cellAt('TAM-MEM-1047', 'made').t, byNo(1047).lines[0].made.count, byNo(1047).lines[0].made.log, lastWhat(1047)],
     ['15', 15, [{ on: s.c.D.today, count: 15 }], ['Changed the technical update: number made']]);
-  s.click('Change Coating: LAR-CCM-1045, line 1');
-  s.type('Coating: LAR-CCM-1045, line 1', 'Slot die');
-  s.key('Coating: LAR-CCM-1045, line 1', 'Enter');
+  s.click('Change Total blade height, mil: TAM-MEM-1047, line 1');
+  s.type('Total blade height, mil: TAM-MEM-1047, line 1', '12.5');
+  s.key('Total blade height, mil: TAM-MEM-1047, line 1', 'Enter');
   s.click('Change Membrane area as made: LAR-CCM-1045, line 1');
   s.eq('a size: what it takes', [editor('Membrane area as made: LAR-CCM-1045, line 1').attrs.placeholder, editor('Membrane area as made: LAR-CCM-1045, line 1').attrs.type], ['Like 150 × 150 mm', 'text']);
   s.type('Membrane area as made: LAR-CCM-1045, line 1', '70 mm');
@@ -1314,8 +1315,8 @@ s.step('Technical cells: the line’s update a column at a time, read as Import 
   s.eq('one length: said', cellAt('LAR-CCM-1045', 'dims:membrane-area-as-made').ed.err, 'Membrane area as made must be a length × width in mm.');
   s.type('Membrane area as made: LAR-CCM-1045, line 1', '7 cm x 7 cm');
   s.key('Membrane area as made: LAR-CCM-1045, line 1', 'Enter');
-  s.eq('in any unit, kept in the field’s', [byNo(1045).lines[0].made.proc, byNo(1045).lines[0].made.dims, cellAt('LAR-CCM-1045', 'dims:membrane-area-as-made').t, lastWhat(1045, 2)],
-    [{ coating: 'Slot die' }, { membrane: { L: 70, W: 70 } }, '70 × 70 mm', ['Changed the technical update: coating', 'Changed the technical update: membrane area as made']]);
+  s.eq('in any unit, kept in the field’s; the process record a number', [byNo(1047).lines[0].made.proc, byNo(1045).lines[0].made.dims, cellAt('LAR-CCM-1045', 'dims:membrane-area-as-made').t, lastWhat(1045), lastWhat(1047)],
+    [{ blade: 12.5 }, { membrane: { L: 70, W: 70 } }, '70 × 70 mm', ['Changed the technical update: membrane area as made'], ['Changed the technical update: total blade height, mil']]);
   s.click('Change Production notes: TAM-MEM-1047, line 1');
   s.type('Production notes: TAM-MEM-1047, line 1', 'Cut from roll R9');
   blur('Production notes: TAM-MEM-1047, line 1');
@@ -1608,26 +1609,26 @@ s.step('Changing a cell: a box showing all of its text; rich notes with Bold, It
 s.step('Rich notes in the technical update, and on the order', () => {
   s.click('Open TAM-MEM-1047, line 1');
   s.click('Change the update', { within: 'Technical update' });
-  const l = () => s.vals.ord.update.lines[0], box = () => s.find('Notes on sample details', { handler: 'onKeyDown' });
+  const l = () => s.vals.ord.update.lines[0], box = () => s.find('Production notes', { handler: 'onKeyDown' });
   s.eq('the notes: their box with Bold, Italic and the lists, a preview of the marks', [box().tag, box().attrs['data-rt'], l().notes, !!l().rt.preview, s.has('Shows as')],
     ['textarea', 'rt-upd-l1', '- Cut from roll *R9* at **140 C**\nTrimmed 5 mm**', true, true]);
   s.eq('the box as tall as its text, three rows at least, twelve at most', [box().attrs.rows, l().notesRows], [3, 3]);
-  s.type('Notes on sample details', ['Pressed at 140 C', 'Roll R9', 'Roll R10', 'x'.repeat(150), 'End'].join('\n'));
+  s.type('Production notes', ['Pressed at 140 C', 'Roll R9', 'Roll R10', 'x'.repeat(150), 'End'].join('\n'));
   s.eq('four lines and one wrapping to three rows', [box().attrs.rows, l().notesRows], [7, 7]);
-  s.type('Notes on sample details', Array(20).fill('line').join('\n'));
+  s.type('Production notes', Array(20).fill('line').join('\n'));
   s.eq('twelve at most; it scrolls past that', l().notesRows, 12);
-  s.type('Notes on sample details', 'Edge trim 5 mm');
+  s.type('Production notes', 'Edge trim 5 mm');
   s.eq('plain words: no preview; its buttons say where focus goes', [l().rt.preview, s.has('Shows as'), typeof l().rt.leave], [null, false, 'function']);
   s.fire(box(), 'onChange', { target: { value: l().notes, selectionStart: 0, selectionEnd: 4 } });
   s.click('Bold');
   s.fire(box(), 'onBlur', { target: { value: l().notes, selectionStart: 14, selectionEnd: 18 } });
   s.click('Italic');
   s.eq('where a change and leaving the box saw it', l().notes, '**Edge** trim *5 mm*');
-  s.type('Notes on sample details', '- Edge trim');
+  s.type('Production notes', '- Edge trim');
   s.fire(box(), 'onKeyDown', { key: 'Enter', ctrlKey: true, target: { value: l().notes, selectionStart: 11, selectionEnd: 11 } });
   s.eq('Ctrl+Enter in a list: not the next item', l().notes, '- Edge trim');
   s.eq('a list numbered from where it starts', s.ns.ORDERS.richVM('3. Trim\n4. Cut').blocks.map((b) => [b.isOl, b.start]), [[true, 3]]);
-  s.type('Notes on sample details', 'Edge trim 5 mm\nCut from R9');
+  s.type('Production notes', 'Edge trim 5 mm\nCut from R9');
   s.fire(box(), 'onPointerUp', { target: { value: l().notes, selectionStart: 0, selectionEnd: l().notes.length } });
   s.click('Numbered list');
   s.fire(box(), 'onKeyDown', { key: 'b', ctrlKey: true, target: { value: l().notes, selectionStart: 3, selectionEnd: 7 } });
@@ -2266,6 +2267,193 @@ s.step('An update open while its order is named or shipped elsewhere: names give
   s.eq('a line cleared: none for it; the other the next', [toasts().slice(-1), snNames(1051)], [['Technical update saved. Serial number CT-1.'], [null, 'CT-1']]);
   s.c.closeAllSheets(); s.render();
   s.clean('named elsewhere');
+});
+
+/* ---------------------------------------------------------- 21. how a line was made (December 2, canvas row 8): the technical
+   update's rows in the order asked, each CCM's tapes, decal % and loadings, written into the line's Production notes as
+   they're typed; Ship Out Samples shows the note and edits it as rich text; an input changed after follows into its line
+   while lines typed by hand stay, a line changed both ways asks (N-1); by type (N-2); a membrane's Total blade height and
+   CCM's process record from before (N-3) */
+const U8 = () => s.vals.ord.update.lines[0];
+const T8 = (label, v) => s.type(label, v, ED);
+const LD8 = (i, side) => { const x = U8().build.units.rows[i][side].load; return [x.v, x.fx, x.entered]; };
+const NOTE8 = ['**Base membrane:** BF-12, lot L2611-04, order #4471-12', '**sPPSU:** 18 wt%, batch SP-1126-02', '**Blade height:** 10 mil', '**Crosslinker:** XL-2, 0.10 per RU',
+  '**Solvent type:** NMP', '**Crosslinking conditions:** 120 °C, 4 h, under vacuum', '**Glue layer:** 5 wt%, 2 layers, 4 mil blade height',
+  '**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²',
+  '**Cathode catalyst tape:** Pt/C C-1119, Pt/C, 0.32 mg/cm²', '**Sample catalyst loading:**', '- CT-1: anode decal 93%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²',
+  '- CT-2: anode decal 92%, 0.40 mg/cm²; cathode decal 96%, 0.31 mg/cm²', '- CT-3: anode decal 88%, 0.38 mg/cm²; cathode decal 94%, 0.30 mg/cm². *Anode edge lifted on transfer; trimmed 2 mm.*',
+  '- CT-4: anode decal 94%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²', '- CT-5: anode decal 93%, 0.41 mg/cm²; cathode decal 97%, 0.31 mg/cm²', '- CT-6: anode decal 92%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²'].join('\n');
+const six8 = () => { byNo(1045).lines[0].qty = 6; s.c.D.version++; return s.render(); };   // Larkspur's CCMs, six of them for the story
+s.step('The technical update: how a line was made, each CCM’s tapes and loadings, and the note they write; Ship Out Samples shows it (December 2)', () => {
+  big('erin@celadyne.com');
+  six8();
+  openOrder(1045);
+  s.click('Technical update');
+  s.eq('a wider sheet; a CCM line: the rows for how they were made in the order asked, a row per CCM, no process record of its own, the Production notes box',
+    [s.vals.ui.sheetCls, U8().build.rows.map((r) => r.label), U8().build.closed, U8().build.units.title, U8().build.units.rows.map((u) => u.name), U8().proc, U8().notesLabel, U8().nt.tag],
+    ['sheet wide', ['Base membrane', 'sPPSU', 'Blade height', 'Crosslinker', 'Solvent type', 'Crosslinking conditions', 'Glue layer', 'Decal conditions'], false, 'Each CCM',
+      ['CT-1', 'CT-2', 'CT-3', 'CT-4', 'CT-5', 'CT-6'], [], 'Production notes', '']);
+  T8('Base membrane name', 'BF-12'); T8('Base membrane lot', 'L2611-04'); T8('Base membrane order #', '4471-12');
+  T8('sPPSU solution, wt%', '18'); T8('sPPSU batch #', 'SP-1126-02'); T8('Blade height, mil', '10');
+  T8('Crosslinker type', 'XL-2'); T8('Crosslinker amount per RU', '0.10'); T8('Solvent type', 'NMP'); T8('Crosslinking conditions', '120 °C, 4 h, under vacuum');
+  s.eq('the glue layer’s boxes once ticked', [U8().build.rows[6].fields.length, U8().build.rows[6].none], [0, 'Ticked, its solution, layers and blade height show.']);
+  s.check('Has a glue layer', true, ED);
+  s.eq('…ticked', U8().build.rows[6].fields.map((f) => f.aria), ['Glue layer solution, wt%', 'Glue layers', 'Glue layer blade height, mil']);
+  T8('Glue layer solution, wt%', '5'); T8('Glue layers', '2'); T8('Glue layer blade height, mil', '4');
+  T8('Decal pressure, psi', '500'); T8('Decal time, min', '3'); T8('Decal temperature, °C', '140');
+  T8('Anode decal length, mm', '70.7'); T8('Anode decal width, mm', '70.7'); T8('Cathode decal length, mm', '70.7'); T8('Cathode decal width, mm', '70.7');
+  T8('Anode tape name', 'IrOx A-1126'); T8('Anode tape catalyst species', 'IrO₂'); T8('Anode tape catalyst loading, mg/cm²', '0.44');
+  T8('Cathode tape name', 'Pt/C C-1119'); T8('Cathode tape catalyst species', 'Pt/C'); T8('Cathode tape catalyst loading, mg/cm²', '0.32');
+  [['CT-1', 93, 95], ['CT-2', 92, 96], ['CT-3', 88, 94], ['CT-4', 94, 95], ['CT-5', 93, 97], ['CT-6', 92, 95]].forEach(([n, a, c]) => { T8(n + ' anode decal, %', String(a)); T8(n + ' cathode decal, %', String(c)); });
+  s.eq('each loading worked out: the tape’s × the decal %, saying how (N-5)', [LD8(0, 'a'), LD8(2, 'a'), LD8(1, 'c'), U8().build.units.rows[0].a.load.cls], [['0.41', '0.44 × 93%', false], ['0.39', '0.44 × 88%', false], ['0.31', '0.32 × 96%', false], 'in num ord-bn ord-ucalc']);
+  T8('CT-3 anode catalyst loading, mg/cm²', '0.38');
+  s.eq('typed over: entered, with the way back', [LD8(2, 'a'), U8().build.units.rows[2].a.load.reset.aria, U8().build.units.rows[2].a.load.cls], [['0.38', 'Entered', true], 'CT-3: use the worked-out 0.39', 'in num ord-bn ord-uent']);
+  s.click('CT-3: use the worked-out 0.39', ED);
+  s.eq('back to the worked-out one', LD8(2, 'a'), ['0.39', '0.44 × 88%', false]);
+  T8('CT-3 anode catalyst loading, mg/cm²', '0.38');
+  T8('CT-3 notes', 'Anode edge lifted on transfer; trimmed 2 mm.');
+  s.eq('the Production notes box: written as Erin types, in the order asked (N-6); said; nothing typed by hand', [U8().nt.tag, U8().nt.said, U8().nt.sub, U8().notes, U8().problem],
+    ['Follows the inputs', 'Wrote 17 lines from the inputs.', '', NOTE8, '']);
+  s.eq('…shown formatted: the line’s rows, the tapes, a bullet per CCM', U8().rt.preview.blocks.map((b) => (b.isUl ? 'list ' : 'lines ') + b.rows.length), ['lines 8', 'lines 3', 'list 6']);
+  s.clean('filled in');
+  s.click('Save update');
+  const m = byNo(1045).lines[0].made;
+  s.eq('saved: the names given, the inputs as typed, the note, what the inputs wrote', [toasts().slice(-1), m.names, m.build.glue, m.tapes.a.map((t) => t.load), m.units['CT-3'], m.notes === NOTE8, Object.keys(m.noteFrom).length, m.proc],
+    [['Technical update saved. Serial numbers CT-1 thru CT-6.'], 'CT-1 thru CT-6', { wt: '5', layers: '2', blade: '4', on: true }, ['0.44'], { a: '88', aL: '0.38', c: '94', note: 'Anode edge lifted on transfer; trimmed 2 mm.' }, true, 17, undefined]);
+  s.eq('the order’s sheet: the note under Production notes, formatted', [s.vals.ord.order.upd.rows[0].items.map((x) => x.label).slice(-1), !!s.vals.ord.order.upd.rows[0].items.slice(-1)[0].rich], [['Production notes'], true]);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('opened again: as saved, nothing rewritten, nothing asked', [U8().notes === NOTE8, U8().nt.said, U8().nt.both, LD8(2, 'a'), U8().build.units.rows[2].note.v], [true, '', [], ['0.38', 'Entered', true], 'Anode edge lifted on transfer; trimmed 2 mm.']);
+  s.c.closeAllSheets(); s.render();
+  nav('Ship Out Samples');
+  showCols(['Production notes']);
+  const pn = () => cellAt('LAR-CCM-1045', 'techNotes');
+  s.eq('Ship Out Samples: the note in two lines, its lines between dots, for Erin to change (N-7: the one column)', [pn().t, pn().cls, !!pn().edit, sp().cols ? sp().cols.filter((c) => /notes/i.test(c.label)).length : 1],
+    [s.ns.ORD.richPlain(NOTE8), ' wr ed', true, 1]);
+  as('sam@celadyne.com');
+  showCols(['Production notes']);
+  s.eq('Sam reads it: two lines, not his to change', [!!pn().edit, !!pn().x], [false, true]);
+  s.click('Show all', { within: pn().dk });
+  s.eq('clicked: the whole note, formatted as saved', pn().xv.rich.blocks.map((b) => (b.isUl ? 'list ' : 'lines ') + b.rows.length + ' ' + b.rows[0].runs[0].cls + ':' + b.rows[0].runs[0].t),
+    ['lines 8 rt-r rt-b:Base membrane:', 'lines 3 rt-r rt-b:Anode catalyst tape:', 'list 6 rt-r:CT-1: anode decal 93%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²']);
+  s.clean('Ship Out Samples');
+});
+s.step('Editing the note in Ship Out Samples, then an input changed: its line follows, the line typed by hand stays; a line changed both ways asks (December 2, N-1)', () => {
+  as('erin@celadyne.com');
+  const L8 = 'Production notes: LAR-CCM-1045, line 1';
+  s.click('~Change ' + L8);
+  s.type(L8, NOTE8 + '\n\nPacked with desiccant, two to a box.');
+  blur(L8);
+  const m = () => byNo(1045).lines[0].made;
+  s.eq('saved as typed; the inputs and what they wrote as they were: editing the note never changes them', [m().notes.split('\n').slice(-1)[0], m().units['CT-4'].a, Object.keys(m().noteFrom).length],
+    ['Packed with desiccant, two to a box.', '94', 17]);
+  openOrder(1045);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('opened: it follows the inputs, a line typed by hand, nothing rewritten yet', [U8().nt.tag, U8().nt.sub, U8().nt.said, U8().nt.both], ['Follows the inputs', '1 line typed by hand', '', []]);
+  s.check('Has a glue layer', false, ED);
+  s.eq('the glue layer unticked: its line taken out, said', [U8().notes.indexOf('Glue layer'), U8().nt.said], [-1, 'Took out the Glue layer line: its input is blank now. Kept the line typed by hand.']);
+  s.check('Has a glue layer', true, ED);
+  s.eq('ticked again: its line back as it was, nothing to say', [U8().notes === m().notes, U8().nt.said], [true, '']);
+  T8('CT-4 anode decal, %', '90');
+  s.eq('CT-4 corrected: its loading worked out again, its line rewritten, the typed line kept; said',
+    [LD8(3, 'a'), U8().notes.split('\n')[15], U8().notes.split('\n').slice(-1)[0], U8().nt.said],
+    [['0.40', '0.44 × 90%', false], '- CT-4: anode decal 90%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²', 'Packed with desiccant, two to a box.', 'Rewrote CT-4’s line from the inputs. Kept the line typed by hand.']);
+  T8('Production notes', U8().notes.replace('- CT-5: anode decal 93%, 0.41 mg/cm²', '- CT-5: anode decal 93%, 0.41 mg/cm², re-pressed'));
+  T8('CT-4 anode decal, %', '89');
+  s.eq('CT-4 changed again after typing in the box: its line still the inputs’, not asked', [U8().nt.both, U8().notes.split('\n')[15]], [[], '- CT-4: anode decal 89%, 0.39 mg/cm²; cathode decal 95%, 0.30 mg/cm²']);
+  T8('CT-4 anode decal, %', '90');
+  T8('CT-5 cathode decal, %', '96');
+  s.eq('CT-5’s line edited by hand and its input changed since: asked, both shown, the edited line kept meanwhile',
+    [U8().nt.both.map((c) => [c.words, c.mine, c.theirs, c.use.label, c.keep.label]), U8().notes.indexOf('re-pressed') > 0],
+    [[['CT-5’s line was edited by hand, and its inputs changed since.', '- CT-5: anode decal 93%, 0.41 mg/cm², re-pressed; cathode decal 97%, 0.31 mg/cm²',
+      '- CT-5: anode decal 93%, 0.41 mg/cm²; cathode decal 96%, 0.31 mg/cm²', 'Use the inputs’ line', 'Keep the edited line']], true]);
+  s.click('CT-5’s line: use the inputs’ line', ED);
+  s.eq('the inputs’ line used; asked no more', [U8().nt.both, U8().notes.indexOf('re-pressed'), U8().notes.split('\n')[16]], [[], -1, '- CT-5: anode decal 93%, 0.41 mg/cm²; cathode decal 96%, 0.31 mg/cm²']);
+  T8('Production notes', U8().notes.replace('- CT-6: anode decal 92%', '- CT-6: anode decal 92% (edge)'));
+  T8('CT-6 cathode decal, %', '94');
+  s.click('CT-6’s line: keep the edited line', ED);
+  s.eq('the edited line kept; asked no more', [U8().nt.both, U8().notes.indexOf('92% (edge)') > 0], [[], true]);
+  T8('Production notes', U8().notes.replace('- CT-1: anode decal 93%', '- CT-1: anode decal 93% (scrap)'));
+  T8('CT-1 cathode decal, %', '96');
+  s.eq('one more asked, then saved without an answer', U8().nt.both.length, 1);
+  s.click('Save update');
+  s.eq('saved: each edited line kept, the inputs as corrected, the typed line last', [m().notes.indexOf('93% (scrap)') > 0, m().notes.indexOf('92% (edge)') > 0, m().units['CT-4'].a, m().units['CT-1'].c, m().notes.split('\n').slice(-1)[0]],
+    [true, true, '90', '96', 'Packed with desiccant, two to a box.']);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('opened again: nothing asked, nothing rewritten (saving kept the edited line)', [U8().nt.both, U8().nt.said], [[], '']);
+  s.c.closeAllSheets(); s.render();
+  s.clean('following');
+});
+s.step('Other lines: a membrane’s rows and its Total blade height (N-2, N-3); a CCM line recorded before, read only; a second tape; a CCM renamed; the checks; an MEA; a stack', () => {
+  big('erin@celadyne.com');
+  openOrder(1047);
+  s.click('~Technical update', { within: 'Technical update' });
+  s.eq('a membrane line: the rows through the glue layer, its blade row the Total blade height, no decal, no rows per sample',
+    [U8().build.rows.map((r) => r.label), U8().build.units, U8().proc, U8().notesLabel], [['Base membrane', 'sPPSU', 'Total blade height', 'Crosslinker', 'Solvent type', 'Crosslinking conditions', 'Glue layer'], null, [], 'Production notes']);
+  T8('Base membrane name', 'BF-12'); T8('Total blade height, mil', '12'); T8('Solvent type', 'NMP');
+  s.eq('its note', U8().notes, '**Base membrane:** BF-12\n**Total blade height:** 12 mil\n**Solvent type:** NMP');
+  s.click('Save update');
+  s.eq('saved: the Total blade height the process record’s, as before; the rest as typed', [byNo(1047).lines[0].made.proc, byNo(1047).lines[0].made.build], [{ blade: 12 }, { base: { name: 'BF-12' }, solvent: 'NMP' }]);
+  s.c.closeAllSheets(); s.render();
+  const o39 = byNo(1039);
+  o39.lines[0].made = { names: 'ROC-CCM-1039-01 to -60', count: 60, proc: { coating: 'Decal, blade coated', press: '130 °C, 3 MPa, 5 min', bladeA: 4, bladeC: 6 }, notes: 'Two scrapped for streaks.', at: 1, by: 'erin@celadyne.com' };
+  s.c.D.version++; s.render();
+  nav('Ship Out Samples');
+  showCols(['Total blade height, mil', 'Coating', 'Production notes']);
+  s.click('~All', { within: 'Show' });
+  s.eq('Ship Out Samples: a membrane’s Total blade height in its column as before; CCM’s process record from before shown, not changed here (N-3)',
+    [cellAt('TAM-MEM-1047', 'proc:total-blade-height-mil').t, cellAt('TAM-MEM-1047', 'techNotes').t, cellAt('ROC-CCM-1039', 'proc:coating').t, eds('ROC-CCM-1039').indexOf('proc:coating')],
+    ['12', 'Base membrane: BF-12 · Total blade height: 12 mil · Solvent type: NMP', 'Decal, blade coated', -1]);
+  openOrder(1039);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('a CCM line recorded before: its process record read only, the rows behind a button, the note as typed',
+    [U8().build.old.items.map((x) => x.label + ': ' + x.value), U8().build.closed, U8().nt.tag, U8().notes],
+    [['Coating: Decal, blade coated', 'Transfer press: 130 °C, 3 MPa, 5 min', 'Anode blade height, mil: 4', 'Cathode blade height, mil: 6'], true, 'Typed by hand', 'Two scrapped for streaks.']);
+  s.click('Record how they were made', ED);
+  s.eq('opened: the rows, a row per CCM by its PO-numbered names', [U8().build.closed, U8().build.units.rows.length, U8().build.units.rows[59].name], [false, 60, 'ROC-CCM-1039-60']);
+  T8('Solvent type', 'NMP');
+  s.eq('the inputs’ lines above the note typed before; said', [U8().notes, U8().nt.tag, U8().nt.said], ['**Solvent type:** NMP\n\nTwo scrapped for streaks.', 'Follows the inputs', 'Wrote 1 line from the inputs. Kept the line typed by hand.']);
+  s.click('Save update');
+  s.eq('saved: the process record from before kept as it was', byNo(1039).lines[0].made.proc, { coating: 'Decal, blade coated', press: '130 °C, 3 MPa, 5 min', bladeA: 4, bladeC: 6 });
+  s.c.closeAllSheets(); s.render();
+  six8();
+  openOrder(1045);
+  s.click('Technical update');
+  T8('Anode tape catalyst loading, mg/cm²', '0.44'); T8('CT-5 anode decal, %', '93'); T8('CT-6 anode decal, %', '92');
+  s.click('Add an anode tape', ED);
+  s.eq('a second anode tape: its row, and a column for each CCM to pick its tape',
+    [U8().build.units.tapes.map((t) => t.label + (t.sub ? ' (' + t.sub + ')' : '')), U8().build.units.colA, U8().build.units.colC, U8().build.units.hint],
+    [['Anode catalyst tape (First)', 'Anode catalyst tape (Second)', 'Cathode catalyst tape'], true, false, 'With two tapes for an electrode, each CCM picks its own.']);
+  T8('Second anode tape name', 'IrOx A-1201'); T8('Second anode tape catalyst loading, mg/cm²', '0.47');
+  const tb = U8().build.units.rows[0].a.tape.opts[1].v;
+  T8('CT-5 anode tape', tb); T8('CT-6 anode tape', tb);
+  s.eq('CT-5 and CT-6 on it: worked out from its loading; the note says each tape once, with its CCMs',
+    [LD8(4, 'a')[0], LD8(5, 'a')[0], U8().notes.split('\n').find((t) => /Anode catalyst tape/.test(t))],
+    ['0.44', '0.43', '**Anode catalyst tape:** 0.44 mg/cm² (CT-1 thru CT-4); IrOx A-1201, 0.47 mg/cm² (CT-5 thru CT-6)']);
+  s.click('Remove the second anode tape', ED);
+  s.eq('taken out: one tape again, every CCM on it', [U8().build.units.colA, LD8(4, 'a')[0]], [false, '0.41']);
+  T8('CT-6 notes', 'Kept for tests');
+  T8('CCM nomenclature', 'CT-1 thru CT-5, CT-6A');
+  s.eq('a CCM renamed: its row, and what’s in it, renamed too', [U8().build.units.rows.map((u) => u.name).slice(-1)[0], U8().build.units.rows[5].note.v, U8().build.units.rows[5].a.pct.v], ['CT-6A', 'Kept for tests', '92']);
+  T8('CCM nomenclature', 'CT-1 thru CT-600');
+  s.eq('at most 500 rows, and said', [U8().build.units.rows.length, U8().build.units.capped], [500, 'The first 500 are listed.']);
+  T8('CCM nomenclature', 'CT-1 thru CT-5, CT-6A');
+  T8('CT-2 cathode decal, %', '196');
+  s.eq('a decal % out of range: said under the rows', U8().problem, 'CT-2’s cathode decal is 196%. A decal % runs from 0 to 100.');
+  s.click('Save update');
+  s.eq('…and on saving; nothing saved', [s.c.sheet().err, byNo(1045).lines[0].made], ['CT-2’s cathode decal is 196%. A decal % runs from 0 to 100.', undefined]);
+  T8('CT-2 cathode decal, %', '96');
+  s.eq('put right: nothing said', U8().problem, '');
+  s.c.closeAllSheets(); s.render();
+  openOrder(1048);
+  s.click('Technical update');
+  s.eq('an MEA line: all of it, with Frame lamination and Bonding press as before (N-2, N-3)',
+    [U8().build.rows.length, U8().build.units.title, U8().build.units.col, U8().build.units.rows.length, U8().proc.map((p) => p.label)], [8, 'Each MEA', 'MEA', 16, ['Frame lamination', 'Bonding press']]);
+  s.c.closeAllSheets(); as('toru@celadyne.com');
+  openOrder(1051);
+  s.click('Technical update');
+  s.eq('a stack: as before', [U8().build, U8().nt, U8().notesLabel, U8().proc.map((p) => p.label)], [null, null, 'Notes on the build', ['Cells per stack, as built', 'Compression']]);
+  s.c.closeAllSheets(); s.render();
+  s.clean('other lines');
 });
 
 done();

@@ -1,0 +1,11 @@
+<!-- how a line was made (December 2, canvas row 8): one row, its name on the left and its boxes on the right; $R is its view model -->
+<div class="ord-brl" data-k="{{$R.k}}"><span>{{$R.label}}</span><sc-if value="{{$R.sub}}" hint-placeholder-val="{{false}}"><span class="sub">{{$R.sub}}</span></sc-if></div>
+<div class="ord-brf">
+  <sc-if value="{{$R.check}}" hint-placeholder-val="{{false}}"><label class="check"><input class="cb" type="checkbox" aria-label="{{$R.check.aria}}" checked="{{$R.check.on}}" onChange="{{$R.check.toggle}}">{{$R.check.label}}</label></sc-if>
+  <sc-for list="{{$R.fields}}" as="f" hint-placeholder-count="2">
+    <sc-if value="{{f.pair}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lab">{{f.sub}}</span><span class="ord-bu"><input class="{{f.a.cls}}" inputMode="decimal" aria-label="{{f.a.aria}}" value="{{f.a.v}}" onChange="{{f.a.on}}"><span class="ord-bx">×</span><input class="{{f.b.cls}}" inputMode="decimal" aria-label="{{f.b.aria}}" value="{{f.b.v}}" onChange="{{f.b.on}}"><span>{{f.unit}}</span></span></div></sc-if>
+    <sc-if value="{{f.one}}" hint-placeholder-val="{{true}}"><label class="fld"><sc-if value="{{f.sub}}" hint-placeholder-val="{{true}}"><span class="lab">{{f.sub}}</span></sc-if><span class="ord-bu"><input class="{{f.cls}}" inputMode="{{f.mode}}" aria-label="{{f.aria}}" placeholder="{{f.ph}}" value="{{f.v}}" onChange="{{f.on}}"><sc-if value="{{f.unit}}" hint-placeholder-val="{{false}}"><span>{{f.unit}}</span></sc-if></span></label></sc-if>
+  </sc-for>
+  <sc-if value="{{$R.none}}" hint-placeholder-val="{{false}}"><span class="ord-bnone">{{$R.none}}</span></sc-if>
+  <sc-if value="{{$R.rm}}" hint-placeholder-val="{{false}}"><button class="btn ic xs q" type="button" aria-label="{{$R.rm.aria}}" title="Remove this tape" onClick="{{$R.rm.go}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if>
+</div>

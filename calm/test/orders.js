@@ -850,6 +850,137 @@ function core(ORD) {
   importTests(ORD);
   fixTests(ORD);
   snTests(ORD);
+  buildTests(ORD);
+}
+
+/* ---------------------------------------------------------- how a line was made (December 2, canvas row 8): the
+   technical update's rows and units written into the line's Production notes in the order asked, following the
+   inputs line by line (N-1), by type (N-2), CCM's process record from before kept (N-3), worked-out loadings (N-5),
+   the note's layout (N-6), the checks and what's kept */
+function buildTests(ORD) {
+  eq('which types take the rows: CCM, unitized CCM and MEA all of it, membrane the line’s rows, stack and system none (N-2)',
+    ['membrane', 'ccm', 'uccm', 'mea', 'stack', 'system', ''].map(ORD.buildKind), ['line', 'all', 'all', 'all', '', '', '']);
+  eq('a membrane’s rows end at the glue layer, its blade row the Total blade height it has (N-3); a CCM’s the decal conditions too',
+    [ORD.buildRows('membrane').map((r) => r.name + (r.proc ? ' (' + r.proc + ')' : '')), ORD.buildRows('ccm').map((r) => r.name), ORD.buildRows('stack')],
+    [['Base membrane', 'sPPSU', 'Total blade height (blade)', 'Crosslinker', 'Solvent type', 'Crosslinking conditions', 'Glue layer'],
+      ['Base membrane', 'sPPSU', 'Blade height', 'Crosslinker', 'Solvent type', 'Crosslinking conditions', 'Glue layer', 'Decal conditions'], []]);
+  eq('the process record asked for now: none for a membrane (a row) or a CCM; a CCM’s from before kept, read only; unitized CCM and MEA keep theirs (N-3)',
+    [ORD.procNow('membrane'), ORD.procNow('ccm'), ORD.procOld('ccm').map((p) => p[1]), ORD.procNow('mea').map((p) => p[1]), ORD.procNow('stack').map((p) => p[0]), ORD.procOld('uccm')],
+    [[], [], ['Coating', 'Transfer press', 'Anode blade height, mil', 'Cathode blade height, mil'], ['Frame lamination', 'Bonding press'], ['cells', 'compression'], []]);
+  const po = ORD.unitNames('ROC-CCM-1039-01 to -60');
+  eq('units by name: a run, a PO’s range, a list (each once), else numbered by the number made; none for nothing',
+    [ORD.unitNames('CT-1 thru CT-6'), [po.length, po[0], po[59]], ORD.unitNames('A, B; A'), ORD.unitNames('', '3'), ORD.unitNames('', 0), ORD.unitNames('CT-1 thru CT-9000').length],
+    [['CT-1', 'CT-2', 'CT-3', 'CT-4', 'CT-5', 'CT-6'], [60, 'ROC-CCM-1039-01', 'ROC-CCM-1039-60'], ['A', 'B'], ['1', '2', '3'], [], ORD.UNITS_MAX]);
+  eq('a loading worked out: the tape’s × the decal %, to two decimals, a half up; nothing wanting either (N-5)',
+    [ORD.workedLoad('0.44', '93'), ORD.workedLoad('0.44', '88'), ORD.workedLoad('0.3', '95'), ORD.workedLoad('0.285', '100'), ORD.workedLoad(0.32, 96), ORD.workedLoad('0.44', ''), ORD.workedLoad('', '93'), ORD.workedLoad('0', '93'), ORD.workedLoad('x', '9')],
+    ['0.41', '0.39', '0.29', '0.29', '0.31', '', '', '', '']);
+  eq('words put in a note as they read: a star, an underscore that would start a mark, a backslash before one',
+    [ORD.richEsc('IrO*2'), ORD.richEsc('L2611_04'), ORD.richEsc('_x'), ORD.richEsc('a\\*'), ORD.richPlain(ORD.richEsc('*lot* _4_ a\\*'))], ['IrO\\*2', 'L2611_04', '\\_x', 'a\\\\\\*', '*lot* _4_ a\\*']);
+  const SAW = {
+    build: { base: { name: 'BF-12', lot: 'L2611-04', ord: '4471-12' }, sppsu: { wt: '18', batch: 'SP-1126-02' }, blade: '10', xl: { type: 'XL-2', amt: '0.10' }, solvent: 'NMP',
+      xlc: '120 °C, 4 h, under vacuum', glue: { on: true, wt: '5', layers: '2', blade: '4' }, decal: { psi: '500', min: '3', temp: '140', aL: '70.7', aW: '70.7', cL: '70.7', cW: '70.7' } },
+    tapes: { a: [{ id: 'ta', name: 'IrOx A-1126', sp: 'IrO₂', load: '0.44' }], c: [{ id: 'tc', name: 'Pt/C C-1119', sp: 'Pt/C', load: '0.32' }] },
+    units: { 'CT-1': { a: '93', c: '95' }, 'CT-2': { a: '92', c: '96' }, 'CT-3': { a: '88', aL: '0.38', c: '94', note: 'Anode edge lifted on transfer; trimmed 2 mm.' },
+      'CT-4': { a: '94', c: '95' }, 'CT-5': { a: '93', c: '97' }, 'CT-6': { a: '92', c: '95' } }
+  };
+  const SIX = ORD.unitNames('CT-1 thru CT-6'), NOTE = [
+    '**Base membrane:** BF-12, lot L2611-04, order #4471-12', '**sPPSU:** 18 wt%, batch SP-1126-02', '**Blade height:** 10 mil', '**Crosslinker:** XL-2, 0.10 per RU', '**Solvent type:** NMP',
+    '**Crosslinking conditions:** 120 °C, 4 h, under vacuum', '**Glue layer:** 5 wt%, 2 layers, 4 mil blade height',
+    '**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '',
+    '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²', '**Cathode catalyst tape:** Pt/C C-1119, Pt/C, 0.32 mg/cm²', '**Sample catalyst loading:**',
+    '- CT-1: anode decal 93%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²', '- CT-2: anode decal 92%, 0.40 mg/cm²; cathode decal 96%, 0.31 mg/cm²',
+    '- CT-3: anode decal 88%, 0.38 mg/cm²; cathode decal 94%, 0.30 mg/cm². *Anode edge lifted on transfer; trimmed 2 mm.*', '- CT-4: anode decal 94%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²',
+    '- CT-5: anode decal 93%, 0.41 mg/cm²; cathode decal 97%, 0.31 mg/cm²', '- CT-6: anode decal 92%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²'].join('\n');
+  const L = (m, ns, kind) => ORD.buildLines(kind || 'ccm', m, ns || SIX);
+  eq('the note: the line’s items a line each, names in bold, a blank line, each tape once, a bullet per CCM, its notes in italics, in the order asked (N-6)', ORD.buildText(L(SAW)), NOTE);
+  eq('its keys and how each starts', L(SAW).map((x) => x.k + ' ' + x.g).slice(6, 11).concat([L(SAW)[12].h]), ['glue b', 'decal b', 'tapeA u', 'tapeC u', 'loads u', '- CT-2:']);
+  eq('in a cell: the lines between dots, the marks gone', [ORD.richPlain(NOTE).split(' · ').length, ORD.richPlain(NOTE).split(' · ').slice(0, 3)],
+    [17, ['Base membrane: BF-12, lot L2611-04, order #4471-12', 'sPPSU: 18 wt%, batch SP-1126-02', 'Blade height: 10 mil']]);
+  const part = clone(SAW);
+  part.build = { base: { lot: 'L9' }, glue: { on: true }, decal: { psi: '500', aL: '70' }, sppsu: { wt: '' } };
+  part.units = { 'CT-2': { note: 'Re-pressed' }, 'CT-5': { aL: '0.38' } };
+  eq('what’s blank left out: a lot alone, a glue layer ticked with nothing in it, a size wanting its width, a CCM with notes only, a loading typed with no decal %',
+    L(part).map((x) => x.t), ['**Base membrane:** lot L9', '**Glue layer:** present', '**Decal conditions:** 500 psi; anode decal 70 × ? mm', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²',
+      '**Cathode catalyst tape:** Pt/C C-1119, Pt/C, 0.32 mg/cm²', '**Sample catalyst loading:**', '- CT-2: *Re-pressed*', '- CT-5: anode 0.38 mg/cm²']);
+  const off = clone(SAW);
+  off.build.glue.on = false; off.units = {};
+  eq('a glue layer not ticked, and tapes with no CCM’s loadings: no glue line, no loading head', L(off).map((x) => x.k), ['base', 'sppsu', 'blade', 'xl', 'solvent', 'xlc', 'decal', 'tapeA', 'tapeC']);
+  const mem = Object.assign(clone(SAW), { proc: { blade: 12 } });
+  eq('a membrane: its Total blade height (the process record’s), no decal conditions, no units (N-2, N-3)', L(mem, SIX, 'membrane').map((x) => x.t),
+    ['**Base membrane:** BF-12, lot L2611-04, order #4471-12', '**sPPSU:** 18 wt%, batch SP-1126-02', '**Total blade height:** 12 mil', '**Crosslinker:** XL-2, 0.10 per RU', '**Solvent type:** NMP',
+      '**Crosslinking conditions:** 120 °C, 4 h, under vacuum', '**Glue layer:** 5 wt%, 2 layers, 4 mil blade height']);
+  eq('a stack: none', L(SAW, SIX, 'stack'), []);
+  const two = clone(SAW);
+  two.tapes.a.push({ id: 'tb', name: 'IrOx A-1201', sp: 'IrO₂', load: '0.47' }, { id: 'tx', name: 'Spare' });
+  two.units['CT-5'].ta = 'tb'; two.units['CT-6'].ta = 'tb';
+  eq('a second tape: each tape once with the CCMs that used it, one used by none left out; a CCM’s loading from its own tape',
+    L(two).filter((x) => /^(tapeA|u:CT-[56])$/.test(x.k)).map((x) => x.t),
+    ['**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm² (CT-1 thru CT-4); IrOx A-1201, IrO₂, 0.47 mg/cm² (CT-5 thru CT-6)',
+      '- CT-5: anode decal 93%, 0.44 mg/cm²; cathode decal 97%, 0.31 mg/cm²', '- CT-6: anode decal 92%, 0.43 mg/cm²; cathode decal 95%, 0.30 mg/cm²']);
+  eq('…and with no names yet, every tape', L(two, []).filter((x) => x.k === 'tapeA').map((x) => x.t), ['**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²; IrOx A-1201, IrO₂, 0.47 mg/cm²; Spare']);
+  /* following the inputs (N-1) */
+  const f0 = ORD.noteFollow('', null, L(SAW));
+  eq('written the first time: every line, what each wrote kept', [f0.v, f0.wrote.length, Object.keys(f0.from).length, f0.both], [NOTE, 17, 17, []]);
+  const hand = NOTE + '\n\nPacked with desiccant, two to a box.';
+  const c4 = clone(SAW); c4.units['CT-4'].a = '90';
+  const f1 = ORD.noteFollow(hand, f0.from, L(c4));
+  eq('an input changed: its line says so, the line typed by hand stays', [f1.v.split('\n')[15], f1.v.split('\n').slice(-1)[0], f1.wrote, f1.from['u:CT-4'], f1.both],
+    ['- CT-4: anode decal 90%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²', 'Packed with desiccant, two to a box.', ['u:CT-4'], '- CT-4: anode decal 90%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²', []]);
+  eq('nothing changed: the note as it is', ORD.noteFollow(hand, f0.from, L(SAW)), { v: hand, from: f0.from, both: [], wrote: [] });
+  const ed = hand.replace('- CT-4: anode decal 94%, 0.41 mg/cm²', '- CT-4: anode decal 94%, 0.41 mg/cm², re-pressed');
+  eq('a line edited by hand stays while its input says what it said', ORD.noteFollow(ed, f0.from, L(SAW)).v, ed);
+  const f2 = ORD.noteFollow(ed, f0.from, L(c4));
+  eq('changed both ways: asked, the edited line kept meanwhile', [f2.both, f2.v === ed, f2.from['u:CT-4']],
+    [[{ k: 'u:CT-4', mine: '- CT-4: anode decal 94%, 0.41 mg/cm², re-pressed; cathode decal 95%, 0.30 mg/cm²', theirs: '- CT-4: anode decal 90%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²' }], true, f0.from['u:CT-4']]);
+  const a1 = ORD.noteAnswer(ed, f0.from, L(c4), 'u:CT-4', true), a2 = ORD.noteAnswer(ed, f0.from, L(c4), 'u:CT-4', false);
+  eq('answered: the inputs’ line used, or the edited one kept; asked no more either way',
+    [a1.v === f1.v, ORD.noteFollow(a1.v, a1.from, L(c4)).both, a2.v === ed, ORD.noteFollow(a2.v, a2.from, L(c4)).both, a2.from['u:CT-4']], [true, [], true, [], f1.from['u:CT-4']]);
+  const st = ORD.noteSettle(ed, f0.from, L(c4));
+  eq('saved without an answer: the edited line kept, the inputs’ counted as written', [st.v === ed, st.from['u:CT-4'], ORD.noteFollow(st.v, st.from, L(c4)).both], [true, f1.from['u:CT-4'], []]);
+  const noGlue = clone(SAW); noGlue.build.glue.on = false;
+  eq('an input cleared: its line taken out', ORD.noteFollow(hand, f0.from, L(noGlue)).v.indexOf('Glue layer'), -1);
+  const gEd = hand.replace('**Glue layer:** 5 wt%', '**Glue layer:** 5 wt%, thin');
+  eq('…unless edited by hand: then asked, to take it out or keep it', [ORD.noteFollow(gEd, f0.from, L(noGlue)).both.map((c) => [c.k, c.theirs]),
+    ORD.noteAnswer(gEd, f0.from, L(noGlue), 'glue', true).v.indexOf('Glue'), ORD.noteAnswer(gEd, f0.from, L(noGlue), 'glue', false).from.glue], [[['glue', null]], -1, undefined]);
+  const noSolv = hand.split('\n').filter((t) => !/^\*\*Solvent/.test(t)).join('\n'), dm = clone(SAW); dm.build.solvent = 'DMAc';
+  eq('a line taken out by hand stays out while its input says the same; changed, asked; put back in its place',
+    [ORD.noteFollow(noSolv, f0.from, L(SAW)).v === noSolv, ORD.noteFollow(noSolv, f0.from, L(dm)).both.map((c) => [c.k, c.mine, c.theirs]), ORD.noteAnswer(noSolv, f0.from, L(dm), 'solvent', true).v.split('\n')[4]],
+    [true, [['solvent', null, '**Solvent type:** DMAc']], '**Solvent type:** DMAc']);
+  const seven = ORD.unitNames('CT-1 thru CT-7'), s7 = clone(SAW); s7.units['CT-7'] = { a: '91', c: '95' };
+  eq('a new line in its place: CT-7 after CT-6, before what was typed', ORD.noteFollow(hand, f0.from, L(s7, seven)).v.split('\n').slice(17, 21),
+    ['- CT-6: anode decal 92%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²', '- CT-7: anode decal 91%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²', '', 'Packed with desiccant, two to a box.']);
+  const onlyU = { tapes: SAW.tapes, units: SAW.units }, fu = ORD.noteFollow('', {}, L(onlyU)), withRow = Object.assign(clone(onlyU), { build: { solvent: 'NMP' } });
+  eq('a row of the line’s in its place before the units, a blank line between', ORD.noteFollow(fu.v, fu.from, L(withRow)).v.split('\n').slice(0, 3), ['**Solvent type:** NMP', '', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²']);
+  const rowsOnly = { build: SAW.build }, fr = ORD.noteFollow('', {}, L(rowsOnly));
+  eq('the units in their place after the line’s rows, a blank line between', ORD.noteFollow(fr.v, fr.from, L(SAW)).v, NOTE);
+  eq('an older note: the inputs’ lines on top, a blank line, then what was typed', ORD.noteFollow('Cut from roll R9.', null, L(rowsOnly)).v.split('\n').slice(-3), ['**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', 'Cut from roll R9.']);
+  eq('typed before the inputs wrote it: asked, not doubled', ORD.noteFollow('**Solvent type:** NMP, dried', null, L({ build: { solvent: 'NMP' } })).both.map((c) => [c.k, c.mine, c.theirs]),
+    [['solvent', '**Solvent type:** NMP, dried', '**Solvent type:** NMP']]);
+  eq('the units all gone: no blank lines left over', ORD.noteFollow(hand, f0.from, L(rowsOnly)).v.split('\n').slice(-3), ['**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', 'Packed with desiccant, two to a box.']);
+  /* the checks (N-4) and what's kept */
+  const bad = (f) => { const m = clone(SAW); f(m); return ORD.buildProblem('ccm', m, SIX); };
+  eq('the checks: a number where one goes, a % from 0 to 100, whole layers, a decal’s size with both sides, tapes and loadings above 0',
+    [bad(() => {}), bad((m) => { m.build.sppsu.wt = '120'; }), bad((m) => { m.build.glue.layers = '1.5'; }), bad((m) => { m.build.glue = { on: false, layers: 'x' }; }), bad((m) => { m.build.decal.aW = ''; }),
+      bad((m) => { m.build.decal.temp = 'hot'; }), bad((m) => { m.build.decal.temp = '-5'; }), bad((m) => { m.build.blade = '0'; }), bad((m) => { m.tapes.a[0].load = '0'; }),
+      bad((m) => { m.tapes.c.push({ id: 'z', load: 'n/a' }); }), bad((m) => { m.units['CT-2'].c = '196'; }), bad((m) => { m.units['CT-2'].c = 'most'; }), bad((m) => { m.units['CT-3'].aL = '-1'; }),
+      bad((m) => { m.units.X = { a: '500' }; })],
+    ['', 'sPPSU solution, wt% must be a number from 0 to 100.', 'Glue layers must be a whole number above 0.', '', 'Anode decal size needs its length and width.', 'Decal temperature, °C must be a number.', '',
+      'Blade height, mil must be a number above 0.', 'The anode catalyst tape’s loading must be a number above 0.', 'The second cathode catalyst tape’s loading must be a number above 0.',
+      'CT-2’s cathode decal is 196%. A decal % runs from 0 to 100.', 'CT-2’s cathode decal % must be a number.', 'CT-3’s anode catalyst loading must be a number above 0.', '']);
+  eq('a membrane’s checks: its rows only', ORD.buildProblem('membrane', { build: { decal: { aL: '1' } }, units: { 'CT-1': { a: '500' } } }, SIX), '');
+  const raw = clone(SAW);
+  raw.build.base.ord = '  '; raw.build.solvent = ' NMP '; raw.build.glue.on = false; raw.tapes.a.push({ id: 'te' }, { id: 'tf', load: '0.5' }); raw.tapes.c[0] = { id: 'tc' };
+  raw.units['CT-2'].ta = 'tf'; raw.units['CT-1'].ta = 'ta'; raw.units['CT-4'].ta = 'te'; raw.units.OLD = { a: '1' }; raw.units['CT-6'] = { note: ' ' };
+  const kp = ORD.buildKeep('ccm', raw, SIX);
+  eq('kept: as typed and trimmed, blanks left out, the glue layer only when ticked, tapes with something in them, units by the names it has, a pick only of another tape still there',
+    [kp.build.base, kp.build.solvent, kp.build.glue, kp.tapes.a.map((t) => t.id), kp.tapes.c, Object.keys(kp.units), kp.units['CT-1'], kp.units['CT-2'], kp.units['CT-4']],
+    [{ name: 'BF-12', lot: 'L2611-04' }, 'NMP', undefined, ['ta', 'tf'], undefined, ['CT-1', 'CT-2', 'CT-3', 'CT-4', 'CT-5'], { a: '93', c: '95' }, { a: '92', c: '96', ta: 'tf' }, { a: '94', c: '95' }]);
+  eq('…a membrane’s: its rows, never tapes or units', Object.keys(ORD.buildKeep('membrane', SAW, SIX)), ['build']);
+  eq('the notes’ name: Production notes where the inputs write it; a stack’s as before', ['membrane', 'ccm', 'uccm', 'mea', 'stack'].map((k) => ORD.madeWords(k).notes),
+    ['Production notes', 'Production notes', 'Production notes', 'Production notes', 'Notes on the build']);
+  eq('Import CSV still reads the notes by their names from before', ['Notes on sample details', 'Notes on the unitized CCMs', 'Notes on the MEAs', 'Production notes'].map((h) => Object.keys(ORD.importMatch([h]))),
+    [['techNotes'], ['techNotes'], ['techNotes'], ['techNotes']]);
+  eq('CCM’s columns from before kept for Ship Out Samples and Export CSV (N-3, N-7)', ORD.IMPORT_FIELDS.filter((f) => /^proc:(coating|transfer|anode|cathode)/.test(f.key)).map((f) => f.kinds.join()), ['ccm', 'ccm', 'ccm', 'ccm']);
 }
 
 /* ---------------------------------------------------------- serial numbers (November 19): CT-1, CT-2 … for each
@@ -2528,7 +2659,39 @@ const MUTANTS = [
   ["older orders: the counts not raised", "    Object.keys(plan.high).forEach((k) => { snKeep(", "    Object.keys(plan.high).forEach((k) => { if (0) snKeep("],
   ["older orders: when and who not kept", "    doc.numbering.snOlder = { at: c.now, by: String(c.who || ''), orders: plan.orders, units: plan.units };\n", ""],
   ["older orders: nothing to name still recorded", "    if (!plan.orders) return { orders: 0, units: 0 };\n", ""],
-  ["older orders: when they were named not read", "function snOlderDone(doc) { return rec(doc) && rec(doc.numbering) && rec(doc.numbering.snOlder) ? doc.numbering.snOlder : null; }", "function snOlderDone(doc) { return null; }"]
+  ["older orders: when they were named not read", "function snOlderDone(doc) { return rec(doc) && rec(doc.numbering) && rec(doc.numbering.snOlder) ? doc.numbering.snOlder : null; }", "function snOlderDone(doc) { return null; }"],
+  /* how a line was made (December 2, canvas row 8) */
+  ['build: a loading not rounded half up', 'return (Math.round(Number((l * p).toPrecision(12))) / 100).toFixed(2);', 'return (Math.round(l * p) / 100).toFixed(2);'],
+  ['build: a blank decal % read as 0', "if (!(l > 0) || p == null || !(p >= 0)) return '';", "if (!(l > 0) || !(p >= 0)) return '';"],
+  ['build: a glue layer not ticked still written', "        if (!(rec(o) && o.on)) return;\n        say(r.k", "        if (!rec(o)) return;\n        say(r.k"],
+  ['build: a membrane given decal conditions', "BUILD_ROWS.filter((r) => bk === 'all' || r.k !== 'decal')", 'BUILD_ROWS.filter((r) => true)'],
+  ['build: a membrane’s blade row not its Total blade height', "const BUILD_PROC = { membrane: 'blade' };", 'const BUILD_PROC = {};'],
+  ['build: one tape said with its units', 'if (!w || L.length < 2 || !ns.length) return w;', 'if (!w || L.length < 1 || !ns.length) return w;'],
+  ['build: a tape used by none still said', "return who.length ? w + ' (' + e(snText(who)) + ')' : '';", "return w + (who.length ? ' (' + e(snText(who)) + ')' : '');"],
+  ['build: a unit’s notes not in italics', "const all = t && nt ? t + '. *' + e(nt) + '*' : t || (nt ? '*' + e(nt) + '*' : '');", "const all = t && nt ? t + '. ' + e(nt) : t || (nt ? e(nt) : '');"],
+  ['build: the loading head with no units', "    if (rows.length) out.push({ k: 'loads'", "    if (true) out.push({ k: 'loads'"],
+  ['build: no blank line between the line’s rows and its units', "    L.forEach((x, i) => { if (i && x.g !== L[i - 1].g) out.push(''); out.push(x.t); });", '    L.forEach((x) => { out.push(x.t); });'],
+  ['follow: a line as written not seen as theirs', 'const i = rows.findIndex((r, j) => !held[j] && r === fr[k]);', 'const i = -1;'],
+  ['follow: an edit kept while its input says the same asked instead', "        if (has(k) && w === was) { nf[k] = was; return; }\n        both.push", '        both.push'],
+  ['follow: a line taken out by hand put back unasked', "        if (has(k) && w === was) { nf[k] = was; return; }\n        if (has(k)) { both.push", '        if (false) { both.push'],
+  ['follow: typed before the inputs wrote it doubled', 'const i = h ? rows.findIndex((r, j) => !held[j] && r.trim().indexOf(h) === 0) : -1;', 'const i = -1;'],
+  ['follow: units after the rows with no blank line', "else out.splice(j + 1, 0, { t: '', k: '' }, { t: x.t, k: k });", 'else out.splice(j + 1, 0, { t: x.t, k: k });'],
+  ['follow: a row before the units with no blank line', "else out.splice(j, 0, { t: x.t, k: k }, { t: '', k: '' });", 'else out.splice(j, 0, { t: x.t, k: k });'],
+  ['follow: no blank line before what was typed', "out = top.concat(out.some((r) => r.t.trim()) ? [{ t: '', k: '' }] : [], out);", 'out = top.concat(out);'],
+  ['follow: blank lines left over', '    if (add.length || Object.keys(drop).length) out = noteRows(out);\n', ''],
+  ['answer: kept, asked again', 'if (!use) { if (c.theirs == null) delete nf[k]; else nf[k] = c.theirs; return { v: r.v, from: nf }; }', 'if (!use) return { v: r.v, from: nf };'],
+  ['settle: unanswered asked again after saving', '    r.both.forEach((c) => { if (c.theirs == null) delete nf[c.k]; else nf[c.k] = c.theirs; });\n', ''],
+  ['checks: a % over 100 taken', "chk === 'pct' ? !(n >= 0 && n <= 100)", "chk === 'pct' ? !(n >= 0)"],
+  ['checks: a decal size wanting a side taken', "if (!x !== !y) return f.what + ' size needs its length and width.';", ''],
+  ['checks: a unit’s decal % over 100 taken', 'if (p && (v < 0 || v > 100)) return', 'if (p && v < 0) return'],
+  ['checks: a membrane’s units checked', "    if (buildKind(kind) !== 'all') return '';\n", ''],
+  ['keep: a glue layer kept unticked', "if (r.proc || (r.k === 'glue' && !(rec(o) && o.on))) return;\n      if (r.f.length", 'if (r.proc) return;\n      if (r.f.length'],
+  ['keep: units by names no longer the line’s', "    arr(names).forEach((n) => {\n      const u = rec(us[n]) ? us[n] : {}, x = {};", "    Object.keys(us).forEach((n) => {\n      const u = rec(us[n]) ? us[n] : {}, x = {};"],
+  ['units: a PO’s range read as one', 'if (m && b > a && b - a < UNITS_MAX)', 'if (false)'],
+  ['units: none numbered by the number made', 'if (!out.length && Number.isInteger(c) && c > 0)', 'if (false)'],
+  ['esc: a star left as a mark', "m === '*' ? '\\\\*' :", "m === '*' ? '*' :"],
+  ['N-3: CCM’s process record from before still asked for', 'function procNow(kind) { return procOf(kind).filter((p) => !p[3] && p[0] !== BUILD_PROC[kind]); }', 'function procNow(kind) { return procOf(kind).filter((p) => p[0] !== BUILD_PROC[kind]); }'],
+  ['notes: their names from before not read', "madeAlias('notes').filter((a) => a !== 'production notes'), NOTES_WAS)", "madeAlias('notes').filter((a) => a !== 'production notes'))"],
 ];
 MUTANTS.forEach(([name, from, to]) => {
   if (SRC.indexOf(from) < 0) { FAIL++; console.log('FAIL mutant "' + name + '": its code is gone from kit/orders.js (update the mutant)'); return; }

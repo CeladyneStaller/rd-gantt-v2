@@ -423,6 +423,29 @@ step('an older order’s update saved as the CTO named the older orders (412): n
   s.clean('412, older orders');
 });
 
+step('how a line was made (December 2): the technical update’s rows and units, and the note they write, save to the Orders document only', async () => {
+  const docs = clone(SAMPLE.docs);
+  Object.values(docs.orders.orders).find((o) => o.no === 1043).lines[0].kind = 'ccm';
+  const s = await boot(Object.assign({ docs: docs }, TORU));
+  s.ns.ORDERS.open(s.c, ord(s, 1043).id); s.render();
+  s.click('Technical update', { within: 'Technical update' });
+  const l = () => s.vals.ord.update.lines[0], ED = { within: 'Editor' };
+  s.type('Base membrane name', 'BF-12', ED);
+  s.type('Anode tape catalyst loading, mg/cm²', '0.44', ED);
+  s.type('CT-1 anode decal, %', '93', ED);
+  const NOTE = '**Base membrane:** BF-12\n\n**Anode catalyst tape:** 0.44 mg/cm²\n**Sample catalyst loading:**\n- CT-1: anode decal 93%, 0.41 mg/cm²';
+  s.eq('a row per unit by the names offered; the note written as typed', [l().build.units.rows.map((u) => u.name), l().notes, l().nt.tag], [['CT-1', 'CT-2'], NOTE, 'Follows the inputs']);
+  const etag0 = B.state.orders.etag;
+  s.click('Save update');
+  await saveNow(s);
+  const puts = B.puts(), m = brokerOrd(1043).lines[0].made;
+  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch], [['orders'], etag0]);
+  s.eq('on the broker: the inputs as typed, the note, what they wrote', [m.build, m.tapes.a.map((t) => t.load), m.units, m.notes, Object.keys(m.noteFrom)],
+    [{ base: { name: 'BF-12' } }, ['0.44'], { 'CT-1': { a: '93' } }, NOTE, ['base', 'tapeA', 'loads', 'u:CT-1']]);
+  s.eq('never the portfolio, Sales’ or the specifications', ['portfolio', 'BIZ-DIV-BD', 'SPEC-DIV-FC'].map((id) => B.puts(id).length), [0, 0, 0]);
+  s.clean('how it was made');
+});
+
 /* a sample order made complete, as an import closes one: shipped whole, delivered, invoiced and paid, the rest skipped */
 function completed(docs, no) {
   const o = Object.values(docs.orders.orders).find((x) => x.no === no), on = o.receivedOn + 20, by = 'corey@celadyne.com';
