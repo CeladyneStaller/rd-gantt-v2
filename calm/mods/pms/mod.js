@@ -10,6 +10,11 @@
      PMS.number(P, ms)              '<ABBR>-NN', ranked by planned date within the product
      PMS.productOf(P, ms)           the milestone's product (through its initiative, a model resolves
                                     to its product)
+     PMS.initFor(P, path, below)    the initiative a new milestone starts with (December 2)
+     PMS.add(C, ctx, path, below)   Add milestone: the editor, with that initiative and, for a quarter,
+                                    a planned date in it
+   Hierarchy (December 2) groups by division, then product, then model. Add milestone sits at the top
+   (the filters pick the initiative) and on each group header (the group does); neither in read-only.
    UI state: pm_col (group collapse map).
    ========================================================================== */
 const PMS = {
@@ -46,6 +51,29 @@ const PMS = {
     return PMS.abbrev(P, prodId) + '-' + String((idx >= 0 ? idx : 0) + 1).padStart(2, '0');
   },
   quarter(ms) { return ms && PGT.fin(ms.plannedDate) ? F.qOfDay(ms.plannedDate) : ''; },
+  /* A milestone's division, product and model are its initiative's, so a new one starts with an initiative
+     that fits every level of `path` ([dim, key] pairs: a group's, or the filters'), in the plan's order.
+     One with none of the `below` levels (those under the group) comes first: it lands straight in the
+     group rather than in a subgroup. A quarter is the planned date's, not the initiative's. '' when none fits
+     or nothing in the path is the initiative's. */
+  initFor(P, path, below) {
+    const fits = (i, dim, key) => {
+      if (dim === 'division') return (i.divisionId || '') === key;
+      if (dim === 'unit') return (RD.unitIdOfDivision(i.divisionId, P) || '') === key;
+      if (dim === 'product') return (RD.effProduct(i, P) || '') === key;
+      if (dim === 'model') return (RD.effModel(i, P) || '') === key;
+      if (dim === 'initiative') return i.id === key;
+      return true;
+    };
+    if (!path.some((p) => p[0] !== 'quarter' && p[0] !== 'owner')) return '';
+    const all = PLAN.byOrder(P.initiatives || []).filter((i) => path.every((p) => fits(i, p[0], p[1])));
+    const straight = all.find((i) => (below || []).every((d) => fits(i, d, '')));
+    return ((straight || all[0]) || {}).id || '';
+  },
+  add(C, ctx, path, below) {
+    const q = (path.find((p) => p[0] === 'quarter') || [])[1], r = q ? RD.quarterRange(q) : null;
+    PGT.ped.add(C, ctx, 'milestone', PMS.initFor(ctx.P, path, below) || null, r ? { plannedDate: F.fromIso(r.end) } : {});
+  },
   /* the shared filters: unit and division of its initiative, its product, the quarter of its
      planned date, its band (today's tab ignores the Unit filter: inventory §19.6) */
   matches(ctx, ms) {
@@ -204,11 +232,12 @@ function pmsRows(C, ctx) {
   const casc = PGT.cascade(C, ctx);
   const all = P.milestones || [];
   const list = all.filter((m) => PMS.matches(ctx, m));
-  /* Hierarchy groups by division; Custom follows the shared dimension chain. Today the tab always
-     follows the custom chain, even in Hierarchy mode (inventory §19.6). */
+  /* Hierarchy groups by division, then product, then model (December 2); Custom follows the shared
+     dimension chain. Today the tab always follows the custom chain, even in Hierarchy mode (inventory
+     §19.6). A milestone with no product (or no model) sits under its division (or product), first. */
   const grp = ctx.group || { mode: 'hierarchy', dims: ['division'] };
   const custom = grp.mode !== 'hierarchy';
-  const dims = custom ? (grp.dims || []) : ['division'];
+  const dims = custom ? (grp.dims || []) : ['division', 'product', 'model'];
   const tree = RD.groupMilestones(list, dims, P);
   const col = S.pm_col || {};
   const out = [];
@@ -289,7 +318,7 @@ function pmsRows(C, ctx) {
       toggleMenu: (e) => { stop(e); C.toggleMenu(menuId); },
       items: items,
       /* unused on a milestone row */
-      label: '', count: '', pad: '', open: 'true', toggle: null, chevCls: ''
+      label: '', count: '', pad: '', open: 'true', toggle: null, chevCls: '', canAdd: false, addLabel: '', add: null
     };
   }
   function walk(nodes, depth, path) {
@@ -301,10 +330,11 @@ function pmsRows(C, ctx) {
       const gk = bare ? '' : pathKey(np);
       const shut = !bare && !!col[gk];
       if (!bare) {
-        const lab = label(n.dim, n.key);
+        const lab = label(n.dim, n.key), below = dims.slice(dims.indexOf(n.dim) + 1);
         out.push({
           isGroup: true, isMs: false, id: 'grp:' + gk,
           label: lab, count: F.plural(under.length, 'milestone'),
+          canAdd: !ro, addLabel: 'Add a milestone to ' + lab, add: () => PMS.add(C, ctx, np, below),
           pad: 'padding-left: ' + (12 + depth * 18) + 'px',
           open: shut ? 'false' : 'true', chevCls: 'pms-chev' + (shut ? ' shut' : ''),
           toggleLabel: (shut ? 'Expand ' : 'Collapse ') + lab,
@@ -317,7 +347,7 @@ function pmsRows(C, ctx) {
     });
   }
   walk(tree, 0, []);
-  const word = custom ? (dims.length ? 'Grouped by ' + dims.map((d) => PGT.LEVEL_WORD[d] ? PGT.LEVEL_WORD[d].replace(/s$/, '').toLowerCase() : d).join(', then ') : 'Not grouped') : 'Grouped by division';
+  const word = custom ? (dims.length ? 'Grouped by ' + dims.map((d) => PGT.LEVEL_WORD[d] ? PGT.LEVEL_WORD[d].replace(/s$/, '').toLowerCase() : d).join(', then ') : 'Not grouped') : 'Grouped by division, product and model';
   return {
     rows: out, n: list.length, total: all.length,
     groupNote: word
@@ -424,14 +454,19 @@ MODS.pms = {
   wide: ['pms.report'],
   vm(C, ctx) {
     const sheet = pmsSheet(C, ctx);
-    if (ctx.tab !== 'milestones') return { sheet: sheet, rows: [], empty: true, emptyText: '', countText: '', groupNote: '' };
+    if (ctx.tab !== 'milestones') return { sheet: sheet, rows: [], empty: true, emptyText: '', countText: '', groupNote: '', canAdd: false, add: null };
     const T = pmsRows(C, ctx);
     const total = T.total;
+    /* the top Add milestone: an initiative that fits the filters (none set: the editor's own first) */
+    const f = ctx.f || {}, inits = (ctx.P.initiatives || []).length > 0;
+    const fp = [['unit', f.unit], ['division', f.div], ['product', f.prod], ['quarter', f.q]].filter((x) => x[1]);
     return {
       sheet: sheet,
       rows: T.rows,
       empty: !T.rows.length,
-      emptyText: total ? 'No milestones match the current filters.' : 'No milestones yet. Add one from an initiative in the Structure tab.',
+      emptyText: total ? 'No milestones match the current filters.' : inits || ctx.ro ? 'No milestones yet.' : 'No milestones yet. A milestone belongs to an initiative, so add one in the Structure tab first.',
+      canAdd: !ctx.ro && inits,
+      add: () => PMS.add(C, ctx, fp, []),
       countText: T.n === total ? F.plural(total, 'milestone') : T.n + ' of ' + F.plural(total, 'milestone'),
       groupNote: T.groupNote
     };

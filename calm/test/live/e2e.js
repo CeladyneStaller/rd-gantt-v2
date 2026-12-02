@@ -252,6 +252,27 @@ add('Planning: present mode and ?readonly never write', async () => {
   }
 });
 
+/* Milestones (December 2): Division > Product > Model, and Add milestone on a group */
+add('Planning: Milestones by division, product and model; Add milestone on a product saves under its own initiative', async () => {
+  const r = await page(FILES.planning + '?tab=milestones');
+  await r.page.waitForLoadState('networkidle');
+  await waitText(r, 'Grouped by division, product and model');
+  T.eq('the groups, in order', (await r.page.locator('tr.pms-grp .pms-gbtn').allInnerTexts()).map((t) => t.trim()),
+    ['Fuel Cell', 'HP membrane', 'HP6-12', 'Electrolyzer', 'Tera stack', 'Tera 25-30-R5', 'Business Development']);
+  T.eq('Add milestone at the top and on each group', await r.page.getByRole('button', { name: /^Add (milestone|a milestone to )/ }).count(), 8);
+  await r.page.getByRole('button', { name: 'Add a milestone to Tera stack', exact: true }).click();
+  const editor = r.page.locator('[aria-label="Editor"]');
+  T.eq('the editor starts with the initiative tied to Tera stack itself', await editor.getByLabel('Initiative').inputValue(), 'INIT-EL-02');
+  await editor.getByLabel('Name').fill('Stack cost-down review');
+  await editor.getByRole('button', { name: 'Add milestone', exact: true }).click();
+  await live.waitFor(async () => ((await broker.get('portfolio')).doc.milestones || []).some((m) => m.name === 'Stack cost-down review' && m.initiativeId === 'INIT-EL-02'), { timeout: 10000, what: 'the milestone on the broker' });
+  T.eq('portfolio PUTs only, accepted', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))], ['/state/portfolio 200']);
+  await waitText(r, '4 milestones');
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  await broker.saveAs('portfolio', (P) => { P.milestones = (P.milestones || []).filter((m) => m.name !== 'Stack cost-down review'); });
+});
+
 /* ---------------------------------------------------------------------------------------------- Execution */
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');

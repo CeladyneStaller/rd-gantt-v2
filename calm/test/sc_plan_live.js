@@ -328,6 +328,23 @@ step('the CTO (Hub sign-in) edits an objective: only the portfolio is PUT, by cl
   s.clean('after edits');
 });
 
+step('the CTO adds a milestone from a product\'s group on Milestones: one portfolio PUT, under the product\'s own initiative', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  go(s, 'Milestones');
+  s.click('Add a milestone to Tera stack');
+  s.eq('the editor, with the initiative tied to Tera stack itself', [s.c.sheet().kind, s.c.sheet().data.type, s.c.draft().initiativeId], ['ped.edit', 'milestone', 'INIT-EL-02']);
+  s.type('Name', 'Stack cost-down review', { within: 'Editor' });
+  s.click('Add milestone', { within: 'Editor' });
+  await settle(s, 800);
+  const puts = B.puts();
+  s.eq('one PUT, of the portfolio', puts.map((r) => r.path + ' ' + r.status), ['/state/portfolio 200']);
+  const m = (puts[0].doc.milestones || []).find((x) => x.name === 'Stack cost-down review');
+  s.eq('with the milestone, under Stack cost-down', m && m.initiativeId, 'INIT-EL-02');
+  s.ok(s.vals.pms.rows.some((r) => r.isMs && r.name === 'Stack cost-down review'), 'and on the Milestones page');
+  s.clean('add milestone');
+});
+
 step('a lead (Hub sign-in) sees the plan view only and nothing is ever written', async () => {
   const B = broker();
   const s = await boot({ broker: B, hub: hub('toru@celadyne.com', 'lead') });
@@ -337,6 +354,9 @@ step('a lead (Hub sign-in) sees the plan view only and nothing is ever written',
   s.ok(!s.vals.sh.save.showBtn, 'no Save button');
   go(s, 'Structure');
   s.ok(!s.has('Add unit') && !s.has('Add division'), 'no add buttons');
+  go(s, 'Milestones');
+  s.ok(!s.has('Add milestone', { tag: 'button' }) && s.vals.pms.rows.some((r) => r.isGroup) && !s.vals.pms.rows.some((r) => r.canAdd), 'no Add milestone, at the top or on a group (December 2)');
+  go(s, 'Structure');
   const before = JSON.stringify(s.c.D.portfolio);
   s.ns.PED.open(s.c, s.c.ctx, 'objective', 'OBJ-EL-2026Q4-01'); s.render();
   s.eq('the editor is refused', s.c.sheet(), null);
@@ -414,6 +434,7 @@ step('?present: read-only from the first frame, chrome hidden, and Exit present 
   s.eq('after the load', [s.c.state.present, s.c.state.ro, s.c.ctx.ro], [true, true, true]);
   s.expect('Present mode, read-only');
   s.ok(!s.has('Settings', { tag: 'button' }), 'no top bar');
+  s.ok(!s.vals.pms.canAdd && s.vals.pms.rows.some((r) => r.isGroup) && !s.vals.pms.rows.some((r) => r.canAdd), 'no Add milestone on Milestones (December 2)');
   s.click('Exit present mode');
   s.eq('present off lifts the read-only it implied', [s.c.state.present, s.c.state.ro], [false, false]);
   await settle(s, 3000);

@@ -495,8 +495,17 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
   s.step('the table', () => {
     s.clean('milestones first render');
     ['#', 'Milestone', 'Initiative', 'Product', 'Planned', 'Effective', 'Status', 'Score', 'KPIs'].forEach((h) => s.expect(h));
-    s.eq('groups by division in Hierarchy mode', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.label), ['Fuel Cell', 'Electrolyzer', 'Business Development']);
-    s.eq('numbering per product by planned date (fix: model-pinned initiatives)', msRows(s).map((r) => r.num), ['HP-01', 'HP-02', 'TS-01', 'TS-02', 'TS-03', 'MS-01']);
+    /* Hierarchy (December 2): division, then product, then model; a milestone with no product (or no
+       model) sits under its division (or product), above that level's groups */
+    s.eq('groups by division, product and model in Hierarchy mode', s.vals.pms.rows.map((r) => (r.isGroup ? r.pad.replace(/\D/g, '') + ':' + r.label : r.id)),
+      ['12:Fuel Cell', '30:HP membrane', '48:HP6-12', 'MS-FC-01-01', 'MS-FC-01-02',
+        '12:Electrolyzer', '30:Tera stack', 'MS-EL-02-01', '48:Tera 25-30-R5', 'MS-EL-01-01', 'MS-EL-01-02',
+        '12:Business Development', 'MS-BD-01-01']);
+    s.eq('the note', s.vals.pms.groupNote, 'Grouped by division, product and model');
+    s.expect('Grouped by division, product and model');
+    s.eq('each group counts what is under it', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.count), ['2 milestones', '2 milestones', '2 milestones', '3 milestones', '3 milestones', '2 milestones', '1 milestone']);
+    s.eq('numbering per product by planned date (fix: model-pinned initiatives), whatever the order shown', msRows(s).map((r) => r.id + ':' + r.num),
+      ['MS-FC-01-01:HP-01', 'MS-FC-01-02:HP-02', 'MS-EL-02-01:TS-03', 'MS-EL-01-01:TS-01', 'MS-EL-01-02:TS-02', 'MS-BD-01-01:MS-01']);
     const a = msRow(s, 'MS-FC-01-01');
     const casc = cascOf(s);
     s.eq('effective date and slip', [a.eff, a.slip], ['Dec 18', '+' + (casc.milestoneEffective['MS-FC-01-01'] - D('2026-12-11')) + ' days']);
@@ -514,8 +523,70 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
   s.step('collapse a group', () => {
     s.click('Collapse Fuel Cell');
     s.ok(!msRow(s, 'MS-FC-01-01') && s.vals.pms.rows.some((r) => r.isGroup && r.label === 'Fuel Cell'), 'rows hidden, header stays');
+    s.ok(!s.vals.pms.rows.some((r) => r.label === 'HP membrane' || r.label === 'HP6-12'), 'and the product and model under it');
     s.click('Expand Fuel Cell');
     s.ok(!!msRow(s, 'MS-FC-01-01'), 'back');
+    s.click('Collapse Tera stack');
+    s.eq('a product folds its own milestones and its models', s.vals.pms.rows.filter((r) => /^grp:division:DIV-EL/.test(r.id) || /^MS-EL/.test(r.id)).map((r) => r.id), ['grp:division:DIV-EL', 'grp:division:DIV-EL/product:PRD-EL-1']);
+    s.click('Collapse Fuel Cell');
+    s.click('Expand Tera stack');
+    s.eq('each kept apart', [!!msRow(s, 'MS-EL-02-01'), !!msRow(s, 'MS-FC-01-01')], [true, false]);
+    s.click('Expand Fuel Cell');
+  });
+  /* Add milestone (December 2): a milestone takes its division, product and model from its initiative */
+  s.step('Add milestone at the top: the editor’s own first initiative, or the first that fits the filters', () => {
+    s.click('Add milestone', { within: 'Milestones', tag: 'button' });
+    s.eq('no filters: the plan’s first initiative', [sheetKind(s), s.c.sheet().data.type, s.c.sheet().data.id, s.c.draft().initiativeId, s.c.draft().plannedDate], ['ped.edit', 'milestone', null, 'INIT-FC-01', '']);
+    s.c.closeAllSheets(); s.render();
+    const top = (field, v) => { s.type(field, v); s.click('Add milestone', { within: 'Milestones', tag: 'button' }); const d = s.c.draft(); s.c.closeAllSheets(); s.render(); s.type(field, ''); return d; };
+    s.eq('a division: its first initiative', top('Division', 'DIV-EL').initiativeId, 'INIT-EL-01');
+    s.eq('a product: the first whose product it is, through a model too', top('Product', 'PRD-EL-1').initiativeId, 'INIT-EL-01');
+    s.eq('a unit: the first in its divisions', top('Unit', 'UNIT-BUSINE').initiativeId, 'INIT-BD-01');
+    const dq = top('Quarter', '2026Q4');
+    s.eq('a quarter: planned for its last day, so it shows', [dq.initiativeId, dq.plannedDate], ['INIT-FC-01', '2026-12-31']);
+    /* "first" is the plan's order (as Structure lists them); with nothing to fit, the editor's own first */
+    const i1 = s.c.D.portfolio.initiatives.find((i) => i.id === 'INIT-FC-01'), o1 = i1.order;
+    i1.order = 9; s.render();
+    s.click('Add milestone', { within: 'Milestones', tag: 'button' });
+    s.eq('no filters: the editor’s first, whatever the order', s.c.draft().initiativeId, 'INIT-FC-01');
+    s.c.closeAllSheets(); s.render();
+    s.click('Add a milestone to Fuel Cell');
+    s.eq('a group: its first in the plan’s order', s.c.draft().initiativeId, 'INIT-FC-02');
+    s.c.closeAllSheets(); s.render();
+    i1.order = o1; s.render();
+  });
+  s.step('Add milestone on a group: an initiative that lands it straight in that group', () => {
+    const add = (label) => { s.click('Add a milestone to ' + label); const d = s.c.draft(); s.eq(label + ': the editor, adding', [sheetKind(s), s.c.sheet().data.id], ['ped.edit', null]); s.c.closeAllSheets(); s.render(); return d.initiativeId; };
+    s.eq('a product: one tied to the product itself, not to its model', add('Tera stack'), 'INIT-EL-02');
+    s.eq('a model: one tied to that model', add('Tera 25-30-R5'), 'INIT-EL-01');
+    s.eq('a division: one with no product', add('Business Development'), 'INIT-BD-01');
+    s.eq('none straight in: the group’s first', [add('Fuel Cell'), add('HP membrane'), add('HP6-12'), add('Electrolyzer')], ['INIT-FC-01', 'INIT-FC-01', 'INIT-FC-01', 'INIT-EL-01']);
+    s.click('Add a milestone to Tera stack');
+    s.type('Name', 'Stack cost-down review', { within: 'Editor' });
+    s.click('Add milestone', { within: 'Editor' });
+    const nu = s.c.D.portfolio.milestones.find((m) => m.name === 'Stack cost-down review');
+    s.ok(!!nu && nu.initiativeId === 'INIT-EL-02', 'added, under Stack cost-down');
+    const ids = s.vals.pms.rows.map((r) => r.id);
+    s.ok(ids.indexOf(nu.id) > ids.indexOf('grp:division:DIV-EL/product:PRD-EL-1') && ids.indexOf(nu.id) < ids.indexOf('grp:division:DIV-EL/product:PRD-EL-1/model:MDL-EL-1-1'), 'and shown under Tera stack, above its model');
+    s.expect('4 milestones', { within: 'grp:division:DIV-EL/product:PRD-EL-1' });
+    s.c.mutate((D) => { D.portfolio.milestones = D.portfolio.milestones.filter((m) => m.id !== nu.id); }, { quiet: true }); s.render();
+    s.clean('add milestone');
+  });
+  s.step('Add milestone in a custom grouping: an initiative group gives its initiative; a product alone, its first', () => {
+    s.click('Custom', { within: 'Group by' });
+    s.type('Grouping level 1', 'product');
+    s.type('Add a grouping level', 'initiative');
+    s.click('Add a milestone to Stack cost-down');
+    s.eq('an initiative: that one', s.c.draft().initiativeId, 'INIT-EL-02');
+    s.c.closeAllSheets(); s.render();
+    s.click('Add a milestone to Tera stack');
+    s.eq('a product with initiatives under it: its first, by order', s.c.draft().initiativeId, 'INIT-EL-01');
+    s.c.closeAllSheets(); s.render();
+    s.click('Remove the initiative level');
+    s.click('Add a milestone to HP membrane');
+    s.eq('product alone: its first initiative', s.c.draft().initiativeId, 'INIT-FC-01');
+    s.c.closeAllSheets(); s.render();
+    s.click('Hierarchy', { within: 'Group by' });
   });
   s.step('filters, including Unit (fix)', () => {
     s.type('Unit', 'UNIT-BUSINE');
@@ -526,7 +597,7 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
     s.expect('3 of 6 milestones');
     s.type('Quarter', '');
     s.type('Product', 'PRD-EL-1');
-    s.eq('product through the initiative, model resolves to product', msRows(s).map((r) => r.id), ['MS-EL-01-01', 'MS-EL-01-02', 'MS-EL-02-01']);
+    s.eq('product through the initiative, model resolves to product (the product\'s own first, then its model\'s)', msRows(s).map((r) => r.id), ['MS-EL-02-01', 'MS-EL-01-01', 'MS-EL-01-02']);
     s.type('Product', '');
     s.type('Status', 'on-track');
     s.eq('status: achieved counts as on track', msRows(s).map((r) => r.id), ['MS-EL-01-01', 'MS-EL-01-02']);
@@ -541,7 +612,7 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
     s.eq('product groups', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.label), ['HP membrane', 'Tera stack']);
     s.ok(s.vals.pms.rows[0].isMs && s.vals.pms.rows[0].id === 'MS-BD-01-01', 'a milestone with no product sits above the groups');
     s.click('Hierarchy', { within: 'Group by' });
-    s.eq('hierarchy groups by division again', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.label), ['Fuel Cell', 'Electrolyzer', 'Business Development']);
+    s.eq('hierarchy groups by division, product and model again', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.label), ['Fuel Cell', 'HP membrane', 'HP6-12', 'Electrolyzer', 'Tera stack', 'Tera 25-30-R5', 'Business Development']);
   });
   s.step('pause, deprioritize, resume: appended history', () => {
     s.click('Milestone actions', { within: 'MS-FC-01-02' });
@@ -587,7 +658,11 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
   });
   s.step('empty plan', () => {
     s.c.D.portfolio.milestones = []; s.render();
-    s.expect('No milestones yet. Add one from an initiative in the Structure tab.');
+    s.expect('No milestones yet.');
+    s.ok(s.has('Add milestone', { within: 'Milestones', tag: 'button' }), 'the top button stays');
+    s.c.D.portfolio.initiatives = []; s.render();
+    s.expect('No milestones yet. A milestone belongs to an initiative, so add one in the Structure tab first.');
+    s.ok(!s.has('Add milestone', { within: 'Milestones', tag: 'button' }), 'no initiative: no Add milestone');
   });
 })();
 
@@ -700,6 +775,12 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
     r.check('Preview the read-only view', true);
     r.c.closeAllSheets(); r.render();
     r.ok(msRows(r).every((x) => !x.hasMenu), 'no row menus');
+    r.ok(!r.has('Add milestone', { tag: 'button' }) && !r.has('Add a milestone to Fuel Cell'), 'no Add milestone, at the top or on a group');
+    const keep = { m: r.c.D.portfolio.milestones, i: r.c.D.portfolio.initiatives };
+    r.c.D.portfolio.milestones = []; r.c.D.portfolio.initiatives = []; r.render();
+    r.expect('No milestones yet.');
+    r.expectNot('add one in the Structure tab first');
+    r.c.D.portfolio.milestones = keep.m; r.c.D.portfolio.initiatives = keep.i; r.render();
     r.ok(!r.has('Create report', { within: 'MS-FC-01-01' }), 'no "Create report" where there is no report to read');
     r.click('Open report (locked)', { within: 'MS-EL-01-01' });
     r.expect('Read-only view. You can read and print this report, but editing is off.');

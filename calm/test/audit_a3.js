@@ -1778,7 +1778,7 @@ s.step('Milestones: a row click opens the editor', () => {
 fresh();
 s.step('Milestones: grouping and collapse', () => {
   go('Milestones');
-  s.eq('Hierarchy groups by division', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.label), ['Fuel Cell', 'Electrolyzer', 'Business Development']);
+  s.eq('Hierarchy groups by division, product and model (December 2)', s.vals.pms.rows.filter((r) => r.isGroup).map((r) => r.label), ['Fuel Cell', 'HP membrane', 'HP6-12', 'Electrolyzer', 'Tera stack', 'Tera 25-30-R5', 'Business Development']);
   s.click('Collapse Fuel Cell');
   s.ok(!msr('MS-FC-01-01'), 'collapsed');
   s.click('Expand Fuel Cell');
@@ -1791,7 +1791,7 @@ s.step('Milestones: grouping and collapse', () => {
   s.c.setState({ group: { mode: 'custom', dims: ['owner'] } }); s.render();
   s.eq('a dimension milestones lack: no headers, every row', [s.vals.pms.rows.filter((r) => r.isGroup).length, s.vals.pms.rows.filter((r) => r.isMs).length], [0, P().milestones.length]);
   s.c.setState({ group: { mode: 'hierarchy', dims: ['owner'] } }); s.render();
-  s.eq('back in Hierarchy the stale chain is ignored (fixed bug 6)', s.vals.pms.rows.filter((r) => r.isGroup).length, 3);
+  s.eq('back in Hierarchy the stale chain is ignored (fixed bug 6)', s.vals.pms.rows.filter((r) => r.isGroup).length, 7);
 });
 fresh();
 s.step('Milestones: empty messages', () => {
@@ -1800,7 +1800,7 @@ s.step('Milestones: empty messages', () => {
   s.ok(s.see('No milestones match the current filters.'), 'filtered empty');
   clearFilters();
   s.c.mutate((DD) => { DD.portfolio.milestones = []; }, { quiet: true }); s.render();
-  s.ok(s.see('No milestones yet. Add one from an initiative in the Structure tab.'), 'none yet');
+  s.ok(s.see('No milestones yet.') && s.has('Add milestone', { within: 'Milestones', tag: 'button' }), 'none yet, and Add milestone right there (December 2)');
 });
 
 /* ================================================================ REPORT */

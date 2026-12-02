@@ -1,5 +1,7 @@
 <section class="panel pms" aria-label="Milestones" data-k="milestones">
-  <div class="ph"><h2 class="h2">Milestones</h2><span class="cnt">{{pms.countText}}</span><span class="sub push">{{pms.groupNote}}</span></div>
+  <div class="ph"><h2 class="h2">Milestones</h2><span class="cnt">{{pms.countText}}</span><span class="sub push">{{pms.groupNote}}</span>
+    <sc-if value="{{pms.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{pms.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add milestone</button></sc-if>
+  </div>
   <sc-if value="{{pms.empty}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pms.emptyText}}</div></sc-if>
   <sc-if value="{{!pms.empty}}" hint-placeholder-val="{{true}}">
     <table class="tbl pms-tbl">
@@ -7,7 +9,7 @@
       <tbody>
         <sc-for list="{{pms.rows}}" as="r" hint-placeholder-count="6">
           <sc-if value="{{r.isGroup}}" hint-placeholder-val="{{false}}">
-            <tr class="pms-grp" data-k="{{r.id}}"><td colSpan="10" style="{{r.pad}}"><div class="row g12"><button class="pms-gbtn" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="{{r.chevCls}}" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span>{{r.label}}</span></button><span class="cnt">{{r.count}}</span></div></td></tr>
+            <tr class="pms-grp" data-k="{{r.id}}"><td colSpan="10" style="{{r.pad}}"><div class="row g12"><button class="pms-gbtn" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="{{r.chevCls}}" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span>{{r.label}}</span></button><span class="cnt">{{r.count}}</span><sc-if value="{{r.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn xs q push" type="button" aria-label="{{r.addLabel}}" title="{{r.addLabel}}" onClick="{{r.add}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add milestone</button></sc-if></div></td></tr>
           </sc-if>
           <sc-if value="{{r.isMs}}" hint-placeholder-val="{{true}}">
             <tr class="{{r.cls}}" data-k="{{r.id}}" onClick="{{r.rowClick}}">

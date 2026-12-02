@@ -74,6 +74,13 @@ a real broker on this machine are described in `test/live/README.md`.
   and retries, and asks before closing with unsaved changes.
 - Who you are comes only from the Hub sign-in. Planning edits are limited to the CTO and CEO; `?readonly`
   and present mode never write.
+- Planning's Milestones tab (`mods/pms`, December 2): Hierarchy groups by division, then product, then model
+  (a milestone with no product, or no model, sits under its division, or product, first). Add milestone sits at
+  the top and on each group header. A milestone takes its division, product and model from its initiative, so
+  the editor opens with one: on a header, one that lands it straight in that group (on a division, one with no
+  product; on a product, one tied to the product itself; on a model, one tied to that model), else the group's
+  first; at the top, the first that fits the Unit, Division and Product filters, else the editor's own first,
+  with a Quarter filter's last day as the planned date. Neither in read-only or present mode.
 - Customer orders (`mods/ord`, November 9): Planning switches an objective on to take orders (business) or
   deliver them (R&D) and gives each product an order process. One shared `orders` document (the broker's
   `ORDERS_BIN`) holds every order and the order processes. Sales adds and runs orders on the Orders tab and keeps
