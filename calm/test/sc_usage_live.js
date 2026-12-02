@@ -44,13 +44,17 @@ function reply(status, data) {
   return { status: status, ok: status >= 200 && status < 300, json: () => (data === undefined ? Promise.reject(new SyntaxError('no body')) : Promise.resolve(clone(data))) };
 }
 const COLS = ['day', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'];
+/* by the quarter hour (December 1): GET /usage/slots and the resolution setting; `old` is a broker from before them */
+const QCOLS = ['q', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'], RES = ['15m', '30m', '1h', 'day', 'month'];
 const B = {
-  token: TOKEN, key: KEY, seq: 0, state: {}, users: [], log: [], rules: [], foreign: [], usage: [], settings: null,
-  reset(docs, users, usage) {
+  token: TOKEN, key: KEY, seq: 0, state: {}, users: [], log: [], rules: [], foreign: [], usage: [], slots: [], old: false, settings: null,
+  reset(docs, users, usage, slots, old) {
     this.seq = 0; this.state = {}; this.log = []; this.rules = []; this.token = TOKEN; this.key = KEY;
     this.users = clone(users || []);
     this.usage = clone(usage || []);
-    this.settings = { keepDays: 396, includeMe: false, firstDay: this.usage.length ? this.usage[0][0] : null, bytes: 52000 };
+    this.slots = clone(slots || []);
+    this.old = !!old;
+    this.settings = Object.assign({ keepDays: 396, includeMe: false }, old ? {} : { resolution: 'day' }, { firstDay: this.usage.length ? this.usage[0][0] : null, bytes: 52000 });
     Object.keys(docs).forEach((id) => { this.state[id] = { doc: clone(docs[id]), version: 1, etag: 'E' + (++this.seq) }; });
   },
   once(rule) { this.rules.push(Object.assign({ once: true }, rule)); },
@@ -82,15 +86,25 @@ const B = {
       if (p === '/usage' && method === 'POST') return Promise.resolve(h.Authorization === 'Bearer ' + this.token ? reply(204) : reply(401, { detail: 'unauthorized' }));
       if (h.Authorization !== 'Bearer ' + this.key) return Promise.resolve(reply(401, { detail: 'unauthorized' }));
       if (p === '/usage/settings' && method === 'GET') return Promise.resolve(reply(200, this.settings));
-      if (p === '/usage/settings' && method === 'PATCH') { Object.assign(this.settings, body || {}); return Promise.resolve(reply(200, this.settings)); }
+      if (p === '/usage/settings' && method === 'PATCH') {
+        const b = body || {};
+        if ('resolution' in b && (this.old || RES.indexOf(b.resolution) < 0)) return Promise.resolve(reply(400, { detail: this.old ? 'unknown setting resolution' : 'resolution: 15m, 30m, 1h, day or month' }));
+        Object.assign(this.settings, b); return Promise.resolve(reply(200, this.settings));
+      }
+      if (p === '/usage/slots' && method === 'GET' && !this.old) {
+        const a = u.searchParams.get('from') || '', z = u.searchParams.get('to') || '';
+        if (!/^[0-9]{1,12}$/.test(a) || !/^[0-9]{1,12}$/.test(z) || Number(z) - Number(a) >= 14 * 96) return Promise.resolve(reply(400, { detail: 'from and to: quarter hours, at most 14 days apart' }));
+        return Promise.resolve(reply(200, { cols: QCOLS, rows: this.slots.filter((r) => r[0] >= Number(a) && r[0] <= Number(z)) }));
+      }
       if (p === '/usage/days' && method === 'GET') {
         const from = u.searchParams.get('from'), to = u.searchParams.get('to');
         return Promise.resolve(reply(200, { cols: COLS, rows: this.usage.filter((r) => r[0] >= from && r[0] <= to) }));
       }
       if (p === '/usage/forget' && method === 'POST') {
         const e = String((body && body.email) || '').toLowerCase();
-        const n = this.usage.filter((r) => r[1] === e).length;
+        const n = this.usage.filter((r) => r[1] === e).length + this.slots.filter((r) => r[1] === e).length;
         this.usage = this.usage.filter((r) => r[1] !== e);
+        this.slots = this.slots.filter((r) => r[1] !== e);
         return Promise.resolve(reply(200, { email: e, deleted: n }));
       }
       return Promise.resolve(reply(404, { detail: 'no route' }));
@@ -143,6 +157,19 @@ const USAGE = [
   [day(-1), '', 'exec', 'active', '', 'overview', 'embed', 'desktop', 6],
   [day(-1), 'toru@celadyne.com', 'exec', 'sheet', 'probe.x', 'krs', 'direct', 'phone', 1]
 ];
+/* and by the quarter hour, from the board's clock (dc.js's, at load): Maya an hour and a half before; Toru the last three
+   whole quarter hours, with his saves, and 5 minutes into the one in progress, which isn't counted yet */
+const Q1 = Math.floor(Date.UTC(2026, 9, 13, 16, 0, 0) / 900000);
+const SLOTS = [
+  [Q1 - 6, 'maya@celadyne.com', 'mine', 'active', '', 'owned', 'embed', 'desktop', 10],
+  [Q1 - 3, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 'direct', 'desktop', 15],
+  [Q1 - 3, 'toru@celadyne.com', 'exec', 'open', '', '', 'direct', 'desktop', 1],
+  [Q1 - 3, 'toru@celadyne.com', 'exec', 'save', 'exec', 'gates', 'direct', 'desktop', 2],
+  [Q1 - 2, '', 'exec', 'active', '', 'overview', 'embed', 'desktop', 4],
+  [Q1 - 2, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 'direct', 'desktop', 15],
+  [Q1 - 1, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 'direct', 'desktop', 15],
+  [Q1, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 'direct', 'desktop', 5]
+];
 const USG = require('../apps/usage/engine.js');
 
 /* ------------------------------------------------------------------ the page around the board */
@@ -175,7 +202,8 @@ function page(o) {
   if (who) ls.hub_session_v1 = JSON.stringify({ email: who.hub, role: 'user', orgRole: who.role, issuedAt: Date.now() - 1000, expiresAt: Date.now() + 8 * 3600000 });
   W.localStorage = makeStore(ls);
   W.sessionStorage = makeStore({});
-  B.reset(SAMPLE.docs, SAMPLE.users, o.usage || USAGE);
+  B.reset(SAMPLE.docs, SAMPLE.users, o.usage || USAGE, o.slots || SLOTS, o.old);
+  if (o.resolution) B.settings.resolution = o.resolution;
   intervals.length = 0;
   return new Sim(FILE);
 }
@@ -184,6 +212,7 @@ async function poll(s) { intervals.filter((x) => x.on && x.ms >= 20000).forEach(
 async function settle(s, n) { for (let i = 0; i < (n || 30); i++) await new Promise((r) => setImmediate(r)); if (s) s.render(); return s; }
 async function boot(o) { const s = page(o); s.c.componentDidMount(); await settle(s); return s; }
 const usageCalls = () => B.log.filter((x) => /^\/usage\//.test(x.path));
+const F_ISO = (s) => s.ns.F.iso(s.c.D.today);
 const STEPS = [];
 function step(label, fn) { STEPS.push([label, fn]); }
 
@@ -445,6 +474,133 @@ step('Settings: a delete the broker refuses changes nothing and says why', async
   await settle(s);
   s.ok(s.c.state.toasts.some((t) => t.text === 'Usage isn’t kept on this broker yet: add a volume to the broker on Railway and set USAGE_DB.'), 'said why');
   s.eq('nothing gone, on the broker or here', [B.usage.some((r) => r[1] === 'lena@celadyne.com'), s.c.D.usage.rows.some((r) => r.email === 'lena@celadyne.com')], [true, true]);
+});
+
+/* ---- the time resolution (December 1) */
+const vals4 = (s) => s.vals.sh.ov.tiles.slice(0, 4).map((t) => t.value);
+const slotsQ = (r) => r.query.replace(/^\?from=(\d+)&to=(\d+)$/, (m, a, z) => (Number(a) - Q1) + '..' + (Number(z) - Q1));
+
+step('Settings: the time resolution changes on the broker, with the key, and the page loads what it reads', async () => {
+  const s = await boot({ key: KEY });
+  s.click('Settings', { within: 'Settings' });
+  s.eq('Day, and it can change', [s.find('Time resolution', { tag: 'select' }).attrs.value, s.find('Time resolution', { tag: 'select' }).attrs.disabled], ['day', false]);
+  B.log = [];
+  s.type('Time resolution', '15m');
+  await settle(s);
+  const u = usageCalls();
+  s.eq('PATCH, then the settings, the days and the quarter hours, all with the key', u.map((x) => x.method + ' ' + x.path), ['PATCH /usage/settings', 'GET /usage/settings', 'GET /usage/days', 'GET /usage/slots']);
+  s.ok(u.every((x) => x.auth === 'Bearer ' + KEY), 'with the usage key');
+  s.eq('the change', u[0].body, { resolution: '15m' });
+  s.eq('the quarter hours of the longest period and the one before (2 × 96), four more, to the one in progress', slotsQ(u[3]), '-196..0');
+  s.eq('on the broker', B.settings.resolution, '15m');
+  s.ok(s.c.state.toasts.some((t) => t.text === 'Shown by the quarter hour now.'), 'said, once loaded');
+  s.click('Overview', { within: 'us-pages' });
+  /* by hand: the last hour is the four whole quarter hours before the one in progress, in any time zone */
+  s.eq('the last hour: Toru, three quarter hours, 45 minutes and two saves; his 5 minutes since wait', vals4(s), ['1', '3', '45 min', '2']);
+  s.eq('the hour before: Maya', s.vals.sh.ov.tiles[0].sub, '1 the hour before');
+  s.ok(/^Also 4 min from pages that couldn’t see a Hub sign-in/.test(s.vals.sh.ov.anon), 'the minutes with no sign-in, apart');
+  s.eq('no note: there are quarter hours', s.vals.sh.slots, '');
+  /* the other resolutions' reads */
+  const reads = {};
+  for (const id of ['30m', '1h', 'month', 'day']) {
+    s.click('Settings', { within: 'Settings' });
+    B.log = [];
+    s.type('Time resolution', id);
+    await settle(s);
+    reads[id] = usageCalls().map((x) => x.method + ' ' + x.path + (x.path === '/usage/slots' ? ' ' + slotsQ(x) : x.path === '/usage/days' ? x.query : ''));
+  }
+  s.eq('30 minutes: 2 × 96 half hours, in quarter hours', reads['30m'], ['PATCH /usage/settings', 'GET /usage/settings', 'GET /usage/days?from=' + day(-168) + '&to=' + day(0), 'GET /usage/slots -388..0']);
+  s.eq('Hour: 2 × 96 hours, eight days', reads['1h'], ['PATCH /usage/settings', 'GET /usage/settings', 'GET /usage/days?from=' + day(-168) + '&to=' + day(0), 'GET /usage/slots -772..0']);
+  const ym = day(0).slice(0, 7), m12 = USG.addMonths(ym, -12) + '-01';
+  /* at Month: what was loaded is twelve months; Planning, first used on the first day loaded, may have begun before it */
+  B.usage.unshift([m12, 'erin@celadyne.com', 'plan', 'active', '', 'gantt', 'direct', 'desktop', 20]);
+  s.click('Settings', { within: 'Settings' });
+  s.type('Time resolution', 'month');
+  await settle(s);
+  s.click('Overview', { within: 'us-pages' });
+  const since = s.vals.sh.ov.apps.filter((a) => a.hasSince).map((a) => a.name);
+  s.eq('an app first seen in the first month loaded doesn\'t say since when; one first seen later does', [since.indexOf('Planning') < 0, since.indexOf('Execution') >= 0], [true, true]);
+  s.click('People', { within: 'us-pages' });
+  const ken = s.vals.sh.pp.rows.find((r) => r.name === 'Ken Albright');
+  s.eq('someone with no counts: nothing in the 12 months loaded', [ken.quietText, ken.sub], ['Not seen in 12 months', 'Engineer. Nothing in the last 12 months.']);
+  s.click('Settings', { within: 'Settings' });
+  s.type('Time resolution', 'day');
+  await settle(s);
+  B.usage.shift();
+  s.eq('Month: twelve months of days, from the first of the month a year before; no quarter hours', reads.month, ['PATCH /usage/settings', 'GET /usage/settings', 'GET /usage/days?from=' + m12 + '&to=' + day(0)]);
+  s.eq('Day: 24 weeks, as before', reads.day, ['PATCH /usage/settings', 'GET /usage/settings', 'GET /usage/days?from=' + day(-168) + '&to=' + day(0)]);
+  s.eq('and kept', B.settings.resolution, 'day');
+  s.clean('resolutions');
+});
+
+step('a kept resolution opens with its quarter hours; a refused change says so and changes nothing', async () => {
+  const s = await boot({ key: KEY, resolution: '30m' });
+  s.eq('settings, days, quarter hours', usageCalls().map((x) => x.method + ' ' + x.path), ['GET /usage/settings', 'GET /usage/days', 'GET /usage/slots']);
+  s.eq('by the half hour', s.vals.sh.ov.tiles[1].label, 'Active half hours');
+  const rs = USG.rowsAt('30m', s.c.D.usage.rows, USG.slotRows(s.c.D.usage.slots), -new Date(s.c.D.usage.at).getTimezoneOffset());
+  const w = USG.windowOf('30m', 4, s.c.D.usage.at, -new Date(s.c.D.usage.at).getTimezoneOffset(), F_ISO(s));
+  const T = USG.totals(rs, USG.people(s.c.D.roster.users, 'corey@celadyne.com', false), w.from, w.to);
+  s.eq('the last 2 hours, by the engine', vals4(s), [String(T.people), String(T.activeDays), T.minutes < 60 ? Math.round(T.minutes) + ' min' : (Math.round(T.minutes / 6) / 10).toFixed(1) + ' h', String(T.saves)]);
+  s.click('Settings', { within: 'Settings' });
+  B.once({ method: 'PATCH', path: '/usage/settings', status: 401 });
+  s.type('Time resolution', '1h');
+  await settle(s);
+  s.ok(s.c.state.toasts.some((t) => t.text === 'That key didn’t open usage. Nothing was loaded.'), 'a refused change says so');
+  s.eq('and changes nothing', [s.c.D.usage.settings.resolution, B.settings.resolution, s.find('Time resolution', { tag: 'select' }).attrs.value], ['30m', '30m', '30m']);
+  s.eq('nothing loaded again', B.log.filter((x) => x.path === '/usage/slots').length, 1);
+});
+
+step('quarter hours that don\'t load: said like the days, the key stays, and Try again opens usage', async () => {
+  const s = page({ key: KEY, resolution: '15m' });
+  B.once({ method: 'GET', path: '/usage/slots', status: 500 });
+  s.c.componentDidMount();
+  await settle(s);
+  s.expect('Usage didn’t load (500). Try again.');
+  s.eq('the key stays', W.localStorage.getItem('rd_usage_key'), KEY);
+  s.click('Try again');
+  await settle(s);
+  s.ok(s.vals.sh.isOverview && s.vals.sh.banner === null, 'opened, and the banner is gone');
+  s.eq('the last hour', vals4(s), ['1', '3', '45 min', '2']);
+});
+
+step('no quarter hours on the broker yet: a note on the Overview, People, and Apps and features; Day has none', async () => {
+  const s = await boot({ key: KEY, resolution: '15m', slots: [] });
+  const NOTE = 'Nothing counted by the quarter hour yet. Pages and a broker from December 1 on count by the quarter hour; Day and Month show what came before.';
+  s.eq('the note', s.vals.sh.slots, NOTE);
+  s.expect('Nothing counted by the quarter hour yet.');
+  s.eq('nothing in the last hour', vals4(s), ['0', '0', '0 min', '0']);
+  s.click('People', { within: 'us-pages' });
+  s.eq('People too', s.vals.sh.slots, NOTE);
+  s.click('Apps and features', { within: 'us-pages' });
+  s.eq('and Apps and features', s.vals.sh.slots, NOTE);
+  s.click('Settings', { within: 'Settings' });
+  s.eq('not on Settings', s.vals.sh.slots, '');
+  s.type('Time resolution', 'day');
+  await settle(s);
+  s.click('Overview', { within: 'us-pages' });
+  s.eq('by the day: no note, and the days as ever', [s.vals.sh.slots, s.vals.sh.ov.tiles[0].value], ['', '2']);
+});
+
+step('a broker from before December 1: no resolution kept, Day, and the choice waits for its update', async () => {
+  const s = await boot({ key: KEY, old: true });
+  s.eq('settings and the days only', usageCalls().map((x) => x.method + ' ' + x.path), ['GET /usage/settings', 'GET /usage/days']);
+  s.eq('the Overview by the day', [s.vals.sh.ov.tiles[1].label, s.vals.sh.ov.tiles[0].value, s.vals.sh.slots], ['Active days', '2', '']);
+  s.click('Settings', { within: 'Settings' });
+  s.eq('Day, and it can\'t change yet', [s.find('Time resolution', { tag: 'select' }).attrs.value, s.find('Time resolution', { tag: 'select' }).attrs.disabled], ['day', true]);
+  s.expect('The broker needs its December 1 update before this can change. Until then, everything counts by the day.');
+  s.clean('old broker');
+});
+
+step('Settings: deleting a person\'s history at 15 minutes takes their quarter hours too, on the broker and here', async () => {
+  const s = await boot({ key: KEY, resolution: '15m' });
+  s.click('Settings', { within: 'Settings' });
+  s.type('Person', 'toru@celadyne.com');
+  s.click('Delete Toru’s usage');
+  s.click('Delete usage');
+  await settle(s);
+  s.eq('gone on the broker and here', [B.slots.some((r) => r[1] === 'toru@celadyne.com'), USG.slotRows(s.c.D.usage.slots).some((r) => r.email === 'toru@celadyne.com')], [false, false]);
+  s.click('Overview', { within: 'us-pages' });
+  s.eq('the last hour without him', vals4(s), ['0', '0', '0 min', '0']);
 });
 
 step('Settings: Forget it here removes the key from this browser and shows the key screen', async () => {

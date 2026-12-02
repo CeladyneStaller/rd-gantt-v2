@@ -25,6 +25,7 @@ SUITES.push(['merge.js', '']);
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
 SUITES.push(['usage_engine.js', '']);   // the Usage page's figures (November 30)
 SUITES.push(['sc_usage.js', B('Usage-A.dc.html')]);   // the Usage page's screens (November 30)
+SUITES.push(['sc_usage_tz.js', B('Usage-A.dc.html')]);   // finer than a day half an hour off UTC (December 1)
 /* customer orders (November 9): the engine headless, then the screens on every board that shows them */
 SUITES.push(['orders.js', '']);
 SUITES.push(['orders_app.js', '']);   // the Orders app's figures (November 15)

@@ -3294,12 +3294,20 @@ async function usageRows(from, to) {
 /* the page goes out of sight (another tab, a closed laptop): it sends what it counted, with keepalive */
 const hidePage = (r) => r.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
 const usagePosts = (r) => r.log.broker.filter((x) => x.path === '/usage');
+/* by the quarter hour (December 1): the broker's rows from quarter hour a to b (since 1970, UTC), with the key */
+async function slotRowsOf(a, b) {
+  const r = await broker.api('/usage/slots?from=' + a + '&to=' + b, { token: USAGE_KEY });
+  if (r.status !== 200) throw new Error('GET /usage/slots -> ' + r.status);
+  return r.body.rows.map((x) => Object.fromEntries(r.body.cols.map((c, i) => [c, x[i]])));
+}
+const qNow = () => Math.floor(Date.now() / 900000);
+const byCount = (list) => { const s = {}; list.forEach((x) => { const k = x.app + ':' + x.kind + ':' + x.key + ':' + x.tab; s[k] = (s[k] || 0) + x.n; }); return s; };
 
 add('Usage: every app counts to the broker; only the Usage page reads the counts, with its key', async () => {
   /* a clean start: the pages of the sections before counted too, and a walk may have changed the settings */
   const roster = ((await broker.api('/roster')).body || {}).users || [];
   for (const u of roster) await broker.api('/usage/forget', { method: 'POST', body: { email: u.email }, token: USAGE_KEY });
-  T.eq('the settings back to the defaults', (await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false }, token: USAGE_KEY })).status, 200);
+  T.eq('the settings back to the defaults', (await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false, resolution: 'day' }, token: USAGE_KEY })).status, 200);
   const today = isoDay(0), yday = isoDay(-1);
   T.eq('nothing counted for anyone on the roster', (await usageRows(isoDay(-30), today)).filter((x) => x.email).length, 0);
 
@@ -3324,6 +3332,10 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
     T.ok(kinds.has('open') && kinds.has('tab') && kinds.has('active'), app + ': its opening, its tab and an active minute are on the broker, for the CTO');
   }
   T.ok(rows.length > 0 && rows.every((x) => x.src === 'direct' && x.dev === 'desktop'), 'opened directly, on a desktop');
+  /* the same counts by the quarter hour (December 1): summed, each app's are the day's */
+  const qs = (await slotRowsOf(qNow() - 96, qNow())).filter((x) => x.email === CTO.email);
+  T.eq('by the quarter hour too, adding up to the day\'s counts', byCount(qs), byCount(rows));
+  T.ok(qs.length > 0 && qs.every((x) => Number.isInteger(x.q) && x.q <= qNow()), 'each in a quarter hour so far');
   T.eq('the broker token can\'t read usage', (await broker.api('/usage/days?from=' + today + '&to=' + today)).status, 401);
   /* yesterday's counts from two people's pages, sent as their pages send them */
   for (const [who, app, tab, min] of [[LEAD.email, 'exec', 'gates', 35], [IC.email, 'mine', 'mine', 20]]) {
@@ -3360,6 +3372,28 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   await r.page.getByLabel('Keep usage for', { exact: true }).selectOption('183');
   await waitText(r, 'Usage is kept for 6 months.');
   T.eq('usage: kept 6 months, on the broker', (await broker.api('/usage/settings', { token: USAGE_KEY })).body.keepDays, 183);
+  /* the time resolution (December 1): 15 minutes, on the broker, and Toru's quarter hour half an hour ago shows (his
+     history goes next, so Maya's last day stays yesterday for the link below) */
+  const q1 = qNow();
+  T.eq('a page\'s counts by the quarter hour taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: LEAD.email, app: 'exec', src: 'direct', dev: 'desktop',
+    counts: [[today, 'active', '', 'gates', 12]], slots: [[q1 - 2, 'active', '', 'gates', 12]] } })).status, 204);
+  const n0 = r.log.broker.length;
+  await r.page.getByLabel('Time resolution', { exact: true }).selectOption('15m');
+  await waitText(r, 'Shown by the quarter hour now.');
+  T.eq('usage: 15 minutes, on the broker', (await broker.api('/usage/settings', { token: USAGE_KEY })).body.resolution, '15m');
+  T.eq('usage: the change, then what it reads, quarter hours too', r.log.broker.slice(n0).filter((x) => /^\/usage/.test(x.path)).map((x) => x.method + ' ' + x.path + ' ' + x.status),
+    ['PATCH /usage/settings 200', 'GET /usage/settings 200', 'GET /usage/days 200', 'GET /usage/slots 200']);
+  await r.page.getByRole('button', { name: 'People', exact: true }).click();
+  await waitText(r, 'Active quarter hours, last 24');
+  const toruRow = (await r.page.locator('[data-k="us-p-' + LEAD.email + '"]').innerText()).replace(/\s+/g, ' ');
+  T.ok(/\b12 min\b/.test(toruRow), 'usage: People by the quarter hour shows Toru\'s: ' + toruRow);
+  await r.page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await waitText(r, 'People active each quarter hour');
+  T.eq('usage: 96 quarter hours to a chart, close together', [await r.page.locator('.us-dense').count(), await r.page.locator('[data-k="us-ppl"] .us-bar').count()], [2, 96]);
+  await r.page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await r.page.getByLabel('Time resolution', { exact: true }).selectOption('day');
+  await waitText(r, 'Shown by the day now.');
+  T.eq('usage: back to Day, on the broker', (await broker.api('/usage/settings', { token: USAGE_KEY })).body.resolution, 'day');
   await r.page.getByLabel('Person', { exact: true }).selectOption(LEAD.email);
   await r.page.getByRole('button', { name: /^Delete Toru/ }).click();
   await r.page.getByRole('button', { name: 'Delete usage', exact: true }).click();
@@ -3375,7 +3409,7 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   T.ok(await has(r, 'Maya Okafor') && await has(r, 'Last active ' + shortDay(yday) + '.'), 'usage: ?person= opens that person');
   T.eq('usage: no errors', clean(r), []);
   await r.close();
-  await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false }, token: USAGE_KEY });
+  await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false, resolution: 'day' }, token: USAGE_KEY });
 });
 
 /* ---------------------------------------------------------------------------------------------- the Analysis Portal (December 1) */
@@ -3540,6 +3574,9 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     delete sum['active:'];
     T.eq('portal: its opening, its tabs and its actions', sum, { 'open:': 1, 'sheet:portal.compare': 1, 'sheet:portal.download': 2, 'sheet:portal.run': 2,
       'tab:analysis': 3, 'tab:compare': 1, 'tab:trends': 1, 'tab:view': 2 });
+    /* by the quarter hour too (December 1), passed on by its server: the same counts */
+    const pq = (await slotRowsOf(qNow() - 96, qNow())).filter((x) => x.app === 'portal' && x.email === LEAD.email);
+    T.eq('portal: its quarter hours, passed on, add up to the day\'s', byCount(pq), byCount(rows));
 
     /* a bookmark in the same browser, later: no tile, still Toru */
     const n0 = rows.length;

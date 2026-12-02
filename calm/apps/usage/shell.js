@@ -11,6 +11,10 @@
    names and the work the documents record), and GET /usage/settings and /usage/days (24 weeks) with the key. It writes
    no document; Settings changes the usage settings (PATCH /usage/settings) and forgets a person (POST /usage/forget).
    Pages (state us_page): overview, people, person (us_person), apps (us_app), settings. Links: ?page=, ?person=, ?app=.
+   The time resolution (December 1, Settings, kept on the broker): the Overview, People, and Apps and features count in
+   quarter hours, half hours, hours, days or months (USG.RES). Finer than a day loads GET /usage/slots too, the counts
+   by the quarter hour; a month loads twelve months of days. Each window ends with the last complete unit as the page
+   loaded (U.at), on the local clock then.
    The sample board reads C.D.usage from apps/usage/seed_usage.js; its key is US_SAMPLE_KEY, and Settings can forget it
    to show the key screen.
    ========================================================================== */
@@ -37,6 +41,32 @@ function usDayW(iso) { return US_WD[USG.weekday(iso)] + ' ' + usDay(iso); }
 function usSpan(a, b) { return a.slice(0, 7) === b.slice(0, 7) ? usDay(a) + ' to ' + Number(b.slice(8)) : usDay(a) + ' to ' + usDay(b); }
 function usH(min) { return min < 60 ? Math.round(min) + ' min' : (Math.round(min / 6) / 10).toFixed(1) + ' h'; }
 function usPct(n) { return n + '%'; }
+/* the time resolution's words (December 1): a clock time, a moment, a bucket, a window */
+const US_PER_N = [7, 28, 84];   // us_per keeps Day's days; any resolution reads it as its first, second or third period
+function usPerIdx(S) { return Math.max(0, US_PER_N.indexOf(S.us_per)); }
+function usClock(ms) { const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); }
+function usDate(ms) { return USG.localIso(ms); }
+function usAt(ms) { return usDay(usDate(ms)) + ', ' + usClock(ms); }
+function usMonth(ym) { return US_MON[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4); }
+/* a bucket in a tooltip and on a chart's axis */
+function usKeyTitle(R, k) { return R.min ? US_WD[USG.weekday(usDate(k))] + ' ' + usAt(k) : R.id === 'month' ? usMonth(k) : usDayW(k); }
+/* finer than a day, only the clock's round hours: every 4 by the quarter hour, 8 by the half hour, each midnight by the
+   hour; a midnight by its weekday */
+function usKeyLabel(R, k) {
+  if (!R.min) return R.id === 'month' ? US_MON[Number(k.slice(5, 7)) - 1] : usDay(k);
+  const d = new Date(k), h = d.getHours();
+  if (d.getMinutes() || h % (R.min === 15 ? 4 : R.min === 30 ? 8 : 24)) return '';
+  return h ? usClock(k) : US_WD[USG.weekday(usDate(k))];
+}
+/* a window of keys in words: finer than a day from its first bucket's start to its last one's end */
+function usKeySpan(R, from, to) {
+  if (R.min) {
+    const end = to + R.min * 60000;
+    return usDate(from) === usDate(end - 1) ? usAt(from) + ' to ' + usClock(end) : usAt(from) + ' to ' + usAt(end);
+  }
+  if (R.id === 'month') return from === to ? usMonth(from) : from.slice(0, 4) === to.slice(0, 4) ? US_MON[Number(from.slice(5, 7)) - 1] + ' to ' + usMonth(to) : usMonth(from) + ' to ' + usMonth(to);
+  return usSpan(from, to);
+}
 
 /* ------------------------------------------------------------- state */
 function APP_INIT(C, st) {
@@ -138,11 +168,20 @@ async function usLoad(C, key) {
   const kept = !!C.state.us_key;
   const trouble = (r) => { C.setState({ us_busy: false, us_retry: kept, us_keyErr: usTrouble(r), us_banner: kept ? { tone: 'warn', text: usTrouble(r) } : null }); return false; };
   if (!s.ok) return trouble(s);
-  const today = F.iso(C.D.today);
-  const d = await usCall('GET', '/usage/days?from=' + USG.addDays(today, -US_DAYS) + '&to=' + today, key);
+  const today = F.iso(C.D.today), R = USG.res(s.data && s.data.resolution), at = Date.now();
+  /* a month reads twelve months of days; finer than a day, the quarter hours of its longest period and the one
+     before, with an hour to spare, to the quarter hour in progress */
+  const from = R.id === 'month' ? USG.addMonths(USG.monthOf(today), -12) + '-01' : USG.addDays(today, -US_DAYS);
+  const d = await usCall('GET', '/usage/days?from=' + from + '&to=' + today, key);
   if (!d.ok) return trouble(d);
+  let q = null;
+  if (R.min) {
+    const q1 = Math.floor(at / USG.QMS);
+    q = await usCall('GET', '/usage/slots?from=' + (q1 - 2 * R.per[2][0] * R.min / 15 - 4) + '&to=' + q1, key);
+    if (!q.ok) return trouble(q);
+  }
   usLs(US_KEY_LS, key);
-  C.D.usage = { raw: d.data, settings: s.data };
+  C.D.usage = { raw: d.data, slots: q ? q.data : null, settings: s.data, at: at, span: R.id === 'month' ? '12 months' : '24 weeks' };
   C.setState({ us_key: key, us_busy: false, us_keyDraft: '', us_keyErr: '', us_banner: null, us_rev: (C.state.us_rev || 0) + 1 });
   return true;
 }
@@ -161,6 +200,8 @@ async function usSettings(C, patch, msg) {
   if (!LIVE) { U.settings = Object.assign({}, U.settings, patch); C.setState(Object.assign({ us_rev: (C.state.us_rev || 0) + 1 }, now)); C.toast(msg, 'ok'); return; }
   const r = await usCall('PATCH', '/usage/settings', C.state.us_key, patch);
   if (!r.ok) { C.toast(r.status === 401 ? US_KEY_BAD : usTrouble(r), 'err'); return; }
+  /* a new resolution loads what it reads (quarter hours, or twelve months of days) with the settings, all at once */
+  if ('resolution' in patch) { if (await usLoad(C, C.state.us_key)) C.toast(msg, 'ok'); return; }
   U.settings = r.data;
   C.setState(Object.assign({ us_rev: (C.state.us_rev || 0) + 1 }, now));
   C.toast(msg, 'ok');
@@ -177,7 +218,10 @@ async function usForgetPerson(C, email) {
     if (!r.ok) { C.toast(r.status === 401 ? US_KEY_BAD : usTrouble(r), 'err'); return; }
     U.raw = { cols: U.raw.cols, rows: U.raw.rows.filter((x) => String(x[(U.raw.cols || []).indexOf('email')]).toLowerCase() !== email) };
   }
+  /* their quarter hours too (December 1) */
+  if (U.slots) U.slots = { cols: U.slots.cols, rows: U.slots.rows.filter((x) => String(x[(U.slots.cols || []).indexOf('email')]).toLowerCase() !== email) };
   U.rows = null;
+  U.qrows = null;
   C.setState({ us_forget: '', us_rev: (C.state.us_rev || 0) + 1 });
   C.toast(name + '’s usage is deleted.', 'ok');
 }
@@ -187,13 +231,18 @@ function APP_CTX(C) {
   const D = C.D, S = C.state;
   const U = D.usage && D.usage.raw ? D.usage : null;
   const me = (C.viewer() || {}).email || '';
-  const settings = Object.assign({ keepDays: 396, includeMe: false, firstDay: null, bytes: null }, (U && U.settings) || {});
+  const settings = Object.assign({ keepDays: 396, includeMe: false, resolution: 'day', firstDay: null, bytes: null }, (U && U.settings) || {});
   const includeMe = S.us_me == null ? !!settings.includeMe : !!S.us_me;
   if (U && !U.rows) U.rows = USG.rows(U.raw);
+  /* the resolution's rows: finer than a day the quarter hours, a month the days by their month (December 1) */
+  const R = USG.res(settings.resolution), at = U && U.at != null ? U.at : Date.now(), off = -new Date(at).getTimezoneOffset();
+  if (U && !U.qrows) U.qrows = USG.slotRows(U.slots);
+  if (U && (!U.srows || U.srows.id !== R.id || U.srows.d !== U.rows || U.srows.q !== U.qrows)) U.srows = { id: R.id, d: U.rows, q: U.qrows, rows: USG.rowsAt(R.id, U.rows, U.qrows, off) };
   const users = (D.roster && D.roster.users) || [];
   const page = S.us_page;   // only ever one of US_PAGE_WORD's (links are checked in APP_LIVE_READY)
   return {
     today: F.iso(D.today), me: me, rows: U ? U.rows : [], settings: settings, includeMe: includeMe,
+    res: R, at: at, off: off, srows: U ? U.srows.rows : [], noSlots: !!U && !!R.min && !U.qrows.length, loaded: (U && U.span) || '24 weeks',
     ps: USG.people(users, me, includeMe), users: users, P: D.portfolio || {}, page: page,
     keyed: !!S.us_key, ready: !!S.us_key && !!U,
     releases: (U && U.releases) || USG.RELEASES,
@@ -259,6 +308,7 @@ function usPickupText(pk, rel, of) {
   return pk.first[0].name + ' and ' + pk.first[1].name + ', ' + F.plural(pk.uses, noun) + ' between them.';
 }
 function usOverviewVM(C, ctx) {
+  if (ctx.res.id !== 'day') return usOverviewAt(C, ctx);
   const n = C.state.us_per;
   const per = US_PERIODS.find((p) => p[0] === n) || US_PERIODS[0];
   const w = USG.period(ctx.today, per[0]);
@@ -302,12 +352,76 @@ function usOverviewVM(C, ctx) {
   return {
     sub: usSpan(w.from, w.to) + ', against ' + usSpan(w.prevFrom, w.prevTo) + '. ' + F.plural(team, 'person', 'people') + ' counted, ' + (ctx.includeMe ? 'you included.' : 'you left out.'),
     tiles: tiles, anon: T.anonMinutes ? 'Also ' + usH(T.anonMinutes) + ' from pages that couldn’t see a Hub sign-in, mostly Confluence embeds. It counts toward no one.' : '',
-    ppl: ppl, hrs: hrs, apps: apps, quiet: quiet, hasQuiet: quiet.length > 0, quietN: String(quiet.length), rels: rels, hasRels: rels.length > 0
+    ppl: ppl, hrs: hrs, apps: apps, quiet: quiet, hasQuiet: quiet.length > 0, quietN: String(quiet.length), rels: rels, hasRels: rels.length > 0,
+    pplTitle: 'People active each week', pplSub: 'Twelve weeks. The dashed line is everyone counted.', hrsTitle: 'Hours in the apps each week',
+    hrsSub: 'Active minutes only. Hover a week for its figures.', appsSub: 'The same period. Each week is people active in the app, over twelve weeks.', eachCol: 'Each week', pbCls: 'us-pb'
+  };
+}
+/* the Overview finer than a day, or by the month (December 1): the same parts, in the resolution's units. Its charts
+   show the longest period, a bar each unit; gone quiet, regulars and what shipped stay in days */
+function usOverviewAt(C, ctx) {
+  const R = ctx.res, per = R.per[usPerIdx(C.state)];
+  const w = USG.windowOf(R.id, per[0], ctx.at, ctx.off, ctx.today), ks = USG.lastKeys(R.id, R.chart, ctx.at, ctx.off, ctx.today);
+  const fig = usCache(C, ctx, 'ov:' + R.id + ':' + per[0], () => ({
+    T: USG.totals(ctx.srows, ctx.ps, w.from, w.to), Pv: USG.totals(ctx.srows, ctx.ps, w.prevFrom, w.prevTo), regs: USG.regulars(ctx.rows, ctx.ps, ctx.today),
+    ser: USG.series(ctx.srows, ctx.ps, ks), appSer: USG.appSeries(ctx.srows, ctx.ps, ks), apps: USG.apps(ctx.srows, ctx.ps, ctx.today, w.from, w.to),
+    first: USG.firstDays(ctx.rows, ctx.ps), quiet: USG.quiet(ctx.rows, ctx.ps, ctx.today)
+  }));
+  const T = fig.T, Pv = fig.Pv, before = per[2], ser = fig.ser, unit = R.unit;
+  const tiles = [
+    ['us-t-people', 'People active', String(T.people), 'of ' + T.of, Pv.people + ' ' + before],
+    ['us-t-days', 'Active ' + R.units, String(T.activeDays), '', Pv.activeDays + ' ' + before],
+    ['us-t-time', 'Time in the apps', usH(T.minutes), '', usH(Pv.minutes) + ' ' + before + (T.people ? '; ' + usH(T.medianMinutes) + ' each at the median' : '')],
+    ['us-t-saves', 'Changes saved', String(T.saves), '', Pv.saves + ' ' + before],
+    ['us-t-regs', 'Regulars', String(fig.regs.length), 'of ' + T.of, '2 or more days in 3 of the last 4 weeks']
+  ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
+  const lab = ser.map((x) => usKeyLabel(R, x.key));
+  const team = T.of;
+  const pmax = Math.max(team, ...ser.map((x) => x.people)) + 1;
+  const tip = (i) => ({ title: usKeyTitle(R, ser[i].key), text: F.plural(ser[i].people, 'person', 'people') + ' active, ' + usH(ser[i].minutes) });
+  const ppl = usBars(C, 'ppl', ser.map((x) => x.people), pmax, usPeopleTicks(pmax), lab,
+    (i) => (i < 0 ? 'People active each ' + unit + ', the last ' + R.chartWords.replace('twelve', '12') : usKeyTitle(R, ser[i].key) + ': ' + F.plural(ser[i].people, 'person', 'people') + ' active'), tip, { v: team, label: 'Team: ' + team });
+  /* the time: minutes finer than a day, hours by the month */
+  const tv = ser.map((x) => (R.min ? x.minutes : Math.round(x.minutes / 6) / 10)), tmax = usNiceMax(Math.max(1, ...tv));
+  const hrs = usBars(C, 'hrs', tv, tmax, usTicks(tmax), lab,
+    (i) => (i < 0 ? (R.min ? 'Minutes' : 'Hours') + ' in the apps each ' + unit + ', the last ' + R.chartWords.replace('twelve', '12') : usKeyTitle(R, ser[i].key) + ': ' + usH(ser[i].minutes)), tip, null);
+  const apps = fig.apps.slice().sort((a, b) => b.people - a.people || b.minutes - a.minutes || USG.APPS.indexOf(a.app) - USG.APPS.indexOf(b.app)).map((a) => {
+    const vals = fig.appSer[a.app], sp = usSpark(vals);
+    /* by the month, an app that began inside the twelve months says since when */
+    const since = R.id === 'month' && fig.first[a.app] && USG.monthOf(fig.first[a.app]) > ks[0] ? 'Since ' + usDay(fig.first[a.app]) : '';
+    return { k: 'us-app-' + a.app, name: a.name, since: since, hasSince: !!since, fill: 'width: ' + (team ? Math.round(100 * a.people / team) : 0) + '%', people: a.people + ' of ' + team,
+      pts: sp.pts, ex: sp.ex, ey: sp.ey, sparkAria: a.name + ', people active each ' + unit + ': ' + vals.join(', '), time: usH(a.minutes), saves: String(a.saves),
+      open: () => usGo(C, 'apps', { us_app: a.app }), openAria: 'Open ' + a.name + ' in Apps and features' };
+  });
+  const quiet = fig.quiet.map((q) => {
+    const p = ctx.ps.find((x) => x.email === q.email);
+    return { k: 'us-q-' + q.email, initials: usInitials(p), name: p.name, sub: usRole(ctx, p) + '. ' + (q.last ? 'Last active ' + usDay(q.last) + '.' : 'Nothing in the last ' + ctx.loaded + '.'),
+      pill: q.days == null ? 'Not seen' : q.days + ' days', open: () => usGo(C, 'person', { us_person: q.email }), openLabel: 'Open ' + p.name.split(' ')[0] + '’s usage' };
+  });
+  const rels = USG.recentReleases(ctx.releases, ctx.today, 30).slice().reverse().map((r) => {
+    const pk = usCache(C, ctx, 'pk:' + r.id, () => USG.pickup(ctx.rows, ctx.ps, r, ctx.today));
+    return { k: 'us-rel-' + r.id, name: r.name, day: usDay(r.day), text: usPickupText(pk, r, team), open: () => usGo(C, 'apps', { us_rel: r.id }), openAria: 'See who picked up ' + r.name };
+  });
+  const span = R.chartWords[0].toUpperCase() + R.chartWords.slice(1);
+  return {
+    sub: usKeySpan(R, w.from, w.to) + ', against ' + usKeySpan(R, w.prevFrom, w.prevTo) + '. ' + F.plural(team, 'person', 'people') + ' counted, ' + (ctx.includeMe ? 'you included.' : 'you left out.'),
+    tiles: tiles, anon: T.anonMinutes ? 'Also ' + usH(T.anonMinutes) + ' from pages that couldn’t see a Hub sign-in, mostly Confluence embeds. It counts toward no one.' : '',
+    ppl: ppl, hrs: hrs, apps: apps, quiet: quiet, hasQuiet: quiet.length > 0, quietN: String(quiet.length), rels: rels, hasRels: rels.length > 0,
+    pplTitle: 'People active each ' + unit, pplSub: (R.min ? 'The last ' + R.chartWords : span) + '. The dashed line is everyone counted.',
+    hrsTitle: (R.min ? 'Minutes' : 'Hours') + ' in the apps each ' + unit, hrsSub: 'Active minutes only. Hover ' + (unit === 'hour' ? 'an ' : 'a ') + unit + ' for its figures.',
+    appsSub: 'The same period. Each ' + unit + ' is people active in the app, over ' + (R.min ? 'the last ' : '') + R.chartWords + '.', eachCol: 'Each ' + unit, pbCls: R.chart > 24 ? 'us-pb us-dense' : 'us-pb'
   };
 }
 
 /* ------------------------------------------------------------- People (board 2) */
+const US_LEGEND = { day: ['Under 15 min', '15 to 44 min', '45 to 89 min', '90 min or more'], month: ['Under 2 h', '2 to 7 h', '8 to 19 h', '20 h or more'] };
+/* the strip's legend: a day's (as part-legend.html), a month's in hours, finer than a day in thirds of the unit */
+function usLegend(R) {
+  const t = R.min ? ['Under ' + R.min / 3 + ' min', R.min / 3 + ' to ' + (2 * R.min / 3 - 1) + ' min', 2 * R.min / 3 + ' to ' + (R.min - 1) + ' min', 'The whole ' + R.unit] : US_LEGEND[R.id];
+  return [{ k: 'l0', cls: 'us-c l0', t: 'Not active' }].concat(t.map((x, i) => ({ k: 'l' + (i + 1), cls: 'us-c l' + (i + 1), t: x })));
+}
 function usPeopleVM(C, ctx) {
+  if (ctx.res.id !== 'day') return usPeopleAt(C, ctx);
   const w = USG.period(ctx.today, 28);
   const fig = usCache(C, ctx, 'pp', () => {
     const work = USG.work(C.D, w.from, w.to), last = USG.lastActive(ctx.rows, ctx.ps), quiet = {};
@@ -330,8 +444,8 @@ function usPeopleVM(C, ctx) {
     });
     return {
       k: 'us-p-' + p.email, initials: usInitials(p), name: p.name, open: () => usGo(C, 'person', { us_person: p.email }), openAria: 'Open ' + p.name + '’s usage',
-      sub: usRole(ctx, p) + '. ' + (x.last ? 'Last active ' + usDay(x.last) + '.' : 'Nothing in the last 24 weeks.'),
-      quiet: quietOf(x), quietText: !x.quiet ? '' : x.quiet.days == null ? 'Not seen in 24 weeks' : 'Quiet ' + x.quiet.days + ' days', left: p.left,
+      sub: usRole(ctx, p) + '. ' + (x.last ? 'Last active ' + usDay(x.last) + '.' : 'Nothing in the last ' + ctx.loaded + '.'),
+      quiet: quietOf(x), quietText: !x.quiet ? '' : x.quiet.days == null ? 'Not seen in ' + ctx.loaded : 'Quiet ' + x.quiet.days + ' days', left: p.left,
       strip: strip, stripAria: p.name + ', active on ' + x.d.days + ' of the last 28 days', days: String(x.d.days), tip: tip, hasTip: !!tip,
       chips: x.d.apps.map((a) => ({ k: 'a-' + a.app, name: a.name, days: String(a.days) })), noChips: !x.d.apps.length,
       time: usH(x.d.minutes), saves: F.plural(x.d.saves, 'change') + ' saved', reads: String(x.reads)
@@ -346,7 +460,57 @@ function usPeopleVM(C, ctx) {
   return {
     sub: usSpan(w.from, w.to) + '. ' + half + ' of ' + fig.length + ' active on 14 days or more.',
     q: C.state.us_q, onQ: (e) => C.setState({ us_q: usVal(e) }), chips: chips, rows: rows, empty: rows.length ? '' : 'No one matches.', hasEmpty: !rows.length,
-    anon: anon ? 'Not signed in: ' + usH(anon) + ', mostly Confluence embeds.' : ''
+    anon: anon ? 'Not signed in: ' + usH(anon) + ', mostly Confluence embeds.' : '',
+    aria: 'Everyone, last 28 days', activeCol: 'Active days, last 28', appsCol: 'Apps, by days in them', legend: usLegend(ctx.res), legendAria: 'Active minutes in a day'
+  };
+}
+/* People finer than a day, or by the month (December 1): each person's strip a cell a unit over People's window
+   (24 units, or 12 months), their active units, apps, time and readings in it; last active and gone quiet in days */
+function usPeopleAt(C, ctx) {
+  const R = ctx.res, ks = USG.lastKeys(R.id, R.span, ctx.at, ctx.off, ctx.today), from = ks[0], to = ks[ks.length - 1];
+  const fig = usCache(C, ctx, 'pp:' + R.id, () => {
+    /* the readings in the window: finer than a day by the ms, by the month from its first day to its last */
+    const work = R.min ? USG.work(C.D, from, to + R.min * 60000) : USG.work(C.D, from + '-01', USG.addDays(USG.addMonths(to, 1) + '-01', -1));
+    const last = USG.lastActive(ctx.rows, ctx.ps), quiet = {};
+    USG.quiet(ctx.rows, ctx.ps, ctx.today).forEach((q) => { quiet[q.email] = q; });
+    return ctx.ps.map((p) => ({ p: p, d: USG.personDays(ctx.srows, p.email, from, to), strip: USG.strip(ctx.srows, p.email, ks, R.id), last: last[p.email] || null, quiet: quiet[p.email] || null, reads: (work[p.email] || {}).readings || 0 }));
+  });
+  const quietOf = (x) => !!x.quiet;
+  const F_ = C.state.us_filter, q = String(C.state.us_q || '').trim().toLowerCase();
+  const pass = (x) => (F_ === 'leads' ? x.p.orgRole === 'lead' : F_ === 'ics' ? x.p.orgRole === 'ic' : F_ === 'quiet' ? quietOf(x) : true) && (!q || x.p.name.toLowerCase().indexOf(q) >= 0);
+  const hov = C.state.us_hov && C.state.us_hov.c === 'strip' ? String(C.state.us_hov.i) : '';
+  const grp = R.min ? 4 : 3;   // a gap each hour (or two, or four), each quarter of the year
+  const rows = fig.filter(pass).slice().sort((a, b) => b.d.days - a.d.days || b.d.minutes - a.d.minutes || a.p.name.localeCompare(b.p.name)).map((x) => {
+    const p = x.p;
+    let tip = null;
+    const strip = x.strip.map((c, i) => {
+      const id = p.email + '|' + c.day;
+      if (hov === id) {
+        tip = { title: usKeyTitle(R, c.day), text: c.min ? usH(c.min) + ' in ' + F.list(c.apps.map((a) => USG.APP_NAME[a])) : 'Not active', style: 'left: ' + Math.min(70, Math.max(0, Math.round(100 * i / ks.length) - 10)) + '%' };
+      }
+      return { k: 'c' + i, cls: 'us-c l' + c.level + (i && i % grp === 0 ? ' wk' : '') + (hov === id ? ' on' : ''), hover: usHover(C, 'strip', id), leave: usLeave(C) };
+    });
+    return {
+      k: 'us-p-' + p.email, initials: usInitials(p), name: p.name, open: () => usGo(C, 'person', { us_person: p.email }), openAria: 'Open ' + p.name + '’s usage',
+      sub: usRole(ctx, p) + '. ' + (x.last ? 'Last active ' + usDay(x.last) + '.' : 'Nothing in the last ' + ctx.loaded + '.'),
+      quiet: quietOf(x), quietText: !x.quiet ? '' : x.quiet.days == null ? 'Not seen in ' + ctx.loaded : 'Quiet ' + x.quiet.days + ' days', left: p.left,
+      strip: strip, stripAria: p.name + ', active in ' + x.d.days + ' of the last ' + ks.length + ' ' + R.units, days: String(x.d.days), tip: tip, hasTip: !!tip,
+      chips: x.d.apps.map((a) => ({ k: 'a-' + a.app, name: a.name, days: String(a.days) })), noChips: !x.d.apps.length,
+      time: usH(x.d.minutes), saves: F.plural(x.d.saves, 'change') + ' saved', reads: String(x.reads)
+    };
+  });
+  const count = (f) => String(fig.filter((x) => (f === 'leads' ? x.p.orgRole === 'lead' : f === 'ics' ? x.p.orgRole === 'ic' : f === 'quiet' ? quietOf(x) : true)).length);
+  const chips = [['all', 'Everyone'], ['leads', 'Leads'], ['ics', 'Engineers'], ['quiet', 'Gone quiet']].map((c) => ({
+    k: 'us-f-' + c[0], label: c[1], n: count(c[0]), cls: F_ === c[0] ? 'chip on' : 'chip', pressed: F_ === c[0] ? 'true' : 'false', pick: () => C.setState({ us_filter: c[0] })
+  }));
+  const half = fig.filter((x) => x.d.days >= ks.length / 2).length;
+  const anon = USG.totals(ctx.srows, ctx.ps, from, to).anonMinutes;
+  return {
+    sub: usKeySpan(R, from, to) + '. ' + half + ' of ' + fig.length + ' active in ' + ks.length / 2 + ' ' + R.units + ' or more.',
+    q: C.state.us_q, onQ: (e) => C.setState({ us_q: usVal(e) }), chips: chips, rows: rows, empty: rows.length ? '' : 'No one matches.', hasEmpty: !rows.length,
+    anon: anon ? 'Not signed in: ' + usH(anon) + ', mostly Confluence embeds.' : '',
+    aria: 'Everyone, last ' + R.spanWords, activeCol: 'Active ' + R.units + ', last ' + ks.length, appsCol: 'Apps, by ' + R.units + ' in them', legend: usLegend(R),
+    legendAria: R.min ? 'Active minutes in ' + (R.unit === 'hour' ? 'an ' : 'a ') + R.unit : 'Active hours in a month'
   };
 }
 
@@ -398,25 +562,29 @@ function usPersonVM(C, ctx) {
 /* ------------------------------------------------------------- Apps and features (board 4) */
 function usAppsVM(C, ctx) {
   const app = C.state.us_app;   // only ever one of USG.APPS (links are checked in APP_LIVE_READY)
-  const w = USG.period(ctx.today, 28), w7 = USG.period(ctx.today, 7), wks = USG.weeks(ctx.today, 12);
-  const fig = usCache(C, ctx, 'ap', () => ({ apps: USG.apps(ctx.rows, ctx.ps, ctx.today, w.from, w.to), apps7: USG.apps(ctx.rows, ctx.ps, ctx.today, w7.from, w7.to),
+  /* its window and short period in the resolution (December 1): Day's 28 and 7 days, else People's window and the
+     Overview's first period; its sheets' twelve weeks, never used and what shipped stay in days */
+  const R = ctx.res, day = R.id === 'day', wks = USG.weeks(ctx.today, 12);
+  const w = day ? USG.period(ctx.today, 28) : USG.windowOf(R.id, R.span, ctx.at, ctx.off, ctx.today), w7 = day ? USG.period(ctx.today, 7) : USG.windowOf(R.id, R.per[0][0], ctx.at, ctx.off, ctx.today);
+  const inW = 'in the last ' + R.spanWords, inS = 'in the last ' + R.shortWords;
+  const fig = usCache(C, ctx, 'ap:' + R.id, () => ({ apps: USG.apps(ctx.srows, ctx.ps, ctx.today, w.from, w.to), apps7: USG.apps(ctx.srows, ctx.ps, ctx.today, w7.from, w7.to),
     rows12: ctx.rows.filter((r) => r.day >= wks[0].start) }));
   const a = fig.apps.find((x) => x.app === app), a7 = fig.apps7.find((x) => x.app === app);
   const of = ctx.ps.filter((x) => !x.left).length;
   const tabsApps = fig.apps.slice().sort((x, y) => y.people - x.people || y.minutes - x.minutes || USG.APPS.indexOf(x.app) - USG.APPS.indexOf(y.app)).map((x) => ({
     k: 'us-at-' + x.app, label: x.name, n: String(x.people), cls: x.app === app ? 'tab on' : 'tab', sel: x.app === app ? 'true' : 'false', pick: () => C.setState({ us_app: x.app, us_hov: null })
   }));
-  const sheets = usCache(C, ctx, 'sheets:' + app, () => USG.sheets(fig.rows12, ctx.ps, app, w.from, w.to));
+  const sheets = usCache(C, ctx, 'sheets:' + R.id + ':' + app, () => USG.sheets(fig.rows12, ctx.ps, app, w.from, w.to, day ? undefined : ctx.srows));
   /* the portal saves no document: its analyses run stand in for its saves */
   const runs = sheets.find((s) => s.key === 'portal.run');
   const tiles = [
-    ['us-at-people', 'People', String(a.people), 'of ' + of, a7.people + ' in the last 7 days'],
-    ['us-at-time', 'Time', usH(a.minutes), '', 'in the last 28 days'],
-    app === 'portal' ? ['us-at-runs', 'Analyses run', String(runs ? runs.uses : 0), '', 'in the last 28 days'] : ['us-at-saves', 'Changes saved', String(a.saves), '', 'in the last 28 days'],
+    ['us-at-people', 'People', String(a.people), 'of ' + of, a7.people + ' ' + inS],
+    ['us-at-time', 'Time', usH(a.minutes), '', inW],
+    app === 'portal' ? ['us-at-runs', 'Analyses run', String(runs ? runs.uses : 0), '', inW] : ['us-at-saves', 'Changes saved', String(a.saves), '', inW],
     ['us-at-from', 'Opened from', usPct(a.embedPct), 'embedded', usPct(a.minutes ? 100 - a.embedPct : 0) + ' from a direct link'],
     ['us-at-phone', 'On a phone', usPct(a.phonePct), '', 'of its active minutes']
   ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
-  const tabs = usCache(C, ctx, 'tabs:' + app, () => USG.tabs(ctx.rows, ctx.ps, app, w.from, w.to));
+  const tabs = usCache(C, ctx, 'tabs:' + R.id + ':' + app, () => USG.tabs(ctx.srows, ctx.ps, app, w.from, w.to));
   const tmax = Math.max(1, ...tabs.map((t) => t.visits));
   const never = usCache(C, ctx, 'never', () => USG.neverUsed(fig.rows12, ctx.ps));
   /* long lists stay short: the sheets nobody opened in twelve weeks, and Not used past the first few, on request */
@@ -436,7 +604,7 @@ function usAppsVM(C, ctx) {
         (i) => (i < 0 ? 'People who had used ' + rel.name + ', by day' : usDay(curve[i].day) + ': ' + F.plural(curve[i].people, 'person', 'people')),
         (i) => ({ title: usDayW(curve[i].day), text: F.plural(curve[i].people, 'person', 'people') + ' so far' }), { v: of, label: 'Team: ' + of }) : null,
       first: pk.first.length ? 'First use: ' + pk.first.map((f) => f.name + ' ' + usDay(f.day)).join('; ') + '.' : 'No one has used it yet.',
-      older: rel.day < USG.addDays(ctx.today, -US_DAYS) ? 'It shipped before the 24 weeks loaded here, so its first uses may be earlier.' : ''
+      older: rel.day < USG.addDays(ctx.today, -US_DAYS) ? 'It shipped before the ' + ctx.loaded + ' loaded here, so its first uses may be earlier.' : ''
     };
   }
   return {
@@ -446,7 +614,9 @@ function usAppsVM(C, ctx) {
     sheetsTitle: app === 'portal' ? 'Actions' : 'Sheets', sheetCol: app === 'portal' ? 'Action' : 'Sheet',
     /* the portal is named once a browser has come to it through the Hub's tile, until that sign-in ends */
     note: app === 'portal' ? 'Named once someone has opened it from the Hub in that browser, until their Hub sign-in ends. Otherwise, as in Confluence embeds, it counts without a name'
-      + (a.anonMinutes ? ': ' + usH(a.anonMinutes) + ' in the last 28 days.' : '.') : '',
+      + (a.anonMinutes ? ': ' + usH(a.anonMinutes) + ' ' + inW + '.' : '.') : '',
+    tabsSub: 'Visits ' + inW + ', and by how many people', noTabsText: 'No tabs visited ' + inW + '.',
+    peopleCol: 'People, ' + (day ? '28 days' : 'last ' + R.spanWords), usesCol: 'Uses, ' + (day ? '28 days' : 'last ' + R.spanWords),
     sheetsSub: app === 'portal' ? 'Each action the portal counts, by uses over twelve weeks.' : 'Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.',
     neverSub: never.some((x) => /^portal\./.test(x.key)) ? 'Sheets and portal actions on the list nobody used: worth simplifying, explaining or dropping.' : 'Sheets on the list nobody opened: worth simplifying, explaining or dropping.',
     tabs: tabs.map((t) => ({ k: 'us-tab-' + t.key, name: t.name, style: 'width: ' + Math.round(100 * t.visits / tmax) + '%', visits: F.plural(t.visits, 'visit'), people: F.plural(t.people, 'person', 'people') })),
@@ -475,6 +645,12 @@ function usSettingsVM(C, ctx) {
     forgetKey: () => usForgetKey(C),
     keep: { v: String(s.keepDays), opts: US_KEEP.map((k) => ({ v: String(k[0]), label: k[1] })),
       on: (e) => { const v = Number(usVal(e)); const k = US_KEEP.find((x) => x[0] === v); if (k) usSettings(C, { keepDays: v }, k[0] ? 'Usage is kept for ' + k[1] + '.' : 'Usage is kept for good.'); } },
+    /* the time resolution (December 1): what the Overview, People, and Apps and features count in. A broker from
+       before doesn't keep one (and says no to it): Day, and the choice waits for its update */
+    res: { v: ctx.res.id, opts: USG.RES_IDS.map((id) => ({ v: id, label: USG.res(id).label })), old: !('resolution' in ((C.D.usage && C.D.usage.settings) || {})),
+      hint: !('resolution' in ((C.D.usage && C.D.usage.settings) || {})) ? 'The broker needs its December 1 update before this can change. Until then, everything counts by the day.'
+        : 'What the Overview, People, and Apps and features count in, each period ending with the last whole one. Finer than a day shows today; a person’s own page stays in days.',
+      on: (e) => { const v = usVal(e); if (USG.RES[v]) usSettings(C, { resolution: v }, 'Shown by the ' + USG.res(v).unit + ' now.'); } },
     incl: { on: s.includeMe ? 'true' : 'false', aria: 'Include me when the page opens', label: s.includeMe ? 'On when the page opens' : 'Off when the page opens',
       toggle: () => usSettings(C, { includeMe: !s.includeMe }, s.includeMe ? 'You are left out when the page opens.' : 'You are included when the page opens.') },
     store: usBytes(s.bytes) + (s.firstDay ? ', from ' + usDay(s.firstDay) + ', ' + s.firstDay.slice(0, 4) : ', nothing kept yet'),
@@ -499,7 +675,9 @@ function APP_SHELL(C, ctx) {
     nav: { overview: nav('overview'), people: nav('people'), apps: nav('apps'), settings: nav('settings') },
     crumb: US_PAGE_WORD[page], hasPerson: page === 'person' && ready,
     crumbPerson: page === 'person' ? (F.person(S.us_person) || {}).name || S.us_person : '',
-    per: { show: ready && page === 'overview', opts: US_PERIODS.map((p) => ({ k: 'per-' + p[0], label: p[1], pressed: S.us_per === p[0] ? 'true' : 'false', pick: () => C.setState({ us_per: p[0], us_hov: null }) })) },
+    per: { show: ready && page === 'overview', opts: ctx.res.per.map((p, i) => ({ k: 'per-' + US_PER_N[i], label: p[1], pressed: usPerIdx(S) === i ? 'true' : 'false', pick: () => C.setState({ us_per: US_PER_N[i], us_hov: null }) })) },
+    /* finer than a day with nothing counted by the quarter hour yet (December 1) */
+    slots: ready && ctx.noSlots && (page === 'overview' || page === 'people' || page === 'apps') ? 'Nothing counted by the quarter hour yet. Pages and a broker from December 1 on count by the quarter hour; Day and Month show what came before.' : '',
     incl: { show: ready && page !== 'settings', on: ctx.includeMe ? 'true' : 'false', toggle: () => C.setState({ us_me: !ctx.includeMe, us_hov: null }) },
     banner: S.us_banner ? { text: S.us_banner.text, dismiss: () => C.setState({ us_banner: null }) } : null,
     gate: !ctx.keyed ? {

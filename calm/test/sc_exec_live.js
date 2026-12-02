@@ -1393,10 +1393,25 @@ step('usage: the page counts its opening, tabs, sheets, saves and active minutes
     s.ok((b.counts || []).every((c) => c.length === 5 && /^\d{4}-\d{2}-\d{2}$/.test(c[0]) && kinds.indexOf(c[1]) >= 0 && /^([a-z0-9][a-z0-9._:-]*)?$/.test(c[2]) && /^([a-z0-9][a-z0-9._:-]*)?$/.test(c[3]) && Number.isInteger(c[4]) && c[4] > 0),
       'only days, kinds, code names and counts');
     s.eq('the day is the browser\'s own', (b.counts || [[]])[0][0], localDay(Date.now()));
+    const bySlot = {};
+    (b.slots || []).forEach((c) => { bySlot[c[1] + ':' + c[2]] = (bySlot[c[1] + ':' + c[2]] || 0) + c[4]; });
+    s.eq('the same counts by the quarter hour (December 1)', bySlot, got);
+    s.ok((b.slots || []).length > 0 && b.slots.every((c) => c.length === 5 && Number.isInteger(c[0]) && kinds.indexOf(c[1]) >= 0 && Number.isInteger(c[4]) && c[4] > 0),
+      'each with its quarter hour, kind, code names and count');
+    s.eq('each quarter hour since 1970, UTC: the one each was counted in', [...new Set((b.slots || []).map((c) => c[0]))], [Math.floor((Date.now() - 60000) / 900000)]);
     s.ok(!/OBJ-|KR-|SG-|PO-|Tera|Sawtooth|Ridgeline|Staller/.test(JSON.stringify(b)), 'no objective, key result, gate, order, product, customer or name in it');
     s.eq('nothing waits once sent', U.peek().n, 0);
     D.fire('wheel');
     s.eq('a new minute counts again', num('active', ''), 1);
+    s.advance(60000);
+    await settle(s);
+    s.advance((900000 - (Date.now() % 900000) - 10000 + 900000) % 900000);   // ten seconds before a quarter hour, nothing waiting
+    D.fire('wheel');
+    const q1 = Math.floor(Date.now() / 900000);
+    s.advance(20000);
+    D.fire('wheel');
+    s.eq('across a quarter hour: one day count, two quarter hours', [U.peek().counts.filter((c) => c[1] === 'active').map((c) => c[4]),
+      U.peek().slots.filter((c) => c[1] === 'active').map((c) => [c[0] - q1, c[4]]), U.peek().n], [[2], [[0, 1], [1, 1]], 2]);
     D.visibilityState = 'hidden';
     s.advance(60000);
     await settle(s);
@@ -1422,6 +1437,7 @@ step('usage: the page counts its opening, tabs, sheets, saves and active minutes
     await settle(s);
     s.eq('at 200 counts the batch goes without waiting', usagePosts().length, n0 + 1);
     s.eq('with all 200', ((usagePosts()[n0] || {}).body || { counts: [] }).counts.length, 200);
+    s.eq('and their 200 quarter hours', (((usagePosts()[n0] || {}).body || {}).slots || []).length, 200);
 
     /* hiding the page sends what's waiting, kept alive */
     s.click('Overview', { within: 'Objective sections' });

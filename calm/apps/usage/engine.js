@@ -11,6 +11,11 @@
      time          active minutes only; a page left open counts nothing
      adoption      people active in an app in the window, of the people counted
    Windows end yesterday: today is still being counted. Weeks are Monday to Sunday, the last complete ones.
+   The time resolution (December 1, Settings): the Overview, People, and Apps and features count in quarter hours,
+   half hours, hours, days (as above) or months, each window ending with the last complete one. Finer than a day
+   reads the broker's quarter-hour rows (q: quarter hours since 1970-01-01 00:00 UTC, GET /usage/slots), each in its
+   bucket: the bucket's start in ms, on the local grid (off: minutes east of UTC when the page loaded). A month reads
+   the day rows by their month ('YYYY-MM'). Regulars, gone quiet, releases and one person stay in days.
    A person is counted only when they are on the roster, and the viewer only when Include me is on; rows
    with no one ('' : a page that couldn't see the Hub's sign-in) count toward no one, and are reported apart.
    ========================================================================== */
@@ -105,13 +110,115 @@ const USG = (function () {
     return out;
   }
 
+  /* ---------------------------------------------------------------- the time resolution (December 1) */
+  const QMS = 900000;   // a quarter hour in ms: the broker's q counts them since 1970-01-01 00:00 UTC
+  /* each: its name in Settings; finer than a day, its minutes; its unit; the Overview's three periods ([n units, the
+     period, the one before]); People's and Apps and features' window (span, in units, and in words); the short period
+     in words; the charts' bars and what they cover (Day's charts are weekly, as before) */
+  const RES = {
+    '15m': { id: '15m', label: '15 minutes', min: 15, unit: 'quarter hour', units: 'quarter hours',
+      per: [[4, 'Last hour', 'the hour before'], [24, 'Last 6 hours', 'the 6 hours before'], [96, 'Last 24 hours', 'the 24 hours before']],
+      span: 24, spanWords: '6 hours', shortWords: 'hour', chart: 96, chartWords: '24 hours' },
+    '30m': { id: '30m', label: '30 minutes', min: 30, unit: 'half hour', units: 'half hours',
+      per: [[4, 'Last 2 hours', 'the 2 hours before'], [24, 'Last 12 hours', 'the 12 hours before'], [96, 'Last 48 hours', 'the 48 hours before']],
+      span: 24, spanWords: '12 hours', shortWords: '2 hours', chart: 96, chartWords: '48 hours' },
+    '1h': { id: '1h', label: 'Hour', min: 60, unit: 'hour', units: 'hours',
+      per: [[4, 'Last 4 hours', 'the 4 hours before'], [24, 'Last 24 hours', 'the 24 hours before'], [96, 'Last 4 days', 'the 4 days before']],
+      span: 24, spanWords: '24 hours', shortWords: '4 hours', chart: 96, chartWords: '4 days' },
+    day: { id: 'day', label: 'Day', min: 0, unit: 'day', units: 'days',
+      per: [[7, 'Last 7 days', 'the week before'], [28, 'Last 28 days', 'the 28 days before'], [84, '12 weeks', 'the 12 weeks before']],
+      span: 28, spanWords: '28 days', shortWords: '7 days', chart: 12, chartWords: 'twelve weeks' },
+    month: { id: 'month', label: 'Month', min: 0, unit: 'month', units: 'months',
+      per: [[1, 'Last month', 'the month before'], [3, 'Last 3 months', 'the 3 months before'], [6, 'Last 6 months', 'the 6 months before']],
+      span: 12, spanWords: '12 months', shortWords: 'month', chart: 12, chartWords: 'twelve months' }
+  };
+  const RES_IDS = ['15m', '30m', '1h', 'day', 'month'];
+  function res(id) { return RES[id] || RES.day; }
+  /* finer than a day: the start of the bucket an instant falls in, on the local grid */
+  function slotOf(ms, min, off) { const u = min * 60000, o = off * 60000; return Math.floor((ms + o) / u) * u - o; }
+  function monthOf(iso) { return String(iso).slice(0, 7); }
+  function addMonths(ym, k) {
+    const m = Number(ym.slice(5, 7)) - 1 + k, y = Number(ym.slice(0, 4)) + Math.floor(m / 12);
+    return y + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0');
+  }
+  /* a resolution's last n keys, oldest first, ending with the last complete one: finer than a day the bucket before
+     the one `at` is in; a month the one before today's; a day yesterday */
+  function lastKeys(id, n, at, off, today) {
+    const r = res(id), out = [];
+    if (r.min) { const u = r.min * 60000, end = slotOf(at, r.min, off) - u; for (let i = n - 1; i >= 0; i--) out.push(end - i * u); }
+    else if (r.id === 'month') { const end = addMonths(monthOf(today), -1); for (let i = n - 1; i >= 0; i--) out.push(addMonths(end, -i)); }
+    else { const end = addDays(today, -1); for (let i = n - 1; i >= 0; i--) out.push(addDays(end, -i)); }
+    return out;
+  }
+  /* a window of n keys and the n before it, as period() gives for days */
+  function windowOf(id, n, at, off, today) {
+    const k = lastKeys(id, 2 * n, at, off, today);
+    return { from: k[n], to: k[2 * n - 1], prevFrom: k[0], prevTo: k[n - 1], keys: k.slice(n), n: n };
+  }
+  /* the broker's quarter-hour rows ({ cols, rows } of /usage/slots) as objects; anything malformed is left out */
+  function slotRows(raw) { return objects(raw, 'q', (o) => Number.isInteger(o.q)); }
+  /* the rows a resolution reads, each with `day` its key: finer than a day the quarter-hour rows in their buckets; a
+     month the day rows by their month; a day the day rows as they are */
+  function rowsAt(id, dayRows, qRows, off) {
+    const r = res(id);
+    if (r.min) return (qRows || []).map((x) => Object.assign({}, x, { day: slotOf(x.q * QMS, r.min, off) }));
+    if (r.id === 'month') return (dayRows || []).map((x) => Object.assign({}, x, { day: monthOf(x.day) }));
+    return dayRows || [];
+  }
+  /* each key's people active (an active minute or more), minutes and saves */
+  function series(rs, ps, keys) {
+    const w = whoMap(ps), at = {};
+    const out = keys.map((k) => (at[k] = { key: k, who: {}, minutes: 0, saves: 0 }));
+    rs.forEach((r) => {
+      const x = at[r.day];
+      if (!x || !w[r.email]) return;
+      if (r.kind === 'active') { x.minutes += r.n; x.who[r.email] = 1; } else if (r.kind === 'save') x.saves += r.n;
+    });
+    return out.map((x) => ({ key: x.key, people: Object.keys(x.who).length, minutes: x.minutes, saves: x.saves }));
+  }
+  /* each app's people active in it, each key */
+  function appSeries(rs, ps, keys) {
+    const w = whoMap(ps), at = {}, out = {};
+    keys.forEach((k, i) => { at[k] = i; });
+    APPS.forEach((a) => { out[a] = keys.map(() => ({})); });
+    rs.forEach((r) => { const i = at[r.day]; if (i != null && r.kind === 'active' && w[r.email]) out[r.app][i][r.email] = 1; });
+    APPS.forEach((a) => { out[a] = out[a].map((x) => Object.keys(x).length); });
+    return out;
+  }
+  /* a cell's shade by its active minutes: a day's as level(); finer than a day by its share of the bucket (thirds);
+     a month's by hours: under 2, under 8, under 20, 20 or more */
+  function levelAt(id, min) {
+    const r = res(id);
+    if (r.min) return !min ? 0 : min < r.min / 3 ? 1 : min < 2 * r.min / 3 ? 2 : min < r.min ? 3 : 4;
+    if (r.id === 'month') return !min ? 0 : min < 120 ? 1 : min < 480 ? 2 : min < 1200 ? 3 : 4;
+    return level(min);
+  }
+  /* one person's strip over keys: each key's minutes, shade and apps, most minutes first */
+  function strip(rs, email, keys, id) {
+    const at = {};
+    keys.forEach((k) => { at[k] = { min: 0, am: {} }; });
+    rs.forEach((r) => { const x = at[r.day]; if (x && r.email === email && r.kind === 'active') { x.min += r.n; x.am[r.app] = (x.am[r.app] || 0) + r.n; } });
+    return keys.map((k) => {
+      const x = at[k];
+      return { day: k, min: x.min, level: levelAt(id, x.min), apps: Object.keys(x.am).sort((a, b) => x.am[b] - x.am[a] || APPS.indexOf(a) - APPS.indexOf(b)) };
+    });
+  }
+  /* the first day each app was used by someone counted, in the day rows */
+  function firstDays(rs, ps) {
+    const w = whoMap(ps), out = {};
+    rs.forEach((r) => { if (w[r.email] && (!out[r.app] || r.day < out[r.app])) out[r.app] = r.day; });
+    return out;
+  }
+
   /* ---------------------------------------------------------------- rows */
   /* the broker's { cols, rows } as objects; anything malformed is left out */
-  function rows(raw) {
+  function rows(raw) { return objects(raw, 'day', (o) => /^\d{4}-\d{2}-\d{2}$/.test(String(o.day))); }
+  /* the day rows or the quarter-hour rows (first: 'day' or 'q'), each with what `ok` asks of its first column */
+  function objects(raw, first, ok) {
     const cols = (raw && Array.isArray(raw.cols)) ? raw.cols : [];
     const at = {};
     cols.forEach((c, i) => { at[c] = i; });
-    const need = ['day', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'];
+    const need = [first, 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'];
     if (need.some((c) => !(c in at))) return [];
     return ((raw && raw.rows) || []).filter((r) => Array.isArray(r)).map((r) => {
       const o = {};
@@ -119,7 +226,7 @@ const USG = (function () {
       o.email = String(o.email || '').toLowerCase();
       o.n = Number(o.n) || 0;
       return o;
-    }).filter((o) => /^\d{4}-\d{2}-\d{2}$/.test(String(o.day)) && o.n > 0 && APPS.indexOf(o.app) >= 0);
+    }).filter((o) => ok(o) && o.n > 0 && APPS.indexOf(o.app) >= 0);
   }
   /* the people counted: the roster's (left ones too), the viewer only when included */
   function people(users, me, includeMe) {
@@ -309,17 +416,20 @@ const USG = (function () {
   }
   /* one app's sheets: people and uses in the window, uses over everything loaded, the last day used; the
      sheets on the list this app can open come too, with nothing, so the ones never used show */
-  function sheets(rs, ps, app, from, to) {
+  function sheets(rs, ps, app, from, to, winRs) {
     const w = whoMap(ps), m = {};
     const row = (k) => m[k] || (m[k] = { key: k, name: sheetName(k), listed: !!SHEETS[k], people: {}, uses: 0, usesAll: 0, last: null });
     Object.keys(SHEETS).filter((k) => sheetApps(k).indexOf(app) >= 0).forEach(row);
+    const mine = (r) => r.app === app && r.kind === 'sheet' && w[r.email];
     rs.forEach((r) => {
-      if (r.app !== app || r.kind !== 'sheet' || !w[r.email]) return;
+      if (!mine(r)) return;
       const x = row(r.key);
       x.usesAll += r.n;
       if (!x.last || r.day > x.last) x.last = r.day;
-      if (between(r.day, from, to)) { x.uses += r.n; x.people[r.email] = 1; }
+      if (!winRs && between(r.day, from, to)) { x.uses += r.n; x.people[r.email] = 1; }
     });
+    /* the window in another resolution's rows (December 1): its uses and people from those */
+    (winRs || []).forEach((r) => { if (mine(r) && between(r.day, from, to)) { const x = row(r.key); x.uses += r.n; x.people[r.email] = 1; } });
     return Object.keys(m).map((k) => { const x = m[k]; return { key: k, name: x.name, listed: x.listed, people: Object.keys(x.people).length, uses: x.uses, usesAll: x.usesAll, last: x.last }; })
       .sort((a, b) => b.usesAll - a.usesAll || b.uses - a.uses || a.name.localeCompare(b.name));
   }
@@ -364,8 +474,16 @@ const USG = (function () {
 
   /* ---------------------------------------------------------------- work recorded, from the documents */
   /* readings posted (each reading's by and timestamp), plan versions committed (committedBy, from November 30)
-     and order changes (each order's history: by and at), by person, in a window of local days */
+     and order changes (each order's history: by and at), by person, in a window of local days; or (December 1) of
+     ms, from `from` to `to` (not included), a version by the day it was committed on */
   function work(D, from, to) {
+    if (typeof from === 'number') {
+      const f = localIso(from), t = localIso(to - 1), inMs = (ms) => ms >= from && ms < to;
+      return workBy(D, (u) => inMs(u.timestamp), (v) => between(isoOfDayNumber(v.committedDay), f, t), (h) => inMs(h.at));
+    }
+    return workBy(D, (u) => between(localIso(u.timestamp), from, to), (v) => between(isoOfDayNumber(v.committedDay), from, to), (h) => between(localIso(h.at), from, to));
+  }
+  function workBy(D, readIn, versionIn, changeIn) {
     const out = {};
     const bump = (email, what) => {   // callers pass only a who that is there
       const e = String(email).toLowerCase();
@@ -374,12 +492,12 @@ const USG = (function () {
     };
     const docs = [D && D.portfolio].concat(Object.keys((D && D.docs) || {}).map((k) => D.docs[k]));
     docs.forEach((doc) => {
-      ((doc && doc.kpiUpdates) || []).forEach((u) => { if (u && u.by && u.timestamp && between(localIso(u.timestamp), from, to)) bump(u.by, 'readings'); });
-      ((doc && doc.planVersions) || []).forEach((v) => { if (v && v.committedBy && v.committedDay != null && between(isoOfDayNumber(v.committedDay), from, to)) bump(v.committedBy, 'versions'); });
+      ((doc && doc.kpiUpdates) || []).forEach((u) => { if (u && u.by && u.timestamp && readIn(u)) bump(u.by, 'readings'); });
+      ((doc && doc.planVersions) || []).forEach((v) => { if (v && v.committedBy && v.committedDay != null && versionIn(v)) bump(v.committedBy, 'versions'); });
     });
     const os = (D && D.orders && D.orders.orders) || {};
     Object.keys(os).forEach((id) => {
-      ((os[id] && os[id].history) || []).forEach((h) => { if (h && h.by && h.at && between(localIso(h.at), from, to)) bump(h.by, 'orders'); });
+      ((os[id] && os[id].history) || []).forEach((h) => { if (h && h.by && h.at && changeIn(h)) bump(h.by, 'orders'); });
     });
     return out;
   }
@@ -390,7 +508,9 @@ const USG = (function () {
     period: period, weeks: weeks, rows: rows, people: people, totals: totals, regulars: regulars, weekly: weekly, apps: apps,
     lastActive: lastActive, quiet: quiet, personDays: personDays, level: level, person: person,
     tabName: tabName, sheetName: sheetName, sheetApps: sheetApps, tabs: tabs, sheets: sheets, neverUsed: neverUsed,
-    recentReleases: recentReleases, pickup: pickup, work: work
+    recentReleases: recentReleases, pickup: pickup, work: work,
+    QMS: QMS, RES: RES, RES_IDS: RES_IDS, res: res, slotOf: slotOf, monthOf: monthOf, addMonths: addMonths, lastKeys: lastKeys, windowOf: windowOf,
+    slotRows: slotRows, rowsAt: rowsAt, series: series, appSeries: appSeries, levelAt: levelAt, strip: strip, firstDays: firstDays
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = USG;

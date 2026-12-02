@@ -16,6 +16,11 @@ One row per local day, person, app, kind, key, tab, where and device, holding a 
     src   'direct' | 'embed'        dev 'desktop' | 'phone'
 No content is ever stored: tabs and sheets are names from the code, and anything else is refused.
 
+And since December 1, one row per quarter hour as well (the table usage_q), for the Usage page's finer
+resolutions (15 minutes, 30 minutes, an hour): the same counts, keyed by q, the quarter hours since 1970-01-01 00:00
+UTC, in place of the day. The pages send them as `slots` beside `counts`, so a broker from before keeps the day
+counts and leaves the rest. They are kept, pruned and forgotten with the day counts.
+
 Unset USAGE_DB and the broker keeps nothing: POST /usage answers 204 and the reads say why (503).
 Writers at once need no lock of their own: each write is one SQLite transaction, and a writer waits its turn
 (timeout 10 s). Rows older than the kept span (settings.keepDays: 396 days, about 13 months, by default; 183; 0 = for good)
@@ -34,12 +39,18 @@ DEVS = ("desktop", "phone")
 MAX_COUNTS = 200            # counts in one request
 MAX_N = 1440                # one count's n: a day's minutes
 MAX_RANGE_DAYS = 400        # GET /usage/days
+Q_SECONDS = 900             # a quarter hour
+Q_PER_DAY = 96
+MAX_RANGE_Q = 14 * Q_PER_DAY   # GET /usage/slots: two weeks of quarter hours
+RESOLUTIONS = ("15m", "30m", "1h", "day", "month")   # the Usage page's time resolution (December 1)
+DEFAULT_RESOLUTION = "day"
 KEEP_CHOICES = (183, 396, 0)
 DEFAULT_KEEP_DAYS = 396
 KEY_RE = re.compile(r"^[a-z0-9][a-z0-9._:-]{0,63}$")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EMAIL_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]{1,190}$")
 COLS = ("day", "email", "app", "kind", "key", "tab", "src", "dev", "n")
+Q_COLS = ("q", "email", "app", "kind", "key", "tab", "src", "dev", "n")
 
 _PRUNED = {"day": None}
 
@@ -62,6 +73,10 @@ def _connect():
         "CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, email TEXT NOT NULL, app TEXT NOT NULL, "
         "kind TEXT NOT NULL, key TEXT NOT NULL, tab TEXT NOT NULL, src TEXT NOT NULL, dev TEXT NOT NULL, "
         "n INTEGER NOT NULL, PRIMARY KEY (day, email, app, kind, key, tab, src, dev)) WITHOUT ROWID")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS usage_q (q INTEGER NOT NULL, email TEXT NOT NULL, app TEXT NOT NULL, "
+        "kind TEXT NOT NULL, key TEXT NOT NULL, tab TEXT NOT NULL, src TEXT NOT NULL, dev TEXT NOT NULL, "
+        "n INTEGER NOT NULL, PRIMARY KEY (q, email, app, kind, key, tab, src, dev)) WITHOUT ROWID")
     con.execute("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
     return con
 
@@ -113,28 +128,59 @@ def clean_batch(body, today=None):
             continue
         day, kind, key, tab, n = c
         d = parse_day(day)
-        if d is None or d < lo or d > hi:
-            continue
-        if kind not in KINDS:
-            continue
-        key = key if isinstance(key, str) else None
-        tab = tab if isinstance(tab, str) else None
-        if key is None or tab is None or (key and not KEY_RE.match(key)) or (tab and not KEY_RE.match(tab)):
-            continue
-        if kind in ("open", "active") and key:
-            continue
-        if kind == "refused" and key not in ("conflict", "offline", "outdated"):
-            continue
-        if isinstance(n, bool) or not isinstance(n, int) or n < 1 or n > MAX_N:
+        if d is None or d < lo or d > hi or not _count_ok(kind, key, tab, n):
             continue
         k = (day, kind, key, tab)
         rows[k] = min(MAX_N, rows.get(k, 0) + n)
     return email, app, src, dev, [k + (n,) for k, n in rows.items()]
 
 
+def _count_ok(kind, key, tab, n):
+    """One count's kind, code names and number, as kept: a known kind, names from the code, n from 1 to MAX_N."""
+    if kind not in KINDS or not isinstance(key, str) or not isinstance(tab, str):
+        return False
+    if (key and not KEY_RE.match(key)) or (tab and not KEY_RE.match(tab)):
+        return False
+    if kind in ("open", "active") and key:
+        return False
+    if kind == "refused" and key not in ("conflict", "offline", "outdated"):
+        return False
+    return not isinstance(n, bool) and isinstance(n, int) and 1 <= n <= MAX_N
+
+
+def now_q(now=None):
+    """The quarter hour now: quarter hours since 1970-01-01 00:00 UTC."""
+    t = now or datetime.datetime.now(datetime.timezone.utc)
+    return int(t.timestamp()) // Q_SECONDS
+
+
+def clean_slots(body, now=None):
+    """A request's quarter-hour counts (December 1), checked as its day counts are: [(q, kind, key, tab, n), ...].
+    `slots` is [[q, kind, key, tab, n], ...] beside `counts`; none sent (a page from before) is none kept. A slot
+    that isn't right, or more than two days back or a day ahead, is left out; more than MAX_COUNTS is TooMany."""
+    slots = body.get("slots") if isinstance(body, dict) else None
+    if not isinstance(slots, list):
+        return []
+    if len(slots) > MAX_COUNTS:
+        raise TooMany(f"at most {MAX_COUNTS} slots a request")
+    q0 = now_q(now)
+    rows = {}
+    for c in slots:
+        if not isinstance(c, list) or len(c) != 5:
+            continue
+        q, kind, key, tab, n = c
+        if not isinstance(q, int) or q < q0 - 2 * Q_PER_DAY or q > q0 + Q_PER_DAY:   # true and false are 1 and 0: long past
+            continue
+        if not _count_ok(kind, key, tab, n):
+            continue
+        k = (q, kind, key, tab)
+        rows[k] = min(MAX_N, rows.get(k, 0) + n)
+    return [k + (n,) for k, n in rows.items()]
+
+
 def _settings(con):
     got = dict(con.execute("SELECT k, v FROM settings").fetchall())
-    out = {"keepDays": DEFAULT_KEEP_DAYS, "includeMe": False}
+    out = {"keepDays": DEFAULT_KEEP_DAYS, "includeMe": False, "resolution": DEFAULT_RESOLUTION}
     for k in out:
         if k in got:
             try:
@@ -144,6 +190,8 @@ def _settings(con):
     if out["keepDays"] not in KEEP_CHOICES:
         out["keepDays"] = DEFAULT_KEEP_DAYS
     out["includeMe"] = bool(out["includeMe"])
+    if out["resolution"] not in RESOLUTIONS:
+        out["resolution"] = DEFAULT_RESOLUTION
     return out
 
 
@@ -156,13 +204,15 @@ def _prune(con, today, force=False):
     _PRUNED["day"] = day
     if not keep:
         return 0
-    cutoff = (today - datetime.timedelta(days=keep)).isoformat()
-    return con.execute("DELETE FROM usage WHERE day < ?", (cutoff,)).rowcount
+    cut = today - datetime.timedelta(days=keep)
+    n = con.execute("DELETE FROM usage WHERE day < ?", (cut.isoformat(),)).rowcount
+    return n + con.execute("DELETE FROM usage_q WHERE q < ?", ((cut - datetime.date(1970, 1, 1)).days * Q_PER_DAY,)).rowcount
 
 
-def record(email, app, src, dev, rows, today=None):
-    """Add the counts to the store. Returns how many rows were added to."""
-    if not rows:
+def record(email, app, src, dev, rows, today=None, slots=()):
+    """Add the counts to the store: the day counts, and the same by the quarter hour (clean_slots). Returns how
+    many rows were added to."""
+    if not rows and not slots:
         return 0
     con = _connect()
     try:
@@ -171,10 +221,14 @@ def record(email, app, src, dev, rows, today=None):
                 "INSERT INTO usage (day, email, app, kind, key, tab, src, dev, n) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT (day, email, app, kind, key, tab, src, dev) DO UPDATE SET n = n + excluded.n",
                 [(d, email, app, kind, key, tab, src, dev, n) for (d, kind, key, tab, n) in rows])
+            con.executemany(
+                "INSERT INTO usage_q (q, email, app, kind, key, tab, src, dev, n) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (q, email, app, kind, key, tab, src, dev) DO UPDATE SET n = n + excluded.n",
+                [(q, email, app, kind, key, tab, src, dev, n) for (q, kind, key, tab, n) in slots])
             _prune(con, today or _today())
     finally:
         con.close()
-    return len(rows)
+    return len(rows) + len(slots)
 
 
 def days(start, end):
@@ -187,6 +241,18 @@ def days(start, end):
     finally:
         con.close()
     return {"cols": list(COLS), "rows": [list(r) for r in got]}
+
+
+def quarters(start, end):
+    """Every quarter-hour row from q start to q end, both included, as {cols, rows}."""
+    con = _connect()
+    try:
+        got = con.execute(
+            "SELECT q, email, app, kind, key, tab, src, dev, n FROM usage_q WHERE q >= ? AND q <= ? "
+            "ORDER BY q, email, app, kind, key, tab, src, dev", (start, end)).fetchall()
+    finally:
+        con.close()
+    return {"cols": list(Q_COLS), "rows": [list(r) for r in got]}
 
 
 def stats(con=None):
@@ -216,9 +282,10 @@ def get_settings():
 
 
 def set_settings(patch, today=None):
-    """Change keepDays (183 | 396 | 0) and/or includeMe (true | false). ValueError on anything else."""
+    """Change keepDays (183 | 396 | 0), includeMe (true | false) and/or resolution (RESOLUTIONS). ValueError on
+    anything else."""
     if not isinstance(patch, dict) or not patch:
-        raise ValueError("expected keepDays and/or includeMe")
+        raise ValueError("expected keepDays, includeMe and/or resolution")
     clean = {}
     for k, v in patch.items():
         if k == "keepDays":
@@ -228,6 +295,10 @@ def set_settings(patch, today=None):
         elif k == "includeMe":
             if not isinstance(v, bool):
                 raise ValueError("includeMe: true or false")
+            clean[k] = v
+        elif k == "resolution":
+            if v not in RESOLUTIONS:
+                raise ValueError("resolution: " + ", ".join(RESOLUTIONS))
             clean[k] = v
         else:
             raise ValueError(f"unknown setting {k}")
@@ -254,6 +325,7 @@ def forget(email):
     try:
         with con:
             n = con.execute("DELETE FROM usage WHERE email = ?", (email.strip().lower(),)).rowcount
+            n += con.execute("DELETE FROM usage_q WHERE email = ?", (email.strip().lower(),)).rowcount
     finally:
         con.close()
     return n

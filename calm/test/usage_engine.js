@@ -6,6 +6,7 @@
 
      node test/usage_engine.js
 */
+process.env.TZ = 'UTC';   // local days and times as UTC, wherever this runs
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -253,6 +254,97 @@ function checks(U) {
   eq('none for no one', [wr[''], Object.keys(wr).sort()], [undefined, ['sam@celadyne.com', 'toru@celadyne.com']]);
   eq('a version in the window counts', U.work(DOCS, '2026-11-24', '2026-11-30')['toru@celadyne.com'].versions, 1);
   eq('Maya\'s October reading is outside the window', U.work(DOCS, w7.from, w7.to)['maya@celadyne.com'], undefined);
+  resolutionChecks(U);
+}
+
+/* ---------------------------------------------------------------- the time resolution (December 1), worked by hand
+   At 4:20 PM in Denver on Tue Dec 1 (23:20 UTC, MST is -7 h): the quarter hour in progress is 23:15 UTC, so the last
+   complete one is 23:00; the half hour in progress is 23:00 (the last complete 22:30); the hour 23:00 (the last 22:00).
+   In India (+5:30) it is 4:50 AM on Dec 2: the hour in progress starts 22:30 UTC, the last complete one 21:30. */
+function resolutionChecks(U) {
+  const AT = Date.UTC(2026, 11, 1, 23, 20), DEN = -420, IND = 330, QA = Math.floor(AT / 900000), T = (h, m) => Date.UTC(2026, 11, 1, h, m);
+  eq('the quarter hour now', QA * 900000, T(23, 15));
+  eq('a bucket\'s start on the local grid', [U.slotOf(AT, 15, DEN), U.slotOf(AT, 30, DEN), U.slotOf(AT, 60, DEN), U.slotOf(AT, 60, IND), U.slotOf(T(23, 15), 15, DEN)],
+    [T(23, 15), T(23, 0), T(23, 0), T(22, 30), T(23, 15)]);
+  eq('the last four, oldest first, ending with the last complete one', [U.lastKeys('15m', 4, AT, DEN), U.lastKeys('30m', 2, AT, DEN), U.lastKeys('1h', 2, AT, DEN), U.lastKeys('1h', 2, AT, IND)],
+    [[T(22, 15), T(22, 30), T(22, 45), T(23, 0)], [T(22, 0), T(22, 30)], [T(21, 0), T(22, 0)], [T(20, 30), T(21, 30)]]);
+  eq('days end yesterday; months the month before this one', [U.lastKeys('day', 3, AT, DEN, TODAY), U.lastKeys('month', 3, AT, DEN, '2026-12-01'), U.lastKeys('month', 2, AT, DEN, '2026-01-31')],
+    [['2026-11-27', '2026-11-28', '2026-11-29'], ['2026-09', '2026-10', '2026-11'], ['2025-11', '2025-12']]);
+  const w7 = U.period(TODAY, 7), d7 = U.windowOf('day', 7, AT, DEN, TODAY);
+  eq('a window of days is the period of before', [d7.from, d7.to, d7.prevFrom, d7.prevTo], [w7.from, w7.to, w7.prevFrom, w7.prevTo]);
+  eq('a window and the one before it', [U.windowOf('15m', 4, AT, DEN), U.windowOf('month', 3, AT, DEN, '2026-12-01')],
+    [{ from: T(22, 15), to: T(23, 0), prevFrom: T(21, 15), prevTo: T(22, 0), keys: [T(22, 15), T(22, 30), T(22, 45), T(23, 0)], n: 4 },
+      { from: '2026-09', to: '2026-11', prevFrom: '2026-06', prevTo: '2026-08', keys: ['2026-09', '2026-10', '2026-11'], n: 3 }]);
+  eq('months on and back, over the years', [U.addMonths('2026-01', -1), U.addMonths('2026-12', 1), U.addMonths('2026-03', -14), U.addMonths('2026-11', 0), U.monthOf('2026-11-30')],
+    ['2025-12', '2027-01', '2025-01', '2026-11', '2026-11']);
+  eq('each resolution, a day for anything else', [U.RES_IDS, U.res('15m').min, U.res('nonsense').id, U.res().id, U.RES_IDS.map((r) => U.res(r).per.map((p) => p[0]))],
+    [['15m', '30m', '1h', 'day', 'month'], 15, 'day', 'day', [[4, 24, 96], [4, 24, 96], [4, 24, 96], [7, 28, 84], [1, 3, 6]]]);
+
+  /* quarter-hour rows, as /usage/slots sends them */
+  const Q = [];
+  const qa = (k, email, app, kind, key, tab, n) => Q.push([QA + k, email, app, kind, key || '', tab || '', 'direct', 'desktop', n]);
+  qa(-1, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 10);
+  qa(-2, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 15);
+  qa(-1, 'toru@celadyne.com', 'exec', 'save', 'exec', 'gates', 2);
+  qa(-1, 'toru@celadyne.com', 'exec', 'tab', 'gates', 'gates', 1);
+  qa(-2, 'toru@celadyne.com', 'exec', 'sheet', 'gates.revise', 'gates', 1);
+  qa(-5, 'toru@celadyne.com', 'exec', 'sheet', 'gates.revise', 'gates', 1);
+  qa(-1, 'toru@celadyne.com', 'mine', 'active', '', 'mine', 12);
+  qa(-1, 'maya@celadyne.com', 'mine', 'active', '', 'mine', 5);
+  qa(0, 'maya@celadyne.com', 'mine', 'active', '', 'mine', 3);           // the quarter hour in progress
+  qa(-5, 'ken@celadyne.com', 'exec', 'active', '', 'overview', 4);
+  qa(-1, '', 'exec', 'active', '', 'gates', 6);
+  qa(-1, 'corey@celadyne.com', 'exec', 'active', '', 'gates', 9);
+  qa(-1, 'lena@celadyne.com', 'mine', 'active', '', 'mine', 2);
+  qa(-1, 'dana@celadyne.com', 'exec', 'open', '', '', 1);               // opened, never active
+  const QRAW = { cols: ['q', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'], rows: Q.concat([
+    [QA - 1.5, 'x@celadyne.com', 'exec', 'active', '', '', 'direct', 'desktop', 3], [QA, 'X@Celadyne.com', 'hub', 'active', '', '', 'direct', 'desktop', 3],
+    [QA, 'x@celadyne.com', 'exec', 'active', '', '', 'direct', 'desktop', 0], 'not a row'
+  ]) };
+  const qr = U.slotRows(QRAW);
+  eq('the quarter-hour rows as objects: a q that isn\'t whole, an app unknown, nothing, and not a row left out', [qr.length, qr[0]],
+    [Q.length, { q: QA - 1, email: 'toru@celadyne.com', app: 'exec', kind: 'active', key: '', tab: 'gates', src: 'direct', dev: 'desktop', n: 10 }]);
+  eq('no columns: no rows', [U.slotRows({ cols: ['day'], rows: [[1]] }), U.slotRows(null), U.slotRows(RAW).length], [[], [], 0]);
+  const ps = U.people(USERS, 'corey@celadyne.com', false);
+  const r15 = U.rowsAt('15m', U.rows(RAW), qr, DEN), r30 = U.rowsAt('30m', null, qr, DEN), rh = U.rowsAt('1h', null, qr, DEN), rhi = U.rowsAt('1h', null, qr, IND);
+  eq('each in its bucket', [r15[0].day, r15[0].q, r30.find((r) => r.q === QA - 2).day, rh.find((r) => r.q === QA - 2).day, rhi.find((r) => r.q === QA - 5).day, U.rowsAt('15m', null, null, DEN)],
+    [T(23, 0), QA - 1, T(22, 30), T(22, 0), T(21, 30), []]);
+  const w15 = U.windowOf('15m', 4, AT, DEN);
+  eq('the last hour, by the quarter hour: Toru (2 quarter hours, 37 min, 2 saves), Maya and Lena (who left: active, but not in "of"); Ken before it; '
+    + 'Maya\'s quarter hour in progress, Corey and no one left out', [U.totals(r15, ps, w15.from, w15.to), U.totals(r15, ps, w15.prevFrom, w15.prevTo)],
+    [{ people: 3, of: 4, activeDays: 4, minutes: 44, medianMinutes: 5, saves: 2, anonMinutes: 6 }, { people: 1, of: 4, activeDays: 1, minutes: 4, medianMinutes: 4, saves: 0, anonMinutes: 0 }]);
+  const w30 = U.windowOf('30m', 2, AT, DEN), wh = U.windowOf('1h', 1, AT, DEN), whi = U.windowOf('1h', 1, AT, IND);
+  eq('the last hour by the half hour: 23:00 is in progress, so Toru\'s 15 min at 22:45 and Ken\'s 4 at 22:00', [U.totals(r30, ps, w30.from, w30.to).minutes, U.totals(r30, ps, w30.from, w30.to).activeDays], [19, 2]);
+  eq('the last hour by the hour, in Denver and in India', [U.totals(rh, ps, wh.from, wh.to).minutes, U.totals(rhi, ps, whi.from, whi.to).minutes], [19, 4]);
+  eq('each quarter hour\'s people active, minutes and saves: an opening alone isn\'t active', U.series(r15, ps, w15.keys),
+    [{ key: T(22, 15), people: 0, minutes: 0, saves: 0 }, { key: T(22, 30), people: 0, minutes: 0, saves: 0 }, { key: T(22, 45), people: 1, minutes: 15, saves: 0 }, { key: T(23, 0), people: 3, minutes: 29, saves: 2 }]);
+  const as = U.appSeries(r15, ps, w15.keys);
+  eq('each app\'s people active in it, each quarter hour', [as.exec, as.mine, as.orders, Object.keys(as)], [[0, 0, 1, 1], [0, 0, 0, 3], [0, 0, 0, 0], U.APPS]);
+  eq('shades by the quarter hour: thirds of it', [0, 1, 4, 5, 9, 10, 14, 15, 40].map((m) => U.levelAt('15m', m)), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  eq('by the half hour and the hour', [[9, 10, 19, 20, 29, 30].map((m) => U.levelAt('30m', m)), [19, 20, 39, 40, 59, 60].map((m) => U.levelAt('1h', m))], [[1, 2, 2, 3, 3, 4], [1, 2, 2, 3, 3, 4]]);
+  eq('by the month, in hours; by the day as before', [[0, 119, 120, 479, 480, 1199, 1200].map((m) => U.levelAt('month', m)), [14, 15, 44, 45, 89, 90].map((m) => U.levelAt('day', m))],
+    [[0, 1, 2, 2, 3, 3, 4], [1, 2, 2, 3, 3, 4]]);
+  eq('Toru\'s strip: each quarter hour\'s minutes, shade and apps, most minutes first', U.strip(r15, 'toru@celadyne.com', w15.keys, '15m'),
+    [{ day: T(22, 15), min: 0, level: 0, apps: [] }, { day: T(22, 30), min: 0, level: 0, apps: [] }, { day: T(22, 45), min: 15, level: 4, apps: ['exec'] },
+      { day: T(23, 0), min: 22, level: 4, apps: ['mine', 'exec'] }]);
+  eq('the window\'s sheet uses from the quarter hours, the twelve weeks\' from the days', (() => {
+    const all = U.sheets(U.rows(RAW), ps, 'exec', '2026-09-01', '2026-11-30'), x = U.sheets(U.rows(RAW), ps, 'exec', w15.from, w15.to, r15);
+    const g = (l) => l.find((y) => y.key === 'gates.revise');
+    return [g(x).uses, g(x).people, g(x).usesAll, g(x).last, g(all).usesAll, x.find((y) => y.key === 'kr.edit').uses];
+  })(), [1, 1, 2, '2026-11-24', 2, 0]);
+  eq('the window\'s uses from those rows alone, never the days\' as well', U.sheets(U.rows(RAW), ps, 'exec', '2026-11-03', '2026-11-30', U.rows(RAW)),
+    U.sheets(U.rows(RAW), ps, 'exec', '2026-11-03', '2026-11-30'));
+  eq('the first day each app was used, by someone counted', (() => { const f = U.firstDays(U.rows(RAW), ps); return Object.keys(f).sort().map((k) => k + ' ' + f[k]); })(),
+    ['exec 2026-11-02', 'mine 2026-11-02', 'orders 2026-11-20']);
+  const rm = U.rowsAt('month', U.rows(RAW), qr, DEN), wm = U.windowOf('month', 1, AT, DEN, '2026-12-01');
+  const nov = U.totals(U.rows(RAW), ps, '2026-11-01', '2026-11-30'), mon = U.totals(rm, ps, wm.from, wm.to);
+  eq('by the month: November is the days of November, each person active in it one active month', [mon.minutes, mon.saves, mon.people, mon.activeDays, mon.anonMinutes, rm[0].day],
+    [nov.minutes, nov.saves, nov.people, nov.people, nov.anonMinutes, '2026-11']);
+  eq('work in a window of ms: from its start, to its end not included; a version by its day', [
+    U.work(DOCS, Date.UTC(2026, 10, 24, 16), Date.UTC(2026, 10, 24, 18)), U.work(DOCS, Date.UTC(2026, 10, 24, 17), Date.UTC(2026, 10, 30, 0)),
+    U.work(DOCS, Date.UTC(2026, 10, 24, 17), Date.UTC(2026, 10, 30, 1))['toru@celadyne.com']],
+    [{ 'toru@celadyne.com': { readings: 1, versions: 0, orders: 0 } },
+      { 'toru@celadyne.com': { readings: 2, versions: 0, orders: 0 }, 'sam@celadyne.com': { readings: 0, versions: 0, orders: 1 } }, { readings: 2, versions: 1, orders: 0 }]);
 }
 
 const U = load(SRC);
@@ -325,7 +417,7 @@ const MUTANTS = [
   ['shell sheets on one app', "if (mod === 'shell') return APPS.filter((a) => (SHELL_KINDS[key] || []).indexOf(a) >= 0);", "if (mod === 'shell') return ['exec'];"],
   ['Orders\' own sheets everywhere', 'if (SHELL_SHEETS[mod]) return SHELL_SHEETS[mod].slice();', ''],
   ['unused listed sheets left out', "Object.keys(SHEETS).filter((k) => sheetApps(k).indexOf(app) >= 0).forEach(row);", ''],
-  ['sheet uses outside the window', 'if (between(r.day, from, to)) { x.uses += r.n; x.people[r.email] = 1; }', '{ x.uses += r.n; x.people[r.email] = 1; }'],
+  ['sheet uses outside the window', 'if (!winRs && between(r.day, from, to)) { x.uses += r.n; x.people[r.email] = 1; }', 'if (!winRs) { x.uses += r.n; x.people[r.email] = 1; }'],
   ['never used counts Corey', "rs.forEach((r) => { if (!w[r.email]) return; seen[r.app] = 1; if (r.kind === 'sheet') used[r.key] = 1; });", "rs.forEach((r) => { seen[r.app] = 1; if (r.kind === 'sheet') used[r.key] = 1; });"],
   ['never used in apps no one used', "!used[k] && sheetApps(k).some((a) => seen[a])", "!used[k]"],
   ['the portal\'s actions belong to no app', "const SHELL_SHEETS = { oa: ['orders'], mine: ['mine'], portal: ['portal'] };", "const SHELL_SHEETS = { oa: ['orders'], mine: ['mine'] };"],
@@ -340,13 +432,39 @@ const MUTANTS = [
   ['use before the release counts', 'return r.day >= rel.day;', 'return true;'],
   ['releases older than 30 days', "const from = addDays(today, -(days || 30));", "const from = addDays(today, -(days || 90));"],
   ['the curve from the day after', 'const days = rel.day < today ? span(rel.day, addDays(today, -1)) : [];', 'const days = rel.day < today ? span(addDays(rel.day, 1), addDays(today, -1)) : [];'],
-  ['work counts readings without a who', "if (u && u.by && u.timestamp && between(", "if (u && u.timestamp && between("],
-  ['readings outside the window', "if (u && u.by && u.timestamp && between(localIso(u.timestamp), from, to)) bump(u.by, 'readings');", "if (u && u.by && u.timestamp) bump(u.by, 'readings');"],
+  ['work counts readings without a who', "if (u && u.by && u.timestamp && readIn(u))", "if (u && u.timestamp && readIn(u))"],
+  ['readings outside the window', "return workBy(D, (u) => between(localIso(u.timestamp), from, to),", "return workBy(D, (u) => true,"],
   ['versions by day number off by one', 'function isoOfDayNumber(n) { return n2d(EPOCH + n); }', 'function isoOfDayNumber(n) { return n2d(EPOCH + n + 1); }'],
   ['order changes ignored', "bump(h.by, 'orders')", "bump(h.by, 'readings')"],
   ['a day\'s apps without minutes too', 'Object.keys(x.apps).filter((a) => x.apps[a].min > 0).sort(', 'Object.keys(x.apps).sort('],
   ['a day\'s apps fewest minutes first', 'sort((a, b) => x.apps[b].min - x.apps[a].min || APPS.indexOf(a) - APPS.indexOf(b));', 'sort((a, b) => x.apps[a].min - x.apps[b].min || APPS.indexOf(a) - APPS.indexOf(b));'],
-  ['a day\'s apps left off the strip', 'level: level(byDay[d] || 0), apps: appsOn[d] || [] }', 'level: level(byDay[d] || 0), apps: [] }']
+  ['a day\'s apps left off the strip', 'level: level(byDay[d] || 0), apps: appsOn[d] || [] }', 'level: level(byDay[d] || 0), apps: [] }'],
+  /* the time resolution (December 1) */
+  ['buckets on the UTC grid', 'return Math.floor((ms + o) / u) * u - o; }', 'return Math.floor(ms / u) * u; }'],
+  ['the bucket in progress counted', 'end = slotOf(at, r.min, off) - u;', 'end = slotOf(at, r.min, off);'],
+  ['this month counted', 'const end = addMonths(monthOf(today), -1);', 'const end = monthOf(today);'],
+  ['today counted', 'else { const end = addDays(today, -1);', 'else { const end = today;'],
+  ['a window one key early', 'return { from: k[n], to: k[2 * n - 1],', 'return { from: k[n - 1], to: k[2 * n - 1],'],
+  ['the window before overlaps', 'prevFrom: k[0], prevTo: k[n - 1],', 'prevFrom: k[0], prevTo: k[n],'],
+  ['months past December', "return y + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0');", "return y + '-' + String(m % 12 + 1).padStart(2, '0');"],
+  ['years rounded toward zero', 'y = Number(ym.slice(0, 4)) + Math.floor(m / 12);', 'y = Number(ym.slice(0, 4)) + Math.trunc(m / 12);'],
+  ['an unknown resolution as 15 minutes', 'function res(id) { return RES[id] || RES.day; }', "function res(id) { return RES[id] || RES['15m']; }"],
+  ['quarter hours as ms', '{ day: slotOf(x.q * QMS, r.min, off) }', '{ day: slotOf(x.q, r.min, off) }'],
+  ['months as days', '{ day: monthOf(x.day) }', '{ day: x.day }'],
+  ['a q that isn\'t whole kept', "return objects(raw, 'q', (o) => Number.isInteger(o.q)); }", "return objects(raw, 'q', (o) => o.q != null); }"],
+  ['an opening is a person active in a bucket', "if (r.kind === 'active') { x.minutes += r.n; x.who[r.email] = 1; } else if (r.kind === 'save') x.saves += r.n;", "x.who[r.email] = 1; if (r.kind === 'active') { x.minutes += r.n; } else if (r.kind === 'save') x.saves += r.n;"],
+  ['a bucket counts anyone', '      if (!x || !w[r.email]) return;\n      if (r.kind === \'active\') { x.minutes', '      if (!x) return;\n      if (r.kind === \'active\') { x.minutes'],
+  ['an app\'s people from any kind', "if (i != null && r.kind === 'active' && w[r.email]) out[r.app][i][r.email] = 1;", "if (i != null && w[r.email]) out[r.app][i][r.email] = 1;"],
+  ['shades by halves', 'min < r.min / 3 ? 1 : min < 2 * r.min / 3 ? 2', 'min < r.min / 2 ? 1 : min < 2 * r.min / 3 ? 2'],
+  ['a full bucket not the darkest', ': min < r.min ? 3 : 4;', ': min <= r.min ? 3 : 4;'],
+  ['a month\'s shades from 1 hour', 'return !min ? 0 : min < 120 ? 1 : min < 480 ? 2 : min < 1200 ? 3 : 4;', 'return !min ? 0 : min < 60 ? 1 : min < 480 ? 2 : min < 1200 ? 3 : 4;'],
+  ['a strip\'s apps fewest first', 'apps: Object.keys(x.am).sort((a, b) => x.am[b] - x.am[a] || APPS.indexOf(a)', 'apps: Object.keys(x.am).sort((a, b) => x.am[a] - x.am[b] || APPS.indexOf(a)'],
+  ['a strip counts opens', "if (x && r.email === email && r.kind === 'active') { x.min += r.n;", "if (x && r.email === email) { x.min += r.n;"],
+  ['the first day the last', 'if (w[r.email] && (!out[r.app] || r.day < out[r.app])) out[r.app] = r.day;', 'if (w[r.email] && (!out[r.app] || r.day > out[r.app])) out[r.app] = r.day;'],
+  ['the window\'s sheets in any bucket', "(winRs || []).forEach((r) => { if (mine(r) && between(r.day, from, to)) {", "(winRs || []).forEach((r) => { if (mine(r)) {"],
+  ['the window\'s sheets from the days too', "if (!winRs && between(r.day, from, to)) { x.uses += r.n;", "if (between(r.day, from, to)) { x.uses += r.n;"],
+  ['work to its end included', 'inMs = (ms) => ms >= from && ms < to;', 'inMs = (ms) => ms >= from && ms <= to;'],
+  ['a version on the day the window ends', 'const f = localIso(from), t = localIso(to - 1),', 'const f = localIso(from), t = localIso(to),']
 ];
 let caught = 0;
 MUTANTS.forEach(([name, from, to]) => {

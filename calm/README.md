@@ -281,6 +281,16 @@ a real broker on this machine are described in `test/live/README.md`.
   adds the Hub sign-in to the address (`#hub=`), which the page keeps in that browser until the sign-in ends, so
   visits from a bookmark are named too; embedded in Confluence, or in a browser that hasn't come through the tile,
   its counts carry no name.
+- Usage by the quarter hour (December 1): the pages (and the portal's) also send each count in the quarter hour it
+  came in, and the broker keeps those as long as the day counts. Settings on the Usage page has a Time resolution,
+  kept on the broker: 15 minutes, 30 minutes, Hour, Day (the default) or Month. It changes what the Overview, People,
+  and Apps and features count in: 15 minutes shows the last hour, 6 hours or 24 hours against the same before, a
+  bar each quarter hour over 24 hours, and People's strips over 6 hours; 30 minutes and Hour likewise (2, 12 and 48
+  hours; 4 and 24 hours and 4 days); Month the last 1, 3 or 6 months, twelve months of bars, and strips over 12
+  months. Each period ends with the last whole unit, so a click shows at 15 minutes once its quarter hour is over
+  (reload the page to see it). Regulars, Gone quiet, what shipped and a person's own page stay in days. Counts from
+  before December 1 have no time of day: Day and Month show them, the finer ones don't. A broker from before keeps
+  Day, and the choice waits for its update.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

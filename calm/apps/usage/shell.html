@@ -33,6 +33,7 @@
     </sc-if>
 
     <main class="page us-page">
+      <sc-if value="{{sh.slots}}" hint-placeholder-val="{{false}}"><div class="hint" role="status" data-k="us-slots">{{sh.slots}}</div></sc-if>
       <!-- ====================================================== the key (board 5) -->
       <sc-if value="{{sh.gate}}" hint-placeholder-val="{{false}}">
         <section class="panel us-key" aria-label="The usage key" data-k="us-gate">
@@ -53,19 +54,19 @@
           <sc-if value="{{sh.ov.anon}}" hint-placeholder-val="{{false}}"><div class="us-foot sub" data-k="us-anon">{{sh.ov.anon}}</div></sc-if>
         </section>
         <div class="grid2">
-          <section class="panel" aria-label="People active each week" data-k="us-ppl">
-            <div class="ph"><div class="col g2"><h2 class="h2">People active each week</h2><span class="sub">Twelve weeks. The dashed line is everyone counted.</span></div></div>
-            <div class="us-pb"><!--@include apps/usage/part-bars.html BARS=sh.ov.ppl--></div>
+          <section class="panel" aria-label="{{sh.ov.pplTitle}}" data-k="us-ppl">
+            <div class="ph"><div class="col g2"><h2 class="h2">{{sh.ov.pplTitle}}</h2><span class="sub">{{sh.ov.pplSub}}</span></div></div>
+            <div class="{{sh.ov.pbCls}}"><!--@include apps/usage/part-bars.html BARS=sh.ov.ppl--></div>
           </section>
-          <section class="panel" aria-label="Hours in the apps each week" data-k="us-hrs">
-            <div class="ph"><div class="col g2"><h2 class="h2">Hours in the apps each week</h2><span class="sub">Active minutes only. Hover a week for its figures.</span></div></div>
-            <div class="us-pb"><!--@include apps/usage/part-bars.html BARS=sh.ov.hrs--></div>
+          <section class="panel" aria-label="{{sh.ov.hrsTitle}}" data-k="us-hrs">
+            <div class="ph"><div class="col g2"><h2 class="h2">{{sh.ov.hrsTitle}}</h2><span class="sub">{{sh.ov.hrsSub}}</span></div></div>
+            <div class="{{sh.ov.pbCls}}"><!--@include apps/usage/part-bars.html BARS=sh.ov.hrs--></div>
           </section>
         </div>
         <section class="panel" aria-label="Apps" data-k="us-apps">
-          <div class="ph"><div class="col g2"><h2 class="h2">Apps</h2><span class="sub">The same period. Each week is people active in the app, over twelve weeks.</span></div></div>
+          <div class="ph"><div class="col g2"><h2 class="h2">Apps</h2><span class="sub">{{sh.ov.appsSub}}</span></div></div>
           <div class="tbox"><table class="tbl">
-            <thead><tr><th scope="col">App</th><th scope="col">People</th><th scope="col">Each week</th><th scope="col" class="r">Time</th><th scope="col" class="r">Changes saved</th><th scope="col" class="r"><span class="us-sr">Open</span></th></tr></thead>
+            <thead><tr><th scope="col">App</th><th scope="col">People</th><th scope="col">{{sh.ov.eachCol}}</th><th scope="col" class="r">Time</th><th scope="col" class="r">Changes saved</th><th scope="col" class="r"><span class="us-sr">Open</span></th></tr></thead>
             <tbody><sc-for list="{{sh.ov.apps}}" as="a" hint-placeholder-count="6"><tr data-k="{{a.k}}">
               <td><span class="strong">{{a.name}}</span><sc-if value="{{a.hasSince}}" hint-placeholder-val="{{false}}"><div class="sub">{{a.since}}</div></sc-if></td>
               <td><div class="us-mtr"><span class="track"><span class="fill" style="{{a.fill}}"></span></span><span class="num">{{a.people}}</span></div></td>
@@ -103,9 +104,9 @@
           <label class="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><input type="search" aria-label="Find a person" placeholder="Find a person" value="{{sh.pp.q}}" onChange="{{sh.pp.onQ}}"></label>
           <div class="row wrap g6" role="group" aria-label="Show"><sc-for list="{{sh.pp.chips}}" as="c" hint-placeholder-count="4"><button class="{{c.cls}}" type="button" aria-pressed="{{c.pressed}}" data-k="{{c.k}}" onClick="{{c.pick}}">{{c.label}}<span class="cnt">{{c.n}}</span></button></sc-for></div>
         </div>
-        <section class="panel" aria-label="Everyone, last 28 days" data-k="us-people">
+        <section class="panel" aria-label="{{sh.pp.aria}}" data-k="us-people">
           <div class="tbox"><table class="tbl">
-            <thead><tr><th scope="col">Person</th><th scope="col">Active days, last 28</th><th scope="col">Apps, by days in them</th><th scope="col" class="r">Time</th><th scope="col" class="r">Readings posted</th></tr></thead>
+            <thead><tr><th scope="col">Person</th><th scope="col">{{sh.pp.activeCol}}</th><th scope="col">{{sh.pp.appsCol}}</th><th scope="col" class="r">Time</th><th scope="col" class="r">Readings posted</th></tr></thead>
             <tbody><sc-for list="{{sh.pp.rows}}" as="p" hint-placeholder-count="7"><tr class="hov" data-k="{{p.k}}">
               <td><div class="us-who"><span class="avatar">{{p.initials}}</span><div class="col g2"><button class="lnk ink" type="button" aria-label="{{p.openAria}}" onClick="{{p.open}}">{{p.name}}</button><span class="sub">{{p.sub}}</span>
                 <sc-if value="{{p.quiet}}" hint-placeholder-val="{{false}}"><span><span class="pill t-warn">{{p.quietText}}</span></span></sc-if><sc-if value="{{p.left}}" hint-placeholder-val="{{false}}"><span><span class="pill">Left</span></span></sc-if></div></div></td>
@@ -117,7 +118,7 @@
             </tr></sc-for></tbody>
           </table></div>
           <sc-if value="{{sh.pp.hasEmpty}}" hint-placeholder-val="{{false}}"><div class="empty">{{sh.pp.empty}}</div></sc-if>
-          <div class="us-foot us-legrow"><!--@include apps/usage/part-legend.html--><sc-if value="{{sh.pp.anon}}" hint-placeholder-val="{{false}}"><span class="sub push">{{sh.pp.anon}}</span></sc-if></div>
+          <div class="us-foot us-legrow"><div class="us-leg" role="group" aria-label="{{sh.pp.legendAria}}" data-k="us-pp-legend"><sc-for list="{{sh.pp.legend}}" as="l" hint-placeholder-count="5"><span data-k="{{l.k}}"><span class="{{l.cls}}"></span>{{l.t}}</span></sc-for></div><sc-if value="{{sh.pp.anon}}" hint-placeholder-val="{{false}}"><span class="sub push">{{sh.pp.anon}}</span></sc-if></div>
         </section>
       </sc-if>
 
@@ -188,14 +189,14 @@
         <section class="panel" aria-label="The app in figures" data-k="us-atiles"><div class="us-tiles"><sc-for list="{{sh.ap.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div></section>
         <sc-if value="{{sh.ap.note}}" hint-placeholder-val="{{false}}"><div class="hint" data-k="us-anote">{{sh.ap.note}}</div></sc-if>
         <section class="panel" aria-label="Tabs" data-k="us-atabs">
-          <div class="ph"><div class="col g2"><h2 class="h2">Tabs</h2><span class="sub">Visits in the last 28 days, and by how many people</span></div></div>
-          <sc-if value="{{sh.ap.noTabs}}" hint-placeholder-val="{{false}}"><div class="empty">No tabs visited in the last 28 days.</div></sc-if>
+          <div class="ph"><div class="col g2"><h2 class="h2">Tabs</h2><span class="sub">{{sh.ap.tabsSub}}</span></div></div>
+          <sc-if value="{{sh.ap.noTabs}}" hint-placeholder-val="{{false}}"><div class="empty">{{sh.ap.noTabsText}}</div></sc-if>
           <div class="us-pb"><div class="us-hb us-hbw"><sc-for list="{{sh.ap.tabs}}" as="t" hint-placeholder-count="6"><span data-k="{{t.k}}">{{t.name}}</span><span class="us-hbt"><span class="us-hbb" style="{{t.style}}"></span></span><span class="r"><span class="num strong">{{t.visits}}</span> <span class="sub num">{{t.people}}</span></span></sc-for></div></div>
         </section>
         <section class="panel" aria-label="{{sh.ap.sheetsTitle}}" data-k="us-asheets">
           <div class="ph"><div class="col g2"><h2 class="h2">{{sh.ap.sheetsTitle}}</h2><span class="sub">{{sh.ap.sheetsSub}}</span></div></div>
           <sc-if value="{{sh.ap.noSheets}}" hint-placeholder-val="{{false}}"><div class="empty">This app opens no sheets on the list.</div></sc-if>
-          <div class="tbox"><table class="tbl"><thead><tr><th scope="col">{{sh.ap.sheetCol}}</th><th scope="col" class="r">People, 28 days</th><th scope="col" class="r">Uses, 28 days</th><th scope="col" class="r">Uses, 12 weeks</th><th scope="col">Last used</th></tr></thead>
+          <div class="tbox"><table class="tbl"><thead><tr><th scope="col">{{sh.ap.sheetCol}}</th><th scope="col" class="r">{{sh.ap.peopleCol}}</th><th scope="col" class="r">{{sh.ap.usesCol}}</th><th scope="col" class="r">Uses, 12 weeks</th><th scope="col">Last used</th></tr></thead>
             <tbody><sc-for list="{{sh.ap.sheets}}" as="s" hint-placeholder-count="8"><tr data-k="{{s.k}}"><td>{{s.name}}<sc-if value="{{s.never}}" hint-placeholder-val="{{false}}"> <span class="pill t-warn">Never</span></sc-if><sc-if value="{{s.hasCode}}" hint-placeholder-val="{{false}}"><div class="sub">{{s.code}}</div></sc-if></td><td class="r num">{{s.people}}</td><td class="r num">{{s.uses}}</td><td class="r num">{{s.usesAll}}</td><td class="num">{{s.last}}</td></tr></sc-for></tbody></table></div>
           <sc-if value="{{sh.ap.sheetsMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-sheets-more" aria-expanded="{{sh.ap.sheetsMore.open}}" onClick="{{sh.ap.sheetsMore.toggle}}">{{sh.ap.sheetsMore.text}}</button></div></sc-if>
         </section>
@@ -228,6 +229,13 @@
         <section class="panel" aria-label="Your key" data-k="us-skey">
           <div class="ph"><h2 class="h2">Your key</h2></div>
           <div class="sec us-srow"><span class="pill t-ok">{{sh.st.keyText}}</span><span class="sub grow">To change it, set a new USAGE_KEY on Railway, then forget this one and paste the new one.</span><button class="btn sm" type="button" data-k="us-forget-key" onClick="{{sh.st.forgetKey}}">Forget it here</button></div>
+        </section>
+        <section class="panel" aria-label="Time" data-k="us-stime">
+          <div class="ph"><h2 class="h2">Time</h2></div>
+          <div class="sec us-srow">
+            <label class="fld"><span class="lab">Time resolution</span><select class="sel" aria-label="Time resolution" value="{{sh.st.res.v}}" disabled="{{sh.st.res.old}}" onChange="{{sh.st.res.on}}"><sc-for list="{{sh.st.res.opts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <span class="sub grow">{{sh.st.res.hint}}</span>
+          </div>
         </section>
         <section class="panel" aria-label="Keeping" data-k="us-skeep">
           <div class="ph"><h2 class="h2">Keeping</h2></div>

@@ -43,7 +43,9 @@ first; this file adds what changes when Calm talks to the real broker.
   POSTs a batch to /usage with the broker token a minute after the first count, at 200 counts and on
   visibilitychange (hidden) and pagehide (keepalive); fire and forget, and it never touches `C.state.save` or the
   offline state. The broker answers 204 and keeps nothing without USAGE_DB. Its listeners on `document` (capture,
-  passive) and `pagehide` on window are the kit's one exception to "no global listeners".
+  passive) and `pagehide` on window are the kit's one exception to "no global listeners". Since December 1 each
+  batch also carries `slots`: the same counts by the quarter hour they came in (`[q, kind, key, tab, n]`, q the
+  quarter hours since 1970, UTC); a broker from before ignores them.
 - The Analysis Portal's counts (December 1) are its own copy of the same rules (`PortalUsage` in the portal repo's
   app/templates/index.html), sent as app `portal`, client `portal-1`: `open`, `tab` (analysis | view | compare |
   trends), `active`, and `sheet` with `portal.<action>`. The page posts them to its own server (POST /api/usage, no
@@ -51,7 +53,8 @@ first; this file adds what changes when Calm talks to the real broker.
   `USAGE_TOKEN` on the portal's server; unset, as on the test portal, the counts are dropped). The broker takes that
   token for the portal's counts only (403 for another app's) and for nothing else. Who: the Hub's portal tile adds
   `#hub=<base64 of {email, expiresAt}>` to the portal's address; the page keeps it (`portal_hub_v1`) until
-  `expiresAt` and takes it out of the address at once.
+  `expiresAt` and takes it out of the address at once. Its batches carry `slots` too (December 1), and its server
+  passes them on when they're a list.
 
 ## Hooks a shell defines (all in apps/<app>/shell.js; only called when LIVE)
 ```
@@ -147,6 +150,12 @@ Settings. The key is kept in this browser (`rd_usage_key`) only after it opened 
 key screen; a 503 says which of USAGE_DB and USAGE_KEY the broker lacks. APP_LIVE_READY reads `page`, `person` and
 `app`. The portal is a seventh app there (`portal`): its tabs by their names, its actions under Actions, its analyses
 run in place of saves, a line on who its counts name with its unnamed minutes, and a link to it at its own address.
+The time resolution (December 1) is the broker's setting `resolution` (15m | 30m | 1h | day | month; PATCH
+/usage/settings, then `usLoad` again): finer than a day, `usLoad` also reads GET /usage/slots for the quarter hours of
+the longest period and the one before, to the one in progress; by the month, GET /usage/days for twelve months from
+the first of the month a year before. Each window ends at the last whole unit before the load (`D.usage.at`), on the
+local clock (`off`, minutes east of UTC then). A broker without `resolution` in its settings is from before: Day, and
+the Settings choice is disabled. No quarter hours at all, finer than a day: a note says so.
 
 ## Settings in live builds
 - Hide every simulation (offline / teammate / conflict / slow or failed loads / "Restore the sample data" /

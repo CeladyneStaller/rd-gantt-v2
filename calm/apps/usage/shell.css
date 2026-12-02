@@ -40,6 +40,13 @@
 .us-bv{font-size:11.5px;font-weight:600;margin-bottom:3px;white-space:nowrap}
 .us-x{grid-column:2;display:flex;gap:8px;padding:6px 4px 0;font-size:11.5px;color:var(--muted)}
 .us-x span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
+/* a bar each quarter hour, half hour or hour (December 1): 96 to a chart */
+.us-dense .us-bars,.us-dense .us-x{gap:2px;padding-left:2px;padding-right:2px}
+.us-dense .us-bar{border-radius:2px 2px 0 0}
+/* its labels on round hours, each centred on its bar; the first and last kept inside the chart */
+.us-dense .us-x span{display:flex;justify-content:center}
+.us-dense .us-x span:first-child{justify-content:flex-start}
+.us-dense .us-x span:last-child{justify-content:flex-end}
 .us-tip{position:absolute;z-index:3;top:0;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--pri);color:var(--pri-ink);font-size:12px;line-height:1.4;box-shadow:var(--shadow-pop);white-space:nowrap;pointer-events:none}
 .us-tip .t2{opacity:.8}
 .us-mtr{display:flex;align-items:center;gap:10px;min-width:150px}

@@ -1,5 +1,6 @@
 /* The Usage board's sample (November 30): 24 weeks of made-up counts for the sample roster, to the sample's today, as
-   GET /usage/days returns them ({ cols, rows }), with the usage settings and four releases dated from today. One seeded
+   GET /usage/days returns them ({ cols, rows }), with the usage settings and four releases dated from today; and
+   (December 1) the last eight days and today to 4:20 PM by the quarter hour, as GET /usage/slots returns them. One seeded
    run, so every scenario sees the same numbers. Nothing here is real use. */
 function seed_usage(S) {
   let x = 20261130;
@@ -89,9 +90,70 @@ function seed_usage(S) {
     });
   }
   const rows = Object.keys(out).sort().map((k) => { const p = k.split('|'); return [p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], out[k]]; });
+  /* by the quarter hour (December 1), as GET /usage/slots sends them: the last eight days' counts, each person's
+     session in an app from a start in the working day (its active minutes fifteen to a quarter hour, the rest at its
+     start), and today's to 4:20 PM, the sample's now. From a random run of its own, so the day counts before today
+     stay as they were; today's day counts are its quarter hours added up, as a page sends both */
+  let z = 20261202;
+  const rnd3 = () => { z = (z + 0x6D2B79F5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const QMS = 900000, ymd = S.todayIso.split('-').map(Number);
+  const at = new Date(ymd[0], ymd[1] - 1, ymd[2], 16, 20).getTime();
+  const q8 = (k) => Math.floor(new Date(ymd[0], ymd[1] - 1, ymd[2] + k, 8, 0).getTime() / QMS);   // 8:00 on day k
+  const qs = {};
+  const qput = (q, rest, n) => { const k = q + '|' + rest; qs[k] = (qs[k] || 0) + n; };
+  /* a session's counts from quarter hour q: its minutes fifteen at a time, to now at most; its other counts at q */
+  const spread = (q, who, mins, others) => {
+    others.forEach((o) => qput(q, o[0], o[1]));
+    for (let i = 0, left = mins; left > 0; i++) {
+      const fit = Math.min(15, left, Math.floor((at - (q + i) * QMS) / 60000));
+      if (fit <= 0) break;
+      qput(q + i, who, fit);
+      left -= fit;
+    }
+  };
+  for (let k = -8; k <= -1; k++) {
+    const d = iso(k), sess = {};
+    Object.keys(out).sort().forEach((key) => {
+      const p = key.split('|');
+      if (p[0] !== d) return;
+      const sk = [p[1], p[2], p[6], p[7]].join('|'), x = sess[sk] || (sess[sk] = { active: null, others: [] });
+      const rest = [p[1], p[2], p[3], p[4], p[5], p[6], p[7]].join('|');
+      if (p[3] === 'active') x.active = [rest, out[key]]; else x.others.push([rest, out[key]]);
+    });
+    Object.keys(sess).forEach((sk) => {
+      const x = sess[sk], q = q8(k) + Math.floor(rnd3() * 28);   // from 8:00 to 2:45 PM
+      spread(q, x.active ? x.active[0] : null, x.active ? x.active[1] : 0, x.others);
+    });
+  }
+  const wd0 = wd(0);
+  Object.keys(P).forEach((email) => {
+    const [conf, phone, apps] = P[email];
+    Object.keys(apps).forEach((app) => {
+      let [p0, m] = apps[app];
+      if (wd0 >= 5 || email === 'ken@celadyne.com' || email === 'lena@celadyne.com' || rnd3() >= p0) return;
+      const src = rnd3() < conf ? 'embed' : 'direct', dev = rnd3() < phone ? 'phone' : 'desktop', tab = TABS[app][0];
+      const mins = Math.max(3, Math.round(m * (0.5 + rnd3())));
+      const others = [[[email, app, 'open', '', '', src, dev].join('|'), 1], [[email, app, 'tab', tab, tab, src, dev].join('|'), 1]];
+      if (rnd3() < 0.5) others.push([[email, app, 'save', DOC[app], tab, src, dev].join('|'), 1 + Math.floor(rnd3() * 3)]);
+      if ((SHEETS[app] || []).length && rnd3() < 0.6) { const sh = SHEETS[app][Math.floor(rnd3() * SHEETS[app].length)][0]; others.push([[email, app, 'sheet', sh, tab, src, dev].join('|'), 1]); }
+      spread(q8(0) + Math.floor(rnd3() * 33), [email, app, 'active', '', tab, src, dev].join('|'), mins, others);   // from 8:00 to 4:00 PM
+    });
+  });
+  spread(q8(0) + 12, ['', 'exec', 'active', '', 'overview', 'embed', 'desktop'].join('|'), 9, []);   // 11:00: someone with no sign-in
+  /* Toru in Execution since 3:30 PM for an hour, still there at 4:20: counted to now, and the quarter hour in
+     progress isn't shown yet */
+  spread(q8(0) + 30, ['toru@celadyne.com', 'exec', 'active', '', 'gates', 'direct', 'desktop'].join('|'), 60,
+    [[['toru@celadyne.com', 'exec', 'open', '', '', 'direct', 'desktop'].join('|'), 1], [['toru@celadyne.com', 'exec', 'tab', 'gates', 'gates', 'direct', 'desktop'].join('|'), 1],
+      [['toru@celadyne.com', 'exec', 'sheet', 'gates.revise', 'gates', 'direct', 'desktop'].join('|'), 1], [['toru@celadyne.com', 'exec', 'save', 'exec', 'gates', 'direct', 'desktop'].join('|'), 2]]);
+  const slots = Object.keys(qs).sort().map((k) => { const p = k.split('|'); return [Number(p[0]), p[1], p[2], p[3], p[4], p[5], p[6], p[7], qs[k]]; });
+  const q0 = Math.floor(new Date(ymd[0], ymd[1] - 1, ymd[2]).getTime() / QMS), td = {};
+  slots.forEach((r) => { if (r[0] < q0) return; const k = r.slice(1, 8).join('|'); td[k] = (td[k] || 0) + r[8]; });
+  Object.keys(td).sort().forEach((k) => { rows.push([iso(0)].concat(k.split('|')).concat([td[k]])); });
   S.usage = {
     raw: { cols: ['day', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'], rows: rows },
-    settings: { keepDays: 396, includeMe: false, firstDay: rows.length ? rows[0][0] : null, bytes: 1300000 },
+    slots: { cols: ['q', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'], rows: slots },
+    at: at,
+    settings: { keepDays: 396, includeMe: false, resolution: 'day', firstDay: rows.length ? rows[0][0] : null, bytes: 1300000 },
     releases: [
       { id: 'orders-app', name: 'Orders app', day: iso(-28), app: 'orders' },
       { id: 'ship-out-samples', name: 'Ship Out Samples', day: iso(-25), app: 'orders', kind: 'tab', key: 'ship' },

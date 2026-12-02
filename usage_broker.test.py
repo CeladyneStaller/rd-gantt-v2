@@ -3,7 +3,8 @@ App usage on the broker Railway runs (November 30, 2026): broker/broker.py's `ap
 broker/usage_routes.py over broker/usage_store.py. Driven over HTTP in-process (FastAPI TestClient) against a
 real SQLite file in a temporary folder; nothing else is faked.
 
-What it holds: POST /usage takes the shared broker token and keeps only code names and counts; the Analysis
+What it holds: POST /usage takes the shared broker token and keeps only code names and counts, by the day and by
+the quarter hour (December 1); the Analysis
 Portal's server adds the portal's counts with USAGE_POST_TOKEN, which opens nothing else (December 1); the reads, the
 settings and forgetting a person answer only to USAGE_KEY; with no USAGE_DB nothing is kept and the reads say
 so; the kept span prunes; /health says whether usage is kept without showing any of it.
@@ -16,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("RD_SRC") or HERE
@@ -75,6 +77,14 @@ def days(frm=None, to=None, headers=UKEY):
     return T.get(f"/usage/days?from={frm or D1}&to={to or D0}", headers=headers)
 
 
+Q0 = int(time.time()) // 900   # the quarter hour now, worked out here
+QD = lambda d: (d - datetime.date(1970, 1, 1)).days * 96     # a day's first quarter hour
+
+
+def quarters(frm=None, to=None, headers=UKEY):
+    return T.get(f"/usage/slots?from={Q0 - 96 if frm is None else frm}&to={Q0 + 1 if to is None else to}", headers=headers)
+
+
 try:
     # ---- nothing kept: no USAGE_DB --------------------------------------------------------------------
     r = T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=AUTH)
@@ -83,6 +93,7 @@ try:
     ok(not os.path.exists(DB), "no USAGE_DB: no file is made")
     os.environ["USAGE_KEY"] = KEY
     eq(days().status_code, 503, "no USAGE_DB: the reads answer 503")
+    eq(quarters().status_code, 503, "no USAGE_DB: the quarter hours too")
     ok("USAGE_DB" in days().json().get("detail", ""), "no USAGE_DB: the 503 says what to set")
     h = T.get("/health").json().get("usage")
     eq(h, {"kept": False, "readable": True, "portal": False}, "/health: not kept, readable, no portal token")
@@ -180,6 +191,45 @@ try:
     e, a, s, d, rows = store.clean_batch(batch([[D0, "save", "exec", "", 1440], [D0, "save", "exec", "", 5]]))
     eq(rows, [(D0, "save", "exec", "", 1440)], "a count adds up to at most a day's minutes")
 
+    # ---- by the quarter hour (December 1): `slots` beside `counts`, kept in their own table -----------------------
+    eq(quarters().json()["rows"], [], "the counts sent without slots (pages from before) keep no quarter hours")
+    r = T.post("/usage", json=batch([[D0, "open", "", "gates", 1], [D0, "active", "", "gates", 9]], email="ines@celadyne.com",
+                                    slots=[[Q0 - 1, "active", "", "gates", 4], [Q0, "active", "", "gates", 5], [Q0, "open", "", "gates", 1]]), headers=AUTH)
+    eq(r.status_code, 204, "a page's counts with their quarter hours: 204")
+    j = quarters().json()
+    eq(j["cols"], ["q", "email", "app", "kind", "key", "tab", "src", "dev", "n"], "the quarter hours' columns")
+    eq(sorted((x[0] - Q0, x[3], x[8]) for x in j["rows"]), [(-1, "active", 4), (0, "active", 5), (0, "open", 1)], "each quarter hour with its count")
+    ok(all(x[1:3] == ["ines@celadyne.com", "exec"] and x[5:8] == ["gates", "direct", "desktop"] for x in j["rows"]), "the person, app, tab, where and device on each")
+    eq(sorted((x[3], x[8]) for x in days().json()["rows"] if x[1] == "ines@celadyne.com"), [("active", 9), ("open", 1)], "and the day counts as before")
+    T.post("/usage", json=batch([], email="ines@celadyne.com", slots=[[Q0, "active", "", "gates", 2], [Q0, "active", "", "gates", 1]]), headers=AUTH)
+    eq([x[8] for x in quarters().json()["rows"] if x[0] == Q0 and x[3] == "active"], [8], "the same quarter hour again adds up, within a request and across requests")
+    T.post("/usage", json=batch([], email="ines@celadyne.com", src="embed", dev="phone", slots=[[Q0, "active", "", "gates", 1]]), headers=AUTH)
+    eq(len([x for x in quarters().json()["rows"] if x[0] == Q0 and x[3] == "active"]), 2, "embedded on a phone is its own quarter-hour row")
+    before_q = len(quarters(Q0 - 400, Q0 + 200).json()["rows"])
+    bad_q = [[Q0 - 193, "open", "", "", 1], [Q0 + 97, "open", "", "", 1], [True, "open", "", "", 1], [float(Q0), "open", "", "", 1], [str(Q0), "open", "", "", 1],
+             [Q0, "keystroke", "", "", 1], [Q0, "tab", "Stage gates", "", 1], [Q0, "open", "x", "", 1], [Q0, "refused", "teapot", "", 1],
+             [Q0, "save", "exec", "", 0], [Q0, "save", "exec", "", 1441], [Q0, "save", "exec", "", True], [Q0, "tab", "gates"], "a string", [Q0, "tab", None, "", 1]]
+    eq(T.post("/usage", json=batch([[D0, "open", "", "", 1]], email="ines@celadyne.com", slots=bad_q), headers=AUTH).status_code, 204,
+       "quarter hours that can't be kept still answer 204")
+    eq(len(quarters(Q0 - 400, Q0 + 200).json()["rows"]), before_q, "none of them is kept: more than two days back or a day ahead, not a whole number, and what a day count can't be")
+    ok(Q0 - 192 in [x[0] for x in [list(t) for t in store.clean_slots({"slots": [[Q0 - 192, "open", "", "", 1], [Q0 + 96, "open", "", "", 1]]})]], "two days back is kept")
+    eq(store.clean_slots({"slots": [[Q0, "save", "exec", "", 1440], [Q0, "save", "exec", "", 5]]}), [(Q0, "save", "exec", "", 1440)], "a quarter hour adds up to at most MAX_N")
+    eq([store.clean_slots(b) for b in ({"slots": "many"}, {"slots": None}, {"slots": 5}, {}, [1])], [[], [], [], [], []], "slots that aren't a list: none, and the day counts still go")
+    eq(T.post("/usage", json=batch([[D0, "open", "", "", 1]], email="ines@celadyne.com", slots=[[Q0, "active", "", "", 1]] * 201), headers=AUTH).status_code, 413,
+       "413 for more than 200 quarter hours")
+    eq(T.post("/usage", json=batch([], email="ines@celadyne.com", slots=[[Q0, "active", "", "", 1]] * 200), headers=AUTH).status_code, 204, "200 are fine")
+    eq(T.post("/usage", json=pb([], slots=[[Q0, "sheet", "portal.run", "analysis", 1]]), headers=PKEY).status_code, 204, "the portal's server adds its quarter hours too")
+    ok(any(x[2] == "portal" and x[4] == "portal.run" for x in quarters().json()["rows"]), "kept as the portal's")
+    eq(T.post("/usage", json=pb([], app="exec", client="calm-1", slots=[[Q0, "open", "", "", 1]]), headers=PKEY).status_code, 403, "and only the portal's")
+    eq(quarters(headers={}).status_code, 401, "GET /usage/slots with no key: 401")
+    eq(quarters(headers=AUTH).status_code, 401, "GET /usage/slots with the broker token: 401")
+    eq(quarters(headers=PKEY).status_code, 401, "GET /usage/slots with the portal's token: 401")
+    eq([quarters(a, b).status_code for a, b in (("x", Q0), (Q0, "1e5"), (-5, Q0), (Q0, Q0 - 1), ("²", Q0), ("1" * 13, "1" * 13))], [400] * 6,
+       "400 for a quarter hour that isn't a whole number, or to before from")
+    eq([quarters(Q0 - 1344, Q0).status_code, quarters(Q0 - 1343, Q0).status_code], [400, 200], "at most 14 days of quarter hours")
+    eq(len(quarters(Q0, Q0).json()["rows"]) < len(quarters().json()["rows"]), True, "the range is applied")
+    eq(sorted(set(x[0] for x in quarters(Q0 - 1, Q0 - 1).json()["rows"])), [Q0 - 1], "both ends included")
+
     # ---- the reads take only the usage key ----------------------------------------------------------------
     eq(days(headers={}).status_code, 401, "GET /usage/days with no key: 401")
     eq(days(headers=AUTH).status_code, 401, "GET /usage/days with the broker token: 401")
@@ -194,31 +244,53 @@ try:
     eq(len(days(frm=D0, to=D0).json()["rows"]) < len(days().json()["rows"]), True, "the range is applied")
     os.environ["USAGE_KEY"] = ""
     eq(days().status_code, 503, "USAGE_KEY unset: the reads stay closed (503)")
+    eq(quarters().status_code, 503, "USAGE_KEY unset: the quarter hours too")
     eq(T.get("/health").json()["usage"]["readable"], False, "/health: not readable without USAGE_KEY")
     os.environ["USAGE_KEY"] = KEY
 
     # ---- settings and the kept span ------------------------------------------------------------------------
     s = T.get("/usage/settings", headers=UKEY).json()
     eq((s["keepDays"], s["includeMe"]), (396, False), "settings: 13 months kept, you left out, by default")
+    eq(s["resolution"], "day", "settings: the page's resolution is a day by default (December 1)")
+    eq([T.patch("/usage/settings", json={"resolution": v}, headers=UKEY).json()["resolution"] for v in ("15m", "30m", "1h", "month", "day")],
+       ["15m", "30m", "1h", "month", "day"], "settings: each resolution kept")
+    T.patch("/usage/settings", json={"resolution": "15m"}, headers=UKEY)
+    eq(T.get("/usage/settings", headers=UKEY).json()["resolution"], "15m", "settings: read back")
+    eq([T.patch("/usage/settings", json={"resolution": v}, headers=UKEY).status_code for v in ("5m", 15, "", None, "Day")], [400] * 5,
+       "settings: 400 for a resolution not offered")
+    T.patch("/usage/settings", json={"resolution": "day"}, headers=UKEY)
+    con = store._connect()
+    with con:
+        con.execute("INSERT INTO settings (k, v) VALUES ('resolution', '\"5m\"') ON CONFLICT (k) DO UPDATE SET v = excluded.v")
+    con.close()
+    eq(T.get("/usage/settings", headers=UKEY).json()["resolution"], "day", "settings: a resolution stored that isn't offered reads as a day")
+    T.patch("/usage/settings", json={"resolution": "day"}, headers=UKEY)
     eq(s["firstDay"], D1, "settings: the first day kept")
     ok(isinstance(s["bytes"], int) and s["bytes"] > 0, "settings: the store's size")
     old = (TODAY - datetime.timedelta(days=200)).isoformat()
     older = (TODAY - datetime.timedelta(days=400)).isoformat()
-    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(old, "open", "", "", 1), (older, "open", "", "", 1)], today=TODAY - datetime.timedelta(days=400))
+    Qold, Qolder, Qedge = QD(TODAY - datetime.timedelta(days=200)), QD(TODAY - datetime.timedelta(days=400)), QD(TODAY - datetime.timedelta(days=396))
+    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(old, "open", "", "", 1), (older, "open", "", "", 1)], today=TODAY - datetime.timedelta(days=400),
+                 slots=[(Qold, "open", "", "", 1), (Qolder, "open", "", "", 1), (Qedge, "open", "", "", 1), (Qedge - 1, "open", "", "", 1)])
     span = lambda: [x[0] for x in days(frm=(TODAY - datetime.timedelta(days=400)).isoformat()).json()["rows"] if x[1] == "erin@celadyne.com"]
+    qspan = lambda: sorted(x[0] for x in store.quarters(0, Q0 + 96)["rows"] if x[1] == "erin@celadyne.com")
     eq(sorted(span()), sorted([old, older]), "rows written on their own day are there")
+    eq(qspan(), sorted([Qolder, Qedge - 1, Qedge, Qold]), "and their quarter hours")
     store._PRUNED["day"] = None
     store.record("erin@celadyne.com", "exec", "direct", "desktop", [(D0, "open", "", "", 1)])
     eq(sorted(span()), sorted([old, D0]), "the first write of a day deletes what is older than 13 months")
+    eq(qspan(), [Qedge, Qold], "the quarter hours too, from the same day on")
     r = T.patch("/usage/settings", json={"keepDays": 183}, headers=UKEY)
     eq(r.status_code, 200, "keep 6 months: 200")
     eq(r.json()["keepDays"], 183, "keep 6 months: kept")
     eq(span(), [D0], "changing to 6 months deletes what is older at once")
+    eq(qspan(), [], "its quarter hours too")
     eq(T.patch("/usage/settings", json={"keepDays": 0, "includeMe": True}, headers=UKEY).json()["includeMe"], True, "include me by default: kept")
-    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(older, "open", "", "", 1)], today=TODAY - datetime.timedelta(days=400))
+    store.record("erin@celadyne.com", "exec", "direct", "desktop", [(older, "open", "", "", 1)], today=TODAY - datetime.timedelta(days=400), slots=[(Qolder, "open", "", "", 1)])
     store._PRUNED["day"] = None
     store.record("erin@celadyne.com", "exec", "direct", "desktop", [(D0, "open", "", "", 1)])
     eq(sorted(span()), sorted([older, D0]), "kept for good: nothing is deleted")
+    eq(qspan(), [Qolder], "nor a quarter hour")
     for body, what in (({"keepDays": 30}, "a span not offered"), ({"keepDays": True}, "a span that's true"), ({"keepDays": False}, "a span that's false"), ({"includeMe": "yes"}, "include me as text"),
                        ({"colour": "blue"}, "an unknown setting"), ({}, "nothing"), ([1], "a list")):
         eq(T.patch("/usage/settings", json=body, headers=UKEY).status_code, 400, "settings: 400 for " + what)
@@ -226,13 +298,15 @@ try:
 
     # ---- forgetting a person ------------------------------------------------------------------------------
     T.post("/usage", json=batch([[D0, "open", "", "", 1]], email="lena@celadyne.com"), headers=AUTH)
-    T.post("/usage", json=batch([[D0, "active", "", "", 3]], email="lena@celadyne.com", app="mine"), headers=AUTH)
+    T.post("/usage", json=batch([[D0, "active", "", "", 3]], email="lena@celadyne.com", app="mine", slots=[[Q0, "active", "", "", 3]]), headers=AUTH)
     r = T.post("/usage/forget", json={"email": "Lena@celadyne.com"}, headers=UKEY)
     eq(r.status_code, 200, "forget a person: 200")
-    eq(r.json(), {"email": "lena@celadyne.com", "deleted": 2}, "forget a person: how many rows went")
+    eq(r.json(), {"email": "lena@celadyne.com", "deleted": 3}, "forget a person: how many rows went, her quarter hours with them")
     rows = days().json()["rows"]
     ok(not any(x[1] == "lena@celadyne.com" for x in rows), "her rows are gone")
+    ok(not any(x[1] == "lena@celadyne.com" for x in quarters().json()["rows"]), "and her quarter hours")
     ok(any(x[1] == "toru@celadyne.com" for x in rows), "everyone else's stay")
+    ok(any(x[1] == "ines@celadyne.com" for x in quarters().json()["rows"]), "their quarter hours too")
     for body, what in (({"email": "nobody"}, "a bad email"), ({}, "no email"), ([], "a list")):
         eq(T.post("/usage/forget", json=body, headers=UKEY).status_code, 400, "forget: 400 for " + what)
 
@@ -244,7 +318,7 @@ try:
 
     # ---- the browser can make these calls (CORS) --------------------------------------------------------------
     pre = {"Origin": "https://celadynestaller.github.io", "Access-Control-Request-Headers": "authorization,content-type"}
-    for method, path in (("POST", "/usage"), ("GET", "/usage/days?from=" + D1 + "&to=" + D0), ("PATCH", "/usage/settings"), ("POST", "/usage/forget")):
+    for method, path in (("POST", "/usage"), ("GET", "/usage/days?from=" + D1 + "&to=" + D0), ("GET", "/usage/slots?from=1&to=2"), ("PATCH", "/usage/settings"), ("POST", "/usage/forget")):
         r = T.options(path, headers=dict(pre, **{"Access-Control-Request-Method": method}))
         eq(r.status_code, 200, f"CORS preflight for {method} {path.split('?')[0]}: 200")
     r = T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=dict(AUTH, Origin="https://celadynestaller.github.io"))
@@ -265,12 +339,13 @@ try:
     # ---- writers at once ----------------------------------------------------------------------------------------------
     def writer():
         for _ in range(25):
-            T.post("/usage", json=batch([[D0, "active", "", "kanban", 1]], email="maya@celadyne.com"), headers=AUTH)
+            T.post("/usage", json=batch([[D0, "active", "", "kanban", 1]], email="maya@celadyne.com", slots=[[Q0, "active", "", "kanban", 1]]), headers=AUTH)
     th = [threading.Thread(target=writer) for _ in range(8)]
     [t.start() for t in th]
     [t.join() for t in th]
     n = sum(x[8] for x in days().json()["rows"] if x[1] == "maya@celadyne.com" and x[5] == "kanban")
     eq(n, 200, "eight pages writing at once: every count kept")
+    eq(sum(x[8] for x in quarters().json()["rows"] if x[1] == "maya@celadyne.com" and x[5] == "kanban"), 200, "and every quarter hour")
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 
