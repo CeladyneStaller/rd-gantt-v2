@@ -2279,7 +2279,7 @@ const T8 = (label, v) => s.type(label, v, ED);
 const LD8 = (i, side) => { const x = U8().build.units.rows[i][side].load; return [x.v, x.fx, x.entered]; };
 const NOTE8 = ['**Base membrane:** BF-12, lot L2611-04, order #4471-12', '**sPPSU:** 18 wt%, batch SP-1126-02', '**Blade height:** 10 mil', '**Crosslinker:** XL-2, 0.10 per RU',
   '**Solvent type:** NMP', '**Crosslinking conditions:** 120 °C, 4 h, under vacuum', '**Glue layer:** 5 wt%, 2 layers, 4 mil blade height',
-  '**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²',
+  '**Decal conditions:** 500 psi(g), 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²',
   '**Cathode catalyst tape:** Pt/C C-1119, Pt/C, 0.32 mg/cm²', '**Sample catalyst loading:**', '- CT-1: anode decal 93%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²',
   '- CT-2: anode decal 92%, 0.40 mg/cm²; cathode decal 96%, 0.31 mg/cm²', '- CT-3: anode decal 88%, 0.38 mg/cm²; cathode decal 94%, 0.30 mg/cm². *Anode edge lifted on transfer; trimmed 2 mm.*',
   '- CT-4: anode decal 94%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²', '- CT-5: anode decal 93%, 0.41 mg/cm²; cathode decal 97%, 0.31 mg/cm²', '- CT-6: anode decal 92%, 0.40 mg/cm²; cathode decal 95%, 0.30 mg/cm²'].join('\n');
@@ -2300,8 +2300,11 @@ s.step('The technical update: how a line was made, each CCM’s tapes and loadin
   s.check('Has a glue layer', true, ED);
   s.eq('…ticked', U8().build.rows[6].fields.map((f) => f.aria), ['Glue layer solution, wt%', 'Glue layers', 'Glue layer blade height, mil']);
   T8('Glue layer solution, wt%', '5'); T8('Glue layers', '2'); T8('Glue layer blade height, mil', '4');
-  T8('Decal pressure, psi', '500'); T8('Decal time, min', '3'); T8('Decal temperature, °C', '140');
-  T8('Anode decal length, mm', '70.7'); T8('Anode decal width, mm', '70.7'); T8('Cathode decal length, mm', '70.7'); T8('Cathode decal width, mm', '70.7');
+  s.eq('the decal row: a unit picked beside the pressure and each size, ft-lb and cm until changed (December 2, canvas row 9: D-1, D-2)',
+    U8().build.rows[7].fields.map((f) => (f.units ? f.units.aria + ' ' + f.units.v + ' ' + f.units.opts.map((o) => o.label).join('/') : f.aria)),
+    ['Decal pressure units ft-lb psi(g)/ft-lb', 'Decal time, min', 'Decal temperature, °C', 'Anode decal units cm in/cm/mm', 'Cathode decal units cm in/cm/mm']);
+  T8('Decal pressure', '500'); T8('Decal pressure units', 'psi(g)'); T8('Decal time, min', '3'); T8('Decal temperature, °C', '140');
+  T8('Anode decal length', '70.7'); T8('Anode decal width', '70.7'); T8('Anode decal units', 'mm'); T8('Cathode decal length', '70.7'); T8('Cathode decal width', '70.7'); T8('Cathode decal units', 'mm');
   T8('Anode tape name', 'IrOx A-1126'); T8('Anode tape catalyst species', 'IrO₂'); T8('Anode tape catalyst loading, mg/cm²', '0.44');
   T8('Cathode tape name', 'Pt/C C-1119'); T8('Cathode tape catalyst species', 'Pt/C'); T8('Cathode tape catalyst loading, mg/cm²', '0.32');
   [['CT-1', 93, 95], ['CT-2', 92, 96], ['CT-3', 88, 94], ['CT-4', 94, 95], ['CT-5', 93, 97], ['CT-6', 92, 95]].forEach(([n, a, c]) => { T8(n + ' anode decal, %', String(a)); T8(n + ' cathode decal, %', String(c)); });
@@ -2320,6 +2323,7 @@ s.step('The technical update: how a line was made, each CCM’s tapes and loadin
   const m = byNo(1045).lines[0].made;
   s.eq('saved: the names given, the inputs as typed, the note, what the inputs wrote', [toasts().slice(-1), m.names, m.build.glue, m.tapes.a.map((t) => t.load), m.units['CT-3'], m.notes === NOTE8, Object.keys(m.noteFrom).length, m.proc],
     [['Technical update saved. Serial numbers CT-1 thru CT-6.'], 'CT-1 thru CT-6', { wt: '5', layers: '2', blade: '4', on: true }, ['0.44'], { a: '88', aL: '0.38', c: '94', note: 'Anode edge lifted on transfer; trimmed 2 mm.' }, true, 17, undefined]);
+  s.eq('…the decal conditions with the units picked', m.build.decal, { pres: '500', min: '3', temp: '140', aL: '70.7', aW: '70.7', cL: '70.7', cW: '70.7', presU: 'psi(g)', aU: 'mm', cU: 'mm' });
   s.eq('the order’s sheet: the note under Production notes, formatted', [s.vals.ord.order.upd.rows[0].items.map((x) => x.label).slice(-1), !!s.vals.ord.order.upd.rows[0].items.slice(-1)[0].rich], [['Production notes'], true]);
   s.click('Change the update', { within: 'Technical update' });
   s.eq('opened again: as saved, nothing rewritten, nothing asked', [U8().notes === NOTE8, U8().nt.said, U8().nt.both, LD8(2, 'a'), U8().build.units.rows[2].note.v], [true, '', [], ['0.38', 'Entered', true], 'Anode edge lifted on transfer; trimmed 2 mm.']);
@@ -2454,6 +2458,88 @@ s.step('Other lines: a membrane’s rows and its Total blade height (N-2, N-3); 
   s.eq('a stack: as before', [U8().build, U8().nt, U8().notesLabel, U8().proc.map((p) => p.label)], [null, null, 'Notes on the build', ['Cells per stack, as built', 'Compression']]);
   s.c.closeAllSheets(); s.render();
   s.clean('other lines');
+});
+
+/* ---------------------------------------------------------- 22. the decal's units and presses (December 2, after the build;
+   canvas row 9): the pressure in psi(g) or ft-lb (D-1), each size in in, cm or mm (D-2), Add a decal press for a protocol
+   that presses every unit again (D-3), a line per press in the note (D-5); a line saved before units could be picked */
+const DEC8 = () => U8().build.rows.filter((r) => /^Decal/.test(r.label));
+const UN8 = (r) => r.fields.filter((f) => f.units).map((f) => f.units.aria + ' ' + f.units.v);
+const DL8 = () => U8().notes.split('\n').filter((t) => /^\*\*Decal/.test(t));
+s.step('The decal’s units and a second press: psi(g) or ft-lb, in, cm or mm, Add a decal press, a line per press (December 2, canvas row 9)', () => {
+  as('erin@celadyne.com');
+  openOrder(1048);
+  s.click('Technical update');
+  s.eq('one press: Decal conditions, ft-lb and cm until changed, nothing to take out; Add a decal press under it, for an MEA',
+    [DEC8().map((r) => r.label), UN8(DEC8()[0]), !!DEC8()[0].rm, U8().build.press.hint], [['Decal conditions'], ['Decal pressure units ft-lb', 'Anode decal units cm', 'Cathode decal units cm'], false,
+      'Add one when the protocol presses each MEA again.']);
+  T8('Decal pressure', '25'); T8('Decal time, min', '10'); T8('Anode decal length', '2.78'); T8('Anode decal width', '2.78'); T8('Anode decal units', 'in');
+  s.eq('the note says each value in the unit picked, nothing converted', DL8(), ['**Decal conditions:** 25 ft-lb, 10 min; anode decal 2.78 × 2.78 in']);
+  s.click('Add a decal press', ED);
+  s.eq('a second press: a row each, named by press, with all the same boxes; the second can be taken out; every MEA goes through each',
+    [DEC8().map((r) => r.label + (r.rm ? ' (' + r.rm.aria + ')' : '')), DEC8()[1].fields.map((f) => f.aria || f.a.aria), UN8(DEC8()[1]), U8().build.press.hint],
+    [['Decal press 1', 'Decal press 2 (Remove decal press 2)'], ['Decal press 2 pressure', 'Decal press 2 time, min', 'Decal press 2 temperature, °C', 'Decal press 2 anode decal length',
+      'Decal press 2 cathode decal length'], ['Decal press 2 pressure units ft-lb', 'Decal press 2 anode decal units cm', 'Decal press 2 cathode decal units cm'],
+    'Every MEA goes through each press, in this order.']);
+  T8('Decal press 2 pressure', '500'); T8('Decal press 2 pressure units', 'psi(g)'); T8('Decal press 2 temperature, °C', '140');
+  T8('Decal press 2 cathode decal length', '7.07'); T8('Decal press 2 cathode decal width', '7.07');
+  s.eq('the note: a line per press where Decal conditions was, the first renamed (D-5)', [DL8(), U8().nt.said],
+    [['**Decal press 1:** 25 ft-lb, 10 min; anode decal 2.78 × 2.78 in', '**Decal press 2:** 500 psi(g), 140 °C; cathode decal 7.07 × 7.07 cm'], 'Wrote 2 lines from the inputs.']);
+  T8('Decal press 2 temperature, °C', 'hot');
+  s.eq('a check names the press', U8().problem, 'Decal press 2 temperature, °C must be a number.');
+  T8('Decal press 2 temperature, °C', '140');
+  s.click('Add a decal press', ED);
+  T8('Decal press 3 time, min', '2');
+  s.click('Remove decal press 2', ED);
+  s.eq('the second taken out: the third moves up with what was typed in it', [DEC8().map((r) => r.label), DEC8()[1].fields[1].v, DL8()],
+    [['Decal press 1', 'Decal press 2'], '2', ['**Decal press 1:** 25 ft-lb, 10 min; anode decal 2.78 × 2.78 in', '**Decal press 2:** 2 min']]);
+  s.click('Add a decal press', ED);
+  s.clean('two presses and a blank one');
+  s.click('Save update');
+  const m = () => byNo(1048).lines[0].made;
+  s.eq('saved: each press as typed, a unit beside each value, the blank third left out', [m().build.decal, m().build.decal2, m().build.decal3, m().notes.split('\n').filter((t) => /Decal/.test(t))],
+    [{ pres: '25', min: '10', aL: '2.78', aW: '2.78', presU: 'ft-lb', aU: 'in' }, { min: '2' }, undefined, ['**Decal press 1:** 25 ft-lb, 10 min; anode decal 2.78 × 2.78 in', '**Decal press 2:** 2 min']]);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('opened again: two presses as saved, the units as picked, nothing rewritten', [DEC8().map((r) => r.label), UN8(DEC8()[0]), U8().nt.said],
+    [['Decal press 1', 'Decal press 2'], ['Decal press 1 pressure units ft-lb', 'Decal press 1 anode decal units in', 'Decal press 1 cathode decal units cm'], '']);
+  T8('Decal press 1 pressure', '30');
+  s.eq('press 1 changed: its line rewritten, named by its press', [DL8()[0], U8().nt.said], ['**Decal press 1:** 30 ft-lb, 10 min; anode decal 2.78 × 2.78 in', 'Rewrote the Decal press 1 line from the inputs.']);
+  T8('Decal press 1 pressure', '25');
+  T8('Production notes', U8().notes.replace('**Decal press 1:** 25 ft-lb', '**Decal press 1:** 25 ft-lb (re-torqued)'));
+  T8('Decal press 1 pressure', '28');
+  s.eq('press 1’s line edited by hand, then its pressure changed: asked, by its press', U8().nt.both.map((c) => [c.words, c.use.aria]),
+    [['The Decal press 1 line was edited by hand, and its inputs changed since.', 'The Decal press 1 line: use the inputs’ line']]);
+  s.click('The Decal press 1 line: use the inputs’ line', ED);
+  T8('Decal press 1 pressure', '25');
+  s.click('Add a decal press', ED);
+  T8('Decal press 3 time, min', '4');
+  s.click('Save update');
+  s.click('Change the update', { within: 'Technical update' });
+  s.click('Remove decal press 3', ED);
+  s.eq('a third saved, then taken out: its line out, said', [DL8(), U8().nt.said],
+    [['**Decal press 1:** 25 ft-lb, 10 min; anode decal 2.78 × 2.78 in', '**Decal press 2:** 2 min'], 'Took out the Decal press 3 line: its input is blank now.']);
+  s.click('Remove decal press 2', ED);
+  s.eq('back to one press: Decal conditions again, its line renamed, the others’ out', [DEC8().map((r) => r.label), DL8(), U8().nt.said],
+    [['Decal conditions'], ['**Decal conditions:** 25 ft-lb, 10 min; anode decal 2.78 × 2.78 in'], 'The inputs changed 3 lines.']);
+  s.c.closeAllSheets(); s.render();
+  openOrder(1047);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('a membrane line: no decal conditions, no press to add', [U8().build.rows.some((r) => /^Decal/.test(r.label)), U8().build.press], [false, null]);
+  s.c.closeAllSheets(); s.render();
+  /* saved before units could be picked: decal.psi, sizes with no unit */
+  const old = '**Decal conditions:** 500 psi, 3 min; anode decal 70.7 × 70.7 mm';
+  byNo(1048).lines[0].made = { names: m().names, build: { decal: { psi: '500', min: '3', aL: '70.7', aW: '70.7' } }, notes: old + '\n\nCut in the old frame.', noteFrom: { decal: old }, at: 1, by: 'erin@celadyne.com' };
+  s.c.D.version++; s.render();
+  openOrder(1048);
+  s.click('Change the update', { within: 'Technical update' });
+  s.eq('a line saved before units: its pressure shown in psi(g) and its sizes in mm, the note’s line rewritten so, what was typed kept',
+    [DEC8()[0].fields[0].v, UN8(DEC8()[0]), U8().notes.split('\n'), U8().nt.said],
+    ['500', ['Decal pressure units psi(g)', 'Anode decal units mm', 'Cathode decal units cm'], ['**Decal conditions:** 500 psi(g), 3 min; anode decal 70.7 × 70.7 mm', '', 'Cut in the old frame.'],
+      'Rewrote the Decal conditions line from the inputs. Kept the line typed by hand.']);
+  s.click('Save update');
+  s.eq('…saved with its units, the psi gone', m().build.decal, { pres: '500', min: '3', aL: '70.7', aW: '70.7', presU: 'psi(g)', aU: 'mm' });
+  s.c.closeAllSheets(); s.render();
+  s.clean('decal presses');
 });
 
 done();

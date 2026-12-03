@@ -9934,20 +9934,37 @@ const ORD = (function () {
            Coating, Transfer press and anode and cathode blade heights stop for new records, read only on lines that
            have them, their columns kept; unitized CCM and MEA keep Frame lamination and Bonding press
        N-4 fixed units in the boxes: mil, wt%, per RU, psi, min, °C, mm, mg/cm², %; solvent type, crosslinking
-           conditions, names and lots are words
+           conditions, names and lots are words (the decal's pressure and sizes since picked: D-1, D-2)
        N-5 a loading worked out to two decimals; the note says typed and worked-out loadings alike
        N-6 the line's items one a line, their names in bold; each tape once, with the units that used it when they
            differ; a bullet per unit with its decal %, loadings and notes (in italics)
        N-7 Ship Out Samples and Export CSV keep the one Production notes column
+     Asked since (Corey, December 2, after the build): the decal pressure "changeable from psi(g) to ft-lb" ("we have 2
+     different methods to measure the decal pressure"); the anode and cathode decal sizes in in, cm or mm; and more
+     decal presses "with all of the same inputs", for "a protocol that uses 2 different presses on the same sample".
+     Decided (Corey, December 2; canvas row 9):
+       D-1 the box keeps the name Pressure, its unit picked, psi(g) or ft-lb, ft-lb until changed; a pressure saved in
+           psi (decal.psi, before D-1) reads as psi(g)
+       D-2 each size picks in, cm or mm, cm until changed; changing it keeps the numbers as typed, nothing converted;
+           sizes saved with no unit read as mm
+       D-3 Add a decal press adds another press, with all the same inputs, that every unit goes through, in order;
+           presses after the first can be taken out; one left blank isn't kept
+       D-4 no press picked per unit
+       D-5 a line per press where Decal conditions was, Decal press 1, Decal press 2 …; one press stays Decal conditions
      line.made.build { base: { name, lot, ord }, sppsu: { wt, batch }, blade, xl: { type, amt }, solvent, xlc,
-     glue: { on, wt, layers, blade }, decal: { psi, min, temp, aL, aW, cL, cW } } as typed; .tapes { a: [{ id, name,
+     glue: { on, wt, layers, blade }, decal: { pres, presU, min, temp, aL, aW, aU, cL, cW, cU }, decal2, decal3 … (the
+     presses after the first, alike) } as typed, each unit as picked; .tapes { a: [{ id, name,
      sp, load }], c: [...] }, the first of each every unit's unless it picks another; .units { <name>: { a, aL, c, cL,
      note, ta, tc } } (decal %, a loading typed, notes, a tape picked); .noteFrom { <key>: the line they last wrote } */
   const BUILD_KINDS = { membrane: 'line', ccm: 'all', uccm: 'all', mea: 'all' };
   const UNIT_WORD = { ccm: 'CCM', uccm: 'unitized CCM', mea: 'MEA' };
   /* the line's rows in their order; a field: k (its key in the row; '' the row's own value), sub (its name in the
      row), unit, chk ('n' a number above 0, 'pct' 0 to 100, 'int' a whole number above 0, 't' any number, none words),
-     what (its full name: the box's label and the check's words), pair (two boxes, length × width) */
+     what (its full name: the box's label and the check's words), pair (two boxes, length × width), units (the units it
+     is given in, picked beside it) and uk (the key of the one picked); press (the decal conditions: a press, D-3) */
+  const PRES_UNITS = ['psi(g)', 'ft-lb'], SIZE_UNITS = ['in', 'cm', 'mm'];
+  /* what a unit starts at in a new box (D-1, D-2), and what a value saved before units were picked was in */
+  const UNIT_NEW = { pres: 'ft-lb', a: 'cm', c: 'cm' }, UNIT_OLD = { pres: 'psi(g)', a: 'mm', c: 'mm' };
   const BUILD_ROWS = [
     { k: 'base', name: 'Base membrane', f: [{ k: 'name', sub: 'Name', what: 'Base membrane name' }, { k: 'lot', sub: 'Lot', what: 'Base membrane lot' }, { k: 'ord', sub: 'Order #', what: 'Base membrane order #' }] },
     { k: 'sppsu', name: 'sPPSU', f: [{ k: 'wt', sub: 'Solution', unit: 'wt%', chk: 'pct', what: 'sPPSU solution, wt%' }, { k: 'batch', sub: 'Batch #', what: 'sPPSU batch #' }] },
@@ -9957,18 +9974,55 @@ const ORD = (function () {
     { k: 'xlc', name: 'Crosslinking conditions', f: [{ k: '', what: 'Crosslinking conditions', w: 'w', ph: 'e.g. 120 °C, 4 h, under vacuum' }] },
     { k: 'glue', name: 'Glue layer', sub: 'If present', check: 'Has a glue layer', f: [{ k: 'wt', sub: 'Solution', unit: 'wt%', chk: 'pct', what: 'Glue layer solution, wt%' },
       { k: 'layers', sub: 'Layers', chk: 'int', what: 'Glue layers' }, { k: 'blade', sub: 'Blade height', unit: 'mil', chk: 'n', what: 'Glue layer blade height, mil' }] },
-    { k: 'decal', name: 'Decal conditions', f: [{ k: 'psi', sub: 'Pressure', unit: 'psi', chk: 'n', what: 'Decal pressure, psi' }, { k: 'min', sub: 'Time', unit: 'min', chk: 'n', what: 'Decal time, min' },
-      { k: 'temp', sub: 'Temperature', unit: '°C', chk: 't', what: 'Decal temperature, °C' }, { k: 'a', sub: 'Anode decal, L × W', unit: 'mm', pair: ['aL', 'aW'], what: 'Anode decal' },
-      { k: 'c', sub: 'Cathode decal, L × W', unit: 'mm', pair: ['cL', 'cW'], what: 'Cathode decal' }] }
+    { k: 'decal', name: 'Decal conditions', press: true, f: [{ k: 'pres', sub: 'Pressure', units: PRES_UNITS, uk: 'presU', chk: 'n', what: 'Decal pressure' },
+      { k: 'min', sub: 'Time', unit: 'min', chk: 'n', what: 'Decal time, min' }, { k: 'temp', sub: 'Temperature', unit: '°C', chk: 't', what: 'Decal temperature, °C' },
+      { k: 'a', sub: 'Anode decal, L × W', pair: ['aL', 'aW'], units: SIZE_UNITS, uk: 'aU', what: 'Anode decal' },
+      { k: 'c', sub: 'Cathode decal, L × W', pair: ['cL', 'cW'], units: SIZE_UNITS, uk: 'cU', what: 'Cathode decal' }] }
   ];
   /* a membrane's blade row is its Total blade height, the process record's (N-3) */
   const BUILD_PROC = { membrane: 'blade' };
   function buildKind(kind) { return BUILD_KINDS[kind] || ''; }
-  function buildRows(kind) {
+  /* the line's rows; b, its build: with two presses or more (D-3), a row each, Decal press 1, Decal press 2 …, their
+     boxes named by press */
+  function buildRows(kind, b) {
     const bk = buildKind(kind);
     if (!bk) return [];
-    return BUILD_ROWS.filter((r) => bk === 'all' || r.k !== 'decal').map((r) => (r.k === 'blade' && BUILD_PROC[kind]
-      ? Object.assign({}, r, { name: 'Total blade height', proc: BUILD_PROC[kind], f: [{ k: '', unit: 'mil', what: 'Total blade height, mil' }] }) : r));
+    const out = [];
+    BUILD_ROWS.forEach((r) => {
+      if (r.press) {
+        if (bk !== 'all') return;
+        const ks = pressKeys(b);
+        if (ks.length < 2) { out.push(r); return; }
+        ks.forEach((k, i) => {
+          const w = 'Decal press ' + (i + 1);
+          out.push(Object.assign({}, r, { k: k, name: w, n: i + 1, f: r.f.map((f) => Object.assign({}, f, { what: f.pair ? w + ' ' + f.what.toLowerCase() : f.what.replace(/^Decal /, w + ' ') })) }));
+        });
+        return;
+      }
+      out.push(r.k === 'blade' && BUILD_PROC[kind]
+        ? Object.assign({}, r, { name: 'Total blade height', proc: BUILD_PROC[kind], f: [{ k: '', unit: 'mil', what: 'Total blade height, mil' }] }) : r);
+    });
+    return out;
+  }
+  /* a line's decal presses (D-3): the first's key decal, then decal2, decal3 … while there are more */
+  function pressKeys(b) {
+    const o = rec(b) ? b : {}, out = ['decal'];
+    for (let n = 2; rec(o['decal' + n]); n++) out.push('decal' + n);
+    return out;
+  }
+  /* the unit a press's pressure or size was given in (D-1, D-2): as picked, else dflt */
+  function unitOf(o, f, dflt) { const u = bv(o, f.uk); return f.units.indexOf(u) >= 0 ? u : dflt; }
+  /* a line's build as the update opens it (a copy): a pressure saved in psi, before D-1, as one in psi(g), and each value
+     saved with no unit in the unit it was saved in, so a box left as it opens keeps it */
+  function buildOpen(b) {
+    const out = rec(b) ? JSON.parse(JSON.stringify(b)) : {}, row = BUILD_ROWS.find((r) => r.press);
+    pressKeys(out).forEach((k) => {
+      const o = out[k];
+      if (!rec(o)) return;
+      if ('psi' in o) { if (!bv(o, 'pres')) o.pres = o.psi; delete o.psi; }
+      row.f.forEach((f) => { if (f.units && (f.pair || [f.k]).some((x) => bv(o, x)) && !unitOf(o, f, '')) o[f.uk] = UNIT_OLD[f.k]; });
+    });
+    return out;
   }
   /* the process record the update asks for now (N-3): a membrane's blade height is one of its rows, and CCM's fields
      from before (procOld) are kept, read only, on lines that have them */
@@ -10006,7 +10060,7 @@ const ORD = (function () {
     const md = rec(m) ? m : {}, b = rec(md.build) ? md.build : {}, e = richEsc;
     const join = (bits, s) => bits.filter(Boolean).join(s || ', ');
     const say = (k, name, t, g) => { if (t) out.push({ k: k, g: g || 'b', h: '**' + name + ':**', t: '**' + name + ':** ' + t }); };
-    buildRows(kind).forEach((r) => {
+    buildRows(kind, b).forEach((r) => {
       const o = b[r.k], v = (k) => (r.proc ? bv(rec(md.proc) ? md.proc[r.proc] : null) : k ? bv(o, k) : bv(o));
       if (r.k === 'base') say(r.k, r.name, join([e(v('name')), v('lot') && 'lot ' + e(v('lot')), v('ord') && 'order #' + e(v('ord'))]));
       else if (r.k === 'sppsu') say(r.k, r.name, join([v('wt') && e(v('wt')) + ' wt%', v('batch') && 'batch ' + e(v('batch'))]));
@@ -10015,9 +10069,11 @@ const ORD = (function () {
       else if (r.k === 'glue') {
         if (!(rec(o) && o.on)) return;
         say(r.k, r.name, join([v('wt') && e(v('wt')) + ' wt%', v('layers') && e(v('layers')) + (v('layers') === '1' ? ' layer' : ' layers'), v('blade') && e(v('blade')) + ' mil blade height']) || 'present');
-      } else if (r.k === 'decal') {
-        const size = (w, x, y) => (v(x) || v(y) ? w + ' decal ' + e(v(x) || '?') + ' × ' + e(v(y) || '?') + ' mm' : '');
-        say(r.k, r.name, join([join([v('psi') && e(v('psi')) + ' psi', v('min') && e(v('min')) + ' min', v('temp') && e(v('temp')) + ' °C']), join([size('anode', 'aL', 'aW'), size('cathode', 'cL', 'cW')])], '; '));
+      } else if (r.press) {   /* each in the unit it was given in; a value saved before units were picked in the one it had */
+        const F = (k) => r.f.find((f) => f.k === k), pres = v('pres') || v('psi');
+        const size = (w, f) => (v(f.pair[0]) || v(f.pair[1]) ? w + ' decal ' + e(v(f.pair[0]) || '?') + ' × ' + e(v(f.pair[1]) || '?') + ' ' + unitOf(o, f, UNIT_OLD[f.k]) : '');
+        say(r.k, r.name, join([join([pres && e(pres) + ' ' + unitOf(o, F('pres'), UNIT_OLD.pres), v('min') && e(v('min')) + ' min', v('temp') && e(v('temp')) + ' °C']),
+          join([size('anode', F('a')), size('cathode', F('c'))])], '; '));
       } else say(r.k, r.name, e(v('')));
     });
     if (bk !== 'all') return out;
@@ -10169,14 +10225,14 @@ const ORD = (function () {
       return chk === 't' ? !(n === n && n != null) : chk === 'pct' ? !(n >= 0 && n <= 100) : chk === 'int' ? !(Number.isInteger(n) && n > 0) : !(n > 0);
     };
     const says = { n: ' must be a number above 0.', pct: ' must be a number from 0 to 100.', int: ' must be a whole number above 0.', t: ' must be a number.' };
-    for (const r of buildRows(kind)) {
+    for (const r of buildRows(kind, b)) {
       const o = b[r.k];
       if (r.proc || (r.k === 'glue' && !(rec(o) && o.on))) continue;
       for (const f of r.f) {
         if (f.pair) {
           const x = bv(o, f.pair[0]), y = bv(o, f.pair[1]);
           if (!x !== !y) return f.what + ' size needs its length and width.';
-          if (off(x, 'n') || off(y, 'n')) return f.what + ' size, mm' + says.n.replace('a number', 'numbers');
+          if (off(x, 'n') || off(y, 'n')) return f.what + ' size' + says.n.replace('a number', 'numbers');
         } else if (off(f.k ? bv(o, f.k) : bv(o), f.chk)) return f.what + says[f.chk];
       }
     }
@@ -10199,20 +10255,24 @@ const ORD = (function () {
     }
     return '';
   }
-  /* a line's inputs as kept: each as typed, trimmed, what's blank left out; the glue layer only when ticked; tapes with
+  /* a line's inputs as kept: each as typed, trimmed, what's blank left out, a unit picked beside its value; the glue
+     layer only when ticked; the presses in their order, a blank one left out (D-3); tapes with
      something in them (a unit that picked one taken out uses the first); units by the names the line has now */
   function buildKeep(kind, m, names) {
     const bk = buildKind(kind), md = rec(m) ? m : {}, out = {};
     if (!bk) return out;
     const b = rec(md.build) ? md.build : {}, nb = {};
-    buildRows(kind).forEach((r) => {
+    let presses = 0;
+    buildRows(kind, b).forEach((r) => {
       const o = b[r.k];
       if (r.proc || (r.k === 'glue' && !(rec(o) && o.on))) return;
       if (r.f.length === 1 && !r.f[0].k) { const t = bv(o); if (t) nb[r.k] = t; return; }
       const x = {};
       r.f.forEach((f) => (f.pair || [f.k]).forEach((k) => { const t = bv(o, k); if (t) x[k] = t; }));
+      r.f.forEach((f) => { if (f.units && (f.pair || [f.k]).some((k) => x[k])) x[f.uk] = unitOf(o, f, UNIT_NEW[f.k]); });
       if (r.k === 'glue') x.on = true;
-      if (Object.keys(x).length) nb[r.k] = x;
+      if (!Object.keys(x).length) return;
+      if (r.press) { nb[presses ? 'decal' + (presses + 1) : 'decal'] = x; presses += 1; } else nb[r.k] = x;
     });
     if (Object.keys(nb).length) out.build = nb;
     if (bk !== 'all') return out;
@@ -11312,6 +11372,7 @@ const ORD = (function () {
     AXIS_WORD: AXIS_WORD, DIMS: DIMS, dimsOf: dimsOf, dimText: dimText, dimArea: dimArea, specWords: specWords, sizesProblem: sizesProblem,
     MADE: MADE, PROC: PROC, madeWords: madeWords, procOf: procOf, procNow: procNow, procOld: procOld, nameRange: nameRange,
     BUILD_ROWS: BUILD_ROWS, UNIT_WORD: UNIT_WORD, UNITS_MAX: UNITS_MAX, buildKind: buildKind, buildRows: buildRows, unitNames: unitNames, workedLoad: workedLoad, richEsc: richEsc,
+    PRES_UNITS: PRES_UNITS, SIZE_UNITS: SIZE_UNITS, UNIT_NEW: UNIT_NEW, UNIT_OLD: UNIT_OLD, pressKeys: pressKeys, unitOf: unitOf, buildOpen: buildOpen,
     buildLines: buildLines, buildText: buildText, noteFollow: noteFollow, noteAnswer: noteAnswer, noteSettle: noteSettle, buildProblem: buildProblem, buildKeep: buildKeep, madeNames: madeNames, madeLog: madeLog, madeLogNext: madeLogNext, rejected: rejected, delivered: delivered,
     SN_PRE: SN_PRE, SN_MAX: SN_MAX, snItems: snItems, snText: snText, snShow: snShow, snUnits: snUnits, snHigh: snHigh, snGive: snGive, snFollow: snFollow, snWords: snWords, snMerge: snMerge,
     snOpen: snOpen, snBare: snBare, snNext: snNext, snOlderPlan: snOlderPlan, snOlderWords: snOlderWords, snOlder: snOlder, snOlderDone: snOlderDone,

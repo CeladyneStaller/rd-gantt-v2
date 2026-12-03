@@ -3099,6 +3099,32 @@ add('Orders app: how a CCM line was made (December 2): the technical update’s 
   T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
   T.eq('no errors', clean(r), []);
   await r.close();
+  /* the decal's units and a second press (December 2, canvas row 9): picked in the page, both presses on the broker */
+  r = await page(FILES.orders + '?order=BTC-CCM-1101');
+  ed = await openUpdate(r, 'Change the update');
+  T.eq('the pressure in ft-lb and the sizes in cm until changed', [await ed.getByLabel('Decal pressure units', { exact: true }).inputValue(), await ed.getByLabel('Anode decal units', { exact: true }).inputValue()],
+    ['ft-lb', 'cm']);
+  await ed.getByLabel('Decal pressure', { exact: true }).fill('25');
+  await ed.getByLabel('Anode decal length', { exact: true }).fill('2.78');
+  await ed.getByLabel('Anode decal width', { exact: true }).fill('2.78');
+  await ed.getByLabel('Anode decal units', { exact: true }).selectOption('in');
+  await ed.getByRole('button', { name: 'Add a decal press', exact: true }).click();
+  await ed.getByLabel('Decal press 2 pressure', { exact: true }).fill('500');
+  await ed.getByLabel('Decal press 2 pressure units', { exact: true }).selectOption('psi(g)');
+  const box3 = ed.getByLabel('Production notes', { exact: true });
+  await live.waitFor(async () => (await box3.inputValue()).indexOf('**Decal press 2:** 500 psi(g)') >= 0, { timeout: 5000, what: 'the second press’s line' });
+  T.eq('a row each, Decal press 1 and 2, the second one to take out',
+    [(await ed.locator('.ord-brl > span:first-child').allInnerTexts()).filter((t) => /^Decal/.test(t)), await ed.getByRole('button', { name: 'Remove decal press 2', exact: true }).count()],
+    [['Decal press 1', 'Decal press 2'], 1]);
+  await ed.locator('.sh-foot').getByRole('button', { name: 'Save update' }).click();
+  await live.waitFor(async () => !!((await made()).build || {}).decal2, { timeout: 10000, what: 'the second press on the broker' });
+  T.eq('on the broker: each press with its units, a line each in the note after the glue layer’s',
+    [(await made()).build.decal, (await made()).build.decal2, (await made()).notes.split('\n').slice(2, 6)],
+    [{ pres: '25', aL: '2.78', aW: '2.78', presU: 'ft-lb', aU: 'in' }, { pres: '500', presU: 'psi(g)' },
+      ['**Glue layer:** 2 layers', '**Decal press 1:** 25 ft-lb; anode decal 2.78 × 2.78 in', '**Decal press 2:** 500 psi(g)', '']]);
+  T.eq('one PUT, to the Orders document', puts(r).filter((x) => /^\/state\//.test(x.path)).map((x) => x.path + ' ' + x.status), ['/state/orders 200']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
   await broker.saveAs('orders', () => keep);
 });
 

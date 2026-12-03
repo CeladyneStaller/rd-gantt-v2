@@ -446,6 +446,28 @@ step('how a line was made (December 2): the technical update’s rows and units,
   s.clean('how it was made');
 });
 
+step('the decal’s units and a second press (December 2, canvas row 9): picked units and both presses save to the Orders document only', async () => {
+  const docs = clone(SAMPLE.docs);
+  Object.values(docs.orders.orders).find((o) => o.no === 1043).lines[0].kind = 'ccm';
+  const s = await boot(Object.assign({ docs: docs }, TORU));
+  s.ns.ORDERS.open(s.c, ord(s, 1043).id); s.render();
+  s.click('Technical update', { within: 'Technical update' });
+  const ED = { within: 'Editor' };
+  s.type('Decal pressure', '500', ED); s.type('Decal pressure units', 'psi(g)', ED);
+  s.click('Add a decal press', ED);
+  s.type('Decal press 2 pressure', '25', ED); s.type('Decal press 2 anode decal length', '2.78', ED); s.type('Decal press 2 anode decal width', '2.78', ED);
+  s.type('Decal press 2 anode decal units', 'in', ED);
+  const etag0 = B.state.orders.etag;
+  s.click('Save update');
+  await saveNow(s);
+  const puts = B.puts(), m = brokerOrd(1043).lines[0].made;
+  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch], [['orders'], etag0]);
+  s.eq('on the broker: each press with the units picked beside its values; the note a line each',
+    [m.build, m.notes], [{ decal: { pres: '500', presU: 'psi(g)' }, decal2: { pres: '25', aL: '2.78', aW: '2.78', presU: 'ft-lb', aU: 'in' } },
+      '**Decal press 1:** 500 psi(g)\n**Decal press 2:** 25 ft-lb; anode decal 2.78 × 2.78 in']);
+  s.clean('decal presses');
+});
+
 /* a sample order made complete, as an import closes one: shipped whole, delivered, invoiced and paid, the rest skipped */
 function completed(docs, no) {
   const o = Object.values(docs.orders.orders).find((x) => x.no === no), on = o.receivedOn + 20, by = 'corey@celadyne.com';

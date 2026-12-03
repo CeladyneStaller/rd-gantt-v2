@@ -123,7 +123,9 @@ Which documents (mirror today's apps; never write a document today's app doesn't
   (`rd_orders_views`) and goes again from APP_PREFS_READY; signed out, the browser keeps them. A Ship Out Samples
   cell changed in place (November 19) is a change to `orders` like any other (merged on a 412); rich production notes
   are the line's `made.notes` with their marks, saved as before; how a line was made (December 2) is the line's
-  `made.build`, `tapes`, `units` and `noteFrom`, in the same save of `orders`. A completed order corrected (November 19) is one save
+  `made.build`, `tapes`, `units` and `noteFrom`, in the same save of `orders` (since December 2, canvas row 9, a decal press is
+  `build.decal` { pres, presU, min, temp, aL, aW, aU, cL, cW, cU }, more presses `decal2`, `decal3` … alike, all additive;
+  a `decal.psi` saved before reads as a pressure in psi(g) and is saved so on the line's next update). A completed order corrected (November 19) is one save
   of `orders`, with a line in the order's history and one in the document's log of corrections (`corrections`, merged
   on a 412 as the log of deletions is: both sides' lines kept); Execution's documents only when its PO number changed
   and a key result step there was named with the old one. An order added names its units (November 19) in the same

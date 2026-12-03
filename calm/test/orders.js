@@ -878,7 +878,7 @@ function buildTests(ORD) {
     [ORD.richEsc('IrO*2'), ORD.richEsc('L2611_04'), ORD.richEsc('_x'), ORD.richEsc('a\\*'), ORD.richPlain(ORD.richEsc('*lot* _4_ a\\*'))], ['IrO\\*2', 'L2611_04', '\\_x', 'a\\\\\\*', '*lot* _4_ a\\*']);
   const SAW = {
     build: { base: { name: 'BF-12', lot: 'L2611-04', ord: '4471-12' }, sppsu: { wt: '18', batch: 'SP-1126-02' }, blade: '10', xl: { type: 'XL-2', amt: '0.10' }, solvent: 'NMP',
-      xlc: '120 °C, 4 h, under vacuum', glue: { on: true, wt: '5', layers: '2', blade: '4' }, decal: { psi: '500', min: '3', temp: '140', aL: '70.7', aW: '70.7', cL: '70.7', cW: '70.7' } },
+      xlc: '120 °C, 4 h, under vacuum', glue: { on: true, wt: '5', layers: '2', blade: '4' }, decal: { pres: '500', presU: 'psi(g)', min: '3', temp: '140', aL: '70.7', aW: '70.7', aU: 'mm', cL: '70.7', cW: '70.7', cU: 'mm' } },
     tapes: { a: [{ id: 'ta', name: 'IrOx A-1126', sp: 'IrO₂', load: '0.44' }], c: [{ id: 'tc', name: 'Pt/C C-1119', sp: 'Pt/C', load: '0.32' }] },
     units: { 'CT-1': { a: '93', c: '95' }, 'CT-2': { a: '92', c: '96' }, 'CT-3': { a: '88', aL: '0.38', c: '94', note: 'Anode edge lifted on transfer; trimmed 2 mm.' },
       'CT-4': { a: '94', c: '95' }, 'CT-5': { a: '93', c: '97' }, 'CT-6': { a: '92', c: '95' } }
@@ -886,7 +886,7 @@ function buildTests(ORD) {
   const SIX = ORD.unitNames('CT-1 thru CT-6'), NOTE = [
     '**Base membrane:** BF-12, lot L2611-04, order #4471-12', '**sPPSU:** 18 wt%, batch SP-1126-02', '**Blade height:** 10 mil', '**Crosslinker:** XL-2, 0.10 per RU', '**Solvent type:** NMP',
     '**Crosslinking conditions:** 120 °C, 4 h, under vacuum', '**Glue layer:** 5 wt%, 2 layers, 4 mil blade height',
-    '**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '',
+    '**Decal conditions:** 500 psi(g), 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '',
     '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²', '**Cathode catalyst tape:** Pt/C C-1119, Pt/C, 0.32 mg/cm²', '**Sample catalyst loading:**',
     '- CT-1: anode decal 93%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²', '- CT-2: anode decal 92%, 0.40 mg/cm²; cathode decal 96%, 0.31 mg/cm²',
     '- CT-3: anode decal 88%, 0.38 mg/cm²; cathode decal 94%, 0.30 mg/cm². *Anode edge lifted on transfer; trimmed 2 mm.*', '- CT-4: anode decal 94%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²',
@@ -897,10 +897,10 @@ function buildTests(ORD) {
   eq('in a cell: the lines between dots, the marks gone', [ORD.richPlain(NOTE).split(' · ').length, ORD.richPlain(NOTE).split(' · ').slice(0, 3)],
     [17, ['Base membrane: BF-12, lot L2611-04, order #4471-12', 'sPPSU: 18 wt%, batch SP-1126-02', 'Blade height: 10 mil']]);
   const part = clone(SAW);
-  part.build = { base: { lot: 'L9' }, glue: { on: true }, decal: { psi: '500', aL: '70' }, sppsu: { wt: '' } };
+  part.build = { base: { lot: 'L9' }, glue: { on: true }, decal: { pres: '25', presU: 'ft-lb', aL: '2.8', aU: 'in' }, sppsu: { wt: '' } };
   part.units = { 'CT-2': { note: 'Re-pressed' }, 'CT-5': { aL: '0.38' } };
   eq('what’s blank left out: a lot alone, a glue layer ticked with nothing in it, a size wanting its width, a CCM with notes only, a loading typed with no decal %',
-    L(part).map((x) => x.t), ['**Base membrane:** lot L9', '**Glue layer:** present', '**Decal conditions:** 500 psi; anode decal 70 × ? mm', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²',
+    L(part).map((x) => x.t), ['**Base membrane:** lot L9', '**Glue layer:** present', '**Decal conditions:** 25 ft-lb; anode decal 2.8 × ? in', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²',
       '**Cathode catalyst tape:** Pt/C C-1119, Pt/C, 0.32 mg/cm²', '**Sample catalyst loading:**', '- CT-2: *Re-pressed*', '- CT-5: anode 0.38 mg/cm²']);
   const off = clone(SAW);
   off.build.glue.on = false; off.units = {};
@@ -953,10 +953,10 @@ function buildTests(ORD) {
   eq('a row of the line’s in its place before the units, a blank line between', ORD.noteFollow(fu.v, fu.from, L(withRow)).v.split('\n').slice(0, 3), ['**Solvent type:** NMP', '', '**Anode catalyst tape:** IrOx A-1126, IrO₂, 0.44 mg/cm²']);
   const rowsOnly = { build: SAW.build }, fr = ORD.noteFollow('', {}, L(rowsOnly));
   eq('the units in their place after the line’s rows, a blank line between', ORD.noteFollow(fr.v, fr.from, L(SAW)).v, NOTE);
-  eq('an older note: the inputs’ lines on top, a blank line, then what was typed', ORD.noteFollow('Cut from roll R9.', null, L(rowsOnly)).v.split('\n').slice(-3), ['**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', 'Cut from roll R9.']);
+  eq('an older note: the inputs’ lines on top, a blank line, then what was typed', ORD.noteFollow('Cut from roll R9.', null, L(rowsOnly)).v.split('\n').slice(-3), ['**Decal conditions:** 500 psi(g), 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', 'Cut from roll R9.']);
   eq('typed before the inputs wrote it: asked, not doubled', ORD.noteFollow('**Solvent type:** NMP, dried', null, L({ build: { solvent: 'NMP' } })).both.map((c) => [c.k, c.mine, c.theirs]),
     [['solvent', '**Solvent type:** NMP, dried', '**Solvent type:** NMP']]);
-  eq('the units all gone: no blank lines left over', ORD.noteFollow(hand, f0.from, L(rowsOnly)).v.split('\n').slice(-3), ['**Decal conditions:** 500 psi, 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', 'Packed with desiccant, two to a box.']);
+  eq('the units all gone: no blank lines left over', ORD.noteFollow(hand, f0.from, L(rowsOnly)).v.split('\n').slice(-3), ['**Decal conditions:** 500 psi(g), 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm', '', 'Packed with desiccant, two to a box.']);
   /* the checks (N-4) and what's kept */
   const bad = (f) => { const m = clone(SAW); f(m); return ORD.buildProblem('ccm', m, SIX); };
   eq('the checks: a number where one goes, a % from 0 to 100, whole layers, a decal’s size with both sides, tapes and loadings above 0',
@@ -981,6 +981,67 @@ function buildTests(ORD) {
   eq('Import CSV still reads the notes by their names from before', ['Notes on sample details', 'Notes on the unitized CCMs', 'Notes on the MEAs', 'Production notes'].map((h) => Object.keys(ORD.importMatch([h]))),
     [['techNotes'], ['techNotes'], ['techNotes'], ['techNotes']]);
   eq('CCM’s columns from before kept for Ship Out Samples and Export CSV (N-3, N-7)', ORD.IMPORT_FIELDS.filter((f) => /^proc:(coating|transfer|anode|cathode)/.test(f.key)).map((f) => f.kinds.join()), ['ccm', 'ccm', 'ccm', 'ccm']);
+  pressTests(ORD, SAW, SIX, L);
+}
+
+/* ---------------------------------------------------------- the decal's units and presses (December 2, after the build;
+   canvas row 9): the pressure in psi(g) or ft-lb (D-1), the sizes in in, cm or mm (D-2), more presses that every unit
+   goes through (D-3, D-5), and what was saved before units could be picked */
+function pressTests(ORD, SAW, SIX, L) {
+  const decal = (m) => L(m).filter((x) => /^decal/.test(x.k)).map((x) => x.k + ' ' + x.t);
+  eq('the units, what a new box starts at (ft-lb, cm), and what a value saved before they were picked was in (psi(g), mm)',
+    [ORD.PRES_UNITS, ORD.SIZE_UNITS, ORD.UNIT_NEW, ORD.UNIT_OLD], [['psi(g)', 'ft-lb'], ['in', 'cm', 'mm'], { pres: 'ft-lb', a: 'cm', c: 'cm' }, { pres: 'psi(g)', a: 'mm', c: 'mm' }]);
+  eq('the decal row’s boxes: the pressure and each size with a unit picked beside it, time and temperature fixed',
+    ORD.buildRows('ccm').find((r) => r.k === 'decal').f.map((f) => [f.k, f.what, f.units ? f.uk + ':' + f.units.join('/') : f.unit]),
+    [['pres', 'Decal pressure', 'presU:psi(g)/ft-lb'], ['min', 'Decal time, min', 'min'], ['temp', 'Decal temperature, °C', '°C'], ['a', 'Anode decal', 'aU:in/cm/mm'], ['c', 'Cathode decal', 'cU:in/cm/mm']]);
+  const one = clone(SAW);
+  one.build.decal = { pres: '25', presU: 'ft-lb', min: '10', temp: '150', aL: '2.78', aW: '2.78', aU: 'in', cL: '7.07', cW: '7.07', cU: 'cm' };
+  eq('each value in the unit picked, nothing converted', decal(one), ['decal **Decal conditions:** 25 ft-lb, 10 min, 150 °C; anode decal 2.78 × 2.78 in, cathode decal 7.07 × 7.07 cm']);
+  const two = clone(one);
+  two.build.decal2 = { pres: '500', presU: 'psi(g)', min: '3', temp: '140', aL: '7.07', aW: '7.07', aU: 'cm', cL: '7.07', cW: '7.07', cU: 'cm' };
+  eq('a second press: a line each where Decal conditions was, Decal press 1 then 2, before the units (D-5)',
+    [decal(two), L(two).map((x) => x.k).slice(6, 10), ORD.buildText(L(two)).split('\n').slice(7, 10)],
+    [['decal **Decal press 1:** 25 ft-lb, 10 min, 150 °C; anode decal 2.78 × 2.78 in, cathode decal 7.07 × 7.07 cm',
+      'decal2 **Decal press 2:** 500 psi(g), 3 min, 140 °C; anode decal 7.07 × 7.07 cm, cathode decal 7.07 × 7.07 cm'],
+    ['glue', 'decal', 'decal2', 'tapeA'], ['**Decal press 1:** 25 ft-lb, 10 min, 150 °C; anode decal 2.78 × 2.78 in, cathode decal 7.07 × 7.07 cm',
+      '**Decal press 2:** 500 psi(g), 3 min, 140 °C; anode decal 7.07 × 7.07 cm, cathode decal 7.07 × 7.07 cm', '']]);
+  eq('the presses: the first decal, then decal2, decal3 … while there are more; a row each, its boxes named by press',
+    [ORD.pressKeys({}), ORD.pressKeys(null), ORD.pressKeys({ decal2: {}, decal3: {}, decal5: {} }), ORD.pressKeys({ decal3: {} }), ORD.pressKeys({ decal2: 'x' }),
+      ORD.buildRows('ccm', { decal2: {} }).slice(7).map((r) => [r.k, r.name, r.n, r.f.map((f) => f.what).join(' / ')])],
+    [['decal'], ['decal'], ['decal', 'decal2', 'decal3'], ['decal'], ['decal'],
+      [['decal', 'Decal press 1', 1, 'Decal press 1 pressure / Decal press 1 time, min / Decal press 1 temperature, °C / Decal press 1 anode decal / Decal press 1 cathode decal'],
+        ['decal2', 'Decal press 2', 2, 'Decal press 2 pressure / Decal press 2 time, min / Decal press 2 temperature, °C / Decal press 2 anode decal / Decal press 2 cathode decal']]]);
+  eq('…none for a membrane, whatever its build says', ORD.buildRows('membrane', { decal2: {} }).map((r) => r.k), ['base', 'sppsu', 'blade', 'xl', 'solvent', 'xlc', 'glue']);
+  eq('a press left blank: no line, the others named by where they are', decal(Object.assign(clone(two), { build: Object.assign(clone(two.build), { decal: {} }) })),
+    ['decal2 **Decal press 2:** 500 psi(g), 3 min, 140 °C; anode decal 7.07 × 7.07 cm, cathode decal 7.07 × 7.07 cm']);
+  const old = { build: { decal: { psi: '500', min: '3', temp: '140', aL: '70.7', aW: '70.7', cL: '70.7', cW: '70.7' } } };
+  eq('saved before units were picked: a pressure in psi reads as psi(g), sizes with no unit as mm',
+    decal(old), ['decal **Decal conditions:** 500 psi(g), 3 min, 140 °C; anode decal 70.7 × 70.7 mm, cathode decal 70.7 × 70.7 mm']);
+  eq('…a unit not one of the list: as saved before', decal({ build: { decal: { pres: '9', presU: 'bar', aL: '1', aW: '2', aU: 'ft' } } }), ['decal **Decal conditions:** 9 psi(g); anode decal 1 × 2 mm']);
+  const op = ORD.buildOpen(old.build);
+  eq('opened for the update: the psi a pressure in psi(g), each value with no unit given the one it had, the saved one untouched',
+    [op.decal, old.build.decal.psi, 'pres' in old.build.decal], [{ min: '3', temp: '140', aL: '70.7', aW: '70.7', cL: '70.7', cW: '70.7', pres: '500', presU: 'psi(g)', aU: 'mm', cU: 'mm' }, '500', false]);
+  eq('…a unit picked kept, a size or pressure not there given none, a second press too, nothing for no build',
+    [ORD.buildOpen({ decal: { pres: '5', presU: 'ft-lb', cL: '3', cU: 'in' }, decal2: { aW: '4' }, glue: { on: true } }), ORD.buildOpen(null), ORD.buildOpen({ decal: { psi: '7', pres: '8' } })],
+    [{ decal: { pres: '5', presU: 'ft-lb', cL: '3', cU: 'in' }, decal2: { aW: '4', aU: 'mm' }, glue: { on: true } }, {}, { decal: { pres: '8', presU: 'psi(g)' } }]);
+  const kept = ORD.buildKeep('ccm', { build: ORD.buildOpen(old.build) }, SIX).build.decal;
+  eq('kept as opened: the pressure in psi(g), the sizes in mm, the psi gone', kept, { pres: '500', min: '3', temp: '140', aL: '70.7', aW: '70.7', cL: '70.7', cW: '70.7', presU: 'psi(g)', aU: 'mm', cU: 'mm' });
+  const nw = ORD.buildKeep('ccm', { build: { decal: { pres: ' 30 ', aL: '7', cU: 'in' }, decal2: {}, decal3: { min: '2', aU: 'in' }, decal4: { presU: 'psi(g)' } } }, SIX).build;
+  eq('kept new: a value’s unit as picked, else ft-lb or cm; a unit with no value left out; the presses in order, a blank one left out, those after it moved up',
+    nw, { decal: { pres: '30', aL: '7', presU: 'ft-lb', aU: 'cm' }, decal2: { min: '2' } });
+  const bad = (b) => ORD.buildProblem('ccm', { build: b }, SIX);
+  eq('the checks name the press: its numbers, its sizes with both sides; a pressure in either unit above 0',
+    [bad({ decal: {}, decal2: { temp: 'hot' } }), bad({ decal: { pres: '0', presU: 'psi(g)' } }), bad({ decal: { aL: '5' } }), bad({ decal: { aL: 'x', aW: '2' }, decal2: {} }),
+      bad({ decal: { pres: '25' }, decal2: { pres: '-1', presU: 'ft-lb' } }), bad({ decal: { cL: '2', cW: '0', cU: 'in' } }), bad({ decal: { pres: '25' }, decal2: { cW: '3' } })],
+    ['Decal press 2 temperature, °C must be a number.', 'Decal pressure must be a number above 0.', 'Anode decal size needs its length and width.',
+      'Decal press 1 anode decal size must be numbers above 0.', 'Decal press 2 pressure must be a number above 0.', 'Cathode decal size must be numbers above 0.',
+      'Decal press 2 cathode decal size needs its length and width.']);
+  const f0 = ORD.noteFollow('', {}, L(one)), f1 = ORD.noteFollow(f0.v + '\n\nKept flat.', f0.from, L(two));
+  eq('a press added: the first’s line renamed, the second’s after it, what was typed kept', [f1.v.split('\n').slice(7, 9), f1.wrote, f1.v.split('\n').slice(-1)[0]],
+    [['**Decal press 1:** 25 ft-lb, 10 min, 150 °C; anode decal 2.78 × 2.78 in, cathode decal 7.07 × 7.07 cm',
+      '**Decal press 2:** 500 psi(g), 3 min, 140 °C; anode decal 7.07 × 7.07 cm, cathode decal 7.07 × 7.07 cm'], ['decal', 'decal2'], 'Kept flat.']);
+  const f2 = ORD.noteFollow(f1.v, f1.from, L(one));
+  eq('…and taken out again: its line out, the first Decal conditions again', [f2.v.split('\n').filter((t) => /Decal/.test(t)), f2.wrote], [[decal(one)[0].slice(6)], ['decal', 'decal2']]);
 }
 
 /* ---------------------------------------------------------- serial numbers (November 19): CT-1, CT-2 … for each
@@ -2664,7 +2725,7 @@ const MUTANTS = [
   ['build: a loading not rounded half up', 'return (Math.round(Number((l * p).toPrecision(12))) / 100).toFixed(2);', 'return (Math.round(l * p) / 100).toFixed(2);'],
   ['build: a blank decal % read as 0', "if (!(l > 0) || p == null || !(p >= 0)) return '';", "if (!(l > 0) || !(p >= 0)) return '';"],
   ['build: a glue layer not ticked still written', "        if (!(rec(o) && o.on)) return;\n        say(r.k", "        if (!rec(o)) return;\n        say(r.k"],
-  ['build: a membrane given decal conditions', "BUILD_ROWS.filter((r) => bk === 'all' || r.k !== 'decal')", 'BUILD_ROWS.filter((r) => true)'],
+  ['build: a membrane given decal conditions', "        if (bk !== 'all') return;\n        const ks = pressKeys(b);", "        if (false) return;\n        const ks = pressKeys(b);"],
   ['build: a membrane’s blade row not its Total blade height', "const BUILD_PROC = { membrane: 'blade' };", 'const BUILD_PROC = {};'],
   ['build: one tape said with its units', 'if (!w || L.length < 2 || !ns.length) return w;', 'if (!w || L.length < 1 || !ns.length) return w;'],
   ['build: a tape used by none still said', "return who.length ? w + ' (' + e(snText(who)) + ')' : '';", "return w + (who.length ? ' (' + e(snText(who)) + ')' : '');"],
@@ -2692,6 +2753,31 @@ const MUTANTS = [
   ['esc: a star left as a mark', "m === '*' ? '\\\\*' :", "m === '*' ? '*' :"],
   ['N-3: CCM’s process record from before still asked for', 'function procNow(kind) { return procOf(kind).filter((p) => !p[3] && p[0] !== BUILD_PROC[kind]); }', 'function procNow(kind) { return procOf(kind).filter((p) => p[0] !== BUILD_PROC[kind]); }'],
   ['notes: their names from before not read', "madeAlias('notes').filter((a) => a !== 'production notes'), NOTES_WAS)", "madeAlias('notes').filter((a) => a !== 'production notes'))"],
+  /* the decal's units and presses (December 2, canvas row 9) */
+  ['press: a second press not a row of its own', 'if (ks.length < 2) { out.push(r); return; }', 'if (ks.length < 3) { out.push(r); return; }'],
+  ['press: its boxes not named by press', "f: r.f.map((f) => Object.assign({}, f, { what: f.pair ? w + ' ' + f.what.toLowerCase() : f.what.replace(/^Decal /, w + ' ') })) }));", 'f: r.f }));'],
+  ['press: a size named as the pressure is', "what: f.pair ? w + ' ' + f.what.toLowerCase() : f.what.replace(/^Decal /, w + ' ')", "what: f.what.replace(/^Decal /, w + ' ')"],
+  ['press: anything there read as a press', "for (let n = 2; rec(o['decal' + n]); n++)", "for (let n = 2; o['decal' + n]; n++)"],
+  ['press: the first not counted', "const o = rec(b) ? b : {}, out = ['decal'];", "const o = rec(b) ? b : {}, out = [];"],
+  ['unit: one not in the list taken', 'return f.units.indexOf(u) >= 0 ? u : dflt; }', 'return u || dflt; }'],
+  ['unit: a size said in mm whatever was picked', "+ ' × ' + e(v(f.pair[1]) || '?') + ' ' + unitOf(o, f, UNIT_OLD[f.k]) : '');", "+ ' × ' + e(v(f.pair[1]) || '?') + ' mm' : '');"],
+  ['unit: the pressure said in psi(g) whatever was picked', "pres && e(pres) + ' ' + unitOf(o, F('pres'), UNIT_OLD.pres)", "pres && e(pres) + ' psi(g)'"],
+  ['old: a pressure saved in psi not read', "const F = (k) => r.f.find((f) => f.k === k), pres = v('pres') || v('psi');", "const F = (k) => r.f.find((f) => f.k === k), pres = v('pres');"],
+  ['old: a size saved with no unit read in cm', "UNIT_OLD = { pres: 'psi(g)', a: 'mm', c: 'mm' };", "UNIT_OLD = { pres: 'psi(g)', a: 'cm', c: 'cm' };"],
+  ['new: a new size starting at mm', "const UNIT_NEW = { pres: 'ft-lb', a: 'cm', c: 'cm' }", "const UNIT_NEW = { pres: 'ft-lb', a: 'mm', c: 'mm' }"],
+  ['new: a new pressure starting at psi(g)', "const UNIT_NEW = { pres: 'ft-lb',", "const UNIT_NEW = { pres: 'psi(g)',"],
+  ['open: a pressure saved in psi left so', "if ('psi' in o) { if (!bv(o, 'pres')) o.pres = o.psi; delete o.psi; }", 'if (false) { o.pres = o.psi; }'],
+  ['open: the psi over a pressure there', "if ('psi' in o) { if (!bv(o, 'pres')) o.pres = o.psi; delete o.psi; }", "if ('psi' in o) { o.pres = o.psi; delete o.psi; }"],
+  ['open: the saved build changed', "const out = rec(b) ? JSON.parse(JSON.stringify(b)) : {}, row = BUILD_ROWS.find((r) => r.press);", 'const out = rec(b) ? b : {}, row = BUILD_ROWS.find((r) => r.press);'],
+  ['open: a unit given to a box with nothing in it', "if (f.units && (f.pair || [f.k]).some((x) => bv(o, x)) && !unitOf(o, f, '')) o[f.uk] = UNIT_OLD[f.k];", "if (f.units && !unitOf(o, f, '')) o[f.uk] = UNIT_OLD[f.k];"],
+  ['open: a unit picked replaced', "if (f.units && (f.pair || [f.k]).some((x) => bv(o, x)) && !unitOf(o, f, '')) o[f.uk] = UNIT_OLD[f.k];", 'if (f.units && (f.pair || [f.k]).some((x) => bv(o, x))) o[f.uk] = UNIT_OLD[f.k];'],
+  ['keep: a value kept without its unit', "r.f.forEach((f) => { if (f.units && (f.pair || [f.k]).some((k) => x[k])) x[f.uk] = unitOf(o, f, UNIT_NEW[f.k]); });", ''],
+  ['keep: a unit kept with no value', "r.f.forEach((f) => { if (f.units && (f.pair || [f.k]).some((k) => x[k])) x[f.uk] = unitOf(o, f, UNIT_NEW[f.k]); });", 'r.f.forEach((f) => { if (f.units) x[f.uk] = unitOf(o, f, UNIT_NEW[f.k]); });'],
+  ['keep: a unit picked not kept', "x[f.uk] = unitOf(o, f, UNIT_NEW[f.k]); });", 'x[f.uk] = UNIT_NEW[f.k]; });'],
+  ['keep: a blank press kept', "      if (!Object.keys(x).length) return;\n      if (r.press)", "      if (!Object.keys(x).length && !r.press) return;\n      if (r.press)"],
+  ['keep: the presses after a blank one not moved up', "if (r.press) { nb[presses ? 'decal' + (presses + 1) : 'decal'] = x; presses += 1; } else nb[r.k] = x;", 'nb[r.k] = x;'],
+  ['check: a press after the first not checked', '    for (const r of buildRows(kind, b)) {', '    for (const r of buildRows(kind)) {'],
+  ['note: a press after the first not written', "    buildRows(kind, b).forEach((r) => {\n      const o = b[r.k], v = (k) => (r.proc", "    buildRows(kind).forEach((r) => {\n      const o = b[r.k], v = (k) => (r.proc"],
 ];
 MUTANTS.forEach(([name, from, to]) => {
   if (SRC.indexOf(from) < 0) { FAIL++; console.log('FAIL mutant "' + name + '": its code is gone from kit/orders.js (update the mutant)'); return; }

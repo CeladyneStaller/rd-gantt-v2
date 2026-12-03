@@ -480,8 +480,15 @@ The app itself is `apps/orders` (its figures from `ORD.facts`, `rollup`, `typeRo
   asked: each line they wrote follows its input until edited by hand; lines typed by hand stay; a line changed both
   ways asks (use the inputs' line or keep the edited one; saving without an answer keeps it); what they wrote is said
   in the box. Editing the note, in the sheet or in Ship Out Samples, never changes the inputs. Checks before saving.
+- [x] The decal (December 2, after the build; canvas row 9): the pressure's unit picked beside it, psi(g) or ft-lb
+  (ft-lb until changed), each size's in, cm or mm (cm until changed), the numbers kept as typed; Add a decal press adds
+  another press with all the same inputs that every unit goes through, a row each (Decal press 1, 2 …, those after the
+  first with a remove button; one taken out, those after it move up; a blank one not kept), a line each in the note
+  where Decal conditions was; checks named by press. Saved before: a pressure in psi reads as psi(g), sizes with no
+  unit as mm, kept so on saving.
 - Tests: test/orders.js (buildTests: types, rows, units, worked loadings, the note's layout, following line by line,
-  answers, checks, what's kept; 31 mutants); test/sc_oa.js ("The technical update: how a line was made …", "Editing
+  answers, checks, what's kept; 31 mutants; pressTests: the units, presses, what was saved before; 24 mutants);
+  test/sc_oa.js "The decal’s units and a second press …" (16 more mutants of the module, each failing it); test/sc_oa.js ("The technical update: how a line was made …", "Editing
   the note in Ship Out Samples, then an input changed …", "Other lines …"; 20 mutants of the module, each failing it,
   run for this change); test/sc_ord.js (Execution: a membrane's Total blade height row); test/sc_oa_live.js (one PUT
   of the Orders document); browser e2e "Orders app: how a CCM line was made (December 2) …".

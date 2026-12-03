@@ -263,7 +263,11 @@ a real broker on this machine are described in `test/live/README.md`.
   takes for each CCM, unitized CCM and MEA line its base membrane (name, lot, order #), sPPSU (solution wt%, batch
   #), blade height, crosslinker (type, amount per RU), solvent type, crosslinking conditions, glue layer once ticked
   (solution wt%, layers, blade height) and decal conditions (pressure, time, temperature, each decal's L × W), a row
-  each in that order with its unit in the box (`ORD.buildRows`); then its anode and cathode catalyst tapes once (name,
+  each in that order with its unit in the box (`ORD.buildRows`); since (December 2, canvas row 9) the pressure's unit
+  is picked, psi(g) or ft-lb (ft-lb until changed), and each size's, in, cm or mm (cm until changed), the numbers kept
+  as typed, and Add a decal press adds another press with all the same inputs that every unit goes through, a row each
+  (Decal press 1, Decal press 2 …), a line each in the note (`line.made.build.decal`, `decal2` …; `ORD.pressKeys`); a
+  pressure saved in psi before reads as psi(g) and sizes with no unit as mm (`ORD.buildOpen`); then its anode and cathode catalyst tapes once (name,
   species, loading; another tape adds a column to pick it) and a row per unit by its names (`ORD.unitNames`): its
   decal %, each catalyst loading worked out as the tape's × the decal %, to two decimals, unless typed
   (`ORD.workedLoad`), and notes. A membrane line takes the rows through the glue layer, its blade row the Total blade

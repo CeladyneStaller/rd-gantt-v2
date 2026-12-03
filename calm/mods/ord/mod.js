@@ -2115,20 +2115,21 @@ const ORDERS = (function () {
   /* ------------------------------------------------------------ how a line was made (December 2, canvas row 8)
      The update's rows for how a line was made, a row per unit with its tapes and loadings, and the Production notes
      box the inputs write into (ORD.buildLines, noteFollow; decided N-1 to N-7 in kit/orders.js). The draft keeps them
-     as typed: b (the line's rows), tapes { a: [], c: [] } (one of each at least), units { <name>: {} }, from (what the
-     inputs last wrote; null until they first write), open (an older line's rows shown) */
+     as typed: b (the line's rows, its decal presses decal, decal2 … as ORD.buildOpen opens them: December 2, canvas
+     row 9), tapes { a: [], c: [] } (one of each at least), units { <name>: {} }, from (what the inputs last wrote; null
+     until they first write), open (an older line's rows shown) */
   function buildDraft(m) {
     const cp = (x) => (x && typeof x === 'object' ? JSON.parse(JSON.stringify(x)) : null);
     const t = cp(m.tapes) || {}, one = (L) => (Array.isArray(L) && L.length ? L : [{ id: ORD.newId('tp') }]);
-    return { b: cp(m.build) || {}, tapes: { a: one(t.a), c: one(t.c) }, units: cp(m.units) || {}, from: cp(m.noteFrom), open: false };
+    return { b: ORD.buildOpen(m.build), tapes: { a: one(t.a), c: one(t.c) }, units: cp(m.units) || {}, from: cp(m.noteFrom), open: false };
   }
   /* the draft's inputs as the line would keep them, and the lines they write */
   function buildMade(lk, x, ns) { return Object.assign(ORD.buildKeep(lk, { build: x.b, tapes: x.tapes, units: x.units }, ns), { proc: x.proc || {} }); }
   function storedText(lk, l) { const m = l && l.made; return m ? ORD.buildText(ORD.buildLines(lk, m, ORD.unitNames(m.names, m.count))) : ''; }
-  function keyName(k, lk) {
+  function keyName(k, lk, b) {
     if (/^u:/.test(k)) return k.slice(2) + '’s line';
-    const r = ORD.buildRows(lk).find((x) => x.k === k);
-    return 'The ' + (r ? r.name : k === 'tapeA' ? 'anode catalyst tape' : k === 'tapeC' ? 'cathode catalyst tape' : 'sample catalyst loading') + ' line';
+    const r = ORD.buildRows(lk, b).find((x) => x.k === k), p = /^decal(\d+)$/.exec(k);
+    return 'The ' + (r ? r.name : p ? 'Decal press ' + p[1] : k === 'tapeA' ? 'anode catalyst tape' : k === 'tapeC' ? 'cathode catalyst tape' : 'sample catalyst loading') + ' line';
   }
   function buildVM(C, l, lk, x, ns, ar, nmShown) {
     const base = 'lines.' + l.id, val = (e) => (e && e.target ? e.target.value : e);
@@ -2137,17 +2138,30 @@ const ORDERS = (function () {
     const bd = x.b || {}, bk = ORD.buildKind(lk), w = ORD.madeWords(lk);
     const field = (k, aria, v, on, f, num) => ({ k: k, aria: ar(aria), v: v, on: on, ph: (f && f.ph) || '', mode: num ? 'decimal' : 'text',
       cls: 'in' + (num ? ' num ord-bn' : f && f.w === 'm' ? ' ord-bm' : f && f.w === 'w' ? ' ord-bw' : ' ord-bc') });
-    const rows = ORD.buildRows(lk).map((r) => {
+    /* the decal presses (December 2, canvas row 9): another with all the same inputs, every unit going through each in
+       order (D-3); one after the first taken out, those after it move up */
+    const presses = ORD.pressKeys(bd), uw = ORD.UNIT_WORD[lk] || 'unit';
+    const addPress = () => { const b = Object.assign({}, cur().b || {}); b['decal' + (ORD.pressKeys(b).length + 1)] = {}; setLine({ b: b }); };
+    const removePress = (n) => {
+      const b = Object.assign({}, cur().b || {}), ks = ORD.pressKeys(b);
+      for (let i = n - 1; i < ks.length - 1; i++) b[ks[i]] = b[ks[i + 1]];
+      delete b[ks[ks.length - 1]];
+      setLine({ b: b });
+    };
+    const rows = ORD.buildRows(lk, bd).map((r) => {
       const o = bd[r.k], glue = r.k === 'glue', on = glue && !!(o && typeof o === 'object' && o.on);
       const get = (k) => (r.proc ? str((x.proc || {})[r.proc]) : k ? str(o && typeof o === 'object' ? o[k] : '') : str(o && typeof o === 'object' ? '' : o));
       const set = (k) => (r.proc ? (e) => C.setDraftPath(base + '.proc.' + r.proc, val(e)) : (e) => C.setDraftPath(base + '.b.' + r.k + (k ? '.' + k : ''), val(e)));
+      /* a pressure's or a size's unit, picked beside it (D-1, D-2): a new box starts at ORD.UNIT_NEW's */
+      const units = (f) => (f.units ? { aria: ar(f.what + ' units'), v: ORD.unitOf(o, f, ORD.UNIT_NEW[f.k]), on: set(f.uk), opts: f.units.map((u) => ({ v: u, label: u })) } : null);
       const fields = r.f.map((f) => (f.pair
-        ? { k: 'bf-' + r.k + '-' + f.k, sub: f.sub, unit: f.unit, pair: true, one: false,
-          a: field('a', f.what + ' length, mm', get(f.pair[0]), set(f.pair[0]), f, true), b: field('b', f.what + ' width, mm', get(f.pair[1]), set(f.pair[1]), f, true) }
-        : Object.assign(field('bf-' + r.k + '-' + (f.k || 'v'), f.what, get(f.k), set(f.k), f, !!f.chk || !!r.proc), { sub: f.sub || '', unit: f.unit || '', pair: false, one: true })));
+        ? { k: 'bf-' + r.k + '-' + f.k, sub: f.sub, unit: f.unit || '', units: units(f), pair: true, one: false,
+          a: field('a', f.what + ' length', get(f.pair[0]), set(f.pair[0]), f, true), b: field('b', f.what + ' width', get(f.pair[1]), set(f.pair[1]), f, true) }
+        : Object.assign(field('bf-' + r.k + '-' + (f.k || 'v'), f.what, get(f.k), set(f.k), f, !!f.chk || !!r.proc), { sub: f.sub || '', unit: f.unit || '', units: units(f), pair: false, one: true })));
       return { k: 'br-' + l.id + '-' + r.k, label: r.name, sub: r.sub || '', fields: glue && !on ? [] : fields,
         check: r.check ? { label: r.check, aria: ar(r.check), on: on, toggle: (e) => C.setDraftPath(base + '.b.glue.on', !!(e && e.target ? e.target.checked : !on)) } : null,
-        none: glue && !on ? 'Ticked, its solution, layers and blade height show.' : '' };
+        none: glue && !on ? 'Ticked, its solution, layers and blade height show.' : '',
+        rm: r.n > 1 ? { aria: ar('Remove decal press ' + r.n), title: 'Remove this press', go: () => removePress(r.n) } : null };
     });
     const old = ORD.procOld(lk).map((p) => ({ k: 'bo-' + p[0], label: p[1], v: (l.made && l.made.proc || {})[p[0]] })).filter((y) => y.v != null && y.v !== '')
       .map((y) => ({ k: y.k, label: y.label, value: typeof y.v === 'number' ? ORD.qtyText(y.v) : String(y.v) }));
@@ -2170,7 +2184,7 @@ const ORDERS = (function () {
           tapeRows.push({ k: 'bt-' + l.id + '-' + s + i, label: name, sub: nth,
             fields: [tf('name', 'Name', who.charAt(0).toUpperCase() + who.slice(1) + ' name'), tf('sp', 'Catalyst species', who.charAt(0).toUpperCase() + who.slice(1) + ' catalyst species'),
               tf('load', 'Catalyst loading', who.charAt(0).toUpperCase() + who.slice(1) + ' catalyst loading, mg/cm²', true, 'mg/cm²')],
-            rm: i ? { aria: ar('Remove the ' + who), go: () => setTapes(s, (A) => A.filter((y, j) => j !== i)) } : null });
+            rm: i ? { aria: ar('Remove the ' + who), title: 'Remove this tape', go: () => setTapes(s, (A) => A.filter((y, j) => j !== i)) } : null });
         });
       });
       const tapeName = (t, j, word) => String(t.name || '').trim() || (word === 'anode' ? 'Anode' : 'Cathode') + ' tape ' + (j + 1);
@@ -2203,13 +2217,15 @@ const ORDERS = (function () {
       k: 'bb-' + l.id, rows: rows, old: old.length ? { k: 'bo-' + l.id, title: 'Process record, as recorded (read only)', items: old } : null,
       closed: closed, shown: !closed, open: () => setLine({ open: true }),
       openHint: 'Opens the rows' + (bk === 'all' ? ' and a row per ' + (ORD.UNIT_WORD[lk] || 'unit') : '') + '. Their lines go above the note typed before.',
-      sub: 'In the order the note lists them. Leave out what doesn’t apply.', units: units
+      sub: 'In the order the note lists them. Leave out what doesn’t apply.', units: units,
+      press: bk === 'all' ? { k: 'bp-' + l.id, add: addPress,
+        hint: presses.length > 1 ? 'Every ' + uw + ' goes through each press, in this order.' : 'Add one when the protocol presses each ' + uw + ' again.' } : null
     };
   }
   /* the Production notes box: what the inputs write, followed into the note as typed (N-1), and what's asked */
   function noteVM(C, l, lk, x, ns, ar) {
     const base = 'lines.' + l.id, cur = () => (((C.sheet() || {}).d || {}).lines || {})[l.id] || {};
-    const lines = ORD.buildLines(lk, buildMade(lk, x, ns), ns);
+    const made = buildMade(lk, x, ns), lines = ORD.buildLines(lk, made, ns);
     const started = !!x.from || ORD.buildText(lines) !== storedText(lk, l);
     const r = started ? ORD.noteFollow(x.notes || '', x.from || {}, lines) : { v: x.notes || '', from: null, both: [], wrote: [] };
     const setNote = (v) => C.setDraftPath(base, Object.assign({}, cur(), { notes: v }, started ? { from: r.from } : {}));
@@ -2221,13 +2237,13 @@ const ORDERS = (function () {
     const said = started && r.wrote.length && r.v !== String((l.made && l.made.notes) || '')
       ? (fresh ? 'Wrote ' + F.plural(r.wrote.length, 'line') + ' from the inputs.' : !one ? 'The inputs changed ' + r.wrote.length + ' lines.'
         : r.from[one] == null ? 'Took out ' + lowerFirst(keyName(one, lk)) + ': its input is blank now.'
-          : (Object.prototype.hasOwnProperty.call(was, one) ? 'Rewrote ' : 'Wrote ') + lowerFirst(keyName(one, lk)) + ' from the inputs.')
+          : (Object.prototype.hasOwnProperty.call(was, one) ? 'Rewrote ' : 'Wrote ') + lowerFirst(keyName(one, lk, made.build)) + ' from the inputs.')
         + (hand ? ' Kept ' + (hand === 1 ? 'the line' : hand + ' lines') + ' typed by hand.' : '')
       : '';
     return {
       v: r.v, set: setNote, tag: started ? 'Follows the inputs' : r.v.trim() ? 'Typed by hand' : '', sub: hand ? F.plural(hand, 'line') + ' typed by hand' : '', said: said,
       both: r.both.map((c) => {
-        const nm = keyName(c.k, lk), known = Object.prototype.hasOwnProperty.call(was, c.k);
+        const nm = keyName(c.k, lk, made.build), known = Object.prototype.hasOwnProperty.call(was, c.k);
         return {
           k: 'nb-' + l.id + '-' + c.k, mine: c.mine || '', hasMine: c.mine != null, theirs: c.theirs || '', hasTheirs: c.theirs != null,
           words: c.mine == null ? nm + ' was taken out by hand, and its inputs changed since.' : c.theirs == null ? nm + ' was edited by hand, and its inputs no longer write it.'
