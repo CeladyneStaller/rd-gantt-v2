@@ -15,6 +15,9 @@
    quarter hours, half hours, hours, days or months (USG.RES). Finer than a day loads GET /usage/slots too, the counts
    by the quarter hour; a month loads twelve months of days. Each window ends with the last complete unit as the page
    loaded (U.at), on the local clock then.
+   As the counts come in (December 3, A-1 to A-4, Corey: "Defaults are good"): every minute while the page shows, at
+   once when it shows again, and from Refresh, the live page reads the settings and the last three days again (and,
+   finer than a day, their quarter hours), quietly: see usRefresh.
    The sample board reads C.D.usage from apps/usage/seed_usage.js; its key is US_SAMPLE_KEY, and Settings can forget it
    to show the key screen.
    ========================================================================== */
@@ -44,6 +47,8 @@ function usPct(n) { return n + '%'; }
 /* the time resolution's words (December 1): a clock time, a moment, a bucket, a window */
 const US_PER_N = [7, 28, 84];   // us_per keeps Day's days; any resolution reads it as its first, second or third period
 function usPerIdx(S) { return Math.max(0, US_PER_N.indexOf(S.us_per)); }
+/* the header's time: always with its minutes */
+function usHm(ms) { const d = new Date(ms), h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); }
 function usClock(ms) { const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); }
 function usDate(ms) { return USG.localIso(ms); }
 function usAt(ms) { return usDay(usDate(ms)) + ', ' + usClock(ms); }
@@ -90,6 +95,9 @@ function APP_INIT(C, st) {
   st.us_allSheets = false;       // Apps and features: the sheets never opened, shown too
   st.us_allNever = false;        // Apps and features: all of Not used in twelve weeks
   st.us_rev = 0;
+  st.us_stale = false;           // the last refresh failed: the figures are as of U.at (December 3)
+  st.us_fresh = false;           // a refresh under way
+  st.us_upd = 0;                 // when the last refresh ended (it re-renders the header's time)
   const th = usLs('rd_theme');
   st.theme = th === 'light' || th === 'dark' || th === 'system' ? th : 'light';
 }
@@ -181,9 +189,64 @@ async function usLoad(C, key) {
     if (!q.ok) return trouble(q);
   }
   usLs(US_KEY_LS, key);
-  C.D.usage = { raw: d.data, slots: q ? q.data : null, settings: s.data, at: at, span: R.id === 'month' ? '12 months' : '24 weeks' };
-  C.setState({ us_key: key, us_busy: false, us_keyDraft: '', us_keyErr: '', us_banner: null, us_rev: (C.state.us_rev || 0) + 1 });
+  C.D.usage = { raw: d.data, slots: q ? q.data : null, settings: s.data, at: at, day: today, span: R.id === 'month' ? '12 months' : '24 weeks' };
+  C.setState({ us_key: key, us_busy: false, us_keyDraft: '', us_keyErr: '', us_banner: null, us_stale: false, us_rev: (C.state.us_rev || 0) + 1 });
+  usAuto(C);
   return true;
+}
+
+/* ------------------------------------------------------------- as the counts come in (December 3, A-1 to A-4)
+   Every minute while the page shows (A-1), at once when it shows again (A-2), and from Refresh: the settings, the
+   last three days (USG.freshFrom) and, finer than a day, their quarter hours (USG.freshQ), read again with the key and
+   put in place of what was loaded for them (USG.freshen). Quiet: the figures change only when the counts or the
+   settings did, or a unit closed and the windows moved on (USG.edge); the header says when (A-3). A refresh that
+   fails keeps the figures and says since when, trying again a minute later; a key that stops working goes back to the
+   key screen, as on loading. Nothing to turn off (A-4). */
+const US_FRESH_MS = 60000;
+function usAuto(C) {
+  if (!LIVE || C._usAuto) return;
+  C._usAuto = true;
+  const showing = () => !(typeof document !== 'undefined' && document.visibilityState === 'hidden');
+  setInterval(() => { if (showing()) usRefresh(C); }, US_FRESH_MS);
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (showing()) usRefresh(C); });
+}
+async function usRefresh(C) {
+  const U = C.D.usage, key = C.state.us_key;
+  if (!LIVE || !U || !U.raw || !key || C._usFresh || C.state.us_busy) return false;
+  C._usFresh = true;
+  C.setState({ us_fresh: true });
+  const at = Date.now(), today = F.iso(liveToday());
+  const gone = () => C.D.usage !== U || C.state.us_key !== key;   // the key forgotten, or usage loaded again, meanwhile
+  const fail = (r) => {
+    if (gone()) return false;
+    if (r.status === 401) { usLs(US_KEY_LS, null); C.setState({ us_key: '', us_keyErr: US_KEY_BAD, us_stale: false }); }
+    else C.setState({ us_stale: true });
+    return false;
+  };
+  try {
+    const s = await usCall('GET', '/usage/settings', key);
+    if (!s.ok) return fail(s);
+    const R = USG.res(s.data && s.data.resolution), from = USG.freshFrom(today), fromQ = USG.freshQ(at);
+    /* a resolution changed elsewhere reads what it reads, all at once */
+    if (R.id !== USG.res(U.settings && U.settings.resolution).id) { C._usFresh = false; return gone() ? false : usLoad(C, key); }
+    const d = await usCall('GET', '/usage/days?from=' + from + '&to=' + today, key);
+    if (!d.ok) return fail(d);
+    const q = R.min ? await usCall('GET', '/usage/slots?from=' + fromQ + '&to=' + Math.floor(at / USG.QMS), key) : null;
+    if (q && !q.ok) return fail(q);
+    if (gone()) return false;
+    const nd = USG.freshen(U.raw, d.data, 'day', from), nq = q ? USG.freshen(U.slots, q.data, 'q', fromQ) : null;
+    const was = U.at != null ? U.at : at;
+    const moved = USG.edge(R.id, at, -new Date(at).getTimezoneOffset(), today) !== USG.edge(R.id, was, -new Date(was).getTimezoneOffset(), U.day || today);
+    const changed = nd.changed || (nq && nq.changed) || moved || JSON.stringify(s.data) !== JSON.stringify(U.settings);
+    U.at = at;
+    U.day = today;
+    if (changed) { U.raw = nd.raw; if (nq) U.slots = nq.raw; U.settings = s.data; U.rows = null; U.qrows = null; }
+    C.setState(Object.assign({ us_stale: false, us_upd: at }, changed ? { us_rev: (C.state.us_rev || 0) + 1 } : {}));
+    return true;
+  } finally {
+    C._usFresh = false;
+    C.setState({ us_fresh: false });
+  }
 }
 function usForgetKey(C) {
   usLs(US_KEY_LS, null);
@@ -679,6 +742,9 @@ function APP_SHELL(C, ctx) {
     /* finer than a day with nothing counted by the quarter hour yet (December 1) */
     slots: ready && ctx.noSlots && (page === 'overview' || page === 'people' || page === 'apps') ? 'Nothing counted by the quarter hour yet. Pages and a broker from December 1 on count by the quarter hour; Day and Month show what came before.' : '',
     incl: { show: ready && page !== 'settings', on: ctx.includeMe ? 'true' : 'false', toggle: () => C.setState({ us_me: !ctx.includeMe, us_hov: null }) },
+    /* when the figures were last read (December 3, A-3): live only */
+    upd: LIVE && ready && page !== 'settings' ? { text: (S.us_stale ? 'Not updated since ' : 'Updated ') + usHm(ctx.at), cls: S.us_stale ? 'us-upd stale' : 'us-upd',
+      busy: !!S.us_fresh, go: () => { usRefresh(C); } } : null,
     banner: S.us_banner ? { text: S.us_banner.text, dismiss: () => C.setState({ us_banner: null }) } : null,
     gate: !ctx.keyed ? {
       draft: S.us_keyDraft, onDraft: (e) => C.setState({ us_keyDraft: usVal(e), us_keyErr: '' }), open: () => { usLoad(C, S.us_keyDraft); },

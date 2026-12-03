@@ -16,6 +16,8 @@
    reads the broker's quarter-hour rows (q: quarter hours since 1970-01-01 00:00 UTC, GET /usage/slots), each in its
    bucket: the bucket's start in ms, on the local grid (off: minutes east of UTC when the page loaded). A month reads
    the day rows by their month ('YYYY-MM'). Regulars, gone quiet, releases and one person stay in days.
+   As the counts come in (December 3): the page reads the last three days again every minute (FRESH_DAYS, freshen),
+   and the figures move on when a new unit closes their windows (edge).
    A person is counted only when they are on the roster, and the viewer only when Include me is on; rows
    with no one ('' : a page that couldn't see the Hub's sign-in) count toward no one, and are reported apart.
    ========================================================================== */
@@ -155,6 +157,26 @@ const USG = (function () {
     const k = lastKeys(id, 2 * n, at, off, today);
     return { from: k[n], to: k[2 * n - 1], prevFrom: k[0], prevTo: k[n - 1], keys: k.slice(n), n: n };
   }
+  /* ---------------------------------------------------------------- as the counts come in (December 3, A-1 to A-4) */
+  /* read again each minute: the last three days, the only ones the broker still takes counts for (usage_store.py
+     clean_batch: from two days before its today), and their quarter hours; the rest of what was loaded stays */
+  const FRESH_DAYS = 3;
+  function freshFrom(today) { return addDays(today, -(FRESH_DAYS - 1)); }
+  function freshQ(at) { return Math.floor(at / QMS) - FRESH_DAYS * 96; }
+  /* what was loaded ({ cols, rows }) with its rows from `from` on (first: 'day' or 'q') replaced by the fresh ones, each
+     in the loaded columns' order; changed: whether those differ from the rows they replace, in any order */
+  function freshen(old, fresh, first, from) {
+    const cols = old && Array.isArray(old.cols) && old.cols.length ? old.cols : (fresh && Array.isArray(fresh.cols) ? fresh.cols : []);
+    const fc = fresh && Array.isArray(fresh.cols) ? fresh.cols : [], at = cols.indexOf(first), map = cols.map((c) => fc.indexOf(c));
+    const keep = [], was = [];
+    ((old && old.rows) || []).forEach((r) => { if (Array.isArray(r) && r[at] >= from) was.push(r); else keep.push(r); });
+    const now = ((fresh && fresh.rows) || []).filter((r) => Array.isArray(r)).map((r) => map.map((i) => (i < 0 ? null : r[i]))).filter((r) => r[at] >= from);
+    const sig = (rs) => rs.map((r) => JSON.stringify(r)).sort().join('\n');
+    return { raw: { cols: cols, rows: keep.concat(now) }, changed: sig(was) !== sig(now) };
+  }
+  /* where a resolution's windows end (lastKeys): finer than a day the bucket `at` is in, else the day; when it moves,
+     a unit has closed and the figures move on */
+  function edge(id, at, off, today) { const r = res(id); return r.min ? slotOf(at, r.min, off) : today; }
   /* the broker's quarter-hour rows ({ cols, rows } of /usage/slots) as objects; anything malformed is left out */
   function slotRows(raw) { return objects(raw, 'q', (o) => Number.isInteger(o.q)); }
   /* the rows a resolution reads, each with `day` its key: finer than a day the quarter-hour rows in their buckets; a
@@ -510,7 +532,8 @@ const USG = (function () {
     tabName: tabName, sheetName: sheetName, sheetApps: sheetApps, tabs: tabs, sheets: sheets, neverUsed: neverUsed,
     recentReleases: recentReleases, pickup: pickup, work: work,
     QMS: QMS, RES: RES, RES_IDS: RES_IDS, res: res, slotOf: slotOf, monthOf: monthOf, addMonths: addMonths, lastKeys: lastKeys, windowOf: windowOf,
-    slotRows: slotRows, rowsAt: rowsAt, series: series, appSeries: appSeries, levelAt: levelAt, strip: strip, firstDays: firstDays
+    slotRows: slotRows, rowsAt: rowsAt, series: series, appSeries: appSeries, levelAt: levelAt, strip: strip, firstDays: firstDays,
+    FRESH_DAYS: FRESH_DAYS, freshFrom: freshFrom, freshQ: freshQ, freshen: freshen, edge: edge
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = USG;

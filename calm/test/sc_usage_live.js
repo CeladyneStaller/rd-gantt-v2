@@ -34,7 +34,7 @@ if (require.main === module && !process.argv[2]) {
   return;
 }
 
-const { Sim, load, done } = require('./dc');
+const { Sim, load, done, textOf } = require('./dc');
 const FILE = process.argv[2] || 'out/live/Usage-A.dc.html';
 const BROKER = 'https://web-production-b17a2.up.railway.app';
 const TOKEN = 'tok-live-1', KEY = 'usage-key-live-1';
@@ -175,6 +175,7 @@ const USG = require('../apps/usage/engine.js');
 /* ------------------------------------------------------------------ the page around the board */
 let W = null;
 const intervals = [];
+const DOCL = {};
 function makeStore(init) {
   const m = Object.assign({}, init || {});
   return { getItem: (k) => (Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m };
@@ -186,7 +187,8 @@ function prepWindow() {
   W.addEventListener = () => {};
   W.removeEventListener = () => {};
   W.history = { state: null, replaceState(st, t, url) { const u = new URL(url, W.location.href); W.location.href = u.href; W.location.search = u.search; } };
-  global.document = { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} };
+  /* the page's listeners kept, so a step can hide the page and show it again (December 3) */
+  global.document = { visibilityState: 'visible', addEventListener(t, fn) { (DOCL[t] = DOCL[t] || []).push(fn); }, removeEventListener() {} };
   global.setInterval = (fn, ms) => { intervals.push({ fn: fn, ms: ms, on: true }); return intervals.length; };
   global.clearInterval = (id) => { if (intervals[id - 1]) intervals[id - 1].on = false; };
   global.fetch = fakeFetch;
@@ -205,10 +207,16 @@ function page(o) {
   B.reset(SAMPLE.docs, SAMPLE.users, o.usage || USAGE, o.slots || SLOTS, o.old);
   if (o.resolution) B.settings.resolution = o.resolution;
   intervals.length = 0;
+  Object.keys(DOCL).forEach((k) => { delete DOCL[k]; });
+  global.document.visibilityState = 'visible';
   return new Sim(FILE);
 }
 /* NET's 25-second poll, now */
-async function poll(s) { intervals.filter((x) => x.on && x.ms >= 20000).forEach((x) => x.fn()); return settle(s); }
+async function poll(s) { intervals.filter((x) => x.on && x.ms >= 20000 && x.ms < 60000).forEach((x) => x.fn()); return settle(s); }
+/* the Usage page's minute (December 3), now */
+async function tick(s) { intervals.filter((x) => x.on && x.ms === 60000).forEach((x) => x.fn()); return settle(s); }
+/* the page hidden, or shown again: the page's visibilitychange listeners, as the browser calls them */
+async function seen(s, v) { global.document.visibilityState = v ? 'visible' : 'hidden'; (DOCL.visibilitychange || []).forEach((fn) => fn()); return settle(s); }
 async function settle(s, n) { for (let i = 0; i < (n || 30); i++) await new Promise((r) => setImmediate(r)); if (s) s.render(); return s; }
 async function boot(o) { const s = page(o); s.c.componentDidMount(); await settle(s); return s; }
 const usageCalls = () => B.log.filter((x) => /^\/usage\//.test(x.path));
@@ -651,6 +659,136 @@ step('links: ?page=, ?person= and ?app= apply on the first load', async () => {
   s.expect('Open the Analysis Portal');
   s = await boot({ key: KEY, search: '?page=person&app=nonsense' });
   s.eq('a page or an app it doesn\'t have: the Overview', [s.c.state.us_page, s.c.state.us_app, !!s.vals.sh.isOverview], ['overview', 'exec', true]);
+});
+
+/* ------------------------------------------------------------------ as the counts come in (December 3, A-1 to A-4) */
+const CLK = (ms) => { const d = new Date(ms), h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+const UPD = (s) => { const el = s.all((e) => e.attrs && e.attrs['data-k'] === 'us-upd')[0]; return el ? textOf(el).replace(/\s+/g, ' ').trim() : null; };
+const PEOPLE = (s) => (s.vals.sh.ov.tiles.find((t) => t.k === 'us-t-people') || {}).value;
+step('as the counts come in: every minute while the page shows, the settings and the last three days read again, quietly (A-1, A-3, A-4)', async () => {
+  const s = await boot({ key: KEY });
+  const today = F_ISO(s), t0 = Date.now();
+  s.eq('a minute’s refresh, and the header says when the figures were read, with Refresh', [intervals.filter((x) => x.on && x.ms === 60000).length, UPD(s), !!s.find('Refresh', { handler: 'onClick' })],
+    [1, 'Updated ' + CLK(t0), true]);
+  const n0 = B.log.length, rev0 = s.c.state.us_rev, people0 = PEOPLE(s);
+  s.advance(60000);
+  await tick(s);
+  s.eq('a minute on: the settings, then only the last three days, with the usage key', B.log.slice(n0).map((x) => [x.method, x.path, x.query, x.auth]),
+    [['GET', '/usage/settings', '', 'Bearer ' + KEY], ['GET', '/usage/days', '?from=' + USG.addDays(today, -2) + '&to=' + today, 'Bearer ' + KEY]]);
+  s.eq('nothing new: the figures not worked out again; the time moved on', [s.c.state.us_rev, PEOPLE(s), UPD(s)], [rev0, people0, 'Updated ' + CLK(t0 + 60000)]);
+  /* someone's page sends yesterday's counts */
+  B.usage.push([day(-1), 'lena@celadyne.com', 'plan', 'active', '', 'gantt', 'direct', 'desktop', 20]);
+  s.advance(60000);
+  await tick(s);
+  s.eq('a count come in: the figures follow it', [s.c.state.us_rev, PEOPLE(s)], [rev0 + 1, String(Number(people0) + 1)]);
+  s.click('People', { within: 'us-pages' });
+  s.ok(s.vals.sh.pp.rows.some((r) => r.name === 'Lena Fischer' || /lena/i.test(r.name)), 'and People shows her');
+  s.click('Overview', { within: 'us-pages' });
+  /* what was loaded before the three days stays as it was */
+  s.eq('the days before the three kept as loaded', USG.rows(s.c.D.usage.raw).filter((r) => r.day < USG.addDays(today, -2)).length, USAGE.filter((r) => r[0] < USG.addDays(today, -2)).length);
+  s.eq('nothing written, nothing counted', [B.log.filter((x) => x.method !== 'GET').length, B.log.filter((x) => x.path === '/usage').length], [0, 0]);
+  s.clean('refreshed');
+});
+
+step('as the counts come in: none while the page is hidden, one at once when it shows again, and Refresh (A-2, A-3)', async () => {
+  const s = await boot({ key: KEY });
+  const today = F_ISO(s);
+  let n0 = B.log.length;
+  await seen(s, false);
+  s.advance(60000);
+  await tick(s);
+  s.eq('hidden: neither going out of sight nor the minute reads anything of usage', B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).length, 0);
+  B.usage.push([day(-1), 'lena@celadyne.com', 'plan', 'active', '', 'gantt', 'direct', 'desktop', 20]);
+  n0 = B.log.length;
+  await seen(s, true);
+  s.eq('shown again: read at once', B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).map((x) => x.path + x.query),
+    ['/usage/settings', '/usage/days?from=' + USG.addDays(today, -2) + '&to=' + today]);
+  s.eq('…and the figures follow', PEOPLE(s), '3');
+  n0 = B.log.length;
+  s.advance(5000);
+  s.click('Refresh');
+  await settle(s);
+  s.eq('Refresh reads them now', B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).map((x) => x.path), ['/usage/settings', '/usage/days']);
+  s.eq('…and says when', UPD(s), 'Updated ' + CLK(Date.now()));
+  /* one at a time: the minute coming while Refresh's is under way reads nothing more */
+  n0 = B.log.length;
+  s.click('Refresh');
+  s.render();
+  s.eq('Refresh can’t be pressed while one is under way', s.find('Refresh', { handler: 'onClick' }).attrs.disabled, true);
+  intervals.filter((x) => x.on && x.ms === 60000).forEach((x) => x.fn());
+  await settle(s);
+  s.eq('…and the minute coming meanwhile reads nothing more', B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).map((x) => x.path), ['/usage/settings', '/usage/days']);
+  s.eq('…pressable again after', s.find('Refresh', { handler: 'onClick' }).attrs.disabled, false);
+});
+
+step('as the counts come in: a refresh that fails keeps the figures and says since when; a key that stops working goes back to the key screen', async () => {
+  const s = await boot({ key: KEY });
+  const t0 = Date.now(), people0 = PEOPLE(s), rev0 = s.c.state.us_rev;
+  B.usage.push([day(-1), 'lena@celadyne.com', 'plan', 'active', '', 'gantt', 'direct', 'desktop', 20]);
+  B.once({ method: 'GET', path: '/usage/days', status: 503 });
+  s.advance(60000);
+  await tick(s);
+  s.eq('the broker away: the figures as they were, not updated since the last read', [PEOPLE(s), s.c.state.us_rev, UPD(s), s.find((e) => e.attrs && e.attrs['data-k'] === 'us-upd').attrs.class],
+    [people0, rev0, 'Not updated since ' + CLK(t0), 'us-upd stale']);
+  s.ok(!s.c.state.us_banner && !(s.c.state.toasts || []).length, 'no banner, no toast');
+  B.once({ method: 'GET', path: '/usage/settings', offline: true });
+  s.advance(60000);
+  await tick(s);
+  s.eq('offline: the same', UPD(s), 'Not updated since ' + CLK(t0));
+  s.advance(60000);
+  await tick(s);
+  s.eq('a minute later it reads again, and puts it right', [UPD(s), PEOPLE(s)], ['Updated ' + CLK(Date.now()), String(Number(people0) + 1)]);
+  B.key = 'a-new-usage-key';
+  s.advance(60000);
+  await tick(s);
+  s.eq('the key no longer opens usage: the key screen, and it isn’t kept', [!!s.vals.sh.gate, s.c.state.us_keyErr, W.localStorage.getItem('rd_usage_key')],
+    [true, 'That key didn’t open usage. Nothing was loaded.', null]);
+  let n0 = B.log.length;
+  s.advance(60000);
+  await tick(s);
+  s.eq('…and the minute reads nothing without a key', B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).length, 0);
+  /* a refresh under way with a key that stops working, answered after a new key was put in: the new key stays */
+  const s2 = await boot({ key: KEY });
+  B.key = 'a-new-usage-key';
+  s2.click('Refresh');
+  s2.c.setState({ us_key: 'a-new-usage-key' });
+  await settle(s2);
+  s2.eq('the old key’s 401 come late: the new key kept, no key screen', [s2.c.state.us_key, !!s2.vals.sh.gate, W.localStorage.getItem('rd_usage_key')], ['a-new-usage-key', false, KEY]);
+});
+
+step('as the counts come in, finer than a day: the quarter hours read again, and a quarter hour closing moves the figures on', async () => {
+  const s = await boot({ key: KEY, resolution: '15m' });
+  const q0 = Math.floor(Date.now() / 900000), rev0 = s.c.state.us_rev;
+  let n0 = B.log.length;
+  s.advance(60000);
+  await tick(s);
+  s.eq('their quarter hours too: the last three days of them, to the one in progress',
+    B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).map((x) => x.path + x.query).slice(-1), ['/usage/slots?from=' + (q0 - 288) + '&to=' + q0]);
+  s.eq('nothing new in the same quarter hour: not worked out again', s.c.state.us_rev, rev0);
+  /* the quarter hour in progress closes with nothing new in it: the windows move on all the same */
+  s.advance(15 * 60000);
+  await tick(s);
+  s.eq('a quarter hour closed, nothing new: the figures move on', s.c.state.us_rev, rev0 + 1);
+  s.click('People', { within: 'us-pages' });
+  const toru = () => (s.vals.sh.pp.rows.find((r) => r.name === 'Toru Hayashi') || {});
+  const t0 = JSON.stringify(toru());
+  /* Toru's minutes come in late for a quarter hour already closed */
+  B.slots.push([q0, 'toru@celadyne.com', 'exec', 'active', '', 'gates', 'direct', 'desktop', 10]);
+  s.advance(60000);
+  await tick(s);
+  s.eq('a closed quarter hour’s counts come in late: the figures follow, Toru’s minutes in them', [s.c.state.us_rev, JSON.stringify(toru()) !== t0], [rev0 + 2, true]);
+  n0 = B.log.length;
+  s.advance(60000);
+  await tick(s);
+  s.eq('the next minute, nothing new: not worked out again', s.c.state.us_rev, rev0 + 2);
+  /* the resolution changed in another browser: what it reads, all at once */
+  B.settings.resolution = 'day';
+  n0 = B.log.length;
+  s.advance(60000);
+  await tick(s);
+  s.eq('a resolution changed elsewhere: read again in full', B.log.slice(n0).filter((x) => /^\/usage/.test(x.path)).map((x) => x.path),
+    ['/usage/settings', '/usage/settings', '/usage/days']);
+  s.eq('…by the day now', s.c.D.usage.settings.resolution, 'day');
 });
 
 step('the Usage page never writes a document and never counts itself', async () => {

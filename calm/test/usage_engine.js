@@ -255,6 +255,43 @@ function checks(U) {
   eq('a version in the window counts', U.work(DOCS, '2026-11-24', '2026-11-30')['toru@celadyne.com'].versions, 1);
   eq('Maya\'s October reading is outside the window', U.work(DOCS, w7.from, w7.to)['maya@celadyne.com'], undefined);
   resolutionChecks(U);
+  freshChecks(U);
+}
+
+/* ---------------------------------------------------------------- as the counts come in (December 3, A-1 to A-4)
+   The page reads the last three days again each minute (today and the two before: the broker takes no older count)
+   and their quarter hours, and puts them in place of what it loaded for them. */
+function freshChecks(U) {
+  const C9 = ['day', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'];
+  const r = (d, e, n) => [d, e, 'exec', 'active', '', 'krs', 'direct', 'desktop', n];
+  eq('three days: today and the two before', [U.FRESH_DAYS, U.freshFrom('2026-12-03'), U.freshFrom('2026-03-01')], [3, '2026-12-01', '2026-02-27']);
+  const AT = Date.UTC(2026, 11, 3, 21, 28);
+  eq('their quarter hours: three days of them before the one in progress', [U.freshQ(AT), Math.floor(AT / 900000) - U.freshQ(AT)], [Math.floor(AT / 900000) - 288, 288]);
+  const old = { cols: C9, rows: [r('2026-11-20', 'a@x.com', 9), r('2026-11-30', 'a@x.com', 5), r('2026-12-01', 'a@x.com', 4), r('2026-12-02', 'b@x.com', 3)] };
+  const same = U.freshen(old, { cols: C9, rows: [r('2026-12-02', 'b@x.com', 3), r('2026-12-01', 'a@x.com', 4)] }, 'day', '2026-12-01');
+  eq('the same counts, in another order: unchanged, the older days kept', [same.changed, same.raw.rows.map((x) => x[0] + ' ' + x[8]).sort()],
+    [false, ['2026-11-20 9', '2026-11-30 5', '2026-12-01 4', '2026-12-02 3']]);
+  const more = U.freshen(old, { cols: C9, rows: [r('2026-12-01', 'a@x.com', 4), r('2026-12-02', 'b@x.com', 7), r('2026-12-03', 'c@x.com', 2)] }, 'day', '2026-12-01');
+  eq('a count grown and a new day: changed, put in place of the three days', [more.changed, more.raw.rows.map((x) => x[0] + ' ' + x[1] + ' ' + x[8])],
+    [true, ['2026-11-20 a@x.com 9', '2026-11-30 a@x.com 5', '2026-12-01 a@x.com 4', '2026-12-02 b@x.com 7', '2026-12-03 c@x.com 2']]);
+  const gone = U.freshen(old, { cols: C9, rows: [r('2026-12-02', 'b@x.com', 3)] }, 'day', '2026-12-01');
+  eq('a day’s counts gone from the broker (a person forgotten): gone here, changed', [gone.changed, gone.raw.rows.length], [true, 3]);
+  eq('a count the broker sends from before the three days: not taken', U.freshen(old, { cols: C9, rows: [r('2026-11-30', 'z@x.com', 1), r('2026-12-01', 'a@x.com', 4), r('2026-12-02', 'b@x.com', 3)] }, 'day', '2026-12-01').raw.rows.length, 4);
+  const mixed = U.freshen(old, { cols: ['n', 'dev', 'src', 'tab', 'key', 'kind', 'app', 'email', 'day'], rows: [[8, 'desktop', 'direct', 'krs', '', 'active', 'exec', 'd@x.com', '2026-12-03']] }, 'day', '2026-12-01');
+  eq('fresh columns in another order: each row in the loaded order, a column it lacks empty', [mixed.raw.cols, mixed.raw.rows.slice(-1)[0], U.freshen(old, { cols: ['day', 'email', 'n'], rows: [['2026-12-03', 'e@x.com', 1]] }, 'day', '2026-12-01').raw.rows.slice(-1)[0]],
+    [C9, r('2026-12-03', 'd@x.com', 8), ['2026-12-03', 'e@x.com', null, null, null, null, null, null, 1]]);
+  const QC = ['q', 'email', 'app', 'kind', 'key', 'tab', 'src', 'dev', 'n'], q = (k, n) => [k, 'a@x.com', 'exec', 'active', '', 'krs', 'direct', 'desktop', n];
+  const qs = U.freshen({ cols: QC, rows: [q(100, 1), q(200, 2), q(300, 3)] }, { cols: QC, rows: [q(200, 2), q(300, 4), q(301, 1)] }, 'q', 200);
+  eq('quarter hours: by q, the same way', [qs.changed, qs.raw.rows.map((x) => x[0] + ':' + x[8])], [true, ['100:1', '200:2', '300:4', '301:1']]);
+  eq('nothing loaded of them before (a resolution just finer): the fresh ones, in their columns', U.freshen(null, { cols: QC, rows: [q(300, 4)] }, 'q', 200), { raw: { cols: QC, rows: [q(300, 4)] }, changed: true });
+  eq('nothing either side: unchanged', U.freshen({ cols: C9, rows: [r('2026-11-20', 'a@x.com', 9)] }, { cols: C9, rows: [] }, 'day', '2026-12-01').changed, false);
+  /* where the windows end: a quarter hour, half hour or hour closing moves them; a day or a month the day */
+  const E = (id, ms, off, day) => U.edge(id, ms, off, day);
+  eq('the edge: by the bucket finer than a day, on the local grid; else by the day',
+    [E('15m', AT, -420, 'd') === E('15m', AT + 60000, -420, 'd'), E('15m', AT, -420, 'd') === E('15m', AT + 2 * 60000, -420, 'd'), E('1h', AT, 330, 'd') === E('1h', AT + 120000, 330, 'd'),
+      E('1h', AT, -420, 'd') === E('1h', AT + 32 * 60000, -420, 'd'), E('1h', AT, -420, 'd') === E('1h', AT + 5 * 60000, -420, 'd'), E('30m', AT, -420, 'd') === E('30m', AT + 5 * 60000, -420, 'd'),
+      E('day', AT, -420, '2026-12-03'), E('month', AT + 86400000, -420, '2026-12-04')],
+    [true, false, false, false, true, false, '2026-12-03', '2026-12-04']);
 }
 
 /* ---------------------------------------------------------------- the time resolution (December 1), worked by hand
@@ -464,7 +501,19 @@ const MUTANTS = [
   ['the window\'s sheets in any bucket', "(winRs || []).forEach((r) => { if (mine(r) && between(r.day, from, to)) {", "(winRs || []).forEach((r) => { if (mine(r)) {"],
   ['the window\'s sheets from the days too', "if (!winRs && between(r.day, from, to)) { x.uses += r.n;", "if (between(r.day, from, to)) { x.uses += r.n;"],
   ['work to its end included', 'inMs = (ms) => ms >= from && ms < to;', 'inMs = (ms) => ms >= from && ms <= to;'],
-  ['a version on the day the window ends', 'const f = localIso(from), t = localIso(to - 1),', 'const f = localIso(from), t = localIso(to),']
+  ['a version on the day the window ends', 'const f = localIso(from), t = localIso(to - 1),', 'const f = localIso(from), t = localIso(to),'],
+  /* as the counts come in (December 3) */
+  ['two days read again', 'const FRESH_DAYS = 3;', 'const FRESH_DAYS = 2;'],
+  ['the quarter hours from today only', 'return Math.floor(at / QMS) - FRESH_DAYS * 96; }', 'return Math.floor(at / QMS) - 96; }'],
+  ['an older day replaced', 'if (Array.isArray(r) && r[at] >= from) was.push(r); else keep.push(r);', 'if (Array.isArray(r) && r[at] > from) was.push(r); else keep.push(r);'],
+  ['older counts from the broker taken', '.map((r) => map.map((i) => (i < 0 ? null : r[i]))).filter((r) => r[at] >= from);', '.map((r) => map.map((i) => (i < 0 ? null : r[i])));'],
+  ['fresh columns taken as they come', 'map = cols.map((c) => fc.indexOf(c));', 'map = cols.map((c, i) => i);'],
+  ['another order a change', "const sig = (rs) => rs.map((r) => JSON.stringify(r)).sort().join('\\n');", "const sig = (rs) => rs.map((r) => JSON.stringify(r)).join('\\n');"],
+  ['never a change', "return { raw: { cols: cols, rows: keep.concat(now) }, changed: sig(was) !== sig(now) };", "return { raw: { cols: cols, rows: keep.concat(now) }, changed: false };"],
+  ['the fresh ones added to the old', "return { raw: { cols: cols, rows: keep.concat(now) }, changed:", "return { raw: { cols: cols, rows: keep.concat(was, now) }, changed:"],
+  ['nothing loaded: no columns', "const cols = old && Array.isArray(old.cols) && old.cols.length ? old.cols : (fresh && Array.isArray(fresh.cols) ? fresh.cols : []);", "const cols = old && Array.isArray(old.cols) ? old.cols : [];"],
+  ['the edge by the quarter hour always', 'function edge(id, at, off, today) { const r = res(id); return r.min ? slotOf(at, r.min, off) : today; }', 'function edge(id, at, off, today) { const r = res(id); return r.min ? slotOf(at, 15, off) : today; }'],
+  ['the edge never moving finer than a day', 'function edge(id, at, off, today) { const r = res(id); return r.min ? slotOf(at, r.min, off) : today; }', 'function edge(id, at, off, today) { return today; }']
 ];
 let caught = 0;
 MUTANTS.forEach(([name, from, to]) => {

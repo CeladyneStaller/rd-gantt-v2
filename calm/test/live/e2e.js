@@ -3551,6 +3551,39 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   T.ok(await has(r, 'Maya Okafor') && await has(r, 'Last active ' + shortDay(yday) + '.'), 'usage: ?person= opens that person');
   T.eq('usage: no errors', clean(r), []);
   await r.close();
+
+  /* as the counts come in (December 3, A-1 to A-4): the page's own clock run on a minute reads the settings and the
+     last three days again, and the figures follow; Refresh reads them at once; nothing is written */
+  r = await page(FILES.usage, { storage: { rd_usage_key: USAGE_KEY }, goto: false });
+  await r.page.clock.install();
+  const dayReads = [];
+  r.page.on('request', (q) => { const u = new URL(q.url()); if (u.pathname === '/usage/days') dayReads.push(u.search); });
+  await r.page.goto(site.url(FILES.usage));
+  await waitText(r, 'People active');
+  const upd = async () => (await r.page.locator('[data-k="us-upd"]').innerText()).trim();
+  const tile = async (k) => (await r.page.locator('[data-k="us-t-' + k + '"] .v').innerText()).trim().split(/\s/)[0];
+  T.ok(/^Updated \d{1,2}:\d{2} [AP]M$/.test(await upd()), 'usage: says when the figures were read: ' + await upd());
+  T.eq('usage: Refresh beside it', await r.page.getByRole('button', { name: 'Refresh', exact: true }).count(), 1);
+  const people0 = await tile('people');
+  T.eq('a page\'s counts for Toru, yesterday, taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: LEAD.email, app: 'exec', src: 'direct', dev: 'desktop',
+    counts: [[yday, 'open', '', 'gates', 1], [yday, 'active', '', 'gates', 15]] } })).status, 204);
+  const n1 = r.log.broker.length;
+  await r.page.clock.fastForward(61000);
+  await live.waitFor(async () => (await tile('people')) === String(Number(people0) + 1), { timeout: 10000, what: 'Toru counted a minute on' });
+  T.eq('usage: a minute on, the settings and the last three days read again, and nothing else of usage',
+    [r.log.broker.slice(n1).filter((x) => /^\/usage/.test(x.path)).map((x) => x.method + ' ' + x.path + ' ' + x.status), dayReads.slice(-1)],
+    [['GET /usage/settings 200', 'GET /usage/days 200'], ['?from=' + isoDay(-2) + '&to=' + today]]);
+  const time0 = await tile('time');
+  T.eq('a page\'s counts for Maya, yesterday, taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: IC.email, app: 'mine', src: 'direct', dev: 'desktop',
+    counts: [[yday, 'active', '', 'mine', 30]] } })).status, 204);
+  const n2 = r.log.broker.length;
+  await r.page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await live.waitFor(async () => (await tile('time')) !== time0, { timeout: 10000, what: 'Maya\'s minutes after Refresh' });
+  T.eq('usage: Refresh reads them at once', r.log.broker.slice(n2).filter((x) => /^\/usage/.test(x.path)).map((x) => x.method + ' ' + x.path + ' ' + x.status),
+    ['GET /usage/settings 200', 'GET /usage/days 200']);
+  T.eq('usage: still wrote nothing and counted nothing of itself', r.log.broker.filter((x) => (/^\/state\//.test(x.path) && x.method !== 'GET') || x.path === '/usage').length, 0);
+  T.eq('usage: no errors', clean(r), []);
+  await r.close();
   await broker.api('/usage/settings', { method: 'PATCH', body: { keepDays: 396, includeMe: false, resolution: 'day' }, token: USAGE_KEY });
 });
 

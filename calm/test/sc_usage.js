@@ -25,6 +25,7 @@ s.step('opens on the Overview, signed in as the CTO, the key in hand (the sample
   s.expect('Overview');
   s.ok(!s.has('Usage needs its key'), 'no key screen');
   s.eq('nothing links here: the board is reached by its own address', s.has((el) => el.tag === 'a' && /Usage-A/.test(el.attrs.href || '')), false);
+  s.eq('the sample reads nothing again: no time it was read, no Refresh (December 3: the live page only)', [s.vals.sh.upd, s.has('Refresh')], [null, false]);
   s.clean('overview');
 });
 
