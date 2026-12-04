@@ -507,6 +507,55 @@ step('412: another editor changed a different objective; the merge keeps both an
   s.clean('merged');
 });
 
+/* tentative goals (December 4): each change is one portfolio PUT, and records two editors append merge by id */
+step('Make tentative, then Commit: one portfolio PUT each, with the records', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  go(s, 'Structure');
+  s.click('More actions for Roll-to-roll membrane scale-up');
+  s.click('Make tentative…');
+  s.type('Why it’s no longer committed', 'Capex approval moved to the December board');
+  s.click('Make tentative', { tag: 'button' });
+  await settle(s, 800);
+  let puts = B.puts();
+  s.eq('one PUT, of the portfolio', puts.map((r) => r.path + ' ' + r.status), ['/state/portfolio 200']);
+  s.eq('with its record', (puts[0].doc.commitState || []).map((r) => [r.id, r.itemId, r.status, r.act, r.by]), [['CMT-INIT-FC-01-1', 'INIT-FC-01', 'tentative', 'made', 'corey@celadyne.com']]);
+  go(s, 'Overview');
+  s.click('Commit Roll-to-roll membrane scale-up as a real goal');
+  s.type('What decided it', 'Board approved the capex');
+  s.click('Commit initiative');
+  await settle(s, 800);
+  puts = B.puts();
+  s.eq('a second PUT', puts.map((r) => r.path + ' ' + r.status), ['/state/portfolio 200', '/state/portfolio 200']);
+  s.eq('the broker keeps both records, in order', (B.docs.portfolio.doc.commitState || []).map((r) => r.id + ' ' + r.status), ['CMT-INIT-FC-01-1 tentative', 'CMT-INIT-FC-01-2 committed']);
+  s.eq('only portfolio PUTs', puts.every((r) => r.path === '/state/portfolio' && r.client === 'calm-1'), true);
+  s.clean('tentative, then committed');
+});
+
+step('412: another editor made a different goal tentative; both records are kept', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  B.beforePut = () => {                     // Dana saves first: Stack cost-down rests on a budget approval
+    const theirs = clone(B.docs.portfolio.doc);
+    theirs.commitState = (theirs.commitState || []).concat([{ id: 'CMT-INIT-EL-02-1', kind: 'initiative', itemId: 'INIT-EL-02', status: 'tentative', act: 'made', day: 2477, by: 'dana@celadyne.com', basis: 'budget', decideBy: null, decides: '', note: 'Waiting on the board' }]);
+    B.save('portfolio', theirs);
+    B.beforePut = null;
+  };
+  go(s, 'Structure');
+  s.click('More actions for Roll-to-roll membrane scale-up');
+  s.click('Make tentative…');
+  s.type('Why it’s no longer committed', 'Capex approval moved');
+  s.click('Make tentative', { tag: 'button' });
+  await settle(s, 800);
+  const puts = B.puts();
+  s.eq('a refused PUT, then the merged one', puts.map((r) => [r.path, r.status]), [['/state/portfolio', 412], ['/state/portfolio', 200]]);
+  s.eq('both records in the final PUT', (puts[1].doc.commitState || []).map((r) => r.id), ['CMT-INIT-EL-02-1', 'CMT-INIT-FC-01-1']);
+  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
+  go(s, 'Overview');
+  s.eq('both on the page', s.vals.ptg.ov.rows.map((g) => g.name).sort(), ['Roll-to-roll membrane scale-up', 'Stack cost-down']);
+  s.clean('merged records');
+});
+
 step('412 that clashes (they deleted what I changed): their plan loads, nothing more is written', async () => {
   const B = broker();
   const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });

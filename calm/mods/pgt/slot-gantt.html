@@ -11,6 +11,8 @@
         <span class="pgt-tl">Show</span>
         <button class="{{pgt.activeCls}}" type="button" aria-pressed="{{pgt.activeOn}}" title="Hide completed work and anything outside its planned window. An initiative disappears once none of its objectives are active." onClick="{{pgt.toggleActive}}">Active only</button>
         <sc-if value="{{pgt.hasPaused}}" hint-placeholder-val="{{true}}"><button class="{{pgt.pausedCls}}" type="button" aria-pressed="{{pgt.pausedOn}}" title="{{pgt.pausedTitle}}" onClick="{{pgt.togglePaused}}">{{pgt.pausedLabel}}</button></sc-if>
+        <sc-if value="{{pgt.hasTent}}" hint-placeholder-val="{{false}}"><button class="{{pgt.tentCls}}" type="button" aria-pressed="{{pgt.tentOn}}" title="{{pgt.tentTitle}}" onClick="{{pgt.toggleTent}}">{{pgt.tentLabel}}</button></sc-if>
+        <sc-if value="{{pgt.hasDropped}}" hint-placeholder-val="{{false}}"><button class="{{pgt.droppedCls}}" type="button" aria-pressed="{{pgt.droppedOn}}" title="{{pgt.droppedTitle}}" onClick="{{pgt.toggleDropped}}">{{pgt.droppedLabel}}</button></sc-if>
         <button class="{{pgt.tfCls}}" type="button" aria-pressed="{{pgt.tfOn}}" title="Limit the chart to the quarters selected below. Off, the axis spans all work. The axis keeps a week of slack each side of the selection." onClick="{{pgt.toggleTf}}">Timeframe</button>
       </div>
       <div class="{{pgt.tfGridCls}}" role="group" aria-label="Timeframe quarters">
@@ -99,6 +101,7 @@
     <span class="pgt-lg"><i class="pgt-lgslip"></i>Slip past the planned end</span>
     <span class="pgt-lg"><i class="pgt-lgmk ghost"></i><i class="pgt-lgmk pending"></i>Milestone: planned date, then effective date</span>
     <span class="pgt-lg"><i class="pgt-lgtoday"></i>Today</span>
+    <sc-if value="{{pgt.hasTent}}" hint-placeholder-val="{{false}}"><span class="pgt-lg"><i class="pgt-lgbar tent"></i><i class="pgt-lgmk tent"></i>Tentative: outside scores until committed</span><span class="pgt-lg"><i class="pgt-lgdec"></i>Decision expected</span></sc-if>
     <sc-if value="{{pgt.canDrag}}" hint-placeholder-val="{{true}}"><span class="sub push">Drag a bar to move its planned dates. Click a bar for details.</span></sc-if>
     <sc-if value="{{!pgt.canDrag}}" hint-placeholder-val="{{false}}"><span class="sub push">Click a bar for details.</span></sc-if>
   </div>

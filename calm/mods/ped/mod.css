@@ -22,6 +22,7 @@
 .ped-dmd.t-ok{background:var(--ok)}
 .ped-dmd.t-warn{background:var(--warn)}
 .ped-dmd.t-bad{background:var(--bad)}
+.ped-dmd.tent{background:repeating-linear-gradient(135deg,var(--accent) 0 1.5px,transparent 1.5px 3px);box-shadow:inset 0 0 0 1.2px var(--accent)}   /* tentative goals (December 4) */
 .ped-msrow{padding:8px 2px;border-top:1px solid var(--line-3)}
 .ped-pause{align-items:flex-end}
 .ped-crumb{font-size:13px}

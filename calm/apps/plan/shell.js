@@ -105,6 +105,7 @@ const PLAN = {
   tone(b) { return { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[b] || 'none'; },
   word(b) { return { 'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Off track' }[b] || 'No score yet'; },
   msPaused(P, id) { try { return !!RD.milestonePaused(P.milestoneState, id); } catch (e) { return false; } },
+  msCommitted(P, id) { try { return RD.isCommitted(P, 'milestone', id); } catch (e) { return true; } },   // tentative goals (December 4)
   msState(P, id) { try { return RD.milestoneState(P.milestoneState, id); } catch (e) { return null; } },
   msQuarter(ms) { return ms && ms.plannedDate != null && isFinite(ms.plannedDate) ? F.qOfDay(ms.plannedDate) : ''; },
   msProduct(P, ms) {
@@ -140,10 +141,11 @@ const PLAN = {
     return pre;
   },
   owners(o) { return RD.ownersOf(o); },
-  /* the plan with paused / deprioritized milestones left out, for the schedule cascade */
+  /* the plan with paused / deprioritized milestones left out, for the schedule cascade; tentative and dropped
+     ones too (December 4): no projection and no slip until committed, and none pushes a committed initiative */
   liveP(P) {
     const ids = {};
-    (P.milestones || []).forEach((m) => { if (PLAN.msPaused(P, m.id)) ids[m.id] = 1; });
+    (P.milestones || []).forEach((m) => { if (PLAN.msPaused(P, m.id) || !PLAN.msCommitted(P, m.id)) ids[m.id] = 1; });
     if (!Object.keys(ids).length) return P;
     return Object.assign({}, P, {
       milestones: (P.milestones || []).filter((m) => !ids[m.id]),

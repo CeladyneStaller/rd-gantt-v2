@@ -53,13 +53,14 @@ const PGT = {
   /* The schedule cascade with paused and deprioritized milestones taken out. Today they are hidden
      on the chart but still push their initiative's projected end and slip (inventory §19.8); here
      they are removed from the milestone list and from objectives' links, so an objective that only
-     fed a paused milestone counts toward its initiative directly. */
+     fed a paused milestone counts toward its initiative directly. Tentative and dropped milestones
+     are taken out the same way (December 4, PLAN.liveP). */
   cascade(C, ctx) {
     if (ctx && typeof ctx.casc === 'function') return ctx.casc();     // the shell's shared cascade (same rule)
     return C.memo('pgt.casc', () => {
       const P = ctx.P;
       const pausedIds = {};
-      (P.milestones || []).forEach((m) => { if (PGT.paused(P, m)) pausedIds[m.id] = 1; });
+      (P.milestones || []).forEach((m) => { if (PGT.paused(P, m) || !PTG.committed(P, 'milestone', m.id)) pausedIds[m.id] = 1; });
       let PP = P;
       if (Object.keys(pausedIds).length) {
         PP = Object.assign({}, P, {
@@ -250,6 +251,7 @@ const PGT = {
     const initMatch = ctx.initMatch || (() => true);
     const activeOnly = !!S.pg_active;
     const showPaused = !!S.pg_showPaused;
+    const hideTent = !!S.pg_hideTent, showDropped = !!S.pg_showDropped;   // tentative goals (December 4)
     const qWin = PGT.window(C, ctx);
     const todayIso = F.iso(td);
     const objById = {};
@@ -476,6 +478,10 @@ const PGT = {
       if (!visible(g)) return null;
       if (entity === 'objective' && !objInWin(r, g)) return null;
       if (entity === 'milestone' && PGT.paused(P, r) && !showPaused) return null;
+      if (entity === 'initiative' || entity === 'objective' || entity === 'milestone') {
+        const ts = PTG.status(P, entity, r.id);
+        if ((ts === 'dropped' && !showDropped) || (ts === 'tentative' && hideTent)) return null;
+      }
       if ((entity === 'milestone' || entity === 'stagegate') && !ptInWin(g)) return null;
       const kids = [];
       childRefs(entity, r).forEach((c) => { const n = build(c.entity, c.rec, depth + 1); if (n) kids.push(n); });
@@ -648,6 +654,24 @@ const PGT = {
 };
 
 /* ============================================================== the view */
+/* tentative goals (December 4): the decision pin on a goal's own row, amber once the day has passed */
+function pgtDecPin(ctx, rec, sh, X) {
+  if (!rec || !PGT.fin(rec.decideBy)) return;
+  const dl = PTG.decision(rec, ctx.today);
+  sh('pgt-dec' + (dl.late ? ' late' : ''), 'left: ' + X(rec.decideBy) + '%', (dl.late ? dl.text + '. ' : 'Decision expected ' + PGT.date(rec.decideBy, ctx) + ': ') + PTG.restsOn(rec));
+}
+/* what a tentative or dropped goal rests on, in its details, with Commit and Drop */
+function pgtTentFacts(C, ctx, kind, id, fact, act, ro) {
+  const c = PTG.of(ctx.P, kind, id);
+  if (c.status === 'committed') return;
+  const r = c.rec || {};
+  if (c.inherited) { fact(c.status === 'dropped' ? 'Dropped' : 'Tentative', 'With its initiative, ' + PTG.nameOf(ctx.P, 'initiative', c.from) + '. Outside every score'); return; }
+  if (c.status === 'dropped') { fact('Dropped', (PGT.fin(r.day) ? PGT.date(r.day, ctx) : '') + (r.note ? (PGT.fin(r.day) ? ': ' : '') + r.note : ''), 'tx-none'); return; }
+  const dec = PTG.decision(r, ctx.today);
+  fact('Tentative', PTG.restsOn(r) + '. Outside every score until committed');
+  if (dec.has) fact('Decision', PGT.date(r.decideBy, ctx) + (dec.late ? ' (' + dec.text.replace('Decision ', '') + ')' : ''), dec.late ? 'tx-warn' : '');
+  if (!ro && kind !== 'objective') PTG.menuItems(C, ctx, kind, id).forEach((x) => act(x[0].replace(/…$/, ''), x[1]));
+}
 function pgtGateWord(st) { return { passed: 'Passed', 'passed-late': 'Passed late', overdue: 'Overdue', pending: 'Pending', done: 'Done', 'passed-ontime': 'Passed' }[st] || F.cap(st || ''); }
 
 function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
@@ -660,9 +684,12 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
   const drag = S.pg_drag && S.pg_drag.key === n.key && S.pg_drag.moved ? S.pg_drag : null;
   const dd = drag ? drag.dd : 0;
   const lvCls = n.synthetic ? 'lv-grp' : n.entity === 'division' ? 'lv-div' : 'lv-row';
+  /* tentative goals (December 4): hatched, with no projection or slip; a dropped one shown on request is dotted */
+  const tc = !n.synthetic && (n.entity === 'initiative' || n.entity === 'objective' || n.entity === 'milestone') ? PTG.of(ctx.P, n.entity, n.rec.id) : null;
+  const tent = !!tc && tc.status === 'tentative', dropped = !!tc && tc.status === 'dropped';
   const r = {
     key: n.key, dk: dk, ent: ent,
-    cls: 'pgt-row ' + lvCls + ' e-' + ent + (sel ? ' sel' : '') + (n.entity === 'milestone' && PGT.paused(ctx.P, n.rec) ? ' paused' : ''),
+    cls: 'pgt-row ' + lvCls + ' e-' + ent + (sel ? ' sel' : '') + (n.entity === 'milestone' && PGT.paused(ctx.P, n.rec) ? ' paused' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : ''),
     pad: 'padding-left: ' + (n.depth * 16 + 6) + 'px',
     hasChev: hasKids, open: hasKids ? !collapsed : false, chevLabel: '', toggle: null, chevCls: 'pgt-chev' + (collapsed ? ' shut' : ''),
     noChev: !hasKids,
@@ -693,7 +720,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone' || e === 'stagegateset') {
       const tone = PGT.TONE[PGT.band(C, ctx, e === 'stagegateset' ? 'stagegateset' : e, n.rec.id)] || 'none';
       r.hasDot = true;
-      r.dotCls = 'pgt-dot ' + (e === 'milestone' ? 'dia ' : '') + 't-' + tone;
+      r.dotCls = 'pgt-dot ' + (e === 'milestone' ? 'dia ' : '') + 't-' + (tent ? 'tent' : dropped ? 'none' : tone);
     }
     if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
       r.link = true;
@@ -771,15 +798,17 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     const cancelled = !!(g.set && oEnd);
     const bits = [];
     if (g.set) bits.push(cancelled ? 'Cancelled' : 'Workstream');
+    if (tent || dropped) bits.push(tent ? 'Tentative' : 'Dropped');
     bits.push(dateFacts(ds, de));
-    if (g.slip > 0 && fin(g.pe)) bits.push('projected ' + PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')');
+    if (g.slip > 0 && fin(g.pe) && !tent && !dropped) bits.push('projected ' + PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')');
     if (g.derived && (n.entity === 'objective' || n.entity === 'initiative')) bits.push('dates inferred');
     hit = {
-      cls: 'pgt-bar t-' + tone + (g.derived ? ' derived' : '') + (g.set ? ' set' : '') + (cancelled ? ' cancelled' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : ''),
+      cls: 'pgt-bar t-' + tone + (g.derived ? ' derived' : '') + (g.set ? ' set' : '') + (cancelled ? ' cancelled' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : ''),
       style: 'left: ' + X(ds) + '%; width: ' + pw(X(de) - X(ds)),
       label: nameText + ', ' + bits.join(', '), title: F.cap(bits.join(', '))
     };
-    if (g.slip > 0 && fin(g.pe) && !drag) {
+    if (tent && !tc.inherited) pgtDecPin(ctx, tc.rec, sh, X);
+    if (g.slip > 0 && fin(g.pe) && !drag && !tent && !dropped) {
       const sx = X(fin(g.slipFrom) ? g.slipFrom : g.de);
       sh('pgt-slip', 'left: ' + sx + '%; width: ' + pw(PGT.r3(X(g.pe) - sx)), 'Slip: projected ' + PGT.date(g.pe, ctx) + ', ' + F.plural(g.slip, 'day') + ' past the planned end');
     }
@@ -815,6 +844,9 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     const pausedMs = PGT.paused(ctx.P, ms);
     const st = PGT.msDia(ctx, ms);
     const planned = fin(g.planned) ? g.planned + dd : null;
+    /* tentative or dropped (December 4): the cascade leaves it out (PLAN.liveP), so it has no projection and sits
+       at its planned date, hatched or dotted */
+    const tentMs = (tent || dropped) && !fin(g.actual);
     let mark = fin(g.actual) ? g.actual : fin(g.eff) ? g.eff : null;
     if (pausedMs) mark = planned;                       // paused: the intended date as a ghost
     else if (drag && !fin(g.actual)) mark = planned;    // dragging: preview the new planned date
@@ -830,7 +862,11 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       const stt = RD.milestoneState(ctx.P.milestoneState, ms.id) || {};
       t = (stt.status === 'deprioritized' ? 'Deprioritized' : 'Paused') + ', was planned ' + PGT.date(g.planned, ctx);
     }
-    hit = { cls: 'pgt-mk ' + (pausedMs ? 'ghost paused' : st) + (drag ? ' drag' : '') + (sel ? ' sel' : ''), style: 'left: ' + ex + '%', label: nameText + ': ' + t, title: t };
+    if (tentMs) {
+      t = (tent ? 'Tentative' : 'Dropped') + ', planned ' + PGT.date(planned, ctx) + (tent && tc.rec ? '. ' + PTG.restsOn(tc.rec) : '');
+      if (tent && !tc.inherited) pgtDecPin(ctx, tc.rec, sh, X);
+    }
+    hit = { cls: 'pgt-mk ' + (tentMs ? (tent ? 'tent' : 'dropped') : pausedMs ? 'ghost paused' : st) + (drag ? ' drag' : '') + (sel ? ' sel' : ''), style: 'left: ' + ex + '%', label: nameText + ': ' + t, title: t };
   }
   if (hit) {
     hit.click = pick;
@@ -926,8 +962,10 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
   } else if (n.entity === 'initiative') {
     const i = n.rec;
     where = 'Initiative, ' + divName(i.divisionId);
+    const committed = PTG.committed(P, 'initiative', i.id);
     fact('Planned', fin(i.plannedStart) || fin(i.plannedEnd) ? PGT.span(i.plannedStart, i.plannedEnd, ctx) : 'No dates yet');
-    if (fin(g.pe) && g.slip > 0) fact('Projected end', PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')', 'tx-bad');
+    if (!committed) { /* tentative goals: no projection or slip until committed (December 4) */ }
+    else if (fin(g.pe) && g.slip > 0) fact('Projected end', PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')', 'tx-bad');
     else if (fin(g.pe)) fact('Projected end', PGT.date(g.pe, ctx));
     if (g.container) fact('Bar ends', 'With its work: no targets of its own');
     fact('Score', scoreFact(RD.rollupInitiative(i.id, P, em)));
@@ -935,6 +973,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     const mils = (P.milestones || []).filter((m) => m.initiativeId === i.id);
     const nP = mils.filter((m) => PGT.paused(P, m)).length;
     fact('Contains', F.plural(nObj, 'objective') + ', ' + F.plural(mils.length, 'milestone') + (nP ? ' (' + nP + ' paused)' : ''));
+    pgtTentFacts(C, ctx, 'initiative', i.id, fact, act, ro);
     shiftActs();
     if (!ro) {
       act('Edit initiative', () => PGT.ped.edit(C, ctx, 'initiative', i.id));
@@ -951,10 +990,11 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     fact('Planned', fin(o.plannedStart) && fin(o.plannedEnd) ? PGT.span(o.plannedStart, o.plannedEnd, ctx) : 'Inferred: ' + PGT.span(g.ds, g.de, ctx));
     if (g.ended) {
       fact(g.ended.status === 'abandoned' ? 'Abandoned' : 'Achieved', PGT.date(g.ended.endedDay, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ' past the planned end)' : ''), g.ended.status === 'abandoned' ? 'tx-bad' : 'tx-ok');
-    } else if (fin(g.pe)) {
+    } else if (fin(g.pe) && PTG.committed(P, 'objective', o.id)) {
       fact('Projected end', PGT.date(g.pe, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ')' : ''), g.slip > 0 ? 'tx-bad' : '');
     }
     fact('Score', scoreFact(RD.rollupObjective(o.id, P, em)));
+    pgtTentFacts(C, ctx, 'objective', o.id, fact, act, ro);
     const qr = o.quarter ? F.qRange(o.quarter) : null;
     if (qr && fin(o.plannedStart) && fin(o.plannedEnd) && (o.plannedEnd > qr.end || o.plannedStart < qr.start)) {
       fact('Heads-up', 'Its dates run outside ' + F.q(o.quarter) + ', its quarter tag', 'tx-warn');
@@ -978,6 +1018,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     else if (pausedMs) { status = (stt.status === 'deprioritized' ? 'Deprioritized' : 'Paused') + (fin(stt.day) ? ' on ' + PGT.date(stt.day, ctx) : '') + (stt.note ? '. ' + stt.note : ''); cls = 'tx-warn'; }
     else { const st = PGT.msDia(ctx, ms); status = st === 'overdue' ? 'Overdue' : 'Pending, ' + F.rel(ms.plannedDate, ctx.today); cls = st === 'overdue' ? 'tx-bad' : ''; }
     fact('Status', status, cls);
+    pgtTentFacts(C, ctx, 'milestone', ms.id, fact, act, ro);
     const s = RD.milestoneScore(ms.id, em);
     fact('Score', s == null ? 'No reading yet' : scoreFact(s));
     fact('TRL / MRL', (ms.trl ? ms.trl : '—') + ' / ' + (ms.mrl ? ms.mrl : '—'));
@@ -1098,6 +1139,7 @@ MODS.pgt = {
       pick: () => C.setState({ pg_col: PGT.collapseMap(M, l.id), pg_level: l.id, pg_sel: '', menu: '' })
     }));
     const nPaused = (function () { try { return RD.pausedMilestoneIds(P.milestoneState, P.milestones).length; } catch (e) { return 0; } })();
+    const nTent = PTG.goals(P).length, nDropped = PTG.dropped(P).length;   // tentative goals (December 4)
     const tfOn = !!S.pg_timeframe;
     /* ---- timeframe grid ---- */
     const eff = PGT.effQuarters(C, ctx);
@@ -1168,6 +1210,15 @@ MODS.pgt = {
       activeOn: S.pg_active ? 'true' : 'false', activeCls: 'chip' + (S.pg_active ? ' on' : ''),
       toggleActive: () => C.setState({ pg_active: !C.state.pg_active, pg_sel: '', menu: '' }),
       hasPaused: nPaused > 0, pausedLabel: nPaused + ' paused',
+      /* tentative goals (December 4): shown by default (they are real planning), dropped ones hidden, like paused */
+      hasTent: nTent > 0, tentLabel: nTent + ' tentative',
+      tentOn: S.pg_hideTent ? 'false' : 'true', tentCls: 'chip' + (S.pg_hideTent ? '' : ' on'),
+      tentTitle: (S.pg_hideTent ? 'Show' : 'Hide') + ' tentative goals: hatched, outside every score until committed.',
+      toggleTent: () => C.setState({ pg_hideTent: !C.state.pg_hideTent, pg_sel: '', menu: '' }),
+      hasDropped: nDropped > 0, droppedLabel: nDropped + ' dropped',
+      droppedOn: S.pg_showDropped ? 'true' : 'false', droppedCls: 'chip' + (S.pg_showDropped ? ' on' : ''),
+      droppedTitle: (S.pg_showDropped ? 'Hide' : 'Show') + ' dropped goals. They are kept on record, outside every score.',
+      toggleDropped: () => C.setState({ pg_showDropped: !C.state.pg_showDropped, pg_sel: '', menu: '' }),
       pausedOn: S.pg_showPaused ? 'true' : 'false', pausedCls: 'chip' + (S.pg_showPaused ? ' on' : ''),
       pausedTitle: (S.pg_showPaused ? 'Hide' : 'Show') + ' paused and deprioritized milestones. They are kept, and never affect dates or scores.',
       togglePaused: () => { const on = !C.state.pg_showPaused; pgtLS('rd_gantt_showpaused', on ? '1' : '0'); C.setState({ pg_showPaused: on, pg_sel: '', menu: '' }); },

@@ -988,9 +988,18 @@ function mineProjNode(C, ctx, g) {
     const own = objs.filter((o) => MINE.owns(D, o, me)).length;
     let cap = F.plural(objs.length, 'objective') + (words.length ? ': ' + words.join(', ') : '');
     if (ctx.view !== 'team' && own < objs.length) cap += '. ' + (own === 1 ? '1 is yours' : own ? own + ' are yours' : 'None is yours');
+    /* tentative goals (December 4): a project Planning marks tentative or dropped is tagged, and the roll-up leaves it out */
+    const tc = TENT.of(P, 'initiative', init.id);
+    if (tc.status === 'tentative') {
+      Object.assign(row, { tagCls: 'tag mine-ptag tent', tagText: 'Tentative project' });
+      cap += '. Tentative: ' + (TENT.restsOn(tc.rec) || 'it rests on a decision') + '. Outside rollups until committed';
+    } else if (tc.status === 'dropped') {
+      Object.assign(row, { tagCls: 'tag mine-ptag dropped', tagText: 'Dropped project' });
+      cap += '. Dropped: kept on record, outside every score';
+    }
     const win = init.plannedStart != null && init.plannedEnd != null ? F.dayAuto(init.plannedStart, td) + ' to ' + F.dayAuto(init.plannedEnd, td) : '';
     /* the next milestone: the first by date not achieved and not paused */
-    const ms = (P.milestones || []).filter((m) => m && m.initiativeId === init.id && m.plannedDate != null && !RD.milestoneAchieved(m, em) && !RD.milestonePaused(P.milestoneState, m.id))
+    const ms = (P.milestones || []).filter((m) => m && m.initiativeId === init.id && m.plannedDate != null && !RD.milestoneAchieved(m, em) && !RD.milestonePaused(P.milestoneState, m.id) && TENT.of(P, 'milestone', m.id).status !== 'dropped')
       .sort((a, b2) => a.plannedDate - b2.plannedDate)[0] || null;
     Object.assign(row, {
       name: init.name || init.id, sub: [divName, win].filter(Boolean).join(', '),
@@ -1870,7 +1879,11 @@ function mineQuarterStrip(ctx) {
 function mineScoreVM(C, ctx, R, dueCount, clock) {
   const td = ctx.today;
   const full = R.filter((e) => e.ent.full);
-  const live = full.filter((e) => !e.ended);
+  /* tentative goals (December 4): an objective under a tentative or dropped project stays out of the roll-up and
+     the schedule alarm, like the division's score; its own row still shows its score */
+  const outOf = (e) => TENT.of(ctx.P, 'objective', e.o.id).status !== 'committed';
+  const left = full.filter((e) => !e.ended && outOf(e));
+  const live = full.filter((e) => !e.ended && !outOf(e));
   const scored = live.filter((e) => e.sc != null);
   const xs = scored.map((e) => e.sc);
   const mu = mineMean(xs), md = mineMedian(xs);
@@ -1941,6 +1954,8 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
       : live.length ? 'This objective has no score yet' : 'Every objective here has ended: ' + objWords,
     sub2: scored.length && unscored ? F.plural(unscored, 'objective') + ' not started or not scored yet' : '',
     hasSub2: scored.length > 0 && unscored > 0,
+    hasLeft: left.length > 0,
+    leftText: F.plural(left.length, 'objective') + ' in tentative or dropped projects left out until committed in Planning',
     zones: zones,
     zoneKey: zoneKey,
     dots: dots,

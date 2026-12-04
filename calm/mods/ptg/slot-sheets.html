@@ -1,0 +1,119 @@
+<sc-if value="{{ptg.commit}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{ptg.commit.title}}</h2><span class="sub">{{ptg.commit.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <sc-if value="{{!ptg.commit.gone}}" hint-placeholder-val="{{true}}">
+  <div class="sh-body">
+    <section class="sh-sec" aria-label="What decided it">
+      <p class="ptg-lead">{{ptg.commit.lead}}</p>
+      <div class="ptg-two">
+        <label class="fld">What decided it<input class="in" value="{{ptg.commit.why}}" placeholder="{{ptg.commit.whyPh}}" onChange="{{ptg.commit.onWhy}}" autoFocus=""></label>
+        <label class="fld">Decided on<input class="in" type="date" value="{{ptg.commit.on}}" onChange="{{ptg.commit.onOn}}"></label>
+      </div>
+    </section>
+    <section class="sh-sec" aria-label="Dates">
+      <h3 class="h3">Dates</h3>
+      <label class="check ptg-radio"><input class="cb" type="radio" name="ptg-dates" checked="{{ptg.commit.keepOn}}" onChange="{{ptg.commit.pickKeep}}"><span>{{ptg.commit.keepLabel}}</span></label>
+      <sc-if value="{{ptg.commit.canShift}}" hint-placeholder-val="{{true}}">
+        <div class="row wrap g12 ptg-shift">
+          <label class="check ptg-radio"><input class="cb" type="radio" name="ptg-dates" checked="{{ptg.commit.shiftOn}}" onChange="{{ptg.commit.pickShift}}"><span>{{ptg.commit.shiftLabel}}</span></label>
+          <input class="in ptg-date" type="date" aria-label="{{ptg.commit.shiftLabel}}" value="{{ptg.commit.start}}" onChange="{{ptg.commit.onStart}}" onFocus="{{ptg.commit.pickShift}}">
+        </div>
+      </sc-if>
+      <sc-if value="{{ptg.commit.hasShiftNote}}" hint-placeholder-val="{{false}}"><div class="hint" data-k="shift-note">{{ptg.commit.shiftNote}}</div></sc-if>
+    </section>
+    <sc-if value="{{ptg.commit.hasMs}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec" aria-label="{{ptg.commit.msHead}}">
+        <h3 class="h3">{{ptg.commit.msHead}}</h3>
+        <fieldset class="ped-checks"><legend class="ptg-sr">{{ptg.commit.msHead}}</legend>
+          <sc-for list="{{ptg.commit.ms}}" as="m" hint-placeholder-count="3">
+            <label class="check ped-check"><input class="cb" type="checkbox" checked="{{m.on}}" onChange="{{m.toggle}}"><span class="col g2"><span>{{m.label}}</span><span class="sub">{{m.sub}}</span></span></label>
+          </sc-for>
+        </fieldset>
+        <div class="hint">{{ptg.commit.msHint}}</div>
+      </section>
+    </sc-if>
+    <section class="sh-sec" aria-label="What changes">
+      <h3 class="h3">What changes</h3>
+      <ul class="ptg-list"><sc-for list="{{ptg.commit.lines}}" as="l" hint-placeholder-count="3"><li>{{l.t}}</li></sc-for></ul>
+      <sc-if value="{{ptg.commit.hasErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ptg.commit.err}}</div></sc-if>
+    </section>
+  </div>
+  <div class="sh-foot">
+    <button class="btn pri" type="button" onClick="{{ptg.commit.ok}}">{{ptg.commit.okLabel}}</button>
+    <button class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>
+  </div>
+  </sc-if>
+  <sc-if value="{{ptg.commit.gone}}" hint-placeholder-val="{{false}}"><div class="sh-body"><div class="empty sec">{{ptg.commit.sub}}</div></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ptg.drop}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{ptg.drop.title}}</h2><span class="sub">{{ptg.drop.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <sc-if value="{{!ptg.drop.gone}}" hint-placeholder-val="{{true}}">
+  <div class="sh-body">
+    <section class="sh-sec" aria-label="What happened">
+      <p class="ptg-lead">{{ptg.drop.lead}}</p>
+      <label class="fld">What happened<input class="in" value="{{ptg.drop.why}}" placeholder="{{ptg.drop.whyPh}}" onChange="{{ptg.drop.onWhy}}" autoFocus=""></label>
+    </section>
+    <sc-if value="{{ptg.drop.hasObjs}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec" aria-label="{{ptg.drop.objHead}}">
+        <h3 class="h3">{{ptg.drop.objHead}}</h3>
+        <div class="tbox">
+          <sc-for list="{{ptg.drop.objs}}" as="o" hint-placeholder-count="1">
+            <div class="row g12 ped-trow ped-trow-main"><div class="col g2 grow"><span>{{o.label}}</span><span class="sub">{{o.sub}}</span></div>
+              <select class="sel ptg-osel" aria-label="What happens to {{o.label}}" value="{{o.v}}" onChange="{{o.on}}"><sc-for list="{{o.opts}}" as="x" hint-placeholder-count="2"><option value="{{x.v}}" label="{{x.label}}"></option></sc-for></select></div>
+          </sc-for>
+        </div>
+        <div class="hint">{{ptg.drop.objHint}}</div>
+      </section>
+    </sc-if>
+    <section class="sh-sec" aria-label="What changes">
+      <h3 class="h3">What changes</h3>
+      <sc-if value="{{ptg.drop.hasMs}}" hint-placeholder-val="{{false}}"><div class="sub">{{ptg.drop.msText}}</div></sc-if>
+      <ul class="ptg-list"><sc-for list="{{ptg.drop.lines}}" as="l" hint-placeholder-count="2"><li>{{l.t}}</li></sc-for></ul>
+    </section>
+  </div>
+  <div class="sh-foot">
+    <button class="btn danger solid" type="button" onClick="{{ptg.drop.ok}}">{{ptg.drop.okLabel}}</button>
+    <button class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>
+  </div>
+  </sc-if>
+  <sc-if value="{{ptg.drop.gone}}" hint-placeholder-val="{{false}}"><div class="sh-body"><div class="empty sec">{{ptg.drop.sub}}</div></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ptg.mark}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{ptg.mark.title}}</h2><span class="sub">{{ptg.mark.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <sc-if value="{{!ptg.mark.gone}}" hint-placeholder-val="{{true}}">
+  <div class="sh-body">
+    <section class="sh-sec" aria-label="What it rests on">
+      <p class="ptg-lead">{{ptg.mark.lead}}</p>
+      <div class="ptg-two">
+        <label class="fld">Rests on<select class="sel" value="{{ptg.mark.fields.basis}}" onChange="{{ptg.mark.fields.onBasis}}"><sc-for list="{{ptg.mark.fields.bases}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+        <label class="fld">Decision expected<input class="in" type="date" value="{{ptg.mark.fields.decideBy}}" onChange="{{ptg.mark.fields.onDecideBy}}"></label>
+      </div>
+      <label class="fld">What decides it<input class="in" value="{{ptg.mark.fields.decides}}" placeholder="{{ptg.mark.fields.decidesPh}}" onChange="{{ptg.mark.fields.onDecides}}"></label>
+      <label class="fld">{{ptg.mark.whyLabel}}<input class="in" value="{{ptg.mark.why}}" placeholder="{{ptg.mark.whyPh}}" onChange="{{ptg.mark.onWhy}}"></label>
+      <sc-if value="{{ptg.mark.hasErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ptg.mark.err}}</div></sc-if>
+    </section>
+    <section class="sh-sec" aria-label="What changes">
+      <h3 class="h3">What changes</h3>
+      <sc-for list="{{ptg.mark.lines}}" as="l" hint-placeholder-count="2"><div class="{{l.cls}}">{{l.t}}</div></sc-for>
+    </section>
+  </div>
+  <div class="sh-foot">
+    <button class="btn pri" type="button" onClick="{{ptg.mark.ok}}">{{ptg.mark.okLabel}}</button>
+    <button class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>
+  </div>
+  </sc-if>
+  <sc-if value="{{ptg.mark.gone}}" hint-placeholder-val="{{false}}"><div class="sh-body"><div class="empty sec">{{ptg.mark.sub}}</div></div></sc-if>
+</sc-if>

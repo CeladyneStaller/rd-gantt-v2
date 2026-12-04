@@ -46,6 +46,39 @@
       <sc-if value="{{ped.edit.hasWarn}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="alert">{{ped.edit.warn}}</div></sc-if>
     </section>
 
+    <sc-if value="{{ptg.ed}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec" aria-label="Commitment" data-k="commitment">
+        <div class="row g12"><h3 class="h3 grow">Commitment</h3>
+          <sc-if value="{{ptg.ed.isTent}}" hint-placeholder-val="{{false}}"><span class="st t-tent"><span class="dot"></span>Tentative</span></sc-if>
+          <sc-if value="{{ptg.ed.isComm}}" hint-placeholder-val="{{false}}"><span class="st t-ok"><span class="dot"></span>Committed</span></sc-if>
+          <sc-if value="{{ptg.ed.isDrop}}" hint-placeholder-val="{{false}}"><span class="st t-drop"><span class="dot"></span>Dropped</span></sc-if>
+        </div>
+        <sc-if value="{{ptg.ed.isNew}}" hint-placeholder-val="{{false}}">
+          <div class="seg" role="group" aria-label="Commitment"><sc-for list="{{ptg.ed.segs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+        </sc-if>
+        <sc-if value="{{ptg.ed.isInh}}" hint-placeholder-val="{{false}}"><div class="note t-info">{{ptg.ed.inhText}}</div></sc-if>
+        <sc-if value="{{ptg.ed.showFields}}" hint-placeholder-val="{{false}}">
+          <div class="ptg-two">
+            <label class="fld">Rests on<select class="sel" value="{{ptg.ed.fields.basis}}" onChange="{{ptg.ed.fields.onBasis}}"><sc-for list="{{ptg.ed.fields.bases}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <label class="fld">Decision expected<input class="in" type="date" value="{{ptg.ed.fields.decideBy}}" onChange="{{ptg.ed.fields.onDecideBy}}"></label>
+          </div>
+          <label class="fld">What decides it<input class="in" value="{{ptg.ed.fields.decides}}" placeholder="{{ptg.ed.fields.decidesPh}}" onChange="{{ptg.ed.fields.onDecides}}"></label>
+        </sc-if>
+        <sc-if value="{{ptg.ed.hasDec}}" hint-placeholder-val="{{false}}"><span class="{{ptg.ed.decCls}}">{{ptg.ed.decText}}</span></sc-if>
+        <sc-if value="{{ptg.ed.isComm}}" hint-placeholder-val="{{false}}"><div class="sub">{{ptg.ed.commText}}</div></sc-if>
+        <sc-if value="{{ptg.ed.isDrop}}" hint-placeholder-val="{{false}}"><div class="sub">{{ptg.ed.dropText}}</div></sc-if>
+        <sc-if value="{{ptg.ed.hasHint}}" hint-placeholder-val="{{false}}"><div class="hint">{{ptg.ed.hint}}</div></sc-if>
+        <sc-if value="{{ptg.ed.hasHistory}}" hint-placeholder-val="{{false}}"><div class="ptg-hist" data-k="history"><span class="strong">History.</span> {{ptg.ed.history}}</div></sc-if>
+        <sc-if value="{{ptg.ed.canAct}}" hint-placeholder-val="{{false}}">
+          <div class="row wrap g12">
+            <sc-if value="{{ptg.ed.isTent}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{ptg.ed.commit}}">Commit as a real goal…</button><button class="btn sm q" type="button" onClick="{{ptg.ed.drop}}">Drop…</button></sc-if>
+            <sc-if value="{{ptg.ed.isComm}}" hint-placeholder-val="{{false}}"><button class="btn sm q" type="button" onClick="{{ptg.ed.mark}}">Make tentative…</button></sc-if>
+            <sc-if value="{{ptg.ed.isDrop}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{ptg.ed.reopen}}">Reopen as tentative…</button></sc-if>
+          </div>
+        </sc-if>
+      </section>
+    </sc-if>
+
     <sc-if value="{{ped.edit.hasStatus}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Milestone status">
         <div class="row"><h3 class="h3 grow">Milestone status</h3>

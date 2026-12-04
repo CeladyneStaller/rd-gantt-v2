@@ -147,6 +147,27 @@ const F = (function () {
   return F;
 })();
 
+/* --------------------------------------------------------------- tentative goals (December 4) */
+/* Planning marks an initiative or a milestone tentative: a real target that rests on a decision outside the plan.
+   rdcore.js says what is tentative (RD.commitOf: a milestone or an objective follows its initiative) and keeps it
+   out of division, unit and company scores; this says it in words, the same way in every app. */
+const TENT = {
+  BASES: [['grant', 'Grant application'], ['capacity', 'Capacity plan'], ['customer', 'Customer demand'], ['budget', 'Budget approval'], ['other', 'Other']],
+  word(b) { const x = TENT.BASES.find((r) => r[0] === b); return x ? x[1] : 'Other'; },
+  /* "Grant application: DOE selection notice" */
+  restsOn(rec) { return rec ? TENT.word(rec.basis) + (rec.decides ? ': ' + rec.decides : '') : ''; },
+  /* "Decide by Jan 29, 2027", or "Decision 4 days overdue" once the day has passed */
+  decision(rec, today) {
+    if (!rec || rec.decideBy == null || !isFinite(rec.decideBy)) return { has: false, text: '', late: false };
+    const n = rec.decideBy - today;
+    if (n < 0) return { has: true, text: 'Decision ' + F.plural(-n, 'day') + ' overdue', late: true };
+    return { has: true, text: 'Decide by ' + F.dayAuto(rec.decideBy, today), late: false };
+  },
+  of(P, kind, id) {
+    try { return RD.commitOf(P, kind, id); } catch (e) { return { status: 'committed', rec: null, inherited: false, from: null }; }
+  }
+};
+
 /* --------------------------------------------------------------- Component */
 class Component extends DCLogic {
   constructor(props) {

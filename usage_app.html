@@ -127,6 +127,11 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .t-bad .dot,.dot.t-bad{background:var(--bad)}
 .t-info .dot,.dot.t-info{background:var(--accent)}
 .t-none .dot,.dot.t-none{background:var(--none)}
+/* tentative goals (December 4): the accent's diagonal hatch, dashed; dropped is an empty ring */
+.t-tent .dot,.dot.t-tent{background:repeating-linear-gradient(135deg,var(--accent) 0 1.5px,transparent 1.5px 3px);box-shadow:inset 0 0 0 1.2px var(--accent)}
+.t-drop .dot,.dot.t-drop{background:transparent;box-shadow:inset 0 0 0 1.2px var(--none)}
+.st.t-tent{color:var(--accent-ink)}
+.st.t-drop{color:var(--faint)}
 .st{display:inline-flex;align-items:center;gap:7px;font-weight:500;font-size:13px;white-space:nowrap}
 .tx-ok{color:var(--ok-ink)} .tx-warn{color:var(--warn-ink)} .tx-bad{color:var(--bad-ink)} .tx-info{color:var(--accent-ink)} .tx-none{color:var(--muted)}
 .pill{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;padding:2px 9px;border-radius:6px;white-space:nowrap;background:var(--info-soft);color:var(--ink-2)}
@@ -135,6 +140,8 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .pill.t-bad{background:var(--bad-soft);color:var(--bad-ink)}
 .pill.t-info{background:var(--accent-soft);color:var(--accent-ink)}
 .tag{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--muted);font-size:11.5px;font-weight:600;white-space:nowrap}
+.tag.tent{background:repeating-linear-gradient(135deg,var(--accent-soft) 0 3px,var(--accent-wash) 3px 6px);border:1px dashed var(--accent-line);color:var(--accent-ink)}
+.tag.dropped{background:var(--surface-2);border:1px dotted var(--line-2);color:var(--faint)}
 .tid{font-size:12px;font-weight:600;color:var(--faint)}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#FFFFFF;font-size:11.5px;font-weight:600}
 
@@ -1122,7 +1129,7 @@ const APP = "usage";
 const LIVE = true;
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:8c48c353f1e36b6e — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:971240f02303b3d3 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -2323,14 +2330,45 @@ const RD = (function () { var module = { exports: {} };
     return out;
   }
 
+  /* ---- Tentative goals (December 4) ----------------------------------------------------------------------
+     An initiative or a milestone can be tentative: real targets and dates that rest on a decision outside the
+     plan (a grant award, a capacity plan, a customer's order). Recorded like paused milestones, as appended
+     records in portfolio.commitState:
+       { id, kind: 'initiative'|'milestone', itemId, status: 'tentative'|'committed'|'dropped',
+         day, by, basis, decideBy, decides, note }
+     The last record for an item wins, so its history stays; an item with none is committed, as everything was
+     before. A milestone or an objective under a tentative or dropped initiative is tentative or dropped with
+     it (a dropped milestone stays dropped). Division, unit and company scores and pulled KPIs count committed
+     objectives only; an initiative's or objective's own score is unchanged. */
+  function commitRecord(portfolio, kind, itemId) {
+    var arr = (portfolio && portfolio.commitState) || [], hit = null;
+    for (var i = 0; i < arr.length; i++) { var r = arr[i]; if (r && r.kind === kind && r.itemId === itemId) hit = r; }
+    return hit;
+  }
+  function commitOf(portfolio, kind, itemId) {
+    var own = kind === 'objective' ? null : commitRecord(portfolio, kind, itemId);
+    var st = own && (own.status === 'tentative' || own.status === 'dropped') ? own.status : 'committed';
+    if (kind !== 'initiative') {
+      var list = (portfolio && (kind === 'milestone' ? portfolio.milestones : portfolio.objectives)) || [], parent = null;
+      for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === itemId) { parent = list[j].initiativeId || null; break; }
+      if (parent) {
+        var p = commitOf(portfolio, 'initiative', parent);
+        if (p.status === 'dropped' || (p.status === 'tentative' && st !== 'dropped')) return { status: p.status, rec: p.rec, inherited: true, from: parent };
+      }
+    }
+    return { status: st, rec: own, inherited: false, from: null };
+  }
+  function isCommitted(portfolio, kind, itemId) { return commitOf(portfolio, kind, itemId).status === 'committed'; }
+
   function objectivesInScope(entityType, entityId, portfolio) {
     var objs = portfolio.objectives || [];
+    var real = function (o) { return isCommitted(portfolio, 'objective', o.id); };   // tentative goals stay out (December 4)
     switch (entityType) {
       case 'objective':  return objs.filter(function (o) { return o.id === entityId; });
       case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId; });
-      case 'division':   return objs.filter(function (o) { return o.divisionId === entityId; });
-      case 'unit':       return objs.filter(function (o) { return unitIdOfDivision(o.divisionId, portfolio) === entityId; });
-      case 'company':    return objs.slice();
+      case 'division':   return objs.filter(function (o) { return o.divisionId === entityId && real(o); });
+      case 'unit':       return objs.filter(function (o) { return unitIdOfDivision(o.divisionId, portfolio) === entityId && real(o); });
+      case 'company':    return objs.filter(real);
       default: return [];
     }
   }
@@ -2703,7 +2741,7 @@ const RD = (function () { var module = { exports: {} };
                                      : (effModel(o, portfolio) === id);
       if (!match) return false;
       if (quarter != null && o.quarter !== quarter) return false;
-      return true;
+      return isCommitted(portfolio, 'objective', o.id);   // a product's or model's score counts committed work only (December 4)
     });
     var scores = [];
     for (var i = 0; i < objs.length; i++) {
@@ -4193,6 +4231,7 @@ const RD = (function () { var module = { exports: {} };
       else if (dv !== 'all' && o.divisionId !== dv) continue;
       if (want && o.quarter !== want) continue;
       if (sc.proj && o.initiativeId !== sc.proj) continue;
+      if (!sc.proj && !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out, unless pulled by project
       if (owner) {
         var own = ownersOf(o), hit = false;                            // one email (older records) or a list
         for (var q = 0; q < own.length; q++) if (String(own[q]).trim().toLowerCase() === owner) hit = true;
@@ -5771,6 +5810,7 @@ const RD = (function () { var module = { exports: {} };
     diffPlanSnapshots: diffPlanSnapshots, gateVersionMarks: gateVersionMarks,
     planVersionSummary: planVersionSummary,
     milestoneState: milestoneState, milestonePaused: milestonePaused,
+    commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted,
     pausedMilestoneIds: pausedMilestoneIds, setMilestoneState: setMilestoneState,
     classifyGate: classifyGate,
     classifiedTargets: classifiedTargets,
@@ -5971,6 +6011,27 @@ const F = (function () {
   };
   return F;
 })();
+
+/* --------------------------------------------------------------- tentative goals (December 4) */
+/* Planning marks an initiative or a milestone tentative: a real target that rests on a decision outside the plan.
+   rdcore.js says what is tentative (RD.commitOf: a milestone or an objective follows its initiative) and keeps it
+   out of division, unit and company scores; this says it in words, the same way in every app. */
+const TENT = {
+  BASES: [['grant', 'Grant application'], ['capacity', 'Capacity plan'], ['customer', 'Customer demand'], ['budget', 'Budget approval'], ['other', 'Other']],
+  word(b) { const x = TENT.BASES.find((r) => r[0] === b); return x ? x[1] : 'Other'; },
+  /* "Grant application: DOE selection notice" */
+  restsOn(rec) { return rec ? TENT.word(rec.basis) + (rec.decides ? ': ' + rec.decides : '') : ''; },
+  /* "Decide by Jan 29, 2027", or "Decision 4 days overdue" once the day has passed */
+  decision(rec, today) {
+    if (!rec || rec.decideBy == null || !isFinite(rec.decideBy)) return { has: false, text: '', late: false };
+    const n = rec.decideBy - today;
+    if (n < 0) return { has: true, text: 'Decision ' + F.plural(-n, 'day') + ' overdue', late: true };
+    return { has: true, text: 'Decide by ' + F.dayAuto(rec.decideBy, today), late: false };
+  },
+  of(P, kind, id) {
+    try { return RD.commitOf(P, kind, id); } catch (e) { return { status: 'committed', rec: null, inherited: false, from: null }; }
+  }
+};
 
 /* --------------------------------------------------------------- Component */
 class Component extends DCLogic {
@@ -11355,7 +11416,7 @@ const ORD = (function () {
 const REPAIR = (function () {
   function arr(o, keys) { keys.forEach((k) => { if (!Array.isArray(o[k])) o[k] = []; }); }
   function obj(o, keys) { keys.forEach((k) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); }
-  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition'];
+  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState'];
   const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans'];
   const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees'];
   const SPEC_LISTS = ['keyResults', 'stageGates', 'kpis', 'kpiUpdates'];
@@ -12232,7 +12293,7 @@ const USG = (function () {
   const APP_MODS = {
     exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'initm', 'review'],
     sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'initm', 'review'],
-    plan: ['pov', 'pst', 'ped', 'pgt', 'pms'],
+    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg'],
     spec: ['sspec', 'scomp', 'ssub'],
     mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review'],
     orders: ['gates', 'ord'],
@@ -12268,6 +12329,7 @@ const USG = (function () {
     'oa.cols': 'Columns', 'oa.export': 'Export CSV', 'oa.import': 'Import CSV', 'oa.fix': 'Correct completed orders', 'oa.settings': 'Orders settings',
     'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
+    'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
     'shell.settings': 'Settings', 'shell.link': 'Link to a view', 'shell.end': 'End objective',

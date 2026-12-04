@@ -18,7 +18,7 @@ const lastToast = (s) => { const t = (s.c.state.toasts || []).map((x) => x.text)
 const signIn = (s, email) => { s.click('Settings'); s.type('Signed in as', email); s.c.closeAllSheets(); s.render(); };
 const go = (s, tab) => s.click(tab, { tag: 'button', within: 'Views' });
 const snap = (s) => JSON.stringify({ p: s.c.D.portfolio, g: s.c.D.ganttView, d: s.c.D.docs, sp: s.c.D.spec });
-const editLike = /^(edit|delete|add |add$|save|mark achieved|pause|resume|reopen milestone|deprioriti|record|create report|new |restore milestone|week earlier|week later)/i;
+const editLike = /^(edit|delete|add |add$|save|mark achieved|pause|resume|reopen milestone|deprioriti|record|create report|new |restore milestone|week earlier|week later|make tentative|commit|drop|reopen as tentative)/i;
 
 /* a random walk that never touches Settings (its simulations stand in for OTHER people's changes) */
 function walk(s, steps, seed) {
@@ -90,6 +90,8 @@ s.step('every write path refuses a lead, with the reason', () => {
   s.ns.PED.del(s.c, s.c.ctx, 'objective', 'OBJ-EL-2026Q4-01'); s.render();
   s.ns.PED.milestoneStatus(s.c, s.c.ctx, 'MS-EL-01-02', 'achieved'); s.render();
   s.ns.PGT.shift(s.c, 'objective', 'OBJ-EL-2026Q4-01', 7); s.render();
+  s.ns.PTG.openMark(s.c, s.c.ctx, 'initiative', 'INIT-EL-01'); s.render();   // tentative goals (December 4)
+  s.eq('Make tentative refused', s.c.sheet(), null);
   s.c.mutate((D) => { D.portfolio.objectives[0].statement = 'hacked'; }); s.render();
   s.eq('nothing changed', snap(s), before);
   s.ns.PMS.openReport(s.c, s.c.ctx, 'MS-EL-01-01'); s.render();

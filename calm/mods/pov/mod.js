@@ -61,9 +61,10 @@ function povMsProd(P, ms) {
   return (i && i.productId) || null;
 }
 function povMsDiv(P, ms) { const i = PLAN.byId(P, 'initiative', ms.initiativeId); return (i && i.divisionId) || null; }
+/* tentative goals (December 4): the cards, the slips and Active this quarter count committed work only */
 function povWorstSlip(P, divId, casc) {
   let w = null;
-  (P.initiatives || []).filter((i) => i.divisionId === divId).forEach((i) => {
+  (P.initiatives || []).filter((i) => i.divisionId === divId && PTG.committed(P, 'initiative', i.id)).forEach((i) => {
     if (i.plannedEnd == null) return;
     const s = casc.longTermSlip[i.id];
     if (s != null && isFinite(s)) w = w == null ? s : Math.max(w, s);
@@ -77,7 +78,7 @@ function povSlipText(w) {
 }
 function povCounts(P, divId, em) {
   const c = { 'on-track': 0, 'at-risk': 0, 'off-track': 0, 'no-band': 0 };
-  (P.objectives || []).filter((o) => o.divisionId === divId).forEach((o) => { c[RD.band(RD.objectiveScore(o.id, em))]++; });
+  (P.objectives || []).filter((o) => o.divisionId === divId && PTG.committed(P, 'objective', o.id)).forEach((o) => { c[RD.band(RD.objectiveScore(o.id, em))]++; });
   return c;
 }
 function povMix(c) {
@@ -179,14 +180,16 @@ function povDivCard(C, ctx, d, casc) {
   const overall = RD.rollupDivision(d.id, P, em);
   const t = PLAN.tone(RD.band(overall));
   const qCells = RD.boundsOf('division', d.id, P).map((q) => { const s = RD.score('division', d.id, P, em, q); return { q: F.q(q), score: F.score(s), cls: 'num strong tx-' + PLAN.tone(RD.band(s)) }; });
-  const nObj = (P.objectives || []).filter((o) => o.divisionId === d.id).length;
-  const nMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === d.id).length;
+  const nObj = (P.objectives || []).filter((o) => o.divisionId === d.id && PTG.committed(P, 'objective', o.id)).length;
+  const nMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === d.id && PTG.committed(P, 'milestone', m.id)).length;
   const slip = povSlipText(povWorstSlip(P, d.id, casc));
+  const tentLine = PTG.divLine(P, d.id);
   const open = povOpen(C, 'division', d.id);
   return {
     id: d.id, name: d.name || d.id, score: F.score(overall), scoreCls: 'pov-big tx-' + t, stCls: 'st ' + F.tone(t), word: PLAN.word(RD.band(overall)),
     qs: qCells, hasQs: qCells.length > 0, noQs: !qCells.length,
     meta: F.plural(nObj, 'objective') + ', ' + F.plural(nMs, 'milestone'),
+    hasTent: !!tentLine, tent: tentLine,
     mix: povMix(povCounts(P, d.id, em)),
     slip: slip.text, slipCls: slip.cls,
     kind: RD.divisionKind(d) === 'biz' ? 'Business' : 'R&D',
@@ -195,8 +198,8 @@ function povDivCard(C, ctx, d, casc) {
 }
 function povActive(C, ctx, divs, casc) {
   const P = ctx.P, em = ctx.em;
-  const activeObjs = (P.objectives || []).filter((o) => ctx.isActiveObj(o) && ctx.objMatch(o));
-  const activeMs = (P.milestones || []).filter((m) => ctx.isActiveMs(m) && ctx.msMatch(m));
+  const activeObjs = (P.objectives || []).filter((o) => ctx.isActiveObj(o) && ctx.objMatch(o) && PTG.committed(P, 'objective', o.id));
+  const activeMs = (P.milestones || []).filter((m) => ctx.isActiveMs(m) && ctx.msMatch(m) && PTG.committed(P, 'milestone', m.id));
   const out = [];
   divs.forEach((d) => {
     const dObjs = activeObjs.filter((o) => o.divisionId === d.id);
@@ -350,11 +353,13 @@ function povDetailVM(C, ctx, s) {
     const overall = RD.rollupDivision(rec.id, P, em);
     const c = povCounts(P, rec.id, em);
     const worst = povWorstSlip(P, rec.id, casc);
-    const nObj = (P.objectives || []).filter((o) => o.divisionId === rec.id).length;
-    const nMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === rec.id).length;
-    const aObj = (P.objectives || []).filter((o) => o.divisionId === rec.id && ctx.isActiveObj(o)).length;
-    const aMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === rec.id && ctx.isActiveMs(m)).length;
-    const delayed = (P.initiatives || []).filter((i) => i.divisionId === rec.id && i.plannedEnd != null)
+    const real = (kind, x) => PTG.committed(P, kind, x.id);   // tentative goals (December 4): committed work only
+    const nObj = (P.objectives || []).filter((o) => o.divisionId === rec.id && real('objective', o)).length;
+    const nMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === rec.id && real('milestone', m)).length;
+    const aObj = (P.objectives || []).filter((o) => o.divisionId === rec.id && ctx.isActiveObj(o) && real('objective', o)).length;
+    const aMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === rec.id && ctx.isActiveMs(m) && real('milestone', m)).length;
+    const tentLine = PTG.divLine(P, rec.id);
+    const delayed = (P.initiatives || []).filter((i) => i.divisionId === rec.id && i.plannedEnd != null && real('initiative', i))
       .map((i) => ({ i: i, slip: casc.longTermSlip[i.id], pe: casc.initiativeProjectedEnd[i.id] }))
       .filter((r) => r.slip != null && isFinite(r.slip) && r.slip > 0)
       .sort((a, b) => b.slip - a.slip).slice(0, 3)
@@ -371,7 +376,7 @@ function povDetailVM(C, ctx, s) {
         { k: 'In the plan', v: F.plural(nObj, 'objective') + ', ' + F.plural(nMs, 'milestone'), cls: '' },
         { k: 'Status mix', v: c['on-track'] + ' on track, ' + c['at-risk'] + ' at risk, ' + c['off-track'] + ' off track, ' + c['no-band'] + ' no score', cls: '' },
         { k: 'Worst slip', v: worst == null ? '—' : worst <= 0 ? 'None' : '+' + F.plural(Math.round(worst), 'day'), cls: worst != null && worst > 0 ? 'tx-bad strong' : '' }
-      ],
+      ].concat(tentLine ? [{ k: 'Tentative', v: tentLine.replace(/^Not in this score: /, '') + ', outside these figures', cls: 'tx-info' }] : []),
       delayed: delayed, hasDelayed: delayed.length > 0, noDelayed: !delayed.length,
       models: models, hasModels: models.length > 0
     });

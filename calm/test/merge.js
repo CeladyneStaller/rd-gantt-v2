@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'kit', 'merge.js'), 'utf8');
 const MERGE = new Function(src + '\n;return MERGE;')();
+const REPAIR = new Function(fs.readFileSync(path.join(__dirname, '..', 'kit', 'repair.js'), 'utf8') + '\n;return REPAIR;')();   // portfolio lists (December 4)
 
 let PASS = 0, FAIL = 0;
 function eq(label, got, want) {
@@ -87,6 +88,21 @@ const base = {
   const theirs = clone(base); theirs.milestoneState['MS-9'] = { status: 'active' };
   const r = MERGE.three(base, mine, theirs);
   eq('map keys', [r.ok, r.value.milestoneState], [true, { 'MS-1': { status: 'paused' }, 'MS-9': { status: 'active' } }]);
+}
+/* 9b. tentative goals (December 4): records appended on two pages at once, each with its own id, both kept */
+{
+  const b = clone(base); b.commitState = [{ id: 'CMT-1', kind: 'initiative', itemId: 'INI-1', status: 'tentative', day: 2480 }];
+  const mine = clone(b); mine.commitState.push({ id: 'CMT-2', kind: 'initiative', itemId: 'INI-1', status: 'committed', day: 2481 });
+  const theirs = clone(b); theirs.commitState.push({ id: 'CMT-3', kind: 'milestone', itemId: 'MS-1', status: 'tentative', day: 2481 });
+  const r = MERGE.three(b, mine, theirs);
+  eq('commitment records from two pages', [r.ok, r.value.commitState.map((x) => x.id)], [true, ['CMT-1', 'CMT-3', 'CMT-2']]);
+  /* the first records, made on two pages: a saved portfolio without the list is repaired to an empty one on load and before
+     the merge, so the list merges record by record as above (kit/repair.js) */
+  const b0 = clone(base); delete b0.commitState; REPAIR.portfolio(b0);
+  const first = clone(b0); first.commitState.push({ id: 'CMT-1', kind: 'milestone', itemId: 'MS-1', status: 'tentative', day: 2481 });
+  const other = clone(base); delete other.commitState; REPAIR.portfolio(other); other.commitState.push({ id: 'CMT-2', kind: 'initiative', itemId: 'INI-1', status: 'tentative', day: 2481 });
+  const r2 = MERGE.three(b0, first, other);
+  eq('the first records, made on two pages', [Array.isArray(b0.commitState), r2.ok, r2.value.commitState.map((x) => x.id)], [true, true, ['CMT-2', 'CMT-1']]);
 }
 /* 10. lists without ids (owners): mine wins when both changed, theirs when only they did */
 {

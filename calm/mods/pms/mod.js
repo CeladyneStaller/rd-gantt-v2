@@ -274,6 +274,21 @@ function pmsRows(C, ctx) {
       stCls = 'st pms-paused';
       stTitle = status + (fin(st.day) ? ' on ' + F.dayY(st.day) : '') + '.' + (st.note ? ' ' + st.note + (/[.!?]$/.test(st.note) ? '' : '.') : '') + ' Kept, and excluded from dates and scores.';
     } else { const tone = PGT.TONE[band] || 'none'; status = F.bandWord(tone); stCls = 'st ' + F.tone(tone); }
+    /* tentative goals (December 4): Tentative or Dropped, with its decision or "With its initiative". The cascade
+       leaves them out (PLAN.liveP), so the effective date stays the planned date and there is no slip. */
+    const tc = done ? null : PTG.of(P, 'milestone', ms.id);
+    const tent = !!tc && tc.status === 'tentative', dropped = !!tc && tc.status === 'dropped';
+    let stSub = '', stSubCls = '';
+    if (tent) {
+      const dec = PTG.decision(tc.rec, ctx.today);
+      status = 'Tentative'; stCls = 'st t-tent';
+      stSub = tc.inherited ? 'With its initiative' : dec.text; stSubCls = tc.inherited ? 'ptg-dec' : dec.cls;
+      stTitle = (tc.inherited ? 'Tentative with ' + PTG.nameOf(P, 'initiative', tc.from) : 'Tentative: ' + PTG.restsOn(tc.rec)) + '. Outside every score until committed.';
+    } else if (dropped) {
+      status = 'Dropped'; stCls = 'st t-drop';
+      stSub = tc.inherited ? 'With its initiative' : (tc.rec && tc.rec.note ? tc.rec.note : ''); stSubCls = 'ptg-dec';
+      stTitle = 'Dropped' + (tc.inherited ? ' with ' + PTG.nameOf(P, 'initiative', tc.from) : '') + '. Kept on record, outside every score.';
+    }
     const rep = ms.milestoneReport;
     const locked = !!(rep && rep.locked);
     const repLabel = (rep ? 'Open report' : 'Create report') + (locked ? ' (locked)' : '');
@@ -289,14 +304,16 @@ function pmsRows(C, ctx) {
         items.push({ label: 'Pause milestone', cls: 'mi', fn: (e) => { stop(e); PGT.askStatus(C, ctx, ms, 'paused'); } });
         items.push({ label: 'Deprioritize milestone', cls: 'mi', fn: (e) => { stop(e); PGT.askStatus(C, ctx, ms, 'deprioritized'); } });
       }
+      PTG.menuItems(C, ctx, 'milestone', ms.id).forEach((x) => items.push({ label: x[0], cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); x[1](); } }));
       items.push({ label: 'Delete milestone', cls: 'mi bad', fn: (e) => { stop(e); C.closeMenus(); PGT.ped.del(C, ctx, 'milestone', ms.id); } });
     }
     return {
       isGroup: false, isMs: true, id: ms.id,
-      cls: 'pms-row hov' + (pausedMs ? ' paused' : ''),
+      cls: 'pms-row hov' + (pausedMs ? ' paused' : '') + (dropped ? ' dropped' : ''),
+      hasStSub: !!stSub, stSub: stSub, stSubCls: stSubCls,
       num: PMS.number(P, ms),
       name: ms.name || ms.id,
-      dotCls: 'pms-dia t-' + (PGT.TONE[band] || 'none'),
+      dotCls: 'pms-dia t-' + (PGT.TONE[band] || 'none') + (tent ? ' tent' : ''),
       nameTitle: ro ? 'Show lineage' : 'Edit milestone',
       edit: (e) => { stop(e); if (ro) PGT.ped.lineage(C, ctx, 'milestone', ms.id); else PGT.ped.edit(C, ctx, 'milestone', ms.id); },
       rowClick: ro ? null : () => PGT.ped.edit(C, ctx, 'milestone', ms.id),

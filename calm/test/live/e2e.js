@@ -4139,6 +4139,95 @@ async function modalSays(r, id) {
   return hubSaid(r, id);
 }
 
+/* ---------------------------------------------------------------------------------------------- tentative goals */
+add('Tentative goals: Planning makes an initiative tentative and commits it; Execution marks its objectives; the Hub\'s rollups leave them out', async () => {
+  /* December 4: the CTO makes Roll-to-roll membrane scale-up tentative in Planning (one portfolio PUT with the record);
+     Execution marks its objective; the broker's engine (what the Hub loads) leaves its three objectives out of Fuel Cell,
+     the Technical unit and the company; the Hub's leadership tiles show that. Committed again, everything counts. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const engine = async (drop) => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    if (drop) delete P.commitState;
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    const em = RD.withPortfolio(P, docs);
+    return { div: RD.rollupDivision('DIV-FC', P, em), unit: RD.rollupUnit('UNIT-TECHNI', P, em), company: RD.rollupCompany(P, em) };
+  };
+  const shown = (v) => (v == null || !isFinite(v) ? '—' : String(Math.round(v)));
+  const all0 = await engine(false);
+  const r = await page(FILES.planning);
+  await r.page.waitForLoadState('networkidle');
+  await waitText(r, 'Run full roll-to-roll membrane production');
+  const p = r.page, ed = p.locator('[aria-label="Editor"]');
+  await p.getByRole('button', { name: 'Structure', exact: true }).click();
+  await p.getByRole('button', { name: 'More actions for Roll-to-roll membrane scale-up' }).click();
+  await p.getByRole('menuitem', { name: 'Make tentative…', exact: true }).click();
+  await waitText(r, 'leave Fuel Cell’s score');
+  await ed.getByLabel('Why it’s no longer committed').fill('Capex approval moved to the December board');
+  await ed.getByRole('button', { name: 'Make tentative', exact: true }).click();
+  await waitText(r, 'Made tentative. Roll-to-roll membrane scale-up is outside every score until committed.');
+  await live.waitFor(async () => (((await broker.get('portfolio')).doc.commitState) || []).length === 1, { timeout: 10000, what: 'the record on the broker' });
+  const rec = (await broker.get('portfolio')).doc.commitState[0];
+  T.eq('the record on the broker', [rec.id, rec.kind, rec.itemId, rec.status, rec.act, rec.by], ['CMT-INIT-FC-01-1', 'initiative', 'INIT-FC-01', 'tentative', 'made', CTO.email]);
+  T.eq('one portfolio PUT, accepted', puts(r).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
+  T.ok(await has(r, 'Tentative'), 'Structure shows it');
+  const tent = await engine(false), without = await engine(true);
+  T.ok(shown(tent.div) !== shown(without.div) && shown(without.div) === shown(all0.div), 'the broker\'s engine leaves its objectives out of Fuel Cell (' + shown(tent.div) + ', not ' + shown(without.div) + ')');
+  await p.getByRole('button', { name: 'Overview', exact: true }).click();
+  await waitText(r, 'Not in this score: 1 tentative initiative');
+  T.ok(await has(r, 'Tentative goals'), 'the Overview lists it');
+  /* Execution marks its objective, keeps its own score, and writes nothing */
+  const x = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01');
+  await waitText(x, 'Loaded ');
+  await waitText(x, 'Tentative with its initiative, Roll-to-roll membrane scale-up');
+  T.eq('Execution: the tag by its name', (await x.page.locator('[data-k="tent-tag"]').innerText()).trim(), 'Tentative');
+  T.ok(await has(x, 'Outside rollups until committed'), 'Execution: outside rollups, by its own score');
+  T.eq('Execution: loading wrote nothing', stateWrites(x).length, 0);
+  T.eq('Execution: no errors', clean(x), []);
+  await x.close();
+  /* the Hub: the CEO's leadership tiles read the broker's engine */
+  let hubSite = null;
+  try {
+  const hubTiles = async () => {
+    const h = await hubOpen(hubSite);
+    await hubSignIn(h, 'dana@celadyne.com', '246813');
+    await h.page.waitForFunction(() => window.__hubReady && document.querySelector('.o3-roll'), null, { timeout: 20000 });
+    const tiles = await h.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.o3-roll')].map((el) => [(el.querySelector('.o3-roll-top b') || {}).textContent, ((el.querySelector('.o3-roll-all b') || {}).textContent || '').trim()])));
+    T.eq('the Hub: no errors', clean(h, HUB_NO), []);
+    await h.close();
+    return tiles;
+  };
+  if (HUB_DIR && fs.existsSync(path.join(HUB_DIR, 'index.html'))) {
+    const files = { 'index.html': path.join(HUB_DIR, 'index.html') };
+    ['logo.png', 'manifest.json'].forEach((f) => { if (fs.existsSync(path.join(HUB_DIR, f))) files[f] = path.join(HUB_DIR, f); });
+    hubSite = await live.serve({ files: files });
+    await setPeople({ 'dana@celadyne.com': { pin: '246813' } });
+    const t = await hubTiles();
+    T.eq('the Hub, while tentative: the company and the Technical unit as the engine says', [t.Company, t.Technical], [shown(tent.company), shown(tent.unit)]);
+    T.ok(t.Technical !== shown(without.unit), 'and not as they were (' + t.Technical + ', not ' + shown(without.unit) + ')');
+  } else console.log('   the Hub part skipped: pass --hub <the folder with the Hub\'s index.html>');
+  /* committed again from the Overview's panel */
+  const before = r.log.broker.length;
+  await p.getByRole('button', { name: 'Commit Roll-to-roll membrane scale-up as a real goal' }).click();
+  await ed.getByRole('textbox', { name: 'What decided it' }).fill('Board approved the capex');
+  await ed.getByRole('button', { name: 'Commit initiative', exact: true }).click();
+  await waitText(r, 'Committed. Roll-to-roll membrane scale-up now counts toward Fuel Cell’s score.');
+  await live.waitFor(async () => (((await broker.get('portfolio')).doc.commitState) || []).length === 2, { timeout: 10000, what: 'the second record' });
+  T.eq('a second portfolio PUT', puts(r, before).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
+  const back = await engine(false);
+  T.eq('the engine counts it again', [shown(back.div), shown(back.unit), shown(back.company)], [shown(all0.div), shown(all0.unit), shown(all0.company)]);
+  const x2 = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01');
+  await waitText(x2, 'Loaded ');
+  T.eq('Execution: no tag once committed', await x2.page.locator('[data-k="tent-tag"]').count(), 0);
+  await x2.close();
+  if (hubSite) {
+    const t = await hubTiles();
+    T.eq('the Hub, committed: as before', [t.Company, t.Technical], [shown(all0.company), shown(all0.unit)]);
+  }
+  T.eq('Planning wrote only the portfolio', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/portfolio']);
+  T.eq('Planning: no errors', clean(r), []);
+  } finally { if (hubSite) await hubSite.close(); await r.close(); }
+});
+
 add('Hub: signs in through the broker, which keeps its users and settings; the page holds no key', async () => {
   if (!HUB_DIR || !fs.existsSync(path.join(HUB_DIR, 'index.html'))) { console.log('   skipped: pass --hub <the folder with the Hub\'s index.html>'); return; }
   const html = fs.readFileSync(path.join(HUB_DIR, 'index.html'), 'utf8');

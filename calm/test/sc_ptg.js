@@ -1,0 +1,438 @@
+/* Tentative goals in Planning (December 4), clicking the real controls: Make tentative (a reason required, the score
+   it costs), Structure's tags and decisions, the Overview's cards and Tentative goals panel, the Gantt's hatch, pin
+   and chips (no slip while tentative, though the schedule says it slips), Milestones' status, the editor's
+   Commitment section, a new tentative milestone with an overdue decision, Commit (shifting the plan, a milestone kept
+   tentative, one committed with its initiative), Drop (an objective moved, one dropping with it, one another editor
+   moved first), Reopen as tentative, a lead's view only, and deleting a goal with its records.
+
+     node test/sc_ptg.js out/Plan-A.dc.html
+*/
+const { Sim, done, textOf } = require('./dc');
+const RD = require(require('./engine_path'));
+const FILE = process.argv[2] || 'out/Plan-A.dc.html';
+const D = (iso) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(2020, 0, 1)) / 86400000);
+const TODAY = D('2026-10-13');
+
+const s = new Sim(FILE);
+const P = () => s.c.D.portfolio;
+const em = () => {
+  const m = {};
+  Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; });
+  return RD.withPortfolio(P(), m);
+};
+const go = (tab) => s.click(tab, { tag: 'button', within: 'Views' });
+const menu = (name, item) => { s.click('More actions for ' + name); s.click(item); };
+const menuItems = (name) => { s.click('More actions for ' + name); const r = s.vals.pst.h.inits.find((x) => x.menuOpen); const out = r ? r.items.map((x) => x.label) : []; s.c.closeMenus(); s.render(); return out; };
+const lastToast = () => { const t = (s.c.state.toasts || []).map((x) => x.text); return t[t.length - 1] || ''; };
+const sheetKind = () => { const t = s.c.sheet(); return t ? t.kind : ''; };
+const recs = () => (P().commitState || []).map((r) => r.id + ':' + r.kind + ':' + r.itemId + ':' + r.status + ':' + r.act);
+const byId = (key, id) => (P()[key] || []).find((x) => x.id === id);
+const srow = (id) => s.vals.pst.h.inits.find((r) => r.id === id) || null;
+const card = (divId) => s.vals.pov.units.reduce((a, u) => a.concat(u.divs), []).find((d) => d.id === divId) || null;
+const unit = (name) => s.vals.pov.units.find((u) => u.name === name) || null;
+const grow = (key) => s.vals.pgt.rows.find((r) => r.key === key) || null;
+const msRow = (id) => s.vals.pms.rows.find((r) => r.isMs && r.id === id) || null;
+const popFacts = () => { const p = s.vals.pgt.pop; const o = {}; (p ? p.facts : []).forEach((f) => { o[f.k] = f.v; }); return o; };
+const rowText = (k) => { const el = s.els.find((e) => e.tag === 'tr' && e.attrs['data-k'] === k); return el ? textOf(el) : ''; };
+const fmt = (v) => (v == null ? '—' : String(Math.round(v)));
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+/* the oracle: a division's score as the mean of its objectives' own scores, leaving out the ones named */
+const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const divScore = (divId, out) => mean(P().objectives.filter((o) => o.divisionId === divId && out.indexOf(o.id) < 0).map((o) => RD.objectiveScore(o.id, em())).filter((x) => x != null));
+const unitScore = (divIds, out) => mean(P().objectives.filter((o) => divIds.indexOf(o.divisionId) >= 0 && out.indexOf(o.id) < 0).map((o) => RD.objectiveScore(o.id, em())).filter((x) => x != null));
+const FC01_OBJS = ['OBJ-FC-2026Q3-01', 'OBJ-FC-2026Q4-01', 'OBJ-FC-2027Q1-01'];
+
+/* ------------------------------------------------------------------ the plan as saved */
+s.step('a slow task makes Roll-to-roll membrane scale-up slip', () => {
+  s.c.D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-TEST-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 150, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null });
+  s.c.bump(); s.render();
+  const c = s.c.ctx.casc();
+  s.ok(c.longTermSlip['INIT-FC-01'] > 0 && c.objectiveProjectedEnd['OBJ-FC-2027Q1-01'] > byId('objectives', 'OBJ-FC-2027Q1-01').plannedEnd, 'it slips');
+  s.eq('the Overview says so', card('DIV-FC').slip, 'Worst initiative slip: ' + plural(Math.round(c.longTermSlip['INIT-FC-01']), 'day'));
+});
+
+/* ------------------------------------------------------------------ Make tentative */
+s.step('a committed goal offers Make tentative; done and inherited ones do not', () => {
+  go('Structure');
+  const items = menuItems('Roll-to-roll membrane scale-up');
+  s.ok(items.indexOf('Make tentative…') >= 0 && items.indexOf('Make tentative…') === items.indexOf('Show lineage') - 1, 'initiative: Make tentative…, before Show lineage');
+  s.ok(items.indexOf('Commit as a real goal…') < 0 && items.indexOf('Drop…') < 0, 'nothing to commit or drop yet');
+  s.ok(menuItems('Pilot line ready for customer audit').indexOf('Make tentative…') >= 0, 'a milestone can be made tentative');
+  s.ok(menuItems('10-cell stack built and leak-tested').indexOf('Make tentative…') < 0, 'an achieved milestone cannot');
+  s.ok(menuItems('Run full roll-to-roll membrane production').indexOf('Make tentative…') < 0, 'an objective follows its initiative, with no menu item of its own');
+  s.eq('no records yet', P().commitState, []);
+  s.ok(!s.see('kept out of scores and slip alerts'), 'no header note yet');
+  s.clean('menus');
+});
+
+s.step('Make tentative needs a reason and shows what it costs the score', () => {
+  const before = divScore('DIV-FC', []), after = divScore('DIV-FC', FC01_OBJS);
+  menu('Roll-to-roll membrane scale-up', 'Make tentative…');
+  s.eq('the sheet', [sheetKind(), s.vals.ptg.mark.title, s.vals.ptg.mark.sub], ['ptg.mark', 'Make tentative', 'Roll-to-roll membrane scale-up']);
+  s.expect('Its 3 objectives leave Fuel Cell’s score: ' + fmt(before) + ' now, ' + fmt(after) + ' without them.');
+  s.expect('2 milestones are tentative with it.');
+  s.eq('a grant application, decision in 60 days, by default', [s.vals.ptg.mark.fields.basis, s.vals.ptg.mark.fields.decideBy], ['grant', '2026-12-12']);
+  s.click('Make tentative', { tag: 'button' });
+  s.expect('Say why it’s no longer committed: the history keeps it.');
+  s.eq('nothing saved without a reason', P().commitState, []);
+  s.type('Rests on', 'budget');
+  s.eq('the placeholder follows what it rests on', s.vals.ptg.mark.fields.decidesPh, 'e.g. Board approves the capex');
+  s.type('Decision expected', '2026-12-15');
+  s.type('What decides it', 'Board approves the coating line capex');
+  s.type('Why it’s no longer committed', 'Capex approval moved to the December board');
+  s.click('Make tentative', { tag: 'button' });
+  s.eq('closed', sheetKind(), '');
+  s.eq('toast', lastToast(), 'Made tentative. Roll-to-roll membrane scale-up is outside every score until committed.');
+  s.eq('one record, appended', P().commitState, [{ id: 'CMT-INIT-FC-01-1', kind: 'initiative', itemId: 'INIT-FC-01', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'budget', decideBy: D('2026-12-15'), decides: 'Board approves the coating line capex', note: 'Capex approval moved to the December board' }]);
+  s.eq('the engine agrees', ['INIT-FC-01', 'MS-FC-01-01', 'OBJ-FC-2026Q4-01'].map((id, k) => RD.commitOf(P(), ['initiative', 'milestone', 'objective'][k], id).status), ['tentative', 'tentative', 'tentative']);
+  s.clean('make tentative');
+});
+
+/* ------------------------------------------------------------------ Structure */
+s.step('Structure: the tag and decision on the goal, its work follows it', () => {
+  const r = srow('INIT-FC-01');
+  s.eq('initiative row', [r.stWord, r.stCls, r.hasTent, r.tentTag, r.hasDec, r.decText, r.decCls], ['Tentative', 'st t-tent', true, 'Tentative', true, 'Decide by Dec 15', 'ptg-dec']);
+  s.eq('its own score still shows, muted', [r.hasScore, r.score, r.scoreCls], [true, fmt(RD.rollupInitiative('INIT-FC-01', P(), em())), 'num strong tx-none']);
+  s.eq('the row reads its tag and decision', rowText('INIT-FC-01'), 'Roll-to-roll membrane scale-up INIT-FC-01 Tentative Fuel Cell Jul 1 to Mar 31, 2027 Decide by Dec 15 Tentative ' + r.score);
+  FC01_OBJS.forEach((id) => { const o = srow(id); s.eq(id + ' follows it', [o.stWord, o.hasTent, o.hasDec], ['Tentative', false, false]); });
+  ['MS-FC-01-01', 'MS-FC-01-02'].forEach((id) => { const m = srow(id); s.eq(id + ' follows it', [m.stWord, m.hasTent, m.dmdCls], ['Tentative', false, 'ped-dmd tent']); });
+  s.eq('header note', [s.vals.pst.h.hasTentNote, s.vals.pst.h.tentNote], [true, '1 tentative goal, kept out of scores and slip alerts']);
+  const items = menuItems('Roll-to-roll membrane scale-up');
+  s.ok(items.indexOf('Commit as a real goal…') >= 0 && items.indexOf('Drop…') >= 0 && items.indexOf('Make tentative…') < 0, 'its menu: Commit and Drop');
+  const mi = menuItems('Pilot line ready for customer audit');
+  s.ok(mi.indexOf('Make tentative…') < 0 && mi.indexOf('Commit as a real goal…') < 0 && mi.indexOf('Drop…') < 0, 'a milestone that follows it has no commitment actions');
+  s.ok(srow('INIT-FC-02').stWord !== 'Tentative' && !srow('INIT-FC-02').hasTent, 'other initiatives unchanged');
+  s.clean('structure');
+});
+
+/* ------------------------------------------------------------------ Overview */
+s.step('Overview: the scores and the slip leave it out; the panel lists it', () => {
+  go('Overview');
+  const fc = card('DIV-FC');
+  s.eq('Fuel Cell card', [fc.score, fc.meta, fc.hasTent, fc.tent, fc.slip], [fmt(divScore('DIV-FC', FC01_OBJS)), '2 objectives, 0 milestones', true, 'Not in this score: 1 tentative initiative', 'No initiative is slipping']);
+  s.eq('its status mix counts the committed two', fc.mix.reduce((n, x) => n + Number(x.n), 0), 2);
+  s.expect('Not in this score: 1 tentative initiative');
+  s.eq('Electrolyzer untouched', [card('DIV-EL').score, card('DIV-EL').hasTent], [fmt(divScore('DIV-EL', [])), false]);
+  s.eq('Technical unit: a flat mean of its committed objectives', unit('Technical').score, fmt(unitScore(['DIV-FC', 'DIV-EL'], FC01_OBJS)));
+  const divs = P().divisions.map((d) => divScore(d.id, FC01_OBJS)).filter((x) => x != null);
+  s.eq('company: the mean of the divisions', s.vals.pov.company.score, fmt(mean(divs)));
+  const slice = (id) => s.vals.pov.slices.rows.find((x) => x.id === id);
+  s.eq('HP membrane and HP6-12 (both initiatives of Fuel Cell are on HP6-12): committed objectives only', [slice('PRD-FC-1').overall.v, slice('MDL-FC-1-1').overall.v], [fmt(divScore('DIV-FC', FC01_OBJS)), fmt(divScore('DIV-FC', FC01_OBJS))]);
+  const ov = s.vals.ptg.ov;
+  s.eq('panel', [ov.has, ov.count, ov.rows.length], [true, '1', 1]);
+  const g = ov.rows[0];
+  s.eq('its row', [g.name, g.kindWord, g.where, g.basis, g.decides, g.decDay, g.decRel, g.adds, g.addsSub], ['Roll-to-roll membrane scale-up', 'Initiative', 'Fuel Cell', 'Budget approval', 'Board approves the coating line capex', 'Dec 15', 'in 63 days', '2 milestones and 3 objectives', 'Jul 2026 to Mar 2027']);
+  s.ok(s.has('Commit Roll-to-roll membrane scale-up as a real goal', { within: 'tentative-goals' }) && s.has('Drop Roll-to-roll membrane scale-up', { within: 'tentative-goals' }), 'Commit and Drop in the panel');
+  s.eq('this quarter', ov.recent.map((x) => x.t), ['Made tentative Oct 13: Roll-to-roll membrane scale-up (Capex approval moved to the December board)']);
+  const active = JSON.stringify(s.vals.pov.groups);
+  s.ok(active.indexOf('Run full roll-to-roll membrane production') < 0 && active.indexOf('Root-cause AST degradation') >= 0, 'Active this quarter: committed work only');
+  s.click('Open details for Fuel Cell');
+  const sum = {}; (s.vals.pov.detail ? s.vals.pov.detail.sum : []).forEach((x) => { sum[x.k] = x.v; });
+  s.eq('the division details', [sum['In the plan'], sum['Worst slip'], sum.Tentative], ['2 objectives, 0 milestones', 'None', '1 tentative initiative, outside these figures']);
+  s.c.closeAllSheets(); s.render();
+  s.clean('overview');
+});
+
+/* ------------------------------------------------------------------ Gantt */
+s.step('Gantt: hatched with the decision pin, no slip though it slips, the chip hides it', () => {
+  go('Gantt');
+  const c = s.c.ctx.casc();
+  s.ok(c.longTermSlip['INIT-FC-01'] > 0 && c.objectiveProjectedEnd['OBJ-FC-2027Q1-01'] > byId('objectives', 'OBJ-FC-2027Q1-01').plannedEnd, 'the schedule still says it slips');
+  const r = grow('initiative:INIT-FC-01');
+  s.ok(/\btent\b/.test(r.cls) && /pgt-bar\b.*\btent\b/.test(r.hit.cls), 'row and bar hatched');
+  s.eq('a pin at the decision, no slip', r.shapes.map((x) => x.cls), ['pgt-dec']);
+  s.ok(/^Tentative, /.test(r.hit.title) && !/projected/.test(r.hit.title), 'its title: tentative, nothing projected');
+  s.ok(/Decision expected Dec 15: Budget approval: Board approves the coating line capex/.test(r.shapes[0].title), 'the pin says what decides it');
+  s.eq('its slipping objective: hatched, no slip, no pin of its own', [/\btent\b/.test(grow('objective:OBJ-FC-2027Q1-01').hit.cls), grow('objective:OBJ-FC-2027Q1-01').shapes.map((x) => x.cls)], [true, []]);
+  ['milestone:MS-FC-01-01', 'milestone:MS-FC-01-02'].forEach((k) => {
+    const m = grow(k);
+    s.eq(k + ': at its planned date, hatched, no projection', [/pgt-mk tent/.test(m.hit.cls), m.shapes.length, /^Tentative, planned /.test(m.hit.title)], [true, 0, true]);
+  });
+  const fb = s.ns.PGT.cascade(s.c, Object.assign({}, s.c.ctx, { casc: null }));
+  s.eq('the Gantt\'s own cascade leaves them out too', [fb.milestoneEffective['MS-FC-01-01'], fb.milestoneEffective['MS-EL-01-02'] != null], [undefined, true]);
+  s.eq('chip', [s.vals.pgt.hasTent, s.vals.pgt.tentLabel, s.vals.pgt.tentOn, s.vals.pgt.hasDropped], [true, '1 tentative', 'true', false]);
+  s.expect('Tentative: outside scores until committed').expect('Decision expected');
+  s.click('1 tentative');
+  s.eq('hidden', [!!grow('initiative:INIT-FC-01'), !!grow('objective:OBJ-FC-2026Q4-01'), !!grow('initiative:INIT-FC-02'), s.vals.pgt.tentOn], [false, false, true, 'false']);
+  s.click('1 tentative');
+  s.ok(!!grow('initiative:INIT-FC-01'), 'shown again');
+  s.click(grow('initiative:INIT-FC-01').hit.label);
+  const f = popFacts();
+  s.eq('details', [f.Tentative, f.Decision, f['Projected end']], ['Budget approval: Board approves the coating line capex. Outside every score until committed', 'Dec 15', undefined]);
+  s.ok(s.has('Commit as a real goal', { within: 'gantt-details' }) && s.has('Drop', { within: 'gantt-details' }), 'Commit and Drop in the details');
+  s.click('Close details');
+  s.click(grow('objective:OBJ-FC-2027Q1-01').hit.label);
+  s.eq('an objective in it says so, with no projection', [popFacts().Tentative, popFacts()['Projected end']], ['With its initiative, Roll-to-roll membrane scale-up. Outside every score', undefined]);
+  s.ok(!s.has('Commit as a real goal', { within: 'gantt-details' }), 'it is committed with its initiative, not on its own');
+  s.click('Close details');
+  s.clean('gantt');
+});
+
+/* ------------------------------------------------------------------ Milestones */
+s.step('Milestones: Tentative with its initiative, at the planned date', () => {
+  go('Milestones');
+  ['MS-FC-01-01', 'MS-FC-01-02'].forEach((id) => {
+    const m = msRow(id);
+    s.eq(id, [m.status, m.stCls, m.hasStSub, m.stSub, m.eff, m.planned, m.hasSlip, /\btent\b/.test(m.dotCls)], ['Tentative', 'st t-tent', true, 'With its initiative', m.planned, m.planned, false, true]);
+  });
+  s.eq('others unchanged', [msRow('MS-EL-01-02').status !== 'Tentative', msRow('MS-EL-01-02').hasStSub], [true, false]);
+  s.clean('milestones');
+});
+
+/* ------------------------------------------------------------------ the editor */
+s.step('the editor: the Commitment section, its history, and a change of details', () => {
+  go('Structure');
+  menu('Roll-to-roll membrane scale-up', 'Edit');
+  const ed = s.vals.ptg.ed;
+  s.eq('section', [ed.isTent, ed.showFields, ed.fields.basis, ed.fields.decideBy, ed.fields.decides, ed.canAct], [true, true, 'budget', '2026-12-15', 'Board approves the coating line capex', true]);
+  s.expect('Its 2 milestones and 3 objectives are tentative with it.');
+  s.eq('history', ed.history, 'Made tentative Oct 13, 2026, Corey (budget approval): Capex approval moved to the December board.');
+  s.ok(s.has('Commit as a real goal…', { within: 'commitment' }) && s.has('Drop…', { within: 'commitment' }), 'Commit and Drop in the section');
+  s.type('What decides it', 'December board approves the coating line capex', { within: 'commitment' });
+  s.click('Save initiative');
+  s.eq('a record of the change', recs(), ['CMT-INIT-FC-01-1:initiative:INIT-FC-01:tentative:made', 'CMT-INIT-FC-01-2:initiative:INIT-FC-01:tentative:edited']);
+  s.eq('its details', [P().commitState[1].decides, P().commitState[1].basis, P().commitState[1].decideBy], ['December board approves the coating line capex', 'budget', D('2026-12-15')]);
+  menu('Roll-to-roll membrane scale-up', 'Edit');
+  s.eq('history grows', s.vals.ptg.ed.history, 'Made tentative Oct 13, 2026, Corey (budget approval): Capex approval moved to the December board. Details changed Oct 13, 2026, Corey (budget approval).');
+  s.click('Save initiative');
+  s.eq('saving with nothing changed adds nothing', P().commitState.length, 2);
+  menu('Pilot line ready for customer audit', 'Edit');
+  s.eq('a milestone in it', [s.vals.ptg.ed.isInh, s.vals.ptg.ed.canAct], [true, false]);
+  s.expect('Tentative with its initiative, Roll-to-roll membrane scale-up. It commits or drops with it, and stays out of every score until then.');
+  s.type('Initiative', 'INIT-FC-02', { within: 'Editor' });
+  s.eq('moved to a committed initiative in the draft: committed, as it will be once saved', [s.vals.ptg.ed.isInh, s.vals.ptg.ed.isComm, s.vals.ptg.ed.isTent], [false, true, false]);
+  s.c.closeAllSheets(); s.render();
+  menu('Roll-to-roll membrane scale-up', 'Add objective');
+  s.expect('Tentative with its initiative, Roll-to-roll membrane scale-up. It commits or drops with it, and stays out of every score until then.');
+  s.ok(!s.has('Tentative', { tag: 'button', within: 'commitment' }), 'no choice: it follows its initiative');
+  s.type('Statement', 'Train the second coating shift', { within: 'Editor' });
+  s.click('Add objective');
+  const o = P().objectives.find((x) => x.statement === 'Train the second coating shift');
+  s.eq('added, tentative with it, no record of its own', [!!o, o && RD.commitOf(P(), 'objective', o.id).status, P().commitState.length], [true, 'tentative', 2]);
+  /* Tentative picked, then the initiative changed to a tentative one: it follows that one, with no record */
+  menu('Stack cost-down', 'Add milestone');
+  s.click('Tentative', { tag: 'button', within: 'commitment' });
+  s.type('Name', 'Coating audit rehearsal', { within: 'Editor' });
+  s.type('Initiative', 'INIT-FC-01', { within: 'Editor' });
+  s.expect('Tentative with its initiative, Roll-to-roll membrane scale-up. It commits or drops with it, and stays out of every score until then.');
+  s.click('Add milestone');
+  const m = P().milestones.find((x) => x.name === 'Coating audit rehearsal');
+  s.eq('it follows its initiative, with no record of its own', [m && m.initiativeId, m && RD.commitOf(P(), 'milestone', m.id).status, P().commitState.length], ['INIT-FC-01', 'tentative', 2]);
+  menu('Coating audit rehearsal', 'Delete');
+  s.click('Delete milestone');
+  menu('Low-humidity durability', 'Edit');
+  s.eq('a committed initiative', [s.vals.ptg.ed.isComm, s.vals.ptg.ed.commText], [true, 'Committed: a real goal, in every score.']);
+  s.ok(s.has('Make tentative…', { within: 'commitment' }), 'Make tentative… in the section');
+  s.c.closeAllSheets(); s.render();
+  s.clean('editor');
+});
+
+/* ------------------------------------------------------------------ a tentative milestone of its own */
+s.step('a new milestone, tentative on its own, with an overdue decision', () => {
+  menu('Stack cost-down', 'Add milestone');
+  s.eq('new: Committed by default', s.vals.ptg.ed.segs.map((x) => x.label + ':' + x.on), ['Committed:true', 'Tentative:false']);
+  s.expect('A real goal: it counts toward the scores from the start.');
+  s.type('Name', 'Third press line running', { within: 'Editor' });
+  s.type('Planned date', '2027-05-14', { within: 'Editor' });
+  s.click('Tentative', { tag: 'button', within: 'commitment' });
+  s.type('Rests on', 'capacity', { within: 'commitment' });
+  s.type('Decision expected', '2026-10-09', { within: 'commitment' });
+  s.type('What decides it', 'Q1 order book above 400 m²', { within: 'commitment' });
+  s.click('Add milestone');
+  const m = P().milestones.find((x) => x.name === 'Third press line running');
+  s.ok(!!m, 'added');
+  const r = P().commitState[P().commitState.length - 1];
+  s.eq('its record', [r.id, r.kind, r.itemId, r.status, r.act, r.basis, r.decideBy, r.decides, r.note], ['CMT-' + m.id + '-1', 'milestone', m.id, 'tentative', 'added', 'capacity', D('2026-10-09'), 'Q1 order book above 400 m²', '']);
+  const sr = srow(m.id);
+  s.eq('Structure: tag and an amber decision', [sr.stWord, sr.hasTent, sr.decText, sr.decCls], ['Tentative', true, 'Decision 4 days overdue', 'ptg-dec late']);
+  s.eq('header note', s.vals.pst.h.tentNote, '2 tentative goals, kept out of scores and slip alerts');
+  go('Milestones');
+  s.eq('Milestones: amber too', [msRow(m.id).status, msRow(m.id).stSub, msRow(m.id).stSubCls], ['Tentative', 'Decision 4 days overdue', 'ptg-dec late']);
+  s.click('Milestone actions', { within: m.id });
+  const items = msRow(m.id).items.map((x) => x.label);
+  s.ok(items.indexOf('Commit as a real goal…') >= 0 && items.indexOf('Drop…') >= 0, 'its menu here: Commit and Drop');
+  s.c.closeMenus(); s.render();
+  go('Overview');
+  s.eq('Overview: soonest decision first', s.vals.ptg.ov.rows.map((g) => [g.name, g.kindWord, g.decRel, g.decCls]), [['Third press line running', 'Milestone', 'Decision 4 days overdue', 'ptg-dec late'], ['Roll-to-roll membrane scale-up', 'Initiative', 'in 63 days', 'sub']]);
+  s.eq('its row says where it belongs', [s.vals.ptg.ov.rows[0].where, s.vals.ptg.ov.rows[0].adds], ['Electrolyzer', 'A milestone of Stack cost-down']);
+  s.eq('Electrolyzer card', [card('DIV-EL').tent, card('DIV-EL').score], ['Not in this score: 1 tentative milestone', fmt(divScore('DIV-EL', []))]);
+  go('Gantt');
+  s.eq('Gantt: an amber pin', grow('milestone:' + m.id).shapes.map((x) => x.cls), ['pgt-dec late']);
+  s.eq('chip counts both', s.vals.pgt.tentLabel, '2 tentative');
+  s.clean('tentative milestone');
+});
+
+/* ------------------------------------------------------------------ Commit */
+s.step('Commit: shift the plan, keep one milestone tentative', () => {
+  go('Overview');
+  const before = divScore('DIV-FC', FC01_OBJS.concat([P().objectives.find((x) => x.statement === 'Train the second coating shift').id]));
+  s.click('Commit Roll-to-roll membrane scale-up as a real goal');
+  const c = s.vals.ptg.commit;
+  s.eq('the sheet', [sheetKind(), c.title, c.sub, c.lead], ['ptg.commit', 'Commit initiative as a real goal', 'Roll-to-roll membrane scale-up', 'Roll-to-roll membrane scale-up rests on a budget approval: December board approves the coating line capex. The decision was expected Dec 15, 2026.']);
+  s.expect('Fuel Cell’s score goes from ' + fmt(before) + ' to ' + fmt(divScore('DIV-FC', [])) + ' with its 4 objectives.');
+  s.eq('its milestones, ticked', c.ms.map((m) => m.label + ':' + m.on), ['Pilot line ready for customer audit:true', 'First 300 cm² MEA shipped:true']);
+  s.check('~First 300 cm² MEA shipped', false);
+  s.expect('First 300 cm² MEA shipped stays tentative, resting on the same decision.');
+  s.check('Shift the plan to start on', true);
+  s.type('Shift the plan to start on', '', { tag: 'input', nth: 1 });
+  s.click('Commit initiative');
+  s.expect('Pick the new start date, or keep the planned dates.');
+  s.type('Shift the plan to start on', '2026-09-28', { tag: 'input', nth: 1 });
+  s.eq('the preview (the new objective has no quarter to move)', s.vals.ptg.commit.shiftNote, 'Moves it, its 2 milestones and 4 objectives, later by 89 days: Sep 28 to Jun 28, 2027. 3 objectives move to Q4 2026, Q1 2027 and Q2 2027.');
+  s.type('What decided it', 'Board approved the capex');
+  s.type('Decided on', '2026-10-20');
+  s.click('Commit initiative');
+  s.expect('The day it was decided can’t be after today.');
+  s.eq('nothing committed yet', RD.commitOf(P(), 'initiative', 'INIT-FC-01').status, 'tentative');
+  s.type('Decided on', '2026-10-12');
+  const was = { i: [byId('initiatives', 'INIT-FC-01').plannedStart, byId('initiatives', 'INIT-FC-01').plannedEnd], m1: byId('milestones', 'MS-FC-01-01').plannedDate, m2: byId('milestones', 'MS-FC-01-02').plannedDate, o: FC01_OBJS.map((id) => [byId('objectives', id).plannedStart, byId('objectives', id).plannedEnd]) };
+  s.click('Commit initiative');
+  s.eq('closed', sheetKind(), '');
+  s.eq('toast', lastToast(), 'Committed. Roll-to-roll membrane scale-up now counts toward Fuel Cell’s score.');
+  const i = byId('initiatives', 'INIT-FC-01');
+  s.eq('the initiative moved 89 days', [i.plannedStart - was.i[0], i.plannedEnd - was.i[1]], [89, 89]);
+  s.eq('its milestones moved', [byId('milestones', 'MS-FC-01-01').plannedDate - was.m1, byId('milestones', 'MS-FC-01-02').plannedDate - was.m2], [89, 89]);
+  s.eq('its objectives moved, quarters with them', FC01_OBJS.map((id, k) => [byId('objectives', id).plannedStart - was.o[k][0], byId('objectives', id).plannedEnd - was.o[k][1], byId('objectives', id).quarter]), [[89, 89, '2026Q4'], [89, 89, '2027Q1'], [89, 89, '2027Q2']]);
+  const tail = P().commitState.slice(-2);
+  s.eq('records: committed, and the milestone kept', tail.map((r) => [r.id, r.kind, r.itemId, r.status, r.act, r.day, r.basis || '', r.note]), [
+    ['CMT-INIT-FC-01-3', 'initiative', 'INIT-FC-01', 'committed', 'committed', D('2026-10-12'), '', 'Board approved the capex'],
+    ['CMT-MS-FC-01-02-1', 'milestone', 'MS-FC-01-02', 'tentative', 'kept', D('2026-10-12'), 'budget', 'When Roll-to-roll membrane scale-up was committed']
+  ]);
+  s.eq('the engine', [RD.commitOf(P(), 'initiative', 'INIT-FC-01').status, RD.commitOf(P(), 'milestone', 'MS-FC-01-01').status, RD.commitOf(P(), 'milestone', 'MS-FC-01-02').status], ['committed', 'committed', 'tentative']);
+  const fc = card('DIV-FC');
+  s.eq('Fuel Cell counts it again, slip and all', [fc.score, fc.tent, /^Worst initiative slip: /.test(fc.slip)], [fmt(divScore('DIV-FC', [])), 'Not in this score: 1 tentative milestone', true]);
+  s.eq('the panel', s.vals.ptg.ov.rows.map((g) => g.name), ['Third press line running', 'First 300 cm² MEA shipped']);
+  s.ok(s.vals.ptg.ov.recent.map((x) => x.t).indexOf('Committed Oct 12: Roll-to-roll membrane scale-up (Board approved the capex)') >= 0, 'this quarter: committed');
+  go('Gantt');
+  s.ok(grow('objective:OBJ-FC-2027Q1-01').shapes.some((x) => /pgt-slip/.test(x.cls)) && !/\btent\b/.test(grow('objective:OBJ-FC-2027Q1-01').hit.cls), 'committed: its slip shows again');
+  s.clean('commit');
+});
+
+s.step('Commit a milestone on its own, decided last quarter', () => {
+  go('Overview');
+  s.click('Commit First 300 cm² MEA shipped as a real goal');
+  s.eq('milestone wording', [s.vals.ptg.commit.title, /^Keep the planned date, /.test(s.vals.ptg.commit.keepLabel), s.vals.ptg.commit.shiftLabel, s.vals.ptg.commit.hasMs], ['Commit milestone as a real goal', true, 'Move it to', false]);
+  s.expect('It joins Fuel Cell’s milestone counts.');
+  s.type('Decided on', '2026-09-30');
+  s.click('Commit milestone');
+  s.eq('toast', lastToast(), 'Committed. First 300 cm² MEA shipped is a real goal now.');
+  s.eq('its record, on the day decided', [P().commitState[P().commitState.length - 1].itemId, P().commitState[P().commitState.length - 1].day], ['MS-FC-01-02', D('2026-09-30')]);
+  s.eq('panel', s.vals.ptg.ov.rows.map((g) => g.name), ['Third press line running']);
+  s.ok(!s.vals.ptg.ov.recent.some((x) => /First 300/.test(x.t)), 'decided last quarter: not in this quarter\'s line');
+  s.eq('Fuel Cell has nothing left out', card('DIV-FC').hasTent, false);
+  s.clean('commit milestone');
+});
+
+s.step('Commit an initiative with a milestone tentative on its own: it commits with it', () => {
+  go('Structure');
+  const m = P().milestones.find((x) => x.name === 'Third press line running');
+  menu('Stack cost-down', 'Make tentative…');
+  s.type('Why it’s no longer committed', 'Cost-down waits on the supplier deal');
+  s.click('Make tentative', { tag: 'button' });
+  s.eq('the milestone follows it now', [RD.commitOf(P(), 'milestone', m.id).inherited, srow(m.id).hasTent], [true, false]);
+  menu('Stack cost-down', 'Commit as a real goal…');
+  s.eq('both milestones listed, ticked', s.vals.ptg.commit.ms.map((x) => x.label + ':' + x.on).sort(), ['Second-source PTL qualified:true', 'Third press line running:true']);
+  s.click('Commit initiative');
+  s.eq('records: the initiative, and the milestone\'s own', P().commitState.slice(-2).map((r) => [r.itemId, r.status, r.act]), [['INIT-EL-02', 'committed', 'committed'], [m.id, 'committed', 'committed']]);
+  s.eq('the engine', [RD.commitOf(P(), 'milestone', m.id).status, RD.commitOf(P(), 'milestone', 'MS-EL-02-01').status], ['committed', 'committed']);
+  s.eq('no tentative goals left', s.vals.pst.h.hasTentNote, false);
+  s.clean('commit with its own');
+});
+
+/* ------------------------------------------------------------------ Drop and Reopen */
+s.step('Drop: one objective moves, one drops with it, one another editor moved first', () => {
+  /* as saved: a second Fuel Cell product, and an objective of Low-humidity durability on its model; a third objective */
+  s.c.mutate((DD) => {
+    const Q = DD.portfolio;
+    Q.products.push({ id: 'PRD-FC-9', divisionId: 'DIV-FC', name: 'Thin membrane', order: 9 });
+    Q.models.push({ id: 'MDL-FC-9-1', productId: 'PRD-FC-9', name: 'TM-8', order: 1 });
+    Object.assign(Q.initiatives.find((x) => x.id === 'INIT-FC-02'), { modelId: null, productId: null });
+    Object.assign(Q.objectives.find((x) => x.id === 'OBJ-FC-2026Q4-02'), { modelId: 'MDL-FC-9-1', productId: null });
+    Q.objectives.push({ id: 'OBJ-FC-2026Q4-09', divisionId: 'DIV-FC', initiativeId: 'INIT-FC-02', quarter: '2026Q4', statement: 'Write up the AST findings', owner: [], plannedStart: null, plannedEnd: null, milestoneIds: [], productId: null, modelId: null, order: 9 });
+  });
+  go('Structure');
+  menu('Low-humidity durability', 'Make tentative…');
+  s.type('Why it’s no longer committed', 'Waiting on the DOE durability call');
+  s.click('Make tentative', { tag: 'button' });
+  menu('Low-humidity durability', 'Drop…');
+  const d = s.vals.ptg.drop;
+  s.eq('the sheet', [sheetKind(), d.title, d.objHead, d.objs.map((o) => o.label)], ['ptg.drop', 'Drop initiative', '3 objectives under it', ['Root-cause AST degradation', 'Show a 20% RH polarization-curve gain', 'Write up the AST findings']]);
+  s.eq('choices: drop, or move to a committed initiative of the division', d.objs[0].opts.map((o) => o.label), ['Drops with it', 'Move to Roll-to-roll membrane scale-up']);
+  s.type('What happens to Root-cause AST degradation', 'INIT-FC-01');
+  s.type('What happens to Write up the AST findings', 'INIT-FC-01');
+  s.type('What happened', 'DOE call cancelled');
+  byId('objectives', 'OBJ-FC-2026Q4-09').initiativeId = null;   // another editor's change arrives: out of the initiative
+  s.c.bump(); s.render();
+  s.click('Drop initiative');
+  s.eq('toast', lastToast(), 'Dropped. Low-humidity durability stays on record, and 1 objective moved.');
+  s.eq('moved, its model cleared to fit the new initiative', [byId('objectives', 'OBJ-FC-2026Q4-02').initiativeId, byId('objectives', 'OBJ-FC-2026Q4-02').modelId], ['INIT-FC-01', null]);
+  s.eq('the other editor\'s change kept', byId('objectives', 'OBJ-FC-2026Q4-09').initiativeId, null);
+  s.eq('the engine', [RD.commitOf(P(), 'initiative', 'INIT-FC-02').status, RD.commitOf(P(), 'objective', 'OBJ-FC-2026Q4-02').status, RD.commitOf(P(), 'objective', 'OBJ-FC-2026Q4-03').status], ['dropped', 'committed', 'dropped']);
+  const r = srow('INIT-FC-02');
+  s.eq('Structure: dimmed, says what happened', [r.stWord, r.stCls, / pst-dim/.test(r.cls), r.decText, r.hasTent], ['Dropped', 'st t-drop', true, 'Oct 13: DOE call cancelled', false]);
+  const items = menuItems('Low-humidity durability');
+  s.ok(items.indexOf('Reopen as tentative…') >= 0 && items.indexOf('Commit as a real goal…') < 0 && items.indexOf('Drop…') < 0, 'only Reopen');
+  s.eq('header note', s.vals.pst.h.tentNote, '1 dropped, kept out of scores and slip alerts');
+  go('Gantt');
+  s.eq('hidden, with a chip', [!!grow('initiative:INIT-FC-02'), s.vals.pgt.droppedLabel, s.vals.pgt.droppedOn], [false, '1 dropped', 'false']);
+  s.click('1 dropped');
+  s.ok(/\bdropped\b/.test(grow('initiative:INIT-FC-02').hit.cls) && /\bdropped\b/.test(grow('objective:OBJ-FC-2026Q4-03').hit.cls), 'shown on request, dotted');
+  s.click('1 dropped');
+  go('Overview');
+  s.ok(s.vals.ptg.ov.recent.map((x) => x.t).indexOf('Dropped Oct 13: Low-humidity durability (DOE call cancelled)') >= 0, 'this quarter: dropped');
+  s.eq('Fuel Cell without the dropped objective', card('DIV-FC').score, fmt(divScore('DIV-FC', ['OBJ-FC-2026Q4-03'])));
+  s.clean('drop');
+});
+
+s.step('Reopen as tentative', () => {
+  go('Structure');
+  menu('Low-humidity durability', 'Reopen as tentative…');
+  s.eq('the sheet', [s.vals.ptg.mark.title, s.vals.ptg.mark.whyLabel, s.vals.ptg.mark.fields.basis], ['Reopen as tentative', 'What changed', 'grant']);
+  s.click('Reopen as tentative', { tag: 'button' });
+  s.eq('no reason needed', [sheetKind(), lastToast()], ['', 'Reopened as tentative. Low-humidity durability is outside every score until committed.']);
+  s.eq('record', [P().commitState[P().commitState.length - 1].act, RD.commitOf(P(), 'objective', 'OBJ-FC-2026Q4-03').status], ['reopened', 'tentative']);
+  s.eq('Structure', srow('INIT-FC-02').stWord, 'Tentative');
+  menu('Low-humidity durability', 'Edit');
+  s.eq('the history tells it all', s.vals.ptg.ed.history, 'Made tentative Oct 13, 2026, Corey (grant application): Waiting on the DOE durability call. Dropped Oct 13, 2026, Corey: DOE call cancelled. Reopened as tentative Oct 13, 2026, Corey (grant application).');
+  s.c.closeAllSheets(); s.render();
+  s.clean('reopen');
+});
+
+/* ------------------------------------------------------------------ a lead: view only */
+s.step('a lead sees tentative goals but cannot change them', () => {
+  s.click('Settings'); s.type('Signed in as', 'toru@celadyne.com'); s.c.closeAllSheets(); s.render();
+  s.eq('locked', s.c.ctx.ro, true);
+  go('Overview');
+  s.eq('the panel, without actions', [s.vals.ptg.ov.rows.map((g) => g.name), s.vals.ptg.ov.rows.every((g) => !g.canAct)], [['Low-humidity durability'], true]);
+  s.ok(!s.has('Commit Low-humidity durability as a real goal') && !s.has('Drop Low-humidity durability'), 'no Commit or Drop buttons');
+  go('Structure');
+  const items = menuItems('Low-humidity durability');
+  s.ok(['Make tentative…', 'Commit as a real goal…', 'Drop…', 'Reopen as tentative…'].every((x) => items.indexOf(x) < 0), 'no commitment items in the menu');
+  const before = JSON.stringify(P());
+  s.ns.PTG.openCommit(s.c, s.c.ctx, 'initiative', 'INIT-FC-02'); s.render();
+  s.ns.PTG.openDrop(s.c, s.c.ctx, 'initiative', 'INIT-FC-02'); s.render();
+  s.ns.PTG.openMark(s.c, s.c.ctx, 'initiative', 'INIT-EL-01'); s.render();
+  s.eq('every sheet refused', s.c.sheet(), null);
+  s.eq('nothing changed', JSON.stringify(P()), before);
+  go('Gantt');
+  s.click(grow('initiative:INIT-FC-02').hit.label);
+  s.ok(!s.has('Commit as a real goal', { within: 'gantt-details' }) && !s.has('Drop', { within: 'gantt-details' }), 'no Commit or Drop in the details');
+  s.eq('it still says what it rests on', popFacts().Tentative, 'Grant application. Outside every score until committed');
+  s.click('Close details');
+  s.click('Settings'); s.type('Signed in as', 'corey@celadyne.com'); s.c.closeAllSheets(); s.render();
+  s.clean('lead');
+});
+
+/* ------------------------------------------------------------------ delete */
+s.step('deleting a goal deletes its records, and nothing else', () => {
+  go('Structure');
+  const m = P().milestones.find((x) => x.name === 'Third press line running');
+  const mine = P().commitState.filter((r) => r.itemId === m.id).length;
+  const others = P().commitState.filter((r) => r.itemId !== m.id).map((r) => r.id);
+  menu('Third press line running', 'Delete');
+  s.click('Delete milestone');
+  s.eq('gone with its records', [mine, !!byId('milestones', m.id), P().commitState.map((r) => r.id)], [2, false, others]);
+  s.clean('delete');
+});
+
+done();

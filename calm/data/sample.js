@@ -82,6 +82,7 @@ function calmSample() {
     milestoneState: [
       { milestoneId: 'MS-EL-02-01', status: 'deprioritized', day: D('2026-10-06'), note: 'Supplier slipped to Q2; kept for reference.' }
     ],
+    commitState: [],   // tentative goals (December 4): none in the sample; repair gives every portfolio the list
     objectives: [
       { id: 'OBJ-FC-2026Q3-01', divisionId: 'DIV-FC', initiativeId: 'INIT-FC-01', quarter: '2026Q3', statement: 'Qualify HP6-12 at 80 °C', owner: ['erin@celadyne.com'], plannedStart: D('2026-07-06'), plannedEnd: D('2026-09-25'), milestoneIds: [], productId: null, modelId: null, order: 1 },
       { id: 'OBJ-FC-2026Q4-01', divisionId: 'DIV-FC', initiativeId: 'INIT-FC-01', quarter: '2026Q4', statement: 'Run full roll-to-roll membrane production', owner: ['erin@celadyne.com'], plannedStart: D('2026-10-01'), plannedEnd: D('2026-12-18'), milestoneIds: ['MS-FC-01-01'], productId: null, modelId: null, order: 2 },

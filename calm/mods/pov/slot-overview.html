@@ -34,11 +34,36 @@
           <sc-if value="{{d.noQs}}" hint-placeholder-val="{{false}}"><span class="sub">No quarters set on its objectives</span></sc-if>
           <div class="row wrap pov-mix" aria-label="Objectives by status"><sc-for list="{{d.mix}}" as="x" hint-placeholder-count="4"><span class="{{x.cls}}" title="{{x.label}}" aria-label="{{x.label}}"><span class="dot"></span>{{x.n}}</span></sc-for></div>
           <div class="col g2"><span class="sub">{{d.meta}}</span><span class="{{d.slipCls}}">{{d.slip}}</span></div>
+          <sc-if value="{{d.hasTent}}" hint-placeholder-val="{{false}}"><span class="ptg-card"><span class="dot t-tent" aria-hidden="true"></span>{{d.tent}}</span></sc-if>
         </div>
       </sc-for>
     </div>
   </section>
 </sc-for>
+
+<sc-if value="{{ptg.ov.has}}" hint-placeholder-val="{{false}}">
+<section class="panel ptg-panel" aria-label="Tentative goals" data-k="tentative-goals">
+  <div class="ph"><h2 class="h2">Tentative goals</h2><span class="cnt">{{ptg.ov.count}}</span><span class="sub">Aspirational targets that rest on a decision outside the plan. Planned and tracked like any goal, but outside every score and slip alert until committed.</span></div>
+  <sc-if value="{{ptg.ov.none}}" hint-placeholder-val="{{false}}"><div class="empty sec">No tentative goals right now.</div></sc-if>
+  <sc-if value="{{ptg.ov.hasRows}}" hint-placeholder-val="{{true}}">
+    <table class="tbl">
+      <thead><tr><th>Goal</th><th>Rests on</th><th>Decision expected</th><th>What it adds</th><th class="r"><span class="ptg-sr">Actions</span></th></tr></thead>
+      <tbody>
+        <sc-for list="{{ptg.ov.rows}}" as="g" hint-placeholder-count="2">
+          <tr class="hov" data-k="{{g.id}}">
+            <td><div class="ptg-goal"><div class="row wrap g12"><button class="lnk ink strong" type="button" title="Edit" onClick="{{g.open}}">{{g.name}}</button><span class="tag tent">{{g.kindWord}}</span></div><span class="sub">{{g.where}}</span></div></td>
+            <td><div class="col g2"><span>{{g.basis}}</span><sc-if value="{{g.hasDecides}}" hint-placeholder-val="{{true}}"><span class="sub">{{g.decides}}</span></sc-if></div></td>
+            <td><div class="col g2"><span class="num">{{g.decDay}}</span><span class="{{g.decCls}}">{{g.decRel}}</span></div></td>
+            <td><div class="col g2"><span>{{g.adds}}</span><span class="sub">{{g.addsSub}}</span></div></td>
+            <td class="r"><sc-if value="{{g.canAct}}" hint-placeholder-val="{{true}}"><div class="ptg-acts"><button class="btn sm" type="button" aria-label="{{g.commitLabel}}" onClick="{{g.commit}}">Commit</button><button class="btn sm q" type="button" aria-label="{{g.dropLabel}}" onClick="{{g.drop}}">Drop</button></div></sc-if></td>
+          </tr>
+        </sc-for>
+      </tbody>
+    </table>
+  </sc-if>
+  <sc-if value="{{ptg.ov.hasRecent}}" hint-placeholder-val="{{false}}"><div class="ptg-recent" data-k="tent-recent"><span class="strong">{{ptg.ov.recentHead}}</span><sc-for list="{{ptg.ov.recent}}" as="x" hint-placeholder-count="1"><span>{{x.t}}</span></sc-for></div></sc-if>
+</section>
+</sc-if>
 
 <section class="pov-active" aria-label="Active this quarter">
   <div class="row wrap g12"><h2 class="h2">Active this quarter</h2><span class="sub">{{pov.qNow}}: objectives in their planned window or quarter, and milestones due this quarter</span></div>

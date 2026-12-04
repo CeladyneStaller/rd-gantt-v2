@@ -52,6 +52,7 @@ function pstMenu(C, ctx, ent, rec) {
     link(app === 'sales' ? 'Open in Sales' : 'Open in Execution', app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html', () => C.handoff({ app: app, objective: id }));
   }
   if (ent === 'model') link('Open in Product spec', 'Spec-A.dc.html', () => C.handoff({ app: 'spec', model: id }));
+  PTG.menuItems(C, ctx, ent, id).forEach((x) => btn(x[0], x[1]));   // tentative goals (December 4)
   btn('Show lineage', () => PED.lineage(C, ctx, ent, id));
   if (!ctx.ro) btn('Delete', () => PED.del(C, ctx, ent, id), true);
   return {
@@ -60,6 +61,26 @@ function pstMenu(C, ctx, ent, rec) {
   };
 }
 function pstBandCell(b) { return { stCls: 'st ' + F.tone(PLAN.tone(b)), stWord: PLAN.word(b) }; }
+/* tentative goals (December 4): a tentative or dropped initiative, objective or milestone shows it as its
+   status; the goal with a decision of its own also gets the Tentative tag and its decision under When. Its own
+   score still shows, muted (it is outside the division's); a dropped row is dimmed and says what happened. */
+function pstTentNone() { return { hasTent: false, tentTag: '', hasDec: false, decText: '', decCls: '' }; }
+function pstTent(C, ctx, ent, rec, base) {
+  const c = PTG.of(ctx.P, ent, rec.id);
+  if (c.status === 'committed') return pstTentNone();
+  if (c.status === 'dropped') {
+    const r = c.rec || {};
+    const what = (r.day != null ? F.dayAuto(r.day, ctx.today) : '') + (r.note ? (r.day != null ? ': ' : '') + r.note : '');
+    return Object.assign(pstTentNone(), { stCls: 'st t-drop', stWord: 'Dropped', hasScore: false, cls: base + ' pst-dim', dmdCls: 'ped-dmd t-none', hasDec: !c.inherited && !!what, decText: what, decCls: 'ptg-dec' });
+  }
+  const dec = PTG.decision(c.rec, ctx.today);
+  return Object.assign(pstTentNone(), {
+    stCls: 'st t-tent', stWord: 'Tentative', scoreCls: 'num strong tx-none',
+    hasTent: !c.inherited, tentTag: 'Tentative',
+    hasDec: !c.inherited && dec.has, decText: dec.text, decCls: dec.cls,
+    dmdCls: 'ped-dmd tent'
+  });
+}
 
 function pstHier(C, ctx) {
   const P = ctx.P, f = ctx.f, D = C.D;
@@ -151,7 +172,7 @@ function pstHier(C, ctx) {
       hasScore: sc != null, score: F.score(sc), scoreCls: 'num strong tx-' + PLAN.tone(b),
       lineage: lineage('initiative', i.id),
       dmdCls: '', hasEnd: false, endText: '', endCls: '', endTitle: '', hasX: false, xText: '', xTitle: ''
-    }, pstBandCell(b), t, pstMenu(C, ctx, 'initiative', i)));
+    }, pstBandCell(b), pstTent(C, ctx, 'initiative', i, 'pst-prow'), t, pstMenu(C, ctx, 'initiative', i)));
     if (!t.isOpen) return;
     objsOf(i).forEach((o) => {
       const ob = ctx.objBand(o.id);
@@ -159,7 +180,7 @@ function pstHier(C, ctx) {
         isInit: false, isObj: true, isMs: false, id: o.id, name: o.statement || o.id, cls: 'pst-crow',
         div: '', when: o.quarter ? F.q(o.quarter) : 'No quarter', hasScore: false, score: '', scoreCls: '',
         lineage: lineage('objective', o.id), dmdCls: ''
-      }, pstBandCell(ob), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), pstMenu(C, ctx, 'objective', o)));
+      }, pstBandCell(ob), pstTent(C, ctx, 'objective', o, 'pst-crow'), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), pstMenu(C, ctx, 'objective', o)));
     });
     PLAN.byOrder((P.milestones || []).filter((m) => m.initiativeId === i.id)).forEach((m) => {
       const st = PLAN.msState(P, m.id);
@@ -172,7 +193,7 @@ function pstHier(C, ctx) {
         div: '', when: m.plannedDate != null ? F.dayAuto(m.plannedDate, ctx.today) : 'No date', hasScore: false, score: '', scoreCls: '',
         lineage: lineage('milestone', m.id), dmdCls: 'ped-dmd ' + F.tone(paused ? 'none' : PLAN.tone(mb)),
         hasEnd: false, endText: '', endCls: '', endTitle: '', hasX: false, xText: '', xTitle: ''
-      }, cell, pstMenu(C, ctx, 'milestone', m)));
+      }, cell, done ? pstTentNone() : pstTent(C, ctx, 'milestone', m, 'pst-crow'), pstMenu(C, ctx, 'milestone', m)));
     });
   });
   const canEdit = !ctx.ro;
@@ -185,6 +206,7 @@ function pstHier(C, ctx) {
     canEdit: canEdit,
     hasPaused: nPaused > 0,
     pausedText: F.plural(nPaused, 'milestone') + ' paused or deprioritized, kept out of dates and scores',
+    hasTentNote: !!PTG.noteText(P), tentNote: PTG.noteText(P),   // tentative goals (December 4)
     prodFold: prodAllClosed ? 'Expand all' : 'Collapse all',
     prodFoldGo: all('p:', prodIds, !prodAllClosed),
     canFoldProds: prodIds.length > 0,

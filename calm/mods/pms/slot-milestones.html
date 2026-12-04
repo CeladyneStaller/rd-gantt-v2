@@ -19,7 +19,7 @@
               <td class="pms-dim">{{r.prod}}</td>
               <td class="num">{{r.planned}}</td>
               <td class="num"><span class="pms-eff">{{r.eff}}<sc-if value="{{r.effDone}}" hint-placeholder-val="{{false}}"><svg class="pms-ok" role="img" aria-label="{{r.effLabel}}" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></sc-if><sc-if value="{{r.hasSlip}}" hint-placeholder-val="{{false}}"><span class="tx-bad pms-slip" title="{{r.slipTitle}}">{{r.slip}}</span></sc-if></span></td>
-              <td><span class="{{r.stCls}}" title="{{r.stTitle}}"><span class="{{r.stDotCls}}"></span>{{r.status}}</span></td>
+              <td><span class="{{r.stCls}}" title="{{r.stTitle}}"><span class="{{r.stDotCls}}"></span>{{r.status}}</span><sc-if value="{{r.hasStSub}}" hint-placeholder-val="{{false}}"><span class="{{r.stSubCls}}">{{r.stSub}}</span></sc-if></td>
               <td class="r num">{{r.score}}</td>
               <td class="r num">{{r.kpis}}</td>
               <td class="r">

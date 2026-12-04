@@ -274,7 +274,7 @@ function pedSave(C, ctx) {
     msg = !cleared ? PLAN.ENT[type] + ' saved.' : (data.initiativeId !== rec.initiativeId
       ? 'Objective saved. Its product and model were cleared to match the new initiative.'
       : 'Objective saved. Its product and model didn\u2019t fit its initiative, so they were cleared and it inherits the initiative\u2019s again.');
-    if (!C.mutate((DD) => { const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false; Object.assign(r2, data); }, { msg: msg })) return;
+    if (!C.mutate((DD) => { const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false; Object.assign(r2, data); PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today); }, { msg: msg })) return;
   } else {
     let newId;
     try { newId = pedAlloc(type, data, P); } catch (e) { C.sheetErr(pedAllocError(type, data)); return; }
@@ -283,7 +283,7 @@ function pedSave(C, ctx) {
     const v = pedValidate(type, rec, P);
     if (v) { C.sheetErr(v); return; }
     msg = cleared ? 'Objective added. Its product and model were cleared to match the initiative.' : PLAN.ENT[type] + ' added.';
-    if (!C.mutate((DD) => { const key = PLAN.KEY[type]; DD.portfolio[key] = DD.portfolio[key] || []; DD.portfolio[key].push(rec); }, { msg: msg })) return;
+    if (!C.mutate((DD) => { const key = PLAN.KEY[type]; DD.portfolio[key] = DD.portfolio[key] || []; DD.portfolio[key].push(rec); PTG.afterAdd(DD, type, newId, s.d || {}, PTG.who(C), ctx.today); }, { msg: msg })) return;
   }
   if ((C.state.sheets || []).length > 1) C.closeSheet(); else C.closeAllSheets();
 }
@@ -402,6 +402,7 @@ function pedDeleteData(P, targets) {
   });
   if (P.kpiUpdates) P.kpiUpdates = P.kpiUpdates.filter((u) => !deadK[u.kpiId]);
   if (P.milestoneState) P.milestoneState = P.milestoneState.filter((x) => !gone('milestone', x.milestoneId));
+  if (P.commitState) P.commitState = P.commitState.filter((x) => !(x && (x.kind === 'initiative' || x.kind === 'milestone') && gone(x.kind, x.itemId)));   // tentative goals (December 4)
   if (P.objectiveEdges) P.objectiveEdges = P.objectiveEdges.filter((e) => !gone('objective', e.fromObj) && !gone('objective', e.toObj));
   if (P.milestoneEdges) P.milestoneEdges = P.milestoneEdges.filter((e) => !gone('milestone', e.fromMs) && !gone('milestone', e.toMs));
   if (P.composition) P.composition = P.composition.filter((c) => !gone('model', c.parent) && !gone('model', c.child));

@@ -1,0 +1,25 @@
+/* Tentative goals (December 4). The texture for "aspirational, not committed" is the accent's diagonal hatch with a
+   dashed edge (kit.css: .tag.tent, .st.t-tent, .dot.t-tent); cancelled work keeps its grey 45° hatch. */
+.ptg-dec{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.ptg-dec.late{color:var(--warn-ink);font-weight:600}
+
+/* the Overview's Tentative goals */
+.ptg-panel .tbl td{vertical-align:top}
+.ptg-goal{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ptg-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap}
+.ptg-recent{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 18px 14px;border-top:1px solid var(--line-2);font-size:12.5px;color:var(--muted)}
+.ptg-recent .strong{color:var(--ink-2)}
+.ptg-card{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--accent-ink)}
+
+/* the editor's Commitment section and the sheets */
+[data-k="commitment"] .seg{align-self:flex-start}
+.ptg-lead{margin:0;color:var(--ink-2);font-size:13.5px}
+.ptg-two{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px}
+.ptg-shift{align-items:center}
+.ptg-date{width:170px}
+.ptg-radio{min-height:32px}
+.ptg-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--ink-2);font-size:13.5px}
+.ptg-hist{font-size:12.5px;color:var(--muted)}
+.ptg-osel{width:230px;flex:none}
+.ptg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:640px){.ptg-two{grid-template-columns:1fr}.ptg-osel{width:100%}}
