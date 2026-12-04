@@ -246,6 +246,13 @@ device; the pinned quarter saved merged; a sign-in from before the change ended 
 old JSONBin settings dropped; the users bin unreadable; an empty users bin showing "No accounts yet"; and twenty wrong
 tries from one network.
 
+A second Hub section (December 4) checks that the Hub scores key results that read the orders as Execution does. One
+objective has only key results that read the orders; another mixes one with its own key result and one that reads every
+division's objectives (days behind plan, which turns on today's date). For both, the Hub's OKR score and each key
+result's match Execution's pages and the engine's. An order changed is followed on the Hub's next refresh. With the
+Orders document missing (a broker without `ORDERS_BIN`), and then unreachable, the Hub scores without the orders, as it
+did before, and says why in the console.
+
 ## smoke.js
 
 (a) The broker on `sample`: every document, `/roster` (fields match the users bin; no credentials),

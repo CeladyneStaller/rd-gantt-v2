@@ -4285,6 +4285,152 @@ add('Hub: signs in through the broker, which keeps its users and settings; the p
   }
 });
 
+/* The Hub scores key results that read the orders as Execution does (December 4). It reads the Orders document with
+   its other documents and hands them to the engine as every app does (RD.setPullSource): an objective whose key results
+   read only the orders gets a score, and one that mixes them with other key results isn't pulled down by them.
+   OBJ-FC-2026Q4-02 (Maya's; its percentage key result is at 45) gains a key result booking $400,000 of orders, and one
+   read from every division's objectives (days behind plan on average, which turns on today's date); a new objective has
+   only two, value shipped against what the POs ask for (the target left blank) and $500,000 booked. Both are given to
+   the CTO, whose Hub lists them under Your objectives. */
+const E2E_ALONE = 'OBJ-FC-E2E-ORD', E2E_MIXED = 'OBJ-FC-2026Q4-02';
+add('Hub: objectives whose key results read the orders score as in Execution, alone and mixed', async () => {
+  if (!HUB_DIR || !fs.existsSync(path.join(HUB_DIR, 'index.html'))) { console.log('   skipped: pass --hub <the folder with the Hub\'s index.html>'); return; }
+  const files = { 'index.html': path.join(HUB_DIR, 'index.html') };
+  ['logo.png', 'manifest.json'].forEach((f) => { if (fs.existsSync(path.join(HUB_DIR, f))) files[f] = path.join(HUB_DIR, f); });
+  const hubSite = await live.serve({ files: files });
+  const pages = [];
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  /* the orders missing on purpose, as a broker without ORDERS_BIN answers them, and unreachable */
+  const NO_ORDERS = new RegExp(HUB_NO.source + '|status of (404 \\(Not Found\\)|500 \\(Internal Server Error\\)) \\(http://127\\.0\\.0\\.1:\\d+/state/orders');
+  try {
+    await setPeople({ [CTO.email]: { pin: '135792' } });
+    const quarter = (await broker.get('portfolio')).doc.objectives.find((o) => o.id === E2E_MIXED).quarter;
+    await broker.writeRaw(HUB_SETTINGS_BIN, { version: 2, trackers: [], activeQuarter: quarter }, { create: true });
+    const scope = { div: 'rd', quarter: '', proj: '', owner: '', narrow: '', orders: 'all', product: '' };
+    const kpi = (id, kr, obj, name, each, measure, target, extra) => Object.assign({ id: id, objectiveId: obj, hostType: 'keyResult', hostId: kr,
+      groupId: null, isDefiner: true, name: name, targetType: 'statistical', statistic: 'sum', direction: 'up', target: target, unit: '$',
+      pull: { v: 1, each: each, measure: measure, states: [], window: 'd30', follow: true, exclude: [], scope: Object.assign({}, scope) } }, extra || {});
+    const KRS = [
+      { id: 'KR-FC-E2E-ORD-1', objectiveId: E2E_ALONE, statement: 'Ship what the POs ask for', trackingType: 'kpi' },
+      { id: 'KR-FC-E2E-ORD-2', objectiveId: E2E_ALONE, statement: 'Book $500,000 of orders', trackingType: 'kpi' },
+      { id: 'KR-FC-E2E-ORD-3', objectiveId: E2E_MIXED, statement: 'Book $400,000 of orders', trackingType: 'kpi' },
+      { id: 'KR-FC-E2E-ORD-4', objectiveId: E2E_MIXED, statement: 'Objectives within 10 days of plan, on average', trackingType: 'kpi' }];
+    const late = kpi('KPI-FC-E2E-ORD-4', 'KR-FC-E2E-ORD-4', E2E_MIXED, 'Days behind plan, on average', 'objective', 'slip', 10, { statistic: 'average', direction: 'down', unit: 'days' });
+    late.pull.scope = { div: 'all', quarter: '', proj: '', owner: '', narrow: '' };
+    const KPIS = [
+      kpi('KPI-FC-E2E-ORD-1', 'KR-FC-E2E-ORD-1', E2E_ALONE, 'Value shipped', 'shipment', 'valueShipped', null),
+      kpi('KPI-FC-E2E-ORD-2', 'KR-FC-E2E-ORD-2', E2E_ALONE, 'Order value received', 'order', 'booked', 500000),
+      kpi('KPI-FC-E2E-ORD-3', 'KR-FC-E2E-ORD-3', E2E_MIXED, 'Order value received', 'order', 'booked', 400000), late];
+    await broker.saveAs('portfolio', (P) => {
+      P.objectives.push({ id: E2E_ALONE, statement: 'Deliver what the POs ask for', divisionId: 'DIV-FC', quarter: quarter, owner: [CTO.email] });
+      const m = P.objectives.find((o) => o.id === E2E_MIXED);
+      m.owner = [].concat(m.owner || []).concat([CTO.email]);
+    });
+    await broker.saveAs('EXEC-DIV-FC', (D) => { D.keyResults = (D.keyResults || []).concat(KRS); D.kpis = (D.kpis || []).concat(KPIS); });
+    const NAME = {};
+    ((await broker.get('EXEC-DIV-FC')).doc.keyResults || []).forEach((k) => { NAME[k.id] = k.statement; });
+    const ALONE_KRS = ['KR-FC-E2E-ORD-1', 'KR-FC-E2E-ORD-2'];
+    const MIXED_KRS = ((await broker.get('EXEC-DIV-FC')).doc.keyResults || []).filter((k) => k.objectiveId === E2E_MIXED).map((k) => k.id);
+    T.eq('the mixed objective: its own key result and the two added', MIXED_KRS, ['KR-FC-2026Q4-02-1', 'KR-FC-E2E-ORD-3', 'KR-FC-E2E-ORD-4']);
+    const shown = (v) => (v == null || !isFinite(v) ? '—' : String(Math.round(v)));
+    /* the engine over the broker's documents, with the orders or without them (what the Hub showed before) */
+    const engineSays = async (objId, krIds, withOrders) => {
+      const P = (await broker.get('portfolio')).doc, docs = {}, spec = {};
+      for (const d of P.divisions || []) {
+        const biz = RD.divisionKind(d) === 'biz';
+        const g = await broker.get((biz ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null);
+        if (g && g.doc) docs[d.id] = g.doc;
+        if (!biz) { const sp = await broker.get('SPEC-' + d.id).catch(() => null); if (sp && sp.doc) spec['SPEC-' + d.id] = sp.doc; }
+      }
+      const n = new Date(), today = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+      const src = { portfolio: P, docs: docs, orders: withOrders ? (await broker.get('orders')).doc : null, today: today };
+      RD.setPullSource(() => src);
+      try {
+        const em = RD.withPortfolio(P, Object.assign({}, docs, spec));
+        return { obj: shown(RD.objectiveScore(objId, em)), krs: Object.fromEntries(krIds.map((id) => [id, shown(RD.keyResultScore(id, em))])) };
+      } finally { RD.setPullSource(null); }
+    };
+    /* what Execution shows: the header's score and each key result's */
+    const execSays = async (objId, krIds) => {
+      const r = await page(FILES.execution + '?objective=' + objId + '&tab=krs', { hubSession: CTO });
+      await waitText(r, 'Loaded ');
+      await settled(r);
+      const out = { obj: (await r.page.locator('.shl-big').first().innerText()).trim(), krs: {} };
+      for (const id of krIds) out.krs[id] = (await r.page.locator('[data-k="' + id + '"] .kr-score').first().innerText()).trim();
+      T.eq('Execution, ' + objId + ': no errors', clean(r), []);
+      await r.close();
+      return out;
+    };
+    /* what the Hub shows: the objective's card (its row opened) under Your objectives, its OKR score and each key result's */
+    const hubSays = async (r, objId, krIds) => {
+      await r.page.waitForFunction((id) => window.__hubReady && document.querySelector('[data-row="' + id + '"], article.o3-card[data-obj="' + id + '"]'), objId, { timeout: 20000 });
+      const card = r.page.locator('#tile-sections article.o3-card[data-obj="' + objId + '"]');
+      if (!(await card.count())) { await r.page.locator('#tile-sections [data-row="' + objId + '"] button.o3-expand').click(); await card.waitFor({ timeout: 10000 }); }
+      const obj = (await card.locator('.o3-stat[title="Mean of key result scores"] b').innerText()).trim();
+      const byName = Object.fromEntries(await card.locator('.o3-kr').evaluateAll((els) => els.map((e) => [e.querySelector('.o3-kr-name').textContent, e.querySelector('.o3-kr-pct').textContent.replace('%', '')])));
+      return { obj: obj, krs: Object.fromEntries(krIds.map((id) => [id, byName[NAME[id]] === undefined ? null : byName[NAME[id]]])) };
+    };
+    const hubIn = async (route) => {
+      const r = await hubOpen(hubSite);
+      pages.push(r);
+      if (route) await route(r);
+      await hubSignIn(r, CTO.email, '135792');
+      T.eq('signed in to the Hub', await hubView(r), 'view-hub');
+      return r;
+    };
+
+    const exAlone = await execSays(E2E_ALONE, ALONE_KRS), exMixed = await execSays(E2E_MIXED, MIXED_KRS);
+    T.eq('Execution shows the engine\'s scores with the orders (alone)', exAlone, await engineSays(E2E_ALONE, ALONE_KRS, true));
+    T.eq('and (mixed)', exMixed, await engineSays(E2E_MIXED, MIXED_KRS, true));
+    T.ok(exAlone.obj !== '—' && Object.values(exAlone.krs).every((x) => x !== '—'), 'Execution scores the objective that reads only the orders (' + exAlone.obj + ')');
+    const before = await engineSays(E2E_MIXED, MIXED_KRS, false);
+    T.ok(before.obj !== exMixed.obj && before.krs['KR-FC-E2E-ORD-3'] === '—', 'without the orders the mixed objective reads lower (' + before.obj + ' against ' + exMixed.obj + ')');
+
+    const r = await hubIn();
+    T.eq('the Hub: the objective that reads only the orders, as in Execution', await hubSays(r, E2E_ALONE, ALONE_KRS), exAlone);
+    T.eq('the Hub: the objective that mixes them, as in Execution', await hubSays(r, E2E_MIXED, MIXED_KRS), exMixed);
+    /* each load of the planning data reads the orders with it (sign-in loads it twice: again once the broker token arrives) */
+    const loads = (p) => r.log.broker.filter((x) => x.method === 'GET' && x.path === p && x.status === 200).length;
+    const n0 = [loads('/state/orders'), loads('/state/portfolio')];
+    T.ok(n0[0] > 0 && n0[0] === n0[1], 'the orders are read with the other documents, each time they are (' + n0.join(' and ') + ')');
+
+    /* an order changes (PO-1043 takes a third unit): the Hub's next refresh reads it, and agrees with Execution again */
+    await broker.saveAs('orders', (O) => { O.orders['ord-1043'].lines[0].qty = 3; });
+    const exAlone2 = await execSays(E2E_ALONE, ALONE_KRS);
+    T.ok(exAlone2.obj !== exAlone.obj, 'the change moves the objective in Execution (' + exAlone.obj + ' to ' + exAlone2.obj + ')');
+    await r.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await r.page.waitForFunction(([id, was]) => { const b = document.querySelector('#tile-sections article.o3-card[data-obj="' + id + '"] .o3-stat[title="Mean of key result scores"] b'); return b && b.textContent.trim() !== was; },
+      [E2E_ALONE, exAlone.obj], { timeout: 20000 }).catch(() => {});
+    T.eq('refreshed, the Hub follows the order', await hubSays(r, E2E_ALONE, ALONE_KRS), exAlone2);
+    T.eq('the refresh read them again, with the rest', [loads('/state/orders') - n0[0], loads('/state/portfolio') - n0[1]], [1, 1]);
+
+    /* the orders can't be read: missing, as a broker without ORDERS_BIN answers them, then unreachable. The Hub scores
+       without them, as before, and the console says why */
+    const answer = (status, body) => (q) => q.fulfill({ status: status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+    const ro = await hubIn((x) => x.page.route(/\/state\/orders\?/, answer(404, { detail: 'orders not found' })));
+    const withoutAlone = await engineSays(E2E_ALONE, ALONE_KRS, false), withoutMixed = await engineSays(E2E_MIXED, MIXED_KRS, false);
+    T.eq('no Orders document: the objective that reads only the orders has no score', await hubSays(ro, E2E_ALONE, ALONE_KRS), withoutAlone);
+    T.ok(withoutAlone.obj === '—', 'none, as before');
+    T.eq('no Orders document: the mixed objective scores without them', await hubSays(ro, E2E_MIXED, MIXED_KRS), withoutMixed);
+    T.ok(ro.log.warnings.some((w) => /^\[rd\] orders not loaded; key results that read the orders score without them: Error: the broker has no Orders document \(is ORDERS_BIN set\?\)/.test(w)),
+      'the console says why: is ORDERS_BIN set?');
+    T.eq('and the rest of the Hub is there', await ro.page.evaluate(() => !!window.__hubReady && !document.getElementById('o3-notice').textContent.trim()), true);
+    await ro.page.unroute(/\/state\/orders\?/);
+    await ro.page.route(/\/state\/orders\?/, answer(500, { detail: 'JSONBin did not answer' }));
+    const warned = ro.log.warnings.length;
+    await ro.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await live.waitFor(async () => ro.log.warnings.length > warned, { timeout: 15000, what: 'a second warning' }).catch(() => {});
+    T.ok(/^\[rd\] orders not loaded; key results that read the orders score without them: Error: broker GET orders failed: 500/.test(ro.log.warnings[warned] || ''),
+      'the orders unreachable on a refresh: the console says so too');
+    T.eq('the Hub still shows its objectives, scored without the orders', [await hubSays(ro, E2E_ALONE, ALONE_KRS), await hubSays(ro, E2E_MIXED, MIXED_KRS)], [withoutAlone, withoutMixed]);
+
+    for (const p of pages) T.eq('Hub page ' + (pages.indexOf(p) + 1) + ': no unexpected errors', clean(p, NO_ORDERS), []);
+  } finally {
+    for (const p of pages) await p.close().catch(() => {});
+    await hubSite.close();
+  }
+});
+
 /* ---------------------------------------------------------------------------------------------- real data */
 add('Rehearsal on the real snapshot (mapped/)', async () => {
   const seedDir = path.join(live.SEEDS, 'mapped');
