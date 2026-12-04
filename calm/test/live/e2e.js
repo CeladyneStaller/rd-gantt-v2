@@ -5,7 +5,7 @@
    external requests are answered locally or blocked (lib.js).
 
      python build.py                                   (repo root: the seven pages)
-     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N] [--portal DIR]
+     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N] [--portal DIR] [--hub DIR]
 
    --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html,
              orders_app.html and usage_app.html are
@@ -15,6 +15,8 @@
    --portal  the Analysis Portal's analysis-portal-lite folder (or RD_PORTAL_DIR), for the "Analysis Portal" section:
              its real server, run by portal_up.py, passing its page's counts on to this run's broker; skipped
              without it (the portal's Python packages are needed then)
+   --hub     the folder with the Hub's index.html (or RD_HUB_DIR), for the "Hub" section: the page itself, served with
+             its broker address pointed at this run's broker, signing in and saving through /hub/*; skipped without it
    RD_OLD_EXEC_APP=<file>   an execution_app.html from before the Calm patch, for the "old tab" section
                             (git show cfcbc3f:execution_app.html > old.html); skipped without it
    OLD_BROKER_DIR=<dir>     a broker/ folder from before the patch, for the "pages first" section; skipped
@@ -3443,7 +3445,12 @@ async function slotRowsOf(a, b) {
   return r.body.rows.map((x) => Object.fromEntries(r.body.cols.map((c, i) => [c, x[i]])));
 }
 const qNow = () => Math.floor(Date.now() / 900000);
-const byCount = (list) => { const s = {}; list.forEach((x) => { const k = x.app + ':' + x.kind + ':' + x.key + ':' + x.tab; s[k] = (s[k] || 0) + x.n; }); return s; };
+/* summed by app, kind, key and tab, in key order: rows from two quarter hours come in a different order from the day's */
+const byCount = (list) => {
+  const s = {};
+  list.forEach((x) => { const k = x.app + ':' + x.kind + ':' + x.key + ':' + x.tab; s[k] = (s[k] || 0) + x.n; });
+  return Object.fromEntries(Object.keys(s).sort().map((k) => [k, s[k]]));
+};
 
 add('Usage: every app counts to the broker; only the Usage page reads the counts, with its key', async () => {
   /* a clean start: the pages of the sections before counted too, and a walk may have changed the settings */
@@ -3997,6 +4004,287 @@ add('Analysis Portal: its own sign-in, and its use counted through its server in
   }
 });
 
+/* ---------------------------------------------------------------------------------------------- the Hub (December 3) */
+/* The Hub page holds no JSONBin key: it signs in through this run's broker (POST /hub/signin, the same wrong-PIN counts
+   as the portal's), sends the broker's signed token with every change, and reads and saves the users and the Hub
+   settings through /hub/*. --hub DIR (or RD_HUB_DIR): the folder with the Hub's index.html, served here with its broker
+   address pointed at this run's broker; everything else it asks for off this machine (its fonts, icons and the safety
+   check-in's script) is answered locally or blocked. Skipped without it. */
+const HUB_DIR = arg('--hub', process.env.RD_HUB_DIR || '');
+const HUB_SECRET = 'e2e-hub-session-secret-0123456789abcdef';
+const HUB_SETTINGS_BIN = 'fakebin-hub-settings';
+/* the Hub's own answers on purpose (a wrong PIN, a wait, a sign-in ended, a refusal, the users bin made unreadable), and
+   the first portfolio read on a device that has no broker token yet (it comes with the settings, a moment later) */
+const HUB_NO = new RegExp('status of (401 \\(Unauthorized\\)|429 \\(Too Many Requests\\)|503 \\(Service Unavailable\\)|409 \\(Conflict\\)) ' +
+  '\\(http://127\\.0\\.0\\.1:\\d+/(hub/|state/portfolio)|\\[rd\\] broker data load failed — objective tiles will not render: Error: broker GET portfolio failed: 401');
+const hubActive = () => ['view-login', 'view-hub', 'view-noaccounts'].some((id) => { const el = document.getElementById(id); return el && el.classList.contains('active'); });
+async function hubOpen(hubSite, opts) {
+  const r = await live.open(browser, hubSite.url('index.html'), Object.assign({ token: null }, opts || {}));
+  await r.page.waitForFunction(hubActive, null, { timeout: 20000 });
+  return r;
+}
+const hubView = (r) => r.page.evaluate(() => (document.querySelector('.view.active') || {}).id || '');
+/* the message a box shows, and its look: inline-error (red), inline-warn (amber) or inline-info (green) */
+const hubSaid = (r, id) => r.page.evaluate((x) => {
+  const el = document.getElementById(x);
+  return el && el.style.display !== 'none' ? { text: el.textContent, kind: ['inline-error', 'inline-warn', 'inline-info'].find((c) => el.classList.contains(c)) || '' } : null;
+}, id || 'login-error');
+async function hubSignIn(r, email, pin, remember) {
+  /* as a person would, wait for the cursor first: the page puts it in Email 50 ms after showing Sign in, and a
+     PIN typed before then lands in the email box */
+  await r.page.waitForFunction(() => document.getElementById('view-login').contains(document.activeElement), null, { timeout: 20000 });
+  await r.page.fill('#login-email', email);
+  await r.page.fill('#login-pin', pin);
+  if (remember === false) await r.page.locator('#login-remember').uncheck(); else await r.page.locator('#login-remember').check();
+  await r.page.evaluate(() => { const e = document.getElementById('login-error'); e.textContent = ''; e.style.display = 'none'; });
+  await r.page.click('#login-submit');
+  await r.page.waitForFunction(() => document.getElementById('view-hub').classList.contains('active') ||
+    document.getElementById('login-error').style.display !== 'none', null, { timeout: 20000 });
+}
+const hubStored = (r) => r.page.evaluate(() => JSON.parse(localStorage.getItem('hub_session_v1') || 'null'));
+async function hubToast(r, re) {
+  await r.page.waitForFunction((s) => [...document.querySelectorAll('#toast-stack .toast')].some((t) => new RegExp(s).test(t.textContent)), re.source, { timeout: 15000 });
+  return true;
+}
+async function hubMenu(r, item) {
+  if ((await hubView(r)) !== 'view-hub') {
+    throw new Error('not on the Hub (' + (await hubView(r)) + '): ' + JSON.stringify(await hubSaid(r)) + ' | broker: ' +
+      r.log.broker.slice(-8).map((x) => x.method + ' ' + x.path.split('?')[0] + ' ' + x.status).join(', '));
+  }
+  await r.page.click('#header-user-pill');
+  await r.page.click('#' + item);
+}
+const usersNow = async () => (await broker.readDoc('users')).record.users;
+async function modalSays(r, id) {
+  await r.page.waitForFunction((x) => { const e = document.getElementById(x); return e && e.style.display !== 'none' && e.textContent; }, id, { timeout: 15000 });
+  return hubSaid(r, id);
+}
+
+add('Hub: signs in through the broker, which keeps its users and settings; the page holds no key', async () => {
+  if (!HUB_DIR || !fs.existsSync(path.join(HUB_DIR, 'index.html'))) { console.log('   skipped: pass --hub <the folder with the Hub\'s index.html>'); return; }
+  const html = fs.readFileSync(path.join(HUB_DIR, 'index.html'), 'utf8');
+  T.ok(!/X-Master-Key|api\.jsonbin\.io\/v3/.test(html), 'the page sends no JSONBin key and names no JSONBin address');
+  T.ok(!/\$2[aby]\$\d\d\$/.test(html) && !/(^|[^0-9a-f])[0-9a-f]{24}([^0-9a-f]|$)/.test(html), 'and holds nothing shaped like a JSONBin key or bin id');
+  const files = { 'index.html': path.join(HUB_DIR, 'index.html') };
+  ['logo.png', 'manifest.json'].forEach((f) => { if (fs.existsSync(path.join(HUB_DIR, f))) files[f] = path.join(HUB_DIR, f); });
+  const hubSite = await live.serve({ files: files });
+  const pages = [];
+  const open = async (opts) => { const r = await hubOpen(hubSite, opts); pages.push(r); return r; };
+  try {
+    const roster = (await usersNow()).map((u) => u.email);
+    await broker.writeRaw(HUB_SETTINGS_BIN, { version: 2, trackers: [{ id: 'fc', name: 'Fuel cells', divisionId: 'DIV-FC' }], activeQuarter: '',
+      brokerToken: 'the-old-copy-in-the-bin' }, { create: true });
+    await setPeople({ [CTO.email]: { pin: '135792' }, [LEAD.email]: { pin: '246810' }, [IC.email]: { pin: '111111' }, 'dana@celadyne.com': { pin: '222222' } });
+
+    /* signing in */
+    const r = await open();
+    T.eq('signed out: the sign-in screen', await hubView(r), 'view-login');
+    await hubSignIn(r, LEAD.email, '000000');
+    T.eq('a wrong PIN: how many tries are left and the wait after them', await hubSaid(r),
+      { text: 'Email or PIN is incorrect. 4 more tries, then a 15-minute wait.', kind: 'inline-error' });
+    T.eq('the PIN box empties; the email stays', await r.page.evaluate(() => [document.getElementById('login-pin').value, document.getElementById('login-email').value]), ['', LEAD.email]);
+    for (let i = 0; i < 3; i++) await hubSignIn(r, LEAD.email, '000000');
+    T.eq('counting down', (await hubSaid(r)).text, 'Email or PIN is incorrect. 1 more try, then a 15-minute wait.');
+    await hubSignIn(r, LEAD.email, '000000');
+    const locked = await hubSaid(r);
+    T.ok(/^Too many wrong PINs for this email\. Try again after .+\.$/.test(locked.text) && locked.kind === 'inline-warn', 'the fifth: a wait, in amber, until a time (' + locked.text + ')');
+    await hubSignIn(r, LEAD.email, '246810');
+    T.eq('while it lasts, even the right PIN waits', [await hubView(r), (await hubSaid(r)).kind], ['view-login', 'inline-warn']);
+    const portalTry = await broker.api('/auth/pin', { method: 'POST', body: { email: LEAD.email, pin: '246810', addr: '10.0.0.9' }, token: SIGNIN_TOKEN });
+    T.eq('the portal\'s sign-in waits too: one count for both', portalTry.status, 429);
+    /* each later wait is twice as long, so a third is an hour or more: said in hours (the broker's answer stands in
+       for the hours of waiting it would take to get it) */
+    const later = await open();
+    await later.page.route(/\/hub\/signin$/, (q) => q.fulfill({ status: 401, contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: false, reason: 'wrong', left: 2, lockMinutes: 120 }) }));
+    await hubSignIn(later, LEAD.email, '000000');
+    T.eq('a wait of an hour or more, in hours', await hubSaid(later),
+      { text: 'Email or PIN is incorrect. 2 more tries, then a 2-hour wait.', kind: 'inline-error' });
+    await hubSignIn(r, IC.email, '111111');
+    T.eq('the right PIN: the Hub', await hubView(r), 'view-hub');
+    const s1 = await hubStored(r);
+    T.ok(s1 && /^hub1\./.test(s1.token) && s1.email === IC.email && s1.role === 'user' && s1.orgRole === 'ic' && s1.issuedAt > 0,
+      'hub_session_v1: the broker\'s token, with the fields it always had');
+    T.ok(Math.abs(s1.expiresAt - Date.now() - 30 * 864e5) < 300000, 'Remember this device: 30 days');
+    T.ok(!/pinHash|"salt"|iterations/.test(JSON.stringify(s1)), 'no hash, salt or rounds in it');
+    await live.waitFor(async () => ((await usersNow()).find((u) => u.email === IC.email) || {}).lastLogin > 0, { timeout: 10000, what: 'lastLogin' });
+    T.ok(true, 'the broker saved lastLogin');
+    await live.waitFor(async () => (await r.page.evaluate(() => (STATE.config || {}).brokerToken)) === broker.token, { timeout: 20000, what: 'the broker token, with the settings' });
+    T.ok(true, 'the broker token comes with the Hub settings: the broker\'s own, not the bin\'s old copy');
+    await live.waitFor(async () => r.log.broker.some((x) => x.path === '/state/portfolio' && x.status === 200), { timeout: 20000, what: 'the portfolio' });
+    T.ok(true, 'and the portfolio loads with it');
+    T.ok(!r.log.blocked.some((u) => /jsonbin/i.test(u)), 'nothing went to JSONBin');
+    const day = await open();
+    await hubSignIn(day, 'dana@celadyne.com', '222222', false);
+    T.ok(Math.abs((await hubStored(day)).expiresAt - Date.now() - 864e5) < 300000, 'unticked: a day');
+
+    /* my own settings: the broker saves just those fields, on my own record */
+    const before = await usersNow();
+    await hubMenu(r, 'acct-edit');
+    const dv = r.page.locator('[data-o3="default-view"][data-v="collapsed"]').first();
+    await dv.waitFor({ timeout: 15000 });
+    await dv.click();
+    await live.waitFor(async () => r.log.broker.some((x) => x.path === '/hub/me/prefs' && x.method === 'POST' && x.status === 200), { timeout: 10000, what: 'the save' });
+    const after = await usersNow();
+    T.ok(Object.values((after.find((u) => u.email === IC.email) || {}).sectionDefaults || {}).includes('collapsed'), 'a default view, saved on Maya\'s own record');
+    T.eq('nobody else\'s record touched', after.filter((u) => u.email !== IC.email), before.filter((u) => u.email !== IC.email));
+    T.ok(!r.log.broker.some((x) => /^\/hub\/users/.test(x.path)), 'the page never asked for the users list');
+
+    /* changing my PIN signs my other devices out */
+    const r2 = await open();
+    await hubSignIn(r2, IC.email, '111111');
+    T.eq('Maya on a second device', [await hubView(r2), await hubSaid(r2)], ['view-hub', null]);
+    await hubMenu(r, 'acct-pin');
+    await r.page.fill('#changepin-current', '999999');
+    await r.page.fill('#changepin-new', '135791');
+    await r.page.fill('#changepin-new2', '135791');
+    await r.page.click('#modal-content [data-act="save"]');
+    T.eq('the current PIN wrong: the tries left, counted as at sign-in', await modalSays(r, 'change-pin-error'),
+      { text: 'Current PIN is incorrect. 4 more tries, then a 15-minute wait.', kind: 'inline-error' });
+    T.eq('the current PIN box empties', await r.page.inputValue('#changepin-current'), '');
+    await r.page.fill('#changepin-current', '111111');
+    await r.page.click('#modal-content [data-act="save"]');
+    T.ok(await hubToast(r, /^PIN changed\. Your other devices are signed out\.$/), 'changed: "PIN changed. Your other devices are signed out."');
+    const s1b = await hubStored(r);
+    T.ok(s1b.token && s1b.token !== s1.token && s1b.expiresAt === s1.expiresAt, 'this device has a new token, ending when the old one would have');
+    await r2.page.reload();
+    await r2.page.waitForFunction(() => document.getElementById('view-login').classList.contains('active'), null, { timeout: 20000 });
+    T.eq('the other device: back to Sign in, saying why', await hubSaid(r2), { text: 'Your sign-in has ended. Sign in again.', kind: 'inline-info' });
+    T.eq('and its session is gone from that device', await hubStored(r2), null);
+    await r.page.reload();
+    await r.page.waitForFunction(hubActive, null, { timeout: 20000 });
+    await r.page.waitForTimeout(1500);
+    T.eq('this device carries on', await hubView(r), 'view-hub');
+    await hubSignIn(r2, IC.email, '111111');
+    T.eq('the old PIN is wrong now', (await hubSaid(r2)).text, 'Email or PIN is incorrect. 4 more tries, then a 15-minute wait.');
+    await hubSignIn(r2, IC.email, '135791');
+    T.eq('the new one works', await hubView(r2), 'view-hub');
+
+    /* admins: the list, Reset PIN, Disable, Remove, Add, the last admin, the Hub settings */
+    const ra = await open();
+    await hubSignIn(ra, CTO.email, '135792');
+    await hubMenu(ra, 'header-settings-btn');
+    await ra.page.waitForSelector('#drawer-user-list .user-row', { timeout: 15000 });
+    const listed = await ra.page.$$eval('#drawer-user-list .user-row .email', (els) => els.map((e) => e.getAttribute('title')));
+    T.eq('the admin\'s list comes from the broker', listed.slice().sort(), roster.slice().sort());
+    const usersAnswer = await broker.api('/hub/users', { token: (await hubStored(ra)).token });
+    T.ok(usersAnswer.status === 200 && !/pinHash|"salt"|"iterations"|sessionsFrom/.test(usersAnswer.text), 'with no hash, salt, rounds or sessionsFrom in it');
+    T.eq('the Users note', await ra.page.locator('#drawer-admin-section .drawer-section-note').innerText(),
+      'Admins only. Changes reach people within five minutes. Reset PIN, Disable and Remove also sign them out of the Hub and the portal.');
+    T.eq('the footer names no bin', (await ra.page.locator('#drawer-config-section .drawer-foot').innerText()).replace(/\s+/g, ' ').trim(),
+      'Users and settings: kept by the broker · division links: Fuel cells');
+    await ra.page.click(`#drawer-user-list button[data-act="reset"][data-email="${IC.email}"]`);
+    T.eq('Reset PIN says they\'re signed out', await ra.page.locator('#modal-content p.intro').innerText(),
+      'They’re signed out of the Hub and the portal. Share the new PIN with them in person; they can change it after signing in.');
+    await ra.page.fill('#resetpin-input', '424242');
+    await ra.page.click('#modal-content [data-act="save"]');
+    T.ok(await hubToast(ra, /^PIN reset for maya@celadyne\.com\. They’re signed out\.$/), 'reset: "PIN reset for maya@celadyne.com. They’re signed out."');
+    await r2.page.reload();
+    await r2.page.waitForFunction(() => document.getElementById('view-login').classList.contains('active'), null, { timeout: 20000 });
+    T.eq('Maya\'s device: signed out', (await hubSaid(r2)).text, 'Your sign-in has ended. Sign in again.');
+    await hubSignIn(r2, IC.email, '424242');
+    T.eq('the PIN she was given works', await hubView(r2), 'view-hub');
+    await ra.page.click(`#drawer-user-list button[data-act="toggle"][data-email="${LEAD.email}"]`);
+    T.ok(await hubToast(ra, /^toru@celadyne\.com disabled and signed out$/), 'Disable: "toru@celadyne.com disabled and signed out"');
+    T.ok((await usersNow()).find((u) => u.email === LEAD.email).disabled === true, 'Toru disabled in the users bin');
+    await ra.page.waitForSelector(`#drawer-user-list button[data-act="toggle"][data-email="${LEAD.email}"][title="Enable"]`, { timeout: 15000 });
+    await ra.page.click(`#drawer-user-list button[data-act="toggle"][data-email="${LEAD.email}"]`);
+    T.ok(await hubToast(ra, /^toru@celadyne\.com enabled$/), 'and enabled again');
+    await ra.page.click('#drawer-user-list button[data-act="delete"][data-email="ken@celadyne.com"]');
+    T.eq('Remove says their sessions end too', await ra.page.locator('#modal-content p.intro').innerText(),
+      'This deletes the account permanently and signs them out of the Hub and the portal.');
+    await ra.page.click('#modal-content [data-act="confirm"]');
+    T.ok(await hubToast(ra, /^ken@celadyne\.com removed$/), 'removed');
+    T.ok(!(await usersNow()).some((u) => u.email === 'ken@celadyne.com'), 'Ken is out of the users bin');
+    await ra.page.click('#drawer-add-user');
+    await ra.page.fill('#adduser-email', 'new.person@celadyne.com');
+    await ra.page.fill('#adduser-pin', '777777');
+    await ra.page.click('#modal-content [data-act="save"]');
+    T.ok(await hubToast(ra, /^new\.person@celadyne\.com added$/), 'Add user: added');
+    const added = (await usersNow()).find((u) => u.email === 'new.person@celadyne.com');
+    T.ok(added && added.role === 'user' && added.iterations === 200000 && added.pinHash && added.salt, 'the broker hashed the new PIN the Hub\'s way');
+    const r3 = await open();
+    await hubSignIn(r3, 'new.person@celadyne.com', '777777');
+    T.eq('the new person signs in', await hubView(r3), 'view-hub');
+    await ra.page.waitForSelector('#drawer-user-list button[data-act="edit"][data-email="dana@celadyne.com"]', { timeout: 15000 });
+    await ra.page.click('#drawer-user-list button[data-act="edit"][data-email="dana@celadyne.com"]');
+    await ra.page.locator('#edituser-admin').uncheck();
+    await ra.page.click('#modal-content [data-act="save"]');
+    T.ok(await hubToast(ra, /^dana@celadyne\.com updated$/), 'Dana is no longer an admin');
+    T.eq('Dana\'s own device still says admin', (await hubStored(day)).role, 'admin');
+    await day.page.reload();
+    await live.waitFor(async () => ((await hubStored(day)) || {}).role === 'user', { timeout: 15000, what: 'the role, from the broker' }).catch(() => {});
+    T.eq('until it asks the broker (at load, and every five minutes): then a user', ((await hubStored(day)) || {}).role, 'user');
+    await ra.page.waitForSelector(`#drawer-user-list button[data-act="edit"][data-email="${CTO.email}"]`, { timeout: 15000 });
+    await ra.page.click(`#drawer-user-list button[data-act="edit"][data-email="${CTO.email}"]`);
+    await ra.page.locator('#edituser-admin').uncheck();
+    await ra.page.click('#modal-content [data-act="save"]');
+    T.eq('unticking Admin on the only admin: refused, with why', await modalSays(ra, 'edit-user-error'),
+      { text: 'The Hub needs at least one admin. Make someone else an admin first.', kind: 'inline-error' });
+    T.eq('still an admin', (await usersNow()).find((u) => u.email === CTO.email).role, 'admin');
+    await ra.page.click('#modal-content [data-act="cancel"]');
+    const q = await ra.page.$$eval('#drawer-quarter-select option', (os) => os.map((o) => o.value).filter((v) => v));
+    if (q.length) {
+      await ra.page.selectOption('#drawer-quarter-select', q[q.length - 1]);
+      await ra.page.click('#drawer-quarter-save');
+      await live.waitFor(async () => ((await broker.readDoc(HUB_SETTINGS_BIN)).record || {}).activeQuarter === q[q.length - 1], { timeout: 10000, what: 'the quarter saved' });
+      const stored = (await broker.readDoc(HUB_SETTINGS_BIN)).record;
+      T.ok(stored.updatedBy === CTO.email && stored.version === 2 && stored.trackers.length === 1 && !('brokerToken' in stored),
+        'the pinned quarter saved through the broker: merged, who saved it noted, the bin\'s copy of the token gone');
+    } else {
+      T.ok(false, 'the quarter picker offers a quarter');
+    }
+
+    /* a device signed in before this change: its record has no token, so it signs in once more */
+    const ro = await open({ hubSession: IC });
+    T.eq('a sign-in from before: Sign in, saying it ended', [await hubView(ro), await hubSaid(ro)],
+      ['view-login', { text: 'Your sign-in has ended. Sign in again.', kind: 'inline-info' }]);
+    T.eq('and it is gone from the device', await hubStored(ro), null);
+    T.eq('nothing read on its strength: only whether anyone can sign in', ro.log.broker.map((x) => x.path.split('?')[0]), ['/hub/status']);
+    const rd = await open({ storage: { hub_config_v1: { masterKey: 'an-old-key', usersBinId: 'an-old-bin', hubConfigBinId: 'another', trackerBinId: '', trackers: [{ id: 'x', name: 'X' }] } } });
+    T.eq('a device\'s old JSONBin settings are dropped on load; the rest kept', await rd.page.evaluate(() => JSON.parse(localStorage.getItem('hub_config_v1'))),
+      { trackers: [{ id: 'x', name: 'X' }] });
+
+    /* the broker can't read the users bin: nothing counts, and the page says so */
+    await broker.restart();
+    await broker.fail('users', { mode: 500, ops: 'read' });
+    const rf = await open();
+    T.eq('at load: the sign-in screen, saying PINs can\'t be checked', await hubSaid(rf), { text: 'The Hub can’t check PINs right now. Try again in a minute.', kind: 'inline-warn' });
+    await hubSignIn(rf, 'dana@celadyne.com', '222222');
+    T.eq('and when signing in', await hubSaid(rf), { text: 'The Hub can’t check PINs right now. Try again in a minute.', kind: 'inline-warn' });
+    await broker.recover();
+
+    /* an empty users bin: No accounts yet, never a form to make yourself admin */
+    const keep = (await broker.readDoc('users')).record;
+    await broker.writeRaw('users', { schemaVersion: 1, users: [] });
+    await broker.restart();
+    const re = await open();
+    T.eq('an empty users bin: No accounts yet', [await hubView(re), await re.page.locator('#view-noaccounts h1').innerText()], ['view-noaccounts', 'No accounts yet']);
+    T.eq('nothing on the page to create an admin', await re.page.locator('#view-noaccounts input').count(), 0);
+    await broker.writeRaw('users', keep);
+    await broker.restart();
+    await re.page.click('#noaccounts-check');
+    await re.page.waitForFunction(() => document.getElementById('view-login').classList.contains('active'), null, { timeout: 20000 });
+    T.ok(true, 'once there is someone, Check again shows the sign-in');
+
+    /* twenty wrong tries in an hour from one network (here, this machine) start a wait for everyone on it */
+    let said = null;
+    for (let i = 0; i < 25; i++) {
+      await hubSignIn(re, 'nobody' + i + '@celadyne.com', '000000');
+      said = await hubSaid(re);
+      if (/network/.test(said.text)) break;
+    }
+    T.ok(/^Too many wrong PINs from this network\. Try again after .+\.$/.test(said.text) && said.kind === 'inline-warn',
+      'twenty wrong tries from one network: a wait for everyone on it (' + said.text + ')');
+    await broker.restart();
+
+    for (const p of pages) T.eq(p.page.url().split('/').pop() + ': no unexpected errors (page ' + (pages.indexOf(p) + 1) + ')', clean(p, HUB_NO), []);
+  } finally {
+    for (const p of pages) await p.close().catch(() => {});
+    await hubSite.close();
+  }
+});
+
 /* ---------------------------------------------------------------------------------------------- real data */
 add('Rehearsal on the real snapshot (mapped/)', async () => {
   const seedDir = path.join(live.SEEDS, 'mapped');
@@ -4186,7 +4474,7 @@ add('Pages first: the new pages work with the broker from before the patch', asy
     if (!fs.existsSync(path.join(PAGES, f))) { console.log('FAIL missing ' + path.join(PAGES, f) + ' (run python build.py first)'); process.exit(1); }
   }
   broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST,
-    SIGNIN_TOKEN: SIGNIN_TOKEN } });
+    SIGNIN_TOKEN: SIGNIN_TOKEN, HUB_SESSION_SECRET: HUB_SECRET, HUB_CONFIG_BIN: HUB_SETTINGS_BIN } });
   site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])) });
   browser = await live.chromium.launch();
   const t0 = Date.now();

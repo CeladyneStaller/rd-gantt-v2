@@ -59,10 +59,20 @@ first; this file adds what changes when Calm talks to the real broker.
 - The portal's own sign-in (December 3). Its server (the portal repo's app/signin.py) asks the broker: POST
   /auth/pin {email, pin, addr} -> 200 {ok, email, name, orgRole} | 401 {reason: "wrong", left, lockMinutes} | 429
   {reason: "locked", scope: "email" | "addr", until} | 503 {reason: "unavailable"} (the users bin unreadable; not
-  counted), and once a day for each sign-in POST /auth/check {email} -> {ok, active, email, name, orgRole} (active:
-  in the users bin and not disabled). Both only with `SIGNIN_TOKEN` (401 otherwise, 503 when unset). The broker hashes
-  the PIN the Hub's way against the users bin and counts wrong PINs by email and by network address
-  (broker/auth_store.py). /health says `signin: true` when `SIGNIN_TOKEN` and `USERS_BIN` are both set.
+  counted), and every hour for each sign-in POST /auth/check {email, i} -> {ok, active, email, name, orgRole} (active:
+  in the users bin, not disabled, and no PIN change or reset since `i`, when the sign-in began). Both only with
+  `SIGNIN_TOKEN` (401 otherwise, 503 when unset). The broker hashes the PIN the Hub's way against the users bin and
+  counts wrong PINs by email and by network address (broker/auth_store.py). /health says `signin: true` when
+  `SIGNIN_TOKEN` and `USERS_BIN` are both set.
+- The Hub's own sign-in, users and settings (December 3; broker/hub_routes.py, broker/hub_store.py). The Hub page
+  holds no JSONBin key: it signs in with POST /hub/signin {email, pin, remember} (the same wrong-PIN counts as the
+  portal's) and gets a token the broker signs with `HUB_SESSION_SECRET`, sent as `Authorization: Bearer` to GET
+  /hub/me, POST /hub/me/prefs, POST /hub/me/pin, GET|POST /hub/settings (the Hub settings bin, `HUB_CONFIG_BIN`,
+  served with the broker's own `BROKER_TOKEN`) and the admins' GET /hub/users and POST
+  /hub/users/{add,edit,disable,remove,reset-pin}. GET /hub/status says whether any account exists. The broker is the
+  users bin's one writer, one change at a time; a PIN change or reset and a disable set the record's `sessionsFrom`,
+  which ends every Hub and portal sign-in older than it. /health says `hub: {signin, settings}`. The first admin of
+  an empty users bin: ops/hub_first_admin.py.
 
 ## Hooks a shell defines (all in apps/<app>/shell.js; only called when LIVE)
 ```

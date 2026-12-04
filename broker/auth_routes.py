@@ -5,14 +5,16 @@ and counting the wrong ones: auth_store.py.
     POST /auth/pin    {email, pin, addr}  -> 200 {ok: true, email, name, orgRole}
                                           -> 401 {ok: false, reason: "wrong", left, lockMinutes}
                                           -> 429 {ok: false, reason: "locked", scope: "email" | "addr", until}
-    POST /auth/check  {email}             -> 200 {ok: true, active, name, orgRole}
+    POST /auth/check  {email, i}          -> 200 {ok: true, active, name, orgRole}
 
 Both answer only to SIGNIN_TOKEN (Authorization: Bearer <SIGNIN_TOKEN>), a secret this broker and the portal's
 server share and no page holds; the broker token every page carries can't call them. 401 for any other token,
 503 when SIGNIN_TOKEN is unset (closed). When the users bin can't be read: 503 {ok: false, reason:
 "unavailable"}, and a try that couldn't be checked isn't counted. `addr` is the browser's network address as the
 portal's server saw it, for the limit by address; `until` is when a lock ends, in ms since 1970. `active` is
-false for an email that isn't in the bin or is disabled: the portal ends that person's sign-in.
+false for an email that isn't in the bin or is disabled, or whose PIN was changed or reset after the portal's sign-in
+began (`i`, ms since 1970; a sign-in that doesn't say counts as older than any change): the portal ends that sign-in.
+The Hub's own sign-in (hub_routes.py) shares these wrong-PIN counts, LOCKS, and the users cache, USERS.
 """
 import hmac
 import os
@@ -23,6 +25,7 @@ from fastapi.responses import JSONResponse
 
 import auth_store as store
 import broker_patch as bp
+import hub_store
 from broker_patch import _CorsSafeRoute
 
 auth_router = APIRouter(route_class=_CorsSafeRoute)
@@ -122,10 +125,11 @@ def post_pin(body: Any = Body(...)):
 @auth_router.post("/auth/check", dependencies=[Depends(require_signin_token)])
 def post_check(body: Any = Body(...)):
     email = _email(body)
+    issued = body.get("i") if isinstance(body.get("i"), int) else 0
     users = _users_or_none(store.now_ms())
     if users is None:
         return JSONResponse(status_code=503, content=dict(UNAVAILABLE))
     u = store.find_user(users, email)
     if u is None:
         return {"ok": True, "active": False, "email": email, "name": None, "orgRole": None}
-    return dict({"ok": True, "active": not u.get("disabled")}, **_person(u))
+    return dict({"ok": True, "active": hub_store.active_since(u, issued)}, **_person(u))

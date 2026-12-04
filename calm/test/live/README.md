@@ -228,11 +228,23 @@ by a wiki page at another site; and the test portal, `--signin off`, not set up 
 portal at its own address as the Hub's tile does (the tile's function is in `e2e.js`, `HUB_TILE`). It checks: the
 sign-in page and nothing else before signing in, the tile's email filled in, a wrong PIN, signing in, the cookie;
 two analyses run, downloaded and compared; its tabs and Admin's code; its counts on the broker in the signed-in name,
-from a bookmark too; the daily check renewing a sign-in; a sign-in past its 30 days sending an open page back to the
+from a bookmark too; the hourly check renewing a sign-in; a sign-in past its 30 days sending an open page back to the
 sign-in; Sign out; five wrong PINs locking an email; inside the wiki page, its own sign-in in a partitioned cookie
 and its counts in that name, a change asked by the wiki page refused, a browser that won't keep the sign-in offered a
 new tab, and a site not in `FRAME_ANCESTORS` refused the frame; someone disabled in the Hub out at the next check;
 the test portal open with no sign-in, its counts reaching nothing; and the Usage page.
+
+`e2e.js --hub <folder>` (December 3; or `RD_HUB_DIR`) runs the Hub's own `index.html`, served with its broker address
+pointed at this run's broker, which is started with `HUB_SESSION_SECRET` and a Hub settings bin (`HUB_CONFIG_BIN`,
+made in fakebin for the section). Everything else the Hub asks for off this machine (its fonts, icons and the safety
+check-in's script) is answered locally or blocked. It checks: no JSONBin key or bin id in the page; wrong PINs counted
+down to a wait shared with the portal's sign-in; signing in, the token in `hub_session_v1` with its old fields, 30
+days or a day; the broker's own token arriving with the settings and the portfolio loading with it; a default view
+saved on the person's own record alone; Change PIN signing the other devices out; the admin's list, Reset PIN,
+Disable, Remove, Add user and the last admin refused, all through the broker; a role change reaching the person's
+device; the pinned quarter saved merged; a sign-in from before the change ended without reading anything; a device's
+old JSONBin settings dropped; the users bin unreadable; an empty users bin showing "No accounts yet"; and twenty wrong
+tries from one network.
 
 ## smoke.js
 

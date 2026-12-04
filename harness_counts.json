@@ -10,6 +10,7 @@
   "core.test.js": 393,
   "hierarchy_broker.test.py": 9,
   "hierarchy_phase0.test.py": 40,
+  "hub_broker.test.py": 206,
   "kanban_done_sync.cjs": 43,
   "kanban_done_window.cjs": 30,
   "kanban_engine.cjs": 47,

@@ -253,6 +253,11 @@ app.include_router(usage_router)
 from auth_routes import auth_router
 import auth_routes
 app.include_router(auth_router)
+# the Hub's sign-in, users and shared settings, so the Hub page holds no JSONBin key (December 3, 2026):
+# hub_routes.py, hub_store.py
+from hub_routes import hub_router
+import hub_routes
+app.include_router(hub_router)
 
 _origins = [o.strip() for o in _env('ALLOWED_ORIGINS').split(',') if o.strip()]
 app.add_middleware(
@@ -278,6 +283,7 @@ def health():
         },
         'usage': usage_store.health(),
         'signin': auth_routes.configured(),
+        'hub': {'signin': hub_routes.configured(), 'settings': bool(_env('HUB_CONFIG_BIN'))},
     }
 
 

@@ -374,7 +374,8 @@ class StatePut(BaseModel):
 # objective ownership in its own portfolio doc, and mirroring that relationship
 # here would give one fact two homes.
 #
-# Read-only by design: there is no write path to the users bin in this broker.
+# This route is read-only. The users bin's one writer is the Hub's own routes (hub_routes.py, December 3, 2026),
+# which change it for the Hub's sign-in, settings and admin screens.
 # ---------------------------------------------------------------------------
 ROSTER_FIELDS = ("email", "name", "orgRole", "leadOf", "leadUnits", "leadDivisions", "disabled")
 USERS_BIN = os.environ.get("USERS_BIN")

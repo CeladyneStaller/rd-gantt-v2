@@ -1,11 +1,12 @@
 """
-auth_store.py: checking a Hub PIN for the Analysis Portal's own sign-in, and counting the wrong ones
-(December 3, 2026). The routes: auth_routes.py.
+auth_store.py: checking a Hub PIN for the Analysis Portal's own sign-in and the Hub's (both December 3, 2026), and
+counting the wrong ones, one count for both. The routes: auth_routes.py and hub_routes.py.
 
 The PIN is hashed exactly as the Hub hashes it (its deriveHash): PBKDF2-HMAC-SHA256 over the PIN's UTF-8 bytes,
 with the person's salt (base64) and iteration count from the users bin, 32 bytes, compared with their pinHash
 (base64) in constant time. Base64 is read in either alphabet, with or without padding, and compared as bytes.
-Nothing here writes to the users bin, and no hash or salt leaves this module.
+A new PIN (new_pin) is hashed the way the Hub's createUserRecord did: 16 random salt bytes, DEFAULT_ITERATIONS
+rounds, both as standard base64. Nothing here writes to the users bin, and no hash or salt leaves the broker.
 
 Wrong PINs:
 - 5 wrong PINs for one email lock it for 15 minutes; each lock after that is twice as long, up to a day
@@ -20,6 +21,7 @@ Kept in this process's memory: a redeploy forgets them.
 import base64
 import hashlib
 import hmac
+import os
 import threading
 import time
 
@@ -71,6 +73,13 @@ def iterations_of(v):
 def derive(pin, salt, iterations):
     """The Hub's deriveHash, as bytes: PBKDF2-HMAC-SHA256(the PIN as UTF-8, salt, iterations), 32 bytes."""
     return hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, iterations, 32)
+
+
+def new_pin(pin, iterations=DEFAULT_ITERATIONS, salt=None):
+    """The fields a record keeps for a new PIN, as the Hub's createUserRecord made them: {pinHash, salt, iterations}."""
+    salt = os.urandom(16) if salt is None else salt
+    return {"pinHash": base64.b64encode(derive(pin, salt, iterations)).decode("ascii"),
+            "salt": base64.b64encode(salt).decode("ascii"), "iterations": iterations}
 
 
 def norm_email(e):
@@ -196,3 +205,8 @@ class Users:
         with self._lock:
             self._users, self._at = users, now
         return users
+
+    def put(self, users, now):
+        """What the broker just wrote, so the next read here sees it (hub_routes.py)."""
+        with self._lock:
+            self._users, self._at = users, now

@@ -319,7 +319,17 @@ a real broker on this machine are described in `test/live/README.md`.
   up to a day, a right PIN or a quiet day clearing them; 20 wrong tries in an hour from one network address (the
   portal passes on Railway's `X-Real-IP`) lock that address until the oldest is an hour old. Counted in memory: a
   redeploy forgets them. The users bin is read through a 30-second cache. The portal's side is in its own repo
-  (`app/signin.py`, `app/templates/signin.html`).
+  (`app/signin.py`, `app/templates/signin.html`). It asks POST /auth/check every hour, with when the sign-in began,
+  so a PIN changed or reset since then ends it.
+- The Hub's sign-in (December 3), on the broker too, so the Hub page holds no JSONBin key and never sees a PIN hash:
+  broker/hub_routes.py (the routes) and broker/hub_store.py (the rules), tested by hub_broker.test.py. The same
+  wrong-PIN counts as the portal's; a 30-day sign-in (a day unticked) signed with `HUB_SESSION_SECRET` and checked
+  against the person's record on every call, so a role change, a disable or a removal counts within the 30-second
+  cache. The broker makes every change to the users bin (your own settings, your own PIN, and the admins' add, edit,
+  disable, remove and reset), one at a time; a PIN change or reset and a disable end the person's other sign-ins,
+  the portal's included. The Hub always keeps an admin who isn't disabled, and one CEO and one CTO. The Hub settings
+  bin (`HUB_CONFIG_BIN`) is read through the broker, which puts its own `BROKER_TOKEN` in place of any copy the bin
+  held. A users bin with nobody in it gets its first admin from `railway run python ops/hub_first_admin.py`.
 - Usage by the quarter hour (December 1): the pages (and the portal's) also send each count in the quarter hour it
   came in, and the broker keeps those as long as the day counts. Settings on the Usage page has a Time resolution,
   kept on the broker: 15 minutes, 30 minutes, Hour, Day (the default) or Month. It changes what the Overview, People,
