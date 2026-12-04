@@ -17,7 +17,8 @@ usage key (see Live behaviour in brief).
 
 The Usage page also shows the Analysis Portal (December 1) as a seventh app. The portal counts its own use at its
 own address (the portal repo's `app/templates/index.html`, `PortalUsage`) and its server passes the counts on to
-the broker; nothing for it is built here.
+the broker; nothing for it is built here. Since December 3 the portal has its own sign-in (the Hub's email and PIN),
+checked by the broker (`broker/auth_routes.py`, `broker/auth_store.py`); its counts are named by that sign-in.
 
 ## Build
 
@@ -304,18 +305,32 @@ a real broker on this machine are described in `test/live/README.md`.
   opening, its four tabs (Analysis, Recall, Comparisons, Trends), each active minute, and nine actions (`portal.run`,
   `compare`, `recall`, `plot`, `overlay`, `export`, `download`, `view`, `admin`), which the Usage page lists as its
   actions. Its page posts the counts to its own server, which passes them on to the broker with `USAGE_POST_TOKEN`
-  (the portal's counts only); the test portal's server isn't set up to, so it counts nothing. The Hub's portal tile
-  adds the Hub sign-in to the address (`#hub=`), which the page keeps in that browser until the sign-in ends, so
-  visits from a bookmark are named too; embedded in Confluence, or in a browser that hasn't come through the tile,
-  its counts carry no name.
+  (the portal's counts only); the test portal's server isn't set up to, so it counts nothing. Since December 3
+  everyone signs in to the portal itself, and its server writes the signed-in email on every batch it passes on
+  (the page sends no name), so its counts always carry one, embedded in Confluence too; the Usage page's note on the
+  portal says so, and puts any time counted without a name before the sign-in. The Hub's portal tile still adds
+  `#hub=` to the address: the sign-in page only fills in the email from it.
+- The portal's sign-in (December 3), on the broker: POST /auth/pin {email, pin, addr} and POST /auth/check {email},
+  only with `SIGNIN_TOKEN`, a secret the broker and the portal's server share (never the broker token the pages
+  carry). The PIN is hashed as the Hub hashes it (its `deriveHash`: PBKDF2-HMAC-SHA256 over the PIN's UTF-8 bytes,
+  the record's base64 salt and iterations, 32 bytes, base64) and compared with the record's `pinHash`; no hash or
+  salt leaves the broker, and an email that isn't in the users bin, is disabled or has no PIN gets the same answer,
+  after a hash of the same cost. Five wrong PINs lock the email for 15 minutes, each lock after that twice as long
+  up to a day, a right PIN or a quiet day clearing them; 20 wrong tries in an hour from one network address (the
+  portal passes on Railway's `X-Real-IP`) lock that address until the oldest is an hour old. Counted in memory: a
+  redeploy forgets them. The users bin is read through a 30-second cache. The portal's side is in its own repo
+  (`app/signin.py`, `app/templates/signin.html`).
 - Usage by the quarter hour (December 1): the pages (and the portal's) also send each count in the quarter hour it
   came in, and the broker keeps those as long as the day counts. Settings on the Usage page has a Time resolution,
   kept on the broker: 15 minutes, 30 minutes, Hour, Day (the default) or Month. It changes what the Overview, People,
   and Apps and features count in: 15 minutes shows the last hour, 6 hours or 24 hours against the same before, a
   bar each quarter hour over 24 hours, and People's strips over 6 hours; 30 minutes and Hour likewise (2, 12 and 48
   hours; 4 and 24 hours and 4 days); Month the last 1, 3 or 6 months, twelve months of bars, and strips over 12
-  months. Each period ends with the last whole unit, so a click shows at 15 minutes once its quarter hour is over
-  (reload the page to see it). Regulars, Gone quiet, what shipped and a person's own page stay in days. Counts from
+  months. Each period ends with the last whole unit, so a click shows at 15 minutes once its quarter hour is over.
+- As the counts come in (December 3): the live Usage page reads the settings and the last three days again every
+  minute while it shows (and, finer than a day, their quarter hours), at once when it shows again, and from Refresh;
+  the header says "Updated 2:31 PM", or "Not updated since 2:31 PM" when a refresh failed. The figures change only
+  when the counts did or a unit closed. By the day, periods end yesterday, so today's use shows the next day. Regulars, Gone quiet, what shipped and a person's own page stay in days. Counts from
   before December 1 have no time of day: Day and Month show them, the finer ones don't. A broker from before keeps
   Day, and the choice waits for its update.
 

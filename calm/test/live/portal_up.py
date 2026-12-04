@@ -4,6 +4,7 @@ portal_up.py: run the REAL Analysis Portal server (analysis-portal-lite, app.mai
 test of its usage counts (e2e.js, "Analysis Portal" section; December 1, 2026).
 
     python3 -I portal_up.py PORTAL_DIR [--usage-url URL --usage-token TOKEN] [--jobs-dir DIR] [--admin-code CODE]
+                            [--signin-token TOKEN --session-secret SECRET] [--signin off] [--frame-ancestors ORIGINS]
                             [--exit-with-parent]
 
 PORTAL_DIR is the analysis-portal-lite folder (the one holding app/ and scripts/). Its app is imported from there
@@ -16,7 +17,10 @@ Its environment: USAGE_URL and USAGE_TOKEN from --usage-url and --usage-token (w
 counts on to, and with what; unset without them, as on the test portal), JOBS_DIR=--jobs-dir (default a new
 temporary folder), ADMIN_CODE=--admin-code (unset without it), MAX_WORKERS=2. Every other JSONBIN_* or USAGE_*
 variable and every proxy variable is removed, so analyses run and nothing is stored or read elsewhere, and the
-process refuses to connect to any host but this one.
+process refuses to connect to any host but this one. The portal's own sign-in (December 3): SIGNIN_TOKEN and
+SESSION_SECRET from --signin-token and --session-secret (it asks the broker at USAGE_URL about PINs), SIGNIN from
+--signin (off: no sign-in, as a test portal), FRAME_ANCESTORS from --frame-ancestors; any other SIGNIN*,
+SESSION_SECRET or FRAME_ANCESTORS is removed too, so without them the portal opens nothing.
 """
 
 import argparse
@@ -36,6 +40,10 @@ def main():
     p.add_argument("--usage-token", default="")
     p.add_argument("--jobs-dir", default="")
     p.add_argument("--admin-code", default="")
+    p.add_argument("--signin-token", default="")
+    p.add_argument("--session-secret", default="")
+    p.add_argument("--signin", default="")
+    p.add_argument("--frame-ancestors", default="")
     p.add_argument("--exit-with-parent", action="store_true")
     args = p.parse_args()
 
@@ -44,7 +52,7 @@ def main():
         sys.exit("portal_up: no app/main.py under " + root)
 
     for k in list(os.environ):
-        if k.startswith(("JSONBIN", "USAGE_")) or k.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
+        if k.startswith(("JSONBIN", "USAGE_", "SIGNIN", "SESSION_SECRET", "FRAME_ANCESTORS")) or k.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
             del os.environ[k]
     if args.usage_url:
         os.environ["USAGE_URL"] = args.usage_url
@@ -55,6 +63,10 @@ def main():
     os.environ.pop("ADMIN_CODE", None)
     if args.admin_code:
         os.environ["ADMIN_CODE"] = args.admin_code
+    for k, v in (("SIGNIN_TOKEN", args.signin_token), ("SESSION_SECRET", args.session_secret), ("SIGNIN", args.signin),
+                 ("FRAME_ANCESTORS", args.frame_ancestors)):
+        if v:
+            os.environ[k] = v
 
     # nothing leaves this machine: a connection to any host but this one is refused
     real_connect = socket.socket.connect

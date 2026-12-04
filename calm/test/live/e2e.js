@@ -3589,21 +3589,57 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
 
 /* ---------------------------------------------------------------------------------------------- the Analysis Portal (December 1) */
 /* The portal at its own address counts its use as the apps do and posts the counts to its server, which passes them
-   on to the broker with the broker's usage-only token (USAGE_POST_TOKEN); the Hub's portal tile names the browser
-   (#hub=) until that Hub sign-in ends. --portal DIR (the analysis-portal-lite folder): its real server runs here
-   (portal_up.py, python -I; no JSONBin, nothing stored anywhere). Skipped without it. */
+   on to the broker with the broker's usage-only token (USAGE_POST_TOKEN). Since December 3 the portal has its own
+   sign-in: the Hub's email and PIN, which its server has this run's broker check (POST /auth/pin, with SIGNIN_TOKEN)
+   against the users bin, the PIN hashed as the Hub hashes it; the counts are named by that sign-in. --portal DIR (the
+   analysis-portal-lite folder): its real server runs here (portal_up.py, python -I; no JSONBin, nothing stored
+   anywhere). Skipped without it. */
 const PORTAL_DIR = arg('--portal', process.env.RD_PORTAL_DIR || '');
 const PORTAL_PROD = 'https://analysis-portal-production.up.railway.app';
 const USAGE_POST = 'e2e-usage-post-token';
+const SIGNIN_TOKEN = 'e2e-signin-token';
+const SESSION_SECRET = 'e2e-session-secret';
 /* the Hub's portal tile, word for word as it goes in the Hub's tools list (url of 'analysis-portal') */
 const HUB_TILE = "(s) => 'https://analysis-portal-production.up.railway.app/' + (s && s.email ? '#hub=' + btoa(JSON.stringify({ email: s.email, expiresAt: s.expiresAt })) : '')";
 const tileTo = (server, who) => (0, eval)(HUB_TILE)(live.hubSession(who.email, who.orgRole, who.ttlMs)).replace(PORTAL_PROD, server);
+/* the Hub's deriveHash, line for line, in Node's WebCrypto: a PIN as the Hub stores it */
+async function hubPinHash(pin, saltB64, iterations) {
+  const subtle = require('crypto').webcrypto.subtle;
+  const baseKey = await subtle.importKey('raw', new TextEncoder().encode(pin), { name: 'PBKDF2' }, false, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'PBKDF2', salt: new Uint8Array(Buffer.from(saltB64, 'base64')), iterations: iterations, hash: 'SHA-256' }, baseKey, 256);
+  return Buffer.from(new Uint8Array(bits)).toString('base64');
+}
+/* PINs for some of the sample's people, set in the users bin as the Hub sets them (and anything else changed in their
+   records); the broker restarted, so it reads the bin afresh. The section after resets the bin. */
+async function setPeople(change) {
+  const rec = (await broker.readDoc('users')).record;
+  for (const u of rec.users) {
+    const c = change[u.email];
+    if (!c) continue;
+    if (c.pin) { const salt = Buffer.from('e2e salt for ' + u.email).toString('base64'); Object.assign(u, { salt: salt, iterations: 2000, pinHash: await hubPinHash(c.pin, salt, 2000) }); }
+    if ('disabled' in c) u.disabled = c.disabled;
+  }
+  await broker.writeRaw('users', rec);
+  await broker.restart();
+}
+/* a sign-in as the portal's server signs it (app/signin.py), standing in for time passing */
+function portalCookie(url, p) {
+  const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const body = b64u(JSON.stringify(p));
+  const mac = require('crypto').createHmac('sha256', SESSION_SECRET).update('v1.' + body).digest();
+  return { name: 'portal_session', value: 'v1.' + body + '.' + b64u(mac), domain: new URL(url).hostname, path: '/', httpOnly: true, secure: true, sameSite: 'Lax' };
+}
+/* the portal's cookies in a browser (Playwright's filter by address leaves out Secure ones at an http:// address) */
+const portalCookies = async (ctx) => (await ctx.cookies()).filter((c) => c.domain === '127.0.0.1' && /^portal_/.test(c.name));
 /* the portal's real server (portal_up.py, run isolated from another folder): {url, stop()} */
 function startPortal(dir, o) {
   const args = ['-I', path.join(__dirname, 'portal_up.py'), path.resolve(dir), '--exit-with-parent'];
   if (o.usageUrl) args.push('--usage-url', o.usageUrl, '--usage-token', o.usageToken);
   if (o.jobsDir) args.push('--jobs-dir', o.jobsDir);
   if (o.adminCode) args.push('--admin-code', o.adminCode);
+  if (o.signinToken) args.push('--signin-token', o.signinToken, '--session-secret', o.sessionSecret);
+  if (o.signin) args.push('--signin', o.signin);
+  if (o.frameAncestors) args.push('--frame-ancestors', o.frameAncestors);
   const group = process.platform !== 'win32';
   const proc = require('child_process').spawn(process.env.RD_PYTHON || (group ? 'python3' : 'python'), args, { cwd: os.tmpdir(), stdio: ['ignore', 'pipe', 'pipe'], detached: group });
   const err = [];
@@ -3647,6 +3683,8 @@ const JSZIP = [() => require.resolve('jszip/dist/jszip.min.js'), () => '/opt/npm
 const PORTAL_CDN = JSZIP ? { 'cdnjs\\.cloudflare\\.com/ajax/libs/jszip/': JSZIP } : {};
 /* the portal reads its stored runs from JSONBin, which this run doesn't reach: its 502s are expected here */
 const NO_STORE = /status of 502 \(Bad Gateway\) \(http:\/\/127\.0\.0\.1:\d+\/api\/(view\/runs|admin\/unlock)/;
+/* a wrong PIN, a lock: the sign-in's own answers (401, 429), which the browser logs */
+const SIGNIN_NO = /status of (401 \(Unauthorized\)|429 \(Too Many Requests\)) \(http:\/\/127\.0\.0\.1:\d+\/api\/signin\)/;
 /* the portal's rows on the broker today, by person, src and kind:key, once the server has passed them on */
 async function portalRows(want) {
   let rows = [];
@@ -3656,8 +3694,18 @@ async function portalRows(want) {
 const sumRows = (rows) => { const s = {}; rows.forEach((x) => { const k = x.kind + ':' + x.key; s[k] = (s[k] || 0) + x.n; }); return s; };
 /* the page goes out of sight, in a frame of its own */
 const hideFrame = (f) => f.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+/* the sign-in page's message, once it shows one */
+const signinSays = async (pg) => { await pg.waitForSelector('#signinMsg:not([hidden])', { timeout: 15000 }); return pg.locator('#signinMsg').innerText(); };
+/* a sign-in tried that won't let anyone in: what the page then says */
+async function refusedSays(pg, email, pin) {
+  await pg.fill('#signinEmail', email);
+  await pg.fill('#signinPin', pin);
+  await pg.click('#signinBtn');
+  await pg.waitForFunction(() => !document.getElementById('signinBtn').disabled, null, { timeout: 15000 });
+  return signinSays(pg);
+}
 
-add('Analysis Portal: at its own address it counts its use through its server, named by the Hub\'s tile', async () => {
+add('Analysis Portal: its own sign-in, and its use counted through its server in the name signed in', async () => {
   if (!PORTAL_DIR || !fs.existsSync(path.join(PORTAL_DIR, 'app', 'main.py'))) { console.log('   skipped: pass --portal <the analysis-portal-lite folder>'); return; }
   const USG = require(path.join(live.CALM, 'apps', 'usage', 'engine.js'));
   const roster = ((await broker.api('/roster')).body || {}).users || [];
@@ -3667,25 +3715,56 @@ add('Analysis Portal: at its own address it counts its use through its server, n
   fs.mkdirSync(path.join(tmp, 'jobs'));
   fs.mkdirSync(path.join(tmp, 'jobs-test'));
   const csvs = [['E2E-ELX-01', 0], ['E2E-ELX-02', 0.015]].map(([name, dv]) => { const f = path.join(tmp, name + '.csv'); fs.writeFileSync(f, polcurveCsv(dv)); return [name, f]; });
-  let portal = null, testPortal = null, embedSite = null;
+  /* Toru and Maya have PINs, as the Hub keeps them; the sample's own are no PINs at all */
+  await setPeople({ [LEAD.email]: { pin: '4821' }, [IC.email]: { pin: '1357' } });
+  const TORU = roster.find((u) => u.email === LEAD.email).name;
+  /* a wiki page elsewhere (Confluence, say), at another site than the portal's: localhost, where the portal is 127.0.0.1 */
+  fs.writeFileSync(path.join(tmp, 'embed.html'), '<!DOCTYPE html><title>A wiki page</title><iframe id="p" src="about:blank" style="width:1200px;height:800px"></iframe>');
+  let portal = null, testPortal = null, embedSite = null, otherSite = null;
   try {
-    /* the production portal passes its counts on to this run's broker; the test portal isn't told where the broker is */
-    portal = await startPortal(PORTAL_DIR, { usageUrl: broker.url, usageToken: USAGE_POST, jobsDir: path.join(tmp, 'jobs'), adminCode: 'e2e-admin-code' });
-    testPortal = await startPortal(PORTAL_DIR, { jobsDir: path.join(tmp, 'jobs-test') });
+    embedSite = await live.serve({ files: { 'embed.html': path.join(tmp, 'embed.html') } });
+    otherSite = await live.serve({ files: { 'embed.html': path.join(tmp, 'embed.html') } });
+    const wikiUrl = embedSite.url('embed.html').replace('127.0.0.1', 'localhost');
+    /* the production portal asks this run's broker about PINs and passes its counts on to it, and lets the wiki frame it;
+       the test portal has no sign-in (SIGNIN=off) and isn't told where the broker is */
+    portal = await startPortal(PORTAL_DIR, { usageUrl: broker.url, usageToken: USAGE_POST, jobsDir: path.join(tmp, 'jobs'), adminCode: 'e2e-admin-code',
+      signinToken: SIGNIN_TOKEN, sessionSecret: SESSION_SECRET, frameAncestors: new URL(wikiUrl).origin });
+    testPortal = await startPortal(PORTAL_DIR, { jobsDir: path.join(tmp, 'jobs-test'), signin: 'off' });
 
-    /* Toru opens it from the Hub's tile: no broker token and no Hub sign-in at the portal's address, only the tile's */
+    /* ── signing in ───────────────────────────────────────────────────────────────────────────────────────────── */
+    /* Toru opens it from the Hub's tile: the sign-in page, his email filled in from the tile, nothing else of the portal */
     let r = await live.open(browser, tileTo(portal.url, LEAD), { token: null, cdn: PORTAL_CDN });
+    const asked = [];
+    r.page.on('request', (q) => { const u = new URL(q.url()); if (u.origin === portal.url) asked.push(q.method() + ' ' + u.pathname); });
+    await r.page.waitForSelector('#signinEmail', { timeout: 30000 });
+    T.eq('portal: from the Hub\'s tile, the sign-in page, the email filled in, the cursor in PIN, the address clean',
+      [await r.page.locator('#signinEmail').inputValue(), await r.page.evaluate(() => document.activeElement && document.activeElement.id), r.page.url()],
+      [LEAD.email, 'signinPin', portal.url + '/']);
+    T.eq('portal: nothing else of it before signing in: no tabs, no scripts, no counts', [await r.page.locator('#tab-analysis').count(), await r.page.evaluate(() => typeof window.PortalUsage), asked],
+      [0, 'undefined', []]);
+    T.eq('portal: its fine print', await r.page.locator('#signinFine').innerText(), 'The same email and PIN as the Hub. This browser stays signed in for 30 days, or until you sign out.');
+    await r.page.fill('#signinPin', '1111');
+    await r.page.click('#signinBtn');
+    T.eq('portal: a wrong PIN, said, with the tries left', await signinSays(r.page), 'That email and PIN don’t match. 4 more tries, then a 15-minute wait.');
+    T.eq('portal: the PIN box emptied, the cursor in it', [await r.page.locator('#signinPin').inputValue(), await r.page.evaluate(() => document.activeElement.id)], ['', 'signinPin']);
+    await r.page.fill('#signinPin', '4821');
+    await r.page.click('#signinBtn');
+    await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
+    T.eq('portal: the right PIN, and the portal opens with him signed in at the right of its header', [await r.page.locator('#whoBox .who-name').innerText(),
+      await r.page.locator('#whoBox').getAttribute('title'), await r.page.locator('#signOutBtn').isVisible(), r.page.url()], [TORU, LEAD.email, true, portal.url + '/']);
+    const ck = (await portalCookies(r.ctx)).find((c) => c.name === 'portal_session');
+    T.eq('portal: kept in a cookie no page script reads, sent over HTTPS only, not to other sites\' requests, for 30 days and a week',
+      ck && [ck.httpOnly, ck.secure, ck.sameSite, Math.round((ck.expires * 1000 - Date.now()) / 86400000)], [true, true, 'Lax', 37]);
+    T.eq('portal: the page can\'t read it', await r.page.evaluate(() => document.cookie.indexOf('portal_session')), -1);
     const relayed = [];
     const watch = (pg) => pg.on('response', (x) => { if (new URL(x.url()).pathname === '/api/usage') relayed.push(x.request().method() + ' ' + x.status()); });
     watch(r.page);
-    await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
-    T.eq('portal: the tile\'s sign-in kept in this browser, and the address left clean', await r.page.evaluate(() => [location.href, (JSON.parse(localStorage.getItem('portal_hub_v1')) || {}).email]),
-      [portal.url + '/', LEAD.email]);
     await r.page.waitForFunction(() => Array.from(document.querySelectorAll('#sel option')).some((o) => o.value === 'Electrolyzer Pol Curve'), null, { timeout: 30000 });
     T.eq('portal: its scripts, from its server', await r.page.evaluate(() => Array.from(document.querySelectorAll('#sel option')).map((o) => o.value).filter(Boolean)),
       ['FC Durability', 'Fuel Cell Full Analysis', 'Electrolyzer Pol Curve', 'Electrolyzer Durability']);
     T.eq('portal: the tabs and actions it counts are the Usage page\'s', await r.page.evaluate(() => [PortalUsage.TABS, PortalUsage.ACTIONS]),
       [USG.TABS.portal.map((t) => t[0]), Object.keys(USG.SHEETS).filter((k) => /^portal\./.test(k)).map((k) => k.slice(7))]);
+    T.eq('portal: nothing of the tile kept in the browser', await r.page.evaluate(() => localStorage.getItem('portal_hub_v1')), null);
 
     /* two analyses, uploaded and run on the portal's server; their results downloaded and compared */
     const runs = [];
@@ -3706,7 +3785,7 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     T.ok(links.length === 3 && links.every((h) => h.indexOf('/api/download/') === 0), 'portal: its two plots and workbook, each from its server');
     await job.locator('button.fg-view').first().click();
     const img = await (await r.page.waitForFunction(() => { const i = document.getElementById('lb-img'); return i && i.complete && i.naturalWidth > 0 && [i.naturalWidth, i.src]; }, null, { timeout: 15000 })).jsonValue();
-    T.ok(img[0] > 100 && img[1].indexOf(portal.url + '/api/download/') === 0, 'portal: a plot opens in the page');
+    T.ok(img[0] > 100 && img[1].indexOf(portal.url + '/api/download/') === 0, 'portal: a plot opens in the page (its image sent with the sign-in)');
     await r.page.keyboard.press('Escape');
     let [dl] = await Promise.all([r.page.waitForEvent('download', { timeout: 30000 }), job.locator('a.dl-link').first().click()]);
     T.ok(/\.xlsx$/.test(dl.suggestedFilename()) && fs.statSync(await dl.path()).size > 1000, 'portal: the workbook downloads');
@@ -3727,23 +3806,23 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     await r.page.locator('#tab-view').click();
     await waitText(r, 'Could not load history: HTTP 502');
     await r.page.locator('#tab-analysis').click();
-    /* Admin: the code goes to the server and its answer comes back; a gate that didn't open isn't counted */
+    /* Admin: still its own code, as before; the code goes to the server and its answer comes back */
     await r.page.locator('#adminBtn').click();
     await r.page.locator('#admCode').fill('e2e-admin-code');
     await r.page.locator('#admUnlockBtn').click();
     const answer = await live.waitFor(async () => { const t = await r.page.locator('#admGateErr').innerText(); return t.trim() && t; }, { timeout: 15000, what: 'the server\'s answer to the code' });
-    T.ok(/JSONBIN_API_KEY env var is not set/.test(answer), 'portal: Admin\'s code reached the server (accepted), and its answer came back: no store here');
+    T.ok(/JSONBIN_API_KEY env var is not set/.test(answer), 'portal: signed in, Admin still asks for its code; the code reached the server (accepted), and its answer came back: no store here');
     await r.page.locator('#admGate').getByRole('button', { name: 'Cancel', exact: true }).click();
     await r.page.keyboard.press('Shift');
     await hidePage(r);
     await live.waitFor(async () => relayed.length > 0, { timeout: 10000, what: 'the portal\'s counts when hidden' });
     T.ok(relayed.every((x) => x === 'POST 204'), 'portal: its counts went to its own server as POST /api/usage (204)');
     T.eq('portal: the page itself calls no broker', [r.log.broker.length, r.log.prodBroker, r.log.blocked], [0, [], []]);
-    T.eq('portal: no error but its store\'s 502s', clean(r, NO_STORE), []);
+    T.eq('portal: no error but its store\'s 502s and the wrong PIN\'s 401', clean(r, new RegExp(NO_STORE.source + '|' + SIGNIN_NO.source)), []);
 
-    /* on the broker: Toru's use, by tab and action, passed on by the portal's server; Admin not opened, not counted */
+    /* on the broker: Toru's use, by tab and action, passed on by the portal's server in his name; Admin not opened, not counted */
     let rows = await portalRows((rs) => sumRows(rs)['sheet:portal.compare'] === 1);
-    T.ok(rows.length > 0 && rows.every((x) => x.email === LEAD.email && x.src === 'direct' && x.dev === 'desktop'), 'portal: counted for Toru, opened directly, on a desktop');
+    T.ok(rows.length > 0 && rows.every((x) => x.email === LEAD.email && x.src === 'direct' && x.dev === 'desktop'), 'portal: counted for Toru, by his sign-in, opened directly, on a desktop');
     const sum = sumRows(rows);
     T.ok(sum['active:'] >= 1, 'portal: an active minute');
     delete sum['active:'];
@@ -3753,8 +3832,7 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     const pq = (await slotRowsOf(qNow() - 96, qNow())).filter((x) => x.app === 'portal' && x.email === LEAD.email);
     T.eq('portal: its quarter hours, passed on, add up to the day\'s', byCount(pq), byCount(rows));
 
-    /* a bookmark in the same browser, later: no tile, still Toru */
-    const n0 = rows.length;
+    /* a bookmark in the same browser, later: still signed in, still Toru */
     const bm = await r.ctx.newPage();
     watch(bm);
     await bm.goto(portal.url + '/', { waitUntil: 'load' });
@@ -3762,37 +3840,134 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     await bm.locator('#tab-trends').click();
     await bm.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
     rows = await portalRows((rs) => rs.filter((x) => x.kind === 'open').reduce((a, x) => a + x.n, 0) === 2);
-    T.eq('portal from a bookmark: counted for Toru, as the tile named this browser', [rows.filter((x) => x.kind === 'open').map((x) => x.email + ':' + x.n), rows.every((x) => x.email === LEAD.email)],
+    T.eq('portal from a bookmark: still signed in, counted for Toru', [rows.filter((x) => x.kind === 'open').map((x) => x.email + ':' + x.n), rows.every((x) => x.email === LEAD.email)],
       [[LEAD.email + ':2'], true]);
-    /* Toru's Hub sign-in over: from then on, counted without a name */
-    await bm.evaluate(() => { const s = JSON.parse(localStorage.getItem('portal_hub_v1')); s.expiresAt = Date.now() - 1000; localStorage.setItem('portal_hub_v1', JSON.stringify(s)); });
+
+    /* a day on: the server asks the broker whether he is still on the roster, and renews the sign-in */
+    const now = Date.now();
+    await r.ctx.addCookies([portalCookie(portal.url, { e: LEAD.email, n: 'Toru', exp: now + 10 * 86400000, chk: now - 86400000 - 60000 })]);
     await bm.reload({ waitUntil: 'load' });
     await bm.waitForSelector('#tab-trends', { timeout: 30000 });
-    await bm.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
-    rows = await portalRows((rs) => rs.some((x) => x.email === '' && x.kind === 'open'));
-    T.eq('portal after the Hub sign-in ends: counted, without a name', rows.filter((x) => x.email === '' && x.kind === 'open').map((x) => x.src + ':' + x.n), ['direct:1']);
+    const renewed = (await portalCookies(r.ctx)).find((c) => c.name === 'portal_session');
+    const pay = JSON.parse(Buffer.from(renewed.value.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
+    T.eq('portal a day on: checked with the broker, still on the roster, the sign-in renewed with the roster\'s name, its end unchanged',
+      [Math.abs(pay.chk - Date.now()) < 60000, pay.n, pay.exp === now + 10 * 86400000, await bm.locator('#whoBox .who-name').innerText()], [true, TORU, true, TORU]);
+    /* past its 30 days, while a page is open: the next request is refused, and the page goes back to the sign-in, which says so */
+    await r.ctx.addCookies([portalCookie(portal.url, { e: LEAD.email, n: TORU, exp: Date.now() - 1000, chk: Date.now() - 2000 })]);
+    await bm.locator('#tab-view').click();
+    T.eq('portal past its 30 days: back to the sign-in, saying it ended', await signinSays(bm), 'Your sign-in has ended. Sign in again.');
+    T.eq('portal: and the ended cookie gone', (await portalCookies(r.ctx)).filter((c) => c.name === 'portal_session').length, 0);
+    await bm.fill('#signinEmail', LEAD.email);
+    await bm.fill('#signinPin', '4821');
+    await bm.click('#signinBtn');
+    await bm.waitForSelector('#tab-trends', { timeout: 30000 });
+    /* Sign out: the counts waiting sent first, then the sign-in page saying so; the sign-in gone from this browser */
+    await bm.locator('#tab-compare').click();
+    await bm.locator('#signOutBtn').click();
+    T.eq('portal Sign out: the sign-in page, saying so', await signinSays(bm), 'You’ve signed out on this browser.');
+    T.eq('portal Sign out: the sign-in gone, the address as it was', [(await portalCookies(r.ctx)).filter((c) => /^portal_/.test(c.name)).length, bm.url()], [0, portal.url + '/']);
+    rows = await portalRows((rs) => (sumRows(rs)['tab:compare'] || 0) === 2);
+    T.eq('portal Sign out: what was waiting counted before it, for Toru', [sumRows(rows)['tab:compare'], rows.every((x) => x.email === LEAD.email)], [2, true]);
+    const ap = await (await bm.request.get(portal.url + '/api/jobs')).status();
+    T.eq('portal signed out: its API answers 401', ap, 401);
     await bm.close();
+    await r.close();
 
-    /* embedded in another site (Confluence, say), in the same browser: the frame can't see what the tile kept, so no name */
-    embedSite = await live.serve({ files: { 'embed.html': path.join(tmp, 'embed.html') } });
-    fs.writeFileSync(path.join(tmp, 'embed.html'), '<!DOCTYPE html><title>A wiki page</title><iframe id="p" src="' + portal.url + '/" style="width:1200px;height:800px"></iframe>');
+    /* five wrong PINs for Maya lock her email; the right one is refused until the lock ends */
+    r = await live.open(browser, portal.url + '/', { token: null, cdn: PORTAL_CDN });
+    await r.page.waitForSelector('#signinEmail', { timeout: 30000 });
+    T.eq('portal at its own address, no tile: the email box takes the cursor', await r.page.evaluate(() => document.activeElement.id), 'signinEmail');
+    const says = [];
+    for (let i = 0; i < 5; i++) says.push(await refusedSays(r.page, IC.email, '000' + i));
+    T.eq('portal: five wrong PINs, 4 tries left down to 1, then locked', says.slice(0, 4).map((x) => /(\d) more tr/.exec(x)[1]), ['4', '3', '2', '1']);
+    T.ok(/^Too many wrong PINs for this email\. Try again after \d{1,2}:\d\d (AM|PM)( tomorrow)?\.$/.test(says[4]), 'portal: the fifth locks her email, until a time (' + says[4] + ')');
+    T.eq('portal: while locked, even the right PIN is refused', [await refusedSays(r.page, IC.email, '1357'), await r.page.locator('#tab-analysis').count()], [says[4], 0]);
+    T.eq('portal: no error but the sign-in\'s own answers', clean(r, SIGNIN_NO), []);
+    await r.close();
+
+    /* ── inside a wiki page at another site: it signs in there, kept apart from the portal's own tab ───────────────── */
+    r = await live.open(browser, portal.url + '/', { token: null, cdn: PORTAL_CDN });
+    await r.page.fill('#signinEmail', LEAD.email);
+    await r.page.fill('#signinPin', '4821');
+    await r.page.click('#signinBtn');
+    await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
     const wiki = await r.ctx.newPage();
-    await wiki.goto(embedSite.url('embed.html').replace('127.0.0.1', 'localhost'), { waitUntil: 'load' });
-    const frame = await live.waitFor(async () => { const f = wiki.frames().find((x) => x.url().indexOf(portal.url) === 0); return f && (await f.locator('#tab-trends').count()) && f; }, { timeout: 30000, what: 'the embedded portal' });
+    const crossSite = [];
+    /* the wiki page's own requests only, not the portal's inside its frame */
+    wiki.on('response', (x) => { if (new URL(x.url()).pathname === '/api/usage' && x.request().method() === 'POST' && x.request().frame() === wiki.mainFrame()) crossSite.push(x.status()); });
+    await wiki.goto(wikiUrl, { waitUntil: 'load' });
+    await wiki.evaluate((u) => { document.getElementById('p').src = u; }, portal.url + '/');
+    let frame = await live.waitFor(async () => { const f = wiki.frames().find((x) => x.url().indexOf(portal.url) === 0); return f && (await f.locator('#signinForm:not([hidden])').count()) && f; },
+      { timeout: 30000, what: 'the sign-in inside the wiki page' });
+    T.eq('portal in a wiki page: its own sign-in, though the browser is signed in at the portal\'s address: one line, no fine print',
+      [await frame.locator('#signinSub').innerText(), await frame.locator('#signinFine').isVisible(), await frame.locator('#themeToggle').isVisible()], ['Sign in to see this view.', false, false]);
+    await frame.fill('#signinEmail', LEAD.email);
+    await frame.fill('#signinPin', '4821');
+    await frame.click('#signinBtn');
+    frame = await live.waitFor(async () => { const f = wiki.frames().find((x) => x.url().indexOf(portal.url) === 0); return f && (await f.locator('#tab-trends').count()) && f; },
+      { timeout: 30000, what: 'the portal inside the wiki page' });
+    const all = await portalCookies(r.ctx);
+    T.eq('portal in a wiki page: signed in there, with a cookie of its own for that site, the portal\'s own kept as it was',
+      all.filter((c) => /^portal_/.test(c.name)).map((c) => [c.name, c.sameSite, c.partitionKey ? 'partitioned' : 'not']).sort(),
+      [['portal_embed', 'None', 'partitioned'], ['portal_session', 'Lax', 'not']]);
     await frame.locator('#tab-view').click();
     await hideFrame(frame);
     rows = await portalRows((rs) => rs.some((x) => x.src === 'embed'));
-    T.eq('portal embedded in another site: counted without a name, as embedded', rows.filter((x) => x.src === 'embed').map((x) => x.email + ':' + x.kind + ':' + x.key).sort(),
-      [':active:', ':open:', ':tab:analysis', ':tab:view']);
+    T.eq('portal in a wiki page: counted for Toru, as embedded', rows.filter((x) => x.src === 'embed').map((x) => x.email + ':' + x.kind + ':' + x.key).sort(),
+      [LEAD.email + ':active:', LEAD.email + ':open:', LEAD.email + ':tab:analysis', LEAD.email + ':tab:view']);
+    T.eq('portal: no count anywhere without a name', (await usageRows(today, today)).filter((x) => x.app === 'portal' && !x.email).length, 0);
+    /* the wiki page's own script trying a change at the portal with the browser's sign-in: refused */
+    await wiki.evaluate((u) => fetch(u + '/api/usage', { method: 'POST', mode: 'no-cors', credentials: 'include', body: '{"counts":[]}' }).catch(() => null), portal.url);
+    await live.waitFor(async () => crossSite.length > 0, { timeout: 10000, what: 'the wiki\'s request' });
+    T.eq('portal: a change asked from another site\'s page, with the sign-in: 403', crossSite, [403]);
+    /* Sign out inside the wiki page: that sign-in only */
+    await frame.locator('#signOutBtn').click();
+    frame = await live.waitFor(async () => { const f = wiki.frames().find((x) => x.url().indexOf(portal.url) === 0); return f && (await f.locator('#signinMsg:not([hidden])').count()) && f; },
+      { timeout: 30000, what: 'the sign-in inside the wiki page again' });
+    await r.page.reload({ waitUntil: 'load' });
+    T.eq('portal: signed out inside the wiki page; still signed in at its own address', [await frame.locator('#signinMsg').innerText(), await r.page.locator('#whoBox').count()],
+      ['You’ve signed out on this browser.', 1]);
     await wiki.close();
+    /* a browser that won't keep a sign-in inside another site's page: no PIN box, the view offered in a new tab */
+    const wiki2 = await r.ctx.newPage();
+    await wiki2.route(portal.url + '/api/signin/probe?check=1', (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"kept":false}' }));
+    await wiki2.goto(wikiUrl, { waitUntil: 'load' });
+    await wiki2.evaluate((u) => { document.getElementById('p').src = u; }, portal.url + '/?from=wiki');
+    frame = await live.waitFor(async () => { const f = wiki2.frames().find((x) => x.url().indexOf(portal.url) === 0); return f && (await f.locator('#signinGate:not([hidden])').count()) && f; },
+      { timeout: 30000, what: 'the gate inside the wiki page' });
+    T.eq('portal in a wiki page, in a browser that won\'t keep its sign-in: no PIN box, the view at its own address in a new tab',
+      [await frame.locator('#signinForm').isVisible(), await frame.locator('#signinOpen').getAttribute('href'), await frame.locator('#signinOpen').getAttribute('target')],
+      [false, portal.url + '/?from=wiki', '_blank']);
+    await wiki2.close();
+    /* a site the portal doesn't name in FRAME_ANCESTORS: the browser won't show it in a frame there */
+    const odd = await r.ctx.newPage();
+    const refused = [];
+    odd.on('console', (m) => { if (/frame-ancestors/.test(m.text())) refused.push(m.text()); });
+    await odd.goto(otherSite.url('embed.html').replace('127.0.0.1', 'localhost'), { waitUntil: 'load' });
+    await odd.evaluate((u) => { document.getElementById('p').src = u; }, portal.url + '/');
+    await live.waitFor(async () => refused.length > 0, { timeout: 15000, what: 'the browser refusing the frame' }).catch(() => {});
+    T.eq('portal in another site\'s page that isn\'t named: not shown', [refused.length > 0, await Promise.all(odd.frames().map((f) => f.locator('#signinForm, #tab-trends').count().catch(() => 0))).then((n) => n.reduce((a, b) => a + b, 0))],
+      [true, 0]);
+    await odd.close();
     await r.close();
 
-    /* the test portal: its page counts as the production one, and its server drops the counts */
+    /* disabled in the Hub: out at the next daily check */
+    await setPeople({ [LEAD.email]: { disabled: true } });
+    r = await live.open(browser, portal.url + '/api/signin/me', { token: null, cdn: PORTAL_CDN });
+    await r.ctx.addCookies([portalCookie(portal.url, { e: LEAD.email, n: TORU, exp: Date.now() + 5 * 86400000, chk: Date.now() - 86400000 - 60000 })]);
+    await r.page.goto(portal.url + '/', { waitUntil: 'load' });
+    T.eq('portal: disabled in the Hub, out at the next daily check, the sign-in page saying it ended', await signinSays(r.page), 'Your sign-in has ended. Sign in again.');
+    T.eq('portal: and can\'t sign in again', (await refusedSays(r.page, LEAD.email, '4821')).indexOf('That email and PIN don’t match.'), 0);
+    await r.close();
+
+    /* the test portal (SIGNIN=off): open with no sign-in, as before; its page counts as the production one, and its
+       server drops the counts */
     const before = (await usageRows(today, today)).filter((x) => x.app === 'portal').length;
     r = await live.open(browser, tileTo(testPortal.url, LEAD), { token: null, cdn: PORTAL_CDN });
     const testPosts = [];
     r.page.on('response', (x) => { if (new URL(x.url()).pathname === '/api/usage') testPosts.push(x.status()); });
     await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
+    T.eq('test portal: open with no sign-in, no name or Sign out in its header', [await r.page.locator('#whoBox').count(), await r.page.locator('#signOutBtn').count()], [0, 0]);
     await r.page.locator('#tab-compare').click();
     await hidePage(r);
     await live.waitFor(async () => testPosts.length > 0, { timeout: 10000, what: 'the test portal\'s counts' });
@@ -3809,7 +3984,7 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     const acts = await r.page.locator('[data-k="us-asheets"] tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.cells[0].innerText.trim(), tr.cells[3].innerText.trim(), tr.cells[4].innerText.trim()]));
     T.eq('usage: its actions, by name, uses in twelve weeks and when last used', [await r.page.locator('[data-k="us-asheets"] th').first().innerText(), acts.slice().sort()],
       ['Action', [['Compare uploaded runs', '1', shortDay(today)], ['Download results', '2', shortDay(today)], ['Run an analysis', '2', shortDay(today)]]]);
-    T.ok(/^Named once someone has opened it from the Hub in that browser/.test(await r.page.locator('[data-k="us-anote"]').innerText()), 'usage: says who the portal\'s counts name');
+    T.eq('usage: says everyone signs in to the portal', await r.page.locator('[data-k="us-anote"]').innerText(), 'Everyone signs in to the portal, so its counts carry a name.');
     T.eq('usage: a link to the portal at its own address', await r.page.getByRole('link', { name: 'Open the Analysis Portal', exact: true }).getAttribute('href'), PORTAL_PROD + '/');
     T.eq('usage: no errors', clean(r), []);
     await r.close();
@@ -3817,6 +3992,7 @@ add('Analysis Portal: at its own address it counts its use through its server, n
     if (portal) await portal.stop();
     if (testPortal) await testPortal.stop();
     if (embedSite) await embedSite.close();
+    if (otherSite) await otherSite.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
@@ -4009,7 +4185,8 @@ add('Pages first: the new pages work with the broker from before the patch', asy
   for (const f of Object.values(FILES)) {
     if (!fs.existsSync(path.join(PAGES, f))) { console.log('FAIL missing ' + path.join(PAGES, f) + ' (run python build.py first)'); process.exit(1); }
   }
-  broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST } });
+  broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST,
+    SIGNIN_TOKEN: SIGNIN_TOKEN } });
   site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])) });
   browser = await live.chromium.launch();
   const t0 = Date.now();

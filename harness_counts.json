@@ -25,6 +25,7 @@
   "rdcore_resolve.test.py": 15,
   "roster_projection.test.py": 26,
   "sg_complete.cjs": 6,
+  "signin_broker.test.py": 100,
   "stat_key_reads.cjs": 56,
   "usage_broker.test.py": 134
 }

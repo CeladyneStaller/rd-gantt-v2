@@ -51,10 +51,18 @@ first; this file adds what changes when Calm talks to the real broker.
   trends), `active`, and `sheet` with `portal.<action>`. The page posts them to its own server (POST /api/usage, no
   credential), which passes them on to POST /usage with the broker's `USAGE_POST_TOKEN` (`USAGE_URL` and
   `USAGE_TOKEN` on the portal's server; unset, as on the test portal, the counts are dropped). The broker takes that
-  token for the portal's counts only (403 for another app's) and for nothing else. Who: the Hub's portal tile adds
-  `#hub=<base64 of {email, expiresAt}>` to the portal's address; the page keeps it (`portal_hub_v1`) until
-  `expiresAt` and takes it out of the address at once. Its batches carry `slots` too (December 1), and its server
-  passes them on when they're a list.
+  token for the portal's counts only (403 for another app's) and for nothing else. Who: since December 3 the
+  portal's own sign-in (below); its server writes the signed-in email on every batch and the page sends none. The
+  Hub's portal tile still adds `#hub=<base64 of {email, expiresAt}>` to the address; the sign-in page fills in the
+  email from it, and the portal's page only takes it out of the address. Its batches carry `slots` too (December 1),
+  and its server passes them on when they're a list.
+- The portal's own sign-in (December 3). Its server (the portal repo's app/signin.py) asks the broker: POST
+  /auth/pin {email, pin, addr} -> 200 {ok, email, name, orgRole} | 401 {reason: "wrong", left, lockMinutes} | 429
+  {reason: "locked", scope: "email" | "addr", until} | 503 {reason: "unavailable"} (the users bin unreadable; not
+  counted), and once a day for each sign-in POST /auth/check {email} -> {ok, active, email, name, orgRole} (active:
+  in the users bin and not disabled). Both only with `SIGNIN_TOKEN` (401 otherwise, 503 when unset). The broker hashes
+  the PIN the Hub's way against the users bin and counts wrong PINs by email and by network address
+  (broker/auth_store.py). /health says `signin: true` when `SIGNIN_TOKEN` and `USERS_BIN` are both set.
 
 ## Hooks a shell defines (all in apps/<app>/shell.js; only called when LIVE)
 ```
@@ -152,13 +160,20 @@ today (`usLoad`); PATCH /usage/settings (keepDays 396 | 183 | 0, includeMe) and 
 Settings. The key is kept in this browser (`rd_usage_key`) only after it opened usage; a 401 forgets it and shows the
 key screen; a 503 says which of USAGE_DB and USAGE_KEY the broker lacks. APP_LIVE_READY reads `page`, `person` and
 `app`. The portal is a seventh app there (`portal`): its tabs by their names, its actions under Actions, its analyses
-run in place of saves, a line on who its counts name with its unnamed minutes, and a link to it at its own address.
+run in place of saves, a line saying everyone signs in to it (with any minutes counted without a name, which are
+from before its sign-in, December 3), and a link to it at its own address.
 The time resolution (December 1) is the broker's setting `resolution` (15m | 30m | 1h | day | month; PATCH
 /usage/settings, then `usLoad` again): finer than a day, `usLoad` also reads GET /usage/slots for the quarter hours of
 the longest period and the one before, to the one in progress; by the month, GET /usage/days for twelve months from
 the first of the month a year before. Each window ends at the last whole unit before the load (`D.usage.at`), on the
 local clock (`off`, minutes east of UTC then). A broker without `resolution` in its settings is from before: Day, and
 the Settings choice is disabled. No quarter hours at all, finer than a day: a note says so.
+As the counts come in (December 3, `usRefresh`): every minute while the page shows (setInterval 60 s, skipped while
+hidden), at once on visibilitychange to shown, and from Refresh, GET /usage/settings, GET /usage/days for the last three
+days (from two days before today: the broker takes no older count) and, finer than a day, GET /usage/slots for their
+quarter hours, put in place of what was loaded for them (USG.freshen); `D.usage.at` moves on, and the figures are
+worked out again only when the rows or settings changed or a unit closed (USG.edge). A failure keeps the figures and
+says "Not updated since"; a 401 forgets the key, as on loading; a resolution changed elsewhere runs `usLoad` again.
 
 ## Settings in live builds
 - Hide every simulation (offline / teammate / conflict / slow or failed loads / "Restore the sample data" /

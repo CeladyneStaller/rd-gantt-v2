@@ -206,23 +206,33 @@ T.done();                                                            // "N passe
 
 ```
 python3 -I test/live/portal_up.py <analysis-portal-lite> [--usage-url URL --usage-token TOKEN] [--jobs-dir DIR]
-                                  [--admin-code CODE] [--exit-with-parent]
+                                  [--admin-code CODE] [--signin-token TOKEN --session-secret SECRET] [--signin off]
+                                  [--frame-ancestors ORIGINS] [--exit-with-parent]
 ```
 
 The Analysis Portal's own server (December 1), imported by path from the portal folder (run it with `-I`, from
 another folder), on a port of 127.0.0.1; it prints `PORTAL_URL=http://127.0.0.1:<port>`. `USAGE_URL` and
 `USAGE_TOKEN` come from `--usage-url` and `--usage-token` (where it passes its page's usage counts on to; unset
-without them, as on the test portal), `JOBS_DIR` is a temporary folder, `ADMIN_CODE` only with `--admin-code`. Every
-other `JSONBIN_*` or `USAGE_*` variable and every proxy variable is removed and the process refuses connections to
-any other host, so analyses run and nothing is stored or read elsewhere: Recall, Comparisons, Trends and Admin,
+without them, as on the test portal), `JOBS_DIR` is a temporary folder, `ADMIN_CODE` only with `--admin-code`. Its
+sign-in (December 3): `SIGNIN_TOKEN` and `SESSION_SECRET` from `--signin-token` and `--session-secret` (it asks the
+broker at `USAGE_URL` about PINs), `SIGNIN=off` from `--signin off` (no sign-in, as the test portal), `FRAME_ANCESTORS`
+from `--frame-ancestors`; without them the portal opens nothing. Every other `JSONBIN_*`, `USAGE_*`, `SIGNIN*`,
+`SESSION_SECRET` or `FRAME_ANCESTORS` variable and every proxy variable is removed and the process refuses connections
+to any other host, so analyses run and nothing is stored or read elsewhere: Recall, Comparisons, Trends and Admin,
 which read the stored runs, answer 502.
 
-`e2e.js --portal <folder>` starts this run's broker with `USAGE_POST_TOKEN`, runs two of these (the production
-portal, passing its counts on to that broker, and the test portal, not set up to), and opens the portal at its own
-address as the Hub's tile does (the tile's function is in `e2e.js`, `HUB_TILE`). It checks: two analyses run,
-downloaded and compared; its tabs and Admin; its counts on the broker for the person the tile named, then from a
-bookmark, then without a name once the sign-in ends, and without a name when embedded in another site; that the
-test portal's counts reach nothing; and the Usage page.
+`e2e.js --portal <folder>` starts this run's broker with `USAGE_POST_TOKEN` and `SIGNIN_TOKEN`, gives two of the
+sample's people PINs in the users bin as the Hub stores them (the Hub's `deriveHash`, line for line in Node's
+WebCrypto), runs two of these (the production portal, with sign-in, passing its counts on to that broker and framed
+by a wiki page at another site; and the test portal, `--signin off`, not set up to pass counts on), and opens the
+portal at its own address as the Hub's tile does (the tile's function is in `e2e.js`, `HUB_TILE`). It checks: the
+sign-in page and nothing else before signing in, the tile's email filled in, a wrong PIN, signing in, the cookie;
+two analyses run, downloaded and compared; its tabs and Admin's code; its counts on the broker in the signed-in name,
+from a bookmark too; the daily check renewing a sign-in; a sign-in past its 30 days sending an open page back to the
+sign-in; Sign out; five wrong PINs locking an email; inside the wiki page, its own sign-in in a partitioned cookie
+and its counts in that name, a change asked by the wiki page refused, a browser that won't keep the sign-in offered a
+new tab, and a site not in `FRAME_ANCESTORS` refused the frame; someone disabled in the Hub out at the next check;
+the test portal open with no sign-in, its counts reaching nothing; and the Usage page.
 
 ## smoke.js
 

@@ -248,6 +248,11 @@ app.include_router(state_router)
 from usage_routes import usage_router
 import usage_store
 app.include_router(usage_router)
+# the Analysis Portal's own sign-in, checked against the Hub's users bin (December 3, 2026): auth_routes.py,
+# auth_store.py
+from auth_routes import auth_router
+import auth_routes
+app.include_router(auth_router)
 
 _origins = [o.strip() for o in _env('ALLOWED_ORIGINS').split(',') if o.strip()]
 app.add_middleware(
@@ -272,6 +277,7 @@ def health():
             'exploration': div_bin_id('exploration') is not None,
         },
         'usage': usage_store.health(),
+        'signin': auth_routes.configured(),
     }
 
 

@@ -13415,9 +13415,9 @@ function usAppsVM(C, ctx) {
     isExec: app === 'exec', isSales: app === 'sales', isPlan: app === 'plan', isSpec: app === 'spec', isMine: app === 'mine', isOrders: app === 'orders',
     isPortal: LIVE && app === 'portal',   // a link to the portal at its own address, on the live page only
     sheetsTitle: app === 'portal' ? 'Actions' : 'Sheets', sheetCol: app === 'portal' ? 'Action' : 'Sheet',
-    /* the portal is named once a browser has come to it through the Hub's tile, until that sign-in ends */
-    note: app === 'portal' ? 'Named once someone has opened it from the Hub in that browser, until their Hub sign-in ends. Otherwise, as in Confluence embeds, it counts without a name'
-      + (a.anonMinutes ? ': ' + usH(a.anonMinutes) + ' ' + inW + '.' : '.') : '',
+    /* everyone signs in to the portal (December 3), so its counts carry a name; any without one are from before */
+    note: app === 'portal' ? 'Everyone signs in to the portal, so its counts carry a name.'
+      + (a.anonMinutes ? ' Counts without a name are from before sign-in: ' + usH(a.anonMinutes) + ' ' + inW + '.' : '') : '',
     tabsSub: 'Visits ' + inW + ', and by how many people', noTabsText: 'No tabs visited ' + inW + '.',
     peopleCol: 'People, ' + (day ? '28 days' : 'last ' + R.spanWords), usesCol: 'Uses, ' + (day ? '28 days' : 'last ' + R.spanWords),
     sheetsSub: app === 'portal' ? 'Each action the portal counts, by uses over twelve weeks.' : 'Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.',

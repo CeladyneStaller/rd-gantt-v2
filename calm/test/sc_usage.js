@@ -376,8 +376,8 @@ t.step('details: the Analysis Portal on Apps and features: its tabs by their nam
   t.eq('it saves no document: its analyses run instead, in 28 days', [ap.tiles[2].label, ap.tiles[2].value, ap.tiles[2].of, ap.tiles[2].sub],
     ['Analyses run', U.sheets(rows, ps28, 'portal', w28.from, w28.to).find((x) => x.key === 'portal.run').uses + '', '', 'in the last 28 days']);
   t.ok(Number(ap.tiles[2].value) > 0, 'some analyses run in the sample');
-  const NOTE = 'Named once someone has opened it from the Hub in that browser, until their Hub sign-in ends. Otherwise, as in Confluence embeds, it counts without a name';
-  t.eq('a line on who it names, with no time unnamed in the sample', ap.note, NOTE + '.');
+  const NOTE = 'Everyone signs in to the portal, so its counts carry a name.';
+  t.eq('a line on who it names, with no time unnamed in the sample', ap.note, NOTE);
   t.eq('the actions\' section is named for them', t.find((el) => el.attrs && el.attrs['data-k'] === 'us-asheets').attrs['aria-label'], 'Actions');
   /* five weeks back (outside the 28 days, inside twelve weeks) Erin ran five analyses and exported forty times: the tile
      counts the 28 days only, and only runs */
@@ -393,16 +393,17 @@ t.step('details: the Analysis Portal on Apps and features: its tabs by their nam
     raw.rows.splice(raw.rows.length - 2, 2);
     redo();
     t.eq('and back as it was', [tv().ap.tiles[2].value, Number(runRow().usesAll)], [was, runs12]);
-    /* three days back an embed with no one signed in, 12 minutes; five weeks back another, 30: the line says the 28 days' */
+    /* three days back an embed with no one signed in (before the portal's sign-in), 12 minutes; five weeks back another, 30:
+       the line says the 28 days' */
     raw.rows.push([U.addDays(TODAY, -3), '', 'portal', 'active', '', 'analysis', 'embed', 'desktop', 12], [old, '', 'portal', 'active', '', 'analysis', 'embed', 'desktop', 30]);
     redo();
-    t.eq('time with no name: in the line, the 28 days only', tv().ap.note, NOTE + ': 12 min in the last 28 days.');
-    t.expect(NOTE + ': 12 min in the last 28 days.');
+    t.eq('time with no name: from before sign-in, in the line, the 28 days only', tv().ap.note, NOTE + ' Counts without a name are from before sign-in: 12 min in the last 28 days.');
+    t.expect(NOTE + ' Counts without a name are from before sign-in: 12 min in the last 28 days.');
     raw.rows.splice(raw.rows.length - 2, 2);
     redo();
-    t.eq('and gone again', tv().ap.note, NOTE + '.');
+    t.eq('and gone again', tv().ap.note, NOTE);
   }
-  t.expect(NOTE + '.');
+  t.expect(NOTE);
   const open = tv().ap.sheetsMore.open === 'true';   /* as the step before left it */
   if (!open) t.click('~actions never used');
   const all = tv().ap.sheets, unused = all.filter((x) => x.never).length;
@@ -414,7 +415,7 @@ t.step('details: the Analysis Portal on Apps and features: its tabs by their nam
   t.eq('Not used in twelve weeks names the portal\'s actions too', ap.neverSub, 'Sheets and portal actions on the list nobody used: worth simplifying, explaining or dropping.');
   t.click('~Execution', { within: 'us-apptabs' });
   t.eq('Execution\'s are sheets', [tv().ap.sheetsTitle, tv().ap.sheetsSub, tv().ap.sheetCol], ['Sheets', 'Each sheet the app opens, by uses over twelve weeks. A sheet not on the list shows by its code name.', 'Sheet']);
-  t.eq('Execution: its saves, its sheets\' column, and no line on who is named', [tv().ap.tiles[2].label, t.has('Sheet', { tag: 'th' }), tv().ap.note, t.has('~Named once someone has opened it')], ['Changes saved', true, '', false]);
+  t.eq('Execution: its saves, its sheets\' column, and no line on who is named', [tv().ap.tiles[2].label, t.has('Sheet', { tag: 'th' }), tv().ap.note, t.has('~Everyone signs in to the portal')], ['Changes saved', true, '', false]);
   t.c.setState({ us_page: 'person', us_person: 'erin@celadyne.com' }); t.render();
   t.eq('Erin\'s page: sheets and portal actions together', [tv().pr.sheetsTitle, tv().pr.sheets.some((x) => x.name === 'Run an analysis')], ['Sheets and portal actions', true]);
   t.c.setState({ us_person: 'maya@celadyne.com' }); t.render();
