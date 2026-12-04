@@ -166,7 +166,9 @@ add('Every page loads from the broker and writes nothing on load', async () => {
     /* Execution and Sales read each other's documents too (October 19: a pulled KPI reaches any objective) */
     execution: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     sales: ['/roster', '/state/portfolio', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
-    spec: ['/roster', '/state/portfolio', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL'],
+    /* Product spec: the specifications, and Execution's documents to read (December 4: readings that come up from key
+       results and gates reach the products and models) */
+    spec: ['/roster', '/state/portfolio', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL'],
     /* My Projects: every division's document of both apps (objectives from anywhere), and the specifications */
     mine: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     /* Orders (November 15): every division's document, the specifications (Add order's Product spec check) and the Orders document */
@@ -1297,6 +1299,83 @@ add('Sales: the kanban drag saves BIZ-DIV-BD only', async () => {
 });
 
 /* ---------------------------------------------------------------------------------------------- Product spec */
+/* Chains of linked KPIs (December 4): Electrolyzer's short-stack objective. KR1 links a KPI to the Tera 25-30-R5's Stack
+   power, which links to the Tera stack's Rated stack power; SG-A1's target then links to KR1's KPI. A reading posted on
+   the gate goes up through all of them: Execution's key result, then Product spec's model and product, and the engine
+   alone over the broker's documents agrees. The model's Stack power has no reading of its own here (one would outrank
+   what comes up from below, as the Link sheet says). Execution writes only its own document; Product spec, nothing. */
+add('KPI chains: a stage-gate reading reaches the key result, the model and the product', async () => {
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const MODEL = 'KPI-EL-1-1-1-1', PROD = 'KPI-PRD-EL-1-1';
+  await broker.saveAs('SPEC-DIV-EL', (d) => { d.kpiUpdates = (d.kpiUpdates || []).filter((u) => u.kpiId !== MODEL); });
+  const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=krs');
+  await waitText(r, 'Loaded ');
+  const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+  const before = r.log.broker.length;
+  /* KR1: the model's KPI is offered though it links to the product, and says so */
+  await p.locator('[data-k="KR-EL-2026Q4-01-1"] button.kr-main').click();
+  const kt = p.locator('[data-k="kpi-t:keyResult:KR-EL-2026Q4-01-1"]');
+  await kt.getByRole('button', { name: 'Link a metric' }).click();
+  const toModel = ed.locator('label.kpi-opt').filter({ hasText: /, links to product Tera stack$/ });
+  T.eq('KR1’s Link sheet: the model’s KPI, and where it leads', await toModel.count() === 1 ? (await toModel.innerText()).replace(/\s+/g, ' ').trim() : await toModel.count(), 'Rated stack power (kW) ≥ 25 kW, links to product Tera stack');
+  await toModel.locator('input').check();
+  await ed.getByRole('button', { name: 'Link', exact: true }).click();
+  await waitText(r, 'Linked to model Tera 25-30-R5 spec (contribute).');
+  await live.waitFor(async () => (((await broker.get('EXEC-DIV-EL')).doc.kpis) || []).some((k) => k.linkParent === MODEL && k.hostId === 'KR-EL-2026Q4-01-1'), { timeout: 10000, what: 'KR1’s new KPI on the broker' });
+  const krk = (await broker.get('EXEC-DIV-EL')).doc.kpis.find((k) => k.linkParent === MODEL && k.hostId === 'KR-EL-2026Q4-01-1');
+  /* SG-A1: KR1's new KPI is offered with the whole path; link the gate's target to it */
+  await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
+  await p.locator('[data-k="gate-SG-EL-2026Q4-01-1"]').getByRole('button', { name: /^Targets/ }).click();
+  const gt = p.locator('[data-k="kpi-t:gate:SG-EL-2026Q4-01-1"]');
+  await gt.getByRole('button', { name: 'Link a metric' }).click();
+  const toKr = ed.locator('label.kpi-opt').filter({ hasText: /links to model Tera 25-30-R5 spec, then product Tera stack$/ });
+  T.eq('SG-A1’s Link sheet: KR1’s KPI, and the whole path', await toKr.count() === 1 ? (await toKr.innerText()).replace(/\s+/g, ' ').trim() : await toKr.count(), 'Rated stack power (kW) ≥ 25 kW, links to model Tera 25-30-R5 spec, then product Tera stack');
+  await toKr.locator('input').check();
+  T.eq('nothing above has a reading of its own: no note', await ed.locator('[data-k="kpi-lk-own"]').count(), 0);
+  await ed.getByRole('button', { name: 'Link', exact: true }).click();
+  await waitText(r, 'Linked to key result “Demonstrate cell-to-cell uniformity across the 10-cell build” (contribute).');
+  const grow = gt.locator('tr.kpi-row').filter({ hasText: 'Linked → KR1 → Tera 25-30-R5 → Tera stack' });
+  T.eq('the gate’s target shows the whole path', await grow.count(), 1);
+  /* a reading on the gate */
+  await grow.getByRole('button', { name: 'Post a reading for Rated stack power' }).click();
+  const input = gt.getByLabel('New value for Rated stack power');
+  await input.fill('26.5');
+  await input.press('Enter');
+  await waitText(r, 'Reading posted.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).some((u) => u.value === 26.5), { timeout: 10000, what: 'the gate’s reading on the broker' });
+  const doc = (await broker.get('EXEC-DIV-EL')).doc;
+  const gk = doc.kpis.find((k) => k.linkParent === krk.id && k.hostId === 'SG-EL-2026Q4-01-1');
+  T.eq('stored: gate → KR1 → model → product', [gk && gk.hostType, gk && gk.linkType, krk.linkType, (doc.kpiUpdates || []).filter((u) => gk && u.kpiId === gk.id).map((u) => u.value)], ['stageGate', 'contribute', 'contribute', [26.5]]);
+  T.eq('Execution writes only its own document', [...new Set(stateWrites(r, before).map((x) => x.path))], ['/state/EXEC-DIV-EL']);
+  /* KR1's KPI takes it, on the Key results tab */
+  await p.getByRole('button', { name: 'Key results', exact: true }).click();
+  const krow = p.locator('[data-k="kpi-t:keyResult:KR-EL-2026Q4-01-1"] tr[data-k="kpi:' + krk.id + '"]');
+  T.eq('KR1’s KPI reads the gate’s 26.5', (await krow.locator('.kpi-cur').innerText()).trim().split('\n')[0], '26.5 kW');
+  T.eq('… and names it', (await krow.locator('.kpi-badges').innerText()).replace(/\s+/g, ' ').trim(), 'Linked → Tera 25-30-R5 → Tera stack Linked from SG-A1');
+  T.eq('Execution: no errors', clean(r), []);
+  await settled(r);
+  await r.close();
+  /* Product spec: the model's Stack power and the product's Rated stack power both read it */
+  const sp = await page(FILES.spec + '?division=DIV-EL');
+  await waitText(sp, 'Loaded ');
+  const cur = async (id) => (await sp.page.locator('tr[data-k="' + id + '"] td:nth-child(3)').first().innerText()).trim().split('\n')[0];
+  T.eq('Product spec: the model’s KPI, two links up from the gate', await cur(MODEL), '26.5 kW');
+  T.eq('Product spec: the product’s KPI, three links up', await cur(PROD), '26.5 kW');
+  /* the engine alone over the broker's documents agrees */
+  const P = (await broker.get('portfolio')).doc, docs = {};
+  for (const d of P.divisions || []) {
+    const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null);
+    if (g && g.doc) docs[d.id] = g.doc;
+    if (RD.divisionKind(d) !== 'biz') { const s2 = await broker.get('SPEC-' + d.id).catch(() => null); if (s2 && s2.doc) docs['SPEC-' + d.id] = s2.doc; }
+  }
+  const em = RD.withPortfolio(P, docs);
+  const all = [].concat(...Object.keys(em).map((k) => (em[k] && em[k].kpis) || []));
+  T.eq('the engine: the product reads the gate’s reading', [RD.effValue(all.find((k) => k.id === PROD), all, em), RD.effValueSource(all.find((k) => k.id === PROD), all, em).src], [26.5, gk && gk.id]);
+  T.eq('Product spec writes nothing', stateWrites(sp).length, 0);
+  T.eq('Product spec: no errors', clean(sp), []);
+  await sp.close();
+});
+
 add('Product spec: an edit, a 412, a merged portfolio save, a poll', async () => {
   const r = await page(FILES.spec + '?division=DIV-EL', { hubSession: LEAD });
   const p = r.page;

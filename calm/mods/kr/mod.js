@@ -403,8 +403,26 @@ function krCommitCell(C, ctx) {
   krSetStepCompletion(C, ctx, cell.kr, cell.step, n);
 }
 
-/* KPIs elsewhere that inherit from KPIs being removed keep what they inherit and stand alone (the same
-   result as today's "unlink", L4344); KPIs that borrow a removed sample go back to their own readings. */
+/* the first KPI above a removed one that stays: a KPI linked to the removed one reports there instead (December 4) */
+function krNextUp(id, pool, gone) {
+  let cur = pool.find((x) => x.id === id);
+  const seen = new Set();
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const lk = RD.linkOf(cur, pool);
+    if (lk.parent == null) return null;
+    const p = pool.find((x) => x.id === lk.parent);
+    if (!p) return null;
+    if (!gone.has(p.id)) return p;
+    cur = p;
+  }
+  return null;
+}
+const krSameTarget = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+/* KPIs elsewhere that inherit from KPIs being removed: one whose removed KPI links higher up reports to the next KPI up
+   instead, keeping the target it showed (December 4: a gate's target linked to a key result's KPI keeps reporting to
+   the product); otherwise it keeps what it inherits and stands alone (the same result as today's "unlink", L4344).
+   KPIs that borrow a removed sample go back to their own readings. */
 function krDetach(doc, pool, goneIds) {
   const gone = new Set(goneIds);
   const goneGroups = new Set((doc.kpis || []).filter((k) => gone.has(k.id) && k.groupId && k.isDefiner).map((k) => k.groupId));
@@ -419,10 +437,16 @@ function krDetach(doc, pool, goneIds) {
   const vals = fix.map((m) => {
     const root = RD.rootOf(m, pool);
     const shown = RD.effTarget(m, pool);
-    return { m: m, root: root, shown: shown, name: RD.kpiName(m, pool), direction: RD.kpiDirection(m, pool), unit: RD.kpiUnit(m, pool) };
+    const next = m.linkParent != null && gone.has(m.linkParent) ? krNextUp(m.linkParent, pool, gone) : null;
+    return { m: m, root: root, shown: shown, next: next, inherits: next ? RD.effTarget(next, pool) : null, name: RD.kpiName(m, pool), direction: RD.kpiDirection(m, pool), unit: RD.kpiUnit(m, pool) };
   });
   vals.forEach((v) => {
     const m = v.m, root = v.root;
+    if (v.next) {
+      m.linkParent = v.next.id;
+      if (m.target == null && m.linkType !== 'direct' && !krSameTarget(v.inherits, v.shown)) m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
+      return;
+    }
     m.name = v.name; m.direction = v.direction; m.unit = v.unit;
     m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
     if (root && root !== m) {
@@ -435,7 +459,7 @@ function krDetach(doc, pool, goneIds) {
   });
   let borrowers = 0;
   (doc.kpis || []).forEach((k) => { if (!gone.has(k.id) && k.readsFrom && gone.has(k.readsFrom)) { delete k.readsFrom; borrowers++; } });
-  return { members: fix.length, borrowers: borrowers };
+  return { members: fix.length, relinked: vals.filter((v) => v.next).length, borrowers: borrowers };
 }
 function krImpact(C, ctx, ids) {
   const doc = ctx.doc;
@@ -473,7 +497,11 @@ function krAskDelete(C, ctx, krId) {
   parts.push(first);
   const ownLinks = ks.filter((k) => k.linkParent != null);
   if (ownLinks.length) parts.push((ownLinks.length === 1 ? 'Its link to ' : 'Its links to ') + F.list(ownLinks.map((k) => { const p = pool.find((x) => x.id === k.linkParent); return p ? (RD.kpiName(p, pool) || p.id) + ' (' + krHostLabel(C, ctx, p) + ')' : k.linkParent; })) + (ownLinks.length === 1 ? ' is removed.' : ' are removed.'));
-  if (imp.members.length) parts.push(F.plural(imp.members.length, 'KPI') + ' elsewhere that ' + (imp.members.length === 1 ? 'links' : 'link') + ' to it (' + F.list(imp.members.map((m) => imp.nm(m) + ' on ' + krHostLabel(C, ctx, m))) + ') ' + (imp.members.length === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (imp.members.length === 1 ? 'stands' : 'stand') + ' alone.');
+  const goneSet = new Set(ids);
+  const nextOf = (m) => (m.linkParent != null && goneSet.has(m.linkParent) ? krNextUp(m.linkParent, pool, goneSet) : null);
+  const relinked = imp.members.filter((m) => nextOf(m)), alone = imp.members.filter((m) => !nextOf(m));
+  relinked.forEach((m) => { const nx = nextOf(m); parts.push(F.cap(imp.nm(m)) + ' on ' + krHostLabel(C, ctx, m) + ' links to it; it will link straight to ' + (RD.kpiName(nx, pool) || nx.id) + ' on ' + krHostLabel(C, ctx, nx) + ' instead, so its readings still reach it.'); });
+  if (alone.length) parts.push(F.plural(alone.length, 'KPI') + ' elsewhere that ' + (alone.length === 1 ? 'links' : 'link') + ' to it (' + F.list(alone.map((m) => imp.nm(m) + ' on ' + krHostLabel(C, ctx, m))) + ') ' + (alone.length === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (alone.length === 1 ? 'stands' : 'stand') + ' alone.');
   if (imp.borrowers.length) parts.push(F.plural(imp.borrowers.length, 'KPI') + ' that ' + (imp.borrowers.length === 1 ? 'borrows' : 'borrow') + ' its sample (' + F.list(imp.borrowers.map(imp.nm)) + ') ' + (imp.borrowers.length === 1 ? 'goes' : 'go') + ' back to ' + (imp.borrowers.length === 1 ? 'its' : 'their') + ' own readings.');
   if (imp.sources.length) parts.push('The milestone ' + (imp.sources.length === 1 ? 'target ' : 'targets ') + F.list(imp.sources.map((k) => k.name || k.id)) + ' will stop reading from it.');
   C.confirm({

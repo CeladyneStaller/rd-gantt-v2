@@ -80,7 +80,7 @@ if (!SALES) s.step('initiative metrics: partial math, local tag, link count (Fue
   s.render();
   const t2 = regionText('INIT-FC-02');
   s.ok(/1 target/.test(t2) && t2.indexOf('Humidity cycles survived') >= 0 && t2.indexOf('Local') >= 0 && t2.indexOf('≥ 500 cycles') >= 0 && t2.indexOf('No reading') >= 0, 'local KPI listed with its tag');
-  s.ok(regionText('INIT-FC-01').indexOf('Defines 1') >= 0, 'a link made with the link editor is counted');
+  s.ok(regionText('INIT-FC-01').indexOf('Linked from KR') >= 0, 'a link made with the link editor is named ("Linked from KR…", was "Defines 1")');
   fc.kpis = fc.kpis.filter((x) => x.id !== 'KPI-FC-02-L1' && x.id !== 'KPI-FC-2026Q4-01-1-9');
   nav(s, { divId: DIV, objId: OBJ, tab: 'overview', initm_open: false });
   s.clean('fuel cell initiative metrics');

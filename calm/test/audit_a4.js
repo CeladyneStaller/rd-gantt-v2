@@ -923,7 +923,7 @@ const ruleBand = (x) => (x == null ? 'No score yet' : x >= 80 ? 'On track' : x >
     s.eq('member materialized (L737)', [m2.linkParent, m2.name, m2.direction, m2.unit, m2.target], [null, 'Membrane thickness', 'down', 'µm', 90]);
     s.ok(saw(s, 'Component deleted.'), 'toast');
     s.ok(!/Gated by/.test(textK(s, 'article', 'KR-EL-1-1-1')), 'gate line gone with it');
-    s.eq('its own linked metric went with it (L734: every metric on the component), so H₂ in O₂ defines nothing now', [RD.childrenOf('KPI-EL-1-1-4-1', AKof(s, EL(s))).length, /Defines/.test(textK(s, 'tr', 'KPI-EL-1-1-4-1'))], [0, false]);
+    s.eq('its own linked metric went with it (L734: every metric on the component), so H₂ in O₂ defines only Execution’s KR3 link now (December 4: Product spec reads Execution’s documents)', [RD.childrenOf('KPI-EL-1-1-4-1', AKof(s, EL(s))).length, /Defines 1 link/.test(textK(s, 'tr', 'KPI-EL-1-1-4-1'))], [0, true]);
   });
   s.step('C9 drag to reorder components; sub-product hosts keep their place', () => {
     const ids = () => EL(s).stageGates.map((g) => g.id);

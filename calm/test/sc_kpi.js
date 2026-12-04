@@ -101,7 +101,7 @@ s.step('Readings sheet shows every KPI table with engine numbers', () => {
   s.eq('CV status', cv.stWord, 'On track');
   s.ok(cv.partial, 'CV is a partial check-in');
   const xo = row(s, XO);
-  s.eq('linked KPI badge', xo.badges.map((b) => b.label), ['Linked']);
+  s.eq('linked KPI badge: the path up (December 4)', xo.badges.map((b) => b.label), ['Linked → Tera 25-30-R5']);
   s.eq('override tag', xo.critTag, 'Override');
   s.expect('Partial');
   /* gate numbering follows the gate tab: SG-A1, SG-A2 … */
@@ -443,8 +443,8 @@ s.step('Link a metric: tree, defaults, priority, write like today', () => {
   const k = doc(s).kpis.find((x) => ids0.indexOf(x.id) < 0);
   s.eq('member record', k, { id: RD.allocId('kpi', OBJ, ids0), objectiveId: OBJ, hostType: 'stageGate', hostId: SGA2, linkParent: CV, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 0 });
   const r = row(s, k.id);
-  s.eq('member row', [r.name, r.badges.map((b) => b.label), r.crit, r.critTag, r.cur], ['Cell voltage at 2 A/cm²', ['Linked'], '≤ 1.85 V', 'Inherited', 'No reading']);
-  s.eq('definer badge', row(s, CV).badges.map((b) => b.label), ['Defines 1']);
+  s.eq('member row', [r.name, r.badges.map((b) => b.label), r.crit, r.critTag, r.cur], ['Cell voltage at 2 A/cm²', ['Linked → KR1'], '≤ 1.85 V', 'Inherited', 'No reading']);
+  s.eq('definer badge: what links to it (December 4)', row(s, CV).badges.map((b) => b.label), ['Linked from SG-A2']);
   const P = pool(s);
   s.eq('engine sees the link', [RD.linkOf(k, P).parent, RD.rootOf(k, P).id, RD.effTarget(k, P)], [CV, CV, 1.85]);
   global.MEM = k.id;
@@ -466,7 +466,7 @@ s.step('Override a linked KPI: local name and target', () => {
   const k = kpi(s, id);
   s.eq('override record', [k.target, k.localName, k.name], [1.9, 'Gate cell voltage', null]);
   const r = row(s, id);
-  s.eq('override row', [r.name, r.badges.map((b) => b.label), r.crit, r.critTag], ['Gate cell voltage', ['Linked: Cell voltage at 2 A/cm²'], '≤ 1.9 V', 'Override']);
+  s.eq('override row', [r.name, r.badges.map((b) => b.label), r.crit, r.critTag], ['Gate cell voltage', ['Linked: Cell voltage at 2 A/cm² → KR1'], '≤ 1.9 V', 'Override']);
   s.eq('engine target', RD.effTarget(k, pool(s)), 1.9);
   s.eq('source keeps its name', RD.kpiName(kpi(s, CV), pool(s)), 'Cell voltage at 2 A/cm²');
 });
@@ -839,6 +839,272 @@ r.step('Read-only: values visible, editing blocked with the read-only message', 
   r.eq('data unchanged', JSON.stringify(r.c.D), before);
   r.clean('read-only');
 });
+
+/* ===================================================== chains of links (December 4) */
+/* A gate's target links to KR3's KPI, which itself links to the model's H₂ in O₂: the Link sheet offers it with where it
+   leads, says which KPIs on the way up have readings of their own (they outrank what's linked below them) and can clear
+   the ones in this document; the gate's readings then reach KR3; deleting KR3 re-links the target to the model. */
+{
+const c = new Sim(file);
+const MODEL = 'KPI-EL-1-1-4-1', MEA = 'KPI-EL-1-1-C1-3', SGA1 = 'SG-EL-2026Q4-01-1';
+const KR3S = 'key result “Hold H₂-in-O₂ crossover under 1% at 30 bar”';
+const pick = (id) => c.check((el) => el.tag === 'input' && el.scope && el.scope.kpi_i && el.scope.kpi_i.id === id, true);
+const offered = () => c.vals.kpi.lk.items.filter((i) => !i.isHead).map((i) => i.id);
+let made = null;
+c.step('chain: the Link sheet offers KR3’s KPI, linked to the model, and says where it leads', () => {
+  openReadings(c);
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA2 });
+  c.expect('Link a metric');
+  const ids = offered();
+  c.ok(ids.indexOf(XO) >= 0, 'KR3’s KPI is offered, though it links to the model');
+  c.ok(ids.indexOf(MODEL) >= 0, 'the model’s KPI is still offered too');
+  c.ok(ids.indexOf(MEA) >= 0, 'the MEA’s KPI that links to the model is offered');
+  const opt = c.vals.kpi.lk.items.find((i) => i.id === XO);
+  c.eq('it says where it leads', opt.sub, '≤ 1%, links to model Tera 25-30-R5 spec');
+  c.eq('a KPI at the top says nothing more', c.vals.kpi.lk.items.find((i) => i.id === MODEL).sub, '≤ 1%');
+  c.expect('≤ 1%, links to model Tera 25-30-R5 spec');
+  c.expect('The metric’s target flows down to this new KPI, and its readings flow up to the metric and on to whatever it links to. Only higher levels in this objective’s family are offered.');
+});
+c.step('chain: picking it names the path and the readings that stop it', () => {
+  pick(XO);
+  const lk = c.vals.kpi.lk;
+  c.eq('the path', lk.pickedText, 'Links to ' + KR3S + ', then model Tera 25-30-R5 spec.');
+  c.expect('Links to ' + KR3S + ', then model Tera 25-30-R5 spec.');
+  const own = 'Readings linked here stop at ' + KR3S + ': it has 1 reading of its own, and a KPI’s own readings outrank the ones linked to it. Model Tera 25-30-R5 spec has 1 reading of its own too, posted in Product spec.';
+  c.eq('the note', lk.ownText, own);
+  c.expect(own);
+  c.expect('Clear the reading posted on ' + KR3S + ' as I link');
+  c.eq('the box starts unticked', lk.clr, false);
+  /* a specification link carries no readings up: nothing to say */
+  c.click('Specification');
+  c.eq('specification: no note, no box', [c.vals.kpi.lk.hasOwn, c.vals.kpi.lk.canClear], [false, false]);
+  c.ok(!c.see('Readings linked here stop at'), 'the note is gone');
+  c.click('Contribute');
+  c.eq('contribute: the note again', c.vals.kpi.lk.hasOwn, true);
+});
+c.step('chain: Link with the box ticked clears KR3’s own reading; the target shows the whole path', () => {
+  c.check('Clear the reading posted on ' + KR3S + ' as I link', true);
+  c.eq('ticked', c.vals.kpi.lk.clr, true);
+  const ids0 = doc(c).kpis.map((k) => k.id);
+  const model0 = (c.c.D.spec['SPEC-DIV-EL'].kpiUpdates || []).filter((u) => u.kpiId === MODEL).length;
+  c.click('Link');
+  c.expect('Linked to ' + KR3S + ' (contribute). Cleared 1 reading posted on ' + KR3S + '.');
+  made = doc(c).kpis.find((x) => ids0.indexOf(x.id) < 0);
+  c.eq('the record', [made.hostType, made.hostId, made.linkParent, made.linkType, made.target], ['stageGate', SGA2, XO, 'contribute', null]);
+  c.eq('KR3’s own reading gone', readsOf(c, XO).length, 0);
+  c.eq('the model’s reading, in Product spec’s document, untouched', (c.c.D.spec['SPEC-DIV-EL'].kpiUpdates || []).filter((u) => u.kpiId === MODEL).length, model0);
+  const r = row(c, made.id);
+  c.eq('the target row', [r.name, r.badges.map((b) => b.label), r.crit, r.critTag, r.cur], ['H₂ in O₂', ['Linked → KR3 → Tera 25-30-R5'], '≤ 1%', 'Inherited', 'No reading']);
+  c.eq('its badge names each host', r.badges[0].title, 'Inherits from model Tera 25-30-R5 spec (contribute). Readings go to ' + KR3S + ', then model Tera 25-30-R5 spec.');
+  c.eq('KR3’s KPI: linked up, and linked from the gate', row(c, XO).badges.map((b) => b.label), ['Linked → Tera 25-30-R5', 'Linked from SG-A2']);
+  c.eq('… and names it', row(c, XO).badges[1].title, 'Gate “Durability screen, 500 h” (contribute) links to this one');
+  c.eq('KR3 has no reading now', row(c, XO).cur, 'No reading');
+  const P = pool(c);
+  c.eq('the engine walks the chain', [RD.rootOf(made, P).id, RD.effTarget(made, P), RD.kpiName(made, P)], [MODEL, 1, 'H₂ in O₂']);
+});
+c.step('chain: a reading on the gate reaches KR3, its score and the objective’s', () => {
+  c.click(POST('H₂ in O₂'), { within: 'kpi-t:all:stageGate:' + SGA2 });
+  c.type('New value for H₂ in O₂', '1.25', { within: 'kpi-t:all:stageGate:' + SGA2 });
+  c.key('New value for H₂ in O₂', 'Enter', { within: 'kpi-t:all:stageGate:' + SGA2 });
+  c.expect('Reading posted.');
+  c.eq('posted on the gate’s target', (doc(c).kpiUpdates || []).filter((u) => u.kpiId === made.id).map((u) => u.value), [1.25]);
+  const em = emOf(c), P = pool(c);
+  c.eq('KR3’s KPI takes it', [row(c, XO).cur, RD.effValue(kpi(c, XO), P, em)], ['1.25%', 1.25]);
+  c.eq('KR3 scores it (1 ÷ 1.25)', [RD.keyResultScore(KR3, em), row(c, XO).score], [80, '80']);
+  c.eq('the objective follows', sideScore(c, OBJ), round(RD.objectiveScore(OBJ, em)));
+  /* up to the model: its own reading still outranks, as the Link sheet said */
+  const emAll = RD.withPortfolio(c.c.D.portfolio, Object.assign({ [c.c.ctx.divId]: doc(c) }, c.c.D.spec));
+  const PA = P.concat(c.c.D.spec['SPEC-DIV-EL'].kpis.filter((k) => !P.some((x) => x.id === k.id)));
+  c.eq('the model keeps its own 0.62', RD.effValue(PA.find((k) => k.id === MODEL), PA, emAll), 0.62);
+  /* … and once it has none, the gate's reading reaches it through KR3 */
+  const sp = c.c.D.spec['SPEC-DIV-EL'];
+  const kept = sp.kpiUpdates;
+  sp.kpiUpdates = (kept || []).filter((u) => u.kpiId !== MODEL);
+  const e2 = RD.effValueSource(PA.find((k) => k.id === MODEL), PA, RD.withPortfolio(c.c.D.portfolio, Object.assign({ [c.c.ctx.divId]: doc(c) }, c.c.D.spec)));
+  c.eq('without it, the model reads the gate’s 1.25', [e2 && e2.value, e2 && e2.src], [1.25, made.id]);
+  sp.kpiUpdates = kept;
+});
+c.step('chain: a host never links twice into the same chain; another gate still may', () => {
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA2 });
+  let ids = offered();
+  c.ok(ids.indexOf(XO) < 0 && ids.indexOf(MODEL) < 0 && ids.indexOf(MEA) < 0, 'SG-A2: neither KR3’s KPI, the model’s, nor the MEA’s that reaches it');
+  c.ok(ids.indexOf(CV) >= 0, 'SG-A2: KR1’s KPI still');
+  c.click('Cancel');
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA1 });
+  ids = offered();
+  c.ok(ids.indexOf(XO) >= 0 && ids.indexOf(MODEL) >= 0, 'SG-A1: both');
+  c.click('Cancel');
+  c.clean('after the chain');
+});
+c.step('chain: deleting KR3 re-links the gate’s target to the model, and says so first', () => {
+  closeSheets(c);
+  c.click('Key results');
+  c.click('Actions for KR3');
+  c.click('Delete key result');
+  c.expect('Delete KR3?');
+  const body = c.c.state.dlg.body;
+  c.ok(body.indexOf('H₂ in O₂ on gate “Durability screen, 500 h” links to it; it will link straight to H₂ in O₂ on model Tera 25-30-R5 spec instead, so its readings still reach it.') >= 0, 'the confirm says where the target goes: ' + body);
+  c.ok(body.indexOf('stand alone') < 0 && body.indexOf('stands alone') < 0, 'nothing is left standing alone');
+  c.click('Delete key result', { within: 'Delete KR3?' });
+  c.expect('Key result deleted.');
+  const k = kpi(c, made.id);
+  c.eq('the target now links to the model, keeping its reading', [k.linkParent, k.linkType, k.target, (doc(c).kpiUpdates || []).filter((u) => u.kpiId === made.id).length], [MODEL, 'contribute', null, 1]);
+  c.eq('the engine', [RD.rootOf(k, pool(c)).id, RD.effTarget(k, pool(c))], [MODEL, 1]);
+  c.clean('after deleting KR3');
+});
+}
+
+/* … and a model's KPI that itself links to the product (December 4): the model's Stack power links to the Tera stack's
+   Rated stack power. The pool now carries such a model KPI (linked model KPIs were left out before), so KR1 is offered it
+   with where it leads; a gate links to KR1's new KPI; the gate's reading reaches KR1, and the product once the model's
+   own readings, in Product spec's document, no longer stop it, as the sheet says. */
+{
+const c = new Sim(file);
+const SP = 'KPI-EL-1-1-1-1', RSP = 'KPI-PRD-EL-1-1', INI = 'KPI-EL-01-1', KR1 = 'KR-EL-2026Q4-01-1', SGA1 = 'SG-EL-2026Q4-01-1';
+const SGA3 = 'SG-EL-2026Q4-01-3', SGA4 = 'SG-EL-2026Q4-01-4';
+const KR1S = 'key result “Demonstrate cell-to-cell uniformity across the 10-cell build”', KR3S = 'key result “Hold H₂-in-O₂ crossover under 1% at 30 bar”';
+const pick = (id) => c.check((el) => el.tag === 'input' && el.scope && el.scope.kpi_i && el.scope.kpi_i.id === id, true);
+const fresh = (ids0) => doc(c).kpis.find((x) => ids0.indexOf(x.id) < 0);
+const linkFrom = (table, id, rel) => {
+  c.click('Link a metric', { within: table });
+  pick(id);
+  if (rel) c.click(rel);
+  const ids0 = doc(c).kpis.map((k) => k.id);
+  c.click('Link');
+  return fresh(ids0);
+};
+let k1 = null, g1 = null;
+c.step('chain to the product: KR1 is offered the model’s Stack power, which itself links to the product', () => {
+  c.ok(pool(c).some((k) => k.id === SP), 'the model’s linked KPI is in the pool');
+  openReadings(c);
+  c.click('Link a metric', { within: 'kpi-t:all:keyResult:' + KR1 });
+  const opt = c.vals.kpi.lk.items.find((i) => i.id === SP);
+  c.eq('offered, with where it leads', opt && opt.sub, '≥ 25 kW, links to product Tera stack');
+  /* the initiative's KPI has a reading posted in Planning, in the portfolio: named, and not clearable from here */
+  pick(INI);
+  c.eq('an initiative KPI’s reading, posted in Planning', [c.vals.kpi.lk.ownText, c.vals.kpi.lk.canClear], ['Readings linked here stop at initiative Tera component lock: it has 1 reading of its own, posted in Planning, and a KPI’s own readings outrank the ones linked to it.', false]);
+  pick(SP);
+  c.eq('the path', c.vals.kpi.lk.pickedText, 'Links to model Tera 25-30-R5 spec, then product Tera stack.');
+  c.eq('the model’s own readings, posted in Product spec, stop what comes up', c.vals.kpi.lk.ownText, 'Readings linked here stop at model Tera 25-30-R5 spec: it has 2 readings of its own, posted in Product spec, and a KPI’s own readings outrank the ones linked to it.');
+  c.ok(!c.vals.kpi.lk.canClear, 'nothing to clear from here: they are in Product spec’s document');
+  const ids0 = doc(c).kpis.map((k) => k.id);
+  c.click('Link');
+  c.expect('Linked to model Tera 25-30-R5 spec (contribute).');
+  k1 = fresh(ids0);
+  c.eq('the record', [k1.hostType, k1.hostId, k1.linkParent, k1.linkType], ['keyResult', KR1, SP, 'contribute']);
+  c.eq('the engine', [RD.rootOf(k1, pool(c)).id, RD.effTarget(k1, pool(c))], [RSP, 25]);
+});
+c.step('chain to the product: a gate links to KR1’s new KPI; its reading reaches KR1, then the product', () => {
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA1 });
+  const opt = c.vals.kpi.lk.items.find((i) => k1 && i.id === k1.id);
+  c.eq('offered, with the whole path', opt && opt.sub, '≥ 25 kW, links to model Tera 25-30-R5 spec, then product Tera stack');
+  pick(k1.id);
+  const ids0 = doc(c).kpis.map((k) => k.id);
+  c.click('Link');
+  g1 = fresh(ids0);
+  c.eq('the target names the whole path', row(c, g1.id).badges.map((b) => b.label), ['Linked → KR1 → Tera 25-30-R5 → Tera stack']);
+  c.click(POST('Rated stack power'), { within: 'kpi:' + g1.id });
+  c.type('New value for Rated stack power', '26.5', { within: 'kpi:' + g1.id });
+  c.key('New value for Rated stack power', 'Enter', { within: 'kpi:' + g1.id });
+  c.expect('Reading posted.');
+  c.eq('KR1’s KPI takes it', row(c, k1.id).cur, '26.5 kW');
+  const P = pool(c), prod = P.find((k) => k.id === RSP);
+  const emAll = () => RD.withPortfolio(c.c.D.portfolio, Object.assign({ [c.c.ctx.divId]: doc(c) }, c.c.D.spec));
+  c.eq('the product: the model’s own latest outranks', RD.effValue(prod, P, emAll()), 24.1);
+  const sp = c.c.D.spec['SPEC-DIV-EL'], kept = sp.kpiUpdates;
+  sp.kpiUpdates = (kept || []).filter((u) => u.kpiId !== SP);
+  const e = RD.effValueSource(prod, P, emAll());
+  c.eq('without them, the product reads the gate’s 26.5', [e && e.value, e && e.src], [26.5, g1.id]);
+  sp.kpiUpdates = kept;
+  c.clean('after the chain to the product');
+});
+c.step('chain to the product: a specification link stops the path shown, and the readings', () => {
+  const k3 = linkFrom('kpi-t:all:keyResult:' + KR3, SP, 'Specification');
+  c.expect('Linked to model Tera 25-30-R5 spec (specification).');
+  c.eq('KR3’s new KPI', [k3.hostId, k3.linkParent, k3.linkType], [KR3, SP, 'specification']);
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA2 });
+  const opt = c.vals.kpi.lk.items.find((i) => i.id === k3.id);
+  c.eq('offered to SG-A2: the path stops at its specification link', opt && opt.sub, '≥ 25 kW, links to model Tera 25-30-R5 spec (specification: readings stop below it)');
+  c.expect('≥ 25 kW, links to model Tera 25-30-R5 spec (specification: readings stop below it)');
+  pick(k3.id);
+  c.eq('the model’s own readings lie past it: no note', c.vals.kpi.lk.hasOwn, false);
+  c.click('Cancel');
+  c.clean('after the specification link');
+});
+c.step('chain to the product: left unticked, the box clears nothing', () => {
+  const n0 = readsOf(c, XO).length;
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA4 });
+  pick(XO);
+  c.eq('KR3’s reading could be cleared, but the box is unticked', [c.vals.kpi.lk.canClear, c.vals.kpi.lk.clr, n0], [true, false, 1]);
+  c.click('Link');
+  c.expect('Linked to ' + KR3S + ' (contribute).');
+  c.ok(!c.see('Cleared'), 'nothing said cleared');
+  c.eq('KR3’s own reading kept', readsOf(c, XO).length, n0);
+});
+c.step('chain to the product: a borrowed sample is named, and isn’t this KPI’s to clear', () => {
+  const cv = kpi(c, CV), n = readsOf(c, HFR).length;
+  c.ok(n > 0, 'the sample it borrows has readings');
+  cv.readsFrom = HFR;   // as the key result editor sets it for a statistical KPI
+  c.render();
+  c.click('Link a metric', { within: 'kpi-t:all:stageGate:' + SGA3 });
+  pick(CV);
+  c.eq('the note', c.vals.kpi.lk.ownText, 'Readings linked here stop at ' + KR1S + ': it uses another KPI’s sample (' + n + (n === 1 ? ' reading' : ' readings') + '), and a KPI’s own readings outrank the ones linked to it.');
+  c.eq('no box', c.vals.kpi.lk.canClear, false);
+  /* where HFR borrows in turn, the engine reads the sample where it lives: the decay KPI's */
+  const m = readsOf(c, DEC).length;
+  kpi(c, HFR).readsFrom = DEC;
+  c.render();
+  c.eq('counted where the sample lives', [m !== n, c.vals.kpi.lk.ownText], [true, 'Readings linked here stop at ' + KR1S + ': it uses another KPI’s sample (' + m + (m === 1 ? ' reading' : ' readings') + '), and a KPI’s own readings outrank the ones linked to it.']);
+  c.click('Cancel');
+  delete cv.readsFrom;
+  delete kpi(c, HFR).readsFrom;
+  c.render();
+});
+c.step('chain to the product: the override sheet names each KPI on the way up', () => {
+  c.click('Edit the override for Rated stack power', { within: 'kpi:' + g1.id });
+  c.expect('Inherits “Rated stack power” (increase, kW) from product Tera stack, through ' + KR1S + ' and model Tera 25-30-R5 spec. Link: contribute, priority ' + kpi(c, g1.id).linkPriority + '.');
+  c.click('Cancel');
+});
+c.step('chain to the product: deleting KR1 re-links its gates to the model, keeping the target they showed', () => {
+  /* KR1's KPI overrides the model's 25 kW: SG-A1's target shows 26 kW */
+  c.click('Edit the override for Rated stack power', { within: 'kpi:' + k1.id });
+  c.type('Override target', '26');
+  c.click('Save override');
+  c.expect('Override saved.');
+  c.eq('SG-A1’s target shows KR1’s 26 kW', RD.effTarget(kpi(c, g1.id), pool(c)), 26);
+  /* SG-A3's target links to it directly */
+  const d1 = linkFrom('kpi-t:all:stageGate:' + SGA3, k1.id, 'Direct');
+  c.eq('SG-A3: direct', [d1.linkParent, d1.linkType], [k1.id, 'direct']);
+  /* an older document where KR1's HFR KPI links to KR1's Stack power KPI (the Link sheet never offers a KPI at the
+     same level), and SG-A4's target links to HFR: both go with KR1, so it links on past them */
+  const hfr = kpi(c, HFR);
+  Object.assign(hfr, { linkParent: k1.id, linkType: 'contribute', linkPriority: 1 });
+  c.render();
+  const h1 = linkFrom('kpi-t:all:stageGate:' + SGA4, HFR);
+  c.eq('SG-A4 links to HFR', h1.linkParent, HFR);
+  closeSheets(c);
+  c.click('Key results');
+  c.click('Actions for KR1');
+  c.click('Delete key result');
+  c.expect('Delete KR1?');
+  const body = c.c.state.dlg.body;
+  c.ok(body.indexOf('Rated stack power on gate “Build and leak-test the stack” links to it; it will link straight to Rated stack power on model Tera 25-30-R5 spec instead, so its readings still reach it.') >= 0, 'the confirm says where SG-A1’s target goes: ' + body);
+  c.click('Delete key result', { within: 'Delete KR1?' });
+  c.expect('Key result deleted.');
+  const g = kpi(c, g1.id), d = kpi(c, d1.id), h = kpi(c, h1.id), P = pool(c);
+  c.eq('SG-A1: on the model, keeping 26 kW as its own', [g.linkParent, g.linkType, g.target, RD.effTarget(g, P)], [SP, 'contribute', 26, 26]);
+  c.eq('SG-A3: on the model, shown exactly (a direct link takes no target of its own)', [d.linkParent, d.linkType, d.target, RD.effTarget(d, P)], [SP, 'direct', null, 25]);
+  c.eq('SG-A4: past both KPIs that went, on the model', [h.linkParent, RD.rootOf(h, P).id], [SP, RSP]);
+  c.eq('SG-A1’s reading still reaches the product (once the model has none of its own)', (() => {
+    const sp = c.c.D.spec['SPEC-DIV-EL'], kept = sp.kpiUpdates;
+    sp.kpiUpdates = (kept || []).filter((u) => u.kpiId !== SP);
+    const e = RD.effValueSource(P.find((k) => k.id === RSP), P, RD.withPortfolio(c.c.D.portfolio, Object.assign({ [c.c.ctx.divId]: doc(c) }, c.c.D.spec)));
+    sp.kpiUpdates = kept;
+    return [e && e.value, e && e.src];
+  })(), [26.5, g1.id]);
+  c.clean('after deleting KR1');
+});
+}
 
 closeSheets(s);
 done();

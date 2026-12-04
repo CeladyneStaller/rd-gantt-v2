@@ -56,7 +56,10 @@ console.error = (...a) => { ERR.push(a.map((x) => (x && x.stack ? x.stack : Stri
 /* ---- the documents the broker starts with: the sample build's own data (both builds read the same shapes) */
 const SEED = (() => {
   const s0 = new Sim(SAMPLE);
-  return clone({ portfolio: s0.c.D.portfolio, spec: { 'SPEC-DIV-FC': s0.c.D.spec['SPEC-DIV-FC'], 'SPEC-DIV-EL': s0.c.D.spec['SPEC-DIV-EL'] }, roster: s0.c.D.roster });
+  /* Execution's documents too: Product spec reads them since December 4 (the KPIs that link up to products and models) */
+  const exec = {};
+  Object.keys(s0.c.D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id)) exec[id] = s0.c.D.docs[id]; });
+  return clone({ portfolio: s0.c.D.portfolio, spec: { 'SPEC-DIV-FC': s0.c.D.spec['SPEC-DIV-FC'], 'SPEC-DIV-EL': s0.c.D.spec['SPEC-DIV-EL'] }, exec: exec, roster: s0.c.D.roster });
 })();
 const L = load(FILE);   // installs the driver's browser stubs; each scenario completes them below
 const NET = L.ns.NET;
@@ -130,7 +133,7 @@ function world(opts) {
   global.document = { addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' };
   global.setInterval = () => 1;   // NET's 25 s poll: the scenarios call NET.poll themselves
   global.clearInterval = () => {};
-  const docs = Object.assign({ portfolio: SEED.portfolio }, SEED.spec);
+  const docs = Object.assign({ portfolio: SEED.portfolio }, SEED.spec, SEED.exec);
   (opts.drop || []).forEach((id) => { delete docs[id]; });
   const B = makeBroker(docs, opts.brokerToken || 'tok-live');
   global.fetch = (u, o) => B.fetch(u, o);
@@ -172,10 +175,11 @@ async function main() {
     });
     await boot(w);
     await step(s, 'APP_LIVE_PLAN: roster, portfolio, every R&D division\'s SPEC document', async () => {
-      s.eq('requests in order', w.B.log.map((r) => r.method + ' ' + r.path), ['GET /roster', 'GET /state/portfolio', 'GET /state/SPEC-DIV-FC', 'GET /state/SPEC-DIV-EL']);
+      s.eq('requests in order: Execution’s documents read after the specifications (December 4)', w.B.log.map((r) => r.method + ' ' + r.path), ['GET /roster', 'GET /state/portfolio', 'GET /state/SPEC-DIV-FC', 'GET /state/SPEC-DIV-EL', 'GET /state/EXEC-DIV-FC', 'GET /state/EXEC-DIV-EL']);
       s.ok(w.B.log.every((r) => r.host === NET.BROKER && r.auth === 'Bearer tok-live'), 'every request goes to the broker with the token');
-      s.eq('plan', (() => { const p = planOf(w.C); return [p.roster, p.prefs, p.autoPass, p.docs(w.C.D.portfolio), ['portfolio', 'SPEC-DIV-EL', 'SPEC-DIV-BD', 'EXEC-DIV-EL', 'BIZ-DIV-BD'].map(p.writable)]; })(),
-        [true, false, false, ['SPEC-DIV-FC', 'SPEC-DIV-EL'], [true, true, true, false, false]]);
+      s.eq('plan: Execution’s documents read, quietly, never written (December 4)', (() => { const p = planOf(w.C); return [p.roster, p.prefs, p.autoPass, p.docs(w.C.D.portfolio), ['portfolio', 'SPEC-DIV-EL', 'SPEC-DIV-BD', 'EXEC-DIV-EL', 'BIZ-DIV-BD'].map(p.writable), ['EXEC-DIV-EL', 'SPEC-DIV-EL', 'portfolio'].map(p.quiet)]; })(),
+        [true, false, false, ['SPEC-DIV-FC', 'SPEC-DIV-EL', 'EXEC-DIV-FC', 'EXEC-DIV-EL'], [true, true, true, false, false], [true, false, false]]);
+      s.eq('Execution’s documents installed as the broker has them', [w.C.D.docs['EXEC-DIV-FC'], w.C.D.docs['EXEC-DIV-EL']], [w.B.docs['EXEC-DIV-FC'].doc, w.B.docs['EXEC-DIV-EL'].doc]);
       s.eq('documents installed as the broker has them', [w.C.D.spec['SPEC-DIV-FC'], w.C.D.spec['SPEC-DIV-EL'], w.C.D.portfolio], [w.B.docs['SPEC-DIV-FC'].doc, w.B.docs['SPEC-DIV-EL'].doc, w.B.docs.portfolio.doc]);
       s.eq('no business-division document', Object.keys(w.C.D.spec).sort(), ['SPEC-DIV-EL', 'SPEC-DIV-FC']);
       s.eq('loaded', [w.C.net.loaded, w.C.net.phase], [true, 'ok']);
@@ -200,7 +204,7 @@ async function main() {
       await settle(w);
       s.eq('no PUT', w.B.puts().length, 0);
       s.eq('nothing pending', NET.dirty(w.C).length, 0);
-      s.eq('poll asked for versions only', w.B.log.filter((r) => r.version).map((r) => r.id), ['portfolio', 'SPEC-DIV-FC', 'SPEC-DIV-EL']);
+      s.eq('poll asked for versions only', w.B.log.filter((r) => r.version).map((r) => r.id), ['portfolio', 'SPEC-DIV-FC', 'SPEC-DIV-EL', 'EXEC-DIV-FC', 'EXEC-DIV-EL']);
     });
     await step(s, 'switch division: no simulated failure, rd_division follows, nothing written', async () => {
       s.click('~Tera 25-30-R5');
@@ -429,6 +433,7 @@ async function main() {
       s.eq('settings', sheetKind(w), 'shell.settings');
       ['Simulate the broker', 'Restore the sample data', 'Simulate a save conflict', 'Lose the connection', 'Load other divisions slowly', 'simulated'].forEach((t) => s.ok(s.text.indexOf(t) < 0, 'no "' + t + '"'));
       s.expect('No broker token in this browser, so nothing is loaded.');
+      s.expect('Saving the token loads the portfolio and every product division’s specification document, and Execution’s documents to read.');
       s.click('Save token');
       s.ok(saw(w, 'Paste the broker token first.'), 'empty token refused');
       s.eq('no request', w.B.log.length, 0);
@@ -442,7 +447,7 @@ async function main() {
       s.eq('banner cleared', w.C.state.sh_banner, null);
       s.eq('field emptied', w.C.sheet().d.token, '');
       s.ok(s.text.indexOf('tok-live') < 0 && !s.els.some((el) => Object.keys(el.attrs).some((k) => String(el.attrs[k]).indexOf('tok-live') >= 0)), 'the token is shown nowhere');
-      s.expect('Loaded just now: the portfolio and 2 specification documents. Everything is saved.');
+      s.expect('Loaded just now: the portfolio and 2 specification documents, and Execution’s 2 documents to read. Everything is saved.');
       s.ok(s.has('Paste a new token to replace the saved one'), 'placeholder says a token is saved');
       s.clean('settings, live');
     });
@@ -611,7 +616,7 @@ async function main() {
       s.eq('loaded', w.C.net.phase, 'ok');
       w.B.hold = true;
       s.click('Settings');
-      s.expect('Loaded just now: the portfolio and 2 specification documents. Everything is saved.');
+      s.expect('Loaded just now: the portfolio and 2 specification documents, and Execution’s 2 documents to read. Everything is saved.');
       s.click('Load from the broker');
       await settle(w);
       s.eq('reload banner', [banner(w), bannerTone(w)], ['Loading from the broker…', 'info']);

@@ -13757,7 +13757,9 @@ const KPI = (function () {
     const base = RD.targetKpisInScope(t, ref);
     const seen = new Set(base.map((k) => k.id));
     const ms = new Set(t.models);
-    return base.concat(ref.filter((k) => k && k.hostType === 'component' && ms.has(k.objectiveId) && !seen.has(k.id)));
+    /* the components' KPIs, and (December 4) the models' specification KPIs that themselves link to a product KPI:
+       a key result or a gate may link to them, and its readings go on up to the product */
+    return base.concat(ref.filter((k) => k && (k.hostType === 'component' || k.hostType === 'keyResult') && ms.has(k.objectiveId) && !seen.has(k.id)));
   }
   /* resolution pool: this division's KPIs + the portfolio's KPIs + in-scope product / model targets (allKpisPool) */
   function buildPool(C, ctx) {
@@ -13881,7 +13883,21 @@ const KPI = (function () {
     if (k.hostType === 'component') return fam.models.has(k.objectiveId);
     return false;
   }
-  /* metrics this host may link to: higher levels only, this objective's family, never one the host already links */
+  /* a KPI and the KPIs it links up to, nearest first (a cycle or a missing parent ends it) */
+  function chainUp(k, P) {
+    const out = [], seen = new Set();
+    let cur = k;
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      out.push(cur);
+      const lk = RD.linkOf(cur, P);
+      cur = lk.parent != null ? P.find((x) => x.id === lk.parent) : null;
+    }
+    return out;
+  }
+  /* metrics this host may link to: higher levels only, this objective's family, never a pulled KPI, and never into a
+     chain the host already links into. A KPI that itself links higher up is offered too (December 4): a gate's target
+     linked to a key result's KPI that links to a product reports to both. */
   function linkCandidates(C, ctx, host, objId, P) {
     const Pf = pf(C), doc = docOf(C, ctx);
     const O = host.type === 'initiative' ? null : objId;
@@ -13890,20 +13906,98 @@ const KPI = (function () {
     const msIds = new Set((Pf.milestones || []).filter((m) => m.initiativeId === initId).map((m) => m.id));
     const srcRank = rankOf(Pf, host.type, O);
     const fam = familyOf(C, O);
-    const occupied = new Set((doc.kpis || []).filter((k) => k.hostType === host.type && k.hostId === host.id).map((k) => RD.definerOf(k, P).id));
+    const taken = new Set();
+    (doc.kpis || []).filter((k) => k.hostType === host.type && k.hostId === host.id).forEach((k) => chainUp(k, P).forEach((x) => taken.add(x.id)));
     const seen = new Set(), out = [];
     P.forEach((k) => {
-      const def = RD.definerOf(k, P);
-      if (def.pull) return;                                           // a pulled KPI is not a metric to link to
-      const inScope =(def.objectiveId === O) || (def.hostType === 'initiative' && def.hostId === initId) ||
-        (def.hostType === 'milestone' && msIds.has(def.hostId)) || isFamilial(C, def, fam);
+      if (seen.has(k.id)) return;
+      seen.add(k.id);
+      if (RD.definerOf(k, P).pull) return;                            // a pulled KPI is not a metric to link to
+      const inScope = (k.objectiveId === O) || (k.hostType === 'initiative' && k.hostId === initId) ||
+        (k.hostType === 'milestone' && msIds.has(k.hostId)) || isFamilial(C, k, fam);
       if (!inScope) return;
-      if (rankOf(Pf, def.hostType, def.objectiveId) <= srcRank) return;
-      if (seen.has(def.id) || occupied.has(def.id)) return;
-      seen.add(def.id);
-      out.push(def);
+      if (rankOf(Pf, k.hostType, k.objectiveId) <= srcRank) return;
+      if (chainUp(k, P).some((x) => taken.has(x.id))) return;
+      out.push(k);
     });
     return out;
+  }
+  /* where a KPI's readings go from here: the hosts of the KPIs above it, while its links carry readings up
+     ("model Tera 25-30-R5 spec, then product Tera stack"), and where a specification link stops them */
+  function chainText(C, ctx, k, P) {
+    const up = chainUp(k, P).slice(1);
+    if (!up.length) return '';
+    const parts = [];
+    let cur = k;
+    for (const x of up) {
+      const stop = RD.linkOf(cur, P).type === 'specification';
+      parts.push(hostLabel(C, ctx, x) + (stop ? ' (specification: readings stop below it)' : ''));
+      if (stop) break;
+      cur = x;
+    }
+    return parts.join(', then ');
+  }
+  /* short names for a KPI's host, for badges: KR3, SG-A2, the model, product, initiative, milestone or component */
+  function shortHost(C, ctx, k) {
+    const P = pf(C), doc = docOf(C, ctx);
+    const nm = (arr, id, f) => { const x = (arr || []).find((r) => r.id === id); return x ? (x[f] || x.id) : id; };
+    if (k.hostType === 'keyResult' && modelById(P, k.objectiveId)) return clip(modelById(P, k.objectiveId).name, 28);
+    if (k.hostType === 'keyResult') { const kr = (doc.keyResults || []).find((x) => x.id === k.hostId); return kr ? krLabel(doc, kr) : 'KR'; }
+    if (k.hostType === 'stageGate') { const g = (doc.stageGates || []).find((x) => x.id === k.hostId); return g ? gateLabel(doc, g) : 'gate'; }
+    if (k.hostType === 'product') { const p = productById(P, k.hostId); return clip(p ? p.name : k.hostId, 28); }
+    if (k.hostType === 'initiative') return clip(nm(P.initiatives, k.hostId, 'name'), 28);
+    if (k.hostType === 'milestone') return clip(nm(P.milestones, k.hostId, 'name'), 28);
+    if (k.hostType === 'component') { const c = componentLabel(C, k); return clip(c.split(', ')[0], 28); }
+    return clip(nm(doc.tasks, k.hostId, 'name'), 28);
+  }
+  /* readings posted on a KPI, in whichever loaded document keeps them */
+  function readingsAnywhere(C, kpiId) {
+    const D = C.D || {};
+    let n = 0;
+    const count = (d) => { (d && d.kpiUpdates || []).forEach((u) => { if (u.kpiId === kpiId) n++; }); };
+    Object.keys(D.docs || {}).forEach((id) => count(D.docs[id]));
+    Object.keys(D.spec || {}).forEach((id) => count(D.spec[id]));
+    count(D.portfolio);
+    return n;
+  }
+  /* the KPIs a new link's readings would pass through (the one picked, then up while each link carries readings) that
+     have readings of their own. Those outrank what is linked below them, so the new link's readings stop at the first.
+     `here`: the ones in this page's document, which the Link sheet can clear as it links. */
+  function ownAbove(C, ctx, picked, rel, P) {
+    const out = { list: [], here: [] };
+    if (rel === 'specification') return out;
+    const doc = docOf(C, ctx);
+    const path = [];
+    let cur = picked;
+    for (const x of chainUp(picked, P)) {
+      if (x !== picked && RD.linkOf(cur, P).type === 'specification') break;
+      path.push(x);
+      cur = x;
+    }
+    path.forEach((x) => {
+      const src = RD.readingSourceId(x, P), borrowed = src !== x.id;   // a borrowed sample counts where it lives
+      const n = readingsAnywhere(C, src);
+      if (!n) return;
+      const inDoc = (doc.kpis || []).some((k) => k.id === x.id);
+      const P0 = pf(C);
+      const app = inDoc ? '' : (x.hostType === 'initiative' || x.hostType === 'milestone') ? 'in Planning'
+        : (x.hostType === 'product' || x.hostType === 'component' || (x.hostType === 'keyResult' && modelById(P0, x.objectiveId))) ? 'in Product spec' : 'in its own division';
+      const item = { id: x.id, n, borrowed, here: inDoc && !borrowed, app, where: hostLabel(C, ctx, x) };
+      out.list.push(item);
+      if (item.here) out.here.push(item);
+    });
+    return out;
+  }
+  /* "Readings linked here stop at key result “…”: it has 1 reading of its own, and … . Model … spec has 1 reading of its
+     own too, posted in Product spec." (Product spec and Planning can't take a reading back, so it is only named there.) */
+  function ownAboveText(own) {
+    if (!own.list.length) return '';
+    const said = (x) => (x.borrowed ? ' uses another KPI’s sample (' + plural(x.n, 'reading') + ')' : ' has ' + plural(x.n, 'reading') + ' of its own');
+    const where = (x) => (x.here || !x.app ? '' : ', posted ' + x.app);
+    const f = own.list[0];
+    let t = 'Readings linked here stop at ' + f.where + ': it' + said(f) + where(f) + ', and a KPI’s own readings outrank the ones linked to it.';
+    own.list.slice(1).forEach((x) => { t += ' ' + F.cap(x.where) + said(x) + ' too' + where(x) + '.'; });
+    return t;
   }
   /* newest provenance-carrying reading of a KPI (Execution only) */
   function latestImported(doc, kpiId) {
@@ -13991,13 +14085,22 @@ const KPI = (function () {
     const pp = RD.kpiScoreParts(k, P, em);
     const tgt = RD.effTarget(k, P), cv = RD.effValue(k, P, em);
     const member = isMember(k);
-    const kids = RD.childrenOf(k.id, P).length;
+    const kidList = RD.childrenOf(k.id, P), kids = kidList.length;
     const lk = member ? RD.linkOf(k, P) : null;
     const srcNm = member ? RD.kpiSourceName(k, P) : '';
     const renamed = member && k.localName != null && String(k.localName).trim() !== '' && k.localName !== srcNm;
     const badges = [];
-    if (member) badges.push({ label: renamed ? 'Linked: ' + clip(srcNm, 28) : 'Linked', title: 'Inherits from ' + hostLabel(C, ctx, def) + (lk ? ' (' + lk.type + ')' : '') + (renamed ? ', ' + srcNm : '') });
-    if (kids) badges.push({ label: 'Defines ' + kids, title: kids === 1 ? 'Another KPI links to this one' : kids + ' other KPIs link to this one' });
+    /* the whole path up (December 4): "Linked → KR3 → Tera 25-30-R5"; the title names each host and where readings stop */
+    const up = member ? chainUp(k, P).slice(1) : [];
+    if (member) {
+      badges.push({ label: (renamed ? 'Linked: ' + clip(srcNm, 28) : 'Linked') + (up.length ? ' → ' + up.map((x) => shortHost(C, ctx, x)).join(' → ') : ''),
+        title: 'Inherits from ' + hostLabel(C, ctx, def) + (lk ? ' (' + lk.type + ')' : '') + (renamed ? ', ' + srcNm : '') + (up.length > 1 ? '. Readings go to ' + chainText(C, ctx, k, P) + '.' : '') });
+    }
+    /* what links here, by name: "Linked from SG-A2" */
+    if (kids) {
+      badges.push({ label: 'Linked from ' + (kids === 1 ? shortHost(C, ctx, kidList[0]) : kids),
+        title: F.cap(F.list(kidList.map((x) => hostLabel(C, ctx, x) + ' (' + RD.linkOf(x, P).type + ')'))) + (kids === 1 ? ' links' : ' link') + ' to this one' });
+    }
     if (T.portfolioHost && doc.kpis && doc.kpis.indexOf(k) >= 0) badges.push({ label: 'Local', title: 'Defined locally in this division; move it to the portfolio from the Planning app' });
     if (isCalc(k)) badges.push({ label: 'Worked out', title: calcNote(k) });
     const crit = critText(dir, tgt, unit, isBin);
@@ -14723,7 +14826,9 @@ const KPI = (function () {
       const def = RD.definerOf(k, P) || k;
       const isBin = def.targetType === 'binary';
       const ms = k.hostType === 'milestone' ? (Pf.milestones || []).find((m) => m.id === k.hostId) : null;
-      const sub = critText(RD.kpiDirection(k, P), RD.effTarget(k, P), u, isBin) + (k.hostType === 'milestone' ? ', milestone ' + (ms ? ms.name : k.hostId) : '');
+      const up = chainText(C, ctx, k, P);
+      const sub = critText(RD.kpiDirection(k, P), RD.effTarget(k, P), u, isBin) + (k.hostType === 'milestone' ? ', milestone ' + (ms ? ms.name : k.hostId) : '') +
+        (up ? ', links to ' + up : '');
       items.push({ isHead: false, id: k.id, label: (RD.kpiName(k, P) || k.id) + (u ? ' (' + u + ')' : ''), sub, pad: pad(depth), on: false, pick: null, cls: 'kpi-opt' });
     };
     const byInit = [], byProd = {}, byModel = {}, byComp = {}, byKr = {}, bySg = {};
@@ -14797,6 +14902,8 @@ const KPI = (function () {
     const picked = d.pick ? P.find((k) => k.id === d.pick) : null;
     const rel = d.rel || 'contribute';
     const prio = picked ? nextLinkPriority(doc, P, picked.id) : 0;
+    const up = picked ? chainText(C, ctx, picked, P) : '';
+    const own = picked ? ownAbove(C, ctx, picked, rel, P) : { list: [], here: [] };
     return {
       title: 'Link a metric',
       sub: hostTitle(C, ctx, host),
@@ -14805,7 +14912,10 @@ const KPI = (function () {
       relHint: REL_HINT[rel] || '',
       prio: picked ? 'This link gets priority ' + prio + ': when several linked KPIs report into the same metric, the newest link wins ties.' : '',
       hasPrio: !!picked,
-      pickedText: picked ? 'Links to ' + hostLabel(C, ctx, picked) + '.' : '',
+      pickedText: picked ? 'Links to ' + hostLabel(C, ctx, picked) + (up ? ', then ' + up : '') + '.' : '',
+      hasOwn: own.list.length > 0, ownText: ownAboveText(own),
+      canClear: own.here.length > 0, clr: !!d.clr, onClr: (e) => C.setDraft({ clr: !!(e && e.target ? e.target.checked : !d.clr) }),
+      clrLabel: own.here.length ? 'Clear ' + F.list(own.here.map((x) => (x.n === 1 ? 'the reading' : 'the ' + x.n + ' readings') + ' posted on ' + x.where)) + ' as I link' : '',
       canLink: !!picked && !C.isRo(),
       link: () => doLink(C, ctx)
     };
@@ -14825,11 +14935,15 @@ const KPI = (function () {
     if (RD.wouldCreateCycle(id, def.id, P)) { C.sheetErr('That link would create a cycle — choose a different target.'); return; }
     const prio = nextLinkPriority(doc, P, def.id);
     const label = hostLabel(C, ctx, def);
+    const clear = d.clr ? ownAbove(C, ctx, def, type, P).here : [];
+    const clearIds = new Set(clear.map((x) => x.id));
+    const nClear = clear.reduce((a, x) => a + x.n, 0);
     const ok = C.mutate((D) => {
       const d2 = D.docs[data.docKey] || doc;
       if (!Array.isArray(d2.kpis)) d2.kpis = [];
       d2.kpis.push({ id, objectiveId: objScope, hostType: host.type, hostId: host.id, linkParent: def.id, linkType: type, linkPriority: prio, name: null, direction: null, unit: null, target: null, order: 0 });
-    }, { msg: 'Linked to ' + label + ' (' + type + ').' });
+      if (clearIds.size) d2.kpiUpdates = (d2.kpiUpdates || []).filter((u) => !clearIds.has(u.kpiId));
+    }, { msg: 'Linked to ' + label + ' (' + type + ').' + (nClear ? ' Cleared ' + plural(nClear, 'reading') + ' posted on ' + F.list(clear.map((x) => x.where)) + '.' : '') });
     if (ok) C.closeSheet();
   }
 
@@ -14866,7 +14980,9 @@ const KPI = (function () {
     const set = (f) => (e) => C.setDraft({ [f]: e && e.target ? e.target.value : e });
     return {
       title: 'Linked KPI', sub: RD.kpiName(rec, P) || srcName, gone: false, live: true,
-      info: 'Inherits “' + srcName + '” (' + dirWord(dir) + (unit ? ', ' + unit : '') + ') from ' + hostLabel(C, ctx, def) + '. Link: ' + lk.type + ', priority ' + (lk.priority || 0) + '.',
+      info: 'Inherits “' + srcName + '” (' + dirWord(dir) + (unit ? ', ' + unit : '') + ') from ' + hostLabel(C, ctx, def) +
+        (parent && def && parent.id !== def.id ? ', through ' + F.list(chainUp(parent, P).filter((x) => x.id !== def.id).map((x) => hostLabel(C, ctx, x))) : '') +
+        '. Link: ' + lk.type + ', priority ' + (lk.priority || 0) + '.',
       inhText: 'Inherited target: ' + critText(dir, inhT, unit, isBin) + '.',
       name: d.name || '', onName: set('name'), ph: srcName,
       isRange: dir === 'range', notRange: dir !== 'range',
@@ -17404,8 +17520,26 @@ function krCommitCell(C, ctx) {
   krSetStepCompletion(C, ctx, cell.kr, cell.step, n);
 }
 
-/* KPIs elsewhere that inherit from KPIs being removed keep what they inherit and stand alone (the same
-   result as today's "unlink", L4344); KPIs that borrow a removed sample go back to their own readings. */
+/* the first KPI above a removed one that stays: a KPI linked to the removed one reports there instead (December 4) */
+function krNextUp(id, pool, gone) {
+  let cur = pool.find((x) => x.id === id);
+  const seen = new Set();
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const lk = RD.linkOf(cur, pool);
+    if (lk.parent == null) return null;
+    const p = pool.find((x) => x.id === lk.parent);
+    if (!p) return null;
+    if (!gone.has(p.id)) return p;
+    cur = p;
+  }
+  return null;
+}
+const krSameTarget = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+/* KPIs elsewhere that inherit from KPIs being removed: one whose removed KPI links higher up reports to the next KPI up
+   instead, keeping the target it showed (December 4: a gate's target linked to a key result's KPI keeps reporting to
+   the product); otherwise it keeps what it inherits and stands alone (the same result as today's "unlink", L4344).
+   KPIs that borrow a removed sample go back to their own readings. */
 function krDetach(doc, pool, goneIds) {
   const gone = new Set(goneIds);
   const goneGroups = new Set((doc.kpis || []).filter((k) => gone.has(k.id) && k.groupId && k.isDefiner).map((k) => k.groupId));
@@ -17420,10 +17554,16 @@ function krDetach(doc, pool, goneIds) {
   const vals = fix.map((m) => {
     const root = RD.rootOf(m, pool);
     const shown = RD.effTarget(m, pool);
-    return { m: m, root: root, shown: shown, name: RD.kpiName(m, pool), direction: RD.kpiDirection(m, pool), unit: RD.kpiUnit(m, pool) };
+    const next = m.linkParent != null && gone.has(m.linkParent) ? krNextUp(m.linkParent, pool, gone) : null;
+    return { m: m, root: root, shown: shown, next: next, inherits: next ? RD.effTarget(next, pool) : null, name: RD.kpiName(m, pool), direction: RD.kpiDirection(m, pool), unit: RD.kpiUnit(m, pool) };
   });
   vals.forEach((v) => {
     const m = v.m, root = v.root;
+    if (v.next) {
+      m.linkParent = v.next.id;
+      if (m.target == null && m.linkType !== 'direct' && !krSameTarget(v.inherits, v.shown)) m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
+      return;
+    }
     m.name = v.name; m.direction = v.direction; m.unit = v.unit;
     m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
     if (root && root !== m) {
@@ -17436,7 +17576,7 @@ function krDetach(doc, pool, goneIds) {
   });
   let borrowers = 0;
   (doc.kpis || []).forEach((k) => { if (!gone.has(k.id) && k.readsFrom && gone.has(k.readsFrom)) { delete k.readsFrom; borrowers++; } });
-  return { members: fix.length, borrowers: borrowers };
+  return { members: fix.length, relinked: vals.filter((v) => v.next).length, borrowers: borrowers };
 }
 function krImpact(C, ctx, ids) {
   const doc = ctx.doc;
@@ -17474,7 +17614,11 @@ function krAskDelete(C, ctx, krId) {
   parts.push(first);
   const ownLinks = ks.filter((k) => k.linkParent != null);
   if (ownLinks.length) parts.push((ownLinks.length === 1 ? 'Its link to ' : 'Its links to ') + F.list(ownLinks.map((k) => { const p = pool.find((x) => x.id === k.linkParent); return p ? (RD.kpiName(p, pool) || p.id) + ' (' + krHostLabel(C, ctx, p) + ')' : k.linkParent; })) + (ownLinks.length === 1 ? ' is removed.' : ' are removed.'));
-  if (imp.members.length) parts.push(F.plural(imp.members.length, 'KPI') + ' elsewhere that ' + (imp.members.length === 1 ? 'links' : 'link') + ' to it (' + F.list(imp.members.map((m) => imp.nm(m) + ' on ' + krHostLabel(C, ctx, m))) + ') ' + (imp.members.length === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (imp.members.length === 1 ? 'stands' : 'stand') + ' alone.');
+  const goneSet = new Set(ids);
+  const nextOf = (m) => (m.linkParent != null && goneSet.has(m.linkParent) ? krNextUp(m.linkParent, pool, goneSet) : null);
+  const relinked = imp.members.filter((m) => nextOf(m)), alone = imp.members.filter((m) => !nextOf(m));
+  relinked.forEach((m) => { const nx = nextOf(m); parts.push(F.cap(imp.nm(m)) + ' on ' + krHostLabel(C, ctx, m) + ' links to it; it will link straight to ' + (RD.kpiName(nx, pool) || nx.id) + ' on ' + krHostLabel(C, ctx, nx) + ' instead, so its readings still reach it.'); });
+  if (alone.length) parts.push(F.plural(alone.length, 'KPI') + ' elsewhere that ' + (alone.length === 1 ? 'links' : 'link') + ' to it (' + F.list(alone.map((m) => imp.nm(m) + ' on ' + krHostLabel(C, ctx, m))) + ') ' + (alone.length === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (alone.length === 1 ? 'stands' : 'stand') + ' alone.');
   if (imp.borrowers.length) parts.push(F.plural(imp.borrowers.length, 'KPI') + ' that ' + (imp.borrowers.length === 1 ? 'borrows' : 'borrow') + ' its sample (' + F.list(imp.borrowers.map(imp.nm)) + ') ' + (imp.borrowers.length === 1 ? 'goes' : 'go') + ' back to ' + (imp.borrowers.length === 1 ? 'its' : 'their') + ' own readings.');
   if (imp.sources.length) parts.push('The milestone ' + (imp.sources.length === 1 ? 'target ' : 'targets ') + F.list(imp.sources.map((k) => k.name || k.id)) + ' will stop reading from it.');
   C.confirm({

@@ -1591,6 +1591,20 @@ s.step('Targets: milestone value sources tree', () => {
   closeSheets();
 });
 fresh();
+s.step('Targets: a source KPI linked to a model’s KPI shows the name it inherits, not its id (December 4)', () => {
+  go('Structure');
+  /* KR3 of the short-stack objective gains a KPI linked to the model's H₂ in O₂, with no name of its own */
+  s.c.mutate((DD) => { DD.docs['EXEC-DIV-EL'].kpis.push({ id: 'KPI-EL-2026Q4-01-3-9', objectiveId: 'OBJ-EL-2026Q4-01', hostType: 'keyResult', hostId: 'KR-EL-2026Q4-01-3', linkParent: 'KPI-EL-1-1-4-1', linkType: 'contribute', linkPriority: 2, name: null, direction: null, unit: null, target: null }); }, { quiet: true, allowRo: true });
+  s.render();
+  menu('Tera design freeze', 'Edit');
+  s.click('Edit target Cell voltage at 2 A/cm²');
+  const row = s.vals.ped.target.srcRows.find((r) => r.isKpi && r.label === 'H₂ in O₂');
+  s.ok(!!row, 'listed as “H₂ in O₂”');
+  s.ok(!s.vals.ped.target.srcRows.some((r) => r.label === 'KPI-EL-2026Q4-01-3-9'), 'never by its id');
+  s.expect('H₂ in O₂');
+  closeSheets();
+});
+fresh();
 s.step('Targets: Save target (id, fixed fields, message)', () => {
   go('Structure');
   menu('Tera component lock', 'Edit');

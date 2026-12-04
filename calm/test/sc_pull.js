@@ -264,6 +264,13 @@ if (!SALES) {
     s.click('Link a metric', { within: 'kpi-t:keyResult:' + KR2 });
     s.ok(!JSON.stringify(s.vals.kpi.lk || {}).includes(k.id), 'not a metric to link to');
     s.c.closeAllSheets(); s.render();
+    /* nor a new stage-gate's target: a key result's KPI sits above a gate, so only the pull rule keeps them out */
+    api.openLink(s.c, ctx, { type: 'stageGate', id: '__pending__' });
+    s.render();
+    const pulled = s.c.D.docs['EXEC-DIV-CTO'].kpis.filter((x) => x.pull).map((x) => x.id);
+    const offered = ((s.vals.kpi.lk && s.vals.kpi.lk.items) || []).filter((i) => !i.isHead).map((i) => i.id);
+    s.eq('a new gate’s Link sheet: no pulled KPI', [pulled.length > 1, offered.filter((id) => pulled.indexOf(id) >= 0)], [true, []]);
+    s.c.closeAllSheets(); s.render();
     s.ok(!s.ns.ETB || !s.ns.ETB.projectKpis || !s.ns.ETB.projectKpis(s.c, ctx).some((x) => x.gid === k.id), 'not a key read’s KPI');
   });
 

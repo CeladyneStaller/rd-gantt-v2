@@ -16,8 +16,11 @@ const FILE = process.argv[2] || 'out/score/Spec-A.dc.html';
 
 const fresh = () => new Sim(FILE);
 const docOf = (s, k) => s.c.D.spec[k || 'SPEC-DIV-EL'];
-const emOf = (s, k) => RD.withPortfolio(s.c.D.portfolio, { DOC: docOf(s, k) });
-const akOf = (s, k) => { const d = docOf(s, k); const pk = s.c.D.portfolio.kpis || []; return pk.length ? d.kpis.concat(pk) : d.kpis; };
+/* what the page hands the engine: its SPEC document, the portfolio, and since December 4 Execution's documents (read
+   only), so the KPIs that link up to a product or model from key results and gates count */
+const execOf = (s) => { const o = {}; Object.keys(s.c.D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id)) o[id] = s.c.D.docs[id]; }); return o; };
+const emOf = (s, k) => RD.withPortfolio(s.c.D.portfolio, Object.assign({ DOC: docOf(s, k) }, execOf(s)));
+const akOf = (s, k) => { const d = docOf(s, k); const pk = s.c.D.portfolio.kpis || []; const ex = execOf(s); return (pk.length ? d.kpis.concat(pk) : d.kpis).concat(...Object.keys(ex).map((id) => ex[id].kpis || [])); };
 const toasts = (s) => s.vals.ui.toasts.map((t) => t.text);
 const saw = (s, text) => toasts(s).some((t) => t.indexOf(text) >= 0);
 const R = (v) => (v == null ? '—' : String(Math.round(v)));
@@ -285,13 +288,14 @@ const sheetKind = (s) => (top(s) ? top(s).kind : '');
     const AK = akOf(s), em = emOf(s);
     s.expect('Linked');
     s.expect('Override');
-    s.expect('Defines 1 link');
+    s.expect('Defines 2 links');   // the model's H₂ in O₂: its own crossover spec, and Execution's KR3 (December 4)
     s.expect('24.1 kW');
     const row = s.vals.sspec.specs[0].mt.rows[0];
     s.eq('linked member row', [row.name, row.target, row.tgtNote, row.current, row.score], ['Rated stack power', '≥ 25 kW', 'Override', '24.1 kW', R(RD.kpiScoreResolved(kpi(s, 'KPI-EL-1-1-1-1'), AK, em))]);
     const h2 = s.vals.sspec.specs[3].mt.rows[0];
-    s.eq('definer row', [h2.name, h2.badges.map((b) => b.text), h2.target], ['H₂ in O₂', ['Defines 1 link'], '≤ 1%']);
-    s.eq('the link it defines is the MEA’s own H₂ in O₂ (sample)', RD.childrenOf('KPI-EL-1-1-4-1', AK).map((k) => [k.id, k.hostType, k.hostId, k.linkType]), [['KPI-EL-1-1-C1-3', 'component', 'SG-EL-1-1-1', 'contribute']]);
+    s.eq('definer row', [h2.name, h2.badges.map((b) => b.text), h2.target], ['H₂ in O₂', ['Defines 2 links'], '≤ 1%']);
+    s.eq('the links it defines: the MEA’s own H₂ in O₂ and Execution’s KR3 crossover (sample)', RD.childrenOf('KPI-EL-1-1-4-1', AK).map((k) => [k.id, k.hostType, k.hostId, k.linkType]),
+      [['KPI-EL-1-1-C1-3', 'component', 'SG-EL-1-1-1', 'contribute'], ['KPI-EL-2026Q4-01-3-1', 'keyResult', 'KR-EL-2026Q4-01-3', 'contribute']]);
   });
   s.step('post a reading', () => {
     s.click('Post', { within: 'KPI-EL-1-1-2-1' });
@@ -377,6 +381,34 @@ const sheetKind = (s) => (top(s) ? top(s).kind : '');
     s.eq('editor shows the range', [top(s).d.kpiDir, top(s).d.kpiLo, top(s).d.kpiHi], ['range', '50', '54']);
     s.click('Update specification');
     s.eq('range kept', [kpi(s, 'KPI-EL-1-1-2-1').direction, kpi(s, 'KPI-EL-1-1-2-1').target], ['range', { lo: 50, hi: 54 }]);
+  });
+}
+
+/* ==================================== readings that come up from Execution (December 4) */
+/* Product spec reads Execution's documents: the model's H₂ in O₂ takes what KR3's KPI in Execution reads, and through it
+   a gate's target linked to KR3, whenever a KPI on the way has no reading of its own (own readings outrank links). */
+{
+  const s = fresh();
+  s.step('a reading posted in Execution reaches the model’s KPI here, through KR3 and from a gate', () => {
+    const h2 = () => s.vals.sspec.specs[3].mt.rows[0];
+    const ex = s.c.D.docs['EXEC-DIV-EL'], sp = docOf(s);
+    s.eq('the model’s own reading first', [h2().name, h2().current], ['H₂ in O₂', '0.62%']);
+    /* Execution's documents only, as the live page loads them: never the sample's Sales document */
+    const sales = new Set(((s.c.D.docs['BIZ-DIV-BD'] || {}).kpis || []).map((k) => k.id));
+    s.eq('none of the Sales document’s KPIs in what it reads', [sales.size > 0, s.c.ctx.AK.filter((k) => sales.has(k.id)).length], [true, 0]);
+    /* without its own reading, the model reads KR3's KPI in Execution (before December 4: No reading) */
+    sp.kpiUpdates = sp.kpiUpdates.filter((u) => u.kpiId !== 'KPI-EL-1-1-4-1');
+    ex.kpiUpdates.push({ id: 'UPD-X-KR3', kpiId: 'KPI-EL-2026Q4-01-3-1', value: 0.84, timestamp: s.c.D.nowMs + 1000, note: '' });
+    s.render();
+    s.eq('KR3’s newest reading, from Execution', h2().current, '0.84%');
+    s.eq('the engine agrees', RD.effValue(kpi(s, 'KPI-EL-1-1-4-1'), akOf(s), emOf(s)), 0.84);
+    /* a gate target in Execution linked to KR3, and KR3 with no reading of its own: the gate's reading comes through */
+    ex.kpis.push({ id: 'KPI-X-GATE', objectiveId: 'OBJ-EL-2026Q4-01', hostType: 'stageGate', hostId: 'SG-EL-2026Q4-01-2', linkParent: 'KPI-EL-2026Q4-01-3-1', linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 0 });
+    ex.kpiUpdates = ex.kpiUpdates.filter((u) => u.kpiId !== 'KPI-EL-2026Q4-01-3-1');
+    ex.kpiUpdates.push({ id: 'UPD-X-GATE', kpiId: 'KPI-X-GATE', value: 0.91, timestamp: s.c.D.nowMs + 2000, note: '' });
+    s.render();
+    s.eq('the gate’s reading, two links down', h2().current, '0.91%');
+    s.eq('and its score (≤ 1%)', h2().score, String(Math.round(RD.kpiScoreResolved(kpi(s, 'KPI-EL-1-1-4-1'), akOf(s), emOf(s)))));
   });
 }
 

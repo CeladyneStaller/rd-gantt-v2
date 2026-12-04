@@ -1078,7 +1078,8 @@ function poolOracle() {
   let ref = [];
   divs.forEach((dv) => { const sd = s.c.D.spec['SPEC-' + dv]; if (sd && sd.kpis) ref = ref.concat(sd.kpis); });
   const tk0 = RD.targetKpisInScope(tt, ref), seen = new Set(tk0.map((k) => k.id)), ms = new Set(tt.models);
-  const tk = tk0.concat(ref.filter((k) => k && k.hostType === 'component' && ms.has(k.objectiveId) && !seen.has(k.id)));
+  /* then the models' components' KPIs, and (December 4) the models' own KPIs that themselves link to a product's */
+  const tk = tk0.concat(ref.filter((k) => k && (k.hostType === 'component' || k.hostType === 'keyResult') && ms.has(k.objectiveId) && !seen.has(k.id)));
   const out = (P.kpis && P.kpis.length) ? d.kpis.concat(P.kpis) : d.kpis.slice();
   const have = new Set(out.map((k) => k.id));
   tk.forEach((k) => { if (!have.has(k.id)) { have.add(k.id); out.push(k); } });
@@ -1331,7 +1332,7 @@ if (EXEC) {
     closeSheets();
   });
 }
-s.step('G7 link a metric: candidates are exactly today\'s linkCandidates (up-only, family scope, no duplicates)', () => {
+s.step('G7 link a metric: candidates follow the rule (up-only, family scope, linked KPIs too, never into a chain the host already links into; December 4)', () => {
   fresh();
   const P = s.c.D.portfolio;
   const modelById = (mid) => (P.models || []).find((m) => m.id === mid) || null;
@@ -1351,13 +1352,19 @@ s.step('G7 link a metric: candidates are exactly today\'s linkCandidates (up-onl
       fam.models.forEach((mid) => { const m = modelById(mid); if (m && m.productId) fam.products.add(m.productId); });
     }
     const isFam = (k) => k.hostType === 'product' ? fam.products.has(k.hostId) : (k.hostType === 'keyResult' && modelById(k.objectiveId)) ? fam.models.has(k.objectiveId) : k.hostType === 'component' ? fam.models.has(k.objectiveId) : false;
-    const occupied = new Set(d.kpis.filter((k) => k.hostType === hostType && k.hostId === hostId).map((k) => RD.definerOf(k, AK).id));
+    /* a KPI and what it links up to; the host may not link into a chain it already links into */
+    const up = (k) => { const o2 = [], sn = new Set(); let cur = k; while (cur && !sn.has(cur.id)) { sn.add(cur.id); o2.push(cur); const lk = RD.linkOf(cur, AK); cur = lk.parent != null ? AK.find((x) => x.id === lk.parent) : null; } return o2; };
+    const taken = new Set();
+    d.kpis.filter((k) => k.hostType === hostType && k.hostId === hostId).forEach((k) => up(k).forEach((x) => taken.add(x.id)));
     const srcRank = rankOf(hostType, O), seen = new Set(), out = [];
     AK.forEach((k) => {
-      const def = RD.definerOf(k, AK);
-      const inScope = def.objectiveId === O || (def.hostType === 'initiative' && def.hostId === initId) || (def.hostType === 'milestone' && msIds.has(def.hostId)) || isFam(def);
-      if (!inScope || rankOf(def.hostType, def.objectiveId) <= srcRank || seen.has(def.id) || occupied.has(def.id)) return;
-      seen.add(def.id); out.push(def.id);
+      if (seen.has(k.id)) return;
+      seen.add(k.id);
+      if (RD.definerOf(k, AK).pull) return;
+      const inScope = k.objectiveId === O || (k.hostType === 'initiative' && k.hostId === initId) || (k.hostType === 'milestone' && msIds.has(k.hostId)) || isFam(k);
+      if (!inScope || rankOf(k.hostType, k.objectiveId) <= srcRank) return;
+      if (up(k).some((x) => taken.has(x.id))) return;
+      out.push(k.id);
     });
     return out;
   }
@@ -1480,7 +1487,7 @@ s.step('G10 a definer with members cannot be deleted; unlink keeps what the row 
   const AK = pool(), dn = RD.kpiName(def, AK);
   s.c.setState({ kr_open: { [kr.id]: true } }); s.render();
   const row = api().table(s.c, ctx(), { type: 'keyResult', id: kr.id }, {}).rows.find((r) => r.id === def.id);
-  s.ok(row.badges.some((b) => b.label === 'Defines 1'), 'definer shows "Defines 1" (fixed: today only counted legacy groups)');
+  s.ok(row.badges.some((b) => /^Linked from SG-[A-Z]\d+$/.test(b.label)), 'definer names what links to it, "Linked from SG-…" (was "Defines 1"; fixed: today only counted legacy groups)');
   s.click('Actions for ' + dn, { within: 'kpi-t:keyResult:' + kr.id });
   s.click('Delete KPI', { within: 'kpi-t:keyResult:' + kr.id });
   s.ok(toasts().some((x) => x.indexOf('This KPI defines a linked metric — unlink its members first') === 0), 'refused with today\'s message');
@@ -1838,7 +1845,7 @@ s.step('J1 collapsed at start; one read-only table per initiative of the divisio
     s.render();
     const blk = s.vals.initm.blocks.find((b) => b.id === 'INIT-FC-01');
     s.ok(blk.kt.rows.find((r) => r.id === 'KPI-FC-LOCAL-1').badges.some((q) => q.label === 'Local'), 'Local tag');
-    s.ok(blk.kt.rows.find((r) => r.id === 'KPI-FC-01-1').badges.some((q) => q.label === 'Defines 1'), 'Defines 1');
+    s.ok(blk.kt.rows.find((r) => r.id === 'KPI-FC-01-1').badges.some((q) => q.label === 'Linked from KR1'), 'Linked from KR1 (was Defines 1)');
     s.eq('count includes the local one', blk.countText, '2 targets');
   }
 });

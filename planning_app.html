@@ -13960,13 +13960,15 @@ function pedSourceTree(C, ctx, msId) {
   const P = ctx.P, D = C.D;
   const ms = PLAN.byId(P, 'milestone', msId);
   if (!ms) return [];
+  /* a KPI linked to a product, model or initiative KPI usually has no name of its own: it shows the one it inherits, not its id (December 4) */
+  const pool = C.memo('ped.fullPool', () => planPool(ctx.fullEm));
   const tree = [];
   (P.objectives || []).filter((o) => o.initiativeId === ms.initiativeId).forEach((o) => {
     const krs = [];
     Object.keys(D.docs || {}).forEach((key) => {
       const doc = D.docs[key] || {};
       (doc.keyResults || []).filter((r) => r.objectiveId === o.id).forEach((kr) => {
-        const kpis = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id).map((k) => ({ id: k.id, label: k.name || k.id }));
+        const kpis = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id).map((k) => ({ id: k.id, label: k.name || RD.kpiName(k, pool) || k.id }));
         if (kpis.length) krs.push({ id: kr.id, label: kr.statement || kr.id, kpis: kpis });
       });
     });

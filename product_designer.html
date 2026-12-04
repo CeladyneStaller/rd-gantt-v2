@@ -14411,8 +14411,8 @@ MODS.ssub = {
      docKey, doc    'SPEC-DIV-EL' and that document (always exists)
      products       products of the division (plan order); product, productId
      models         models of the product; model, modelId (the model being specified)
-     em             RD.withPortfolio(P, { DOC: doc }) — the exact map the live app hands the engine
-     AK             doc.kpis + P.kpis — the live app's allKpis()
+     em             RD.withPortfolio(P, { DOC: doc, EXEC-…: Execution's documents }) — what the engine reads values from
+     AK             doc.kpis + P.kpis + Execution's KPIs (December 4: the KPIs that link up to these products and models)
      specs          this model's specifications (doc.keyResults, array order = display order)
      comps          this model's plain components (doc.stageGates without refModel, array order)
      subHosts       this model's sub-product hosts (doc.stageGates with refModel)
@@ -14578,8 +14578,13 @@ function APP_CTX(C) {
   const model = models.find((m) => m.id === S.modelId) || models[0] || null;
   const modelId = model ? model.id : '';
   const pk = P.kpis || [];
-  const AK = pk.length ? doc.kpis.concat(pk) : doc.kpis;
-  const em = RD.withPortfolio(P, { DOC: doc });
+  /* Execution's documents, read only (December 4): the key result KPIs and gate targets that link up to these
+     products and models, with their readings, so a reading posted on a gate in Execution reaches the product here */
+  const execDocs = {};
+  Object.keys(D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id) && D.docs[id]) execDocs[id] = D.docs[id]; });
+  const execKpis = [].concat(...Object.keys(execDocs).map((id) => execDocs[id].kpis || []));
+  const AK = (pk.length ? doc.kpis.concat(pk) : doc.kpis).concat(execKpis);
+  const em = RD.withPortfolio(P, Object.assign({ DOC: doc }, execDocs));
   /* remember the document before your last change: the 412 simulation reloads it (sample only) */
   if (!LIVE && C._snapVer !== D.version) {
     C._specPrev = C._specCur || null;
@@ -15126,14 +15131,15 @@ function specSettingsVM(C, ctx, top) {
 function specSettingsLiveVM(C, ctx, top, url) {
   const I = NET.info(C);
   const st = C.state.sh_live || {};
-  const nDocs = (I.docs || []).filter((id) => id !== 'portfolio').length;
+  const nDocs = (I.docs || []).filter((id) => /^SPEC-/.test(String(id))).length;
+  const nExec = (I.docs || []).filter((id) => /^EXEC-/.test(String(id))).length;   // read only (December 4)
   let state = '', tone = 't-info';
   if (!I.hasToken) { state = 'No broker token in this browser, so nothing is loaded.'; tone = 't-warn'; }
   else if (I.phase === 'badtoken') { state = 'The broker didn’t accept the saved token. Paste the right one.'; tone = 't-bad'; }
   else if (I.phase === 'outdated') { state = 'This page is out of date, so the broker turns its saves away. Reload the page.'; tone = 't-bad'; }
   else if (!I.phase || I.phase === 'loading') { state = 'Loading from the broker…'; tone = 't-info'; }
   else if (I.loaded) {
-    state = 'Loaded ' + F.ago(I.lastLoad, C.now()) + ': the portfolio and ' + F.plural(nDocs, 'specification document') + '.';
+    state = 'Loaded ' + F.ago(I.lastLoad, C.now()) + ': the portfolio and ' + F.plural(nDocs, 'specification document') + (nExec ? ', and Execution’s ' + F.plural(nExec, 'document') + ' to read' : '') + '.';
     if (I.offline) {
       state += ' Offline: ' + (I.pending ? (I.pending === 1 ? '1 document has' : I.pending + ' documents have') + ' unsaved changes, kept here until the connection returns.' : 'changes stay here and save when the connection returns.');
       tone = 't-warn';
@@ -15168,7 +15174,7 @@ function specSettingsLiveVM(C, ctx, top, url) {
     tokenPh: I.hasToken ? 'Paste a new token to replace the saved one' : 'Paste the token',
     tokenHint: I.hasToken
       ? 'A token is saved in this browser and is never shown here. Saving a new one reloads everything.'
-      : 'Saving the token loads the portfolio and every product division’s specification document.',
+      : 'Saving the token loads the portfolio and every product division’s specification document, and Execution’s documents to read.',
     onToken: C.bindDraft('token'),
     onTokenKey: (e) => { if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); saveToken(); } },
     saveToken,
@@ -15196,13 +15202,16 @@ function specLiveEmpty(C) {
 
 /* what NET loads and may save: every R&D division's SPEC document after the portfolio (the tree scores every
    division's models; sub-products and component owners resolve in other divisions' documents, which today
-   fetched on demand). Today's app writes its SPEC document (persist) and the portfolio (persistPortfolio:
-   product KPIs, their readings, composition edges), never an EXEC or BIZ document. */
+   fetched on demand), and since December 4 every R&D division's EXEC document, read only and quietly, so the
+   readings that come up from key results and gates reach the products and models. Today's app writes its SPEC
+   document (persist) and the portfolio (persistPortfolio: product KPIs, their readings, composition edges), never
+   an EXEC or BIZ document. */
 function APP_LIVE_PLAN(C) {
   return {
     roster: true, prefs: false, autoPass: false,
-    docs: (P) => specDivs({ portfolio: P }).map((d) => 'SPEC-' + d.id),
-    writable: (id) => id === 'portfolio' || /^SPEC-/.test(String(id || ''))
+    docs: (P) => { const ds = specDivs({ portfolio: P }); return ds.map((d) => 'SPEC-' + d.id).concat(ds.map((d) => 'EXEC-' + d.id)); },
+    writable: (id) => id === 'portfolio' || /^SPEC-/.test(String(id || '')),
+    quiet: (id) => /^EXEC-/.test(String(id || ''))
   };
 }
 
