@@ -402,7 +402,7 @@ function pedDeleteData(P, targets) {
   });
   if (P.kpiUpdates) P.kpiUpdates = P.kpiUpdates.filter((u) => !deadK[u.kpiId]);
   if (P.milestoneState) P.milestoneState = P.milestoneState.filter((x) => !gone('milestone', x.milestoneId));
-  if (P.commitState) P.commitState = P.commitState.filter((x) => !(x && (x.kind === 'initiative' || x.kind === 'milestone') && gone(x.kind, x.itemId)));   // tentative goals (December 4)
+  if (P.commitState) P.commitState = P.commitState.filter((x) => !(x && gone(x.kind, x.itemId)));   // tentative goals (December 4)
   if (P.objectiveEdges) P.objectiveEdges = P.objectiveEdges.filter((e) => !gone('objective', e.fromObj) && !gone('objective', e.toObj));
   if (P.milestoneEdges) P.milestoneEdges = P.milestoneEdges.filter((e) => !gone('milestone', e.fromMs) && !gone('milestone', e.toMs));
   if (P.composition) P.composition = P.composition.filter((c) => !gone('model', c.parent) && !gone('model', c.child));
@@ -961,7 +961,7 @@ function pedEditVM(C, ctx, s) {
     delLabel: 'Delete ' + type,
     lineage: () => PED.lineage(C, ctx, type, id),
     hasTargets: false, targets: null, hasMsList: false, msList: null, hasSpecs: false, specs: null, hasStatus: false, status: null, hasPause: false, pause: null,
-    isObjEdit: !!rec && type === 'objective',
+    isObjEdit: !!rec && type === 'objective' && PTG.committed(ctx.P, 'objective', rec.id),   // a tentative or dropped one isn't in Execution or Sales
     openHref: rec && type === 'objective' && ctx.appOf(rec.divisionId) === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html',
     openLabel: rec && type === 'objective' && ctx.appOf(rec.divisionId) === 'sales' ? 'Open in Sales' : 'Open in Execution',
     openApp: () => { if (rec) C.handoff({ app: ctx.appOf(rec.divisionId), objective: rec.id }); }
@@ -1087,7 +1087,7 @@ function pedLineageVM(C, ctx, s) {
     canEdit: !ctx.ro,
     edit: () => PED.open(C, ctx, type, id),
     editLabel: 'Edit ' + type,
-    isObj: type === 'objective', isModel: type === 'model',
+    isObj: type === 'objective' && PTG.committed(ctx.P, 'objective', id), isModel: type === 'model',
     openHref: app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html',
     openLabel: app === 'sales' ? 'Open in Sales' : 'Open in Execution',
     openApp: () => C.handoff({ app: app, objective: id }),

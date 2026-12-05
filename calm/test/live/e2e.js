@@ -87,13 +87,13 @@ async function section(title, fn) {
 
 /* a random walk of real clicks, typing and choices that never leaves the page (test/browser_lib.js), minus
    the broker token field, which would only lock the page out */
-async function walk(p, steps, seed) {
+async function walk(p, steps, seed, skip) {
   let x = seed;
   const rand = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
   const VALUES = ['', '1', '42', '2026-11-05', 'abc', '75', 'Renamed item', '2027Q1', '-3', '0.5'];
   let acted = 0;
   for (let i = 0; i < steps; i++) {
-    const n = await p.evaluate(() => {
+    const n = await p.evaluate((skipSrc) => {
       const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
       const all = Array.from(document.querySelectorAll('button, a[href], input, select, textarea'));
       const reachable = (el) => {
@@ -115,12 +115,13 @@ async function walk(p, steps, seed) {
         if (el.tagName === 'INPUT' && (el.type === 'file' || el.type === 'hidden' || el.type === 'password')) return false;
         const label = ((el.getAttribute('aria-label') || '') + ' ' + (el.textContent || '')).toLowerCase();
         if (/token|open (this|with these) (link|parameters)/.test(label)) return false;
+        if (skipSrc && new RegExp(skipSrc).test(label)) return false;
         return reachable(el);
       });
       document.querySelectorAll('[data-walk]').forEach((el) => el.removeAttribute('data-walk'));
       list.forEach((el, i) => el.setAttribute('data-walk', String(i)));
       return list.length;
-    });
+    }, skip ? skip.source : '');
     if (!n) break;
     const el = p.locator('[data-walk="' + Math.floor(rand() * n) + '"]');
     try {
@@ -247,9 +248,11 @@ add('Planning: present mode and ?readonly never write', async () => {
   for (const q of ['?present', '?readonly=1']) {
     const r = await page(FILES.planning + q);
     await r.page.waitForLoadState('networkidle');
-    const acted = await walk(r.page, Math.round(STEPS / 2), 41 + q.length);
+    /* present mode shows no control but Exit present mode, which this walk leaves alone (leaving it is how one edits) */
+    const acted = await walk(r.page, Math.round(STEPS / 2), 41 + q.length, q === '?present' ? /exit present mode/ : null);
     await settled(r);
-    T.ok(acted > STEPS * 0.15, q + ': the walk acted ' + acted + ' times');
+    if (q === '?present') T.eq(q + ': nothing to act on but Exit present mode', [acted, await r.page.getByRole('button', { name: 'Exit present mode' }).count()], [0, 1]);
+    else T.ok(acted > STEPS * 0.15, q + ': the walk acted ' + acted + ' times');
     T.eq(q + ': nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
     T.eq(q + ': no errors', clean(r), []);
     await r.close();
@@ -4140,10 +4143,12 @@ async function modalSays(r, id) {
 }
 
 /* ---------------------------------------------------------------------------------------------- tentative goals */
-add('Tentative goals: Planning makes an initiative tentative and commits it; Execution marks its objectives; the Hub\'s rollups leave them out', async () => {
+add('Tentative goals: Planning makes an initiative and an objective tentative and commits them; Execution and Sales leave them out; the Hub\'s rollups too', async () => {
   /* December 4: the CTO makes Roll-to-roll membrane scale-up tentative in Planning (one portfolio PUT with the record);
-     Execution marks its objective; the broker's engine (what the Hub loads) leaves its three objectives out of Fuel Cell,
-     the Technical unit and the company; the Hub's leadership tiles show that. Committed again, everything counts. */
+     Execution leaves its objectives out (a link or a view link to one says why); the broker's engine (what the Hub
+     loads) leaves its three objectives out of Fuel Cell, the Technical unit and the company; the Hub's leadership
+     tiles show that. Committed again, everything counts. Then an objective on its own: Sales leaves it out until
+     it is committed. */
   const RD = require(path.join(REPO, 'rdcore.js'));
   const engine = async (drop) => {
     const P = (await broker.get('portfolio')).doc, docs = {};
@@ -4175,15 +4180,20 @@ add('Tentative goals: Planning makes an initiative tentative and commits it; Exe
   await p.getByRole('button', { name: 'Overview', exact: true }).click();
   await waitText(r, 'Not in this score: 1 tentative initiative');
   T.ok(await has(r, 'Tentative goals'), 'the Overview lists it');
-  /* Execution marks its objective, keeps its own score, and writes nothing */
+  /* Execution leaves its objectives out: a link to one opens Fuel Cell and says why, a view link too; nothing written */
+  const TENT_NOTE = 'Run full roll-to-roll membrane production is tentative in Planning, so it isn’t in Execution until it’s committed.';
   const x = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01');
   await waitText(x, 'Loaded ');
-  await waitText(x, 'Tentative with its initiative, Roll-to-roll membrane scale-up');
-  T.eq('Execution: the tag by its name', (await x.page.locator('[data-k="tent-tag"]').innerText()).trim(), 'Tentative');
-  T.ok(await has(x, 'Outside rollups until committed'), 'Execution: outside rollups, by its own score');
+  await waitText(x, TENT_NOTE);
+  const side = async (q) => (await q.page.locator('nav[aria-label="Objectives"]').innerText());
+  T.ok(!(await side(x)).includes('Run full roll-to-roll membrane production') && (await side(x)).includes('Root-cause AST degradation'), 'Execution: Fuel Cell without its objectives');
   T.eq('Execution: loading wrote nothing', stateWrites(x).length, 0);
   T.eq('Execution: no errors', clean(x), []);
   await x.close();
+  const xv = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01&view=krs');
+  await waitText(xv, TENT_NOTE + ' This view has nothing to show.');
+  T.eq('Execution, a view link: no errors', clean(xv), []);
+  await xv.close();
   /* the Hub: the CEO's leadership tiles read the broker's engine */
   let hubSite = null;
   try {
@@ -4217,8 +4227,34 @@ add('Tentative goals: Planning makes an initiative tentative and commits it; Exe
   T.eq('the engine counts it again', [shown(back.div), shown(back.unit), shown(back.company)], [shown(all0.div), shown(all0.unit), shown(all0.company)]);
   const x2 = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-01');
   await waitText(x2, 'Loaded ');
-  T.eq('Execution: no tag once committed', await x2.page.locator('[data-k="tent-tag"]').count(), 0);
+  T.ok((await side(x2)).includes('Run full roll-to-roll membrane production') && !(await has(x2, TENT_NOTE)), 'Execution: back, once committed');
   await x2.close();
+  /* an objective on its own: made tentative from Structure's menu; Sales leaves it out; committed from the Overview */
+  await p.getByRole('button', { name: 'Structure', exact: true }).click();
+  await p.getByRole('button', { name: 'More actions for Close three utility pilot agreements' }).click();
+  await p.getByRole('menuitem', { name: 'Make tentative…', exact: true }).click();
+  await waitText(r, 'It leaves Sales until it’s committed');
+  await ed.getByLabel('Why it’s no longer committed').fill('Two utilities paused their pilot budgets');
+  await ed.getByRole('button', { name: 'Make tentative', exact: true }).click();
+  await waitText(r, 'Made tentative. Close three utility pilot agreements is outside every score until committed.');
+  await live.waitFor(async () => (((await broker.get('portfolio')).doc.commitState) || []).length === 3, { timeout: 10000, what: 'the objective\'s record' });
+  const orec = (await broker.get('portfolio')).doc.commitState[2];
+  T.eq('its own record', [orec.id, orec.kind, orec.itemId, orec.status], ['CMT-OBJ-BD-2026Q4-01-1', 'objective', 'OBJ-BD-2026Q4-01', 'tentative']);
+  const sv = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01');
+  await waitText(sv, 'Close three utility pilot agreements is tentative in Planning, so it isn’t in Sales until it’s committed.');
+  T.ok(!(await side(sv)).includes('Close three utility pilot agreements') && (await side(sv)).includes('Build the Q1 hydrogen-hub pipeline'), 'Sales: the other objective of its initiative stays');
+  T.eq('Sales: loading wrote nothing', stateWrites(sv).length, 0);
+  T.eq('Sales: no errors', clean(sv), []);
+  await sv.close();
+  await p.getByRole('button', { name: 'Overview', exact: true }).click();
+  await p.getByRole('button', { name: 'Commit Close three utility pilot agreements as a real goal' }).click();
+  await ed.getByRole('button', { name: 'Commit objective', exact: true }).click();
+  await waitText(r, 'Committed. Close three utility pilot agreements now counts toward Business Development’s score.');
+  await live.waitFor(async () => (((await broker.get('portfolio')).doc.commitState) || []).length === 4, { timeout: 10000, what: 'the objective committed' });
+  const sv2 = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01');
+  await waitText(sv2, 'Loaded ');
+  T.ok((await side(sv2)).includes('Close three utility pilot agreements'), 'Sales: back, once committed');
+  await sv2.close();
   if (hubSite) {
     const t = await hubTiles();
     T.eq('the Hub, committed: as before', [t.Company, t.Technical], [shown(all0.company), shown(all0.unit)]);

@@ -47,7 +47,7 @@ function pstMenu(C, ctx, ent, rec) {
       else btn('Reopen milestone', () => PED.milestoneStatus(C, ctx, id, 'open'));
     }
   }
-  if (ent === 'objective') {
+  if (ent === 'objective' && PTG.committed(ctx.P, 'objective', id)) {   // a tentative or dropped one isn't in Execution or Sales
     const app = ctx.appOf(rec.divisionId);
     link(app === 'sales' ? 'Open in Sales' : 'Open in Execution', app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html', () => C.handoff({ app: app, objective: id }));
   }
@@ -80,6 +80,18 @@ function pstTent(C, ctx, ent, rec, base) {
     hasDec: !c.inherited && dec.has, decText: dec.text, decCls: dec.cls,
     dmdCls: 'ped-dmd tent'
   });
+}
+
+/* the grouped list has no initiative rows, so an objective says it is tentative or dropped, its own or its
+   initiative's, and has no way into Execution or Sales */
+function pstGTent(ctx, o) {
+  const c = PTG.of(ctx.P, 'objective', o.id);
+  if (c.status === 'committed') return { hasOpen: true, hasTent: false, tentCls: '', tentText: '', tentTitle: '' };
+  const word = c.status === 'dropped' ? 'Dropped' : 'Tentative';
+  return {
+    hasOpen: false, hasTent: true, tentCls: c.status === 'dropped' ? 'tag dropped' : 'tag tent', tentText: word,
+    tentTitle: word + (c.inherited ? ' with its initiative, ' + PTG.nameOf(ctx.P, 'initiative', o.initiativeId) : '') + ': not in ' + PTG.appWord(ctx.P, o.divisionId) + ' or any score'
+  };
 }
 
 function pstHier(C, ctx) {
@@ -250,7 +262,7 @@ function pstCustom(C, ctx) {
       openHref: app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html', openLabel: app === 'sales' ? 'Open in Sales' : 'Open in Execution',
       openApp: () => C.handoff({ app: app, objective: o.id }),
       label: '', count: '', open: 'true', toggle: null, toggleLabel: '', adds: [], hasAdds: false
-    }, pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o)));
+    }, pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), pstGTent(ctx, o)));
   };
   const collect = (n) => (n.objs ? n.objs : (n.children || []).reduce((a, c) => a.concat(collect(c)), []));
   const walk = (nodes, depth, path) => {
@@ -265,7 +277,7 @@ function pstCustom(C, ctx) {
       const under = collect(n);
       const gk = PLAN.pathKey(np);
       const open = !col[gk];
-      const vs = under.map((o) => RD.rollupObjective(o.id, P, em)).filter((v) => v != null);
+      const vs = under.filter((o) => PTG.committed(P, 'objective', o.id)).map((o) => RD.rollupObjective(o.id, P, em)).filter((v) => v != null);   // tentative goals stay out
       const gs = vs.length ? vs.reduce((a, c) => a + c, 0) / vs.length : null;
       const label = PLAN.dimLabel(P, n.dim, n.key);
       const adds = [];

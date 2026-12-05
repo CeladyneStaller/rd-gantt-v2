@@ -61,6 +61,9 @@ const ORDERS = (function () {
   function viewOf(C, o) { return C.memo('ord:v:' + o.id + ':' + (C.D.version || 0), () => ORD.view(o, env(C))); }
   function me(C) { const v = C.viewer(); return v && v.email ? String(v.email).toLowerCase() : ''; }
   function objOf(C, id) { return (P(C).objectives || []).find((o) => o.id === id) || null; }
+  /* tentative goals (December 4): an objective tentative or dropped in Planning isn't in Sales or Execution, so no
+     link leads there */
+  function outOfApp(C, ob) { return !!ob && TENT.of(P(C), 'objective', ob.id).status !== 'committed'; }
   function objName(C, id) { const o = objOf(C, id); return o ? (o.statement || o.id) : 'No objective'; }
   function divName(C, id) { const d = (P(C).divisions || []).find((x) => x.id === id); return d ? (d.name || d.id) : ''; }
   function productName(C, id) { const p = (P(C).products || []).find((x) => x.id === id); return p ? (p.name || p.id) : ''; }
@@ -1974,12 +1977,12 @@ const ORDERS = (function () {
       canCancel: R.sales && !v.cancelled && !v.closed, cancel: () => cancelOrder(C, o.id),
       canDelete: canDelete(C), del: () => openDelete(C, [o.id]), delCls: 'btn danger sm' + (R.sales && !v.cancelled && !v.closed ? '' : ' push'),
       /* the Orders app (November 15): a way to each objective, in its own app */
-      others: APP === 'orders' ? [sd ? { k: 'oo-sales', label: (sd.statement || sd.id) + ', in Sales', href: 'Sales-A.dc.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) } : null,
-        dd ? { k: 'oo-exec', label: (dd.statement || dd.id) + ', in Execution', href: 'Main.dc.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) } : null].filter(Boolean) : [],
-      hasOthers: APP === 'orders' && !!(sd || dd),
+      others: APP === 'orders' ? [sd && !outOfApp(C, sd) ? { k: 'oo-sales', label: (sd.statement || sd.id) + ', in Sales', href: 'Sales-A.dc.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) } : null,
+        dd && !outOfApp(C, dd) ? { k: 'oo-exec', label: (dd.statement || dd.id) + ', in Execution', href: 'Main.dc.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) } : null].filter(Boolean) : [],
+      hasOthers: APP === 'orders' && !!((sd && !outOfApp(C, sd)) || (dd && !outOfApp(C, dd))),
       canAgain: APP === 'orders' && (takeOpts(C).length > 0 || freeHand(C)), again: () => orderAgain(C, o.id),
-      openOther: APP === 'mine' ? { href: (sd && (P(C).divisions || []).some((x) => x.id === sd.divisionId && x.kind === 'biz')) ? 'Sales-A.dc.html' : 'Main.dc.html', label: 'Open in ' + (R.sales && !R.tech ? 'Sales' : 'Execution'), go: () => C.handoff({ app: R.sales && !R.tech ? 'sales' : 'exec', objective: R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId, tab: 'orders' }) } : null,
-      hasOpenOther: APP === 'mine',
+      openOther: APP === 'mine' && !outOfApp(C, objOf(C, R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId)) ? { href: (sd && (P(C).divisions || []).some((x) => x.id === sd.divisionId && x.kind === 'biz')) ? 'Sales-A.dc.html' : 'Main.dc.html', label: 'Open in ' + (R.sales && !R.tech ? 'Sales' : 'Execution'), go: () => C.handoff({ app: R.sales && !R.tech ? 'sales' : 'exec', objective: R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId, tab: 'orders' }) } : null,
+      hasOpenOther: APP === 'mine' && !outOfApp(C, objOf(C, R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId)),
       back: pushed, close: () => (pushed ? C.closeSheet() : C.closeAllSheets())
     };
   }
@@ -3391,7 +3394,7 @@ const ORDERS = (function () {
   }
   function suggestion(C, d) {
     const prods = draftProducts(d);
-    const list = ORD.deliverers(P(C), prods, isoDay(d.shipBy) != null ? isoDay(d.shipBy) : C.D.today);
+    const list = ORD.deliverers(P(C), prods, isoDay(d.shipBy) != null ? isoDay(d.shipBy) : C.D.today).filter((x) => !TENT.hidden(P(C), x.obj.id));   // not one tentative in Planning
     const best = list[0];
     return best && (best.match || !prods.length) ? { id: best.obj.id, obj: best.obj } : { id: '', obj: null };
   }
@@ -3459,7 +3462,8 @@ const ORDERS = (function () {
     /* who delivers it, and how */
     const sug = suggestion(C, d);
     const bizDiv = (id) => { const dv = (Pf.divisions || []).find((x) => x.id === id); return !!(dv && dv.kind === 'biz'); };
-    const delivs = (Pf.objectives || []).filter((o) => ORD.flags(o).delivers && !bizDiv(o.divisionId));
+    /* in Sales, not one that is tentative or dropped in Planning, unless the order names it already */
+    const delivs = (Pf.objectives || []).filter((o) => ORD.flags(o).delivers && !bizDiv(o.divisionId) && (!TENT.hidden(Pf, o.id) || o.id === d.deliveringObjectiveId));
     /* the CTO, the CEO and leads may leave it with none, in the Orders app (November 18) */
     const free = freeHand(C);
     const delivOpts = (free ? [{ v: NONE, label: 'No objective' }] : [{ v: '', label: delivs.length ? 'Pick the objective that delivers it' : 'No objective delivers orders yet' }])
@@ -4713,8 +4717,8 @@ const ORDERS = (function () {
     if (!v.cancelled && !v.closed && R.sales) add('cancel', 'Cancel order', () => cancelOrder(C, id));
     if (canDelete(C)) add('delete', 'Delete order', () => openDelete(C, [id]));
     const sd = objOf(C, o.salesObjectiveId), dd = objOf(C, o.deliveringObjectiveId);
-    if (sd) links.push({ k: 'ln-sales', label: 'Open in Sales', href: 'Sales-A.dc.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) });
-    if (dd) links.push({ k: 'ln-exec', label: 'Open in Execution', href: 'Main.dc.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) });
+    if (sd && !outOfApp(C, sd)) links.push({ k: 'ln-sales', label: 'Open in Sales', href: 'Sales-A.dc.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) });
+    if (dd && !outOfApp(C, dd)) links.push({ k: 'ln-exec', label: 'Open in Execution', href: 'Main.dc.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) });
     return { acts: acts, links: links, mine: acts.some((x) => x.k !== 'open' && x.k !== 'again' && x.k !== 'delete') };   // Order again and Delete are no step of it (Correct order comes with the technical update, for who may)
   }
 
@@ -4726,7 +4730,7 @@ const ORDERS = (function () {
     const key = APP === 'sales' ? 'salesObjectiveId' : 'deliveringObjectiveId';
     return ORD.orderList(doc).filter((o) => {
       const ob = objOf(C, o[key]);
-      if (!ob || !(APP === 'sales' ? ORD.flags(ob).takes : ORD.flags(ob).delivers)) return false;
+      if (!ob || TENT.hidden(P(C), ob.id) || !(APP === 'sales' ? ORD.flags(ob).takes : ORD.flags(ob).delivers)) return false;
       return ORD.findText(o).indexOf(t) >= 0;   // its PO number, the old PO-1043 form too, the customer and theirs
     }).slice(0, 8).map((o) => ({
       label: ORD.label(o) + ' · ' + (o.customer || ''),

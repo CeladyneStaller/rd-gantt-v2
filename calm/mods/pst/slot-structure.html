@@ -126,7 +126,7 @@
             <tr class="hov {{r.cls}}" data-k="{{r.id}}">
               <td>
                 <sc-if value="{{r.isInit}}" hint-placeholder-val="{{true}}"><div class="row g12"><sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if><sc-if value="{{r.noToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if><button class="lnk ink strong" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if></div></sc-if>
-                <sc-if value="{{r.isObj}}" hint-placeholder-val="{{false}}"><div class="row wrap pst-ind" style="gap: 4px 10px"><span class="tag">Objective</span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span>
+                <sc-if value="{{r.isObj}}" hint-placeholder-val="{{false}}"><div class="row wrap pst-ind" style="gap: 4px 10px"><span class="tag">Objective</span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if>
                   <sc-if value="{{r.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{r.endCls}}" title="{{r.endTitle}}"><span class="dot"></span>{{r.endText}}</span></sc-if>
                   <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if>
                   <sc-if value="{{r.hasOrd}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-tag">{{r.ordText}}</span></sc-if></div></sc-if>
@@ -188,10 +188,11 @@
                 <sc-if value="{{r.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{r.endCls}}" title="{{r.endTitle}}"><span class="dot"></span>{{r.endText}}</span></sc-if>
                 <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if>
                 <sc-if value="{{r.hasOrd}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-tag">{{r.ordText}}</span></sc-if>
+                <sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="{{r.tentCls}}" title="{{r.tentTitle}}">{{r.tentText}}</span></sc-if>
               </div>
               <div class="row wrap sub" style="gap: 2px 14px"><span>{{r.quarter}}</span><span>{{r.initiative}}</span><span>{{r.owners}}</span></div>
             </div>
-            <a class="btn xs q" href="{{r.openHref}}" onClick="{{r.openApp}}">{{r.openLabel}}</a>
+            <sc-if value="{{r.hasOpen}}" hint-placeholder-val="{{true}}"><a class="btn xs q" href="{{r.openHref}}" onClick="{{r.openApp}}">{{r.openLabel}}</a></sc-if>
             <sc-if value="{{pst.g.canEdit}}" hint-placeholder-val="{{true}}">
               <button class="btn xs ic q" type="button" aria-label="{{r.editLabel}}" title="{{r.editLabel}}" onClick="{{r.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
               <button class="btn xs ic q" type="button" aria-label="{{r.delLabel}}" title="{{r.delLabel}}" onClick="{{r.del}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>

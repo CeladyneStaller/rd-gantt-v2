@@ -516,6 +516,24 @@ step('the hand-off from another app, else the remembered division', async () => 
   s.eq('a remembered division that is gone: the first', s.c.ctx.divId, K_.first);
 });
 
+/* tentative goals (December 4): an objective tentative or dropped in Planning is not in Execution or Sales */
+step('an objective tentative in Planning: a link, a view link and a hand-off open nothing of it, and say why', async () => {
+  const docs = JSON.parse(JSON.stringify(SAMPLE.docs));
+  docs.portfolio.commitState = [{ id: 'CMT-' + K_.objB + '-1', kind: 'objective', itemId: K_.objB, status: 'tentative', act: 'made', day: 2470, by: 'corey@celadyne.com', basis: 'grant', note: '' }];
+  const name = docs.portfolio.objectives.find((o) => o.id === K_.objB).statement;
+  const note = name + ' is tentative in Planning, so it isn’t in ' + (SALES ? 'Sales' : 'Execution') + ' until it’s committed.';
+  let s = await boot({ docs: docs, search: '?objective=' + K_.objB });
+  s.eq('a link: its division, without it, and why', [s.c.ctx.divId, s.c.ctx.objId !== K_.objB, banner(s), detail(s)], [K_.objBDiv, true, 'Opened the link.', note]);
+  s.ok(!s.c.ctx.sideObjs.some((o) => o.id === K_.objB) && s.c.ctx.sideObjs.length > 0, 'the sidebar lists the others');
+  s = await boot({ docs: docs, search: '?objective=' + K_.objB + '&view=krs' });
+  s.eq('a view link: nothing of it, and why', [s.c.ctx.obj, s.vals.sh.empty.text], [null, note + ' This view has nothing to show.']);
+  s = await boot({ docs: docs, session: { 'celadyne-calm-open': JSON.stringify({ app: APPNAME, objective: K_.objB }) } });
+  s.eq('a hand-off: its division, without it, and used up', [s.c.ctx.divId, s.c.ctx.objId !== K_.objB, W.sessionStorage.getItem('celadyne-calm-open')], [K_.objBDiv, true, null]);
+  docs.portfolio.commitState.push({ id: 'CMT-' + K_.objB + '-2', kind: 'objective', itemId: K_.objB, status: 'committed', act: 'committed', day: 2471, by: 'corey@celadyne.com', note: '' });
+  s = await boot({ docs: docs, search: '?objective=' + K_.objB + '&view=krs' });
+  s.eq('committed: the view shows it', s.c.ctx.objId, K_.objB);
+});
+
 step('a reload keeps the selection while it exists', async () => {
   const s = await boot({ hub: 'corey@celadyne.com' });
   s.click(SALES ? 'Choose a business division' : 'Choose an R&D division');

@@ -1104,10 +1104,18 @@ function mineObjNode(C, ctx, ent) {
       if (rev) bits.push((rev.v ? 'Plan v' + rev.v : 'Revised plan') + ' since ' + F.dayAuto(rev.day, td));
     }
   }
-  const link = mineObjLink(C, o, octx.kind, octx.ro);
+  /* tentative goals (December 4): one tentative or dropped in Planning, on its own or with its project, isn't in
+     Execution or Sales, so nothing here leads there; one with a decision of its own is tagged */
+  const tc = TENT.of(ctx.P, 'objective', o.id), out = tc.status !== 'committed';
+  const appWord = octx.kind === 'biz' ? 'Sales' : 'Execution';
+  if (out && tc.inherited) bits.unshift(tc.status === 'dropped' ? 'Dropped with its project: not in ' + appWord : 'Tentative with its project: not in ' + appWord + ' until it’s committed');
+  else if (out && tc.status === 'dropped') bits.unshift('Dropped in Planning: kept on record, outside every score, not in ' + appWord);
+  else if (out) bits.unshift('Tentative: ' + (TENT.restsOn(tc.rec) || 'it rests on a decision') + '. Outside rollups and not in ' + appWord + ' until it’s committed');
+  const link = out ? null : mineObjLink(C, o, octx.kind, octx.ro);
+  const tag = out && !tc.inherited ? (tc.status === 'dropped' ? ['tag dropped', 'Dropped objective'] : ['tag tent', 'Tentative objective']) : ['tag', 'Objective'];
   const row = {
-    hasTag: true, tagText: 'Objective',
-    isLink: true, isPlain: false, href: link.href, target: link.target, rel: link.rel, go: link.go, linkTitle: link.title,
+    hasTag: true, tagCls: tag[0], tagText: tag[1],
+    isLink: !out, isPlain: out, href: link ? link.href : '', target: link ? link.target : '', rel: link ? link.rel : '', go: link ? link.go : null, linkTitle: link ? link.title : '',
     name: o.statement || o.id, sub: sub, hasSub: true,
     /* the end date; before it starts, the start date */
     date: !es && ps != null && td < ps ? F.dayAuto(ps, td) : pe != null ? F.dayAuto(pe, td) : '—', hasDate: true, dateSub: dateSub, hasDateSub: !!dateSub,
@@ -1120,7 +1128,7 @@ function mineObjNode(C, ctx, ent) {
   row.hasOwners = row.owners.length > 0;
   mineStatus(row, w.tone, w.word);
   mineCap(row, bits.length ? bits.join('. ') : '');
-  if (!krs.length && !gates.length && !es) Object.assign(row, { hasAct: true, actHref: link.href, actTarget: link.target, actRel: link.rel, actGo: link.go, actText: 'Plan it in ' + link.app });
+  if (link && !krs.length && !gates.length && !es) Object.assign(row, { hasAct: true, actHref: link.href, actTarget: link.target, actRel: link.rel, actGo: link.go, actText: 'Plan it in ' + link.app });
   const n = mineNode('o:' + o.id, 'obj', row, { dflt: !es });   // an ended objective starts closed
   try { n.kids = mineGroups(C, ctx, ent, octx); } catch (e) {
     console.error('[mine] objective ' + o.id + ' could not be drawn', e);
@@ -1137,7 +1145,7 @@ function mineObjNode(C, ctx, ent) {
 const MINE_GROUP_VIEW = { kr: ['view', 'krs'], gate: ['view', 'gates'], tile: ['view', 'kanban'], risk: ['tab', 'risks'], exp: ['tab', 'exp'] };
 function mineGroupLink(C, octx, type) {
   const v = MINE_GROUP_VIEW[type];
-  if (!v) return null;
+  if (!v || TENT.of(octx.P, 'objective', octx.objId).status !== 'committed') return null;   // not in Execution or Sales
   const biz = octx.kind === 'biz';
   const page = biz ? MINE_BIZ_PAGE : MINE_RD_PAGE;
   const app = biz ? 'Sales' : 'Execution';
@@ -1879,8 +1887,8 @@ function mineQuarterStrip(ctx) {
 function mineScoreVM(C, ctx, R, dueCount, clock) {
   const td = ctx.today;
   const full = R.filter((e) => e.ent.full);
-  /* tentative goals (December 4): an objective under a tentative or dropped project stays out of the roll-up and
-     the schedule alarm, like the division's score; its own row still shows its score */
+  /* tentative goals (December 4): an objective tentative or dropped, on its own or with its project, stays out of
+     the roll-up and the schedule alarm, like the division's score; its own row still shows its score */
   const outOf = (e) => TENT.of(ctx.P, 'objective', e.o.id).status !== 'committed';
   const left = full.filter((e) => !e.ended && outOf(e));
   const live = full.filter((e) => !e.ended && !outOf(e));
@@ -1955,7 +1963,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
     sub2: scored.length && unscored ? F.plural(unscored, 'objective') + ' not started or not scored yet' : '',
     hasSub2: scored.length > 0 && unscored > 0,
     hasLeft: left.length > 0,
-    leftText: F.plural(left.length, 'objective') + ' in tentative or dropped projects left out until committed in Planning',
+    leftText: F.plural(left.length, 'tentative or dropped objective') + ' left out until committed in Planning',
     zones: zones,
     zoneKey: zoneKey,
     dots: dots,

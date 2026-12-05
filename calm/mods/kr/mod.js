@@ -1200,7 +1200,7 @@ function krSearch(C, ctx, q) {
     (doc.keyResults || []).forEach((kr) => {
       if (String(kr.statement || '').toLowerCase().indexOf(t) < 0) return;
       const o = objs.find((x) => x.id === kr.objectiveId);
-      if (!o) return;
+      if (!o || TENT.hidden(C.D.portfolio, o.id)) return;   // tentative or dropped in Planning: not here
       const list = krOfObj(doc, o.id);
       const tag = krTags(list)[list.indexOf(kr)];
       out.push({

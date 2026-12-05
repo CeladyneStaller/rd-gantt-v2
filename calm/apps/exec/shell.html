@@ -148,7 +148,7 @@
         <section aria-label="Objective" class="col g16" data-k="objective-head">
           <div class="row top g12 wrap">
             <div class="col g10 grow">
-              <div class="row wrap g12 shl-title"><h1 class="h1">{{sh.obj.name}}</h1><span class="tid">{{sh.obj.id}}</span><sc-if value="{{sh.obj.hasTent}}" hint-placeholder-val="{{false}}"><span class="{{sh.obj.tentCls}}" title="{{sh.obj.tentTitle}}" data-k="tent-tag">{{sh.obj.tentTag}}</span></sc-if></div>
+              <div class="row wrap g12 shl-title"><h1 class="h1">{{sh.obj.name}}</h1><span class="tid">{{sh.obj.id}}</span></div>
               <div class="row wrap sub shl-meta">
                 <span class="row g8 wrap" data-k="owners">
                   <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"></path></svg>
@@ -175,7 +175,6 @@
               <sc-if value="{{sh.head.canReopen}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{sh.head.reopen}}">Reopen</button></sc-if>
             </div>
           </sc-if>
-          <sc-if value="{{sh.head.tent}}" hint-placeholder-val="{{false}}"><div class="{{sh.head.tent.cls}}" data-k="tentative">{{sh.head.tent.text}}</div></sc-if>
 
           <section class="panel" aria-label="Score and pace" data-k="score-panel">
             <div class="shl-qrow" data-k="quarter">
@@ -191,7 +190,6 @@
                 <span class="col g2">
                   <span class="{{sh.head.score.cls}}"><span class="dot"></span>{{sh.head.score.word}}</span>
                   <span class="sub">{{sh.head.score.sub}}</span>
-                  <sc-if value="{{sh.head.score.hasOut}}" hint-placeholder-val="{{false}}"><span class="sub tx-info" data-k="outside-rollups">{{sh.head.score.out}}</span></sc-if>
                   <sc-if value="{{sh.head.score.partial}}" hint-placeholder-val="{{false}}"><span class="sub row g4 shl-pt"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"></path></svg>{{sh.head.score.partialText}}</span></sc-if>
                 </span>
               </div>

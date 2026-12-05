@@ -1,19 +1,21 @@
 /* ============================================================================
    Tentative goals (December 4, 2026)
-   An initiative or a milestone can be tentative: an aspirational goal with real targets and dates that rests
-   on a decision outside the plan (a grant award, a capacity plan, a customer's order). Planning shows it in
-   every view, hatched and tagged, but it stays out of division, unit and company scores and out of slip alerts
-   until it is committed. It ends committed (a real goal) or dropped (kept on record, outside every score).
+   An initiative, an objective or a milestone can be tentative: an aspirational goal with real targets and dates
+   that rests on a decision outside the plan (a grant award, a capacity plan, a customer's order). Planning shows
+   it in every view, hatched and tagged, but it stays out of division, unit and company scores and out of slip
+   alerts until it is committed, and a tentative objective stays out of Execution and Sales. It ends committed
+   (a real goal) or dropped (kept on record, outside every score).
 
    State: portfolio.commitState, appended records; the last one per item wins (RD.commitRecord), so the
    history stays, as for paused milestones:
-     { id: 'CMT-<item id>-<n>', kind: 'initiative'|'milestone', itemId, status: 'tentative'|'committed'|'dropped',
+     { id: 'CMT-<item id>-<n>', kind: 'initiative'|'objective'|'milestone', itemId,
+       status: 'tentative'|'committed'|'dropped',
        act: 'added'|'made'|'reopened'|'edited'|'kept'|'committed'|'dropped', day, by, basis, decideBy, decides, note }
    An item without a record is committed. A milestone or an objective under a tentative or dropped initiative
-   is tentative or dropped with it (RD.commitOf); an objective has no record of its own. `act` is only for
-   people: the history's wording and the Overview's "This quarter" line. Ids carry the item's id, so two pages
-   acting on different goals at once merge record by record (kit/merge.js), and two acting on the same goal
-   clash and reload, as for any record.
+   is tentative or dropped with it (RD.commitOf); one can also be tentative on its own, under a committed
+   initiative. `act` is only for people: the history's wording and the Overview's "This quarter" line. Ids carry
+   the item's id, so two pages acting on different goals at once merge record by record (kit/merge.js), and two
+   acting on the same goal clash and reload, as for any record.
 
    Sheets: ptg.commit (Commit as a real goal), ptg.drop (Drop), ptg.mark (Make tentative, or Reopen as
    tentative). MODS.ptg's view-model also feeds the editor's Commitment section (ped.edit) and the Overview's
@@ -21,6 +23,7 @@
    change any of this, through Planning's write lock (ctx.ro and the kit's guard).
    ========================================================================== */
 const PTG = {
+  KINDS: ['initiative', 'objective', 'milestone'],
   basisWord(b) { return TENT.word(b); },   // the words every app shares (kit/core.js, TENT)
   basisLower(b) { return TENT.word(b).toLowerCase(); },
   of(P, kind, id) { return TENT.of(P, kind, id); },
@@ -29,6 +32,7 @@ const PTG = {
   /* every record of one item, oldest first */
   history(P, kind, id) { return ((P && P.commitState) || []).filter((r) => r && r.kind === kind && r.itemId === id); },
   ownLast(P, kind, id) { const h = PTG.history(P, kind, id); return h.length ? h[h.length - 1] : null; },
+  ownTent(P, kind, id) { const r = PTG.ownLast(P, kind, id); return !!r && r.status === 'tentative'; },
   rec(P, kind, id) { return PLAN.byId(P, kind, id); },
   nameOf(P, kind, id) { return PLAN.nameOf(PTG.rec(P, kind, id)); },
   divOf(P, kind, id) {
@@ -39,15 +43,25 @@ const PTG = {
     return i ? (i.divisionId || null) : null;
   },
   divName(P, divId) { const d = PLAN.byId(P, 'division', divId); return d ? (d.name || d.id) : 'its division'; },
+  /* where a division's objectives are worked on: Execution, or Sales for a business division */
+  appWord(P, divId) { const d = PLAN.byId(P, 'division', divId); return d && RD.divisionKind(d) === 'biz' ? 'Sales' : 'Execution'; },
   who(C) { const v = C.viewer(); return v && v.email ? String(v.email).toLowerCase() : ''; },
-  done(P, kind, r, em) { return kind === 'milestone' && !!r && (r.completedDate != null || (function () { try { return !!RD.milestoneAchieved(r, em); } catch (e) { return false; } })()); },
+  /* an achieved milestone or an ended objective is past deciding */
+  done(ctx, kind, r) {
+    if (!r) return false;
+    try {
+      if (kind === 'milestone') return r.completedDate != null || !!RD.milestoneAchieved(r, ctx.em);
+      if (kind === 'objective') return !!(ctx.objEnd && ctx.objEnd(r));
+    } catch (e) { return false; }
+    return false;
+  },
   /* "Decide by Jan 29, 2027" or "Decision 4 days overdue" (amber) */
   decision(rec, today) { const d = TENT.decision(rec, today); return Object.assign(d, { cls: d.late ? 'ptg-dec late' : 'ptg-dec' }); },
   restsOn(rec) { return TENT.restsOn(rec); },
   /* tentative goals with a record of their own (the ones decided on), soonest decision first */
   goals(P) {
     const out = [];
-    ['initiative', 'milestone'].forEach((kind) => PLAN.list(P, kind).forEach((r) => {
+    PTG.KINDS.forEach((kind) => PLAN.list(P, kind).forEach((r) => {
       const c = PTG.of(P, kind, r.id);
       if (c.status === 'tentative' && !c.inherited) out.push({ kind: kind, rec: r, c: c.rec || {} });
     }));
@@ -56,7 +70,7 @@ const PTG = {
   },
   dropped(P) {
     const out = [];
-    ['initiative', 'milestone'].forEach((kind) => PLAN.list(P, kind).forEach((r) => {
+    PTG.KINDS.forEach((kind) => PLAN.list(P, kind).forEach((r) => {
       const c = PTG.of(P, kind, r.id);
       if (c.status === 'dropped' && !c.inherited) out.push({ kind: kind, rec: r, c: c.rec || {} });
     }));
@@ -79,9 +93,17 @@ const PTG = {
     if (!e) return s.m + ' ' + s.y;
     return s.y === e.y ? s.m + ' to ' + e.m + ' ' + e.y : s.m + ' ' + s.y + ' to ' + e.m + ' ' + e.y;
   },
-  /* a division's score as it would be with more records (the sheets say what a change does to the score) */
-  divScoreWith(P, em, divId, extra) {
-    return RD.rollupDivision(divId, Object.assign({}, P, { commitState: ((P && P.commitState) || []).concat(extra || []) }), em);
+  /* the plan as it would be with more records (the sheets say what a change does) */
+  withExtra(P, extra) { return Object.assign({}, P, { commitState: ((P && P.commitState) || []).concat(extra || []) }); },
+  divScoreWith(P, em, divId, extra) { return RD.rollupDivision(divId, PTG.withExtra(P, extra), em); },
+  /* a division's score in a sentence: "48", "no score"; "Fuel Cell stays at 62", "Fuel Cell still has no score" */
+  scoreWord(v) { return v == null ? 'no score' : F.score(v); },
+  stays(divName, v) { return v == null ? divName + ' still has no score' : divName + ' stays at ' + F.score(v); },
+  /* the open orders an objective takes or delivers (they stay in the Orders app while it is out of Sales or Execution) */
+  openOrders(D, objIds) {
+    const seen = {};   // an order one objective takes and another delivers counts once
+    objIds.forEach((id) => ORD.openOrdersOf(D.orders, id).forEach((o) => { seen[o.id] = 1; }));
+    return Object.keys(seen).length;
   },
   nextId(list, itemId) {
     const base = 'CMT-' + itemId + '-';
@@ -114,7 +136,7 @@ const PTG = {
     if (!C.guard()) return;
     const r = PTG.rec(ctx.P, kind, id);
     if (!r) return;
-    const d = { why: '', on: F.iso(ctx.today), dates: 'keep', start: F.iso(kind === 'initiative' ? r.plannedStart : r.plannedDate), keep: {} };
+    const d = { why: '', on: F.iso(ctx.today), dates: 'keep', start: F.iso(kind === 'milestone' ? r.plannedDate : r.plannedStart), keep: {} };
     if (push && C.sheet()) C.pushSheet('ptg.commit', { kind: kind, id: id }, d); else C.openSheet('ptg.commit', { kind: kind, id: id }, d);
   },
   openDrop(C, ctx, kind, id, push) {
@@ -134,11 +156,11 @@ const PTG = {
     };
     if (push && C.sheet()) C.pushSheet('ptg.mark', { kind: kind, id: id, reopen: reopen }, d); else C.openSheet('ptg.mark', { kind: kind, id: id, reopen: reopen }, d);
   },
-  /* the actions every view's "…" menu adds for one initiative or milestone: [label, fn] */
+  /* the actions every view's "…" menu adds for one initiative, objective or milestone: [label, fn] */
   menuItems(C, ctx, kind, id) {
-    if (ctx.ro || (kind !== 'initiative' && kind !== 'milestone')) return [];
+    if (ctx.ro || PTG.KINDS.indexOf(kind) < 0) return [];
     const r = PTG.rec(ctx.P, kind, id);
-    if (!r || PTG.done(ctx.P, kind, r, ctx.em)) return [];
+    if (!r || PTG.done(ctx, kind, r)) return [];
     const c = PTG.of(ctx.P, kind, id);
     if (c.inherited) return [];
     if (c.status === 'tentative') return [['Commit as a real goal…', () => PTG.openCommit(C, ctx, kind, id)], ['Drop…', () => PTG.openDrop(C, ctx, kind, id)]];
@@ -152,23 +174,30 @@ const PTG = {
     if (vm) vm.hasHint = !!vm.hint;
     return vm;
   },
+  /* what a tentative one stays out of, in a line */
+  outText(P, type, divId) {
+    return type === 'objective'
+      ? 'Planned here like any objective, but out of ' + PTG.appWord(P, divId) + ' and outside division, unit and company scores and slip alerts until you commit it.'
+      : 'Planned and tracked like any ' + type + ', but outside division, unit and company scores and slip alerts until you commit it.';
+  },
   edVM0(C, ctx, s) {
     const P = ctx.P, type = s.data.type, id = s.data.id, d = s.d || {};
-    if (type !== 'initiative' && type !== 'milestone' && type !== 'objective') return null;
+    if (PTG.KINDS.indexOf(type) < 0) return null;
     const today = ctx.today;
     const base = { isNew: false, isComm: false, isTent: false, isInh: false, isDrop: false, showFields: false, hasDec: false, canAct: !ctx.ro, hint: '', history: '', hasHistory: false };
     const r0 = id ? PTG.rec(P, type, id) : null;
     /* under a tentative or dropped initiative (the one in the draft, so moving it shows at once) */
     const iniId = type === 'initiative' ? null : (d.initiativeId !== undefined ? d.initiativeId : (r0 ? r0.initiativeId : null));
     const ini = iniId ? PTG.of(P, 'initiative', iniId) : null;
-    const own = id && type !== 'objective' ? PTG.of(P, type, id) : null;
+    const own = id ? PTG.of(P, type, id) : null;
+    const divId = d.divisionId !== undefined ? d.divisionId : (r0 ? PTG.divOf(P, type, id) : null);
+    const out = type === 'objective' ? ' and out of ' + PTG.appWord(P, divId) : '';
     const inhNote = (st) => (st === 'dropped' ? 'Dropped with its initiative, ' : 'Tentative with its initiative, ') + PTG.nameOf(P, 'initiative', iniId) +
-      (st === 'dropped' ? '. It stays on record, outside every score.' : '. It commits or drops with it, and stays out of every score until then.');
+      (st === 'dropped' ? '. It stays on record, outside every score' + out + '.' : '. It commits or drops with it, and stays out of every score' + out + ' until then.');
     if (ini && (ini.status === 'dropped' || (ini.status === 'tentative' && !(own && own.status === 'dropped' && !own.inherited)))) {
-      const hist = id && type !== 'objective' ? PTG.historyText(PTG.history(P, type, id)) : '';
+      const hist = id ? PTG.historyText(PTG.history(P, type, id)) : '';
       return Object.assign(base, { isInh: true, inhText: inhNote(ini.status), history: hist, hasHistory: !!hist, canAct: false });
     }
-    if (type === 'objective') return null;
     if (!id) {
       const tent = d._tc === 'tentative';
       return Object.assign(base, {
@@ -176,12 +205,10 @@ const PTG = {
         segs: [['committed', 'Committed'], ['tentative', 'Tentative']].map((x) => ({ label: x[1], on: (tent ? 'tentative' : 'committed') === x[0] ? 'true' : 'false', pick: () => C.setDraft({ _tc: x[0] }) })),
         showFields: tent,
         fields: PTG.fieldsVM(C, d, '_tb', '_td', '_tw'),
-        hint: tent
-          ? 'Planned and tracked like any ' + type + ', but outside division, unit and company scores and slip alerts until you commit it.'
-          : 'A real goal: it counts toward the scores from the start.'
+        hint: tent ? PTG.outText(P, type, divId) : 'A real goal: it counts toward the scores from the start.'
       });
     }
-    if (PTG.done(P, type, r0, ctx.em)) return null;
+    if (PTG.done(ctx, type, r0)) return null;
     /* moving it out of a tentative initiative: as it will be once saved, by its own last record */
     let c = own;
     if (c.inherited) { const r = PTG.ownLast(P, type, id); c = { status: r && (r.status === 'tentative' || r.status === 'dropped') ? r.status : 'committed', rec: r, inherited: false, from: null }; }
@@ -195,8 +222,8 @@ const PTG = {
         isTent: true, showFields: true,
         decText: dec.text, decCls: dec.cls, hasDec: dec.late,   // the field shows the date; only an overdue decision gets a line
         fields: PTG.fieldsVM(C, d, '_tb', '_td', '_tw', r),
-        hint: 'Planned and tracked like any ' + type + ', but outside division, unit and company scores and slip alerts until you commit it.' +
-          (u && (u.ms.length || u.objs.length) ? ' Its ' + PTG.underText(u) + (u.ms.length + u.objs.length === 1 ? ' is' : ' are') + ' tentative with it.' : ''),
+        hint: PTG.outText(P, type, divId) +
+          (u && (u.ms.length || u.objs.length) ? ' Its ' + PTG.underText(u) + (u.ms.length + u.objs.length === 1 ? ' is' : ' are') + ' tentative with it' + (u.objs.length ? ', and its objectives are out of ' + PTG.appWord(P, divId) : '') + '.' : ''),
         commit: () => PTG.openCommit(C, ctx, type, id, true),
         drop: () => PTG.openDrop(C, ctx, type, id, true)
       });
@@ -205,7 +232,7 @@ const PTG = {
       const r = c.rec || {};
       return Object.assign(base, {
         isDrop: true,
-        dropText: 'Dropped' + (r.day != null ? ' ' + F.dayY(r.day) : '') + (r.note ? ': ' + r.note.replace(/[.]$/, '') : '') + '. Kept on record, outside every score and off the Gantt.',
+        dropText: 'Dropped' + (r.day != null ? ' ' + F.dayY(r.day) : '') + (r.note ? ': ' + r.note.replace(/[.]$/, '') : '') + '. Kept on record, outside every score' + out + ' and off the Gantt.',
         reopen: () => PTG.openMark(C, ctx, type, id, true)
       });
     }
@@ -235,12 +262,12 @@ const PTG = {
   },
   /* the editor's draft, written when the record saves (pedSave, inside its C.mutate) */
   afterAdd(D, type, id, d, by, today) {
-    if ((type !== 'initiative' && type !== 'milestone') || d._tc !== 'tentative') return;
+    if (PTG.KINDS.indexOf(type) < 0 || d._tc !== 'tentative') return;
     if (PTG.of(D.portfolio, type, id).inherited) return;   // its initiative is tentative: it already is
     PTG.add(D, [{ kind: type, itemId: id, status: 'tentative', act: 'added', day: today, by: by, basis: d._tb || 'grant', decideBy: F.fromIso(d._td), decides: String(d._tw || '').trim(), note: '' }]);
   },
   afterSave(D, type, id, d, by, today) {
-    if (type !== 'initiative' && type !== 'milestone') return;
+    if (PTG.KINDS.indexOf(type) < 0) return;
     const c = PTG.of(D.portfolio, type, id);
     if (c.status !== 'tentative' || c.inherited || !c.rec) return;
     const nb = d._tb != null ? d._tb : c.rec.basis, nd = d._td != null ? F.fromIso(d._td) : c.rec.decideBy, nw = d._tw != null ? String(d._tw).trim() : (c.rec.decides || '');
@@ -249,38 +276,59 @@ const PTG = {
   },
 
   /* ------------------------------------------------------------ Commit */
+  /* an initiative's tentative work that commits with it unless unticked: objectives first, then milestones */
+  tentWork(P, u) {
+    return u.objs.filter((o) => PTG.status(P, 'objective', o.id) === 'tentative').map((o) => ({ kind: 'objective', r: o }))
+      .concat(u.ms.filter((m) => PTG.status(P, 'milestone', m.id) === 'tentative').map((m) => ({ kind: 'milestone', r: m })));
+  },
+  /* the records a commit adds: the goal's, then for each piece of its work its own committed one (ticked) or a
+     kept one (unticked, resting on the same decision) where its own record doesn't already say so */
+  commitRecs(P, kind, id, items, keep, basisRec, on, by, why, initName) {
+    const recs = [{ kind: kind, itemId: id, status: 'committed', act: 'committed', day: on, by: by, note: why }];
+    items.forEach((x) => {
+      const ownTent = PTG.ownTent(P, x.kind, x.r.id);
+      if (keep[x.r.id] === false) {
+        if (!ownTent) recs.push(Object.assign({}, basisRec, { kind: x.kind, itemId: x.r.id, status: 'tentative', act: 'kept', day: on, by: by, note: 'When ' + initName + ' was committed' }));
+      } else if (ownTent) recs.push({ kind: x.kind, itemId: x.r.id, status: 'committed', act: 'committed', day: on, by: by, note: why });
+    });
+    return recs;
+  },
   commitVM(C, ctx, s) {
     const P = ctx.P, em = ctx.em, kind = s.data.kind, id = s.data.id, d = s.d || {}, today = ctx.today;
     const r = PTG.rec(P, kind, id);
     if (!r) return { gone: true, title: 'Commit', sub: 'This ' + kind + ' was deleted.' };
     const c = PTG.of(P, kind, id), tr = c.rec || {};
-    const name = PLAN.nameOf(r), divId = PTG.divOf(P, kind, id), divName = PTG.divName(P, divId);
-    const isInit = kind === 'initiative';
+    const name = PLAN.nameOf(r), divId = PTG.divOf(P, kind, id), divName = PTG.divName(P, divId), app = PTG.appWord(P, divId);
+    const isInit = kind === 'initiative', isObj = kind === 'objective', bar = isInit || isObj;
     const u = isInit ? PTG.under(P, id) : { ms: [], objs: [] };
-    const tentMs = u.ms.filter((m) => PTG.status(P, 'milestone', m.id) === 'tentative');
+    const items = isInit ? PTG.tentWork(P, u) : [];
     const keep = d.keep || {};
-    const start0 = isInit ? r.plannedStart : r.plannedDate;
+    const start0 = bar ? r.plannedStart : r.plannedDate;
     const startNew = F.fromIso(d.start);
     const shift = d.dates === 'shift' && startNew != null && start0 != null ? startNew - start0 : 0;
     const dayAt = (x) => (x == null ? null : x + shift);
-    /* the score: the division with this committed, as it would be */
-    const before = RD.rollupDivision(divId, P, em), after = PTG.divScoreWith(P, em, divId, [{ kind: kind, itemId: id, status: 'committed', day: today }]);
-    const objScored = u.objs.filter((o) => RD.objectiveScore(o.id, em) != null).length;
+    /* the plan as it would be: the division's score, and the objectives that count */
+    const P2 = PTG.withExtra(P, PTG.commitRecs(P, kind, id, items, keep, tr, today, '', '', name));
+    const before = RD.rollupDivision(divId, P, em), after = RD.rollupDivision(divId, P2, em);
+    const objs = isObj ? [r] : u.objs.filter((o) => RD.isCommitted(P2, 'objective', o.id));
+    const scored = objs.filter((o) => RD.objectiveScore(o.id, em) != null).length;
     const lines = [];
-    if (isInit) {
-      lines.push(u.objs.length
-        ? (objScored ? divName + '’s score goes from ' + F.score(before) + ' to ' + F.score(after) + ' with its ' + F.plural(u.objs.length, 'objective') + '.'
-          : 'Its ' + F.plural(u.objs.length, 'objective') + ' join' + (u.objs.length === 1 ? 's' : '') + ' ' + divName + '’s score once ' + (u.objs.length === 1 ? 'it is' : 'they are') + ' scored. No score yet, so ' + divName + ' stays at ' + F.score(before) + '.')
-        : 'It counts toward ' + divName + '’s score and the company’s once it has objectives.');
+    if (bar) {
+      const its = isObj ? 'it' : 'its ' + F.plural(objs.length, 'objective');
+      lines.push(objs.length
+        ? (scored ? divName + '’s score goes from ' + PTG.scoreWord(before) + ' to ' + PTG.scoreWord(after) + ' with ' + its + '.'
+          : F.cap(its) + ' join' + (objs.length === 1 ? 's' : '') + ' ' + divName + '’s score once ' + (objs.length === 1 ? 'it is' : 'they are') + ' scored. No score yet, so ' + PTG.stays(divName, before) + '.')
+        : 'It counts toward ' + divName + '’s score and the company’s once it has committed objectives.');
+      if (objs.length) lines.push(F.cap(its) + ' show' + (objs.length === 1 ? 's' : '') + ' in ' + app + ', with ' + (objs.length === 1 ? 'its' : 'their') + ' key results and stage-gates.');
       lines.push('Its dates start to count: a slip shows on the Gantt and the Overview, and it joins Active this quarter when due.');
-      lines.push('Execution, My Projects and the Hub count it as a committed goal.');
+      lines.push('My Projects and the Hub count it as a committed goal.');
     } else {
       lines.push('It joins ' + divName + '’s milestone counts.');
       lines.push('Its date starts to count: the Gantt projects it, a slip shows on the Gantt and the Overview, and it joins Active this quarter when due.');
     }
-    const stay = tentMs.filter((m) => keep[m.id] === false);
-    if (stay.length) lines.push(F.cap(F.list(stay.map((m) => m.name || m.id))) + (stay.length === 1 ? ' stays' : ' stay') + ' tentative, resting on ' + (stay.every((m) => PTG.ownLast(P, 'milestone', m.id) && PTG.ownLast(P, 'milestone', m.id).status === 'tentative') ? 'its own decision.' : 'the same decision.'));
-    /* the preview of a shift, with the quarters its objectives move to */
+    const stay = items.filter((x) => keep[x.r.id] === false);
+    if (stay.length) lines.push(F.cap(F.list(stay.map((x) => PLAN.nameOf(x.r)))) + (stay.length === 1 ? ' stays' : ' stay') + ' tentative, resting on ' + (stay.every((x) => PTG.ownTent(P, x.kind, x.r.id)) ? (stay.length === 1 ? 'its' : 'their') + ' own decision.' : 'the same decision.'));
+    /* the preview of a shift, with the quarters objectives move to */
     let shiftNote = '';
     if (shift) {
       const dir = (shift > 0 ? 'later' : 'earlier') + ' by ' + F.plural(Math.abs(shift), 'day');
@@ -289,8 +337,12 @@ const PTG = {
         const qs = K.uniq(moved.map((o) => PTG.moveQ(o.quarter, shift)));
         shiftNote = 'Moves it' + (u.ms.length + u.objs.length ? ', its ' + PTG.underText(u) + ',' : '') + ' ' + dir + ': ' + PTG.span(dayAt(r.plannedStart), dayAt(r.plannedEnd), today) + '.' +
           (moved.length ? ' ' + (moved.length === 1 ? 'Its objective moves to ' : F.plural(moved.length, 'objective') + ' move to ') + F.list(qs.map((q) => F.q(q))) + '.' : '');
+      } else if (isObj) {
+        const q = r.quarter ? PTG.moveQ(r.quarter, shift) : '';
+        shiftNote = 'Moves it ' + dir + ': ' + PTG.span(dayAt(r.plannedStart), dayAt(r.plannedEnd), today) + '.' + (q && q !== r.quarter ? ' Its quarter moves to ' + F.q(q) + '.' : '');
       } else shiftNote = 'Moves it ' + dir + '.';
     }
+    const hasO = items.some((x) => x.kind === 'objective'), hasM = items.some((x) => x.kind === 'milestone');
     return {
       gone: false,
       title: 'Commit ' + kind + ' as a real goal', sub: name,
@@ -301,14 +353,18 @@ const PTG = {
       on: d.on || '', onOn: C.bindDraft('on'),
       keepOn: d.dates !== 'shift', shiftOn: d.dates === 'shift',
       pickKeep: () => C.setDraft({ dates: 'keep' }), pickShift: () => C.setDraft({ dates: 'shift' }),
-      keepLabel: isInit ? 'Keep the planned dates, ' + PTG.span(r.plannedStart, r.plannedEnd, today) : 'Keep the planned date, ' + (r.plannedDate != null ? F.dayY(r.plannedDate) : 'none set'),
-      shiftLabel: isInit ? 'Shift the plan to start on' : 'Move it to',
+      keepLabel: bar ? 'Keep the planned dates, ' + PTG.span(r.plannedStart, r.plannedEnd, today) : 'Keep the planned date, ' + (r.plannedDate != null ? F.dayY(r.plannedDate) : 'none set'),
+      shiftLabel: isInit ? 'Shift the plan to start on' : isObj ? 'Shift it to start on' : 'Move it to',
       canShift: start0 != null,
       start: d.start || '', onStart: C.bindDraft('start'),
       hasShiftNote: !!shiftNote, shiftNote: shiftNote,
-      hasMs: isInit && tentMs.length > 0,
-      msHead: 'Milestones that commit with it',
-      ms: tentMs.map((m) => ({ label: m.name || m.id, sub: m.plannedDate != null ? F.dayY(dayAt(m.plannedDate)) : 'No date', on: keep[m.id] !== false, toggle: () => C.setDraft({ keep: Object.assign({}, keep, { [m.id]: keep[m.id] === false }) }) })),
+      hasMs: items.length > 0,
+      msHead: (hasO && hasM ? 'Objectives and milestones' : hasO ? 'Objectives' : 'Milestones') + ' that commit with it',
+      ms: items.map((x) => ({
+        label: PLAN.nameOf(x.r),
+        sub: x.kind === 'objective' ? 'Objective, ' + (x.r.quarter ? F.q(shift ? PTG.moveQ(x.r.quarter, shift) : x.r.quarter) : 'no quarter') : (x.r.plannedDate != null ? F.dayY(dayAt(x.r.plannedDate)) : 'No date'),
+        on: keep[x.r.id] !== false, toggle: () => C.setDraft({ keep: Object.assign({}, keep, { [x.r.id]: keep[x.r.id] === false }) })
+      })),
       msHint: 'Untick one to keep it tentative: it then has a decision of its own.',
       lines: lines.map((t) => ({ t: t })),
       err: s.err || '', hasErr: !!s.err,
@@ -318,7 +374,7 @@ const PTG = {
         if (d.on && on == null) { C.sheetErr('Pick the day it was decided, or leave it as today.'); return; }
         if (on != null && on > today) { C.sheetErr('The day it was decided can’t be after today.'); return; }
         if (d.dates === 'shift' && start0 != null && startNew == null) { C.sheetErr('Pick the new start date, or keep the planned dates.'); return; }
-        PTG.doCommit(C, ctx, kind, id, { why: String(d.why || '').trim(), on: on != null ? on : today, shift: shift, keep: keep, tentMs: tentMs.map((m) => m.id), basisRec: tr });
+        PTG.doCommit(C, ctx, kind, id, { why: String(d.why || '').trim(), on: on != null ? on : today, shift: shift, keep: keep, items: items.map((x) => ({ kind: x.kind, id: x.r.id })), basisRec: tr });
       }
     };
   },
@@ -329,22 +385,17 @@ const PTG = {
       if (!r) return false;
       if (o.shift) {
         const mv = (x) => (x == null ? x : x + o.shift);
+        const mvObj = (x) => { x.plannedStart = mv(x.plannedStart); x.plannedEnd = mv(x.plannedEnd); if (x.quarter) x.quarter = PTG.moveQ(x.quarter, o.shift); };
         if (kind === 'initiative') {
           r.plannedStart = mv(r.plannedStart); r.plannedEnd = mv(r.plannedEnd);
           (P.milestones || []).filter((m) => m.initiativeId === id).forEach((m) => { m.plannedDate = mv(m.plannedDate); });
-          (P.objectives || []).filter((x) => x.initiativeId === id).forEach((x) => { x.plannedStart = mv(x.plannedStart); x.plannedEnd = mv(x.plannedEnd); if (x.quarter) x.quarter = PTG.moveQ(x.quarter, o.shift); });
-        } else r.plannedDate = mv(r.plannedDate);
+          (P.objectives || []).filter((x) => x.initiativeId === id).forEach(mvObj);
+        } else if (kind === 'objective') mvObj(r);
+        else r.plannedDate = mv(r.plannedDate);
       }
-      const recs = [{ kind: kind, itemId: id, status: 'committed', act: 'committed', day: o.on, by: by, note: o.why }];
-      (o.tentMs || []).forEach((mid) => {
-        const own = PTG.ownLast(P, 'milestone', mid);
-        const ownTent = !!own && own.status === 'tentative';
-        if (o.keep[mid] === false) {
-          if (!ownTent) recs.push(Object.assign({}, o.basisRec, { kind: 'milestone', itemId: mid, status: 'tentative', act: 'kept', day: o.on, by: by, note: 'When ' + PLAN.nameOf(r) + ' was committed' }));
-        } else if (ownTent) recs.push({ kind: 'milestone', itemId: mid, status: 'committed', act: 'committed', day: o.on, by: by, note: o.why });
-      });
-      PTG.add(D, recs);
-    }, { msg: kind === 'initiative' ? 'Committed. ' + name + ' now counts toward ' + divName + '’s score.' : 'Committed. ' + name + ' is a real goal now.' });
+      const items = (o.items || []).map((x) => ({ kind: x.kind, r: PLAN.byId(P, x.kind, x.id) })).filter((x) => !!x.r);
+      PTG.add(D, PTG.commitRecs(P, kind, id, items, o.keep, o.basisRec, o.on, by, o.why, PLAN.nameOf(r)));
+    }, { msg: kind === 'milestone' ? 'Committed. ' + name + ' is a real goal now.' : 'Committed. ' + name + ' now counts toward ' + divName + '’s score.' });
     if (ok) C.closeAllSheets();
   },
 
@@ -354,9 +405,15 @@ const PTG = {
     const r = PTG.rec(P, kind, id);
     if (!r) return { gone: true, title: 'Drop', sub: 'This ' + kind + ' was deleted.' };
     const isInit = kind === 'initiative';
+    const divId = PTG.divOf(P, kind, id), app = PTG.appWord(P, divId);
     const u = isInit ? PTG.under(P, id) : { ms: [], objs: [] };
     const mv = d.mv || {};
     const others = isInit ? PLAN.byOrder((P.initiatives || []).filter((i) => i.id !== id && i.divisionId === r.divisionId && PTG.committed(P, 'initiative', i.id))) : [];
+    const lines = [
+      { t: 'It leaves the Gantt and the Overview’s tentative goals. Show dropped on the Gantt brings it back.' },
+      { t: 'Structure keeps it, marked dropped, with its history. Reopen it as tentative if it comes back.' }
+    ];
+    if (kind === 'objective') lines.push({ t: 'It stays out of ' + app + '; its key results and stage-gates stay in ' + PTG.divName(P, divId) + '’s execution document.' });
     return {
       gone: false,
       title: 'Drop ' + kind, sub: PLAN.nameOf(r),
@@ -369,13 +426,10 @@ const PTG = {
         v: mv[o.id] || '', on: (e) => C.setDraft({ mv: Object.assign({}, (C.draft() || {}).mv || {}, { [o.id]: e && e.target ? e.target.value : e }) }),
         opts: [{ v: '', label: 'Drops with it' }].concat(others.map((i) => ({ v: i.id, label: 'Move to ' + (i.name || i.id) })))
       })),
-      objHint: others.length ? 'An objective that drops stays on record in Execution, outside every score. Move one whose work goes on.' : 'An objective that drops stays on record in Execution, outside every score. ' + PTG.divName(P, r.divisionId) + ' has no committed initiative to move one to.',
+      objHint: 'An objective that drops stays on record in Planning, out of ' + app + ' and every score.' + (others.length ? ' Move one whose work goes on.' : ' ' + PTG.divName(P, r.divisionId) + ' has no committed initiative to move one to.'),
       hasMs: u.ms.length > 0,
       msText: F.cap(F.plural(u.ms.length, 'milestone')) + (u.ms.length === 1 ? ' drops' : ' drop') + ' with it: ' + F.list(u.ms.map((m) => m.name || m.id)) + '.',
-      lines: [
-        { t: 'It leaves the Gantt and the Overview’s tentative goals. Show dropped on the Gantt brings it back.' },
-        { t: 'Structure keeps it, marked dropped, with its history. Reopen it as tentative if it comes back.' }
-      ],
+      lines: lines,
       okLabel: 'Drop ' + kind,
       ok: () => PTG.doDrop(C, ctx, kind, id, String(d.why || '').trim(), mv)
     };
@@ -406,19 +460,25 @@ const PTG = {
     const r = PTG.rec(P, kind, id);
     if (!r) return { gone: true, title: 'Make tentative', sub: 'This ' + kind + ' was deleted.' };
     const reopen = !!s.data.reopen;
-    const divId = PTG.divOf(P, kind, id), divName = PTG.divName(P, divId);
+    const divId = PTG.divOf(P, kind, id), divName = PTG.divName(P, divId), app = PTG.appWord(P, divId);
     const u = kind === 'initiative' ? PTG.under(P, id) : { ms: [], objs: [] };
+    /* the objectives it takes out of Execution or Sales: its own, or an initiative's committed ones */
+    const objs = kind === 'objective' ? [r] : u.objs.filter((o) => PTG.committed(P, 'objective', o.id));
     const lines = [];
     if (!reopen) {
       const before = RD.rollupDivision(divId, P, em), after = PTG.divScoreWith(P, em, divId, [{ kind: kind, itemId: id, status: 'tentative', day: ctx.today }]);
-      const scored = u.objs.filter((o) => RD.objectiveScore(o.id, em) != null).length;
-      if (scored) lines.push({ t: 'Its ' + F.plural(u.objs.length, 'objective') + ' leave' + (u.objs.length === 1 ? 's' : '') + ' ' + divName + '’s score: ' + F.score(before) + ' now, ' + F.score(after) + ' without ' + (u.objs.length === 1 ? 'it' : 'them') + '.', warn: true });
-      else if (u.objs.length) lines.push({ t: 'Its ' + F.plural(u.objs.length, 'objective') + ' leave' + (u.objs.length === 1 ? 's' : '') + ' ' + divName + '’s score. None has a score yet, so ' + divName + ' stays at ' + F.score(before) + '.', warn: false });
+      const scored = objs.filter((o) => RD.objectiveScore(o.id, em) != null).length;
+      const its = kind === 'objective' ? 'It' : 'Its ' + F.plural(objs.length, 'objective');
+      if (scored) lines.push({ t: its + ' leave' + (objs.length === 1 ? 's' : '') + ' ' + divName + '’s score: ' + PTG.scoreWord(before) + ' now, ' + PTG.scoreWord(after) + ' without ' + (objs.length === 1 ? 'it' : 'them') + '.', warn: true });
+      else if (objs.length) lines.push({ t: its + ' leave' + (objs.length === 1 ? 's' : '') + ' ' + divName + '’s score. ' + (objs.length === 1 ? 'It has no' : 'None has a') + ' score yet, so ' + PTG.stays(divName, before) + '.', warn: false });
       else lines.push({ t: 'It leaves ' + divName + '’s ' + (kind === 'milestone' ? 'milestone counts' : 'counts') + ' and slip alerts until it’s committed again.', warn: false });
+      if (objs.length) lines.push({ t: its + ' leave' + (objs.length === 1 ? 's' : '') + ' ' + app + ' until it’s committed: ' + (objs.length === 1 ? 'its' : 'their') + ' key results, stage-gates and readings stay in ' + divName + '’s execution document and come back with ' + (objs.length === 1 ? 'it' : 'them') + '.', warn: false });
+      const nOrd = PTG.openOrders(C.D, objs.map((o) => o.id));
+      if (nOrd) lines.push({ t: F.cap(F.plural(nOrd, 'open order')) + ' stay' + (nOrd === 1 ? 's' : '') + ' in the Orders app, but ' + app + ' won’t list ' + (nOrd === 1 ? 'it' : 'them') + ' until it’s committed.', warn: true });
       if (u.ms.length) lines.push({ t: F.cap(PTG.underText({ ms: u.ms, objs: [] })) + (u.ms.length === 1 ? ' is' : ' are') + ' tentative with it.', warn: false });
       lines.push({ t: 'The Overview lists it under Tentative goals, and this change this quarter. Its history keeps it.', warn: false });
     } else {
-      lines.push({ t: 'It comes back on the Gantt and the Overview’s tentative goals, outside every score until committed.', warn: false });
+      lines.push({ t: 'It comes back on the Gantt and the Overview’s tentative goals, outside every score' + (kind === 'objective' ? ' and out of ' + app : '') + ' until committed.', warn: false });
     }
     return {
       gone: false,
@@ -449,6 +509,7 @@ const PTG = {
   /* ------------------------------------------------------------ the Overview's Tentative goals panel */
   ovVM(C, ctx) {
     const P = ctx.P, today = ctx.today;
+    const WORD = { initiative: 'Initiative', objective: 'Objective', milestone: 'Milestone' };
     const rows = PTG.goals(P).map((g) => {
       const r = g.rec, kind = g.kind, dec = PTG.decision(g.c, today);
       const divId = PTG.divOf(P, kind, r.id);
@@ -456,13 +517,17 @@ const PTG = {
       if (kind === 'initiative') {
         adds = PTG.underText(PTG.under(P, r.id)) || 'No milestones yet';
         addsSub = PTG.monthSpan(r.plannedStart, r.plannedEnd);
+      } else if (kind === 'objective') {
+        const i = PLAN.byId(P, 'initiative', r.initiativeId);
+        adds = 'An objective of ' + (i ? (i.name || i.id) : PTG.divName(P, divId));
+        addsSub = r.quarter ? F.q(r.quarter) : PTG.monthSpan(r.plannedStart, r.plannedEnd) || 'No quarter';
       } else {
         const i = PLAN.byId(P, 'initiative', r.initiativeId);
         adds = 'A milestone of ' + (i ? (i.name || i.id) : 'no initiative');
         addsSub = r.plannedDate != null ? F.dayAuto(r.plannedDate, today) : 'No date';
       }
       return {
-        id: r.id, name: PLAN.nameOf(r), kindWord: kind === 'initiative' ? 'Initiative' : 'Milestone',
+        id: r.id, name: PLAN.nameOf(r), kindWord: WORD[kind],
         where: PTG.divName(P, divId),
         basis: PTG.basisWord(g.c.basis), decides: g.c.decides || '', hasDecides: !!g.c.decides,
         decDay: dec.has ? F.dayAuto(g.c.decideBy, today) : 'No date set',
@@ -497,15 +562,14 @@ const PTG = {
   },
   /* "Not in this score: 1 tentative initiative" on a division card */
   divLine(P, divId) {
-    const nI = (P.initiatives || []).filter((i) => i.divisionId === divId && PTG.status(P, 'initiative', i.id) === 'tentative').length;
-    const nM = (P.milestones || []).filter((m) => {
-      const c = PTG.of(P, 'milestone', m.id), i = PLAN.byId(P, 'initiative', m.initiativeId);
-      return c.status === 'tentative' && !c.inherited && !!i && i.divisionId === divId;
-    }).length;
-    const bits = [nI ? F.plural(nI, 'tentative initiative') : '', nM ? F.plural(nM, 'tentative milestone') : ''].filter(Boolean);
+    const own = (kind, list, inDiv) => list.filter((x) => { const c = PTG.of(P, kind, x.id); return c.status === 'tentative' && !c.inherited && inDiv(x); }).length;
+    const nI = own('initiative', P.initiatives || [], (i) => i.divisionId === divId);
+    const nO = own('objective', P.objectives || [], (o) => o.divisionId === divId);
+    const nM = own('milestone', P.milestones || [], (m) => { const i = PLAN.byId(P, 'initiative', m.initiativeId); return !!i && i.divisionId === divId; });
+    const bits = [nI ? F.plural(nI, 'tentative initiative') : '', nO ? F.plural(nO, 'tentative objective') : '', nM ? F.plural(nM, 'tentative milestone') : ''].filter(Boolean);
     return bits.length ? 'Not in this score: ' + F.list(bits) : '';
   },
-  /* the header note in Structure: "2 tentative goals, 1 dropped, kept out of scores and slip alerts" */
+  /* the header note in Structure: "2 tentative goals and 1 dropped, kept out of scores and slip alerts" */
   noteText(P) {
     const nT = PTG.goals(P).length, nD = PTG.dropped(P).length;
     if (!nT && !nD) return '';

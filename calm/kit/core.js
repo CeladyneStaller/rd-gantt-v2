@@ -165,7 +165,10 @@ const TENT = {
   },
   of(P, kind, id) {
     try { return RD.commitOf(P, kind, id); } catch (e) { return { status: 'committed', rec: null, inherited: false, from: null }; }
-  }
+  },
+  /* an objective that Execution and Sales leave out: tentative or dropped in Planning, on its own or with its
+     initiative (Planning and My Projects show it, tagged) */
+  hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
 
 /* --------------------------------------------------------------- Component */

@@ -1976,7 +1976,7 @@ MODS.kpi = {
       const nm = RD.kpiName(k, P) || '';
       if (!nm || nm.toLowerCase().indexOf(q) < 0 || !k.objectiveId) return;
       const o = (C.D.portfolio.objectives || []).find((x) => x.id === k.objectiveId);
-      if (!o) return;
+      if (!o || TENT.hidden(C.D.portfolio, o.id)) return;   // tentative or dropped in Planning: not here
       out.push({
         label: nm,
         sub: 'On ' + KPI.hostLabel(C, ctx, k) + ', ' + o.statement,

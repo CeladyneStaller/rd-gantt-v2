@@ -1692,7 +1692,7 @@ const APP = "orders";
 const LIVE = true;
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:971240f02303b3d3 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:f731de54aad55c06 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -2894,22 +2894,23 @@ const RD = (function () { var module = { exports: {} };
   }
 
   /* ---- Tentative goals (December 4) ----------------------------------------------------------------------
-     An initiative or a milestone can be tentative: real targets and dates that rest on a decision outside the
-     plan (a grant award, a capacity plan, a customer's order). Recorded like paused milestones, as appended
-     records in portfolio.commitState:
-       { id, kind: 'initiative'|'milestone', itemId, status: 'tentative'|'committed'|'dropped',
+     An initiative, an objective or a milestone can be tentative: real targets and dates that rest on a decision
+     outside the plan (a grant award, a capacity plan, a customer's order). Recorded like paused milestones, as
+     appended records in portfolio.commitState:
+       { id, kind: 'initiative'|'objective'|'milestone', itemId, status: 'tentative'|'committed'|'dropped',
          day, by, basis, decideBy, decides, note }
      The last record for an item wins, so its history stays; an item with none is committed, as everything was
      before. A milestone or an objective under a tentative or dropped initiative is tentative or dropped with
-     it (a dropped milestone stays dropped). Division, unit and company scores and pulled KPIs count committed
-     objectives only; an initiative's or objective's own score is unchanged. */
+     it (one dropped by a record of its own stays dropped). Division, unit, company, product and model scores and
+     pulled KPIs count committed objectives only; an initiative's score leaves out the objectives with a decision
+     of their own (ownOut), and an objective's own score is unchanged. */
   function commitRecord(portfolio, kind, itemId) {
     var arr = (portfolio && portfolio.commitState) || [], hit = null;
     for (var i = 0; i < arr.length; i++) { var r = arr[i]; if (r && r.kind === kind && r.itemId === itemId) hit = r; }
     return hit;
   }
   function commitOf(portfolio, kind, itemId) {
-    var own = kind === 'objective' ? null : commitRecord(portfolio, kind, itemId);
+    var own = commitRecord(portfolio, kind, itemId);
     var st = own && (own.status === 'tentative' || own.status === 'dropped') ? own.status : 'committed';
     if (kind !== 'initiative') {
       var list = (portfolio && (kind === 'milestone' ? portfolio.milestones : portfolio.objectives)) || [], parent = null;
@@ -2922,13 +2923,18 @@ const RD = (function () { var module = { exports: {} };
     return { status: st, rec: own, inherited: false, from: null };
   }
   function isCommitted(portfolio, kind, itemId) { return commitOf(portfolio, kind, itemId).status === 'committed'; }
+  /* tentative or dropped by a record of its own, whatever its initiative is */
+  function ownOut(portfolio, kind, itemId) {
+    var r = commitRecord(portfolio, kind, itemId);
+    return !!r && (r.status === 'tentative' || r.status === 'dropped');
+  }
 
   function objectivesInScope(entityType, entityId, portfolio) {
     var objs = portfolio.objectives || [];
     var real = function (o) { return isCommitted(portfolio, 'objective', o.id); };   // tentative goals stay out (December 4)
     switch (entityType) {
       case 'objective':  return objs.filter(function (o) { return o.id === entityId; });
-      case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId; });
+      case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId && !ownOut(portfolio, 'objective', o.id); });
       case 'division':   return objs.filter(function (o) { return o.divisionId === entityId && real(o); });
       case 'unit':       return objs.filter(function (o) { return unitIdOfDivision(o.divisionId, portfolio) === entityId && real(o); });
       case 'company':    return objs.filter(real);
@@ -4794,7 +4800,7 @@ const RD = (function () { var module = { exports: {} };
       else if (dv !== 'all' && o.divisionId !== dv) continue;
       if (want && o.quarter !== want) continue;
       if (sc.proj && o.initiativeId !== sc.proj) continue;
-      if (!sc.proj && !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out, unless pulled by project
+      if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out; a project's own, with it
       if (owner) {
         var own = ownersOf(o), hit = false;                            // one email (older records) or a list
         for (var q = 0; q < own.length; q++) if (String(own[q]).trim().toLowerCase() === owner) hit = true;
@@ -6373,7 +6379,7 @@ const RD = (function () { var module = { exports: {} };
     diffPlanSnapshots: diffPlanSnapshots, gateVersionMarks: gateVersionMarks,
     planVersionSummary: planVersionSummary,
     milestoneState: milestoneState, milestonePaused: milestonePaused,
-    commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted,
+    commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted, ownOut: ownOut,
     pausedMilestoneIds: pausedMilestoneIds, setMilestoneState: setMilestoneState,
     classifyGate: classifyGate,
     classifiedTargets: classifiedTargets,
@@ -6593,7 +6599,10 @@ const TENT = {
   },
   of(P, kind, id) {
     try { return RD.commitOf(P, kind, id); } catch (e) { return { status: 'committed', rec: null, inherited: false, from: null }; }
-  }
+  },
+  /* an objective that Execution and Sales leave out: tentative or dropped in Planning, on its own or with its
+     initiative (Planning and My Projects show it, tagged) */
+  hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
 
 /* --------------------------------------------------------------- Component */
@@ -14433,7 +14442,7 @@ MODS.gates = {
   search(C, ctx, q) {
     const s = gxTxt(q).toLowerCase();
     if (!s || !ctx || !ctx.doc) return [];
-    return (ctx.doc.stageGates || []).filter((g) => g && ((g.name || '').toLowerCase().indexOf(s) >= 0 || (g.gate_id || '').toLowerCase().indexOf(s) >= 0))
+    return (ctx.doc.stageGates || []).filter((g) => g && !TENT.hidden(ctx.P, g.objectiveId) && ((g.name || '').toLowerCase().indexOf(s) >= 0 || (g.gate_id || '').toLowerCase().indexOf(s) >= 0))
       .slice(0, 8).map((g) => ({
         label: gxLabel(ctx.doc, g.id) + ' ' + (g.name || g.id),
         sub: 'Stage-gate' + (g.gate_id ? ', gate id ' + g.gate_id : '') + ', ' + gxObjName(ctx, g.objectiveId),
@@ -14506,6 +14515,9 @@ const ORDERS = (function () {
   function viewOf(C, o) { return C.memo('ord:v:' + o.id + ':' + (C.D.version || 0), () => ORD.view(o, env(C))); }
   function me(C) { const v = C.viewer(); return v && v.email ? String(v.email).toLowerCase() : ''; }
   function objOf(C, id) { return (P(C).objectives || []).find((o) => o.id === id) || null; }
+  /* tentative goals (December 4): an objective tentative or dropped in Planning isn't in Sales or Execution, so no
+     link leads there */
+  function outOfApp(C, ob) { return !!ob && TENT.of(P(C), 'objective', ob.id).status !== 'committed'; }
   function objName(C, id) { const o = objOf(C, id); return o ? (o.statement || o.id) : 'No objective'; }
   function divName(C, id) { const d = (P(C).divisions || []).find((x) => x.id === id); return d ? (d.name || d.id) : ''; }
   function productName(C, id) { const p = (P(C).products || []).find((x) => x.id === id); return p ? (p.name || p.id) : ''; }
@@ -16419,12 +16431,12 @@ const ORDERS = (function () {
       canCancel: R.sales && !v.cancelled && !v.closed, cancel: () => cancelOrder(C, o.id),
       canDelete: canDelete(C), del: () => openDelete(C, [o.id]), delCls: 'btn danger sm' + (R.sales && !v.cancelled && !v.closed ? '' : ' push'),
       /* the Orders app (November 15): a way to each objective, in its own app */
-      others: APP === 'orders' ? [sd ? { k: 'oo-sales', label: (sd.statement || sd.id) + ', in Sales', href: 'sales_app.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) } : null,
-        dd ? { k: 'oo-exec', label: (dd.statement || dd.id) + ', in Execution', href: 'execution_app.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) } : null].filter(Boolean) : [],
-      hasOthers: APP === 'orders' && !!(sd || dd),
+      others: APP === 'orders' ? [sd && !outOfApp(C, sd) ? { k: 'oo-sales', label: (sd.statement || sd.id) + ', in Sales', href: 'sales_app.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) } : null,
+        dd && !outOfApp(C, dd) ? { k: 'oo-exec', label: (dd.statement || dd.id) + ', in Execution', href: 'execution_app.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) } : null].filter(Boolean) : [],
+      hasOthers: APP === 'orders' && !!((sd && !outOfApp(C, sd)) || (dd && !outOfApp(C, dd))),
       canAgain: APP === 'orders' && (takeOpts(C).length > 0 || freeHand(C)), again: () => orderAgain(C, o.id),
-      openOther: APP === 'mine' ? { href: (sd && (P(C).divisions || []).some((x) => x.id === sd.divisionId && x.kind === 'biz')) ? 'sales_app.html' : 'execution_app.html', label: 'Open in ' + (R.sales && !R.tech ? 'Sales' : 'Execution'), go: () => C.handoff({ app: R.sales && !R.tech ? 'sales' : 'exec', objective: R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId, tab: 'orders' }) } : null,
-      hasOpenOther: APP === 'mine',
+      openOther: APP === 'mine' && !outOfApp(C, objOf(C, R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId)) ? { href: (sd && (P(C).divisions || []).some((x) => x.id === sd.divisionId && x.kind === 'biz')) ? 'sales_app.html' : 'execution_app.html', label: 'Open in ' + (R.sales && !R.tech ? 'Sales' : 'Execution'), go: () => C.handoff({ app: R.sales && !R.tech ? 'sales' : 'exec', objective: R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId, tab: 'orders' }) } : null,
+      hasOpenOther: APP === 'mine' && !outOfApp(C, objOf(C, R.sales && !R.tech ? o.salesObjectiveId : o.deliveringObjectiveId)),
       back: pushed, close: () => (pushed ? C.closeSheet() : C.closeAllSheets())
     };
   }
@@ -17836,7 +17848,7 @@ const ORDERS = (function () {
   }
   function suggestion(C, d) {
     const prods = draftProducts(d);
-    const list = ORD.deliverers(P(C), prods, isoDay(d.shipBy) != null ? isoDay(d.shipBy) : C.D.today);
+    const list = ORD.deliverers(P(C), prods, isoDay(d.shipBy) != null ? isoDay(d.shipBy) : C.D.today).filter((x) => !TENT.hidden(P(C), x.obj.id));   // not one tentative in Planning
     const best = list[0];
     return best && (best.match || !prods.length) ? { id: best.obj.id, obj: best.obj } : { id: '', obj: null };
   }
@@ -17904,7 +17916,8 @@ const ORDERS = (function () {
     /* who delivers it, and how */
     const sug = suggestion(C, d);
     const bizDiv = (id) => { const dv = (Pf.divisions || []).find((x) => x.id === id); return !!(dv && dv.kind === 'biz'); };
-    const delivs = (Pf.objectives || []).filter((o) => ORD.flags(o).delivers && !bizDiv(o.divisionId));
+    /* in Sales, not one that is tentative or dropped in Planning, unless the order names it already */
+    const delivs = (Pf.objectives || []).filter((o) => ORD.flags(o).delivers && !bizDiv(o.divisionId) && (!TENT.hidden(Pf, o.id) || o.id === d.deliveringObjectiveId));
     /* the CTO, the CEO and leads may leave it with none, in the Orders app (November 18) */
     const free = freeHand(C);
     const delivOpts = (free ? [{ v: NONE, label: 'No objective' }] : [{ v: '', label: delivs.length ? 'Pick the objective that delivers it' : 'No objective delivers orders yet' }])
@@ -19158,8 +19171,8 @@ const ORDERS = (function () {
     if (!v.cancelled && !v.closed && R.sales) add('cancel', 'Cancel order', () => cancelOrder(C, id));
     if (canDelete(C)) add('delete', 'Delete order', () => openDelete(C, [id]));
     const sd = objOf(C, o.salesObjectiveId), dd = objOf(C, o.deliveringObjectiveId);
-    if (sd) links.push({ k: 'ln-sales', label: 'Open in Sales', href: 'sales_app.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) });
-    if (dd) links.push({ k: 'ln-exec', label: 'Open in Execution', href: 'execution_app.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) });
+    if (sd && !outOfApp(C, sd)) links.push({ k: 'ln-sales', label: 'Open in Sales', href: 'sales_app.html', go: () => C.handoff({ app: 'sales', objective: sd.id }) });
+    if (dd && !outOfApp(C, dd)) links.push({ k: 'ln-exec', label: 'Open in Execution', href: 'execution_app.html', go: () => C.handoff({ app: 'exec', objective: dd.id }) });
     return { acts: acts, links: links, mine: acts.some((x) => x.k !== 'open' && x.k !== 'again' && x.k !== 'delete') };   // Order again and Delete are no step of it (Correct order comes with the technical update, for who may)
   }
 
@@ -19171,7 +19184,7 @@ const ORDERS = (function () {
     const key = APP === 'sales' ? 'salesObjectiveId' : 'deliveringObjectiveId';
     return ORD.orderList(doc).filter((o) => {
       const ob = objOf(C, o[key]);
-      if (!ob || !(APP === 'sales' ? ORD.flags(ob).takes : ORD.flags(ob).delivers)) return false;
+      if (!ob || TENT.hidden(P(C), ob.id) || !(APP === 'sales' ? ORD.flags(ob).takes : ORD.flags(ob).delivers)) return false;
       return ORD.findText(o).indexOf(t) >= 0;   // its PO number, the old PO-1043 form too, the customer and theirs
     }).slice(0, 8).map((o) => ({
       label: ORD.label(o) + ' · ' + (o.customer || ''),

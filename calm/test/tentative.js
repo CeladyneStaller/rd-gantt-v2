@@ -1,5 +1,6 @@
 /* Tentative goals (rdcore.js), headless (December 4): which initiatives, milestones and objectives are tentative,
-   committed or dropped, and what the scores leave out. Then mutants of rdcore.js that these checks must catch.
+   committed or dropped (an objective by a record of its own too), and what the scores leave out. Then mutants of
+   rdcore.js that these checks must catch.
 
      node test/tentative.js
 */
@@ -108,16 +109,35 @@ function checks(RD) {
   P4.commitState.push(rec('CMT-7', 'initiative', 'I3', 'dropped'));
   eq('a tentative milestone under a dropped initiative is dropped with it', kinds(RD, P4, 'milestone', ['M3']), [['dropped', true, 'I3', 'CMT-7']]);
 
-  /* records the engine doesn't know never change anything */
+  /* records the engine doesn't know never change anything; an objective's own record does */
   const P5 = portfolio0();
   P5.commitState = [rec('X1', 'objective', 'O1', 'tentative'), rec('X2', 'initiative', 'I1', 'paused'), null, rec('X3', 'initiative', 'NOPE', 'tentative')];
-  eq('an objective is never tentative on its own; unknown statuses read as committed', kinds(RD, P5, 'objective', ['O1']).concat(kinds(RD, P5, 'initiative', ['I1'])),
-    [['committed', false, null, null], ['committed', false, null, 'X2']]);
-  eq('so the scores are unchanged', [RD.rollupDivision('EL', P5, D), RD.rollupCompany(P5, D)], [70, (70 + 40) / 2]);
+  eq('an objective can be tentative on its own; unknown statuses read as committed', kinds(RD, P5, 'objective', ['O1']).concat(kinds(RD, P5, 'initiative', ['I1'])),
+    [['tentative', false, null, 'X1'], ['committed', false, null, 'X2']]);
+  eq('so only that objective leaves the scores', [RD.rollupDivision('EL', P5, D), RD.rollupCompany(P5, D)], [80, (80 + 40) / 2]);
   const P6 = portfolio0();
   P6.objectives.push({ id: 'O9', divisionId: 'EL', initiativeId: null, quarter: '2026Q4', order: 9 });
   P6.commitState = [rec('CMT-1', 'initiative', 'I2', 'tentative')];
   eq('an objective in no initiative is committed', kinds(RD, P6, 'objective', ['O9']), [['committed', false, null, null]]);
+
+  /* objectives with a decision of their own (December 4) */
+  const P7 = portfolio0();
+  P7.commitState = [rec('CMT-O2-1', 'objective', 'O2', 'tentative', { basis: 'customer', decideBy: 2500 })];
+  eq('on a committed initiative: tentative on its own', kinds(RD, P7, 'objective', ['O2', 'O1']), [['tentative', false, null, 'CMT-O2-1'], ['committed', false, null, null]]);
+  eq('out of its division, its initiative, its model; its own score stays', [RD.rollupDivision('EL', P7, D), RD.rollupInitiative('I1', P7, D), RD.sliceScore('model', 'MDL-1', P7, D), RD.objectiveScore('O2', D)], [70, 50, 70, 70]);
+  eq('ownOut', [RD.ownOut(P7, 'objective', 'O2'), RD.ownOut(P7, 'objective', 'O1'), RD.ownOut(P7, 'initiative', 'I1')], [true, false, false]);
+  const P8 = clone(P7);
+  P8.commitState.push(rec('CMT-O2-2', 'objective', 'O2', 'committed'));
+  eq('committed again: back in its initiative and its division', [RD.ownOut(P8, 'objective', 'O2'), RD.rollupInitiative('I1', P8, D), RD.rollupDivision('EL', P8, D)], [false, 60, 70]);
+  const P9 = clone(P);
+  P9.commitState.push(rec('CMT-O3-1', 'objective', 'O3', 'tentative', { basis: 'customer' }));
+  eq('under a tentative initiative: its initiative decides first', kinds(RD, P9, 'objective', ['O3']), [['tentative', true, 'I2', 'CMT-1']]);
+  eq('a decision of its own leaves even a tentative initiative\'s score', RD.rollupInitiative('I2', P9, D), null);
+  P9.commitState.push(rec('CMT-I2-9', 'initiative', 'I2', 'committed'));
+  eq('the initiative committed, the objective stays tentative on its own', [kinds(RD, P9, 'objective', ['O3'])[0], RD.rollupDivision('EL', P9, D)], [['tentative', false, null, 'CMT-O3-1'], 60]);
+  const P10 = clone(P);
+  P10.commitState.push(rec('CMT-O3-1', 'objective', 'O3', 'dropped'));
+  eq('dropped on its own under a tentative initiative: stays dropped', kinds(RD, P10, 'objective', ['O3']), [['dropped', false, null, 'CMT-O3-1']]);
 
   /* pulled KPIs: every division's objectives leave tentative work out, unless the KPI pulls that project */
   const src = { portfolio: P, docs: D, today: 2480, todayIso: '2026-10-13' };
@@ -126,6 +146,9 @@ function checks(RD) {
   eq('pulled: every division, committed objectives only', [all.value, all.n, (all.items || []).map((x) => x.id)], [(50 + 70 + 40) / 3, 3, ['O1', 'O2', 'O4']]);
   const proj = avg({ div: 'all', quarter: '', proj: 'I2' });
   eq('pulled: the tentative project by name', [proj.value, proj.n], [90, 1]);
+  const src7 = { portfolio: P7, docs: D, today: 2480, todayIso: '2026-10-13' };
+  const proj7 = RD.pulledResult({ id: 'KP7', statistic: 'average', pull: { v: 1, each: 'objective', measure: 'score', scope: { div: 'all', quarter: '', proj: 'I1' } } }, src7, { fresh: true });
+  eq('pulled: a committed project leaves out its objective with a decision of its own', [proj7.value, proj7.n], [50, 1]);
   const src0 = { portfolio: portfolio0(), docs: D, today: 2480, todayIso: '2026-10-13' };
   eq('pulled: nothing recorded, every objective', RD.pulledResult({ id: 'KP0', statistic: 'average', pull: { v: 1, each: 'objective', measure: 'score', scope: { div: 'all', quarter: '' } } }, src0, { fresh: true }).n, 4);
 }
@@ -135,7 +158,8 @@ checks(loadRD(RD_SRC));
 const RD_MUTANTS = [
   ['the last record does not win', 'if (r && r.kind === kind && r.itemId === itemId) hit = r; }', 'if (r && r.kind === kind && r.itemId === itemId && !hit) hit = r; }'],
   ['records match any kind', 'if (r && r.kind === kind && r.itemId === itemId) hit = r; }', 'if (r && r.itemId === itemId) hit = r; }'],
-  ['objectives read records of their own', "var own = kind === 'objective' ? null : commitRecord(portfolio, kind, itemId);", 'var own = commitRecord(portfolio, kind, itemId);'],
+  ['objectives ignore records of their own', 'var own = commitRecord(portfolio, kind, itemId);', "var own = kind === 'objective' ? null : commitRecord(portfolio, kind, itemId);"],
+  ['any record of its own reads as out', "return !!r && (r.status === 'tentative' || r.status === 'dropped');", 'return !!r;'],
   ['any status counts as not committed', "var st = own && (own.status === 'tentative' || own.status === 'dropped') ? own.status : 'committed';", "var st = own ? own.status : 'committed';"],
   ['nothing inherits', "    if (kind !== 'initiative') {\n      var list", "    if (false) {\n      var list"],
   ['milestones inherit from the wrong list', "(kind === 'milestone' ? portfolio.milestones : portfolio.objectives)", '(portfolio.objectives)'],
@@ -146,10 +170,12 @@ const RD_MUTANTS = [
   ['divisions count tentative work', "case 'division':   return objs.filter(function (o) { return o.divisionId === entityId && real(o); });", "case 'division':   return objs.filter(function (o) { return o.divisionId === entityId; });"],
   ['units count tentative work', "return unitIdOfDivision(o.divisionId, portfolio) === entityId && real(o); });", "return unitIdOfDivision(o.divisionId, portfolio) === entityId; });"],
   ['the company counts tentative work', "case 'company':    return objs.filter(real);", "case 'company':    return objs.slice();"],
-  ['initiatives leave their tentative objectives out', "case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId; });", "case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId && real(o); });"],
+  ['initiatives count objectives with a decision of their own', "return o.initiativeId === entityId && !ownOut(portfolio, 'objective', o.id); });", 'return o.initiativeId === entityId; });'],
+  ['initiatives leave out the objectives that follow them', "return o.initiativeId === entityId && !ownOut(portfolio, 'objective', o.id); });", 'return o.initiativeId === entityId && real(o); });'],
   ['products and models count tentative work', "      return isCommitted(portfolio, 'objective', o.id);   // a product's", "      return true;   // a product's"],
-  ['pulled KPIs count tentative work', "if (!sc.proj && !isCommitted(P, 'objective', o.id)) continue;", ''],
-  ['pulled KPIs leave a named tentative project out', "if (!sc.proj && !isCommitted(P, 'objective', o.id)) continue;", "if (!isCommitted(P, 'objective', o.id)) continue;"]
+  ['pulled KPIs count tentative work', "if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;", "if (sc.proj ? ownOut(P, 'objective', o.id) : false) continue;"],
+  ['pulled KPIs leave a named tentative project out', "if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;", "if (!isCommitted(P, 'objective', o.id)) continue;"],
+  ['a project\'s pull counts objectives with a decision of their own', "if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;", "if (sc.proj ? false : !isCommitted(P, 'objective', o.id)) continue;"]
 ];
 RD_MUTANTS.forEach(([name, from, to]) => {
   if (RD_SRC.split(from).length !== 2) { FAIL++; console.log('FAIL mutant "' + name + '": its code is gone from rdcore.js or is not unique (update the mutant)'); return; }

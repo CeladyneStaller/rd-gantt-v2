@@ -1199,22 +1199,23 @@
   }
 
   /* ---- Tentative goals (December 4) ----------------------------------------------------------------------
-     An initiative or a milestone can be tentative: real targets and dates that rest on a decision outside the
-     plan (a grant award, a capacity plan, a customer's order). Recorded like paused milestones, as appended
-     records in portfolio.commitState:
-       { id, kind: 'initiative'|'milestone', itemId, status: 'tentative'|'committed'|'dropped',
+     An initiative, an objective or a milestone can be tentative: real targets and dates that rest on a decision
+     outside the plan (a grant award, a capacity plan, a customer's order). Recorded like paused milestones, as
+     appended records in portfolio.commitState:
+       { id, kind: 'initiative'|'objective'|'milestone', itemId, status: 'tentative'|'committed'|'dropped',
          day, by, basis, decideBy, decides, note }
      The last record for an item wins, so its history stays; an item with none is committed, as everything was
      before. A milestone or an objective under a tentative or dropped initiative is tentative or dropped with
-     it (a dropped milestone stays dropped). Division, unit and company scores and pulled KPIs count committed
-     objectives only; an initiative's or objective's own score is unchanged. */
+     it (one dropped by a record of its own stays dropped). Division, unit, company, product and model scores and
+     pulled KPIs count committed objectives only; an initiative's score leaves out the objectives with a decision
+     of their own (ownOut), and an objective's own score is unchanged. */
   function commitRecord(portfolio, kind, itemId) {
     var arr = (portfolio && portfolio.commitState) || [], hit = null;
     for (var i = 0; i < arr.length; i++) { var r = arr[i]; if (r && r.kind === kind && r.itemId === itemId) hit = r; }
     return hit;
   }
   function commitOf(portfolio, kind, itemId) {
-    var own = kind === 'objective' ? null : commitRecord(portfolio, kind, itemId);
+    var own = commitRecord(portfolio, kind, itemId);
     var st = own && (own.status === 'tentative' || own.status === 'dropped') ? own.status : 'committed';
     if (kind !== 'initiative') {
       var list = (portfolio && (kind === 'milestone' ? portfolio.milestones : portfolio.objectives)) || [], parent = null;
@@ -1227,13 +1228,18 @@
     return { status: st, rec: own, inherited: false, from: null };
   }
   function isCommitted(portfolio, kind, itemId) { return commitOf(portfolio, kind, itemId).status === 'committed'; }
+  /* tentative or dropped by a record of its own, whatever its initiative is */
+  function ownOut(portfolio, kind, itemId) {
+    var r = commitRecord(portfolio, kind, itemId);
+    return !!r && (r.status === 'tentative' || r.status === 'dropped');
+  }
 
   function objectivesInScope(entityType, entityId, portfolio) {
     var objs = portfolio.objectives || [];
     var real = function (o) { return isCommitted(portfolio, 'objective', o.id); };   // tentative goals stay out (December 4)
     switch (entityType) {
       case 'objective':  return objs.filter(function (o) { return o.id === entityId; });
-      case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId; });
+      case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId && !ownOut(portfolio, 'objective', o.id); });
       case 'division':   return objs.filter(function (o) { return o.divisionId === entityId && real(o); });
       case 'unit':       return objs.filter(function (o) { return unitIdOfDivision(o.divisionId, portfolio) === entityId && real(o); });
       case 'company':    return objs.filter(real);
@@ -3099,7 +3105,7 @@
       else if (dv !== 'all' && o.divisionId !== dv) continue;
       if (want && o.quarter !== want) continue;
       if (sc.proj && o.initiativeId !== sc.proj) continue;
-      if (!sc.proj && !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out, unless pulled by project
+      if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out; a project's own, with it
       if (owner) {
         var own = ownersOf(o), hit = false;                            // one email (older records) or a list
         for (var q = 0; q < own.length; q++) if (String(own[q]).trim().toLowerCase() === owner) hit = true;
@@ -4678,7 +4684,7 @@
     diffPlanSnapshots: diffPlanSnapshots, gateVersionMarks: gateVersionMarks,
     planVersionSummary: planVersionSummary,
     milestoneState: milestoneState, milestonePaused: milestonePaused,
-    commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted,
+    commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted, ownOut: ownOut,
     pausedMilestoneIds: pausedMilestoneIds, setMilestoneState: setMilestoneState,
     classifyGate: classifyGate,
     classifiedTargets: classifiedTargets,

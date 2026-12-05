@@ -194,8 +194,9 @@ function shellQSort(a, b) {
   return String(a).localeCompare(String(b));
 }
 function shellQLabel(q) { const p = shellParseQ(q); return p ? p.label : (q || 'No quarter'); }
+/* a division's objectives, without the ones tentative or dropped in Planning (December 4: TENT.hidden) */
 function shellAllObjs(D, divId) {
-  return (D.portfolio.objectives || []).filter((o) => o.divisionId === divId).slice().sort((a, b) => {
+  return (D.portfolio.objectives || []).filter((o) => o.divisionId === divId && !TENT.hidden(D.portfolio, o.id)).slice().sort((a, b) => {
     const qa = a.quarter || '', qb = b.quarter || '';
     if (qa !== qb) { if (!qa) return 1; if (!qb) return -1; return shellQSort(qa, qb); }
     return K.byOrder(a, b);
@@ -231,6 +232,11 @@ function shellApply(P, mine, f) {
 }
 function shellProductName(P, id) { const p = (P.products || []).find((x) => x.id === id); return p ? (p.name || p.id) : id; }
 function shellObjName(D, id) { const o = (D.portfolio.objectives || []).find((x) => x.id === id); return o ? (o.statement || o.id) : id; }
+/* what a link or a search says about an objective that is tentative or dropped in Planning (TENT.hidden) */
+function shellHiddenNote(P, o) {
+  const app = APP === 'sales' ? 'Sales' : 'Execution';
+  return (o.statement || o.id) + (TENT.of(P, 'objective', o.id).status === 'dropped' ? ' was dropped in Planning, so it isn’t in ' + app + '.' : ' is tentative in Planning, so it isn’t in ' + app + ' until it’s committed.');
+}
 /* today's execGatePassed: an FMEA problem tied to a passed gate stops counting */
 function shellGatePassed(doc, gateId, today) {
   if (!gateId) return false;
@@ -322,6 +328,7 @@ function shellOpenObjective(C, objId) {
   const D = C.D, S = C.state;
   const o = (D.portfolio.objectives || []).find((x) => x.id === objId);
   if (!o || !shellDivs(D).some((d) => d.id === o.divisionId)) return;
+  if (TENT.hidden(D.portfolio, o.id)) { C.toast(shellHiddenNote(D.portfolio, o), 'err'); return; }
   const owner = shellOwnerKey(S.fOwner);
   const keepOwner = !owner || RD.ownersOf(o).some((v) => shellOwnerKey(v) === owner);
   const all = shellAllMode(C);
@@ -719,6 +726,7 @@ function shellLinkSelection(C, p, remembered, notes, after) {
     const to = (P.objectives || []).find((o) => o.id === pending);
     if (to) divId = to.divisionId;
     else { notes.push('There is no objective ' + pending + ', so the link opened without one.'); pending = ''; }
+    if (to && TENT.hidden(P, to.id)) { notes.push(shellHiddenNote(P, to)); pending = ''; }   // its division still opens
   }
   const divs = shellDivs(D);
   const listed = (id) => divs.some((d) => d.id === id);
@@ -913,7 +921,7 @@ function APP_LIVE_READY(C, url) {
   const view = shellViewOk(p.view) && want ? p.view : '';
   if (view) {
     const o = (D.portfolio.objectives || []).find((x) => x.id === want);
-    if (!o || !listed(o.divisionId)) { C.setState(Object.assign(base, { view: view, tab: view, divId: fallback(), objId: '', sh_viewMissing: want })); return; }
+    if (!o || !listed(o.divisionId) || TENT.hidden(D.portfolio, o.id)) { C.setState(Object.assign(base, { view: view, tab: view, divId: fallback(), objId: '', sh_viewMissing: want })); return; }
     C.setState(Object.assign(base, shellSelectionFor(C, o.divisionId, { quarter: '', product: '', owner: '' }, o.id), { view: view, tab: view, sh_viewMissing: '' }));
     if (item) shellFocusItem(C, view, item);
     return;
@@ -1165,7 +1173,6 @@ function APP_SHELL(C, ctx) {
 
   const owners = o ? RD.ownersOf(o) : [];
   const ini = o && o.initiativeId ? (P.initiatives || []).find((i) => i.id === o.initiativeId) : null;
-  const tn = o ? shellTent(ctx, o) : null;
   const top = C.sheet();
   const kindTop = top ? top.kind : '';
   const sv = S.save || {};
@@ -1224,7 +1231,6 @@ function APP_SHELL(C, ctx) {
       ownersText: owners.length ? F.people(owners) : 'No owner',
       initiative: ini ? (ini.name || ini.id) : '',
       hasInitiative: !!ini,
-      hasTent: !!tn, tentTag: tn ? tn.tag : '', tentCls: tn ? tn.tagCls : 'tag', tentTitle: tn ? tn.title : '',
       window: o.plannedStart != null && o.plannedEnd != null ? F.dayAuto(o.plannedStart, ctx.today) + ' to ' + F.dayAuto(o.plannedEnd, ctx.today) : '',
       hasWindow: o.plannedStart != null && o.plannedEnd != null
     } : null,
@@ -1262,37 +1268,7 @@ function shellQuarterGroups(list) {
   return qs.map((q) => ({ label: q ? shellQLabel(q) : 'No quarter', objs: list.filter((x) => (x.quarter || '') === q) }));
 }
 /* one sidebar row: dot, name, and the score or status (doc and em: the objective's own division's) */
-/* tentative goals (December 4): an objective under an initiative that Planning marks tentative or dropped says so
-   here. Its own score still shows and its KPIs keep reading; the division's, the unit's and the company's scores
-   leave it out (rdcore.js), and a tentative one raises no slip alarm until it is committed. */
-function shellTent(ctx, o) {
-  const P = ctx.P;
-  const c = o ? TENT.of(P, 'objective', o.id) : null;
-  if (!c || c.status === 'committed') return null;
-  const ini = (P.initiatives || []).find((i) => i.id === c.from) || null;
-  const iniName = ini ? (ini.name || ini.id) : 'its initiative';
-  const dv = (P.divisions || []).find((d) => d.id === o.divisionId) || null;
-  const divName = dv ? (dv.name || dv.id) : 'its division';
-  const r = c.rec || {};
-  if (c.status === 'dropped') {
-    return {
-      dropped: true, tag: 'Dropped', tagCls: 'tag dropped', dotCls: 'dot t-drop', word: 'dropped',
-      title: 'Dropped with ' + iniName + ' in Planning: kept on record, outside every score',
-      note: 'Dropped with its initiative, ' + iniName + (r.day != null ? ', on ' + F.dayY(r.day) : '') + (r.note ? ': ' + String(r.note).replace(/[.]$/, '') : '') + '. Kept on record, outside every score.',
-      out: 'Outside rollups: dropped'
-    };
-  }
-  const dec = TENT.decision(r, ctx.today);
-  return {
-    dropped: false, tag: 'Tentative', tagCls: 'tag tent', dotCls: 'dot t-tent', word: 'tentative',
-    title: 'Tentative with ' + iniName + ' in Planning: outside rollups until committed',
-    note: 'Tentative with its initiative, ' + iniName + ', which rests on ' + (r.basis ? 'a ' + TENT.word(r.basis).toLowerCase() : 'a decision') + (r.decides ? ' (' + r.decides + ')' : '') +
-      (dec.late ? '. ' + dec.text : dec.has ? ', expected ' + F.dayY(r.decideBy) : '') + '. Its score shows here but stays out of ' + divName + '’s, the unit’s and the company’s until it’s committed in Planning, and a slip raises no alarm.',
-    out: 'Outside rollups until committed'
-  };
-}
 function shellObjRow(C, ctx, x, doc, em) {
-  const tn = shellTent(ctx, x);
   const sc = RD.objectiveScore(x.id, em);
   const end = RD.objectiveEndState(doc.objectiveState, x.id);
   const notStarted = x.plannedStart != null && ctx.today < x.plannedStart;
@@ -1304,8 +1280,8 @@ function shellObjRow(C, ctx, x, doc, em) {
   return {
     name: x.statement || x.id,
     right: right,
-    title: (x.statement || x.id) + ' (' + (sc != null && !end ? right + ', ' + word.toLowerCase() : word) + (tn ? '; ' + tn.word + ', outside rollups' : '') + ')',
-    dotCls: tn ? tn.dotCls : 'dot ' + F.tone(tone),
+    title: (x.statement || x.id) + ' (' + (sc != null && !end ? right + ', ' + word.toLowerCase() : word) + ')',
+    dotCls: 'dot ' + F.tone(tone),
     cls: x.id === ctx.objId ? 'obj on' : 'obj',
     cur: x.id === ctx.objId ? 'true' : undefined,
     pick: () => shellPickObjective(C, ctx, x)
@@ -1396,7 +1372,9 @@ function shellViewEmptyVM(C, ctx) {
     return out;
   }
   const id = S.sh_viewMissing || S.objId || '';
-  out.text = id ? 'There is no objective ' + id + ' in ' + app + ', so this view has nothing to show. The link may be out of date.' : 'This view has no objective to show.';
+  const o = id ? (ctx.P.objectives || []).find((x) => x.id === id) : null;
+  out.text = o && TENT.hidden(ctx.P, o.id) ? shellHiddenNote(ctx.P, o) + ' This view has nothing to show.'
+    : id ? 'There is no objective ' + id + ' in ' + app + ', so this view has nothing to show. The link may be out of date.' : 'This view has no objective to show.';
   act('Open ' + app, openApp);
   return out;
 }
@@ -1615,8 +1593,7 @@ function shellHeadVM(C, ctx) {
   /* a plan revision (Execution's plan v2 and up, Sales' revised plan) takes in the delays known that day: the
      schedule counts only what slips after it (RD.cascade) */
   const rev = es ? null : RD.planRevision(doc, id);
-  const tn = shellTent(ctx, o);
-  const alarm = !es && !tn && slip != null && slip > SHELL_SLIP_ALARM;
+  const alarm = !es && slip != null && slip > SHELL_SLIP_ALARM;
   const over = es && es.endedDay != null && o.plannedEnd != null ? es.endedDay - o.plannedEnd : null;
   const roll = RD.fmeaRollup(RD.fmeaProblemsFor(doc, id), (gid) => shellGatePassed(doc, gid, td));
 
@@ -1666,7 +1643,6 @@ function shellHeadVM(C, ctx) {
     word: sc == null ? 'No score yet' : F.bandWord(tone),
     cls: 'st ' + F.tone(tone),
     sub: sc == null ? (krs.length ? 'None of its ' + F.plural(krs.length, 'key result') + ' has a score yet' : 'No key results yet, so no score') : 'Mean of ' + F.plural(krs.length, 'key result'),
-    hasOut: !!tn, out: tn ? tn.out : '',
     partial: !!opc && raw != null,
     partialText: raw != null ? 'Partial check-in, ' + Math.round(raw) + ' without discount' : '',
     fillCls: 'fill ' + F.tone(tone),
@@ -1743,7 +1719,6 @@ function shellHeadVM(C, ctx) {
     reopen: () => C.mutate((D) => { const d = D.docs[key]; d.objectiveState = (d.objectiveState || []).filter((r) => r.objectiveId !== id); }, { msg: 'Objective reopened.' }),
     strip: strip,
     score: score,
-    tent: tn ? { cls: 'note' + (tn.dropped ? '' : ' t-info'), text: tn.note } : null,
     facts: viewFacts,
     alarm: alarm,
     planActive: !!rev && !alarm,

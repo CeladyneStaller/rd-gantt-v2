@@ -501,7 +501,7 @@ const PGT = {
        with the wrong arguments and is always grey) */
     function groupTone(kids) {
       const vs = [];
-      (function walk(list) { list.forEach((n) => { if (n.entity === 'objective') { const s = RD.rollupObjective(n.rec.id, P, em); if (s != null) vs.push(s); } walk(n.kids); }); })(kids);
+      (function walk(list) { list.forEach((n) => { if (n.entity === 'objective' && PTG.committed(P, 'objective', n.rec.id)) { const s = RD.rollupObjective(n.rec.id, P, em); if (s != null) vs.push(s); } walk(n.kids); }); })(kids);   // tentative goals stay out
       return F.band(vs.length ? K.sum(vs) / vs.length : null);
     }
     function groupSpan(kids) {
@@ -665,12 +665,13 @@ function pgtTentFacts(C, ctx, kind, id, fact, act, ro) {
   const c = PTG.of(ctx.P, kind, id);
   if (c.status === 'committed') return;
   const r = c.rec || {};
-  if (c.inherited) { fact(c.status === 'dropped' ? 'Dropped' : 'Tentative', 'With its initiative, ' + PTG.nameOf(ctx.P, 'initiative', c.from) + '. Outside every score'); return; }
+  const out = kind === 'objective' ? ' and out of ' + PTG.appWord(ctx.P, PTG.divOf(ctx.P, kind, id)) : '';
+  if (c.inherited) { fact(c.status === 'dropped' ? 'Dropped' : 'Tentative', 'With its initiative, ' + PTG.nameOf(ctx.P, 'initiative', c.from) + '. Outside every score' + out); return; }
   if (c.status === 'dropped') { fact('Dropped', (PGT.fin(r.day) ? PGT.date(r.day, ctx) : '') + (r.note ? (PGT.fin(r.day) ? ': ' : '') + r.note : ''), 'tx-none'); return; }
   const dec = PTG.decision(r, ctx.today);
-  fact('Tentative', PTG.restsOn(r) + '. Outside every score until committed');
+  fact('Tentative', PTG.restsOn(r) + '. Outside every score' + out + ' until committed');
   if (dec.has) fact('Decision', PGT.date(r.decideBy, ctx) + (dec.late ? ' (' + dec.text.replace('Decision ', '') + ')' : ''), dec.late ? 'tx-warn' : '');
-  if (!ro && kind !== 'objective') PTG.menuItems(C, ctx, kind, id).forEach((x) => act(x[0].replace(/…$/, ''), x[1]));
+  if (!ro) PTG.menuItems(C, ctx, kind, id).forEach((x) => act(x[0].replace(/…$/, ''), x[1]));
 }
 function pgtGateWord(st) { return { passed: 'Passed', 'passed-late': 'Passed late', overdue: 'Overdue', pending: 'Pending', done: 'Done', 'passed-ontime': 'Passed' }[st] || F.cap(st || ''); }
 
@@ -933,7 +934,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
   const acts = [];
   const act = (label, fn, cls) => acts.push({ label: label, fn: fn, cls: 'btn sm' + (cls ? ' ' + cls : '') });
   let name = n.synthetic ? n.label : M.nameOf(n.rec), where = '';
-  let handoff = null, handoffApp = '';
+  let handoff = null, handoffApp = '', handoffObj = '';
   const g = n.g;
   const scoreFact = (s) => { const t = F.band(s); return s == null ? 'No score yet' : F.score(s) + ', ' + F.bandWord(t).toLowerCase(); };
   const divName = (id) => { const d = (P.divisions || []).find((x) => x.id === id); return d ? d.name : id; };
@@ -947,7 +948,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     where = F.cap(PGT.LEVEL_WORD[n.dim] ? PGT.LEVEL_WORD[n.dim].replace(/s$/, '') : 'Group');
     fact('Objectives', String(n.nObj));
     const vs = [];
-    (function walk(list) { list.forEach((k) => { if (k.entity === 'objective') { const s = RD.rollupObjective(k.rec.id, P, em); if (s != null) vs.push(s); } walk(k.kids); }); })(n.kids);
+    (function walk(list) { list.forEach((k) => { if (k.entity === 'objective' && PTG.committed(P, 'objective', k.rec.id)) { const s = RD.rollupObjective(k.rec.id, P, em); if (s != null) vs.push(s); } walk(k.kids); }); })(n.kids);   // tentative goals stay out
     fact('Score', vs.length ? scoreFact(K.sum(vs) / vs.length) : 'No score yet');
     fact('Spans', PGT.span(g.ds, g.de, ctx));
   } else if (n.entity === 'division') {
@@ -1003,7 +1004,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     if (!ro) act('Edit objective', () => PGT.ped.edit(C, ctx, 'objective', o.id));
     act('Show lineage', () => PGT.ped.lineage(C, ctx, 'objective', o.id), 'q');
     handoffApp = PGT.divKind(ctx, o.divisionId) === 'biz' ? 'sales' : 'exec';
-    handoff = () => PGT.openIn(C, ctx, o.id);
+    handoff = () => PGT.openIn(C, ctx, o.id); handoffObj = o.id;
   } else if (n.entity === 'milestone') {
     const ms = n.rec, ini = initOf(ms.initiativeId);
     where = 'Milestone, ' + (ini ? M.nameOf(ini) : 'no initiative');
@@ -1050,7 +1051,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       fact('Spans', PGT.span(g.ds, g.de, ctx));
     }
     handoffApp = o && PGT.divKind(ctx, o.divisionId) === 'biz' ? 'sales' : 'exec';
-    handoff = () => PGT.openIn(C, ctx, objId, 'gates');
+    handoff = () => PGT.openIn(C, ctx, objId, 'gates'); handoffObj = objId;
   } else if (n.entity === 'milestonekr' || n.entity === 'mstep') {
     const objId = n.entity === 'mstep' ? n.rec.__objId : n.rec.objectiveId, o = M.objById[objId];
     where = (n.entity === 'mstep' ? 'Milestone step, KR-M' + n.rec.__krm : 'Milestone key result') + ', ' + (o ? M.nameOf(o) : objId);
@@ -1064,7 +1065,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       fact('Spans', PGT.span(g.ds, g.de, ctx));
     }
     handoffApp = o && PGT.divKind(ctx, o.divisionId) === 'biz' ? 'sales' : 'exec';
-    handoff = () => PGT.openIn(C, ctx, objId, 'krs');
+    handoff = () => PGT.openIn(C, ctx, objId, 'krs'); handoffObj = objId;
   } else if (n.entity === 'board' || n.entity === 'boardtile') {
     const b = n.entity === 'board' ? n.rec : n.rec.__board, o = M.objById[b.objectiveId];
     where = (n.entity === 'board' ? 'Kanban board' : 'Workstream on ' + (b.name || 'a board')) + ', ' + (o ? M.nameOf(o) : b.objectiveId);
@@ -1077,8 +1078,9 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       (b.columns || []).forEach((c, k) => { const st = RD.gateTileState(b, t, k, todayIso); fact(c.name, pgtGateWord(st) + (due[k] ? ', due ' + PGT.date(F.fromIso(due[k]), ctx) : '')); });
     }
     handoffApp = o && PGT.divKind(ctx, o.divisionId) === 'biz' ? 'sales' : 'exec';
-    handoff = () => PGT.openIn(C, ctx, b.objectiveId, 'gates');
+    handoff = () => PGT.openIn(C, ctx, b.objectiveId, 'gates'); handoffObj = b.objectiveId;
   }
+  if (handoff && !PTG.committed(P, 'objective', handoffObj)) handoff = null;   // a tentative or dropped objective isn't in Execution or Sales
   /* placement: below the row when there is room, else above; horizontally at the bar */
   const actRows = Math.ceil((acts.length + (handoff ? 1 : 0)) / 3);
   const popH = 66 + facts.length * 22 + actRows * 38;

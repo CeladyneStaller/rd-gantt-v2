@@ -25,7 +25,7 @@ SUITES.push(['merge.js', '']);
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
 SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what the scores leave out (December 4)
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens
-['Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_ptg_apps.js', B(b + '.dc.html')]); });   // and in Execution, Sales and My Projects
+['Main', 'Sales-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptg_apps.js', B(b + '.dc.html')]); });   // and in Execution, Sales, My Projects and Orders
 SUITES.push(['usage_engine.js', '']);   // the Usage page's figures (November 30)
 SUITES.push(['sc_usage.js', B('Usage-A.dc.html')]);   // the Usage page's screens (November 30)
 SUITES.push(['sc_usage_tz.js', B('Usage-A.dc.html')]);   // finer than a day half an hour off UTC (December 1)

@@ -271,6 +271,8 @@ function povDetailVM(C, ctx, s) {
     const es = ctx.objEnd(rec);
     const badges = [];
     if (es) badges.push(badge(es.status === 'abandoned' ? 'Abandoned' : 'Achieved', es.status === 'abandoned' ? 'bad' : 'ok'));
+    const cm = PTG.of(P, 'objective', rec.id);   // tentative goals (December 4): outside the scores, and out of Execution and Sales
+    if (cm.status !== 'committed') badges.push(badge(cm.status === 'dropped' ? 'Dropped' : 'Tentative', cm.status === 'dropped' ? 'drop' : 'tent'));
     badges.push(badge(PLAN.word(RD.band(score)) + (score != null ? ', ' + F.score(score) : ''), PLAN.tone(RD.band(score))));
     badges.push(badge(PLAN.nameOf(PLAN.byId(P, 'product', povObjProd(P, rec))) === '(missing)' ? 'No product' : PLAN.nameOf(PLAN.byId(P, 'product', povObjProd(P, rec)))));
     const gates = (doc.stageGates || []).filter((g) => g.objectiveId === rec.id);
@@ -306,7 +308,7 @@ function povDetailVM(C, ctx, s) {
         { k: 'Projected end', v: pe != null && isFinite(pe) ? F.dayY(pe) : '—', cls: late ? 'tx-bad strong' : '' },
         { k: 'Score', v: F.score(score), cls: 'strong tx-' + PLAN.tone(RD.band(score)) }
       ],
-      hasApp: true, appHref: app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html', appLabel: app === 'sales' ? 'Open in Sales' : 'Open in Execution',
+      hasApp: cm.status === 'committed', appHref: app === 'sales' ? 'Sales-A.dc.html' : 'Main.dc.html', appLabel: app === 'sales' ? 'Open in Sales' : 'Open in Execution',
       openApp: () => C.handoff({ app: app, objective: rec.id })
     });
   }

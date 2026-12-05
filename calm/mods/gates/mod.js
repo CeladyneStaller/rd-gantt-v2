@@ -1610,7 +1610,7 @@ MODS.gates = {
   search(C, ctx, q) {
     const s = gxTxt(q).toLowerCase();
     if (!s || !ctx || !ctx.doc) return [];
-    return (ctx.doc.stageGates || []).filter((g) => g && ((g.name || '').toLowerCase().indexOf(s) >= 0 || (g.gate_id || '').toLowerCase().indexOf(s) >= 0))
+    return (ctx.doc.stageGates || []).filter((g) => g && !TENT.hidden(ctx.P, g.objectiveId) && ((g.name || '').toLowerCase().indexOf(s) >= 0 || (g.gate_id || '').toLowerCase().indexOf(s) >= 0))
       .slice(0, 8).map((g) => ({
         label: gxLabel(ctx.doc, g.id) + ' ' + (g.name || g.id),
         sub: 'Stage-gate' + (g.gate_id ? ', gate id ' + g.gate_id : '') + ', ' + gxObjName(ctx, g.objectiveId),
