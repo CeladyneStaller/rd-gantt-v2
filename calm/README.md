@@ -185,7 +185,8 @@ a real broker on this machine are described in `test/live/README.md`.
   Projects: every objective in the divisions they lead (the CTO and CEO: every division), by the same lead rule as
   pulled KPIs. Values update the way Execution's do (click the value); each saves to the objective's own EXEC-… or
   BIZ-… document. An objective's title opens it in Execution or Sales in a new tab (`?objective=`). `?view=owned|team`
-  and `?quarter=all|2026Q4` pick the view and the quarters (default: this quarter and later). The Hub tile for
+  and `?quarter=all|later|active|2026Q4` pick the view and the quarters (default since December 7: the current
+  quarter, which `active` also means, as in Execution; `later` is this quarter and later, the default before). The Hub tile for
   `my_projects.html` is added in the Hub.
 - Orders (`apps/orders`, November 15, row 6 of the orders canvas) is every order in one app, over the same Orders
   document and orders engine: an Overview (tiles, a row per product type, orders received each month stacked by type,

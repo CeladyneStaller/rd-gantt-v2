@@ -162,6 +162,8 @@ if (ORDERS) {
   const em = () => s.c.ctx.em || RD.withPortfolio(P(), Object.keys(s.c.D.docs).reduce((m, k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; return m; }, {}));
   s.step('signed in as Erin', () => {
     s.click('Settings'); s.type('Signed in as', 'erin@celadyne.com'); s.c.closeAllSheets(); s.render();
+    /* This quarter and later (the page opens on the current quarter since December 7): her next quarter's objective too */
+    s.type('Quarter', '');
     s.eq('her projects', [!!proj('INIT-FC-01'), !!proj('INIT-FC-02'), proj('INIT-FC-01').tagText], [true, true, 'Project']);
     s.eq('nothing left out', s.vals.sh.roll.score.hasLeft, false);
     const o = obj('OBJ-FC-2026Q4-01');

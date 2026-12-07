@@ -130,7 +130,9 @@ Which documents (mirror today's apps; never write a document today's app doesn't
   a reading, a % key result or a milestone step posted here saves to the objective's own document), and SPEC-<div>
   for every R&D division (read-only, quiet). Never writes `portfolio`. autoPass on for both kinds (a reading posted
   here can pass a gate in either), prefs off. Since November 9 also loads and writes `orders` (Needs you: an
-  approval or a step the viewer is asked to mark). APP_LIVE_READY reads `view=owned|team` and `quarter=all|<quarter>`.
+  approval or a step the viewer is asked to mark). APP_LIVE_READY reads `view=owned|team` and
+  `quarter=all|later|active|<quarter>` (December 7: the page opens on the current quarter, which `active` names;
+  `later` is this quarter and later).
 - Orders (November 15): loads EXEC-<div> for every R&D division, BIZ-<div> for every business division (read-only),
   SPEC-<div> for every R&D division (read-only; Add order's Product spec check) and `orders`. Writes `orders` and
   EXEC-* (an order's change that passes a gate, through the gates module's auto-pass and ORD.sync, saves the

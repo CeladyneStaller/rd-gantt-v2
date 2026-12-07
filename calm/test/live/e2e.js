@@ -3567,6 +3567,39 @@ add('My Projects: Group and sort arranges the timeline and the tree; the mark is
   await r.close();
 });
 
+/* The quarter My Projects opens on (December 7): the current quarter, by the page's own date; ?quarter=active names it,
+   as in Execution; ?quarter=later is this quarter and later, what the page opened on before */
+add('My Projects: opens on the current quarter; ?quarter=later opens on this quarter and later', async () => {
+  const P = (await broker.get('portfolio')).doc;
+  const open = async (q) => {
+    const r = await page(FILES.mine + (q || ''), { hubSession: LEAD });
+    await r.page.getByRole('combobox', { name: 'Quarter', exact: true }).waitFor({ timeout: 20000 });
+    await r.page.waitForLoadState('networkidle');
+    return r;
+  };
+  const r = await open();
+  const p = r.page, sel = p.getByRole('combobox', { name: 'Quarter', exact: true });
+  const NOWQ = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + 'Q' + (Math.floor(d.getMonth() / 3) + 1); });
+  const tree = async () => (await p.locator('[data-k="tree"]').innerText()).replace(/\s+/g, ' ');
+  const his = P.objectives.filter((o) => (o.owner || []).indexOf(LEAD.email) >= 0);
+  T.eq('the quarter menu: the current quarter', await sel.inputValue(), NOWQ);
+  const t1 = await tree();
+  T.ok(his.filter((o) => o.quarter === NOWQ).every((o) => t1.includes(o.statement)), 'his objectives this quarter are listed');
+  T.ok(his.filter((o) => o.quarter !== NOWQ).every((o) => !t1.includes(o.statement)), 'other quarters\' are not');
+  await sel.selectOption('');
+  await p.waitForTimeout(300);
+  const t2 = await tree();
+  T.ok(his.filter((o) => String(o.quarter) > NOWQ).every((o) => t2.includes(o.statement)), 'This quarter and later: his later quarters too');
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  for (const [q, want] of [['?quarter=later', ''], ['?quarter=active', NOWQ]]) {
+    const r2 = await open(q);
+    T.eq(q + ': the quarter menu', await r2.page.getByRole('combobox', { name: 'Quarter', exact: true }).inputValue(), want);
+    T.eq(q + ': nothing written, no errors', [stateWrites(r2).length, clean(r2)], [0, []]);
+    await r2.close();
+  }
+});
+
 /* ---------------------------------------------------------------------------------------------- Usage (November 30) */
 const isoDay = (k) => { const d = new Date(Date.now() + k * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const shortDay = (iso) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(iso.slice(5, 7)) - 1] + ' ' + Number(iso.slice(8));
@@ -4761,6 +4794,39 @@ add('Hub: objectives whose key results read the orders score as in Execution, al
 });
 
 /* ---------------------------------------------------------------------------------------------- real data */
+/* The Hub's Apps menu (December 7): every app but the Usage page, in the order the apps list one another, each opening
+   its page in a new tab with the broker token, as the menu's first four always did */
+add('Hub: the Apps menu lists every app but Usage, each with the broker token', async () => {
+  if (!HUB_DIR || !fs.existsSync(path.join(HUB_DIR, 'index.html'))) { console.log('   skipped: pass --hub <the folder with the Hub\'s index.html>'); return; }
+  const files = { 'index.html': path.join(HUB_DIR, 'index.html') };
+  ['logo.png', 'manifest.json'].forEach((f) => { if (fs.existsSync(path.join(HUB_DIR, f))) files[f] = path.join(HUB_DIR, f); });
+  const hubSite = await live.serve({ files: files });
+  let r = null;
+  try {
+    await broker.writeRaw(HUB_SETTINGS_BIN, { version: 2, trackers: [], activeQuarter: '' }, { create: true });
+    await setPeople({ [IC.email]: { pin: '111111' } });
+    r = await hubOpen(hubSite);
+    await hubSignIn(r, IC.email, '111111');
+    T.eq('signed in', await hubView(r), 'view-hub');
+    await live.waitFor(async () => (await r.page.evaluate(() => (STATE.config || {}).brokerToken)) === broker.token, { timeout: 20000, what: 'the broker token, with the settings' });
+    await r.page.click('#apps-menu-btn');
+    await r.page.locator('#apps-menu-list').waitFor({ state: 'visible', timeout: 5000 });
+    const items = await r.page.$$eval('#apps-menu-list [role="menuitem"]', (els) => els.filter((e) => e.offsetParent !== null)
+      .map((e) => ({ name: e.querySelector('b').textContent, href: e.getAttribute('href') || '', target: e.getAttribute('target') })));
+    const PAGES = ['my_projects.html', 'planning_app.html', 'execution_app.html', 'sales_app.html', 'orders_app.html', 'product_designer.html'];
+    T.eq('every app but Usage, in the order the apps list one another', items.map((x) => x.name),
+      ['My Projects app', 'Planning app', 'Execution app', 'Sales app', 'Orders app', 'Product design app']);
+    T.eq('each opens its page in a new tab, with the broker token', items.map((x) => [x.href, x.target]),
+      PAGES.map((f) => ['https://celadynestaller.github.io/rd-gantt-v2/' + f + '?token=' + encodeURIComponent(broker.token), '_blank']));
+    T.ok(PAGES.every((f) => fs.existsSync(path.join(REPO, f))), 'each a page this repo builds');
+    T.ok(!items.some((x) => /usage/i.test(x.name + ' ' + x.href)), 'no Usage page');
+    T.eq('the keyboard starts on the first', await r.page.evaluate(() => document.activeElement && document.activeElement.id), 'app-menu-mine');
+    await r.page.keyboard.press('Escape');
+    T.eq('Escape closes it', await r.page.evaluate(() => document.getElementById('apps-menu-list').hidden), true);
+    T.eq('no errors', clean(r, HUB_NO), []);
+  } finally { if (r) await r.close(); await hubSite.close(); }
+});
+
 add('Rehearsal on the real snapshot (mapped/)', async () => {
   const seedDir = path.join(live.SEEDS, 'mapped');
   if (!fs.existsSync(path.join(seedDir, 'manifest.json'))) execFileSync(process.env.RD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [path.join(__dirname, 'export_mapped.py')], { stdio: 'inherit' });

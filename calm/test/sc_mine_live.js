@@ -524,19 +524,28 @@ step('?view= and ?quarter= apply on the first load', async () => {
   s = await boot(Object.assign({ search: '?view=team&quarter=all' }, PRIYA));
   s.eq('an IC has no team view', [s.vals.sh.views.show, objIds(s).sort()], [false, [QUAL, LOCK].sort()]);
   s = await boot(Object.assign({ search: '?quarter=1999Q1' }, TORU));
-  s.eq('a quarter with nothing in it: this quarter and later', s.vals.sh.qsel.v, '');
+  s.eq('a quarter with nothing in it: the current quarter, as with no quarter in the link', s.vals.sh.qsel.v, NOWQ);
+  s = await boot(TORU);
+  s.eq('no quarter in the link: the current quarter (December 7)', s.vals.sh.qsel.v, NOWQ);
+  s = await boot(Object.assign({ search: '?quarter=active' }, TORU));
+  s.eq('active: the current quarter, as in Execution', s.vals.sh.qsel.v, NOWQ);
+  s = await boot(Object.assign({ search: '?quarter=later' }, TORU));
+  s.eq('later: this quarter and later', s.vals.sh.qsel.v, '');
   s.clean('parameters');
 });
 
-step('this quarter and later counts from today’s date', async () => {
+step('the current quarter, and this quarter and later, count from today’s date', async () => {
   const docs = clone(SAMPLE.docs);
   const today = liveToday();
   Object.assign(docs.portfolio.objectives.find((o) => o.id === LOCK), { quarter: NOWQ, plannedStart: today - 10, plannedEnd: today + 30 });
   Object.assign(docs.portfolio.objectives.find((o) => o.id === QUAL), { quarter: shiftQ(NOWQ, -1), plannedStart: today - 120, plannedEnd: today - 5 });
+  Object.assign(docs.portfolio.objectives.find((o) => o.id === CUT), { quarter: shiftQ(NOWQ, 1), plannedStart: today + 100, plannedEnd: today + 180, owner: ['priya@celadyne.com'] });
   const s = await boot(Object.assign({ docs: docs }, PRIYA));
-  s.eq('this quarter’s objective; last quarter’s, past its end, is one pick away', objIds(s), [LOCK]);
+  s.eq('the page opens on this quarter’s objective', [s.vals.sh.qsel.v, objIds(s)], [NOWQ, [LOCK]]);
+  s.type('Quarter', '');
+  s.eq('this quarter and later: next quarter’s too; last quarter’s, past its end, is one pick away', objIds(s), [LOCK, CUT]);
   s.type('Quarter', '*');
-  s.eq('All quarters', objIds(s).sort(), [QUAL, LOCK].sort());
+  s.eq('All quarters', objIds(s).sort(), [QUAL, LOCK, CUT].sort());
   s.clean('today');
 });
 

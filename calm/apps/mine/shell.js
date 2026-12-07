@@ -12,16 +12,17 @@
        leadUnits or a legacy leadOf, the rule pulled KPIs use, PULL.isLeader), the CTO and the CEO choose Owned
        Projects (the same rule applied to them) or Team Projects (every objective in the divisions they lead). The
        choice is remembered in this browser (rd_mine_view); until then the page opens on Owned Projects, or on Team
-       Projects when nothing from this quarter on is theirs.
+       Projects when nothing in the current quarter is theirs (December 7: the quarter the page opens on).
      The CEO's and CTO's Team Projects covers the divisions each of them chooses in Settings (October 22): the R&D
        divisions (the CTO's default), the business divisions (the CEO's default), every division, or divisions picked
        one by one. Only Team Projects follows it; it is remembered for each person in this browser (rd_mine_team).
      R&D and business objectives both. An objective's title opens Execution (R&D) or Sales (business) at that
        objective, in a new tab: execution_app.html?objective=… / sales_app.html?objective=… (the sample boards
        open the other board in the same frame, with the hand-off).
-     When: this quarter and later, objectives not ended (the default); the quarter menu offers All quarters and
-       each quarter, where ended objectives show with how they ended. The view switch and the quarter menu sit
-       beside the title, since they set both the panel and the tree.
+     When: the current quarter (the default since December 7, moving on with the calendar; before, this quarter
+       and later); the quarter menu offers This quarter and later (objectives not ended), All quarters and each
+       quarter, the current one always, where ended objectives show with how they ended. The view switch and the
+       quarter menu sit beside the title, since they set both the panel and the tree.
 
    The panel above the tree (round 5, proposal E, October 21): a scorecard of everything in view (the quarter's
    weeks, the mean score and median with each scored objective as a dot, objectives by status, key results on
@@ -64,8 +65,8 @@
    BIZ-* (readings, progress, steps, key reads, and the gates NET passes on load, as Execution and Sales do),
    never the portfolio or SPEC-*. Who you are comes from the Hub sign-in only.
 
-   State (view only, never saved): mine_view ('' | 'owned' | 'team'), mine_q ('' this quarter and later | '*' |
-   a quarter), mine_due (the "Needs a check-in" filter), mine_text (filter by name), mine_open (rows opened or
+   State (view only, never saved): mine_view ('' | 'owned' | 'team'), mine_q ('now' the current quarter, the
+   default | '' this quarter and later | '*' | a quarter), mine_due (the "Needs a check-in" filter), mine_text (filter by name), mine_open (rows opened or
    closed by hand), mine_depth ('' | 'all' | 'objectives'), mine_edit (the percent / step editor), mine_tl (the
    timeline's groups opened or folded by hand, by path), mine_team (the CEO's and CTO's Team Projects choices, by
    email, as stored in this browser), mine_gb and mine_sort (Group by's levels and Sort by, as stored in this
@@ -442,12 +443,12 @@ function mineWho(C) {
   return { me: v, lead: teamDivs.length > 0, top: false, choice: null, teamDivs: teamDivs };
 }
 /* an IC: just theirs; a leader: the view picked (remembered), else Owned Projects, else Team Projects when nothing
-   from this quarter on is theirs */
+   in the current quarter, the quarter the page opens on, is theirs */
 function mineViewOf(C, W) {
   if (!W.me || !W.lead) return 'mine';
   const s = C.state.mine_view;
   if (s === 'owned' || s === 'team') return s;
-  return MINE.scope(C.D, W.me.email, 'owned', '').length ? 'owned' : 'team';
+  return MINE.scope(C.D, W.me.email, 'owned', F.qOfDay(C.D.today)).length ? 'owned' : 'team';
 }
 function minePickView(C, v) {
   mineStore(MINE_VIEW_KEY, v);
@@ -723,7 +724,7 @@ function APP_INIT(C, st) {
   C.MODS = MODS;
   const sv = mineStore(MINE_VIEW_KEY);
   st.mine_view = sv === 'owned' || sv === 'team' ? sv : '';
-  st.mine_q = '';
+  st.mine_q = 'now';
   st.mine_due = false;
   st.mine_text = '';
   st.mine_open = {};
@@ -768,14 +769,17 @@ function APP_LIVE_PLAN(C) {
     quiet(id) { return /^SPEC-/.test(String(id)); }
   };
 }
-/* the first load that succeeds applies ?view=owned|team and ?quarter= (a quarter, all, or active for this one) */
+/* the first load that succeeds applies ?view=owned|team and ?quarter= (a quarter; all; later for this quarter and
+   later). Anything else, active included (Execution's word for it), is the current quarter, as with no quarter in
+   the link (APP_CTX) */
 function APP_LIVE_READY(C, url) {
   if (!url) return;
   const patch = { mine_load: 'ok' };
   if (url.view === 'owned' || url.view === 'team') patch.mine_view = url.view;
   const q = String(url.quarter || '').trim();
   if (q === 'all') patch.mine_q = '*';
-  else if (q && q !== 'active') patch.mine_q = q;
+  else if (q === 'later') patch.mine_q = '';
+  else if (q) patch.mine_q = q;
   C.setState(patch);
 }
 const MINE_LIVE_LOAD = {
@@ -813,8 +817,12 @@ function APP_CTX(C) {
   const W = loaded ? mineWho(C) : { me: null, lead: false, top: false, choice: null, teamDivs: [] };
   const view = mineViewOf(C, W);
   const all = W.me ? MINE.scope(D, W.me.email, view, '*', W.teamDivs) : [];
-  const qs = MINE.quarters(all);
-  const when = S.mine_q === '*' || (S.mine_q && qs.indexOf(S.mine_q) >= 0) ? S.mine_q : '';
+  /* the quarters the menu offers: those the objectives carry, and the current one. The view: this quarter and later
+     (''), every quarter ('*') or a quarter on the menu; anything else is the current quarter: the page's own
+     default ('now'), a link's quarter nothing carries, one the other view doesn't have */
+  const cur = F.qOfDay(D.today);
+  const qs = K.uniq(MINE.quarters(all).concat([cur])).sort(mineQSort);
+  const when = S.mine_q === '' || S.mine_q === '*' || qs.indexOf(S.mine_q) >= 0 ? S.mine_q : cur;
   const entries = when === '*' ? all : all.filter((e) => MINE.inWhen(D, e.o, (D.docs || {})[e.docKey] || null, when));
   const sim = S.sim || {};
   return {

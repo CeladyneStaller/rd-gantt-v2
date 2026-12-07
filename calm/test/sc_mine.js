@@ -30,7 +30,11 @@
       Back to the default; no button with nothing in view); Division then Project in the timeline and the tree
       alike (rows, folds, filters, depth, flags); unit, product, model and quarter as Planning reads them; owners
       (each objective once); every sort, inside groups and of the groups; no levels; folding past 12 objectives;
-      remembered in this browser, and a stored arrangement that no longer fits. */
+      remembered in this browser, and a stored arrangement that no longer fits.
+   10. The quarter a page opens on (December 7): the current quarter, moving on with the calendar, on the menu even
+      when nothing carries it (and then saying so); a quarter picked stays; one the menu doesn't offer is the current
+      one; a lead opens on Team Projects when nothing of theirs is in this quarter. Sections 1 to 9 start on This
+      quarter and later, the view a page opened on before, which the sample was drawn for. */
 const fs = require('fs');
 const path = require('path');
 const { Sim, done, textOf, load } = require('./dc');
@@ -53,13 +57,15 @@ let s;
    `keep` (a second page in the same browser) */
 const store = {};
 const useStore = () => { global.window.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } }; };
-/* a fresh page signed in as `who` ('' signs out) */
-const fresh = (who, keep) => {
+/* a fresh page signed in as `who` ('' signs out). The sample was drawn for "This quarter and later", the view a
+   page opened on until December 7, so these steps start there, as someone who picks it does; `opened` keeps the
+   view a page opens on now, the current quarter (section 10) */
+const fresh = (who, keep, opened) => {
   if (!keep) Object.keys(store).forEach((k) => { delete store[k]; });
   s = new Sim(file);
   useStore();
   if (who !== undefined) s.c.setViewer(who);
-  s.c.setState({ toasts: [] });
+  s.c.setState(opened ? { toasts: [] } : { toasts: [], mine_q: '' });
   return s.render();
 };
 const rows = () => s.vals.sh.rows.filter((r) => r.isRow);
@@ -1605,6 +1611,81 @@ s.step('a stored arrangement that no longer fits', () => {
   s.eq('no levels is a choice', at(JSON.stringify({ gb: [], sort: '' })), [[], '']);
   s.eq('not an object: the default', at(JSON.stringify(['division'])), [['project'], '']);
   delete store.rd_mine_arrange;
+});
+
+/* ================================================================ 10. the quarter a page opens on (December 7) */
+const qOn = () => [s.vals.sh.qsel.v, s.find('Quarter', { tag: 'select' }).attrs.value];
+const viewOn = () => s.vals.sh.views.opts.map((o) => o.on);
+s.step('a page opens on the current quarter', () => {
+  fresh('toru@celadyne.com', false, true);
+  s.eq('the quarter menu shows it', qOn(), ['2026Q4', '2026Q4']);
+  s.eq('his objectives this quarter, Owned Projects', [objIds(), viewOn()], [[QUAL, LOCK], ['true', 'false']]);
+  s.eq('the panel is this quarter’s', roll().score.strip.label, 'Q4 2026');
+  s.eq('the menu: This quarter and later, All quarters, then each quarter', s.vals.sh.qsel.opts.map((o) => o.v + ' ' + o.label), [' This quarter and later', '* All quarters', '2026Q4 Q4 2026', '2027Q1 Q1 2027']);
+  s.type('Quarter', '');
+  s.eq('This quarter and later: next quarter’s too', [qOn(), objIds()], [['', ''], [QUAL, LOCK, CUT]]);
+  s.click('Team Projects');
+  s.eq('the choice stays with the other view', [qOn(), objIds()], [['', ''], [QUAL, LOCK, CUT]]);
+  fresh('corey@celadyne.com', false, true);
+  s.eq('the CTO: the tile he holds this quarter', [qOn(), s.vals.sh.lede], [['2026Q4', '2026Q4'], '1 project: 1 tile you hold in Sam’s objective. Click a value to update it.']);
+  s.click('Team Projects');
+  s.eq('his Team Projects this quarter', [qOn(), s.vals.sh.lede], [['2026Q4', '2026Q4'], 'R&D divisions: 3 projects and 5 objectives. Click a value to update it.']);
+  s.clean('opens on the current quarter');
+});
+s.step('the current quarter moves on with the calendar; a quarter picked stays', () => {
+  fresh('toru@celadyne.com', false, true);
+  const today = s.c.D.today;
+  s.c.D.today = dayOf('2027-01-11'); s.render();
+  s.eq('January: Q1 2027', [qOn(), objIds()], [['2027Q1', '2027Q1'], [CUT]]);
+  s.c.D.today = today; s.render();
+  s.type('Quarter', '2026Q4');
+  s.c.D.today = dayOf('2027-01-11'); s.render();
+  s.eq('a quarter picked stays picked', [qOn(), objIds()], [['2026Q4', '2026Q4'], [QUAL, LOCK]]);
+  s.c.D.today = today; s.render();
+  s.clean('moves on');
+});
+s.step('the current quarter takes its place on the menu', () => {
+  fresh('toru@celadyne.com', false, true);
+  const today = s.c.D.today;
+  s.c.D.today = dayOf('2026-08-03'); s.render();
+  s.eq('August: Q3 2026, first; nothing of his in it, so Team Projects, which says so', [qOn(), viewOn(), s.vals.sh.qsel.opts.map((o) => o.label), s.vals.sh.empty.text],
+    [['2026Q3', '2026Q3'], ['false', 'true'], ['This quarter and later', 'All quarters', 'Q3 2026', 'Q4 2026', 'Q1 2027'], 'No objectives in Q3 2026 in the divisions you lead.']);
+  P().objectives.find((o) => o.id === QUAL).quarter = 'Q2 2026';
+  s.render();
+  s.eq('an older "Q2 2026"-style tag in its place too', s.vals.sh.qsel.opts.map((o) => o.label), ['This quarter and later', 'All quarters', 'Q2 2026', 'Q3 2026', 'Q4 2026', 'Q1 2027']);
+  s.c.D.today = today; s.render();
+  s.clean('in its place');
+});
+s.step('the current quarter is on the menu even when nothing of yours carries it', () => {
+  fresh('priya@celadyne.com', false, true);
+  s.c.D.today = dayOf('2027-01-11'); s.render();
+  s.eq('Q1 2027 offered and shown', [qOn(), s.vals.sh.qsel.opts.map((o) => o.label)], [['2027Q1', '2027Q1'], ['This quarter and later', 'All quarters', 'Q4 2026', 'Q1 2027']]);
+  s.eq('it says so, and offers every quarter', [s.vals.sh.empty.text, s.vals.sh.empty.actLabel], ['Nothing is yours in Q1 2027.', 'Show all quarters']);
+  s.click('Show all quarters');
+  s.eq('every quarter', [qOn(), objIds().sort()], [['*', '*'], [QUAL, LOCK].sort()]);
+  s.clean('nothing this quarter');
+});
+s.step('a quarter the menu doesn’t offer opens on the current one', () => {
+  fresh('corey@celadyne.com', false, true);
+  s.c.setState({ mine_q: '1999Q1' });
+  s.eq('a quarter nothing carries', qOn(), ['2026Q4', '2026Q4']);
+  s.click('Team Projects');
+  s.type('Quarter', '2026Q3');
+  s.eq('his Team Projects in Q3 2026', [qOn(), objIds()], [['2026Q3', '2026Q3'], [HP6]]);
+  s.click('Owned Projects');
+  s.eq('Owned Projects has no Q3 2026: the current quarter', [qOn(), objIds()], [['2026Q4', '2026Q4'], [PILOT]]);
+  s.clean('not on the menu');
+});
+s.step('a lead opens on Owned Projects when something of theirs is in this quarter, else on Team Projects', () => {
+  const FC1 = 'OBJ-FC-2026Q4-01', FC2 = 'OBJ-FC-2026Q4-02', FC3 = 'OBJ-FC-2026Q4-03';
+  fresh('erin@celadyne.com', false, true);
+  s.eq('Erin owns two this quarter: Owned Projects', [viewOn(), objIds().sort()], [['true', 'false'], [FC1, FC3]]);
+  [FC1, FC3].forEach((id) => { P().objectives.find((o) => o.id === id).owner = ['maya@celadyne.com']; });
+  s.render();
+  s.eq('hers only next quarter: Team Projects, this quarter', [viewOn(), qOn(), objIds().sort()], [['false', 'true'], ['2026Q4', '2026Q4'], [FC1, FC2, FC3]]);
+  s.type('Quarter', '');
+  s.eq('the quarter picked doesn’t choose the view', viewOn(), ['false', 'true']);
+  s.clean('lead opens');
 });
 
 done();
