@@ -40,6 +40,10 @@ const popFacts = (s) => { const p = s.vals.pgt.pop; const o = {}; (p ? p.facts :
 const msRows = (s) => s.vals.pms.rows.filter((r) => r.isMs);
 const msRow = (s, id) => msRows(s).find((r) => r.id === id) || null;
 const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
+const yr = (s, label) => s.vals.pgt.years.find((y) => y.label === label);
+const yearsOf = (s) => s.vals.pgt.years.map((y) => y.label);
+/* what Settings' First year and Last year selects show */
+const selVals = (s) => s.all((el) => el.tag === 'select', { within: 'pgt-years' }).map((el) => el.attrs.value);
 
 /* ============================================================ GANTT */
 (function gantt() {
@@ -268,10 +272,10 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
 (function timeframe() {
   const s = fresh('Gantt');
   s.step('timeframe grid', () => {
-    s.eq('years offered', s.vals.pgt.years.map((y) => y.label), ['2026', '2027']);
+    s.eq('years offered: last year, this year and the next two', s.vals.pgt.years.map((y) => y.label), ['2025', '2026', '2027', '2028']);
     s.expect('Turn on Timeframe to limit the chart to these quarters.');
     s.ok(/pgt-tf off/.test(s.vals.pgt.tfGridCls), 'dimmed while off');
-    const q4 = s.vals.pgt.years[0].qs[3];
+    const q4 = yr(s, '2026').qs[3];
     s.ok(/on/.test(q4.cls) && /now/.test(q4.cls), 'current quarter selected by default and marked');
     s.click('Timeframe');
     s.eq('on', s.vals.pgt.tfOn, 'true');
@@ -288,7 +292,7 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
     s.expect('Q4 2026 to Q1 2027');
     s.ok(hasRow(s, 'objective:OBJ-EL-2027Q1-01'), 'the wider window brings next quarter back');
     s.click('Q2 2026');
-    const q3 = s.vals.pgt.years[0].qs[2];
+    const q3 = yr(s, '2026').qs[2];
     s.ok(/imp/.test(q3.cls) && q3.title === 'Spanned by your selection. Click to select it explicitly.', 'a spanned quarter is marked implied');
     s.click('Clear');
     s.eq('cleared', s.c.state.pg_quarters, []);
@@ -314,21 +318,127 @@ const sheetKind = (s) => { const t = s.c.sheet(); return t ? t.kind : ''; };
     s.ok(hasRow(s, 'objective:OBJ-T-TAG'), 'the tag still counts inside a wider window');
   });
   const y = fresh('Gantt');
-  y.step('years offered come from the plan, capped at three', () => {
+  y.step('the years offered: last year to two years ahead, whatever the plan holds', () => {
     y.c.D.portfolio.initiatives.push({ id: 'INIT-T-LONG', divisionId: 'DIV-EL', name: 'Long programme', desc: '', plannedStart: D('2026-01-01'), plannedEnd: D('2029-12-31'), productId: null, modelId: null, order: 9 });
+    y.c.D.portfolio.objectives.push({ id: 'OBJ-T-OLD', divisionId: 'DIV-FC', initiativeId: 'INIT-FC-02', quarter: '2024Q4', statement: 'Old work', owner: [], plannedStart: D('2024-10-01'), plannedEnd: D('2024-11-01'), milestoneIds: [], weights: {}, ownerNotes: '' });
     y.render();
-    y.eq('three years, anchored on now', y.vals.pgt.years.map((x) => x.label), ['2026', '2027', '2028']);
-    y.c.D.portfolio.initiatives.pop();
-    y.c.D.portfolio.milestones.push({ id: 'MS-T-FAR', initiativeId: 'INIT-EL-02', name: 'Far milestone', plannedDate: D('2028-03-01'), completedDate: null, trl: null, mrl: null, order: 9 });
-    y.render();
-    y.eq('a milestone date counts (today only start / end fields were read)', y.vals.pgt.years.map((x) => x.label), ['2026', '2027', '2028']);
-    y.c.D.portfolio.milestoneState.push({ milestoneId: 'MS-T-FAR', status: 'paused', day: TODAY, note: '' });
-    y.render();
-    y.eq('a paused one does not', y.vals.pgt.years.map((x) => x.label), ['2026', '2027']);
-    y.c.D.portfolio.objectives.push({ id: 'OBJ-T-OLD', divisionId: 'DIV-FC', initiativeId: 'INIT-FC-02', quarter: '2025Q4', statement: 'Old work', owner: [], plannedStart: D('2025-10-01'), plannedEnd: D('2025-11-01'), milestoneIds: [] });
-    y.c.D.portfolio.initiatives.push({ id: 'INIT-T-LONG2', divisionId: 'DIV-EL', name: 'Long programme', desc: '', plannedStart: D('2026-01-01'), plannedEnd: D('2029-12-31'), productId: null, modelId: null, order: 9 });
-    y.render();
-    y.eq('keeps the year before now when the plan starts earlier', y.vals.pgt.years.map((x) => x.label), ['2025', '2026', '2027']);
+    y.eq('four years, from last year', yearsOf(y), ['2025', '2026', '2027', '2028']);
+    y.eq('each with its four quarters, this one marked', [yr(y, '2028').qs.map((q) => q.label), yr(y, '2026').qs.filter((q) => /\bnow\b/.test(q.cls)).map((q) => q.aria)], [['Q1', 'Q2', 'Q3', 'Q4'], ['Q4 2026']]);
+    y.c.D.portfolio.initiatives.pop(); y.c.D.portfolio.objectives.pop();
+    y.c.D.today = D('2027-02-01'); y.render();
+    y.eq('they move on with the calendar', yearsOf(y), ['2026', '2027', '2028', '2029']);
+    y.c.D.today = TODAY; y.render();
+    y.clean('years');
+  });
+  y.step('a person\'s own years, from Settings: up to four, always with this one, the other end giving way', () => {
+    y.click('Change years');
+    y.eq('Change years opens Settings', sheetKind(y), 'shell.settings');
+    y.ok(y.has('Gantt timeframe', { within: 'pgt-years' }), 'its Gantt timeframe section');
+    const sec = y.vals.pgt.yrs;
+    y.eq('first year: back to three years ago; last year: up to three ahead', [sec.fromOpts.map((o) => o.label), sec.toOpts.map((o) => o.label)],
+      [['2023 (3 years ago)', '2024 (2 years ago)', '2025 (last year)', '2026 (this year)'], ['2026 (this year)', '2027 (next year)', '2028 (in 2 years)', '2029 (in 3 years)']]);
+    y.eq('the default chosen', [sec.fromV, sec.toV, sec.custom], ['-1', '2', false]);
+    y.expect('The grid offers 2025, 2026, 2027 and 2028.');
+    y.expect('Saved to your account, so it follows you to any device.');
+    y.ok(!y.has('Back to the default'), 'nothing to reset');
+    y.eq('the selects show it', selVals(y), ['-1', '2']);
+    y.type('First year', '-3', { within: 'pgt-years' });
+    y.eq('three years back: the last year gives way to this one', [y.vals.pgt.years.map((x) => x.label), selVals(y)], [['2023', '2024', '2025', '2026'], ['-3', '0']]);
+    y.eq('a view choice starts no save of the plan', y.vals.sh.save.text, 'Saved just now');
+    y.expect('The grid offers 2023, 2024, 2025 and 2026.');
+    y.eq('kept on the person', y.c.D.prefs.planning, { ganttYears: { from: -3, to: 0 } });
+    y.type('Last year', '3', { within: 'pgt-years' });
+    y.eq('three ahead: the first year gives way to this one', [y.vals.pgt.years.map((x) => x.label), y.c.D.prefs.planning], [['2026', '2027', '2028', '2029'], { ganttYears: { from: 0, to: 3 } }]);
+    y.type('Last year', '1', { within: 'pgt-years' });
+    y.eq('fewer years', [y.vals.pgt.years.map((x) => x.label), y.c.D.prefs.planning], [['2026', '2027'], { ganttYears: { from: 0, to: 1 } }]);
+    y.type('First year', '-1', { within: 'pgt-years' });
+    y.eq('the first year moves alone while the span allows', [y.vals.pgt.years.map((x) => x.label), y.c.D.prefs.planning, selVals(y)], [['2025', '2026', '2027'], { ganttYears: { from: -1, to: 1 } }, ['-1', '1']]);
+    y.click('Back to the default', { within: 'pgt-years' });
+    y.eq('back to the default: nothing stored', [y.vals.pgt.years.map((x) => x.label), y.c.D.prefs.planning, y.vals.pgt.yrs.custom], [['2025', '2026', '2027', '2028'], {}, false]);
+    y.type('First year', '-1', { within: 'pgt-years' });
+    y.eq('picking the default changes nothing', y.c.D.prefs.planning, {});
+    y.clean('own years');
+  });
+  y.step('a value kept on the account that is not a choice (the default itself, or out of reach) reads as the default', () => {
+    for (const bad of [{ from: -1, to: 2 }, { from: 1, to: 3 }, { from: -2, to: 3 }, { from: 'x', to: 1 }]) {
+      y.c.D.prefs.planning = { ganttYears: bad }; y.render();
+      y.eq('the default for ' + JSON.stringify(bad), [yearsOf(y), y.vals.pgt.yrs.custom, selVals(y)], [['2025', '2026', '2027', '2028'], false, ['-1', '2']]);
+    }
+    y.c.D.prefs.planning = {}; y.render();
+    y.clean('not a choice');
+  });
+  y.step('the planning settings keep anything else they hold', () => {
+    y.c.D.prefs.planning = { other: 'kept' }; y.render();
+    y.type('Last year', '1', { within: 'pgt-years' });
+    y.eq('the years beside it', y.c.D.prefs.planning, { other: 'kept', ganttYears: { from: -1, to: 1 } });
+    y.click('Back to the default', { within: 'pgt-years' });
+    y.eq('back to the default: only the years go', y.c.D.prefs.planning, { other: 'kept' });
+    y.c.D.prefs.planning = {}; y.render();
+    y.clean('others kept');
+  });
+  y.step('the years follow the person signed in; someone who only views the plan chooses theirs, read-only too', () => {
+    y.c.closeAllSheets(); y.render();
+    y.click('Settings');
+    y.type('Last year', '3', { within: 'pgt-years' });
+    y.eq('Corey: 2026 to 2029', yearsOf(y), ['2026', '2027', '2028', '2029']);
+    y.type('Signed in as', 'priya@celadyne.com');
+    y.ok(!y.c.canEditPlan(), 'Priya only views the plan');
+    y.eq('someone else: the default', yearsOf(y), ['2025', '2026', '2027', '2028']);
+    y.type('First year', '-2', { within: 'pgt-years' });
+    y.eq('she chooses her own', [yearsOf(y), y.c.D.prefs.planning], [['2024', '2025', '2026', '2027'], { ganttYears: { from: -2, to: 1 } }]);
+    y.type('Signed in as', 'corey@celadyne.com');
+    y.eq('back to Corey: his', yearsOf(y), ['2026', '2027', '2028', '2029']);
+    y.check('Preview the read-only view', true);
+    y.ok(y.c.isRo(), 'read-only');
+    y.type('Last year', '2', { within: 'pgt-years' });
+    y.eq('read-only, still his to choose', [yearsOf(y), y.c.D.prefs.planning], [['2026', '2027', '2028'], { ganttYears: { from: 0, to: 2 } }]);
+    y.check('Preview the read-only view', false);
+    y.clean('the person');
+  });
+  y.step('signed out: this browser keeps the choice', () => {
+    const store = {};
+    global.window.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+    y.type('Signed in as', '');
+    y.ok(!y.c.viewer(), 'signed out');
+    y.eq('the default here', yearsOf(y), ['2025', '2026', '2027', '2028']);
+    y.expect('Not signed in through the Hub, so this browser keeps it.');
+    /* the last stays for the choice below, which must replace it */
+    for (const junk of ['{"anon":', 'true', '{"anon":{"from":-1,"to":2}}', '{"anon":{"from":2,"to":3}}', '[{"from":-3,"to":0}]']) {
+      store.rd_gantt_years = junk; y.render();
+      y.eq('not a choice in this browser (' + junk + '): the default', [yearsOf(y), y.vals.pgt.yrs.custom], [['2025', '2026', '2027', '2028'], false]);
+    }
+    y.type('First year', '-3', { within: 'pgt-years' });
+    y.eq('kept in this browser', [JSON.parse(store.rd_gantt_years).anon, yearsOf(y)], [{ from: -3, to: 0 }, ['2023', '2024', '2025', '2026']]);
+    y.click('Back to the default', { within: 'pgt-years' });
+    y.eq('back to the default: nothing kept', [JSON.parse(store.rd_gantt_years), yearsOf(y)], [{}, ['2025', '2026', '2027', '2028']]);
+    store.rd_gantt_years = 'true'; y.render();
+    y.type('Last year', '1', { within: 'pgt-years' });
+    y.eq('kept over a value that is not an object', JSON.parse(store.rd_gantt_years), { anon: { from: -1, to: 1 } });
+    y.click('Back to the default', { within: 'pgt-years' });
+    global.window.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+    y.type('Signed in as', 'corey@celadyne.com');
+    y.clean('signed out');
+  });
+  y.step('a quarter chosen in a year the grid no longer offers is left out', () => {
+    y.click('Back to the default', { within: 'pgt-years' });
+    y.c.closeAllSheets(); y.render();
+    y.click('Q4 2025');
+    y.click('Q4 2026');
+    y.eq('only Q4 2025 chosen, Timeframe on', [y.c.state.pg_quarters, y.c.state.pg_timeframe], [['2025Q4'], true]);
+    y.eq('the window: Q4 2025', [y.vals.pgt.lo, y.vals.pgt.hi], [D('2025-10-01') - 7, D('2025-12-31') + 7]);
+    y.click('Settings');
+    y.type('First year', '0', { within: 'pgt-years' });
+    y.c.closeAllSheets(); y.render();
+    y.eq('2025 no longer offered', yearsOf(y), ['2026', '2027', '2028']);
+    y.eq('its quarter left out: the current quarter shows', [y.vals.pgt.lo, y.vals.pgt.hi, y.vals.pgt.rangeLabel], [D('2026-10-01') - 7, D('2026-12-31') + 7, 'Q4 2026']);
+    y.expect('Nothing selected, so the chart shows the current quarter.');
+    y.ok(!y.has('Clear'), 'nothing to clear');
+    y.click('Q1 2027');
+    y.eq('a click keeps what the grid shows', y.c.state.pg_quarters, ['2026Q4', '2027Q1']);
+    y.click('Settings');
+    y.click('Back to the default', { within: 'pgt-years' });
+    y.c.closeAllSheets(); y.render();
+    y.clean('left out');
   });
 })();
 

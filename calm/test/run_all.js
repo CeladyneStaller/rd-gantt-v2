@@ -27,6 +27,7 @@ SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens
 ['Main', 'Sales-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptg_apps.js', B(b + '.dc.html')]); });   // and in Execution, Sales, My Projects and Orders
 SUITES.push(['raid.js', '']);   // the RAID log's engine (December 5)
+SUITES.push(['gantt_years.js', '']);   // the years the Gantt's timeframe grid offers (December 7)
 SUITES.push(['sc_raid.js', B('Main.dc.html')], ['sc_raid.js', B('Sales-A.dc.html')]);   // and its screens in Execution and Sales
 SUITES.push(['usage_engine.js', '']);   // the Usage page's figures (November 30)
 SUITES.push(['sc_usage.js', B('Usage-A.dc.html')]);   // the Usage page's screens (November 30)

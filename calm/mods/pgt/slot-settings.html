@@ -1,0 +1,12 @@
+<section class="sh-sec" aria-label="Gantt timeframe" data-k="pgt-years">
+  <h3>Gantt timeframe</h3>
+  <div class="grid2">
+    <label class="fld">First year<select class="sel" value="{{pgt.yrs.fromV}}" onChange="{{pgt.yrs.pickFrom}}"><sc-for list="{{pgt.yrs.fromOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+    <label class="fld">Last year<select class="sel" value="{{pgt.yrs.toV}}" onChange="{{pgt.yrs.pickTo}}"><sc-for list="{{pgt.yrs.toOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+  </div>
+  <div class="row wrap g12">
+    <span class="sub grow">{{pgt.yrs.shows}}</span>
+    <sc-if value="{{pgt.yrs.custom}}" hint-placeholder-val="{{false}}"><button class="btn sm q" type="button" onClick="{{pgt.yrs.reset}}">Back to the default</button></sc-if>
+  </div>
+  <div class="hint">The years the Gantt's Timeframe grid offers: up to four, always with this one. By default last year, this year and the next two. Counted from this year, so on January 1 they move on a year. {{pgt.yrs.where}}</div>
+</section>

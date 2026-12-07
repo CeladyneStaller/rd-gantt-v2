@@ -5,7 +5,7 @@
                                                             python3 build.py plan --flag=live --out=out/live
    Nothing here touches the network: before any board code runs, fetch (on the global and on the board's
    window) is an in-memory broker speaking today's contract (GET/PUT /state/<id> with etags and If-Match,
-   GET /state/<id>/version, GET /roster) that refuses any other address. Its documents are the shared sample
+   GET /state/<id>/version, GET /roster, GET|PATCH /prefs/<email>) that refuses any other address. Its documents are the shared sample
    (data/sample.js plus every seed, evaluated here), so the views the scenarios click behave as in the sample
    harness. The helpers live in this file (test/dc.js is unchanged): the board boots through
    componentDidMount (NET.boot), settle() lets the broker's promises resolve, and dc.js's fake timers run NET's
@@ -125,7 +125,7 @@ const ALL = [];                          // every request any broker saw, for th
 const FOREIGN = [];                      // any request for another address (refused)
 function broker(o) {
   o = o || {};
-  const B = { docs: {}, log: [], token: o.token || TOKEN, roster: clone(o.roster || SEED.roster), down: false, fail: null, beforePut: null };
+  const B = { docs: {}, log: [], token: o.token || TOKEN, roster: clone(o.roster || SEED.roster), down: false, fail: null, beforePut: null, prefs: clone(o.prefs || {}) };
   let n = 0;
   B.save = (id, doc) => { const cur = B.docs[id]; B.docs[id] = { doc: clone(doc), version: (cur ? cur.version : 0) + 1, etag: 'e' + (++n) + '-' + id }; return B.docs[id]; };
   if (!o.empty) {
@@ -147,15 +147,33 @@ async function serve(B, url, opts) {
   const method = (opts && opts.method) || 'GET';
   const h = (opts && opts.headers) || {};
   const r = { method: method, path: p, ifMatch: h['If-Match'] == null ? null : String(h['If-Match']), auth: h.Authorization || '' };
-  if (opts && opts.body) { const body = JSON.parse(opts.body); r.client = body.client; r.doc = body.doc; }
+  if (opts && opts.body) { const body = JSON.parse(opts.body); r.client = body.client; r.doc = body.doc; r.body = body; }
   B.log.push(r); ALL.push(r);
   const res = (status, data) => { r.status = status; return { status: status, ok: status >= 200 && status < 300, json: async () => clone(data) }; };
+  if (B.hold) { const h = B.hold(r); if (h) await h; }     // a slow answer: the step releases it
   if (B.down) { r.status = 'offline'; throw new TypeError('Failed to fetch'); }
   if (r.auth !== 'Bearer ' + B.token) return res(401, { error: 'bad token' });
   const forced = B.fail ? B.fail(r) : 0;
   if (forced) return res(forced, { error: 'forced' });
   let m;
   if (p === '/roster' && method === 'GET') return res(200, { users: B.roster });
+  /* per-person view settings (the broker's /prefs, December 7: the Gantt grid's years): a PATCH merges by area and
+     key, and null removes a key, as the broker does */
+  if ((m = /^\/prefs\/([^/]+)$/.exec(p))) {
+    const who = decodeURIComponent(m[1]).toLowerCase();
+    if (method === 'GET') return res(200, { email: who, prefs: B.prefs[who] || {}, version: B.pv || 0 });
+    if (method === 'PATCH') {
+      const cur = clone(B.prefs[who] || {});
+      Object.keys(r.body || {}).forEach((a) => {
+        const bucket = Object.assign({}, cur[a] || {});
+        Object.keys(r.body[a] || {}).forEach((k) => { if (r.body[a][k] == null) delete bucket[k]; else bucket[k] = r.body[a][k]; });
+        if (Object.keys(bucket).length) cur[a] = bucket; else delete cur[a];
+      });
+      if (Object.keys(cur).length) B.prefs[who] = cur; else delete B.prefs[who];
+      B.pv = (B.pv || 0) + 1;
+      return res(200, { email: who, prefs: cur, version: B.pv });
+    }
+  }
   if ((m = /^\/state\/([^/]+)\/version$/.exec(p)) && method === 'GET') {
     const d = B.docs[decodeURIComponent(m[1])];
     return d ? res(200, { version: d.version, etag: d.etag }) : res(404, { error: 'no document' });
@@ -181,11 +199,11 @@ async function settle(s, ms) {
   for (let i = 0; i < 25; i++) { await tick(); s.flush(i === 0 && ms ? ms : 0); }
   return s.render();
 }
-/* a board as the page starts (before componentDidMount): o = { broker, token, hub, search, embed, session, file } */
+/* a board as the page starts (before componentDidMount): o = { broker, token, hub, search, embed, session, file, local } */
 function open(o) {
   o = o || {};
   use(o.file || FILE);
-  const local = {};
+  const local = Object.assign({}, o.local || {});   // o.local: this browser's storage from an earlier visit
   if (o.token !== null) local.rd_broker_token = o.token || TOKEN;
   if (o.hub) local.hub_session_v1 = o.hub;
   const B = o.broker || null;
@@ -269,7 +287,9 @@ step('every division\'s documents load, and nothing is written on load', async (
   const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
   const gets = B.gets();
   s.eq('roster, then the portfolio', gets.slice(0, 2), ['/roster', '/state/portfolio']);
-  s.eq('then each division\'s execution document and each R&D division\'s spec', gets.slice(2).sort(), DOCS.map((id) => '/state/' + id).sort());
+  s.eq('then each division\'s execution document and each R&D division\'s spec', gets.slice(2).filter((g) => /^\/state\//.test(g)).sort(), DOCS.map((id) => '/state/' + id).sort());
+  s.eq('and, once they are in, the person\'s own view settings', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/prefs/corey%40celadyne.com']);
+  s.eq('settings last', gets[gets.length - 1], '/prefs/corey%40celadyne.com');
   s.ok(gets.indexOf('/state/gantt-view') < 0, 'gantt-view is never read');
   s.ok(gets.indexOf('/state/SPEC-DIV-BD') < 0 && gets.indexOf('/state/SPEC-DIV-PT') < 0, 'business divisions have no spec to read');
   s.eq('the stored token on every call', B.log.every((r) => r.auth === 'Bearer ' + TOKEN), true);
@@ -724,7 +744,7 @@ step('Settings: no simulations; the broker section works on the real connection'
   const n0 = B.gets().length;
   s.click('Load from the broker');
   await settle(s);
-  s.eq('loads again: portfolio, the six documents and the Orders document', B.gets().length - n0, 9);
+  s.eq('loads again: the roster, portfolio, the six documents and the Orders document, then the person\'s settings', [B.gets().slice(n0).filter((g) => !/^\/prefs\//.test(g)).length, B.gets().slice(n0).filter((g) => /^\/prefs\//.test(g))], [9, ['/prefs/corey%40celadyne.com']]);
   s.ok(hasToast(s, 'Loaded portfolio + 4 exec + 2 spec docs.'), 'load message');
   s.check('Preview the read-only view', true);
   s.eq('read-only preview', [s.c.state.ro, s.c.ctx.ro], [true, true]);
@@ -769,6 +789,13 @@ step('the link builder: Copy link carries the token, the screen never shows it, 
   s.type('Open a pasted link', '?tab=milestones&present=1');
   s.key('Open a pasted link', 'Enter');
   s.eq('a pasted query opens on this page', s.env.assigned[1], PAGE + '?tab=milestones&present=1');
+  for (const word of ['Renamed item', 'celadyne.github.io/rd-gantt-v2/planning_app.html?tab=gantt']) {
+    s.c.setState({ toasts: [] });
+    s.type('Open a pasted link', word);
+    s.key('Open a pasted link', 'Enter');
+    s.ok(hasToast(s, 'That isn’t a link Planning can open. Paste the whole link, starting with https://.'), 'not a whole link: ' + word);
+  }
+  s.eq('neither followed', s.env.assigned.length, 2);
 });
 
 /* ===================================================================== signed out, and Confluence embeds */
@@ -818,7 +845,7 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
     s.eq('an empty plan, loaded', [s.c.state.pl_load.loaded, s.vals.sh.ready, s.c.ctx.ro], [true, true, false]);
     if (s.c.state.pl_load.phase === 'noportfolio') s.expect('There is no plan on the broker yet. Your first change creates it.');
     s.expect('No divisions yet. Add one in the Structure tab to begin.');
-    s.eq('no division documents to read; the Orders document is still asked for (read only)', B.gets(), ['/roster', '/state/portfolio', '/state/orders']);
+    s.eq('no division documents to read; the Orders document is still asked for (read only); then the person\'s settings', B.gets(), ['/roster', '/state/portfolio', '/state/orders', '/prefs/corey%40celadyne.com']);
     await settle(s, 3000);
     s.eq('nothing written until a change', B.puts().length, 0);
     go(s, 'Structure');
@@ -859,11 +886,131 @@ step('usage: Planning counts its opening and each tab chosen', async () => {
   s.eq('counting', U.peek().on, true);
 });
 
+/* ===================================================================== the Gantt grid's years (December 7) */
+const yearsOf = (s) => s.vals.pgt.years.map((y) => y.label);
+const prefPaths = (B) => B.log.filter((r) => /^\/prefs\//.test(r.path)).map((r) => r.method + ' ' + r.path);
+step('the Gantt grid\'s years follow the person: sent to /prefs as they change, and another browser shows them', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('priya@celadyne.com', 'ic') });
+  go(s, 'Gantt');
+  s.eq('the default: last year to two years ahead', yearsOf(s), ['2025', '2026', '2027', '2028']);
+  s.ok(s.c.isRo(), 'Priya views the plan only');
+  s.click('Change years');
+  s.expect('Saved to your account, so it follows you to any device.');
+  s.type('First year', '-3', { within: 'pgt-years' });
+  s.eq('at once on screen', yearsOf(s), ['2023', '2024', '2025', '2026']);
+  await settle(s);
+  s.eq('one PATCH of her settings, then nothing waits here', [prefPaths(B), JSON.parse(s.env.local.rd_gantt_years || '{}').pend], [['GET /prefs/priya%40celadyne.com', 'PATCH /prefs/priya%40celadyne.com'], {}]);
+  s.eq('on the broker: only the choice', B.prefs['priya@celadyne.com'], { planning: { ganttYears: { from: -3, to: 0 } } });
+  s.eq('no document written', B.puts().length, 0);
+  /* another browser: nothing kept there, the broker's choice shows */
+  const s2 = await boot({ broker: B, hub: hub('priya@celadyne.com', 'ic') });
+  go(s2, 'Gantt');
+  s2.eq('another browser shows her years', yearsOf(s2), ['2023', '2024', '2025', '2026']);
+  /* someone else's are their own */
+  const s3 = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  go(s3, 'Gantt');
+  s3.eq('Corey: the default', yearsOf(s3), ['2025', '2026', '2027', '2028']);
+  /* back to the default removes it */
+  s2.click('Change years');
+  s2.click('Back to the default', { within: 'pgt-years' });
+  await settle(s2);
+  s2.eq('back to the default: nothing on the broker', [B.prefs['priya@celadyne.com'], yearsOf(s2)], [undefined, ['2025', '2026', '2027', '2028']]);
+  s2.type('First year', '-1', { within: 'pgt-years' });
+  await settle(s2);
+  s2.eq('picking the default sends nothing', prefPaths(B).filter((x) => /^PATCH/.test(x)).length, 2);
+  s2.clean('years');
+});
+
+step('the years chosen offline wait in this browser and go once /prefs answers again', async () => {
+  const B = broker({ prefs: { 'corey@celadyne.com': { planning: { ganttYears: { from: -2, to: 1 } } } } });
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  go(s, 'Gantt');
+  s.eq('his years from the broker', yearsOf(s), ['2024', '2025', '2026', '2027']);
+  B.fail = (r) => (r.method === 'PATCH' && /^\/prefs\//.test(r.path) ? 503 : 0);
+  s.click('Change years');
+  s.type('Last year', '3', { within: 'pgt-years' });
+  await settle(s);
+  s.eq('refused: not on the broker; waiting here; on screen', [B.prefs['corey@celadyne.com'].planning, JSON.parse(s.env.local.rd_gantt_years).pend, yearsOf(s)],
+    [{ ganttYears: { from: -2, to: 1 } }, { 'corey@celadyne.com': { from: 0, to: 3 } }, ['2026', '2027', '2028', '2029']]);
+  s.eq('asked once, not again and again', B.log.filter((r) => r.method === 'PATCH' && /^\/prefs\//.test(r.path)).length, 1);
+  /* someone else signs in on this browser meanwhile: their choice waits beside his */
+  const sp = await boot({ broker: B, hub: hub('priya@celadyne.com', 'ic'), local: s.env.local });
+  go(sp, 'Gantt');
+  sp.click('Change years');
+  sp.type('First year', '-2', { within: 'pgt-years' });
+  await settle(sp);
+  sp.eq('both wait here', JSON.parse(sp.env.local.rd_gantt_years).pend, { 'corey@celadyne.com': { from: 0, to: 3 }, 'priya@celadyne.com': { from: -2, to: 1 } });
+  NET().pullPrefs(s.c);
+  await settle(s);
+  s.eq('the broker\'s older choice, pulled meanwhile, does not undo it', yearsOf(s), ['2026', '2027', '2028', '2029']);
+  B.fail = null;
+  /* his next visit in this browser: /prefs answers, and what waited for him goes */
+  const s2 = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto'), local: sp.env.local });
+  go(s2, 'Gantt');
+  s2.eq('sent once /prefs answers: on the broker; hers still waits for her', [B.prefs['corey@celadyne.com'], JSON.parse(s2.env.local.rd_gantt_years).pend, yearsOf(s2)],
+    [{ planning: { ganttYears: { from: 0, to: 3 } } }, { 'priya@celadyne.com': { from: -2, to: 1 } }, ['2026', '2027', '2028', '2029']]);
+  s2.clean('offline years');
+});
+
+step('back to the default while /prefs refuses: the default stays, a pull of the older choice does not undo it, and it goes on the next visit', async () => {
+  const B = broker({ prefs: { 'corey@celadyne.com': { planning: { ganttYears: { from: -2, to: 1 } } } } });
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  go(s, 'Gantt');
+  B.fail = (r) => (r.method === 'PATCH' && /^\/prefs\//.test(r.path) ? 503 : 0);
+  s.click('Change years');
+  s.click('Back to the default', { within: 'pgt-years' });
+  await settle(s);
+  NET().pullPrefs(s.c);
+  await settle(s);
+  s.eq('waiting here: the default, after a pull of the older choice too', [JSON.parse(s.env.local.rd_gantt_years).pend, yearsOf(s), B.prefs['corey@celadyne.com']],
+    [{ 'corey@celadyne.com': null }, ['2025', '2026', '2027', '2028'], { planning: { ganttYears: { from: -2, to: 1 } } }]);
+  B.fail = null;
+  const s2 = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto'), local: s.env.local });
+  go(s2, 'Gantt');
+  s2.eq('the next visit sends it: gone from the broker, nothing waiting', [B.prefs['corey@celadyne.com'], JSON.parse(s2.env.local.rd_gantt_years).pend, yearsOf(s2)],
+    [undefined, {}, ['2025', '2026', '2027', '2028']]);
+  s2.clean('offline reset');
+});
+
+step('a value waiting in this browser that is not a choice reads as the default', async () => {
+  const B = broker();
+  B.fail = (r) => (r.method === 'PATCH' && /^\/prefs\//.test(r.path) ? 503 : 0);
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto'), local: { rd_gantt_years: JSON.stringify({ pend: { 'corey@celadyne.com': { from: 2, to: 5 } } }) } });
+  go(s, 'Gantt');
+  s.click('Change years');
+  s.eq('the default, nothing to reset', [yearsOf(s), s.vals.pgt.yrs.custom], [['2025', '2026', '2027', '2028'], false]);
+  s.clean('not a choice');
+});
+
+step('two changes of the years in a row: one request at a time, and the last one stays', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  go(s, 'Gantt');
+  let release = null;
+  B.hold = (r) => (r.method === 'PATCH' && /^\/prefs\//.test(r.path) && !release ? new Promise((ok) => { release = ok; }) : null);
+  s.click('Change years');
+  s.type('First year', '-3', { within: 'pgt-years' });
+  await settle(s);
+  s.type('Last year', '3', { within: 'pgt-years' });
+  await settle(s);
+  const patches = () => B.log.filter((r) => r.method === 'PATCH' && /^\/prefs\//.test(r.path));
+  s.eq('while the first is unanswered, the second waits', patches().map((r) => r.body.planning.ganttYears), [{ from: -3, to: 0 }]);
+  s.eq('on screen at once', yearsOf(s), ['2026', '2027', '2028', '2029']);
+  release();
+  await settle(s);
+  s.eq('then it goes: the broker ends with the last choice, nothing waits', [patches().map((r) => r.body.planning.ganttYears), B.prefs['corey@celadyne.com'], JSON.parse(s.env.local.rd_gantt_years).pend],
+    [[{ from: -3, to: 0 }, { from: 0, to: 3 }], { planning: { ganttYears: { from: 0, to: 3 } } }, {}]);
+  s.eq('still on screen', yearsOf(s), ['2026', '2027', '2028', '2029']);
+  s.clean('two in a row');
+});
+
 (async () => {
   for (const f of pending) await f();
   /* the suite-wide rule: Planning writes the portfolio and nothing else, always as client calm-1 (usage counts,
-     POST /usage, are not writes to any document: the usage step checks them) */
-  const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage'));
+     POST /usage, are not writes to any document: the usage step checks them; nor is a person's own view setting,
+     PATCH /prefs/<them>: the years step checks those) */
+  const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage') && !(r.method === 'PATCH' && /^\/prefs\//.test(r.path)));
   R.ok(writes.length > 0, 'the suite made writes to check');
   R.eq('every write is a PUT of the portfolio by calm-1', writes.filter((r) => !(r.method === 'PUT' && r.path === '/state/portfolio' && r.client === 'calm-1')).map((r) => r.method + ' ' + r.path), []);
   R.eq('never a gantt-view read or write', ALL.filter((r) => /gantt-view/.test(r.path)).length, 0);

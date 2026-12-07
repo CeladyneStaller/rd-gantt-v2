@@ -1411,6 +1411,46 @@
     return out.sort(function (a, b) { return qIndex(a) - qIndex(b); });
   }
 
+  /* ---- the years the timeframe grid offers (December 7) --------------------------------------------
+     Four by default: last year, this year and the next two. A person may choose their own in Planning's
+     Settings (kept on their account): a first and a last year, each counted from this one, so the choice
+     moves on with the calendar each January. At most four years, and always this one, so the current
+     quarter (what an empty selection shows) is always on the grid. */
+  var GANTT_YEARS_MAX = 4;
+  var GANTT_YEARS_DEFAULT = { from: -1, to: 2 };
+  /* a stored choice as the grid reads it, { from, to }, or null for the default: anything that doesn't
+     read, and the default itself, which is never stored */
+  function ganttYearsPref(v){
+    if (!v) return null;
+    var f = v.from, t = v.to;
+    if (f !== Math.floor(f) || t !== Math.floor(t)) return null;   // whole numbers only: text, missing and NaN all fail
+    if (f > 0 || t < 0 || t - f >= GANTT_YEARS_MAX) return null;
+    if (f === GANTT_YEARS_DEFAULT.from && t === GANTT_YEARS_DEFAULT.to) return null;
+    return { from: f, to: t };
+  }
+  /* the years on the grid, oldest first */
+  function ganttGridYears(nowYear, pref){
+    var p = ganttYearsPref(pref) || GANTT_YEARS_DEFAULT, out = [];
+    for (var y = nowYear + p.from; y <= nowYear + p.to; y++) out.push(y);
+    return out;
+  }
+  /* one end of the choice moved (which: 'from' or 'to', the years from this one): it stays on its side of
+     this year, and the other end gives way to keep at most four years. Returns the new choice (null: the
+     default) */
+  function ganttYearsSet(pref, which, value){
+    var p = ganttYearsPref(pref) || GANTT_YEARS_DEFAULT, f = p.from, t = p.to, v = Number(value);
+    if (value === '' || value == null || !isFinite(v)) return ganttYearsPref(p);
+    v = Math.round(v);
+    if (which === 'from') {
+      f = Math.min(0, Math.max(1 - GANTT_YEARS_MAX, v));
+      if (t - f >= GANTT_YEARS_MAX) t = f + GANTT_YEARS_MAX - 1;
+    } else if (which === 'to') {
+      t = Math.max(0, Math.min(GANTT_YEARS_MAX - 1, v));
+      if (t - f >= GANTT_YEARS_MAX) f = t - GANTT_YEARS_MAX + 1;
+    }
+    return ganttYearsPref({ from: f, to: t });
+  }
+
   function quarterRange(q) {                          // 'YYYYQN' -> { start:'YYYY-MM-DD', end:'YYYY-MM-DD' } | null
     var m = /^(\d{4})Q([1-4])$/.exec(String(q == null ? '' : q).trim());
     if (!m) return null;
@@ -4787,6 +4827,8 @@
     toggleQuarter: toggleQuarter,
     toggleYear: toggleYear,
     yearQuarters: yearQuarters,
+    GANTT_YEARS_MAX: GANTT_YEARS_MAX, GANTT_YEARS_DEFAULT: GANTT_YEARS_DEFAULT,
+    ganttYearsPref: ganttYearsPref, ganttGridYears: ganttGridYears, ganttYearsSet: ganttYearsSet,
     quarterList: quarterList,
     groupObjectives: groupObjectives,
     groupMilestones: groupMilestones,

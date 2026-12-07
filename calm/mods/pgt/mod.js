@@ -20,6 +20,8 @@
    rd_gantt_quarters like today), pg_showPaused (rd_gantt_showpaused), pg_labelw (rd_gantt_labelw),
    pg_col (collapse map), pg_level, pg_sel (row with the details popover),
    pg_drag (bar drag in progress), pg_rz (name-column resize in progress).
+   The years the timeframe grid offers (December 7): last year, this year and the next two, or the person's own
+   choice in Settings (Gantt timeframe), kept on their account (/prefs, area planning).
    ========================================================================== */
 const PGT = {
   LMIN: 140, LMAX: 640, LDEF: 240,
@@ -109,9 +111,18 @@ const PGT = {
     if (ms.plannedDate != null && ms.plannedDate < ctx.today) return 'overdue';
     return 'pending';
   },
-  /* the timeframe: the viewer's quarters, or the current quarter when none are chosen */
+  /* the years the grid offers (December 7, RD.ganttGridYears): last year, this year and the next two, or the
+     person's own choice (Settings, kept on their account) */
+  years(C, ctx) { return RD.ganttGridYears(F.dateOf(ctx.today).getUTCFullYear(), PGT.yearsPref(C)); },
+  /* the viewer's quarters in those years: one in a year the grid no longer offers is left out, so the chart never
+     follows a quarter the grid doesn't show */
+  chosen(C, ctx) {
+    const ys = PGT.years(C, ctx);
+    return (C.state.pg_quarters || []).filter((x) => ys.indexOf(Number(String(x).slice(0, 4))) >= 0);
+  },
+  /* the timeframe: the quarters chosen, or the current quarter when none are */
   effQuarters(C, ctx) {
-    const q = (C.state.pg_quarters || []).filter((x) => RD.quarterRange(x));
+    const q = PGT.chosen(C, ctx);
     if (q.length) return q;
     const cq = PGT.curQ(ctx);
     return RD.quarterRange(cq) ? [cq] : [];
@@ -125,30 +136,53 @@ const PGT = {
     if (a == null || b == null || b <= a) return null;
     return { from: r.from, to: r.to, span: RD.quarterSpan(sel), qlo: a, qhi: b, lo: a - PGT.QBUF, hi: b + PGT.QBUF };
   },
-  /* which years the grid offers (today's ganttGridYears): what the plan touches, filled, at most
-     three, anchored so the current year is always reachable */
-  gridYears(C, ctx) {
-    const P = ctx.P, ys = {};
-    const addIso = (iso) => { const d = String(iso || '').slice(0, 4); if (/^\d{4}$/.test(d)) ys[+d] = 1; };
-    const addDay = (v) => { if (PGT.fin(v)) addIso(F.iso(v)); };
-    const addQ = (q) => { const p = RD.quarterRange(q); if (p) { addIso(p.start); addIso(p.end); } };
-    const live = (P.milestones || []).filter((m) => !PGT.paused(P, m));
-    (P.objectives || []).forEach((o) => { if (o.quarter) addQ(o.quarter); addDay(o.plannedStart); addDay(o.plannedEnd); });
-    /* milestones carry plannedDate (and completedDate); today's scan read plannedStart / plannedEnd,
-       which milestones never have, so they never counted */
-    live.forEach((m) => { addDay(m.plannedDate); addDay(m.completedDate); addDay(m.plannedStart); addDay(m.plannedEnd); });
-    (P.initiatives || []).forEach((i) => { addDay(i.plannedStart); addDay(i.plannedEnd); });
-    PGT.effQuarters(C, ctx).forEach((q) => { const p = RD.quarterRange(q); if (p) addIso(p.start); });
-    const nowY = F.dateOf(ctx.today).getUTCFullYear();
-    ys[nowY] = 1;
-    let list = Object.keys(ys).map(Number).sort((a, b) => a - b);
-    if (list.length) { const filled = []; for (let y = list[0]; y <= list[list.length - 1]; y++) filled.push(y); list = filled; }
-    if (list.length > 3) {
-      const iNow = list.indexOf(nowY);
-      const i = Math.max(0, Math.min(iNow - 1, list.length - 3));
-      list = list.slice(i, i + 3);
+  /* ---------------------------------------------------------------- the years, kept on the person's account
+     Live, the broker keeps the choice per signed-in person (/prefs, area 'planning', key 'ganttYears'; back to the
+     default removes it, so "reset" and "never touched" read the same). A change the broker hasn't confirmed waits in
+     this browser (rd_gantt_years) and goes again once /prefs answers: the next visit, or back online. Signed out,
+     this browser keeps it. The canvas keeps it on the sample person, so whoever is signed in sees their own. */
+  PREF_AREA: 'planning', PREF_KEY: 'ganttYears', YEARS_LS: 'rd_gantt_years',
+  me(C) { const v = C.viewer(); return v ? v.email : ''; },
+  /* this browser: { anon: choice, pend: { email: choice | null } } (null waiting: back to the default) */
+  yearsLs() {
+    try { const v = JSON.parse(pgtLS(PGT.YEARS_LS) || 'null'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+  },
+  /* the choice the grid follows: { from, to }, or null for the default */
+  yearsPref(C) {
+    const me = PGT.me(C), ls = PGT.yearsLs();
+    if (!me) return RD.ganttYearsPref(ls.anon);
+    if (ls.pend && Object.prototype.hasOwnProperty.call(ls.pend, me)) return RD.ganttYearsPref(ls.pend[me]);
+    const a = C.D.prefs[PGT.PREF_AREA];
+    return RD.ganttYearsPref(a && a[PGT.PREF_KEY]);
+  },
+  /* v: a choice as RD.ganttYearsSet gives it, or null for the default */
+  saveYears(C, v) {
+    if (JSON.stringify(v) === JSON.stringify(PGT.yearsPref(C))) return;
+    const me = PGT.me(C), ls = PGT.yearsLs();
+    if (!me) { if (v) ls.anon = v; else delete ls.anon; pgtLS(PGT.YEARS_LS, JSON.stringify(ls)); C.bump(); return; }
+    if (!LIVE) {
+      C.mutate((D) => { const o = Object.assign({}, D.prefs[PGT.PREF_AREA]); if (v) o[PGT.PREF_KEY] = v; else delete o[PGT.PREF_KEY]; D.prefs[PGT.PREF_AREA] = o; }, { quiet: true, allowRo: true });
+      return;
     }
-    return list;
+    ls.pend = Object.assign({}, ls.pend, { [me]: v });
+    pgtLS(PGT.YEARS_LS, JSON.stringify(ls));
+    C.bump();
+    PGT.pushYears(C, me);
+  },
+  /* send what waits for this person, one request at a time; it stops waiting once the broker has it as sent, and a
+     choice made meanwhile goes next. Refused, it waits for the next visit (NET.pullPrefs, then APP_PREFS_READY). */
+  pushYears(C, me) {
+    const ls = PGT.yearsLs();
+    if (C._pgtYearsBusy || !ls.pend || !Object.prototype.hasOwnProperty.call(ls.pend, me)) return;
+    const sent = ls.pend[me];
+    C._pgtYearsBusy = true;
+    NET.pushPrefs(C, me, { [PGT.PREF_KEY]: sent }, PGT.PREF_AREA).then((ok) => {
+      C._pgtYearsBusy = false;
+      if (!ok) return;
+      const l2 = PGT.yearsLs();
+      if (JSON.stringify(l2.pend && l2.pend[me]) === JSON.stringify(sent)) { delete l2.pend[me]; pgtLS(PGT.YEARS_LS, JSON.stringify(l2)); }
+      PGT.pushYears(C, me);
+    });
   },
 
   /* ---------------------------------------------------------------- edits */
@@ -1102,6 +1136,24 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
   };
 }
 
+/* Settings, Gantt timeframe (December 7): the first and last year the grid offers, each counted from this year */
+function pgtYearsVM(C, ctx) {
+  const nowY = F.dateOf(ctx.today).getUTCFullYear(), max = RD.GANTT_YEARS_MAX;
+  const pref = PGT.yearsPref(C), cur = pref || RD.GANTT_YEARS_DEFAULT;
+  const rel = (d) => (d === 0 ? 'this year' : d === -1 ? 'last year' : d === 1 ? 'next year' : d < 0 ? -d + ' years ago' : 'in ' + d + ' years');
+  const opts = (a, b) => { const out = []; for (let d = a; d <= b; d++) out.push({ v: String(d), label: nowY + d + ' (' + rel(d) + ')' }); return out; };
+  return {
+    fromV: String(cur.from), toV: String(cur.to),
+    fromOpts: opts(1 - max, 0), toOpts: opts(0, max - 1),
+    pickFrom: (e) => PGT.saveYears(C, RD.ganttYearsSet(PGT.yearsPref(C), 'from', e.target.value)),
+    pickTo: (e) => PGT.saveYears(C, RD.ganttYearsSet(PGT.yearsPref(C), 'to', e.target.value)),
+    shows: 'The grid offers ' + F.list(PGT.years(C, ctx).map(String)) + '.',
+    custom: !!pref,
+    reset: () => PGT.saveYears(C, null),
+    where: PGT.me(C) ? 'Saved to your account, so it follows you to any device.' : 'Not signed in through the Hub, so this browser keeps it.'
+  };
+}
+
 /* Per-viewer Gantt preferences live in this browser under today's keys (rd_gantt_quarters,
    rd_gantt_showpaused, rd_gantt_labelw), never in the plan. Blocked storage leaves them for the visit. */
 function pgtLS(key, val) {
@@ -1147,9 +1199,10 @@ MODS.pgt = {
     const eff = PGT.effQuarters(C, ctx);
     const effSet = {}; eff.forEach((q) => { effSet[q] = 1; });
     const impSet = {}; RD.quarterSpanImplied(eff).forEach((q) => { impSet[q] = 1; });
-    const chosen = {}; (S.pg_quarters || []).forEach((q) => { chosen[q] = 1; });
+    const picked = PGT.chosen(C, ctx);
+    const chosen = {}; picked.forEach((q) => { chosen[q] = 1; });
     const nowQ = PGT.curQ(ctx);
-    const years = PGT.gridYears(C, ctx).map((y) => {
+    const years = PGT.years(C, ctx).map((y) => {
       const qs = RD.yearQuarters(y);
       const full = qs.every((q) => chosen[q]);
       return {
@@ -1169,7 +1222,7 @@ MODS.pgt = {
     });
     const rr = RD.quarterSpanRange(eff);
     const rangeLabel = rr ? (rr.from === rr.to ? F.q(rr.from) : F.q(rr.from) + ' to ' + F.q(rr.to)) : '';
-    const none = !(S.pg_quarters || []).length;
+    const none = !picked.length;
     /* ---- chart ---- */
     const rowsN = PGT.flatRows(C, M);
     const lo = M.lo, hi = M.hi;
@@ -1230,6 +1283,9 @@ MODS.pgt = {
       years: years, rangeLabel: rangeLabel,
       tfHintOff: !tfOn, tfHintNone: tfOn && none, tfCanClear: tfOn && !none,
       clearTf: () => { pgtLS('rd_gantt_quarters', '[]'); C.setState({ pg_quarters: [], pg_sel: '', menu: '' }); },
+      /* the years: chosen in Settings (December 7) */
+      yearsGo: () => C.openSheet('shell.settings', {}, {}),
+      yrs: pgtYearsVM(C, ctx),
       /* chart */
       empty: !rows.length,
       emptyText: filtered ? 'No matching items to chart. Clear a filter, turn off Active only, or widen the timeframe.' : 'No scheduled, dated items to chart.',

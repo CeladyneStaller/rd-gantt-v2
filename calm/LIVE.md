@@ -79,7 +79,8 @@ first; this file adds what changes when Calm talks to the real broker.
 APP_LIVE_PLAN(C) -> {
   roster: true,                 // load GET /roster before the documents
   prefs: true|false,            // Execution and Sales: per-person Done-column choices (/prefs); Orders (November 18):
-                                //   its saved views (area ordersApp); APP_PREFS_READY(C) runs once /prefs answers
+                                //   its saved views (area ordersApp); Planning (December 7): the Gantt grid's years
+                                //   (area planning); APP_PREFS_READY(C) runs once /prefs answers
   autoPass: true|false,         // Execution and Sales: pass gates at target on load (today's first render), once
                                 //   every document of the load is in: a pulled target (mods/pull) reads the others
   createPortfolio: true|false,  // Planning: no portfolio on the broker yet -> load a blank one; its first save
@@ -109,8 +110,9 @@ APP_LIVE_NOTICE(C, tone, text)  // optional; tone 'ok' | 'info' | 'bad'. Default
 ```
 Which documents (mirror today's apps; never write a document today's app doesn't write):
 - Planning: loads every division's EXEC-<div> (R&D) or BIZ-<div> (business) and SPEC-<div> (R&D); writes only
-  `portfolio`. No autoPass, no prefs. Also loads `orders`, read-only (November 9): the order processes a
-  product can follow, and the open orders that keep an objective from being switched off.
+  `portfolio`. No autoPass. Prefs on since December 7: the years the Gantt's Timeframe grid offers, chosen in
+  Settings, are kept per person (area `planning`, key `ganttYears`). Also loads `orders`, read-only (November 9):
+  the order processes a product can follow, and the open orders that keep an objective from being switched off.
 - Execution: loads EXEC-<div> for every R&D division, then BIZ-<div> for every business division (read-only, quiet:
   pulled KPIs reach any objective, October 19), and SPEC-<div> for every R&D division; writes EXEC-* and
   `portfolio` (Revise plan's new planned finish). autoPass (its own documents only) and prefs on. Since

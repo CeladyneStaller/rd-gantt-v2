@@ -27,6 +27,7 @@
           <sc-if value="{{pgt.tfHintOff}}" hint-placeholder-val="{{true}}"><span class="hint">Turn on Timeframe to limit the chart to these quarters.</span></sc-if>
           <sc-if value="{{pgt.tfHintNone}}" hint-placeholder-val="{{false}}"><span class="hint">Nothing selected, so the chart shows the current quarter.</span></sc-if>
           <sc-if value="{{pgt.tfCanClear}}" hint-placeholder-val="{{false}}"><button class="btn xs q" type="button" onClick="{{pgt.clearTf}}">Clear</button></sc-if>
+          <button class="btn xs q" type="button" title="Choose which years the grid offers, in Settings" onClick="{{pgt.yearsGo}}">Change years</button>
         </div>
       </div>
     </div>

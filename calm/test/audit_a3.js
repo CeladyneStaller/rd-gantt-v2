@@ -2286,13 +2286,14 @@ fresh();
 s.step('Gantt: the timeframe grid', () => {
   go('Gantt');
   const yrs = () => s.vals.pgt.years;
-  s.eq('years the plan touches, with the current year', yrs().map((y) => y.label), ['2026', '2027']);
-  s.eq('current quarter underlined and selected by default', yrs()[0].qs.map((q) => q.cls), ['pgt-q', 'pgt-q', 'pgt-q', 'pgt-q on now']);
+  const yr = (y) => yrs().find((x) => x.label === y);
+  s.eq('last year, this year and the next two (December 7)', yrs().map((y) => y.label), ['2025', '2026', '2027', '2028']);
+  s.eq('current quarter underlined and selected by default', yr('2026').qs.map((q) => q.cls), ['pgt-q', 'pgt-q', 'pgt-q', 'pgt-q on now']);
   s.ok(s.vals.pgt.tfHintOff && s.see('Turn on Timeframe to limit the chart to these quarters.'), 'hint while off');
   s.click('Q2 2027');
   s.eq('a click turns Timeframe on and adds the quarter', [s.c.state.pg_timeframe, s.c.state.pg_quarters], [true, ['2026Q4', '2027Q2']]);
-  s.eq('the quarter in between is spanned', yrs()[1].qs[0].cls, 'pgt-q imp');
-  s.eq('spanned tooltip', yrs()[1].qs[0].title, 'Spanned by your selection. Click to select it explicitly.');
+  s.eq('the quarter in between is spanned', yr('2027').qs[0].cls, 'pgt-q imp');
+  s.eq('spanned tooltip', yr('2027').qs[0].title, 'Spanned by your selection. Click to select it explicitly.');
   s.eq('range label', s.vals.pgt.rangeLabel, 'Q4 2026 to Q2 2027');
   s.click('Select all of 2027');
   s.eq('a year fills its four quarters', s.c.state.pg_quarters, ['2026Q4', '2027Q1', '2027Q2', '2027Q3', '2027Q4']);
@@ -2302,7 +2303,7 @@ s.step('Gantt: the timeframe grid', () => {
   s.ok(s.vals.pgt.tfHintNone && s.see('Nothing selected, so the chart shows the current quarter.'), 'empty selection falls back to the current quarter');
   s.eq('axis pinned to the window plus a week', [s.vals.pgt.lo, s.vals.pgt.hi], [qWinOf([QNOW]).lo, qWinOf([QNOW]).hi]);
   s.c.mutate((DD) => { DD.portfolio.initiatives.find((i) => i.id === 'INIT-FC-02').plannedEnd = dayOf('2029-03-31'); DD.portfolio.milestones.find((m) => m.id === 'MS-FC-01-02').plannedDate = dayOf('2028-06-01'); }, { quiet: true }); s.render();
-  s.eq('at most three years, anchored on this year (milestone dates count: fixed)', yrs().map((y) => y.label), ['2026', '2027', '2028']);
+  s.eq('the same four years, whatever the plan holds (December 7; before, at most three of the years it touched)', yrs().map((y) => y.label), ['2025', '2026', '2027', '2028']);
 });
 fresh();
 s.step('Gantt: axis, gridlines, today line', () => {

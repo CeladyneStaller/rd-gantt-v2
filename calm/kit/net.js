@@ -30,7 +30,8 @@
                                 'noportfolio' | 'fail' | 'offline' | 'outdated'
      APP_LIVE_NOTICE(C, tone, text)   conflicts and other editors' changes (default: a toast)
      APP_PREFS_READY(C)         after /prefs answers for the signed-in person (plan.prefs): C.D.prefs holds every
-                                area the broker keeps for them (November 18: Orders' saved views, area ordersApp)
+                                area the broker keeps for them (November 18: Orders' saved views, area ordersApp;
+                                December 7: the years Planning's Gantt grid offers, area planning)
    ========================================================================== */
 const NET = (function () {
   const BROKER = 'https://web-production-b17a2.up.railway.app';
@@ -492,8 +493,8 @@ const NET = (function () {
   }
 
   /* ------------------------------------------------------------ per-person view settings (/prefs)
-     kbDone: the kanban's Done-column choices; ordersApp (November 18): Orders' saved views. Every area the broker
-     keeps comes back, kbDone always there. */
+     kbDone: the kanban's Done-column choices; ordersApp (November 18): Orders' saved views; planning (December 7):
+     the Gantt grid's years. Every area the broker keeps comes back, kbDone always there. */
   function viewerEmail(C) { const v = typeof C.viewer === 'function' ? C.viewer() : null; return v && v.email ? String(v.email).toLowerCase() : ''; }
   function prefsOf(r) {
     const p = r && r.prefs && typeof r.prefs === 'object' && !Array.isArray(r.prefs) ? r.prefs : {};

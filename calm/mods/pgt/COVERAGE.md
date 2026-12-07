@@ -16,7 +16,7 @@ every handler site in these files reached.
 - [x] Present mode hides the toolbar — fixed: today `?present` hides the level bar but leaves the timeframe grid visible and clickable (§19.4); the legend stays.
 
 ## Gantt: timeframe grid
-- [x] One group per year, at most three, the years the plan touches, filled, anchored on the current year (`PGT.gridYears`) — fixed: milestones now count by their planned and completed dates (today's scan read plannedStart/plannedEnd, which milestones never have); paused milestones do not count.
+- [~] One group per year — changed December 7: four years by default, last year, this year and the next two, whatever the plan holds (`RD.ganttGridYears`, `PGT.years`); before, at most three, the years the plan touched, anchored on the current year. A person may choose their own in Settings (Gantt timeframe): a first and a last year counted from this one (so they move on each January), up to four, always with this year; moving one end makes the other give way. Kept on the person's account (`/prefs`, area `planning`, key `ganttYears`; back to the default removes it); a change the broker hasn't confirmed waits in this browser and goes once `/prefs` answers; signed out, this browser keeps it. "Change years" beside the grid opens Settings. A quarter chosen in a year the grid no longer offers is left out of the timeframe.
 - [x] Year button fills or clears all four quarters ("Select the whole year" / "Clear this year") — `RD.toggleYear`.
 - [x] Quarter buttons Q1–Q4 add or remove (`RD.toggleQuarter`); spanned quarters dashed and lighter with "Spanned by your selection. Click to select it explicitly."; current quarter underlined.
 - [x] Clicking any cell turns Timeframe on.

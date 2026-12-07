@@ -280,6 +280,64 @@ add('Planning: Milestones by division, product and model; Add milestone on a pro
   await broker.saveAs('portfolio', (P) => { P.milestones = (P.milestones || []).filter((m) => m.name !== 'Stack cost-down review'); });
 });
 
+/* The Gantt grid's years (December 7): last year to two years ahead by default; a person's own choice, made in Settings,
+   is kept on their account (/prefs, area planning) and shows in any browser they sign in on; signed out, this browser
+   keeps it. The years are counted from the page's own today, so this runs the same in any year. */
+add('Planning: the Gantt grid\'s years: four by default; a person\'s own from Settings, kept on the broker (/prefs) and shown in another browser; signed out, kept in this one', async () => {
+  const yearsOn = (pg) => pg.locator('[aria-label="Timeframe quarters"] .pgt-yr').allInnerTexts();
+  const yearsSeen = async (pg, want, ms) => {
+    const until = Date.now() + (ms || 5000);
+    for (;;) { const got = await yearsOn(pg); if (JSON.stringify(got) === JSON.stringify(want) || Date.now() > until) return got; await live.sleep(100); }
+  };
+  const prefsOf = async (email) => ((((await broker.readDoc('prefs')).doc || {}).users || {})[email]);
+  const gantt = async (opts) => { const r = await page(FILES.planning + '?tab=gantt', opts); await r.page.waitForLoadState('networkidle'); await r.page.locator('.pgt-yr').first().waitFor({ timeout: 20000 }); return r; };
+  const r = await gantt({ hubSession: PRIYA });
+  const p = r.page;
+  const Y = await p.evaluate(() => new Date().getFullYear());
+  const span = (a, b) => { const o = []; for (let y = Y + a; y <= Y + b; y++) o.push(String(y)); return o; };
+  T.eq('the default: last year, this year and the next two', await yearsOn(p), span(-1, 2));
+  await p.getByRole('button', { name: 'Change years' }).click();
+  const sec = p.locator('[data-k="pgt-years"]');
+  await sec.waitFor({ timeout: 10000 });
+  T.ok((await sec.innerText()).includes('Saved to your account, so it follows you to any device.'), 'Settings says it is kept on her account');
+  await sec.getByRole('combobox', { name: /^First year/ }).selectOption('-3');   /* its name goes on with the year chosen */
+  T.eq('three years back: on screen at once, this year last', await yearsSeen(p, span(-3, 0), 3000), span(-3, 0));
+  await live.waitFor(async () => r.log.broker.some((x) => x.method === 'PATCH' && /^\/prefs\//.test(x.path) && x.status === 200), { timeout: 10000, what: 'PATCH /prefs' });
+  T.eq('on the broker, for her: only the choice', await prefsOf('priya@celadyne.com'), { planning: { ganttYears: { from: -3, to: 0 } } });
+  T.eq('a view choice writes no document', stateWrites(r).length, 0);
+  /* another browser: nothing kept there, the broker's choice shows */
+  const r2 = await gantt({ hubSession: PRIYA });
+  T.eq('another browser shows her years', await yearsSeen(r2.page, span(-3, 0), 10000), span(-3, 0));
+  /* someone else's are their own */
+  const r3 = await gantt();
+  T.eq('the CTO: the default', await yearsOn(r3.page), span(-1, 2));
+  /* back to the default removes it */
+  await r2.page.getByRole('button', { name: 'Change years' }).click();
+  await r2.page.locator('[data-k="pgt-years"]').getByRole('button', { name: 'Back to the default' }).click();
+  await live.waitFor(async () => (await prefsOf('priya@celadyne.com')) === undefined, { timeout: 10000, what: 'her choice removed on the broker' });
+  T.eq('back to the default: the default on screen, nothing on the broker', await yearsSeen(r2.page, span(-1, 2), 3000), span(-1, 2));
+  /* signed out on the full page: this browser keeps it, and nothing goes to /prefs */
+  const r4 = await gantt({ hubSession: null });
+  const p4 = r4.page;
+  T.eq('signed out: the default', await yearsOn(p4), span(-1, 2));
+  await p4.getByRole('button', { name: 'Change years' }).click();
+  const sec4 = p4.locator('[data-k="pgt-years"]');
+  await sec4.waitFor({ timeout: 10000 });
+  T.ok((await sec4.innerText()).includes('Not signed in through the Hub, so this browser keeps it.'), 'Settings says this browser keeps it');
+  await sec4.getByRole('combobox', { name: /^Last year/ }).selectOption('3');
+  T.eq('signed out: three ahead, on screen at once, this year first', await yearsSeen(p4, span(0, 3), 3000), span(0, 3));
+  await p4.reload();
+  await p4.locator('.pgt-yr').first().waitFor({ timeout: 20000 });
+  T.eq('kept in this browser across a reload', await yearsOn(p4), span(0, 3));
+  await p4.getByRole('button', { name: 'Change years' }).click();
+  await sec4.waitFor({ timeout: 10000 });
+  T.eq('Settings shows them again', [await sec4.getByRole('combobox', { name: /^First year/ }).inputValue(), await sec4.getByRole('combobox', { name: /^Last year/ }).inputValue()], ['0', '3']);
+  T.eq('signed out: nothing sent to /prefs', r4.log.broker.filter((x) => /^\/prefs\//.test(x.path)).length, 0);
+  T.eq('no document written by any of them', [r, r2, r3, r4].map((x) => stateWrites(x).length), [0, 0, 0, 0]);
+  T.eq('no errors', clean(r).concat(clean(r2), clean(r3), clean(r4)), []);
+  for (const x of [r, r2, r3, r4]) await x.close();
+});
+
 /* ---------------------------------------------------------------------------------------------- Execution */
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');

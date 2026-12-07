@@ -437,11 +437,13 @@ function planOpenLink(C, url) {
     planLoad(C);
   }
 }
-/* live: open a link in this tab; the page loads fresh with its parameters (unsaved changes: the browser asks first) */
+/* live: open a link in this tab; the page loads fresh with its parameters (unsaved changes: the browser asks first).
+   A whole web link, or a query for this page ("?tab=gantt"). Anything else isn't followed (December 7: a word typed
+   in the box, read against this page's address, went to a page that doesn't exist). */
 function planGo(C, url) {
   const raw = String(url == null ? '' : url).trim();
   let u = null;
-  try { u = raw ? new URL(raw, window.location.href) : null; } catch (e) { u = null; }
+  try { u = raw[0] === '?' ? new URL(raw, window.location.href) : new URL(raw); } catch (e) { u = null; }
   if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:')) { C.toast('That isn’t a link Planning can open. Paste the whole link, starting with https://.', 'err'); return; }
   try { window.location.assign(u.href); } catch (e) { C.toast('This page couldn’t open the link. Copy it and open it in a new tab.', 'err'); }
 }
@@ -829,7 +831,7 @@ function planLiveDocs(P) {
 function APP_LIVE_PLAN(C) {
   return {
     roster: true,              // names and roles: only the CTO and the CEO change the plan
-    prefs: false,              // no kanban here
+    prefs: true,               // the person's own view settings (December 7: the Gantt grid's years, area planning)
     autoPass: false,           // Planning never writes execution documents, so it passes no gates
     /* no portfolio on the broker yet: today's Planning starts from a blank one and saves it with If-Match "0"
        on the first change. Read by the kit only once kit/net.js supports it (see the report / LIVE.md);
@@ -839,6 +841,8 @@ function APP_LIVE_PLAN(C) {
     writable: (id) => id === 'portfolio'
   };
 }
+/* /prefs answered for the signed-in person (NET): send a choice of the Gantt grid's years this browser still holds */
+function APP_PREFS_READY(C) { PGT.pushYears(C, PGT.me(C)); }
 /* when the page starts: no documents and no hand-off yet, but the page's parameters already set the view
    (present mode, read-only, the tab and the filters hold from the first frame, and through a failed load) */
 function planLiveInit(C, st) {
