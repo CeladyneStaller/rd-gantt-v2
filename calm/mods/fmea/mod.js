@@ -409,7 +409,10 @@ function fmeaRows(C, ctx, r, canEdit) {
         rpnTitle: dim ? (row.mRes ? 'Not counted: its failure mode is resolved' : 'Not counted: its effect is resolved') : 'RPN ' + rpn + ' = ' + s + ' × ' + o + ' × ' + d,
         st: fmeaStatusVM(C, 'fmea.st:' + rid + ':' + m.mid + ':' + e.eid + ':' + c.cid, 'c', c.status, (v) => fmeaSetStatus(C, docKey, ids, 'c', v), canEdit),
         del: () => fmeaAskRemoveCause(C, docKey, ids),
-        delAria: 'Remove cause: ' + fmeaTrunc(c.cause || 'unnamed cause', 60)
+        delAria: 'Remove cause: ' + fmeaTrunc(c.cause || 'unnamed cause', 60),
+        /* the RAID log (December 5): It happened raises an issue from the cause, which then shows it (the register
+           shows in Execution and Sales, which have the RAID log; My Projects never draws it) */
+        hap: RAID.causeBits(C, ctx, rid, c, canEdit)
       };
     }
     return out;

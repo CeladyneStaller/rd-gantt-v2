@@ -851,7 +851,7 @@ const REVIEW = (function () {
         }
         if (t.key === 'risk') {
           s.sub = mine.length ? 'RPN is severity × occurrence × detection: 200 and up is high, 100 to 199 medium' : '';
-          if (!mine.length && quiet) s.empty = 'No FMEA problems yet. Add one ' + onTab('Risks') + ' and its worst open cause shows here.';
+          if (!mine.length && quiet) s.empty = 'No FMEA problems yet. Add one ' + onTab('RAID log') + ' and its worst open cause shows here.';
         }
         return s;
       });
@@ -884,7 +884,7 @@ const REVIEW = (function () {
         if (inSub) { r.cls += ' in-sub'; if (it.row.subGrp !== undefined) { r.sub = it.row.subGrp; r.hasSub = !!r.sub; } }
         r.tag = gb === 'type' ? '' : tt.tag; r.hasTag = !!r.tag;
         r.hasLink = !!it.go; r.noLink = !it.go;
-        const tabWord = tt.key === 'tile' ? 'Kanban' : tt.label;
+        const tabWord = tt.key === 'tile' ? 'Kanban' : tt.key === 'risk' ? 'RAID log' : tt.label;   // risks live on the RAID log tab (December 5)
         r.linkTitle = !ctx.view ? 'Open on the ' + tabWord + ' tab'
           : it.go && shellViewOk(it.go.tab) ? 'Open the ' + tabWord + ' view in a new tab' : 'Open on the ' + tabWord + ' tab of ' + (APP === 'sales' ? 'Sales' : 'Execution') + ', in a new tab';
         r.go = () => follow(C, it);

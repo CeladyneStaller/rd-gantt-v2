@@ -2237,6 +2237,111 @@
     };
   }
 
+  // ---- RAID log (December 5, 2026): assumptions, issues and dependencies beside the FMEA's risks -------------
+  // Execution's and Sales' Risks tab became the RAID log; the FMEA is its R. Each division document keeps three
+  // more lists beside `risks` (additive: a document from before has none):
+  //   assumptions[]  { aid, objectiveId, no, text, rides, owner, checkBy, how, status 'check'|'holds'|'wrong',
+  //                    decided, decidedBy, outcome, follow { kind 'issue'|'risk'|'none', id, why } }
+  //   issues[]       { iid, objectiveId, no, title, detail, priority 'high'|'med'|'low', owner, raised, raisedBy,
+  //                    target, status 'open'|'progress'|'resolved', next, blocks [stage-gate or key result ids],
+  //                    from { kind 'risk', rid, cid } | { kind 'assumption', aid } | { kind 'dependency', did } | null,
+  //                    resolvedOn, resolution }
+  //   dependencies[] { did, objectiveId, no, what, src { kind 'gate', id } | { kind 'outside', name, promised },
+  //                    neededBy, owner, received, note }
+  // and raidSeq { objectiveId: { a, i, d } }, the last number each kind gave out, so a number is never used twice
+  // (A1, I1, D1 per objective) even after its item is deleted. Days are day numbers.
+  var RAID_LISTS = { a: 'assumptions', i: 'issues', d: 'dependencies' };
+  var RAID_IDS = { a: 'aid', i: 'iid', d: 'did' };
+  var RAID_MARGIN = 3;   // a dependency expected this many days or fewer before it is needed is at risk
+  function raidItems(doc, k, objId) {
+    var list = (doc && doc[RAID_LISTS[k]]) || [], out = [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].objectiveId === objId) out.push(list[i]);
+    return out;
+  }
+  function raidFind(doc, k, id) {
+    var list = (doc && doc[RAID_LISTS[k]]) || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i][RAID_IDS[k]] === id) return list[i];
+    return null;
+  }
+  function raidNextNo(doc, k, objId) {
+    var seq = doc && doc.raidSeq && doc.raidSeq[objId];
+    var top = (seq && Number(seq[k])) || 0;
+    raidItems(doc, k, objId).forEach(function (x) { var n = Number(x.no) || 0; if (n > top) top = n; });
+    return top + 1;
+  }
+  // add an item (changes doc): a new id, the objective and the next number, then the fields as given
+  function raidAdd(doc, k, objId, fields) {
+    var key = RAID_LISTS[k], no = raidNextNo(doc, k, objId);
+    if (!Array.isArray(doc[key])) doc[key] = [];
+    if (!doc.raidSeq || typeof doc.raidSeq !== 'object' || Array.isArray(doc.raidSeq)) doc.raidSeq = {};
+    var x = {}; x[RAID_IDS[k]] = fmeaId(k); x.objectiveId = objId; x.no = no;
+    Object.keys(fields || {}).forEach(function (f) { if (!(f in x)) x[f] = fields[f]; });
+    doc[key].push(x);
+    var seq = doc.raidSeq[objId];
+    if (!seq || typeof seq !== 'object') seq = doc.raidSeq[objId] = {};
+    seq[k] = no;
+    return x;
+  }
+  // delete an item (changes doc); true when it was there
+  function raidRemove(doc, k, id) {
+    var key = RAID_LISTS[k], list = (doc && doc[key]) || [];
+    var keep = list.filter(function (x) { return !(x && x[RAID_IDS[k]] === id); });
+    if (keep.length === list.length) return false;
+    doc[key] = keep;
+    return true;
+  }
+  // an assumption proved wrong is dealt with once its issue or FMEA problem exists, or once someone said why
+  // nothing more follows
+  function raidFollowed(doc, a) {
+    var f = a && a.follow;
+    if (!f) return false;
+    if (f.kind === 'issue') return !!raidFind(doc, 'i', f.id);
+    if (f.kind === 'risk') return ((doc && doc.risks) || []).some(function (p) { return p && p.rid === f.id; });
+    return f.kind === 'none' && !!String(f.why || '').trim();
+  }
+  // what makes an assumption need attention: 'overdue' (still to check after its check-by day) or 'loose'
+  // (proved wrong with nothing done about it yet); '' when nothing does
+  function raidAssumptionAttention(doc, a, today) {
+    var st = (a && a.status) || 'check';
+    if (st === 'check') return a.checkBy != null && a.checkBy < today ? 'overdue' : '';
+    return st === 'wrong' && !raidFollowed(doc, a) ? 'loose' : '';
+  }
+  // what makes an issue need attention: 'high' (open, high priority) or 'overdue' (open after its fix-by day)
+  function raidIssueAttention(it, today) {
+    if (!it || it.status === 'resolved') return '';
+    if (it.priority === 'high') return 'high';
+    return it.target != null && it.target < today ? 'overdue' : '';
+  }
+  // where a dependency stands. gate: the stage-gate it waits on (null for someone outside, or a gate deleted since).
+  //   { key 'done'|'late'|'risk'|'ok', why, expected, doneOn, days }
+  //   why: done 'passed' (its gate) | 'received' (marked received); late 'needed' (its needed-by day went by: days
+  //   since) | 'after' (it comes after it is needed: days after); at risk 'gone' (its gate was deleted) | 'overdue'
+  //   (its gate is overdue, or the day promised went by: days since) | 'undated' | 'tight' (RAID_MARGIN days to
+  //   spare or fewer: days); on track 'spare' (days to spare; null with no needed-by day)
+  function raidDepState(dep, gate, today) {
+    var src = (dep && dep.src) || {}, need = dep && dep.neededBy != null ? dep.neededBy : null;
+    var expected, overdue;
+    if (src.kind === 'gate') {
+      if (!gate) return { key: 'risk', why: 'gone', expected: null, doneOn: null, days: 0 };
+      var st = classifyGate(gate, today);
+      if (st === 'passed' || st === 'passed-late') return { key: 'done', why: 'passed', expected: null, doneOn: gate.actualDate, days: 0 };
+      expected = gate.plannedDate != null ? gate.plannedDate : null;
+      overdue = st === 'overdue';
+    } else {
+      if (dep.received != null) return { key: 'done', why: 'received', expected: null, doneOn: dep.received, days: 0 };
+      expected = src.promised != null ? src.promised : null;
+      overdue = expected != null && expected < today;
+    }
+    var r = function (key, why, days) { return { key: key, why: why, expected: expected, doneOn: null, days: days }; };
+    if (need != null && need < today) return r('late', 'needed', today - need);
+    if (overdue) return r('risk', 'overdue', today - expected);
+    if (expected == null) return r('risk', 'undated', 0);
+    if (need == null) return r('ok', 'spare', null);
+    if (expected > need) return r('late', 'after', expected - need);
+    if (need - expected <= RAID_MARGIN) return r('risk', 'tight', need - expected);
+    return r('ok', 'spare', need - expected);
+  }
+
   // ---- exports --------------------------------------------------------------
   /* ---- Milestone pause / deprioritise ---------------------------------------------------------------
      Modelled the way objectives already end: a separate state record rather than a field on the
@@ -2449,20 +2554,21 @@
     var from = JSON.parse(JSON.stringify(fromDoc || {}));
     var to = JSON.parse(JSON.stringify(toDoc || {}));
     // ensure the collections exist on both
-    var ARR = ['keyResults','kpis','stageGates','tasks','boards','risks','catchupPlans','objectiveState','stageGateSets','kpiUpdates','stageGateEdges'];
+    var ARR = ['keyResults','kpis','stageGates','tasks','boards','risks','catchupPlans','objectiveState','stageGateSets','kpiUpdates','stageGateEdges','assumptions','issues','dependencies'];
     for (var i = 0; i < ARR.length; i++) { if (!Array.isArray(from[ARR[i]])) from[ARR[i]] = []; if (!Array.isArray(to[ARR[i]])) to[ARR[i]] = []; }
     if (!from.gateMode) from.gateMode = {}; if (!to.gateMode) to.gateMode = {};
     if (!from.etbTrees) from.etbTrees = {}; if (!to.etbTrees) to.etbTrees = {};
     if (!from.chainGatesByDate) from.chainGatesByDate = {}; if (!to.chainGatesByDate) to.chainGatesByDate = {};
+    if (!from.raidSeq) from.raidSeq = {}; if (!to.raidSeq) to.raidSeq = {};
 
-    var moved = { keyResults:0, kpis:0, stageGates:0, tasks:0, boards:0, risks:0, catchupPlans:0, objectiveState:0, stageGateSets:0, kpiUpdates:0, stageGateEdges:0, gateMode:0, etbTree:0, chainGates:0 };
+    var moved = { keyResults:0, kpis:0, stageGates:0, tasks:0, boards:0, risks:0, catchupPlans:0, objectiveState:0, stageGateSets:0, kpiUpdates:0, stageGateEdges:0, gateMode:0, etbTree:0, chainGates:0, assumptions:0, issues:0, dependencies:0, raidSeq:0 };
 
-    // partition an array on `pred`: kept stay in `from`, matched move to `to` (de-duped by id)
-    function move(name, pred) {
-      var keep = [], has = {};
-      to[name].forEach(function (x) { if (x && x.id != null) has[x.id] = 1; });
+    // partition an array on `pred`: kept stay in `from`, matched move to `to` (de-duped by id, or by `key`)
+    function move(name, pred, key) {
+      var keep = [], has = {}, k = key || 'id';
+      to[name].forEach(function (x) { if (x && x[k] != null) has[x[k]] = 1; });
       from[name].forEach(function (x) {
-        if (pred(x)) { if (!(x && x.id != null && has[x.id])) { to[name].push(x); moved[name]++; } }
+        if (pred(x)) { if (!(x && x[k] != null && has[x[k]])) { to[name].push(x); moved[name]++; } }
         else keep.push(x);
       });
       from[name] = keep;
@@ -2478,6 +2584,9 @@
     move('catchupPlans',  function (x) { return x.objectiveId === objId; });
     move('objectiveState',function (x) { return x.objectiveId === objId; });
     move('stageGateSets', function (x) { return x.objectiveId === objId; });
+    move('assumptions',   function (x) { return x.objectiveId === objId; }, 'aid');   // the RAID log (December 5), by its own ids
+    move('issues',        function (x) { return x.objectiveId === objId; }, 'iid');
+    move('dependencies',  function (x) { return x.objectiveId === objId; }, 'did');
 
     // 2) indirect: KPI updates whose kpiId is one of the moved KPIs; gate edges touching a moved gate
     var movedKpiIds = {}; to.kpis.forEach(function (k) { if (k.objectiveId === objId && k.id != null) movedKpiIds[k.id] = 1; });
@@ -2488,6 +2597,12 @@
     // 3) map-keyed: per-objective gateMode + ETB tree
     if (Object.prototype.hasOwnProperty.call(from.gateMode, objId)) { if (!Object.prototype.hasOwnProperty.call(to.gateMode, objId)) { to.gateMode[objId] = from.gateMode[objId]; moved.gateMode = 1; } delete from.gateMode[objId]; }
     if (Object.prototype.hasOwnProperty.call(from.etbTrees, objId)) { if (!Object.prototype.hasOwnProperty.call(to.etbTrees, objId)) { to.etbTrees[objId] = from.etbTrees[objId]; moved.etbTree = 1; } delete from.etbTrees[objId]; }
+    // the RAID log's numbering: the higher count of the two, so no number the objective gave out is used again
+    if (Object.prototype.hasOwnProperty.call(from.raidSeq, objId)) {
+      var fseq = from.raidSeq[objId] || {}, tseq = to.raidSeq[objId] || {}, mseq = {};
+      ['a', 'i', 'd'].forEach(function (k) { var n = Math.max(Number(fseq[k]) || 0, Number(tseq[k]) || 0); if (n) mseq[k] = n; });
+      to.raidSeq[objId] = mseq; moved.raidSeq = 1; delete from.raidSeq[objId];
+    }
     // chainGatesByDate: entries keyed by a moved gate id
     Object.keys(from.chainGatesByDate).forEach(function (gid) {
       if (movedGateIds[gid]) { if (!Object.prototype.hasOwnProperty.call(to.chainGatesByDate, gid)) { to.chainGatesByDate[gid] = from.chainGatesByDate[gid]; moved.chainGates++; } delete from.chainGatesByDate[gid]; }
@@ -2506,7 +2621,8 @@
       stageGates: g.length,
       tasks: (doc.tasks || []).filter(function (x) { return x.objectiveId === objId; }).length,
       boards: (doc.boards || []).filter(function (x) { return x.objectiveId === objId; }).length,
-      risks: (doc.risks || []).filter(function (x) { return x.objectiveId === objId; }).length
+      risks: (doc.risks || []).filter(function (x) { return x.objectiveId === objId; }).length,
+      raid: ['assumptions', 'issues', 'dependencies'].reduce(function (n, key) { return n + (doc[key] || []).filter(function (x) { return x && x.objectiveId === objId; }).length; }, 0)
     };
   }
 
@@ -4720,6 +4836,11 @@
     blankEffect: blankEffect,
     blankCause: blankCause,
     migrateProblem: migrateProblem,
+    // the RAID log (December 5)
+    RAID_LISTS: RAID_LISTS, RAID_IDS: RAID_IDS, RAID_MARGIN: RAID_MARGIN,
+    raidItems: raidItems, raidFind: raidFind, raidNextNo: raidNextNo, raidAdd: raidAdd, raidRemove: raidRemove,
+    raidFollowed: raidFollowed, raidAssumptionAttention: raidAssumptionAttention, raidIssueAttention: raidIssueAttention,
+    raidDepState: raidDepState,
     // pulled KPIs
     setPullSource: setPullSource, pulledResult: pulledResult, pulledValue: pulledValue, pulledTarget: pulledTarget, pulledTargetRule: pulledTargetRule, ordStepDueOn: ordStepDueOn, ordAreaTotal: ordAreaTotal, ordAreaQty: ordAreaQty, ordAreaUnit: ordAreaUnit, ordCalc: ordCalc, ordSpecNum: ordSpecNum, ordSpecShown: ordSpecShown, ordLineKind: ordLineKind, ordSpecFields: ordSpecFields, ordSpecPer: ordSpecPer, ordSpecUnits: ordSpecUnits, ordMadeLog: ordMadeLog, ordLineDone: ordLineDone, ordLineProg: ordLineProg,
     PULL_MEASURES: PULL_MEASURES, PULL_STATES: PULL_STATES, PULL_STATS: PULL_STATS,

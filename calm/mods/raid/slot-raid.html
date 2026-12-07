@@ -1,0 +1,156 @@
+<sc-if value="{{raid.showA}}" hint-placeholder-val="{{true}}">
+<section class="panel raid-sec" aria-labelledby="raid-a-h" data-k="raid-assumptions">
+  <div class="ph">
+    <span class="raid-l">A</span>
+    <div class="col g2 grow">
+      <div class="row g12"><h2 id="raid-a-h" class="h2">Assumptions</h2><span class="cnt">{{raid.a.count}}</span></div>
+      <span class="sub">What the plan takes as true before anyone has checked it: who checks it, how, and by when.</span>
+    </div>
+    <sc-if value="{{raid.a.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{raid.a.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add assumption</button></div></sc-if>
+  </div>
+  <sc-if value="{{!raid.a.has}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{raid.a.emptyText}}</div></sc-if>
+  <sc-if value="{{raid.a.has}}" hint-placeholder-val="{{true}}">
+    <div class="raid-tw">
+      <table class="tbl raid-tbl">
+        <thead><tr><th class="raid-c-no">No.</th><th>Assumption</th><th>Owner</th><th>Check by</th><th>Status</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
+        <tbody>
+          <sc-for list="{{raid.a.rows}}" as="ra" hint-placeholder-count="3">
+            <tr class="{{ra.cls}}" data-k="{{ra.k}}">
+              <td class="raid-c-no"><span class="raid-no">{{ra.tag}}</span></td>
+              <td class="raid-c-main">
+                <div class="col g4">
+                  <sc-if value="{{ra.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk ink raid-t" type="button" title="Edit assumption" autoFocus="{{ra.focus}}" onClick="{{ra.edit}}">{{ra.text}}</button></sc-if>
+                  <sc-if value="{{!ra.canEdit}}" hint-placeholder-val="{{false}}"><span class="raid-t">{{ra.text}}</span></sc-if>
+                  <sc-if value="{{ra.hasRides}}" hint-placeholder-val="{{true}}"><span class="raid-kv"><span class="raid-k">Rides on it</span><span>{{ra.rides}}</span></span></sc-if>
+                  <sc-if value="{{ra.hasHow}}" hint-placeholder-val="{{true}}"><span class="raid-kv"><span class="raid-k">How we’ll check</span><span>{{ra.how}}</span></span></sc-if>
+                  <sc-if value="{{ra.hasOutcome}}" hint-placeholder-val="{{false}}"><span class="raid-kv"><span class="raid-k">What we found</span><span>{{ra.outcome}}</span></span></sc-if>
+                  <sc-if value="{{ra.hasFollow}}" hint-placeholder-val="{{false}}">
+                    <span class="raid-kv"><span class="raid-k">What followed</span>
+                      <sc-if value="{{ra.followLink}}" hint-placeholder-val="{{true}}"><button class="lnk raid-fol" type="button" onClick="{{ra.followGo}}">{{ra.followText}}</button></sc-if>
+                      <sc-if value="{{!ra.followLink}}" hint-placeholder-val="{{false}}"><span class="{{ra.followCls}}">{{ra.followText}}</span></sc-if>
+                    </span>
+                  </sc-if>
+                </div>
+              </td>
+              <td class="raid-c-who"><!--@include mods/raid/part-owner.html O=ra.owner--></td>
+              <td class="raid-c-date"><div class="col g2"><span class="num">{{ra.check}}</span><span class="{{ra.checkCls}}">{{ra.checkSub}}</span></div></td>
+              <td class="raid-c-st"><span class="{{ra.stCls}}"><span class="dot"></span>{{ra.stWord}}</span></td>
+              <td class="raid-c-act"><!--@include mods/raid/part-more.html M=ra--></td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{raid.showI}}" hint-placeholder-val="{{true}}">
+<section class="panel raid-sec" aria-labelledby="raid-i-h" data-k="raid-issues">
+  <div class="ph">
+    <span class="raid-l">I</span>
+    <div class="col g2 grow">
+      <div class="row g12"><h2 id="raid-i-h" class="h2">Issues</h2><span class="cnt">{{raid.i.count}}</span></div>
+      <span class="sub">What is going wrong now, who owns it and by when it should be fixed. A risk that happens, an assumption proved wrong or a late dependency can raise one.</span>
+    </div>
+    <sc-if value="{{raid.i.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{raid.i.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Raise an issue</button></div></sc-if>
+  </div>
+  <sc-if value="{{!raid.i.has}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{raid.i.emptyText}}</div></sc-if>
+  <sc-if value="{{raid.i.has}}" hint-placeholder-val="{{true}}">
+    <div class="raid-tw">
+      <table class="tbl raid-tbl">
+        <thead><tr><th class="raid-c-no">No.</th><th>Issue</th><th>Priority</th><th>Owner</th><th>Raised</th><th>Fix by</th><th>Status</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
+        <tbody>
+          <sc-for list="{{raid.i.rows}}" as="ri" hint-placeholder-count="3">
+            <!--@include mods/raid/part-issue.html I=ri-->
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </sc-if>
+  <sc-if value="{{raid.i.hasDone}}" hint-placeholder-val="{{true}}">
+    <div class="raid-donebar"><button class="lnk muted" type="button" aria-expanded="{{raid.i.showDone}}" onClick="{{raid.i.toggleDone}}">{{raid.i.doneLabel}}</button></div>
+    <sc-if value="{{raid.i.showDone}}" hint-placeholder-val="{{false}}">
+      <div class="raid-tw raid-tw-done">
+        <table class="tbl raid-tbl">
+          <thead><tr><th class="raid-c-no">No.</th><th>Issue</th><th>Priority</th><th>Owner</th><th>Raised</th><th>Fix by</th><th>Status</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
+          <tbody>
+            <sc-for list="{{raid.i.doneRows}}" as="ri" hint-placeholder-count="1">
+              <!--@include mods/raid/part-issue.html I=ri-->
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </sc-if>
+  </sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{raid.showD}}" hint-placeholder-val="{{true}}">
+<section class="panel raid-sec" aria-labelledby="raid-d-h" data-k="raid-dependencies">
+  <div class="ph">
+    <span class="raid-l">D</span>
+    <div class="col g2 grow">
+      <div class="row g12"><h2 id="raid-d-h" class="h2">Dependencies</h2><span class="cnt">{{raid.d.count}}</span></div>
+      <span class="sub">What this objective needs from others, and when; below, what others need from it.</span>
+    </div>
+    <sc-if value="{{raid.d.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{raid.d.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add dependency</button></div></sc-if>
+  </div>
+  <div class="raid-sub"><h3 class="h3">We need</h3></div>
+  <sc-if value="{{!raid.d.has}}" hint-placeholder-val="{{false}}"><div class="empty">{{raid.d.emptyText}}</div></sc-if>
+  <sc-if value="{{raid.d.has}}" hint-placeholder-val="{{true}}">
+    <div class="raid-tw">
+      <table class="tbl raid-tbl">
+        <thead><tr><th class="raid-c-no">No.</th><th>What we need</th><th>From</th><th>Needed by</th><th>Expected</th><th>Status</th><th>Owner</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
+        <tbody>
+          <sc-for list="{{raid.d.rows}}" as="rd" hint-placeholder-count="3">
+            <tr class="{{rd.cls}}" data-k="{{rd.k}}">
+              <td class="raid-c-no"><span class="raid-no">{{rd.tag}}</span></td>
+              <td class="raid-c-main">
+                <div class="col g4">
+                  <sc-if value="{{rd.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk ink raid-t" type="button" title="Edit dependency" autoFocus="{{rd.focus}}" onClick="{{rd.edit}}">{{rd.what}}</button></sc-if>
+                  <sc-if value="{{!rd.canEdit}}" hint-placeholder-val="{{false}}"><span class="raid-t">{{rd.what}}</span></sc-if>
+                  <sc-if value="{{rd.hasNote}}" hint-placeholder-val="{{false}}"><span class="sub">{{rd.note}}</span></sc-if>
+                </div>
+              </td>
+              <td class="raid-c-from">
+                <div class="col g2">
+                  <span class="raid-srcn"><sc-if value="{{rd.hasSrcTag}}" hint-placeholder-val="{{true}}"><span class="tag">{{rd.srcTag}}</span></sc-if>{{rd.srcName}}</span>
+                  <span class="sub">{{rd.srcSub}}</span>
+                </div>
+              </td>
+              <td class="raid-c-date"><span class="num">{{rd.need}}</span></td>
+              <td class="raid-c-exp"><div class="col g2"><span class="raid-ink2">{{rd.exp}}</span><span class="sub">{{rd.expSub}}</span></div></td>
+              <td class="raid-c-st"><div class="col g2"><span class="{{rd.stCls}}"><span class="dot"></span>{{rd.stWord}}</span><span class="sub">{{rd.why}}</span></div></td>
+              <td class="raid-c-who"><!--@include mods/raid/part-owner.html O=rd.owner--></td>
+              <td class="raid-c-act"><!--@include mods/raid/part-more.html M=rd--></td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </sc-if>
+  <div class="raid-sub raid-sub2"><h3 class="h3">Others need from us</h3><span class="cnt">{{raid.d.othersCount}}</span><span class="sub">{{raid.d.othersLede}}</span></div>
+  <sc-if value="{{!raid.d.hasOthers}}" hint-placeholder-val="{{false}}"><div class="empty">{{raid.d.othersEmpty}}</div></sc-if>
+  <sc-if value="{{raid.d.hasOthers}}" hint-placeholder-val="{{true}}">
+    <div class="raid-tw">
+      <table class="tbl raid-tbl">
+        <thead><tr><th>Who</th><th>What they need</th><th>From us</th><th>Needed by</th><th>Expected</th><th>Status</th></tr></thead>
+        <tbody>
+          <sc-for list="{{raid.d.others}}" as="ro" hint-placeholder-count="2">
+            <tr class="raid-tr" data-k="{{ro.k}}">
+              <td class="raid-c-main"><div class="col g2"><span class="raid-t">{{ro.who}}</span><span class="sub">{{ro.whoSub}}</span></div></td>
+              <td>{{ro.what}}</td>
+              <td class="raid-c-from"><span class="raid-srcn"><sc-if value="{{ro.gateTag}}" hint-placeholder-val="{{true}}"><span class="tag">{{ro.gateTag}}</span></sc-if>{{ro.gateName}}</span></td>
+              <td class="raid-c-date"><span class="num">{{ro.need}}</span></td>
+              <td class="raid-c-exp"><div class="col g2"><span class="raid-ink2">{{ro.ours}}</span><span class="sub">{{ro.oursSub}}</span></div></td>
+              <td class="raid-c-st"><div class="col g2"><span class="{{ro.stCls}}"><span class="dot"></span>{{ro.stWord}}</span><span class="sub">{{ro.why}}</span></div></td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </sc-if>
+  <div class="raid-rule">{{raid.d.rule}}</div>
+</section>
+</sc-if>

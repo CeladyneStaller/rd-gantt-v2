@@ -1,0 +1,89 @@
+/* RAID log (December 5, 2026). Kit tokens only; every class starts with raid-. As in the FMEA: no opacity or
+   overflow on anything that holds a menu (the shell's click-away scrim would trap it). */
+.raid-l{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--ink-2);font-size:13px;font-weight:700}
+.raid-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.raid-mw{display:inline-block}
+.cw .raid-hot{z-index:33}
+.raid-menu{min-width:220px}
+
+/* the summary: four parts, each a filter */
+.raid-sum .ph{padding-bottom:12px}
+.raid-sum .ph,.raid-sec .ph,.raid-rph{flex-wrap:nowrap}
+.raid-sum .ph .act,.raid-sec .ph .act,.raid-rph .act{flex:none}
+.raid-rule-top{margin-top:-4px}
+.raid-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 20px 18px}
+.raid-card{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.raid-card:hover{border-color:var(--field-hover)}
+.raid-card.on{border-color:var(--accent);background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--accent)}
+.raid-card.on .raid-l{background:var(--surface);border-color:var(--accent-line);color:var(--accent-ink)}
+.raid-cn{font-size:12.5px;font-weight:600;color:var(--muted)}
+.raid-cv{font-size:13px;color:var(--ink-2)}
+.raid-cv b{font-size:20px;font-weight:600;color:var(--ink);margin-right:3px;font-variant-numeric:tabular-nums}
+.raid-card .sub{font-size:12.5px;line-height:1.35}
+.raid-catt{display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.raid-catt .dot{width:7px;height:7px}
+.raid-card.t-bad .raid-catt{color:var(--bad-ink)}
+.raid-card.t-warn .raid-catt{color:var(--warn-ink)}
+.raid-filt{display:flex;align-items:center;gap:12px;padding:0 20px 16px;font-size:13px;color:var(--muted)}
+
+/* the sections */
+.raid-sec .ph{align-items:flex-start}
+.raid-sec .ph .raid-l{margin-top:1px}
+.raid-sub{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;padding:0 20px 8px}
+.raid-sub .h3{margin:0}
+.raid-sub2{padding-top:10px}
+.raid-sec > .empty{padding:2px 20px 16px}
+.raid-tw{margin:0 20px 16px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.raid-tbl{font-size:13px}
+.raid-tbl th:first-child{border-top-left-radius:10px}
+.raid-tbl th:last-child{border-top-right-radius:10px}
+.raid-tbl td{vertical-align:top;padding:10px 12px}
+.raid-tbl tr.raid-att-bad td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+.raid-tbl tr.raid-att-warn td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.raid-tbl tr.raid-done .raid-t{color:var(--ink-2)}
+.raid-tbl tr.is-focus td{background:var(--accent-wash)}
+.raid-tbl tr.is-focus td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.raid-c-no{width:40px;white-space:nowrap}
+.raid-no{font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.raid-c-main{min-width:300px}
+.raid-c-who{width:132px;white-space:nowrap}
+.raid-c-date{width:100px;white-space:nowrap}
+.raid-c-st{width:150px}
+.raid-c-from{min-width:210px}
+.raid-c-exp{width:150px}
+.raid-c-act{width:44px;text-align:right}
+.raid-t{font-weight:500;line-height:1.4}
+.raid-kv{display:flex;gap:8px;font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.raid-k{flex:none;min-width:96px;font-size:12px;font-weight:600;color:var(--muted)}
+.raid-blocks{align-items:center}
+.raid-blocks .raid-k{min-width:0;margin-right:2px}
+.raid-out{font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.raid-fol{font-size:12.5px}
+.raid-next{font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.raid-who{white-space:nowrap}
+.raid-ink2{color:var(--ink-2)}
+.raid-srcn{line-height:1.45}
+.raid-srcn .tag{margin-right:6px;vertical-align:1px}
+.raid-ord .raid-no{color:var(--ink-2)}
+.raid-donebar{padding:0 20px 14px}
+.raid-tw-done{margin-top:-4px}
+.raid-rule{padding:2px 20px 16px;font-size:12.5px;color:var(--muted);line-height:1.45}
+
+/* the FMEA's causes: it happened */
+.raid-hap{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;height:22px;padding:0 8px;border:1px solid var(--bad-line);border-radius:999px;background:var(--bad-soft);color:var(--bad-ink);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.raid-hap.t-ok{border-color:var(--ok-line);background:var(--ok-soft);color:var(--ok-ink)}
+.raid-hap svg{flex:none}
+
+/* the sheets */
+.raid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.raid-opts{display:flex;flex-direction:column;gap:6px}
+.raid-opt{align-items:flex-start;padding:9px 11px;border:1px solid var(--line-2);border-radius:9px}
+.raid-opt input{margin-top:2px}
+.raid-opt .sub{font-size:12.5px}
+.raid-stl{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.raid-from svg{flex:none;margin-top:2px}
+
+/* the tab: the summary, then R, A, I and D */
+.raid-stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+.raid-rph{align-items:flex-start}
+.raid-rph .raid-l{margin-top:1px}

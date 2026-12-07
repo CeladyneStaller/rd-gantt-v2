@@ -1,4 +1,4 @@
-/* FMEA risk register scenarios (X-fmea). Run for both boards:
+/* FMEA risk register scenarios (X-fmea), the RAID log's R since December 5. Run for both boards:
      node test/sc_fmea.js out/xfmea/Main.dc.html
      node test/sc_fmea.js out/xfmea/Sales-A.dc.html
    Clicks and types like a person, then checks what is on screen, the stored
@@ -45,7 +45,7 @@ function pickStatus(within, aria, word) {
   s.click(aria, { within: within });
   s.click(role('menuitemradio', word), { within: within });
 }
-function goRisks() { if (s.c.state.tab !== 'risks') s.click('Risks'); }
+function goRisks() { if (s.c.state.tab !== 'risks') s.click('RAID log'); }
 /* through the shell's Settings sheet; falls back to the flag if the shell renames its controls */
 function setRo(on) {
   try {
@@ -81,14 +81,23 @@ s.step('risks are reshaped by RD.migrateProblem on load (adoptExec)', () => {
    name opens it here, highlighted. */
 const reviewRisks = () => s.c.MODS.review.api.items(s.c, s.c.ctx).filter((it) => it.type === 'risk');
 const headRisk = () => s.vals.sh.head.facts.find((f) => f.k === 'fact-risk');
+/* since December 5 the head's fact is the RAID log's (mods/raid): what needs attention there, the open high risks
+   among it (its R card) */
+const raidR = () => s.vals.raid.head.cards.find((c) => c.k === 'r');
+const raidHigh = () => (raidR().hasAtt ? Number(raidR().att.split(' ')[0]) : 0);
+const rSub = (r) => {
+  const open = r.openHigh + r.openMed + r.openLow;
+  const bits = [r.openHigh ? r.openHigh + ' high' : '', r.openMed ? r.openMed + ' medium' : '', r.openLow ? r.openLow + ' low' : ''].filter(Boolean);
+  return !r.total ? 'No problems yet' : !open ? 'Nothing open' : (bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : bits[0]) + ' open, worst RPN ' + r.worst;
+};
 const statusOfU = (u) => (u >= 200 ? 'off' : u >= 100 ? 'risk' : u > 0 ? 'ok' : 'done');
 const reviewLink = (txt) => (el) => el.tag === 'button' && /\breview-link\b/.test(el.attrs.class || '') && textOf(el).indexOf(txt) >= 0;
 s.step('overview: the head fact and the review rows show today\'s open-risk rollup; a name opens the problem', () => {
   s.ok(!s.has('Open high risks') && !s.has('Review risks'), 'the old Overview card is gone');
   const r = roll();
   s.eq('one high risk open in the sample', r.openHigh, 1);
-  s.eq('head fact = rollup.openHigh, red when any high', [headRisk().value, /t-bad/.test(headRisk().vcls)], [String(r.openHigh), true]);
-  s.eq('head sub-line uses total and worst open RPN', headRisk().detail, r.total + (r.total === 1 ? ' problem' : ' problems') + ', worst RPN ' + r.worst);
+  s.eq('the RAID log counts the open high risks (its R), and the head shows it in red', [raidHigh(), /t-bad/.test(headRisk().vcls), headRisk().label], [r.openHigh, true, 'RAID log']);
+  s.eq('its R card: what is open by band, and the worst open RPN', [raidR().n, raidR().sub], [String(r.openHigh + r.openMed + r.openLow), rSub(r)]);
   const rows = reviewRisks();
   s.eq('one review row per problem', rows.map((it) => it.id).sort(), probs().map((p) => p.rid).sort());
   probs().forEach((p) => {
@@ -118,12 +127,12 @@ if (EXEC) s.step('overview tone: amber for medium only, muted without problems (
   s.c.setState({ objId: 'OBJ-FC-2026Q4-01', divId: 'DIV-FC' }); s.render();
   const r = roll(s.c.D.docs['EXEC-DIV-FC'], 'OBJ-FC-2026Q4-01');
   s.eq('FC: worst open RPN 160 (medium)', [r.openHigh, r.openMed, r.worst], [0, 1, 160]);
-  s.eq('FC head fact amber', [headRisk().value, /t-warn/.test(headRisk().vcls)], ['0', true]);
+  s.eq('FC: a medium risk needs no attention, so the head is calm; the R card says what is open', [headRisk().value, /t-ok/.test(headRisk().vcls), raidR().sub, raidHigh()], ['0', true, rSub(r), 0]);
   s.eq('FC review row at risk (medium)', reviewRisks().map((it) => [it.status, it.row.stSub, it.row.rpnVal]), [['risk', 'Medium risk open', '160']]);
   s.c.setState({ objId: 'OBJ-FC-2026Q4-02' }); s.render();
-  s.eq('no problems: muted', [headRisk().value, headRisk().detail, /t-none/.test(headRisk().vcls)], ['0', 'No FMEA items', true]);
+  s.eq('no problems: muted', [headRisk().value, headRisk().detail, /t-none/.test(headRisk().vcls), raidR().sub], ['0', 'Nothing logged yet', true, 'No problems yet']);
   s.eq('no review rows', reviewRisks().length, 0);
-  s.expect('No FMEA problems yet. Add one on the Risks tab and its worst open cause shows here.');
+  s.expect('No FMEA problems yet. Add one on the RAID log tab and its worst open cause shows here.');
   s.c.setState({ objId: OBJ, divId: 'DIV-EL' }); s.render();
   s.clean('tones');
 });
@@ -131,7 +140,7 @@ if (EXEC) s.step('overview tone: amber for medium only, muted without problems (
 /* ================================================================= register */
 s.step('register: sorted by worst open RPN, badges, gate tags, knowns', () => {
   goRisks();
-  s.expect('FMEA risk register');
+  s.ok(s.has('Risks', { within: 'fmea-register' }) && s.has('FMEA', { within: 'fmea-register' }), 'the register is the RAID log\'s R: Risks, FMEA');
   const list = probs();
   const want = list.map((p) => ({ p: p, u: unres(p) })).sort((a, b) => b.u - a.u).map((x) => 'prob-' + x.p.rid);
   s.eq('order', reg().probs.map((p) => p.k), want);
@@ -188,12 +197,12 @@ s.step('status at every level, with toasts and the open-risk numbers following',
   goRisks();
   const p0 = probs().slice().sort((a, b) => unres(b) - unres(a))[0];
   const rid = p0.rid, K = 'prob-' + rid;
-  const before = roll();
+  const before = roll(), head0 = Number(headRisk().value);
   pickStatus(K, 'Problem status, ' + { open: 'Open', mitigating: 'Mitigating', resolved: 'Resolved' }[p0.status], 'Resolved');
   s.eq('problem status saved', prob(rid).status, 'resolved');
   s.expect('Problem marked resolved.');
   s.eq('resolved problem leaves the open-high count', roll().openHigh, before.openHigh - 1);
-  s.eq('the head fact follows', headRisk().value, String(before.openHigh - 1));
+  s.eq('the RAID log and the head follow', [raidHigh(), Number(headRisk().value)], [before.openHigh - 1, head0 - 1]);
   s.eq('the review row follows', reviewRisks().find((it) => it.id === rid).status, 'done');
   pickStatus(K, 'Problem status, Resolved', 'Open');
   s.eq('problem reopened', prob(rid).status, 'open');
@@ -311,7 +320,7 @@ s.step('add a problem: required statement, knowns, gate, modes, effects, causes,
   });
   s.ok(p.rid && p.knowns[0].kid && p.modes[0].mid && p.modes[0].effects[0].eid && p.modes[0].effects[0].causes[0].cid, 'ids allocated with RD.fmeaId');
   s.eq('new problem sorts first (RPN 240)', reg().probs[0].k, 'prob-' + p.rid);
-  s.eq('open-high count includes it', headRisk().value, String(roll().openHigh));
+  s.eq('the RAID log counts it', raidHigh(), roll().openHigh);
   s.eq('and the review lists it, off track', reviewRisks().find((it) => it.id === p.rid).status, 'off');
   s.clean('after add');
 });
@@ -562,7 +571,7 @@ s.step('read-only: register visible, every editing control gone, data untouched'
   setRo(true);
   goRisks();
   s.ok(s.c.isRo(), 'read-only on');
-  s.expect('FMEA risk register');
+  s.ok(s.has('Risks', { within: 'fmea-register' }), 'the register is there');
   s.ok(!s.has('Add problem'), 'no Add problem');
   s.ok(!s.has('~Problem status,') && !s.has('~Cause status,'), 'statuses are plain dot and word');
   s.ok(!s.has('~Remove cause') && !s.has('~More actions for'), 'no remove or delete');

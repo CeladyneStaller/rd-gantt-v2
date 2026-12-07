@@ -1,0 +1,39 @@
+<sc-if value="{{raid.head}}" hint-placeholder-val="{{true}}">
+<section class="panel raid-sum" aria-labelledby="raid-h" data-k="raid-log">
+  <div class="ph">
+    <div class="col g2 grow">
+      <div class="row g12"><h2 id="raid-h" class="h2">RAID log</h2><span class="cnt">{{raid.head.count}}</span></div>
+      <span class="sub">{{raid.head.lede}}</span>
+    </div>
+    <sc-if value="{{raid.head.canEdit}}" hint-placeholder-val="{{true}}">
+      <div class="act">
+        <div class="{{raid.head.add.cls}}" onKeyDown="{{raid.head.add.key}}">
+          <button class="btn sm" type="button" aria-haspopup="menu" aria-expanded="{{raid.head.add.open}}" onClick="{{raid.head.add.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+          <sc-if value="{{raid.head.add.open}}" hint-placeholder-val="{{false}}">
+            <div class="menu r raid-menu" role="menu" aria-label="Add to the RAID log">
+              <sc-for list="{{raid.head.add.items}}" as="mi" hint-placeholder-count="4"><button class="{{mi.cls}}" type="button" role="menuitem" onClick="{{mi.go}}">{{mi.label}}</button></sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+  <div class="raid-cards" role="group" aria-label="Show one part of the log">
+    <sc-for list="{{raid.head.cards}}" as="rc" hint-placeholder-count="4">
+      <button class="{{rc.cls}}" type="button" aria-pressed="{{rc.pressed}}" onClick="{{rc.pick}}">
+        <span class="raid-l">{{rc.letter}}</span>
+        <span class="col g2 grow">
+          <span class="raid-cn">{{rc.name}}</span>
+          <span class="raid-cv"><b>{{rc.n}}</b> {{rc.nWord}}</span>
+          <span class="sub">{{rc.sub}}</span>
+          <sc-if value="{{rc.hasAtt}}" hint-placeholder-val="{{true}}"><span class="raid-catt"><span class="dot"></span>{{rc.att}}</span></sc-if>
+        </span>
+      </button>
+    </sc-for>
+  </div>
+  <sc-if value="{{raid.head.filtered}}" hint-placeholder-val="{{false}}">
+    <div class="raid-filt"><span>{{raid.head.filterText}}</span><button class="lnk" type="button" onClick="{{raid.head.showAll}}">Show all four</button></div>
+  </sc-if>
+  <div class="raid-rule raid-rule-top">{{raid.head.rule}}</div>
+</section>
+</sc-if>

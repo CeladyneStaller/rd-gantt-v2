@@ -546,7 +546,7 @@ add('Execution and Sales: the kanban has its own tab, and there is no Tasks tab'
     const p = r.page;
     const tabs = (await p.locator('[aria-label="Objective sections"]').getByRole('button').allInnerTexts()).map((t) => t.trim());
     /* Orders (November 9) on an objective switched on for them: Sales' pilot objective takes orders */
-    T.eq(app + ': tabs (Sales: no Experiments since November 3)', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban'].concat(app === 'sales' ? ['Orders', 'Risks'] : ['Risks', 'Experiments']));
+    T.eq(app + ': tabs (Sales: no Experiments since November 3)', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban'].concat(app === 'sales' ? ['Orders', 'RAID log'] : ['RAID log', 'Experiments']));   // the Risks tab became the RAID log (December 5)
     T.eq(app + ': no Up next on the Overview (tasks removed October 15)', await p.getByText('Up next', { exact: true }).count(), 0);
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
     await p.waitForSelector('[data-k="gates-panel"]');
@@ -596,11 +596,11 @@ add('Sales: no Experiments tab; a link to it opens the Overview, and the stored 
   await waitText(r, 'Loaded ');
   const p = r.page;
   const tabs = (await p.locator('[aria-label="Objective sections"]').getByRole('button').allInnerTexts()).map((t) => t.trim());
-  T.eq('sales: the tabs, no Experiments', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks']);   // Orders: it takes orders (November 9)
+  T.eq('sales: the tabs, no Experiments', tabs, ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log']);   // Orders: it takes orders (November 9)
   T.eq('sales: ?tab=exp opens the Overview', await p.locator('[aria-label="Objective sections"] [aria-current="page"]').innerText().then((t) => t.trim()), 'Overview');
   T.eq('sales: no Current step card, no logic tree, nothing about experiments', [await p.locator('[data-k="ov-step"]').count(), await p.locator('[data-k="etb"]').count(), await p.locator('[data-k="current-step"]').count(), await p.getByText('Open experiments').count(), await p.getByText('Record outcome').count()], [0, 0, 0, 0, 0]);
   T.ok((await p.locator('.ov-three > [data-k]').count()) === 2, 'sales: Latest readings and Initiative metrics side by side');
-  for (const t of ['Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks', 'Overview']) await p.getByRole('button', { name: t, exact: true }).click();
+  for (const t of ['Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log', 'Overview']) await p.getByRole('button', { name: t, exact: true }).click();
   T.eq('sales: going through every tab writes nothing', stateWrites(r).length, 0);
   T.eq('sales: the stored tree is as it was', JSON.stringify((((await broker.get('BIZ-DIV-BD')).doc || {}).etbTrees || {})['OBJ-BD-2026Q4-01'] || null), before);
   T.eq('sales: no errors', clean(r), []);
@@ -1142,7 +1142,7 @@ add('Execution and Sales: views by direct link, editable and read-only', async (
     await r.page.waitForSelector('[data-k="gates-panel"]');
     await live.waitFor(async () => (await r.page.locator('[data-k="view-status"]').innerText()).includes('Saved'), { timeout: 10000, what: app + ': loaded' });
     T.ok(/ \/ Stage-gates$/.test(await crumbText(r.page)), app + ': the top label ends in Stage-gates');
-    T.eq(app + ': the Stage-gates panel', await r.page.locator('.shl-facts .fact .sub:first-child').allInnerTexts(), ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'Open high risk']);
+    T.eq(app + ': the Stage-gates panel', await r.page.locator('.shl-facts .fact .sub:first-child').allInnerTexts(), ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'RAID log']);   // where Open high risk was (December 5)
     T.eq(app + ': the schedule note, no End objective', [await r.page.locator('[data-k="plan-active"], [data-k="alarm"]').count(), await r.page.getByRole('button', { name: 'End objective', exact: true }).count()], [1, 0]);
     await r.page.locator('button.chip[aria-label^="Chained:"]').first().click();
     await live.waitFor(async () => puts(r).some((x) => x.path === '/state/' + docId && x.status === 200), { timeout: 10000, what: app + ': the view\'s save' });
@@ -3315,7 +3315,7 @@ add('My Projects: a header opens its view of the objective in a new tab', async 
   const [t2] = await Promise.all([r.ctx.waitForEvent('page'), rk.click()]);
   await t2.waitForLoadState('load');
   await t2.waitForFunction(() => document.body && document.body.innerText.includes('Loaded Electrolyzer.'), null, { timeout: 20000 });
-  T.eq('Execution on the Risks tab', await t2.evaluate(() => { const b = document.querySelector('nav[aria-label="Objective sections"] [aria-current="page"]'); return b ? b.textContent.trim() : ''; }), 'Risks');
+  T.eq('Execution on the RAID log tab', await t2.evaluate(() => { const b = document.querySelector('nav[aria-label="Objective sections"] [aria-current="page"]'); return b ? b.textContent.trim() : ''; }), 'RAID log');
   await t2.close();
   T.eq('no hand-off left in this tab', await r.page.evaluate(() => sessionStorage.getItem('celadyne-calm-open')), null);
   T.eq('nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
@@ -4262,6 +4262,73 @@ add('Tentative goals: Planning makes an initiative and an objective tentative an
   T.eq('Planning wrote only the portfolio', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/portfolio']);
   T.eq('Planning: no errors', clean(r), []);
   } finally { if (hubSite) await hubSite.close(); await r.close(); }
+});
+
+/* ---------------------------------------------------------------------------------------------- the RAID log */
+add('RAID log: Execution keeps assumptions and issues in its division\'s document, numbered on; Sales\' dependency reads Execution\'s stage-gate', async () => {
+  /* December 5: the Risks tab became each objective's RAID log, the FMEA its R. What Execution adds goes to EXEC-DIV-EL,
+     numbered A5 and I5 after the sample's four, and a reload keeps it. Sales' D1 needs Execution's 500 h screen (SG-A2):
+     it reads that gate from Execution's document, so the gate passed there is delivered in Sales. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const OBJ = 'OBJ-EL-2026Q4-01', GATE = 'SG-EL-2026Q4-01-2';
+  let today = null;   // the page's own day (its local date, as liveToday works it out)
+  const tab = (p) => p.locator('[aria-label="Objective sections"]').getByRole('button', { name: 'RAID log', exact: true }).click();
+  const r = await page(FILES.execution + '?objective=' + OBJ);
+  const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+  try {
+    await waitText(r, 'Loaded Electrolyzer.');
+    today = await p.evaluate(() => { const n = new Date(); return Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(2020, 0, 1)) / 86400000); });
+    T.ok((await p.locator('.shl-facts .fact .sub:first-child').allInnerTexts()).includes('RAID log'), 'the head: RAID log, where Open high risk was');
+    await tab(p);
+    await waitText(r, '16 items');
+    await p.locator('[data-k="raid-assumptions"]').getByRole('button', { name: 'Add assumption', exact: true }).click();
+    await ed.getByLabel('What the plan takes as true').fill('The stack holds 30 bar at 80 °C');
+    await ed.locator('.sh-foot').getByRole('button', { name: 'Add assumption', exact: true }).click();
+    await waitText(r, 'Assumption added.');
+    await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.assumptions || []).length === 5, { timeout: 10000, what: 'the assumption on the broker' });
+    let doc = (await broker.get('EXEC-DIV-EL')).doc;
+    const a5 = doc.assumptions.find((a) => a.no === 5) || {};
+    T.eq('on the broker: A5, to check, numbered on', [a5.text, a5.status, a5.objectiveId, a5.owner, doc.raidSeq[OBJ].a], ['The stack holds 30 bar at 80 °C', 'check', OBJ, CTO.email, 5]);
+    await p.getByRole('button', { name: 'It happened: raise an issue from PTFE creeps above 70 °C under the 30 N·m clamp load', exact: true }).click();
+    await ed.locator('.sh-foot').getByRole('button', { name: 'Raise issue', exact: true }).click();
+    await waitText(r, 'Issue raised.');
+    await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.issues || []).length === 5, { timeout: 10000, what: 'the issue on the broker' });
+    doc = (await broker.get('EXEC-DIV-EL')).doc;
+    const i5 = doc.issues.find((i) => i.no === 5) || {};
+    T.eq('the issue, from the FMEA\'s cause', [i5.priority, i5.from, i5.blocks, i5.raised, i5.raisedBy, doc.raidSeq[OBJ].i], ['high', { kind: 'risk', rid: 'r_el_seal', cid: 'c_el_seal_1' }, [GATE], today, CTO.email, 5]);
+    T.ok(doc.risks.some((x) => x.rid === 'r_el_seal' && x.objectiveId === OBJ), 'its cause stays in the FMEA');
+    await p.reload();
+    await waitText(r, 'Loaded Electrolyzer.');
+    await tab(p);
+    await waitText(r, 'The stack holds 30 bar at 80 °C');
+    T.eq('after a reload: the cause shows its issue', await p.getByRole('button', { name: /^I5 · happened / }).count(), 1);
+    T.eq('Execution wrote only its division\'s document', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/EXEC-DIV-EL']);
+    T.eq('Execution: no errors', clean(r), []);
+  } finally { await r.close(); }
+  /* Sales: D1 as Execution's gate stands, then delivered once the gate passes there */
+  const dep = (await broker.get('BIZ-DIV-BD')).doc.dependencies.find((d) => d.no === 1);
+  const gate0 = (await broker.get('EXEC-DIV-EL')).doc.stageGates.find((g) => g.id === GATE);
+  const WORD = { done: 'Delivered', late: 'Late', risk: 'At risk', ok: 'On track' };
+  const sv = await page(FILES.sales + '?division=DIV-BD&objective=OBJ-BD-2026Q4-01');
+  try {
+    await waitText(sv, 'Loaded ');
+    await tab(sv.page);
+    const row = sv.page.locator('[data-k="raid-d-' + dep.did + '"]');
+    await row.waitFor();
+    const want = WORD[RD.raidDepState(dep, gate0, today).key];
+    T.ok((await row.innerText()).includes(want), 'Sales: D1 ' + want + ', as Execution\'s SG-A2 stands');
+  } finally { await sv.close(); }
+  await broker.saveAs('EXEC-DIV-EL', (d) => { d.stageGates.find((g) => g.id === GATE).actualDate = today - 1; });
+  const sv2 = await page(FILES.sales + '?division=DIV-BD&objective=OBJ-BD-2026Q4-01');
+  try {
+    await waitText(sv2, 'Loaded ');
+    await tab(sv2.page);
+    const row = sv2.page.locator('[data-k="raid-d-' + dep.did + '"]');
+    await row.waitFor();
+    T.ok(/Delivered/.test(await row.innerText()), 'the gate passed in Execution: delivered in Sales');
+    T.eq('Sales wrote nothing', stateWrites(sv2).length, 0);
+    T.eq('Sales: no errors', clean(sv2), []);
+  } finally { await sv2.close(); }
 });
 
 add('Hub: signs in through the broker, which keeps its users and settings; the page holds no key', async () => {

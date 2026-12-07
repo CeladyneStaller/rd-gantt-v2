@@ -33,6 +33,10 @@ const fresh = () => { s = new Sim(file); return s; };
 const openSettings = () => { s.click('Settings'); return s; };
 const closeSheets = () => { s.c.closeAllSheets(); s.render(); return s; };
 const fact = (k) => s.vals.sh.head.facts.find((f) => f.k === 'fact-' + k);
+/* the RAID log's fact (December 5), where Open high risk was (test/raid_expect.js); Sales' orders by the module's
+   own rows: a late or at-risk order */
+const raidExpect = require('./raid_expect');
+const orderAtt = () => (SALES ? { late: s.vals.raid.d.rows.filter((r) => /^raid-o-/.test(r.k) && /raid-att-bad/.test(r.cls)).length, risk: s.vals.raid.d.rows.filter((r) => /^raid-o-/.test(r.k) && /raid-att-warn/.test(r.cls)).length } : null);
 const pickDivision = (name) => { s.click(PICKER); s.click('~' + name, { within: 'Divisions' }); return s; };
 const pickObjective = (statement) => { s.click('~' + statement, { within: 'Objectives' }); return s; };
 const sheetKind = () => (s.c.sheet() ? s.c.sheet().kind : '');
@@ -82,14 +86,14 @@ function headNumbers(label) {
   const pass = st.filter((x) => x === 'passed' || x === 'passed-late').length, over = st.filter((x) => x === 'overdue').length;
   const gh = RD.objectiveGateReadiness(o.id, em, td);
   const casc = RD.cascade(P, em, td);
-  const roll = RD.fmeaRollup(RD.fmeaProblemsFor(d, o.id), (gid) => { const g = d.stageGates.find((x) => x.id === gid); const c = g ? RD.classifyGate(g, td) : ''; return c === 'passed' || c === 'passed-late'; });
   const h = s.vals.sh.head;
   s.eq(label + ': score', h.score.big, sc == null ? '—' : String(Math.round(sc)));
   s.eq(label + ': partial without discount', h.score.partial ? h.score.partialText : '', opc && raw != null ? 'Partial check-in, ' + Math.round(raw) + ' without discount' : '');
   s.eq(label + ': KR fact', [fact('krs').value, fact('krs').detail], [String(krs.length), krOn + ' on track' + (opc ? ', ' + opc + ' partial' : '')]);
   s.eq(label + ': gates fact', [fact('gates').value, fact('gates').detail], [String(gates.length), pass + ' passed, ' + over + ' overdue']);
   s.eq(label + ': gate health', fact('health').value, gh == null ? '—' : Math.round(gh) + '%');
-  s.eq(label + ': open high risk', [fact('risk').value, fact('risk').detail], [String(roll.openHigh), roll.total ? roll.total + ' problem' + (roll.total === 1 ? '' : 's') + ', worst RPN ' + roll.worst : 'No FMEA items']);
+  const rx = raidExpect(RD, s.c.D.docs, d, o.id, td, orderAtt());
+  s.eq(label + ': RAID log', [fact('risk').label, fact('risk').value, fact('risk').detail, /t-(\w+)/.exec(fact('risk').vcls)[1]], ['RAID log', rx.value, rx.detail, rx.tone]);
   const slip = casc.objectiveScheduleSlip[o.id];
   const end = RD.objectiveEndState(d.objectiveState, o.id);
   if (!end && slip != null) s.ok(slip > 0 ? fact('schedule').detail.indexOf(slip + ' day') >= 0 : /on schedule/.test(fact('schedule').detail), label + ': schedule slip ' + slip + ' shown: ' + fact('schedule').detail);
@@ -1075,8 +1079,8 @@ s.step('tabs', () => {
   fresh();
   /* no Tasks tab (removed October 15: the Kanban covers that work); Sales has no Experiments tab (November 3);
      Orders (November 9) on an objective switched on for orders, as the sample's first objective in both apps is */
-  s.eq('the tabs', s.vals.sh.tabs.map((x) => x.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks'].concat(SALES ? [] : ['Experiments']));
-  ['Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks'].concat(SALES ? [] : ['Experiments'], ['Overview']).forEach((t) => {
+  s.eq('the tabs', s.vals.sh.tabs.map((x) => x.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log'].concat(SALES ? [] : ['Experiments']));
+  ['Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log'].concat(SALES ? [] : ['Experiments'], ['Overview']).forEach((t) => {
     s.click(t, { within: 'Objective sections' });
     s.eq('tab ' + t, s.vals.sh.tabs.find((x) => x.label === t).cur, 'page');
     s.clean('tab ' + t);
@@ -1117,7 +1121,7 @@ if (SALES) {
     s.flush(700);
     s.ok(hasToast('1 objective recovered.'), 'recovered toast');
     s.expect('1 objective recovered.');
-    s.eq('source emptied', RD.objectivePayloadCounts(pt(), 'OBJ-BD-2027Q1-01'), { keyResults: 0, kpis: 0, stageGates: 0, tasks: 0, boards: 0, risks: 0 });
+    s.eq('source emptied', RD.objectivePayloadCounts(pt(), 'OBJ-BD-2027Q1-01'), { keyResults: 0, kpis: 0, stageGates: 0, tasks: 0, boards: 0, risks: 0, raid: 0 });
     const sum = {}; Object.keys(here0).forEach((k) => { sum[k] = here0[k] + there0[k]; });
     s.eq('moved here (nothing lost, nothing doubled)', RD.objectivePayloadCounts(bd(), 'OBJ-BD-2027Q1-01'), sum);
     s.ok(bd().kpiUpdates.some((u) => u.id === 'UPD-HL-1'), 'readings moved with their KPI');

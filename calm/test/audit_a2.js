@@ -1096,7 +1096,7 @@ function fmea() {
   const KEY = SALES ? 'BIZ-DIV-BD' : 'EXEC-DIV-EL';
   const OBJ = SALES ? 'OBJ-BD-2026Q4-01' : 'OBJ-EL-2026Q4-01';
   const s = fresh();
-  tab(s, 'Risks');
+  tab(s, 'RAID log');
   const passedGate = (doc, gid) => { if (!gid) return false; const g = doc.stageGates.find((x) => x.id === gid); if (!g) return false; const st = RD.classifyGate(g, TODAY); return st === 'passed' || st === 'passed-late'; };
 
   s.step('F56 F57 F60 F61 register order, RPN badges, gate tags, knowns and notes follow today\'s rules', () => {
@@ -1127,10 +1127,10 @@ function fmea() {
     });
     const roll = RD.fmeaRollup(probs, (gid) => passedGate(doc, gid));
     /* the Overview's "Open high risks" card became the head's Open high risk fact plus the review table's Risks rows
-       (October 15): the same rollup numbers */
-    const hf = s.vals.sh.head.facts.find((f) => f.k === 'fact-risk');
-    s.eq('open high-risk count (today\'s fmeaRollup)', hf.value, String(roll.openHigh));
-    s.eq('header card sub-line', hf.detail, roll.total ? roll.total + (roll.total === 1 ? ' problem' : ' problems') + ', worst RPN ' + roll.worst : 'No FMEA items');
+       (October 15), and that fact the RAID log's (December 5): its R card counts the open high risks */
+    const rc = s.vals.raid.head.cards.find((c) => c.k === 'r');
+    s.eq('open high-risk count (today\'s fmeaRollup), the RAID log\'s R', [rc.hasAtt ? Number(rc.att.split(' ')[0]) : 0, rc.n], [roll.openHigh, String(roll.openHigh + roll.openMed + roll.openLow)]);
+    s.eq('its worst open RPN', roll.total && roll.openHigh + roll.openMed + roll.openLow ? / worst RPN (\d+)$/.exec(rc.sub)[1] : '', roll.total && roll.openHigh + roll.openMed + roll.openLow ? String(roll.worst) : '');
     const rr = s.c.MODS.review.api.items(s.c, s.c.ctx).filter((it) => it.type === 'risk');
     s.eq('review rows off track = open high', rr.filter((it) => it.status === 'off').length, roll.openHigh);
     s.clean('register');
@@ -1952,7 +1952,7 @@ function readOnly() {
 
   s.step('R03 read-only Risks: no add, edit, status changes or delete; statuses read as dot and word', () => {
     if (!SALES) pickObj(s, 'Qualify the 10-cell');
-    tab(s, 'Risks');
+    tab(s, 'RAID log');
     const reg = s.vals.fmea.reg;
     s.eq('view only', [reg.canEdit, s.has('Add problem')], [false, false]);
     s.eq('no problem menus or status menus', [s.has('~More actions'), s.has('Change status')], [false, false]);

@@ -68,10 +68,14 @@
   ],
   "boards": [],
   "risks": [],
+  "assumptions": [],
+  "issues": [],
+  "dependencies": [],
   "planVersions": [],
   "catchupPlans": [],
   "objectiveState": [],
   "gateMode": {},
   "chainGatesByDate": {},
-  "etbTrees": {}
+  "etbTrees": {},
+  "raidSeq": {}
 }

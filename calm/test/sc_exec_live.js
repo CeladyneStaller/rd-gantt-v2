@@ -1015,7 +1015,7 @@ step('an editable view saves through the broker', async () => {
   s.eq('one PUT of this division\'s document, from this page', [puts.length, puts[0] && puts[0].body && puts[0].body.client], [1, 'calm-1']);
   s.eq('the workstream is independent on the broker', B.doc(K_.key).stageGateSets.find((x) => x.objectiveId === VIEW_OBJ).chained, false);
   s.ok(/Saved/.test(pill(s)), 'the top label: ' + pill(s));
-  s.eq('the Stage-gates panel', s.vals.sh.head.facts.map((f) => f.label), ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'Open high risk']);
+  s.eq('the Stage-gates panel', s.vals.sh.head.facts.map((f) => f.label), ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'RAID log']);
 });
 
 step('links from a live view open new browser tabs at whole addresses', async () => {
@@ -1098,7 +1098,7 @@ step('a view page with no token or a refused one: what to do, without Settings t
 if (SALES) {
   const SRC = 'BIZ-DIV-PT', MINE = 'BIZ-DIV-BD', OBJ = 'OBJ-BD-2027Q1-01';
   const cnt = (d) => RD.objectivePayloadCounts(d || {}, OBJ);
-  const ZERO = { keyResults: 0, kpis: 0, stageGates: 0, tasks: 0, boards: 0, risks: 0 };
+  const ZERO = { keyResults: 0, kpis: 0, stageGates: 0, tasks: 0, boards: 0, risks: 0, raid: 0 };
   const plus = (a, b) => { const o = {}; Object.keys(a).forEach((k) => { o[k] = a[k] + b[k]; }); return o; };
   async function openRecover(o) {
     const s = await boot(Object.assign({ search: '?division=DIV-BD' }, o || {}));
@@ -1134,6 +1134,20 @@ if (SALES) {
     s.click('Recover stranded execution data');
     s.expect('No stranded execution data found for this division’s objectives.');
     s.clean('recovered');
+  });
+  step('Sales recover: an objective\'s RAID log alone is found and moved, its numbering with it (December 5)', async () => {
+    const OBJ2 = 'OBJ-BD-2026Q4-01';
+    const docs = JSON.parse(JSON.stringify(SAMPLE.docs));
+    docs[SRC].assumptions = (docs[SRC].assumptions || []).concat([{ aid: 'a_stray_7', objectiveId: OBJ2, no: 7, text: 'Left behind', status: 'check' }]);
+    docs[SRC].raidSeq = Object.assign({}, docs[SRC].raidSeq || {}, { [OBJ2]: { a: 7 } });
+    const s = await openRecover({ docs: docs });
+    s.expect('1 RAID log item stranded in Partnerships');
+    s.click('Move it all here');
+    await settle(s);
+    s.expect('2 objectives recovered.');
+    const mine = B.doc(MINE), src = B.doc(SRC);
+    s.eq('moved here on the broker, numbered on; gone from the source', [mine.assumptions.some((a) => a.aid === 'a_stray_7'), mine.raidSeq[OBJ2], src.assumptions.some((a) => a.aid === 'a_stray_7'), OBJ2 in (src.raidSeq || {})], [true, { a: 7, i: 2, d: 2 }, false, false]);
+    s.clean('the RAID log recovered');
   });
   step('Sales recover: a refused write here never touches the source', async () => {
     const s = await openRecover();
@@ -1443,7 +1457,7 @@ step('usage: the page counts its opening, tabs, sheets, saves and active minutes
     s.click('Kanban', { within: 'Objective sections' });
     s.advance(61000); await settle(s);
     B.once({ method: 'POST', path: '/usage', offline: true });
-    s.click('Risks', { within: 'Objective sections' });
+    s.click('RAID log', { within: 'Objective sections' });
     s.advance(61000); await settle(s);
     s.eq('a refused or lost send: the save state and the connection are as they were', [s.c.state.save.state, !!s.c.state.sim.offline], [saveBefore, offBefore]);
     s.ok(!toasts(s).some((t) => /usage/i.test(t)), 'and nothing is said about it');

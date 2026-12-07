@@ -9,7 +9,8 @@
      REPAIR.orders(doc)                 the shared Orders document: ORD.repair (fills what is missing, keeps
                                         every field it doesn't know)
      REPAIR.portfolio(P)                missing lists filled (today's blankPortfolio merge)
-     REPAIR.exec(doc)                   missing lists filled (blankExec), workstream clean-up
+     REPAIR.exec(doc)                   missing lists filled (blankExec; the RAID log's three lists and raidSeq
+                                        since December 5), workstream clean-up
                                         (migrateStageGateSets without today's forced chaining: the
                                         Independent setting sticks), FMEA problems reshaped
                                         (RD.migrateProblem), milestone step due dates as ISO strings
@@ -25,8 +26,8 @@ const REPAIR = (function () {
   function arr(o, keys) { keys.forEach((k) => { if (!Array.isArray(o[k])) o[k] = []; }); }
   function obj(o, keys) { keys.forEach((k) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); }
   const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState'];
-  const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans'];
-  const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees'];
+  const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans', 'assumptions', 'issues', 'dependencies'];
+  const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees', 'raidSeq'];
   const SPEC_LISTS = ['keyResults', 'stageGates', 'kpis', 'kpiUpdates'];
 
   function blank(kind) {

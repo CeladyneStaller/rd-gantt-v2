@@ -79,7 +79,7 @@ s.step('"Link to this view" sits beside the four tabs that have a view', () => {
   s.clean('first frame');
   s.ok(s.vals.sh.full && !s.vals.sh.vw, 'the whole app');
   ['Overview', 'Key results', 'Stage-gates', 'Kanban'].forEach((t) => { tab(t); s.ok(has('~Link to this view'), 'on ' + t); });
-  ['Risks'].concat(SALES ? [] : ['Experiments']).forEach((t) => { tab(t); s.ok(!has('~Link to this view'), 'not on ' + t); });   // Sales has no Experiments tab since November 3
+  ['RAID log'].concat(SALES ? [] : ['Experiments']).forEach((t) => { tab(t); s.ok(!has('~Link to this view'), 'not on ' + t); });   // Sales has no Experiments tab since November 3
   tab('Overview');
   s.c.setState({ ro: true }); s.render();
   s.ok(has('~Link to this view'), 'in the read-only preview too: a link changes nothing');
@@ -139,7 +139,7 @@ s.step('the Overview view: the top label, the head with the app\'s panel, then t
   s.expect(OBJ_NAME);
   s.expect('Week 2 of 13');
   s.eq('the app\'s five facts, as in the app', JSON.stringify(facts()), app.facts);
-  s.eq('the five', facts().map((f) => f.label), ['Key results', 'Stage-gates', 'Gate health', 'Schedule', 'Open high risk']);
+  s.eq('the five', facts().map((f) => f.label), ['Key results', 'Stage-gates', 'Gate health', 'Schedule', 'RAID log']);
   s.eq('and its schedule note', JSON.stringify(s.vals.sh.head.sched), app.sched);
   s.ok(has((el) => el.attrs['data-k'] === 'review'), 'the review table');
   s.ok(has((el) => el.attrs['data-k'] === 'kpi-latest') && has((el) => el.attrs['data-k'] === 'ov-step') === !SALES && has((el) => el.attrs['data-k'] === 'initm'), SALES ? 'the two cards (no Current step in Sales since November 3)' : 'the three cards');
@@ -154,7 +154,7 @@ s.step('the Overview view: the top label, the head with the app\'s panel, then t
 
 const VIEW_FACTS = {
   'Key results': ['Key results', 'On pace', 'KPIs', 'Milestone steps'],
-  'Stage-gates': ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'Open high risk'],
+  'Stage-gates': ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'RAID log'],
   Kanban: ['Tiles', 'Stages overdue', 'Next stage due', 'Swimlane deadline']
 };
 [['Key results', 'kr-panel', SALES ? 'Sign three pilot agreements' : 'Qualify the second-source bipolar plate', 'Add key result'],
@@ -463,7 +463,7 @@ s.step('Risks rows and Current step open the app\'s tab (Sales: Risks only, sinc
   s.click('~Link to this view');
   s.click('Open in a new tab');
   const risk = review().groups.find((g) => g.label === 'Risks').rows.find((r) => r.isRow && r.hasLink);
-  s.eq('says where it goes', risk.linkTitle, 'Open on the Risks tab of ' + APPWORD + ', in a new tab');
+  s.eq('says where it goes', risk.linkTitle, 'Open on the RAID log tab of ' + APPWORD + ', in a new tab');
   s.click(link(risk.name));
   s.eq('the whole app on Risks, the problem highlighted', [s.c.state.view, s.c.ctx.tab, !!s.c.state.fmea_focus], ['', 'risks', true]);
   s.ok(hasSide() && hasTabs(), 'the whole app');
@@ -491,7 +491,7 @@ s.step('a view\'s empty rows name the app\'s tab', () => {
   s.click('~Link to this view');
   s.click('Open in a new tab');
   s.expect('No kanban board yet. Add one on the Kanban tab of ' + APPWORD + ' to track work through stages.');
-  s.expect('No FMEA problems yet. Add one on the Risks tab of ' + APPWORD + ' and its worst open cause shows here.');
+  s.expect('No FMEA problems yet. Add one on the RAID log tab of ' + APPWORD + ' and its worst open cause shows here.');
   if (SALES) s.ok(!s.has('~No current experiment'), 'Sales: nothing about experiments (no Experiments tab since November 3)');
   else s.expect('No current experiment. Plan one in the logic tree on the Experiments tab of ' + APPWORD + '.');
   s.clean('empty rows');

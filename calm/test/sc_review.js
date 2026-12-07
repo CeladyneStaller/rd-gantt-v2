@@ -661,7 +661,7 @@ s.step('an objective with nothing yet: each section says what to add; Add key re
   s.expect('No key results yet. Without one the objective has no score.');
   s.expect('No stage-gates yet. Add the checkpoints this objective has to clear on the Stage-gates tab.');
   s.expect('No kanban board yet. Add one on the Kanban tab to track work through stages.');
-  s.expect('No FMEA problems yet. Add one on the Risks tab and its worst open cause shows here.');
+  s.expect('No FMEA problems yet. Add one on the RAID log tab and its worst open cause shows here.');
   s.eq('no bars without items', V().groups.map((g) => g.hasBar), [false, false, false, false]);
   s.click('Add key result', { within: 'review' });
   s.eq('the key result sheet opens for this objective', [s.c.sheet() && s.c.sheet().kind, s.c.sheet() && s.c.sheet().data.objId], ['kr.edit', o]);

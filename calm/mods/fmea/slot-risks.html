@@ -1,7 +1,8 @@
 <section class="panel fmea" aria-labelledby="fmea-h" data-k="fmea-register">
-  <div class="ph">
+  <div class="ph raid-rph">
+    <span class="raid-l">R</span>
     <div class="col g2 grow">
-      <div class="row g12"><h2 id="fmea-h" class="h2">FMEA risk register</h2><span class="cnt">{{fmea.reg.count}}</span></div>
+      <div class="row g12"><h2 id="fmea-h" class="h2">Risks</h2><span class="tag" title="Failure modes and effects analysis">FMEA</span><span class="cnt">{{fmea.reg.count}}</span></div>
       <span class="sub">{{fmea.reg.summary}}</span>
     </div>
     <sc-if value="{{fmea.reg.canEdit}}" hint-placeholder-val="{{true}}">
@@ -83,6 +84,7 @@
                       <div class="col g4">
                         <span class="{{fr.cause.tCls}}">{{fr.cause.text}}</span>
                         <sc-if value="{{fr.cause.hasMit}}" hint-placeholder-val="{{true}}"><span class="fmea-mit">{{fr.cause.mit}}</span></sc-if>
+                        <sc-if value="{{fr.cause.hap.has}}" hint-placeholder-val="{{false}}"><button class="{{fr.cause.hap.cls}}" type="button" title="{{fr.cause.hap.title}}" onClick="{{fr.cause.hap.open}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>{{fr.cause.hap.label}}</button></sc-if>
 <!--@if exec-->
                         <!--@include mods/fmea/part-chips.html XS=fr.cause-->
 <!--@endif-->
@@ -119,6 +121,7 @@
                     <sc-if value="{{fr.hasCause}}" hint-placeholder-val="{{true}}"><!--@include mods/fmea/part-status.html ST=fr.cause.st--></sc-if>
                   </td>
                   <td class="fmea-c-act">
+                    <sc-if value="{{fr.hasCause}}" hint-placeholder-val="{{true}}"><sc-if value="{{fr.cause.hap.can}}" hint-placeholder-val="{{true}}"><button class="btn xs ic q" type="button" aria-label="{{fr.cause.hap.raiseAria}}" title="It happened: raise an issue" onClick="{{fr.cause.hap.raise}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg></button></sc-if></sc-if>
                     <sc-if value="{{fr.canDel}}" hint-placeholder-val="{{true}}"><button class="btn xs ic q" type="button" aria-label="{{fr.cause.delAria}}" title="Remove cause" onClick="{{fr.cause.del}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if>
                   </td>
                 </tr>

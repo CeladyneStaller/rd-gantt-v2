@@ -279,7 +279,7 @@ s.step('A12 sheets: × closes, Escape closes (fixed), dimmed page asks before di
 });
 
 s.step('A13 tabs replace the long page; initiative metrics start collapsed', () => {
-  s.eq('tabs (Kanban its own tab and no Tasks tab since October 15; no Experiments tab in Sales since November 3; Orders on an objective switched on for them since November 9)', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks'].concat(SALES ? [] : ['Experiments']));
+  s.eq('tabs (Kanban its own tab and no Tasks tab since October 15; no Experiments tab in Sales since November 3; Orders on an objective switched on for them since November 9)', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log'].concat(SALES ? [] : ['Experiments']));
   s.eq('initiative metrics collapsed at start', s.vals.initm.open, false);
   s.click('Show initiative metrics');
   s.eq('expands', s.vals.initm.open, true);
@@ -552,9 +552,12 @@ function checkHead(label) {
   }
   s.eq(label + ' alarm', !!h.alarm, x.alarm);
   s.eq(label + ' revise / build buttons', h.sched ? h.sched.btn : '', x.alarm ? 'Build revised plan' : x.cu ? 'Revise' : '');
-  const riskTone = x.roll.openHigh > 0 ? 'bad' : x.roll.openMed > 0 ? 'warn' : x.roll.total ? 'ok' : 'none';
-  s.eq(label + ' open high-risk', [fact('risk').value, fact('risk').detail], [String(x.roll.openHigh), x.roll.total ? x.roll.total + ' problem' + (x.roll.total === 1 ? '' : 's') + ', worst RPN ' + x.roll.worst : 'No FMEA items']);
-  s.ok(fact('risk').vcls.indexOf('t-' + riskTone) >= 0, label + ' risk colour ' + riskTone);
+  /* the RAID log (December 5): where Open high risk was, what needs attention in it; its R the open high risks */
+  const ord = SALES ? { late: s.vals.raid.d.rows.filter((r) => /^raid-o-/.test(r.k) && /raid-att-bad/.test(r.cls)).length, risk: s.vals.raid.d.rows.filter((r) => /^raid-o-/.test(r.k) && /raid-att-warn/.test(r.cls)).length } : null;
+  const rx = require('./raid_expect')(RD, s.c.D.docs, d, o.id, td, ord);
+  s.eq(label + ' RAID log', [fact('risk').label, fact('risk').value, fact('risk').detail], ['RAID log', rx.value, rx.detail]);
+  s.ok(fact('risk').vcls.indexOf('t-' + rx.tone) >= 0, label + ' RAID log colour ' + rx.tone);
+  s.eq(label + ' its R: the open high risks', rx.att.r, x.roll.openHigh);
   /* KR signal bars (today: KR<n> · statement, score, band colour). Changed October 15: the head no longer repeats
      them; the Overview's review table (mods/review) shows each key result's tag, statement, score and band. */
   s.eq(label + ' no signal bars in the head', [h.signal, h.hasSignal], [undefined, undefined]);
@@ -576,7 +579,7 @@ s.step('D2 header labels; the KR signal moved to the Overview\'s review table', 
   fresh(); useStore();
   s.ok(!s.has('Key-result signal'), 'no KR signal in the head (the review table lists the key results)');
   ['On track', 'At risk', 'Off track', 'Not started'].forEach((w) => s.ok(s.has('~' + w, { within: 'review', tag: 'button' }), 'review status chip ' + w));
-  ['Key results', 'Stage-gates', 'Gate health', 'Schedule', 'Open high risk'].forEach((w) => s.ok(s.vals.sh.head.facts.some((f) => f.label === w), 'card ' + w));
+  ['Key results', 'Stage-gates', 'Gate health', 'Schedule', 'RAID log'].forEach((w) => s.ok(s.vals.sh.head.facts.some((f) => f.label === w), 'card ' + w));
 });
 s.step('D3 quarter strip: 13 weeks (both quarter spellings), planned window, or the label', () => {
   fresh(); useStore();
@@ -703,7 +706,7 @@ if (SALES) {
     s.ok(bd.keyResults.some((k) => k.id === 'KR-BD-2027Q1-01-1'), 'key result moved here');
     s.ok(bd.kpiUpdates.some((u) => u.id === 'UPD-HL-1'), 'its readings moved too');
     s.ok(bd.stageGateSets.some((x) => x.id === 'SGSET-BD-2027Q1-01-1'), 'workstreams moved');
-    s.eq('nothing left in the source', RD.objectivePayloadCounts(pt, 'OBJ-BD-2027Q1-01'), { keyResults: 0, kpis: 0, stageGates: 0, tasks: 0, boards: 0, risks: 0 });
+    s.eq('nothing left in the source', RD.objectivePayloadCounts(pt, 'OBJ-BD-2027Q1-01'), { keyResults: 0, kpis: 0, stageGates: 0, tasks: 0, boards: 0, risks: 0, raid: 0 });
     s.ok(srcBefore.length > 0, 'source had data');
     s.ok(hasToast('1 objective recovered.'), 'toast "1 objective recovered."');
     s.click('Recover stranded execution data'); s.flush(800);

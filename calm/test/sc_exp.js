@@ -68,7 +68,7 @@ s.clean('initial');
 if (SALES) {
   s.step('Sales: no Experiments tab, no Current step card, no logic tree; the stored tree is kept', () => {
     const before = JSON.stringify(bagOf(OBJ));
-    s.eq('the tabs', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks']);   // Orders: this objective takes orders (November 9)
+    s.eq('the tabs', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log']);   // Orders: this objective takes orders (November 9)
     s.eq('neither module on the board', [!!s.ns.MODS.step, !!s.ns.MODS.etb, typeof s.ns.ETB], [false, false, 'undefined']);
     s.eq('nothing about experiments on the Overview', [s.has((el) => el.attrs['data-k'] === 'ov-step'), s.has('Open experiments'), s.has('Record outcome'), s.has('~Current step')], [false, false, false, false]);
     s.c.setState({ tab: 'exp' }); s.render();

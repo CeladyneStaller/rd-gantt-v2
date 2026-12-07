@@ -95,7 +95,7 @@ const SHELL_TABS = [
   ['gates', 'Stage-gates'],
   ['kanban', 'Kanban'],            // its own tab since October 15 (it was a view of Stage-gates, doc.gateMode)
   ['orders', 'Orders'],            // November 9 (mods/ord): only on an objective Planning switched on for orders
-  ['risks', 'Risks']
+  ['risks', 'RAID log']   // the Risks tab became the RAID log (December 5): the FMEA is its R
   /* no Tasks tab since October 15: the Kanban covers that work. Stored tasks are still kept, moved with
      their objective and counted by the engine's schedule forecast, but nothing shows or edits them. */
 ].concat(APP === 'sales' ? [] : [['exp', 'Experiments']]);
@@ -114,7 +114,7 @@ const SHELL_VIEWS = [
   ['kanban', 'Kanban']
 ];
 const SHELL_PAGES_HOST = 'celadynestaller.github.io/rd-gantt-v2/';
-const SHELL_SEARCH_LABELS = { kr: 'Key results', kpi: 'KPIs', gates: 'Stage-gates', kb: 'Kanban boards', fmea: 'Risks', step: 'Current step', etb: 'Experiments', initm: 'Initiative metrics', ord: 'Orders' };
+const SHELL_SEARCH_LABELS = { kr: 'Key results', kpi: 'KPIs', gates: 'Stage-gates', kb: 'Kanban boards', fmea: 'Risks', raid: 'RAID log', step: 'Current step', etb: 'Experiments', initm: 'Initiative metrics', ord: 'Orders' };
 /* the Orders tab (November 9): Sales shows it on an objective that takes orders, Execution on one that delivers
    them (Planning's Customer orders box; ORD.flags). Elsewhere the tab isn't listed and ?tab=orders opens the Overview. */
 function shellOrdersOn(o) { if (!o || typeof ORD === 'undefined') return false; const f = ORD.flags(o); return APP === 'sales' ? f.takes : f.delivers; }
@@ -236,14 +236,6 @@ function shellObjName(D, id) { const o = (D.portfolio.objectives || []).find((x)
 function shellHiddenNote(P, o) {
   const app = APP === 'sales' ? 'Sales' : 'Execution';
   return (o.statement || o.id) + (TENT.of(P, 'objective', o.id).status === 'dropped' ? ' was dropped in Planning, so it isn’t in ' + app + '.' : ' is tentative in Planning, so it isn’t in ' + app + ' until it’s committed.');
-}
-/* today's execGatePassed: an FMEA problem tied to a passed gate stops counting */
-function shellGatePassed(doc, gateId, today) {
-  if (!gateId) return false;
-  const g = (doc.stageGates || []).find((x) => x.id === gateId);
-  if (!g) return false;
-  const s = RD.classifyGate(g, today);
-  return s === 'passed' || s === 'passed-late';
 }
 /* today's flushPersist(): a pending autosave is written now (the simulated save completes).
    Live: NET saves every changed document on its own schedule, whichever division is on screen. */
@@ -508,7 +500,7 @@ function shellScanStranded(C, divId) {
     if (!doc || typeof doc !== 'object') return;
     mine.forEach((objId) => {
       const c = RD.objectivePayloadCounts(doc, objId);
-      const total = c.keyResults + c.kpis + c.stageGates + c.tasks + c.boards + c.risks;
+      const total = c.keyResults + c.kpis + c.stageGates + c.tasks + c.boards + c.risks + c.raid;
       if (total > 0) rows.push({ srcDiv: d.id, srcName: d.name || d.id, srcKey: key, objId: objId, counts: c, dstKey: 'BIZ-' + divId, dstName: dst ? dst.name || dst.id : divId });
     });
   });
@@ -523,6 +515,7 @@ function shellStrandedText(p) {
   if (c.tasks) bits.push(F.plural(c.tasks, 'task'));
   if (c.boards) bits.push(F.plural(c.boards, 'board'));
   if (c.risks) bits.push(F.plural(c.risks, 'risk'));
+  if (c.raid) bits.push(F.plural(c.raid, 'RAID log item'));
   return F.list(bits) + ' stranded in ' + p.srcName;
 }
 function shellRecoverScan(C) {
@@ -601,7 +594,7 @@ async function shellRecoverMoveLive(C, R) {
       const src = fresh && fresh.doc && typeof fresh.doc === 'object' && !Array.isArray(fresh.doc) ? K.clone(fresh.doc) : null;
       if (src) REPAIR.exec(src);   // the shapes this page works with, as every load repairs them
       const c = src ? RD.objectivePayloadCounts(src, p.objId) : null;
-      if (!c || !(c.keyResults + c.kpis + c.stageGates + c.tasks + c.boards + c.risks)) { out.state = 'none'; continue; }
+      if (!c || !(c.keyResults + c.kpis + c.stageGates + c.tasks + c.boards + c.risks + c.raid)) { out.state = 'none'; continue; }
       const r = RD.moveObjectivePayload(src, K.clone(C.D.docs[myKey] || REPAIR.blank('exec')), p.objId);
       await NET.put(C, myKey, r.toDoc);                                   // 1) the objective's division's document
       try {
@@ -1595,7 +1588,6 @@ function shellHeadVM(C, ctx) {
   const rev = es ? null : RD.planRevision(doc, id);
   const alarm = !es && slip != null && slip > SHELL_SLIP_ALARM;
   const over = es && es.endedDay != null && o.plannedEnd != null ? es.endedDay - o.plannedEnd : null;
-  const roll = RD.fmeaRollup(RD.fmeaProblemsFor(doc, id), (gid) => shellGatePassed(doc, gid, td));
 
   /* quarter strip: 13 weeks of the quarter, otherwise the planned window, otherwise the label */
   const q = shellParseQ(o.quarter);
@@ -1679,13 +1671,12 @@ function shellHeadVM(C, ctx) {
     schedFact = fact('schedule', 'Schedule', workEnd != null ? F.dayAuto(workEnd, td) : '—', stn, det,
       accel > 0 ? F.plural(accel, 'day') + ' of acceleration possible' : '');
   }
-  const riskTone = roll.openHigh > 0 ? 'bad' : roll.openMed > 0 ? 'warn' : roll.total ? 'ok' : 'none';
   const facts = [
     fact('krs', 'Key results', String(krs.length), '', krOn + ' on track' + (opc ? ', ' + opc + ' partial' : '')),
     fact('gates', 'Stage-gates', String(gates.length), '', gPass + ' passed, ' + gOver + ' overdue'),
     fact('health', 'Gate health', gh == null ? '—' : Math.round(gh) + '%', gh == null ? 'none' : F.band(gh), ghDetail),
     schedFact,
-    fact('risk', 'Open high risk', String(roll.openHigh), riskTone, roll.total ? F.plural(roll.total, 'problem') + ', worst RPN ' + roll.worst : 'No FMEA items')
+    RAID.headFact(C, ctx, fact)   // where Open high risk was (December 5): what in the RAID log needs attention
   ];
 
   /* No "Key-result signal" bars since October 15: the Overview's review table (mods/review) shows each key

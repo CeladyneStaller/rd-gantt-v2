@@ -31,8 +31,8 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'initm', 'review'],
-    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'initm', 'review'],
+    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review'],
+    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review'],
     plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg'],
     spec: ['sspec', 'scomp', 'ssub'],
     mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review'],
@@ -41,8 +41,8 @@ const USG = (function () {
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
   const TABS = {
-    exec: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'Risks'], ['exp', 'Experiments']],
-    sales: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'Risks']],
+    exec: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log'], ['exp', 'Experiments']],
+    sales: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log']],
     plan: [['overview', 'Overview'], ['structure', 'Structure'], ['gantt', 'Gantt'], ['milestones', 'Milestones']],
     mine: [['mine', 'My Projects'], ['owned', 'Owned Projects'], ['team', 'Team Projects']],
     orders: [['overview', 'Overview'], ['table', 'Ordered and shipped'], ['ship', 'Ship Out Samples'], ['membrane', 'Membrane'], ['ccm', 'CCM'],
@@ -61,6 +61,7 @@ const USG = (function () {
     'gates.revise': 'Revise plan', 'gates.cmp': 'Compare plan versions', 'gates.recommit': 'Re-commit dates',
     'kb.tile': 'Kanban tile', 'kb.config': 'Board settings',
     'fmea.edit': 'Add or edit a problem (FMEA)', 'fmea.exp': 'Evidence experiment (FMEA)', 'step.trees': 'Logic trees', 'step.rec': 'Record the outcome',
+    'raid.item': 'Add or edit an assumption, issue or dependency', 'raid.wrong': 'An assumption proved wrong',
     'etb.exp': 'Experiment', 'etb.detail': 'Experiment result', 'etb.issues': 'Validation issues', 'etb.settings': 'Logic tree settings',
     'ord.add': 'Add order', 'ord.order': 'Open an order', 'ord.procs': 'Order processes', 'ord.renum': 'Renumber by customer', 'ord.snolder': 'Name older orders’ units', 'ord.delete': 'Delete orders',
     'ord.answer': 'Answer technical agreement', 'ord.approve': 'Approve technical agreement', 'ord.update': 'Technical update',
@@ -88,7 +89,8 @@ const USG = (function () {
     { id: 'orders-app', name: 'Orders app', day: '2026-11-15', app: 'orders' },
     { id: 'ship-out-samples', name: 'Ship Out Samples', day: '2026-11-18', app: 'orders', kind: 'tab', key: 'ship' },
     { id: 'cells-in-place', name: 'Cells changed in place', day: '2026-11-19', app: 'orders', kind: 'save', tab: 'ship' },
-    { id: 'revise-workstreams', name: 'Revise plan: workstreams', day: '2026-11-24', kind: 'sheet', key: 'gates.revise' }
+    { id: 'revise-workstreams', name: 'Revise plan: workstreams', day: '2026-11-24', kind: 'sheet', key: 'gates.revise' },
+    { id: 'raid-log', name: 'RAID log', day: '2026-12-05', kind: 'sheet', key: 'raid.item' }
   ];
 
   /* ---------------------------------------------------------------- days */

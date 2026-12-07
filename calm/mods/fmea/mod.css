@@ -40,7 +40,7 @@
 .fmea-ctx.fmea-cres{color:var(--muted)}
 .fmea-mit{padding-left:8px;border-left:2px solid var(--line);color:var(--muted);font-size:12.5px}
 .fmea-c-sod{white-space:nowrap}
-.fmea-c-act{width:44px;text-align:right}
+.fmea-c-act{width:76px;text-align:right;white-space:nowrap}
 
 /* status: a dot and a word that opens a small menu */
 .fmea-stw{display:inline-block}

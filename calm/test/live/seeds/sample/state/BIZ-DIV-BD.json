@@ -500,6 +500,121 @@
       ]
     }
   ],
+  "assumptions": [
+    {
+      "aid": "a_OBJ-BD-2026Q4-01_1",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 1,
+      "text": "Each utility pays half the pilot’s capital cost",
+      "rides": "KR2’s $4.5 M qualified pipeline",
+      "owner": "sam@celadyne.com",
+      "checkBy": 2501,
+      "how": "Confirm the cost split in each signed term sheet",
+      "status": "check"
+    },
+    {
+      "aid": "a_OBJ-BD-2026Q4-01_2",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 2,
+      "text": "Pilot pricing holds at $1,850 per kW through Q1",
+      "rides": "The margin in every pilot proposal",
+      "owner": "sam@celadyne.com",
+      "checkBy": 2473,
+      "how": "Approve it with the standard term sheet",
+      "status": "holds",
+      "decided": 2472,
+      "decidedBy": "dana@celadyne.com",
+      "outcome": "Approved with the standard pilot term sheet (SG-A1)"
+    },
+    {
+      "aid": "a_OBJ-BD-2026Q4-01_3",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 3,
+      "text": "Ironwood signs before its year-end spending freeze",
+      "rides": "The third of three pilots this quarter (KR-M1)",
+      "owner": "sam@celadyne.com",
+      "checkBy": 2494,
+      "how": "Ask Ironwood’s procurement lead for their signing calendar",
+      "status": "wrong",
+      "decided": 2475,
+      "decidedBy": "sam@celadyne.com",
+      "outcome": "Their board meets on February 4; nothing signs before then",
+      "follow": {
+        "kind": "issue",
+        "id": "i_OBJ-BD-2026Q4-01_2"
+      }
+    }
+  ],
+  "issues": [
+    {
+      "iid": "i_OBJ-BD-2026Q4-01_1",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 1,
+      "title": "Tamarack wants new terms after its rate case",
+      "detail": "Their regulator capped pilot spending at $2 M a year.",
+      "priority": "high",
+      "owner": "sam@celadyne.com",
+      "raised": 2471,
+      "raisedBy": "sam@celadyne.com",
+      "target": 2487,
+      "status": "progress",
+      "next": "Send a revised term sheet that spreads the capital cost over two years",
+      "blocks": [
+        "KR-BD-2026Q4-01-1"
+      ],
+      "from": null
+    },
+    {
+      "iid": "i_OBJ-BD-2026Q4-01_2",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 2,
+      "title": "Ironwood’s pilot waits for its February board meeting",
+      "detail": "",
+      "priority": "med",
+      "owner": "sam@celadyne.com",
+      "raised": 2475,
+      "raisedBy": "sam@celadyne.com",
+      "target": 2494,
+      "status": "open",
+      "next": "Line up a fourth prospect to keep three pilots this quarter",
+      "blocks": [
+        "KR-BD-2026Q4-01-1"
+      ],
+      "from": {
+        "kind": "assumption",
+        "aid": "a_OBJ-BD-2026Q4-01_3"
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "did": "d_OBJ-BD-2026Q4-01_1",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 1,
+      "what": "500 h durability data for the pilot proposals",
+      "src": {
+        "kind": "gate",
+        "id": "SG-EL-2026Q4-01-2"
+      },
+      "neededBy": 2515,
+      "owner": "sam@celadyne.com",
+      "note": "Decay rate and crossover at 80 °C, in the customer summary format"
+    },
+    {
+      "did": "d_OBJ-BD-2026Q4-01_2",
+      "objectiveId": "OBJ-BD-2026Q4-01",
+      "no": 2,
+      "what": "Ironwood’s feeder hosting-capacity study",
+      "src": {
+        "kind": "outside",
+        "name": "Ironwood Industrial",
+        "promised": 2507
+      },
+      "neededBy": 2501,
+      "owner": "sam@celadyne.com",
+      "note": "Sets how large the pilot can be"
+    }
+  ],
   "planVersions": [],
   "catchupPlans": [
     {
@@ -834,6 +949,13 @@
           "name": "Standard pilot term sheet with Teton Valley Utility (repeat)"
         }
       }
+    }
+  },
+  "raidSeq": {
+    "OBJ-BD-2026Q4-01": {
+      "a": 3,
+      "i": 2,
+      "d": 2
     }
   }
 }

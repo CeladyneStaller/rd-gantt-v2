@@ -43,7 +43,7 @@ if (APP === 'sales') {
   s.step('Sales: the Orders tab only on an objective that takes orders', () => {
     fresh();
     s.eq('Close three utility pilot agreements takes orders', s.c.ctx.objId, 'OBJ-BD-2026Q4-01');
-    s.eq('Orders sits between Kanban and Risks', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks']);
+    s.eq('Orders sits between Kanban and the RAID log', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log']);
     tab();
     s.eq('the tab', [s.c.ctx.tab, !!s.vals.ord.tab], ['orders', true]);
     s.click('~Build the Q1 hydrogen-hub pipeline');
@@ -325,7 +325,7 @@ if (APP === 'sales') {
 if (APP === 'exec') {
   s.step('Execution: the Orders tab on an objective that delivers orders', () => {
     fresh('toru@celadyne.com');
-    s.eq('Qualify the 10-cell short stack delivers Tera orders', [s.c.ctx.objId, s.vals.sh.tabs.map((t) => t.label)], ['OBJ-EL-2026Q4-01', ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'Risks', 'Experiments']]);
+    s.eq('Qualify the 10-cell short stack delivers Tera orders', [s.c.ctx.objId, s.vals.sh.tabs.map((t) => t.label)], ['OBJ-EL-2026Q4-01', ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log', 'Experiments']]);
     tab();
     s.eq('its orders: Order, Step, Waiting on', rows().map((r) => r.title + ' | ' + r.step + ' | ' + r.next + ' | ' + r.nextSub), [
       'PO-1042 · Sawtooth H2 Hub | Agreement, approval | Corey Staller, CTO | Approver, not an owner',

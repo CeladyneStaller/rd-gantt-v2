@@ -1149,7 +1149,7 @@ function mineGroupLink(C, octx, type) {
   const biz = octx.kind === 'biz';
   const page = biz ? MINE_BIZ_PAGE : MINE_RD_PAGE;
   const app = biz ? 'Sales' : 'Execution';
-  const what = 'the ' + MINE_GROUPS[type] + (LIVE && v[0] === 'view' ? ' view' : ' tab');
+  const what = 'the ' + (type === 'risk' ? 'RAID log' : MINE_GROUPS[type]) + (LIVE && v[0] === 'view' ? ' view' : ' tab');   // risks: the RAID log tab (December 5)
   return {
     href: LIVE ? page + '?objective=' + encodeURIComponent(octx.objId) + '&' + v[0] + '=' + v[1] + (octx.ro ? '&readonly' : '') : page,
     target: LIVE ? '_blank' : '', rel: LIVE ? 'noopener' : '',

@@ -423,6 +423,9 @@
       ]
     }
   ],
+  "assumptions": [],
+  "issues": [],
+  "dependencies": [],
   "planVersions": [
     {
       "id": "PV-OBJ-FC-2026Q4-01-1",
@@ -977,5 +980,6 @@
         }
       }
     }
-  }
+  },
+  "raidSeq": {}
 }

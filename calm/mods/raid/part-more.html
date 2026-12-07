@@ -1,0 +1,10 @@
+<sc-if value="{{$M.more.has}}" hint-placeholder-val="{{true}}">
+  <div class="{{$M.more.cls}}" onKeyDown="{{$M.more.key}}">
+    <button class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{$M.more.open}}" aria-label="{{$M.moreAria}}" title="More actions" onClick="{{$M.more.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+    <sc-if value="{{$M.more.open}}" hint-placeholder-val="{{false}}">
+      <div class="menu r raid-menu" role="menu" aria-label="{{$M.moreAria}}">
+        <sc-for list="{{$M.more.items}}" as="mi" hint-placeholder-count="3"><button class="{{mi.cls}}" type="button" role="menuitem" onClick="{{mi.go}}">{{mi.label}}</button></sc-for>
+      </div>
+    </sc-if>
+  </div>
+</sc-if>

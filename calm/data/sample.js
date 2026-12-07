@@ -187,8 +187,8 @@ function calmSample() {
       { id: 'TSK-EL-2026Q4-01-3', objectiveId: 'OBJ-EL-2026Q4-01', name: 'Book SEM time for teardown', plannedStart: D('2026-11-16'), plannedEnd: D('2026-11-27'), percentComplete: 0, actualStart: null, actualEnd: null },
       { id: 'TSK-EL-2026Q4-02-1', objectiveId: 'OBJ-EL-2026Q4-02', name: 'Collect second-source bipolar plate quotes', plannedStart: D('2026-10-01'), plannedEnd: D('2026-10-23'), percentComplete: 50, actualStart: D('2026-10-02'), actualEnd: null }
     ],
-    boards: [], risks: [], planVersions: [], catchupPlans: [], objectiveState: [],
-    gateMode: {}, chainGatesByDate: {}, etbTrees: {}
+    boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [], objectiveState: [],
+    gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
   };
 
   var FC = {
@@ -238,9 +238,9 @@ function calmSample() {
       { id: 'TSK-FC-2026Q4-01-1', objectiveId: 'OBJ-FC-2026Q4-01', name: 'Order a second slot-die shim set', plannedStart: D('2026-10-01'), plannedEnd: D('2026-10-08'), percentComplete: 100, actualStart: D('2026-10-01'), actualEnd: D('2026-10-07') },
       { id: 'TSK-FC-2026Q4-01-2', objectiveId: 'OBJ-FC-2026Q4-01', name: 'Write the roll inspection procedure', plannedStart: D('2026-10-08'), plannedEnd: D('2026-10-29'), percentComplete: 30, actualStart: D('2026-10-09'), actualEnd: null }
     ],
-    boards: [], risks: [], planVersions: [], catchupPlans: [],
+    boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [],
     objectiveState: [{ objectiveId: 'OBJ-FC-2026Q3-01', status: 'achieved', endedDay: D('2026-09-25'), note: 'Passed 80 °C qualification on schedule.' }],
-    gateMode: {}, chainGatesByDate: {}, etbTrees: {}
+    gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
   };
 
   var BD = {
@@ -270,8 +270,8 @@ function calmSample() {
       { id: 'TSK-BD-2026Q4-01-1', objectiveId: 'OBJ-BD-2026Q4-01', name: 'Send the Cascade Public Power proposal draft', plannedStart: D('2026-10-10'), plannedEnd: D('2026-10-18'), percentComplete: 50, actualStart: D('2026-10-10'), actualEnd: null },
       { id: 'TSK-BD-2026Q4-01-2', objectiveId: 'OBJ-BD-2026Q4-01', name: 'Book the Ironwood Industrial site visit', plannedStart: D('2026-10-12'), plannedEnd: D('2026-10-15'), percentComplete: 0, actualStart: null, actualEnd: null }
     ],
-    boards: [], risks: [], planVersions: [], catchupPlans: [], objectiveState: [],
-    gateMode: { 'OBJ-BD-2026Q4-01': 'kanban' }, chainGatesByDate: {}, etbTrees: {}
+    boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [], objectiveState: [],
+    gateMode: { 'OBJ-BD-2026Q4-01': 'kanban' }, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
   };
 
   S.docs = { 'EXEC-DIV-FC': FC, 'EXEC-DIV-EL': EL, 'BIZ-DIV-BD': BD };

@@ -254,7 +254,7 @@
         <sc-if value="{{sh.t.gates}}" hint-placeholder-val="{{false}}"><!--@slot gates--></sc-if>
         <sc-if value="{{sh.t.kanban}}" hint-placeholder-val="{{false}}"><!--@slot kanban--></sc-if>
         <sc-if value="{{sh.t.orders}}" hint-placeholder-val="{{false}}"><!--@slot orders--></sc-if>
-        <sc-if value="{{sh.t.risks}}" hint-placeholder-val="{{false}}"><!--@slot risks--></sc-if>
+        <sc-if value="{{sh.t.risks}}" hint-placeholder-val="{{false}}"><div class="raid-stack"><!--@slot raid-head--><sc-if value="{{raid.showR}}" hint-placeholder-val="{{true}}"><!--@slot risks--></sc-if><!--@slot raid--></div></sc-if>
         <sc-if value="{{sh.t.exp}}" hint-placeholder-val="{{false}}"><!--@slot exp--><!--@slot exp-tree--></sc-if>
       </sc-if>
       <sc-if value="{{!sh.hasObj}}" hint-placeholder-val="{{false}}">

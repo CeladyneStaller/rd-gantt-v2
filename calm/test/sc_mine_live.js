@@ -497,7 +497,7 @@ step('a header opens its view of the objective in a new tab (risks and experimen
   s.eq('Stage-gates', L('g:' + LOCK + ':gate'), [E + LOCK + '&view=gates', '_blank', 'noopener', 'Open the Stage-gates view in Execution, in a new tab', false]);
   s.eq('a workstream: its stage-gates', L('g:' + LOCK + ':gate:ws:SGSET-EL-2026Q4-02-1')[0], E + LOCK + '&view=gates');
   s.eq('Kanban', L('g:' + LOCK + ':tile')[0], E + LOCK + '&view=kanban');
-  s.eq('Risks: no view, so the app on its tab', L('g:' + QUAL + ':risk'), [E + QUAL + '&tab=risks', '_blank', 'noopener', 'Open the Risks tab in Execution, in a new tab', false]);
+  s.eq('Risks: no view, so the app on its tab', L('g:' + QUAL + ':risk'), [E + QUAL + '&tab=risks', '_blank', 'noopener', 'Open the RAID log tab in Execution, in a new tab', false]);
   s.eq('Experiments', L('g:' + QUAL + ':exp')[0], E + QUAL + '&tab=exp');
   const a = s.all('Key results', { tag: 'a', within: 'g:' + LOCK + ':kr' })[0];
   s.ok(!!a && !a.on.onClick, 'a plain link: nothing is handed over in this tab');

@@ -1164,6 +1164,204 @@
       ]
     }
   ],
+  "assumptions": [
+    {
+      "aid": "a_OBJ-EL-2026Q4-01_1",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 1,
+      "text": "The 500 h screen at 80 °C predicts the 1,000 h decay rate within 10%",
+      "rides": "Calling the stack qualified at SG-A2 instead of waiting for the 1,000 h hold",
+      "owner": "toru@celadyne.com",
+      "checkBy": 2508,
+      "how": "Compare the 500 h decay slope with the 1,000 h run on the 2025 Tera stack",
+      "status": "check"
+    },
+    {
+      "aid": "a_OBJ-EL-2026Q4-01_2",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 2,
+      "text": "EPDM gaskets don’t leach into the loop water at 80 °C",
+      "rides": "The water-quality limits in the durability protocol",
+      "owner": "priya@celadyne.com",
+      "checkBy": 2473,
+      "how": "ICP-MS on the loop water after 200 h",
+      "status": "holds",
+      "decided": 2473,
+      "decidedBy": "priya@celadyne.com",
+      "outcome": "No calcium, zinc or sulfur above the blank after 200 h"
+    },
+    {
+      "aid": "a_OBJ-EL-2026Q4-01_3",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 3,
+      "text": "Test stand 2 is free for the 1,000 h hold from November 2",
+      "rides": "SG-A3, the 1,000 h endurance hold",
+      "owner": "toru@celadyne.com",
+      "checkBy": 2479,
+      "how": "Confirm the booking with Erin",
+      "status": "wrong",
+      "decided": 2476,
+      "decidedBy": "toru@celadyne.com",
+      "outcome": "Coating trials have it booked until November 16",
+      "follow": {
+        "kind": "issue",
+        "id": "i_OBJ-EL-2026Q4-01_2"
+      }
+    },
+    {
+      "aid": "a_OBJ-EL-2026Q4-01_4",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 4,
+      "text": "The second PTL source ships spares within 6 weeks of an order",
+      "rides": "A rebuild in time for the 1,000 h hold if cell 7 has to come apart",
+      "owner": "priya@celadyne.com",
+      "checkBy": 2473,
+      "how": "Get the lead time from the supplier in writing",
+      "status": "check"
+    }
+  ],
+  "issues": [
+    {
+      "iid": "i_OBJ-EL-2026Q4-01_1",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 1,
+      "title": "Cell 7 climbed another 15 mV after the 100 h re-torque",
+      "detail": "It now runs 55 mV above the stack average; the other nine cells are flat.",
+      "priority": "high",
+      "owner": "toru@celadyne.com",
+      "raised": 2473,
+      "raisedBy": "toru@celadyne.com",
+      "target": 2480,
+      "status": "progress",
+      "next": "Pull cell 7 and check PTL contact pressure with pressure film",
+      "blocks": [
+        "KR-EL-2026Q4-01-1",
+        "SG-EL-2026Q4-01-2"
+      ],
+      "from": {
+        "kind": "risk",
+        "rid": "r_el_cell7",
+        "cid": "c_el_c7_1"
+      }
+    },
+    {
+      "iid": "i_OBJ-EL-2026Q4-01_2",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 2,
+      "title": "Test stand 2 is booked by coating trials until November 16",
+      "detail": "",
+      "priority": "med",
+      "owner": "corey@celadyne.com",
+      "raised": 2476,
+      "raisedBy": "toru@celadyne.com",
+      "target": 2484,
+      "status": "open",
+      "next": "Ask Erin whether the coating trials can move to stand 3",
+      "blocks": [
+        "SG-EL-2026Q4-01-3"
+      ],
+      "from": {
+        "kind": "assumption",
+        "aid": "a_OBJ-EL-2026Q4-01_3"
+      }
+    },
+    {
+      "iid": "i_OBJ-EL-2026Q4-01_3",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 3,
+      "title": "The 1% H₂-in-O₂ calibration gas is back-ordered",
+      "detail": "",
+      "priority": "low",
+      "owner": "priya@celadyne.com",
+      "raised": 2469,
+      "raisedBy": "priya@celadyne.com",
+      "target": 2476,
+      "status": "open",
+      "next": "Borrow a cylinder from the fuel-cell lab until ours arrives",
+      "blocks": [
+        "KR-EL-2026Q4-01-3"
+      ],
+      "from": {
+        "kind": "dependency",
+        "did": "d_OBJ-EL-2026Q4-01_3"
+      }
+    },
+    {
+      "iid": "i_OBJ-EL-2026Q4-01_4",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 4,
+      "title": "The leak-test fixture cracked at 25 bar",
+      "detail": "",
+      "priority": "high",
+      "owner": "ken@celadyne.com",
+      "raised": 2458,
+      "raisedBy": "ken@celadyne.com",
+      "target": 2464,
+      "status": "resolved",
+      "resolvedOn": 2463,
+      "resolution": "Replaced with the stainless fixture; the stack held 30 bar on September 30",
+      "next": "",
+      "blocks": [
+        "SG-EL-2026Q4-01-1"
+      ],
+      "from": null
+    }
+  ],
+  "dependencies": [
+    {
+      "did": "d_OBJ-EL-2026Q4-01_1",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 1,
+      "what": "Second-source bipolar plates for the rebuild",
+      "src": {
+        "kind": "gate",
+        "id": "SG-EL-2026Q4-02-2"
+      },
+      "neededBy": 2494,
+      "owner": "toru@celadyne.com",
+      "note": ""
+    },
+    {
+      "did": "d_OBJ-EL-2026Q4-01_2",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 2,
+      "what": "Membrane from the 50 m run for the 1,000 h stack",
+      "src": {
+        "kind": "gate",
+        "id": "SG-FC-2026Q4-01-3"
+      },
+      "neededBy": 2497,
+      "owner": "toru@celadyne.com",
+      "note": "Ten sheets, 15 × 15 cm"
+    },
+    {
+      "did": "d_OBJ-EL-2026Q4-01_3",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 3,
+      "what": "1% H₂-in-O₂ calibration gas",
+      "src": {
+        "kind": "outside",
+        "name": "Basin Specialty Gases",
+        "promised": 2485
+      },
+      "neededBy": 2490,
+      "owner": "priya@celadyne.com",
+      "note": ""
+    },
+    {
+      "did": "d_OBJ-EL-2026Q4-01_4",
+      "objectiveId": "OBJ-EL-2026Q4-01",
+      "no": 4,
+      "what": "The frozen PTL spec for the stack build",
+      "src": {
+        "kind": "gate",
+        "id": "SG-EL-2026Q4-02-1"
+      },
+      "neededBy": 2479,
+      "owner": "toru@celadyne.com",
+      "note": ""
+    }
+  ],
   "planVersions": [
     {
       "id": "PV-OBJ-EL-2026Q4-01-1",
@@ -2096,6 +2294,13 @@
         }
       ],
       "activeTid": "t_cell7"
+    }
+  },
+  "raidSeq": {
+    "OBJ-EL-2026Q4-01": {
+      "a": 4,
+      "i": 4,
+      "d": 4
     }
   }
 }

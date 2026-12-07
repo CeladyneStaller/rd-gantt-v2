@@ -669,7 +669,7 @@ s.step('a header opens its part of the objective in Execution or Sales', () => {
   const L = (k) => { const r = row(k); return r ? [r.gLink, r.gHref, r.gTitle] : null; };
   s.eq('Key results', L('g:' + LOCK + ':kr'), [true, 'Main.dc.html', 'Open the Key results tab in Execution']);
   s.eq('Stage-gates', L('g:' + LOCK + ':gate'), [true, 'Main.dc.html', 'Open the Stage-gates tab in Execution']);
-  s.eq('Risks', L('g:' + QUAL + ':risk'), [true, 'Main.dc.html', 'Open the Risks tab in Execution']);
+  s.eq('Risks', L('g:' + QUAL + ':risk'), [true, 'Main.dc.html', 'Open the RAID log tab in Execution']);
   const WS = 'g:' + LOCK + ':gate:ws:SGSET-EL-2026Q4-02-1';
   for (const [name, k, oid, tab] of [['Key results', 'g:' + LOCK + ':kr', LOCK, 'krs'], ['Stage-gates', 'g:' + LOCK + ':gate', LOCK, 'gates'],
     ['Workstream A: Component lock', WS, LOCK, 'gates'], ['Kanban', 'g:' + LOCK + ':tile', LOCK, 'kanban'],

@@ -410,6 +410,8 @@ const opened = {};
   let m; while ((m = re.exec(code))) m.slice(1).forEach((k) => { if (k) opened[k] = 1; });
 });
 eq('every sheet the code opens is on the list', Object.keys(opened).filter((k) => !U.SHEETS[k]).sort(), []);
+/* a release counts use of a sheet or a tab the page knows (the RAID log's item sheet, December 5) */
+eq('every release names a sheet or tab on the list', U.RELEASES.filter((r) => (r.kind === 'sheet' && !U.SHEETS[r.key]) || (r.kind === 'tab' && !(U.TABS[r.app] || []).some((t) => t[0] === r.key))).map((r) => r.id), []);
 /* the portal's actions are opened in its own page; the browser test checks them against PortalUsage.ACTIONS */
 eq('the code opens every listed sheet', Object.keys(U.SHEETS).filter((k) => !opened[k] && !/^portal\./.test(k)).sort(), []);
 /* each shell's own sheets go to its apps */

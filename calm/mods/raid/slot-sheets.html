@@ -1,0 +1,128 @@
+<sc-if value="{{raid.item}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{raid.item.title}}</h2><span class="sub">{{raid.item.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.dismissAll}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body" data-k="raid-item">
+    <sc-if value="{{raid.item.gone}}" hint-placeholder-val="{{false}}"><div class="muted">{{raid.item.sub}}</div></sc-if>
+
+    <!-- an assumption -->
+    <sc-if value="{{raid.item.isA}}" hint-placeholder-val="{{true}}">
+      <sc-if value="{{raid.item.isOld}}" hint-placeholder-val="{{true}}">
+        <section class="sh-sec">
+          <div class="raid-stl">
+            <span class="{{raid.item.stCls}}"><span class="dot"></span>{{raid.item.stWord}}</span>
+            <span class="sub grow">{{raid.item.stLine}}</span>
+            <sc-if value="{{raid.item.canHold}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{raid.item.hold}}">It holds</button></sc-if>
+            <sc-if value="{{raid.item.canWrong}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{raid.item.wrong}}">Proved wrong…</button></sc-if>
+          </div>
+        </section>
+      </sc-if>
+      <section class="sh-sec">
+        <label class="fld">What the plan takes as true<textarea class="ta" rows="2" placeholder="Something the plan depends on that nobody has checked yet" value="{{raid.item.text}}" onChange="{{raid.item.onText}}"></textarea></label>
+        <label class="fld">What rides on it<input class="in" placeholder="The key result, stage-gate or date that falls if it’s wrong" value="{{raid.item.rides}}" onChange="{{raid.item.onRides}}"></label>
+        <label class="fld">How we’ll check<textarea class="ta" rows="2" placeholder="The test, quote or conversation that settles it" value="{{raid.item.how}}" onChange="{{raid.item.onHow}}"></textarea></label>
+        <div class="raid-2">
+          <label class="fld">Who checks it<select class="sel" value="{{raid.item.owner}}" onChange="{{raid.item.onOwner}}"><option value="" label="No one yet"></option><sc-for list="{{raid.item.people}}" as="pp" hint-placeholder-count="6"><option value="{{pp.v}}" label="{{pp.label}}"></option></sc-for></select></label>
+          <label class="fld">Check by<input class="in" type="date" value="{{raid.item.checkBy}}" onChange="{{raid.item.onCheckBy}}"></label>
+        </div>
+      </section>
+    </sc-if>
+
+    <!-- an issue -->
+    <sc-if value="{{raid.item.isI}}" hint-placeholder-val="{{false}}">
+      <sc-if value="{{raid.item.hasFrom}}" hint-placeholder-val="{{true}}">
+        <section class="sh-sec"><div class="note t-info raid-from"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><span>{{raid.item.fromNote}}</span></div></section>
+      </sc-if>
+      <section class="sh-sec">
+        <label class="fld">What’s wrong<input class="in" placeholder="What has gone wrong, in a line" value="{{raid.item.title2}}" onChange="{{raid.item.onTitle}}"></label>
+        <label class="fld">Detail (optional)<textarea class="ta" rows="2" placeholder="What you saw, and what it affects" value="{{raid.item.detail}}" onChange="{{raid.item.onDetail}}"></textarea></label>
+        <div class="raid-2">
+          <div class="fld"><span class="lab">Priority</span><div class="seg" role="group" aria-label="Priority"><sc-for list="{{raid.item.pri}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+          <div class="fld"><span class="lab">Status</span><div class="seg" role="group" aria-label="Status"><sc-for list="{{raid.item.sts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+        </div>
+        <div class="raid-2">
+          <label class="fld">Owner<select class="sel" value="{{raid.item.owner}}" onChange="{{raid.item.onOwner}}"><option value="" label="No owner yet"></option><sc-for list="{{raid.item.people}}" as="pp" hint-placeholder-count="6"><option value="{{pp.v}}" label="{{pp.label}}"></option></sc-for></select></label>
+          <label class="fld">Fix by<input class="in" type="date" value="{{raid.item.target}}" onChange="{{raid.item.onTarget}}"></label>
+        </div>
+        <sc-if value="{{!raid.item.isResolved}}" hint-placeholder-val="{{true}}"><label class="fld">Next step<input class="in" placeholder="The next thing someone will do about it" value="{{raid.item.next}}" onChange="{{raid.item.onNext}}"></label></sc-if>
+        <sc-if value="{{raid.item.isResolved}}" hint-placeholder-val="{{false}}">
+          <label class="fld">How it was resolved<textarea class="ta" rows="2" placeholder="What fixed it" value="{{raid.item.resolution}}" onChange="{{raid.item.onResolution}}"></textarea></label>
+        </sc-if>
+      </section>
+      <section class="sh-sec">
+        <div class="col g2"><h3 class="h3">What it blocks</h3><span class="sub">The stage-gates and key results that can’t move until it’s fixed.</span></div>
+        <sc-if value="{{!raid.item.hasBlockOpts}}" hint-placeholder-val="{{false}}"><div class="empty">This objective has no stage-gates or key results yet.</div></sc-if>
+        <div class="raid-opts">
+          <sc-for list="{{raid.item.blockOpts}}" as="bo" hint-placeholder-count="5">
+            <label class="check raid-opt"><input class="cb" type="checkbox" checked="{{bo.on}}" onChange="{{bo.toggle}}"><span class="col g2"><span>{{bo.label}}</span><span class="sub">{{bo.sub}}</span></span></label>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <!-- a dependency -->
+    <sc-if value="{{raid.item.isD}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec">
+        <label class="fld">What this objective needs<input class="in" placeholder="A part, a result, a decision or a document" value="{{raid.item.what}}" onChange="{{raid.item.onWhat}}"></label>
+        <div class="fld"><span class="lab">From</span><div class="seg" role="group" aria-label="Where it comes from"><sc-for list="{{raid.item.kinds}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+        <sc-if value="{{raid.item.isGate}}" hint-placeholder-val="{{true}}">
+          <label class="fld">Objective<select class="sel" value="{{raid.item.srcObj}}" onChange="{{raid.item.onObj}}"><sc-for list="{{raid.item.objOpts}}" as="oo" hint-placeholder-count="6"><option value="{{oo.v}}" label="{{oo.label}}"></option></sc-for></select></label>
+          <label class="fld">The stage-gate that delivers it<select class="sel" value="{{raid.item.srcGate}}" onChange="{{raid.item.onGate}}"><sc-for list="{{raid.item.gateOpts}}" as="go" hint-placeholder-count="4"><option value="{{go.v}}" label="{{go.label}}"></option></sc-for></select><span class="hint">{{raid.item.liveHint}}</span></label>
+        </sc-if>
+        <sc-if value="{{raid.item.isOutside}}" hint-placeholder-val="{{false}}">
+          <div class="raid-2">
+            <label class="fld">Who<input class="in" placeholder="A supplier, customer, lab or agency" value="{{raid.item.srcName}}" onChange="{{raid.item.onName}}"></label>
+            <label class="fld">They promised it by<input class="in" type="date" value="{{raid.item.srcPromised}}" onChange="{{raid.item.onPromised}}"></label>
+          </div>
+          <span class="hint">{{raid.item.liveHint}}</span>
+        </sc-if>
+        <div class="raid-2">
+          <label class="fld">We need it by<input class="in" type="date" value="{{raid.item.neededBy}}" onChange="{{raid.item.onNeeded}}"></label>
+          <label class="fld">Owner<select class="sel" value="{{raid.item.owner}}" onChange="{{raid.item.onOwner}}"><option value="" label="No owner yet"></option><sc-for list="{{raid.item.people}}" as="pp" hint-placeholder-count="6"><option value="{{pp.v}}" label="{{pp.label}}"></option></sc-for></select></label>
+        </div>
+        <sc-if value="{{raid.item.hasPreview}}" hint-placeholder-val="{{true}}"><div class="{{raid.item.previewCls}}" role="status"><span>{{raid.item.preview}}</span></div></sc-if>
+        <label class="fld">Note (optional)<textarea class="ta" rows="2" placeholder="Anything the owner should know" value="{{raid.item.note}}" onChange="{{raid.item.onNote}}"></textarea></label>
+      </section>
+    </sc-if>
+  </div>
+  <div class="sh-foot">
+    <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err" role="alert" style="flex-basis: 100%">{{ui.sheetErr}}</div></sc-if>
+    <sc-if value="{{raid.item.canDel}}" hint-placeholder-val="{{false}}"><button class="btn danger" type="button" onClick="{{raid.item.del}}">{{raid.item.delLabel}}</button></sc-if>
+    <div class="row push">
+      <sc-if value="{{!raid.item.gone}}" hint-placeholder-val="{{true}}"><button class="btn pri" type="button" onClick="{{raid.item.ok}}">{{raid.item.okLabel}}</button></sc-if>
+      <button class="btn" type="button" onClick="{{ui.dismissAll}}">Cancel</button>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{raid.wrong}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{raid.wrong.title}}</h2><span class="sub">{{raid.wrong.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.dismissAll}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body" data-k="raid-wrong">
+    <sc-if value="{{!raid.wrong.gone}}" hint-placeholder-val="{{true}}">
+      <section class="sh-sec">
+        <div class="sub">{{raid.wrong.lead}}</div>
+        <label class="fld">What we found<textarea class="ta" rows="3" placeholder="What showed it was wrong" value="{{raid.wrong.learned}}" onChange="{{raid.wrong.onLearned}}"></textarea></label>
+      </section>
+      <section class="sh-sec">
+        <h3 class="h3">What follows</h3>
+        <div class="raid-opts" role="radiogroup" aria-label="What follows">
+          <label class="check raid-opt"><input type="radio" name="raid-follow" checked="{{raid.wrong.isIssue}}" onChange="{{raid.wrong.pickIssue}}"><span class="col g2"><span>Raise an issue</span><span class="sub">It’s a problem now. Opens a new issue, linked to this assumption.</span></span></label>
+          <label class="check raid-opt"><input type="radio" name="raid-follow" checked="{{raid.wrong.isRisk}}" onChange="{{raid.wrong.pickRisk}}"><span class="col g2"><span>Add a risk to the FMEA</span><span class="sub">It could go wrong later. Opens a new problem in the FMEA, linked to this assumption.</span></span></label>
+          <label class="check raid-opt"><input type="radio" name="raid-follow" checked="{{raid.wrong.isNone}}" onChange="{{raid.wrong.pickNone}}"><span class="col g2"><span>Nothing more</span><span class="sub">The plan already allows for it.</span></span></label>
+        </div>
+        <sc-if value="{{raid.wrong.isNone}}" hint-placeholder-val="{{false}}"><label class="fld">Why nothing more follows<input class="in" placeholder="Why the plan is fine without it" value="{{raid.wrong.why}}" onChange="{{raid.wrong.onWhy}}"></label></sc-if>
+      </section>
+    </sc-if>
+  </div>
+  <div class="sh-foot">
+    <sc-if value="{{!raid.wrong.gone}}" hint-placeholder-val="{{true}}"><button class="btn pri" type="button" onClick="{{raid.wrong.ok}}">{{raid.wrong.okLabel}}</button></sc-if>
+    <button class="btn" type="button" onClick="{{ui.dismissAll}}">Cancel</button>
+    <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err" role="alert">{{ui.sheetErr}}</span></sc-if>
+  </div>
+</sc-if>

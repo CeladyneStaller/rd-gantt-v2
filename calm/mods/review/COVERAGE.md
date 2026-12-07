@@ -37,7 +37,7 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 - [~] Finished tiles — changed October 15: a swimlane's finished tiles become one row from four on (it was a board's), named "4 tiles in Closed" with the swimlane in its line; its link opens the board with that swimlane's older tiles showing.
 - [x] Rows with detail expand; off-track and at-risk rows start open; Expand all / Collapse all; a section folds (remembered per objective and grouping while the page is open).
 - [x] Links: the name opens the item on its tab; it stays highlighted for eight seconds and its main button takes focus, which scrolls it into view (mods/kr `kr_focus`, mods/gates `gates_focus`, mods/kb `kb_focus`, mods/fmea `fmea_focus`).
-- [x] On a view page (`?view=`, the shell) a name opens a new browser tab: its own view with the item highlighted (`?item=`), keeping read-only; a risk opens the app's Risks tab. The link's title says so, and the empty rows name the app's tab.
+- [x] On a view page (`?view=`, the shell) a name opens a new browser tab: its own view with the item highlighted (`?item=`), keeping read-only; a risk opens the app's RAID log tab (the Risks tab until December 5). The link's title says so, and the empty rows name the app's tab.
 - [x] Read-only: everything here is a view, so it all works; only "Add key result" in the empty state is hidden.
 - [x] Dark mode: tokens only (the bar text on a filled segment uses `--pri-ink`, and the amber segment switches to it in dark mode).
 
