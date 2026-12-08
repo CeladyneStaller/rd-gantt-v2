@@ -31,9 +31,9 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review'],
-    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review'],
-    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg'],
+    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr'],
+    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr'],
+    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'okrl', 'plyr'],
     spec: ['sspec', 'scomp', 'ssub'],
     mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review'],
     orders: ['gates', 'ord'],
@@ -71,6 +71,7 @@ const USG = (function () {
     'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
+    'okrl.link': 'Link to the objective above',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
     'shell.settings': 'Settings', 'shell.link': 'Link to a view', 'shell.end': 'End objective',
@@ -90,7 +91,8 @@ const USG = (function () {
     { id: 'ship-out-samples', name: 'Ship Out Samples', day: '2026-11-18', app: 'orders', kind: 'tab', key: 'ship' },
     { id: 'cells-in-place', name: 'Cells changed in place', day: '2026-11-19', app: 'orders', kind: 'save', tab: 'ship' },
     { id: 'revise-workstreams', name: 'Revise plan: workstreams', day: '2026-11-24', kind: 'sheet', key: 'gates.revise' },
-    { id: 'raid-log', name: 'RAID log', day: '2026-12-05', kind: 'sheet', key: 'raid.item' }
+    { id: 'raid-log', name: 'RAID log', day: '2026-12-05', kind: 'sheet', key: 'raid.item' },
+    { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' }
   ];
 
   /* ---------------------------------------------------------------- days */

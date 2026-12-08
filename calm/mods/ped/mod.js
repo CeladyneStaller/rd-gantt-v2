@@ -80,6 +80,7 @@ function pedDraftFrom(type, rec, P) {
     }
   }
   if (type === 'milestone') d._why = '';
+  if (type === 'objective' && typeof PLYR !== 'undefined') Object.assign(d, PLYR.draftFrom(rec));   // layered OKRs: Above it
   return d;
 }
 
@@ -258,6 +259,20 @@ function pedSave(C, ctx) {
   if (type === 'objective') pedCollapseInherited(data, P);
   let cleared = false, msg;
   pedDropUnset(data, id ? PLAN.byId(P, type, id) : null);
+  /* layered OKRs, Above it: an objective keeps its link unless this sheet changed it (the link sheet may have changed
+     it meanwhile); a new one under another gets it. undefined: leave it, null: none */
+  let okrParent;
+  if (type === 'objective' && typeof PLYR !== 'undefined') {
+    const d1 = s.d || {};
+    let d0 = {};
+    try { d0 = JSON.parse(s.data.d0 || '{}'); } catch (e) { d0 = {}; }
+    const same = (k) => JSON.stringify(d0[k] == null ? '' : d0[k]) === JSON.stringify(d1[k] == null ? '' : d1[k]);
+    if (!id || !['okrParent', 'okrHow', 'okrKr'].every(same)) {
+      const bad = PLYR.problem(C, id, d1);
+      if (bad) { C.sheetErr(bad); return; }
+      okrParent = PLYR.parentFor(C, id, d1);
+    }
+  }
   if (id && type === 'objective') {
     const stuck = pedOrdersStuck(D, PLAN.byId(P, type, id), data);
     if (stuck) { C.sheetErr(stuck); return; }
@@ -274,11 +289,17 @@ function pedSave(C, ctx) {
     msg = !cleared ? PLAN.ENT[type] + ' saved.' : (data.initiativeId !== rec.initiativeId
       ? 'Objective saved. Its product and model were cleared to match the new initiative.'
       : 'Objective saved. Its product and model didn\u2019t fit its initiative, so they were cleared and it inherits the initiative\u2019s again.');
-    if (!C.mutate((DD) => { const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false; Object.assign(r2, data); PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today); }, { msg: msg })) return;
+    if (!C.mutate((DD) => {
+      const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false;
+      Object.assign(r2, data);
+      if (okrParent !== undefined) { if (okrParent) r2.parent = okrParent; else delete r2.parent; }
+      PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today);
+    }, { msg: msg })) return;
   } else {
     let newId;
     try { newId = pedAlloc(type, data, P); } catch (e) { C.sheetErr(pedAllocError(type, data)); return; }
     const rec = Object.assign({ id: newId }, data);
+    if (okrParent) rec.parent = okrParent;
     if (type === 'objective' && pedReconcile(rec, P)) cleared = true;
     const v = pedValidate(type, rec, P);
     if (v) { C.sheetErr(v); return; }
@@ -404,6 +425,7 @@ function pedDeleteData(P, targets) {
   if (P.milestoneState) P.milestoneState = P.milestoneState.filter((x) => !gone('milestone', x.milestoneId));
   if (P.commitState) P.commitState = P.commitState.filter((x) => !(x && gone(x.kind, x.itemId)));   // tentative goals (December 4)
   if (P.objectiveEdges) P.objectiveEdges = P.objectiveEdges.filter((e) => !gone('objective', e.fromObj) && !gone('objective', e.toObj));
+  (P.objectives || []).forEach((o) => { if (o.parent && typeof o.parent === 'object' && gone('objective', o.parent.objectiveId)) delete o.parent; });   // layered OKRs: to the top level
   if (P.milestoneEdges) P.milestoneEdges = P.milestoneEdges.filter((e) => !gone('milestone', e.fromMs) && !gone('milestone', e.toMs));
   if (P.composition) P.composition = P.composition.filter((c) => !gone('model', c.parent) && !gone('model', c.child));
 }
@@ -444,7 +466,9 @@ function pedDel(C, ctx, type, id) {
   }
   const kids = pedCascadeSet(P, type, id);
   if (!kids.length) {
-    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.', ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
+    const under = type === 'objective' && typeof PLYR !== 'undefined' ? PLYR.orphans(P, [id]) : [];
+    const note = under.length ? ' ' + (under.length === 1 ? '“' + under[0].statement + '” sits under it and moves' : F.plural(under.length, 'objective') + ' sit under it (' + F.list(under.map((o) => '“' + o.statement + '”')) + ') and move') + ' to the top level.' : '';
+    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + note, ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
     return;
   }
   const data = { type: type, id: id };
@@ -946,7 +970,7 @@ function pedEditVM(C, ctx, s) {
   const pushed = (C.state.sheets || []).length > 1;
   const vm = {
     title: (id ? 'Edit ' : 'Add ') + type,
-    sub: id ? ent + ', ' + id : 'New ' + type,
+    sub: id ? ent + ', ' + id : type === 'objective' && (s.d || {}).okrParent && PLAN.byId(ctx.P, 'objective', s.d.okrParent) ? 'New objective, under “' + PLAN.byId(ctx.P, 'objective', s.d.okrParent).statement + '”' : 'New ' + type,
     fields: pedFieldsVM(C, ctx, s),
     err: s.err || '', hasErr: !!s.err,
     warn: moveMsg, hasWarn: !!moveMsg,
@@ -1106,6 +1130,12 @@ function pedModelMeta(D, m) {
   if (nPar) bits.push('used in ' + F.plural(nPar, 'model'));
   return bits.join(', ');
 }
+/* layered OKRs: objectives under the ones a cascade would delete move to the top level */
+function pedOrphanNote(P, kids) {
+  if (typeof PLYR === 'undefined') return '';
+  const n = PLYR.orphans(P, kids.filter((k) => k.ent === 'objective').map((k) => k.id)).length;
+  return n ? ' Deleting them too moves ' + F.plural(n, 'objective') + ' under them to the top level.' : '';
+}
 function pedDeleteVM(C, ctx, s) {
   const P = ctx.P, type = s.data.type, id = s.data.id;
   const rec = PLAN.byId(P, type, id);
@@ -1117,7 +1147,7 @@ function pedDeleteVM(C, ctx, s) {
   return {
     title: 'Delete ' + type,
     lead: 'Delete ' + PLAN.nameOf(rec) + '?',
-    body: 'This ' + type + ' contains ' + summary + '. Delete those too, or keep them?',
+    body: 'This ' + type + ' contains ' + summary + '. Delete those too, or keep them?' + pedOrphanNote(P, kids),
     onlyLabel: 'Delete ' + type + ' only',
     onlyTitle: 'Keep the nested items; they lose their ' + type + ' link',
     onlyHint: 'Keeps the nested items. They lose their link to this ' + type + '.',

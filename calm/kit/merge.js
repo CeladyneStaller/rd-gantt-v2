@@ -11,7 +11,9 @@
      - one side deleted a record (or field) the other side changed
      - both sides added a record with the same id
    Both sides changing the same field is not a clash: this page's value wins, as today's Planning
-   re-applies your change.
+   re-applies your change. A few values change as one (WHOLE): an objective's link to the objective above
+   (layered OKRs, December 7) and the setting that lets owners change it. Both sides changing one keeps this
+   page's, whole: merged field by field, two people's links could mix into one neither of them chose.
    Pure functions over JSON data; tested by test/merge.js.
    ========================================================================== */
 const MERGE = (function () {
@@ -46,10 +48,14 @@ const MERGE = (function () {
     return out;
   }
 
+  const WHOLE = [/^\.objectives\[[^\]]*\]\.parent$/, /^\.okrLinks$/];
+  function whole(path) { return WHOLE.some((re) => re.test(path)); }
+
   function merge(b, m, t, cx, path) {
     if (same(m, b)) return clone(t);           // this page didn't change it: theirs
     if (same(t, b)) return clone(m);           // they didn't change it: this page's
     if (same(m, t)) return clone(m);           // both made the same change
+    if (whole(path)) return clone(m);          // one value: this page's, whole
     if (rec(b) && rec(m) && rec(t)) return mergeRec(b, m, t, cx, path);
     if (idList(b) && idList(m) && idList(t)) return mergeList(b, m, t, cx, path);
     return clone(m);                           // both changed one value: this page's change wins

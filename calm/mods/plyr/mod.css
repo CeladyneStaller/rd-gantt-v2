@@ -1,0 +1,4 @@
+/* plyr: layered OKRs in Planning's Structure and editor (tokens only) */
+.pst-nest-ic{color:var(--faint);margin-right:-4px}
+.pst-tbl tr.pst-nest td{background:var(--surface-3)}
+.pst-tbl tr.pst-ptr td{opacity:.72}

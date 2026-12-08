@@ -1,0 +1,9 @@
+<sc-if value="{{xokr.settings}}" hint-placeholder-val="{{false}}">
+        <section class="sh-sec" aria-label="Layered objectives" data-k="xokr-settings">
+          <h3>Layered objectives</h3>
+          <label class="check"><input class="cb" type="checkbox" checked="{{xokr.settings.on}}" disabled="{{xokr.settings.off}}" onChange="{{xokr.settings.toggle}}">Owners may link their objectives to the key results above them</label>
+          <div class="hint">{{xokr.settings.hint}}</div>
+          <div class="sub">{{xokr.settings.who}}</div>
+          <sc-if value="{{xokr.settings.hasBy}}" hint-placeholder-val="{{false}}"><div class="sub">{{xokr.settings.byText}}</div></sc-if>
+        </section>
+</sc-if>

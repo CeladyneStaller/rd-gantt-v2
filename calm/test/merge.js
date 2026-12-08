@@ -139,5 +139,50 @@ const base = {
   const r = MERGE.three(base, mine, theirs);
   eq('field removals', [r.ok, 'owners' in r.value.objectives[0], 'owners' in r.value.objectives[1]], [true, false, false]);
 }
+/* 15. layered OKRs (December 7): an objective's link to the objective above changes as one value */
+{
+  const b2 = clone(base); b2.objectives[0].parent = { objectiveId: 'OBJ-2' };
+  const mine = clone(b2); mine.objectives[0].parent = { objectiveId: 'OBJ-2', direct: 'KR-1' };
+  const theirs = clone(b2); theirs.objectives[0].parent = { objectiveId: 'OBJ-2', feeds: [{ kpiId: 'KPI-9', krId: 'KR-2' }] };
+  const r = MERGE.three(b2, mine, theirs);
+  eq('a link changed on both sides: this page\'s, never a mix', [r.ok, r.value.objectives[0].parent], [true, { objectiveId: 'OBJ-2', direct: 'KR-1' }]);
+  const m2 = clone(b2); m2.objectives[0].parent = { objectiveId: 'OBJ-3' };
+  const t2 = clone(b2); t2.objectives[0].parent = { objectiveId: 'OBJ-2', direct: 'KR-2' };
+  eq('moved here, linked there: no key result of the old objective carried over', MERGE.three(b2, m2, t2).value.objectives[0].parent, { objectiveId: 'OBJ-3' });
+  eq('linked there only: theirs', MERGE.three(b2, clone(b2), t2).value.objectives[0].parent, { objectiveId: 'OBJ-2', direct: 'KR-2' });
+  const m3 = clone(base); m3.objectives[0].parent = { objectiveId: 'OBJ-2', direct: 'KR-1' };
+  const t3 = clone(base); t3.objectives[0].parent = { objectiveId: 'OBJ-2', feeds: [{ kpiId: 'KPI-9', krId: 'KR-2' }] };
+  eq('a link added on both sides: this page\'s', MERGE.three(base, m3, t3).value.objectives[0].parent, { objectiveId: 'OBJ-2', direct: 'KR-1' });
+  const t4 = clone(b2); t4.objectives[0].statement = 'Renamed there';
+  const r4 = MERGE.three(b2, mine, t4);
+  eq('a link here, a rename there: both', [r4.value.objectives[0].parent, r4.value.objectives[0].statement], [{ objectiveId: 'OBJ-2', direct: 'KR-1' }, 'Renamed there']);
+  const b5 = clone(base); b5.okrLinks = { owners: false, by: 'a@x', at: 1 };
+  const m5 = clone(b5); m5.okrLinks = { owners: true, by: 'b@x', at: 2 };
+  const t5 = clone(b5); t5.okrLinks = { owners: false, by: 'c@x', at: 3 };
+  eq('the setting: this page\'s, whole', MERGE.three(b5, m5, t5).value.okrLinks, { owners: true, by: 'b@x', at: 2 });
+  const m7 = clone(b5); m7.okrLinks = { owners: true, by: 'b@x', at: 1 };
+  const t7 = clone(b5); t7.okrLinks = { owners: false, by: 'c@x', at: 3 };
+  eq('the setting: who and when never mix', MERGE.three(b5, m7, t7).value.okrLinks, { owners: true, by: 'b@x', at: 1 });
+  const b6 = clone(base); b6.objectives[1].note = { a: 1, b: 1 };
+  const m6 = clone(b6); m6.objectives[1].note = { a: 2, b: 1 };
+  const t6 = clone(b6); t6.objectives[1].note = { a: 1, b: 2 };
+  eq('other objects still merge field by field', MERGE.three(b6, m6, t6).value.objectives[1].note, { a: 2, b: 2 });
+}
+/* 16. REPAIR drops a link to an objective that isn't there, to itself, or of the wrong shape, and breaks a stored loop */
+{
+  const RD = require(require('./engine_path'));
+  const R2 = new Function('RD', fs.readFileSync(path.join(__dirname, '..', 'kit', 'repair.js'), 'utf8') + '\n;return REPAIR;')(RD);
+  const P = clone(base);
+  P.objectives.push({ id: 'OBJ-3', parent: { objectiveId: 'OBJ-1', direct: 'KR-1' } }, { id: 'OBJ-4', parent: { objectiveId: 'OBJ-GONE' } }, { id: 'OBJ-5', parent: { objectiveId: 'OBJ-5' } },
+    { id: 'OBJ-6', parent: 'OBJ-1' }, { id: 'OBJ-7', parent: { direct: 'KR-1' } }, { id: 'OBJ-8', parent: null });
+  P.objectives[0].parent = { objectiveId: 'OBJ-2' };
+  P.objectives[1].parent = { objectiveId: 'OBJ-1' };
+  R2.portfolio(P);
+  eq('repaired links', P.objectives.map((o) => [o.id, 'parent' in o ? o.parent : 'none']), [
+    ['OBJ-1', 'none'], ['OBJ-2', { objectiveId: 'OBJ-1' }], ['OBJ-3', { objectiveId: 'OBJ-1', direct: 'KR-1' }], ['OBJ-4', 'none'], ['OBJ-5', 'none'], ['OBJ-6', 'none'], ['OBJ-7', 'none'], ['OBJ-8', 'none']]);
+  const before = JSON.stringify(P);
+  R2.portfolio(P);
+  eq('repairing again changes nothing', JSON.stringify(P), before);
+}
 console.log(PASS + ' passed, ' + FAIL + ' failed');
 if (FAIL) process.exitCode = 1;

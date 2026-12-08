@@ -1,0 +1,17 @@
+/* xokr: layered OKRs in Execution and Sales (tokens only) */
+.xokr-strip{display:flex;flex-direction:column}
+.xokr-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px;padding:12px 20px}
+.xokr-row+.xokr-row{border-top:1px solid var(--line-2)}
+.xokr-row>.grow{flex:1 1 420px;min-width:0}
+.xokr-lab{display:inline-flex;align-items:center;gap:6px;min-width:96px;font-weight:600;color:var(--muted);font-size:13px;line-height:20px}
+.xokr-act{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-left:auto;flex:0 1 300px;text-align:right}
+.xokr-note{max-width:300px}
+.xokr-parts{display:flex;flex-direction:column;margin:0 0 10px 38px;padding:0;list-style:none;border-left:2px solid var(--line-2)}
+.xokr-part{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:7px 12px}
+.xokr-part .grow{flex:1 1 300px;min-width:0}
+.xokr-share{min-width:44px;text-align:right;font-weight:600;color:var(--ink-2);font-size:13px}
+.xokr-sc{min-width:52px;justify-content:flex-end}
+.xokr-aside{margin:0 0 10px 38px}
+.xokr-up{display:flex;flex-direction:column;gap:6px;margin:0 0 10px 38px;padding:0;list-style:none}
+.xokr-upl{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px;background:var(--accent-wash);color:var(--accent-ink);font-size:13px}
+.xokr-loose{border-top:1px solid var(--line-2);padding:12px 20px;display:flex;flex-direction:column;gap:8px}

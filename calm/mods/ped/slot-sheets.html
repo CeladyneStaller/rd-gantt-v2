@@ -46,6 +46,26 @@
       <sc-if value="{{ped.edit.hasWarn}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="alert">{{ped.edit.warn}}</div></sc-if>
     </section>
 
+    <sc-if value="{{plyr.ed}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec" aria-label="Above it" data-k="plyr-above">
+        <h3 class="h3">Above it</h3>
+        <label class="fld">Under objective<select class="sel" value="{{plyr.ed.parentV}}" onChange="{{plyr.ed.onParent}}"><sc-for list="{{plyr.ed.parents}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+        <sc-if value="{{plyr.ed.hasParent}}" hint-placeholder-val="{{true}}">
+          <div class="seg" role="group" aria-label="How it counts"><sc-for list="{{plyr.ed.hows}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.on}}" disabled="{{x.off}}" title="{{x.title}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <sc-if value="{{plyr.ed.isDirect}}" hint-placeholder-val="{{false}}">
+            <fieldset class="okrl-krs"><legend class="fld">Key result it measures directly</legend>
+              <sc-for list="{{plyr.ed.krs}}" as="k" hint-placeholder-count="3">
+                <label class="check okrl-kr" data-k="{{k.v}}"><input class="cb" type="radio" name="plyr-edkr" checked="{{k.on}}" disabled="{{k.off}}" onChange="{{k.pick}}"><span class="col g2"><span class="row wrap g8"><span class="tid okrl-tag">{{k.tag}}</span><span>{{k.label}}</span></span><span class="sub">{{k.sub}}</span></span></label>
+              </sc-for>
+            </fieldset>
+          </sc-if>
+          <sc-if value="{{plyr.ed.isFeeds}}" hint-placeholder-val="{{false}}"><div class="row wrap g8"><span class="sub">{{plyr.ed.feedsText}}</span><sc-if value="{{plyr.ed.canChoose}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{plyr.ed.chooseFeeds}}">Choose KPIs…</button></sc-if></div></sc-if>
+        </sc-if>
+        <div class="hint">{{plyr.ed.hint}}</div>
+        <sc-if value="{{plyr.ed.newHint}}" hint-placeholder-val="{{false}}"><div class="hint">{{plyr.ed.newHint}}</div></sc-if>
+      </section>
+    </sc-if>
+
     <sc-if value="{{ptg.ed}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Commitment" data-k="commitment">
         <div class="row g12"><h3 class="h3 grow">Commitment</h3>

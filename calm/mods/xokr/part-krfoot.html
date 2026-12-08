@@ -1,0 +1,8 @@
+<!-- layered OKRs: the objectives under this one that aren't linked yet (the foot of the Key results panel) -->
+  <sc-if value="{{xokr.loose}}" hint-placeholder-val="{{false}}">
+    <div class="xokr-loose" data-k="xokr-loose">
+      <span class="strong">{{xokr.loose.head}}</span>
+      <sc-for list="{{xokr.loose.rows}}" as="lz" hint-placeholder-count="1"><div class="row wrap" style="gap: 4px 10px" data-k="{{lz.k}}"><span class="tag okr-none">Not linked yet</span><sc-if value="{{lz.here}}" hint-placeholder-val="{{true}}"><button class="lnk ink" type="button" title="{{lz.title}}" onClick="{{lz.go}}">{{lz.name}}</button></sc-if><sc-if value="{{lz.away}}" hint-placeholder-val="{{false}}"><a class="lnk ink" href="{{lz.href}}" title="{{lz.title}}" onClick="{{lz.go}}">{{lz.name}}</a></sc-if><span class="sub">{{lz.sub}}</span></div></sc-for>
+      <span class="hint">{{xokr.loose.hint}}</span>
+    </div>
+  </sc-if>

@@ -1239,6 +1239,7 @@ function mineKrNode(C, ctx, ent, octx, it, P) {
   const cap = [r.pgSub];
   if (tt === 'milestone') { const st = RD.milestoneLiveSteps(kr, octx.em); cap.push(st.filter((x) => minePct(x.completion) >= 100).length + ' of ' + F.plural(st.length, 'step') + ' done'); }
   if (smp.partial) cap.push('Scored on the samples so far');
+  if (typeof OKRL !== 'undefined') { const sh = OKRL.summary(C, kr.id); if (sh) cap.push(sh.replace(/\.$/, '')); }   // layered OKRs: what counts toward it
   mineCap(row, cap.filter(Boolean).join('. '));
   const n = mineNode(k, 'item', row);
   if (tt === 'milestone') {

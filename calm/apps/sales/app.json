@@ -23,7 +23,9 @@
     "fmea",
     "raid",
     "initm",
-    "review"
+    "review",
+    "okrl",
+    "xokr"
   ],
   "flags": []
 }

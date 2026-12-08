@@ -1,0 +1,33 @@
+<sc-if value="{{xokr.head}}" hint-placeholder-val="{{false}}">
+  <section class="panel xokr-strip" aria-label="Layers" data-k="xokr-head">
+    <sc-if value="{{xokr.head.hasTop}}" hint-placeholder-val="{{false}}">
+      <div class="xokr-row" data-k="xokr-top">
+        <span class="xokr-lab"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>Above it</span>
+        <div class="col g6 grow"><span class="sub">{{xokr.head.top.text}}</span></div>
+        <div class="xokr-act"><button class="btn sm" type="button" onClick="{{xokr.head.top.go}}">Put it under another objective…</button></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{xokr.head.hasUp}}" hint-placeholder-val="{{true}}">
+      <div class="xokr-row" data-k="xokr-up">
+        <span class="xokr-lab"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>Above it</span>
+        <div class="col g6 grow">
+          <div class="sub"><span>Under </span><sc-if value="{{xokr.head.up.here}}" hint-placeholder-val="{{true}}"><button class="lnk ink strong" type="button" title="{{xokr.head.up.navTitle}}" onClick="{{xokr.head.up.go}}">{{xokr.head.up.name}}</button></sc-if><sc-if value="{{xokr.head.up.away}}" hint-placeholder-val="{{false}}"><a class="lnk ink strong" href="{{xokr.head.up.href}}" title="{{xokr.head.up.navTitle}}" onClick="{{xokr.head.up.go}}">{{xokr.head.up.name}}</a></sc-if><span> ({{xokr.head.up.who}})</span></div>
+          <sc-for list="{{xokr.head.up.lines}}" as="l" hint-placeholder-count="1">
+            <div class="row wrap" style="gap: 4px 10px" data-k="{{l.k}}"><span class="{{l.tagCls}}">{{l.tag}}</span><sc-if value="{{l.krTag}}" hint-placeholder-val="{{true}}"><span class="tid">{{l.krTag}}</span><span class="strong">{{l.krName}}</span></sc-if><span class="sub">{{l.text}}</span></div>
+          </sc-for>
+        </div>
+        <div class="xokr-act">
+          <sc-if value="{{xokr.head.up.can}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{xokr.head.up.go2}}">Change link…</button></sc-if>
+          <sc-if value="{{xokr.head.up.hasNote}}" hint-placeholder-val="{{true}}"><span class="hint xokr-note">{{xokr.head.up.note}}</span></sc-if>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{xokr.head.hasDown}}" hint-placeholder-val="{{false}}">
+      <div class="xokr-row" data-k="xokr-down">
+        <span class="xokr-lab"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>Under it</span>
+        <div class="row wrap grow" style="gap: 6px 10px"><span>{{xokr.head.down.lead}}</span><sc-for list="{{xokr.head.down.chips}}" as="c" hint-placeholder-count="3"><span class="{{c.cls}}" data-k="{{c.k}}">{{c.t}}</span></sc-for></div>
+        <div class="xokr-act"><sc-if value="{{xokr.head.down.onKrs}}" hint-placeholder-val="{{true}}"><button class="btn sm q" type="button" onClick="{{xokr.head.down.goKrs}}">See key results</button></sc-if></div>
+      </div>
+    </sc-if>
+  </section>
+</sc-if>

@@ -51,6 +51,7 @@
           </sc-if>
         </div>
       </div>
+      <!--@if !mine--><!--@include mods/xokr/part-krrow.html--><!--@endif-->
       <sc-if value="{{krw.exp}}" hint-placeholder-val="{{false}}">
         <div class="kr-body">
           <sc-if value="{{krw.isPct}}" hint-placeholder-val="{{false}}">
@@ -162,4 +163,5 @@
       </sc-if>
     </div>
   </sc-for>
+  <!--@if !mine--><!--@include mods/xokr/part-krfoot.html--><!--@endif-->
 </section>

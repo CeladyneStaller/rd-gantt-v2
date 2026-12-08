@@ -115,15 +115,17 @@ Which documents (mirror today's apps; never write a document today's app doesn't
   the order processes a product can follow, and the open orders that keep an objective from being switched off.
 - Execution: loads EXEC-<div> for every R&D division, then BIZ-<div> for every business division (read-only, quiet:
   pulled KPIs reach any objective, October 19), and SPEC-<div> for every R&D division; writes EXEC-* and
-  `portfolio` (Revise plan's new planned finish). autoPass (its own documents only) and prefs on. Since
+  `portfolio` (Revise plan's new planned finish; since December 7 also an objective's link to the objective above,
+  and the CTO and CEO's setting that lets owners change it). autoPass (its own documents only) and prefs on. Since
   November 9 also loads and writes `orders` (the technical agreement, building and testing, packing, shipments).
   An order's tile and gates live in the delivering objective's EXEC-<div> (Patch 2); after every change the Orders
   module keeps them and the order in step (ORD.sync, a C.mutate hook installed after the gates' auto-pass hook), so
   one change can save both documents. Sales, which doesn't write EXEC-*, changes only the order's side: the gates
   catch up at the next change made in Execution or My Projects.
 - Sales: loads BIZ-<div> for every business division, then EXEC-<div> for every R&D division (read-only, quiet),
-  and SPEC-<div> for every R&D division; writes BIZ-* and `portfolio`. autoPass (its own documents only) and
-  prefs on. Since November 9 also loads and writes `orders` (adding and running orders, the order processes).
+  and SPEC-<div> for every R&D division; writes BIZ-* and `portfolio` (as Execution, links included). autoPass (its
+  own documents only) and prefs on. Since November 9 also loads and writes `orders` (adding and running orders, the
+  order processes).
 - Product spec: loads SPEC-<div> for every R&D division; writes SPEC-* and `portfolio` (product KPIs, their
   readings, composition edges). No autoPass, no prefs.
 - My Projects: loads EXEC-<div> for every R&D division and BIZ-<div> for every business division (both written:

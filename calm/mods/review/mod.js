@@ -344,6 +344,7 @@ const REVIEW = (function () {
         }
       }
       if (smp.partial) note = (note ? note + ' ' : '') + F.plural(smp.partialCount, 'KPI') + ' partial.';
+      if (typeof OKRL !== 'undefined') { const sh = OKRL.summary(C, kr.id); if (sh) note = (note ? note + ' ' : '') + sh; }   // layered OKRs: what counts toward it
       /* the pace line under the bar (the Key results tab's words) */
       let paceText = '';
       if (att != null && att >= 100) paceText = 'Target met';

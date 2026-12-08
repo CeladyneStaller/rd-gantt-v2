@@ -26,14 +26,15 @@ function pstOrdTag(o) {
   return { hasOrd: !!t, ordText: t };
 }
 /* the "…" menu of one row */
-function pstMenu(C, ctx, ent, rec) {
+function pstMenu(C, ctx, ent, rec, where) {
   const id = rec.id;
-  const mid = 'pst:' + ent + ':' + id;
+  const mid = 'pst:' + ent + ':' + id + (where ? ':' + where : '');   // an objective listed twice (layered OKRs) has a menu per row
   const open = C.isMenu(mid);
   const items = [];
   const btn = (label, fn, bad) => items.push({ label: label, isLink: false, cls: bad ? 'mi bad' : 'mi', fn: () => { C.closeMenus(); fn(); }, href: '', go: null });
   const link = (label, href, go) => items.push({ label: label, isLink: true, cls: 'mi', fn: null, href: href, go: () => { C.closeMenus(); go(); } });
   if (!ctx.ro) btn('Edit', () => PED.open(C, ctx, ent, id));
+  if (ent === 'objective' && typeof PLYR !== 'undefined') PLYR.menuItems(C, ctx, rec, (label, fn) => btn(label, fn));   // layered OKRs
   if (!ctx.ro) {
     if (ent === 'division') { btn('Add initiative', () => PED.open(C, ctx, 'initiative', null, { parentId: id })); btn('Add product', () => PED.open(C, ctx, 'product', null, { parentId: id })); }
     if (ent === 'product') btn('Add model', () => PED.open(C, ctx, 'model', null, { parentId: id }));
@@ -186,13 +187,28 @@ function pstHier(C, ctx) {
       dmdCls: '', hasEnd: false, endText: '', endCls: '', endTitle: '', hasX: false, xText: '', xTitle: ''
     }, pstBandCell(b), pstTent(C, ctx, 'initiative', i, 'pst-prow'), t, pstMenu(C, ctx, 'initiative', i)));
     if (!t.isOpen) return;
-    objsOf(i).forEach((o) => {
+    /* layered OKRs (December 7): an objective under another is nested under it, at any depth; its own initiative
+       lists it too, dimmed, as a pointer to where it sits */
+    const objRow = (o, depth, upO, extra) => {
       const ob = ctx.objBand(o.id);
+      const nest = typeof PLYR !== 'undefined' ? PLYR.nestCell(C, ctx, o, depth, upO, i.divisionId) : { indStyle: 'gap: 4px 10px', div: '' };
+      const cls = 'pst-crow' + (depth ? ' pst-nest' : '') + (extra ? ' ' + extra : '');
       irows.push(Object.assign({
-        isInit: false, isObj: true, isMs: false, id: o.id, name: o.statement || o.id, cls: 'pst-crow',
-        div: '', when: o.quarter ? F.q(o.quarter) : 'No quarter', hasScore: false, score: '', scoreCls: '',
+        isInit: false, isObj: true, isMs: false, id: o.id, name: o.statement || o.id, cls: cls,
+        when: o.quarter ? F.q(o.quarter) : 'No quarter', hasScore: false, score: '', scoreCls: '',
         lineage: lineage('objective', o.id), dmdCls: ''
-      }, pstBandCell(ob), pstTent(C, ctx, 'objective', o, 'pst-crow'), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), pstMenu(C, ctx, 'objective', o)));
+      }, pstBandCell(ob), pstTent(C, ctx, 'objective', o, cls), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), nest, pstMenu(C, ctx, 'objective', o, extra === 'pst-ptr' ? 'ptr' : depth ? 'in:' + upO.id : '')));
+    };
+    const nestFrom = (o, depth, upO, seen) => {
+      objRow(o, depth, upO, '');
+      if (typeof PLYR === 'undefined') return;
+      PLYR.kidsSorted(C, P, o).forEach((c) => { if (!seen[c.id]) { seen[c.id] = 1; nestFrom(c, depth + 1, o, seen); } });
+    };
+    const shownIds = objsOf(i).map((o) => o.id);
+    objsOf(i).forEach((o) => {
+      if (typeof PLYR !== 'undefined' && PLYR.nestedHere(ctx, o, shownIds)) return;
+      if (typeof PLYR !== 'undefined' && PLYR.pointer(ctx, o, shownIds)) { objRow(o, 0, null, 'pst-ptr'); return; }
+      nestFrom(o, 0, null, { [o.id]: 1 });
     });
     PLAN.byOrder((P.milestones || []).filter((m) => m.initiativeId === i.id)).forEach((m) => {
       const st = PLAN.msState(P, m.id);

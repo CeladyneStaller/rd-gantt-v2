@@ -2555,7 +2555,7 @@ s.step('Design: no glyph icons, no caps, no dotted meta strings; icon buttons la
   const fs = require('fs');
   const root = path.join(__dirname, '..');
   const files = ['apps/plan/shell.html', 'apps/plan/shell.js', 'apps/plan/shell.css'];
-  ['pov', 'pst', 'ped', 'pgt', 'pms'].forEach((m) => fs.readdirSync(path.join(root, 'mods', m)).filter((f) => /\.(js|html|css)$/.test(f) && f !== 'seed.js').forEach((f) => files.push('mods/' + m + '/' + f)));
+  ['pov', 'pst', 'ped', 'pgt', 'pms', 'okrl', 'plyr'].forEach((m) => fs.readdirSync(path.join(root, 'mods', m)).filter((f) => /\.(js|html|css)$/.test(f) && f !== 'seed.js').forEach((f) => files.push('mods/' + m + '/' + f)));
   const glyph = /[✓✕✎◆●⌂▸▾›→↳📄🔒⚑★☆✔✗✖⚠▲▼◀▶•·]/;
   const bad = [];
   files.forEach((f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((line, i) => { const t = line.trim(); if (/^(\/\*|\*|\/\/)/.test(t)) return; if (glyph.test(line)) bad.push(f + ':' + (i + 1)); }));

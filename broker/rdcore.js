@@ -1084,6 +1084,12 @@
   // `raw` (optional): the undiscounted score, for display beside a partial check-in. Only a KPI-tracked KR
   // can be partial — percentage, sub-KR and milestone tracking have no readings to be short of.
   function keyResultScore(krId, execDocs, raw) {
+    var lk = okrKrParts(krId, execDocs, raw);           // layered OKRs: what the objectives under it count (December 7)
+    if (lk) return lk.score;
+    return keyResultOwnScore(krId, execDocs, raw);
+  }
+  // a key result's own measure: % completion, sub-key results, milestone steps or its KPIs
+  function keyResultOwnScore(krId, execDocs, raw) {
     var kr = findKr(krId, execDocs);
     var tt = kr ? (kr.trackingType || 'kpi') : 'kpi';
     if (tt === 'percentage') {
@@ -1173,6 +1179,124 @@
     if (!anyScored) return null;
     return mean(scores);
   }
+  // ---- layered OKRs (December 7) ----------------------------------------------------------------------------
+  // An objective can sit under another objective, in the plan:
+  //   objective.parent = { objectiveId }                            under it, counting toward none of its key results yet
+  //                    = { objectiveId, direct: krId }              it measures one of that objective's key results directly
+  //                    = { objectiveId, feeds: [{ kpiId, krId }] }  its KPIs feed that objective's key results
+  // A key result measured directly takes the objective's score alone (its own measure is set aside) and nothing else
+  // counts toward it. Fed through KPIs, each KPI is a share weighted by its target (a plain number; a pass/fail KPI, a
+  // range, a zero or a missing target weighs 1), and the key result's own measure is one more share, as big as an
+  // average KPI, once it has one (a % set, a reading, a step). A share with no score yet counts as 0 once another has
+  // one; none scored -> no score. An objective's score stays the mean of its key results, so this reaches every layer
+  // above. Tentative and dropped objectives count nowhere. A KPI feeds one key result, and only its own objective's
+  // KPIs count. The objectives under are scored on every document the page loaded (the pull source), whatever their
+  // division. Division, unit and company rollups are unchanged.
+  function okrParentOf(o) {
+    var p = o && o.parent;
+    if (!p || typeof p !== 'object' || !p.objectiveId) return null;
+    var feeds = [], seen = {};
+    if (!p.direct && Array.isArray(p.feeds)) for (var i = 0; i < p.feeds.length; i++) {
+      var f = p.feeds[i];
+      if (f && f.kpiId && f.krId && !seen[f.kpiId]) { seen[f.kpiId] = 1; feeds.push({ kpiId: f.kpiId, krId: f.krId }); }
+    }
+    return { objectiveId: p.objectiveId, direct: p.direct || null, feeds: feeds };
+  }
+  function okrIsLinked(o) { var p = okrParentOf(o); return !!(p && (p.direct || p.feeds.length)); }
+  // what counts toward key result krId of objective upId: [{ objective, kind: 'direct' }] alone, or [{ objective, kind: 'feed', kpiId }]
+  function okrKrLinks(portfolio, krId, upId) {
+    var out = [], objs = (portfolio && portfolio.objectives) || [];
+    for (var i = 0; i < objs.length; i++) {
+      var p = okrParentOf(objs[i]);
+      if (!p || (upId != null && p.objectiveId !== upId)) continue;
+      if (p.direct === krId) return [{ objective: objs[i], kind: 'direct' }];
+      for (var j = 0; j < p.feeds.length; j++) if (p.feeds[j].krId === krId) out.push({ objective: objs[i], kind: 'feed', kpiId: p.feeds[j].kpiId });
+    }
+    return out;
+  }
+  function okrChildren(portfolio, objId) {
+    var out = [], objs = (portfolio && portfolio.objectives) || [];
+    for (var i = 0; i < objs.length; i++) { var p = okrParentOf(objs[i]); if (p && p.objectiveId === objId) out.push(objs[i]); }
+    return out;
+  }
+  // the objectives above, nearest first (stops at a loop)
+  function okrAncestors(portfolio, objId) {
+    var out = [], seen = {}, objs = (portfolio && portfolio.objectives) || [], cur = objId;
+    var byId = function (id) { for (var i = 0; i < objs.length; i++) if (objs[i].id === id) return objs[i]; return null; };
+    while (cur && !seen[cur]) { seen[cur] = 1; var p = okrParentOf(byId(cur)); if (!p) break; out.push(p.objectiveId); cur = p.objectiveId; }
+    return out;
+  }
+  // putting childId under parentId would make it sit under itself
+  function okrWouldLoop(portfolio, childId, parentId) { return !!parentId && (parentId === childId || okrAncestors(portfolio, parentId).indexOf(childId) >= 0); }
+  // a feeding KPI's weight: its target when that is a non-zero number, else 1
+  function okrFeedWeight(kpi, kpis) {
+    if (!kpi) return 1;
+    var defn = definerOf(kpi, kpis || []) || kpi;
+    if (defn.targetType === 'binary') return 1;
+    var t = effectiveTarget(kpi, kpis || []);
+    if (t == null || typeof t === 'object') return 1;
+    var n = Math.abs(Number(t));
+    return isFinite(n) && n > 0 ? n : 1;
+  }
+  function okrFullMap(execDocs) {
+    var src = pullSourceFor(execDocs);
+    if (!src.__okrEm) pullHide(src, '__okrEm', withPortfolio(src.portfolio, src.docs));
+    return src.__okrEm;
+  }
+  var OKR_BUSY = {};   // objectives being scored right now: a loop in the stored links counts as no score, never forever
+  // okrKrParts(krId, execDocs, raw) -> null when nothing counted is linked to it, else
+  //   { score, direct, aside, parts: [{ kind: 'own'|'direct'|'feed', objective, kpi, w, s, share }] }
+  //   aside: the key result's own score while an objective measures it directly (set aside, not counted)
+  function okrKrParts(krId, execDocs, raw) {
+    var P = execDocs && execDocs[PORTFOLIO_KEY];
+    if (!P || !P.objectives || !P.objectives.length) return null;
+    var kr = findKr(krId, execDocs);
+    if (!kr) return null;
+    var links = okrKrLinks(P, krId, kr.objectiveId), counted = [];
+    for (var i = 0; i < links.length; i++) if (isCommitted(P, 'objective', links[i].objective.id)) counted.push(links[i]);
+    if (!counted.length) return null;
+    var full = okrFullMap(execDocs), kpis = allKpis(full), parts = [], weights = [];
+    var scoreOf = function (o) {
+      if (OKR_BUSY[o.id]) return null;
+      OKR_BUSY[o.id] = 1;
+      try { return objectiveScore(o.id, full, raw); } finally { delete OKR_BUSY[o.id]; }
+    };
+    for (var j = 0; j < counted.length; j++) {
+      var L = counted[j], o = L.objective;
+      if (L.kind === 'direct') { parts.push({ kind: 'direct', objective: o, kpi: null, w: 1, s: scoreOf(o) }); continue; }
+      var k = kpiById(L.kpiId, kpis);
+      if (!k || k.objectiveId !== o.id) continue;   // only the objective's own KPIs feed
+      var w = okrFeedWeight(k, kpis);
+      parts.push({ kind: 'feed', objective: o, kpi: k, w: w, s: raw ? kpiScoreRaw(k, kpis, full) : kpiScoreResolved(k, kpis, full) });
+      weights.push(w);
+    }
+    if (!parts.length) return null;
+    var own = keyResultOwnScore(krId, execDocs, raw), direct = parts[0].kind === 'direct';
+    if (!direct && own != null) parts.unshift({ kind: 'own', objective: null, kpi: null, w: mean(weights), s: own });
+    var sw = 0, sum = 0, any = false;
+    for (var m = 0; m < parts.length; m++) { sw += parts[m].w; if (parts[m].s != null) any = true; sum += parts[m].w * (parts[m].s == null ? 0 : parts[m].s); }
+    for (var n = 0; n < parts.length; n++) parts[n].share = sw ? parts[n].w / sw : 0;
+    return { score: any && sw ? sum / sw : null, direct: direct, aside: direct ? own : null, parts: parts };
+  }
+  // the links a deletion leaves behind: key results krIds and KPIs kpiIds are gone. Returns the objectives it unlinked.
+  function okrDropLinks(portfolio, krIds, kpiIds) {
+    var gk = {}, gp = {}, out = [], objs = (portfolio && portfolio.objectives) || [];
+    (krIds || []).forEach(function (x) { gk[x] = 1; });
+    (kpiIds || []).forEach(function (x) { gp[x] = 1; });
+    for (var i = 0; i < objs.length; i++) {
+      var o = objs[i], p = o.parent;
+      if (!p || typeof p !== 'object') continue;
+      var hit = false;
+      if (p.direct && gk[p.direct]) { delete p.direct; hit = true; }
+      if (Array.isArray(p.feeds)) {
+        var keep = p.feeds.filter(function (f) { return f && !gk[f.krId] && !gp[f.kpiId]; });
+        if (keep.length !== p.feeds.length) { hit = true; if (keep.length) p.feeds = keep; else delete p.feeds; }
+      }
+      if (hit) out.push(o);
+    }
+    return out;
+  }
+
   // How many of an objective's KRs are partial check-ins — 0 means its score carries no discount.
   function objectivePartialCount(objId, execDocs) {
     var krs = krsForObjective(objId, execDocs), c = 0;
@@ -4754,6 +4878,9 @@
     scoreEmbeddedKpi: scoreEmbeddedKpi,
     subKrScore: subKrScore,
     keyResultScore: keyResultScore,
+    keyResultOwnScore: keyResultOwnScore,
+    okrParentOf: okrParentOf, okrIsLinked: okrIsLinked, okrKrLinks: okrKrLinks, okrKrParts: okrKrParts, okrFeedWeight: okrFeedWeight,
+    okrChildren: okrChildren, okrAncestors: okrAncestors, okrWouldLoop: okrWouldLoop, okrDropLinks: okrDropLinks,
     milestoneEffectiveWeights: milestoneEffectiveWeights,
     milestoneStepContribution: milestoneStepContribution,
     milestoneKrScore: milestoneKrScore,

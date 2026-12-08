@@ -954,11 +954,12 @@ const KPI = (function () {
     const borrowers = (doc.kpis || []).filter((x) => x.readsFrom === kpiId).length;
     const feeds = P.filter((x) => (x.sources || []).indexOf(kpiId) >= 0).map((x) => '“' + (RD.kpiName(x, P) || x.id) + '”');
     const docKey = ctx.docKey;
+    const okr = kpiOkrFeed(C, k);   // layered OKRs: a KPI that feeds a key result above stops feeding it
     C.confirm({
       title: 'Delete “' + nm + '”?',
       body: (nRead ? 'Its ' + plural(nRead, 'reading') + ' will be deleted too. ' : 'It has no readings. ') +
         (borrowers ? plural(borrowers, 'other KPI borrows', 'other KPIs borrow') + ' its sample and will have no readings. ' : '') +
-        (feeds.length ? 'The milestone target ' + F.list(feeds) + ' reads its value from this KPI. ' : '') + 'This can’t be undone.',
+        (feeds.length ? 'The milestone target ' + F.list(feeds) + ' reads its value from this KPI. ' : '') + (okr ? okr.text + ' ' : '') + 'This can’t be undone.',
       ok: isGate ? 'Delete target' : 'Delete KPI', danger: true,
       onOk: () => {
         const ok = C.mutate((D) => {
@@ -967,6 +968,7 @@ const KPI = (function () {
           if (i < 0) return false;
           d2.kpis.splice(i, 1);
           d2.kpiUpdates = (d2.kpiUpdates || []).filter((u) => u.kpiId !== kpiId);
+          if (okr) RD.okrDropLinks(D.portfolio, [], [kpiId]);
         }, { msg: isGate ? 'Target deleted.' : 'KPI deleted.' });
         if (ok) {
           const top = C.sheet();
@@ -975,6 +977,15 @@ const KPI = (function () {
         }
       }
     });
+  }
+  /* layered OKRs (December 7): the key result above this KPI feeds, if any (My Projects never writes the plan) */
+  function kpiOkrFeed(C, k) {
+    if (typeof OKRL === 'undefined' || APP === 'mine' || !k || k.hostType !== 'keyResult') return null;
+    const o = OKRL.obj(C, k.objectiveId), p = o ? RD.okrParentOf(o) : null;
+    const f = p ? p.feeds.find((x) => x.kpiId === k.id) : null;
+    if (!f) return null;
+    const pkr = OKRL.kr(C, f.krId), top = OKRL.obj(C, p.objectiveId);
+    return { text: 'It feeds ' + OKRL.krTag(C, pkr) + ' “' + (pkr ? pkr.statement : '') + '” of “' + (top ? top.statement : '') + '”; that link goes too.' };
   }
   function unlink(C, ctx, kpiId) {
     if (!C.guard()) return;

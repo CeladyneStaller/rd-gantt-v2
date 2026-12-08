@@ -242,6 +242,7 @@ function krRow(C, ctx, kr, b, pool) {
     isPct: isPct, isKpi: isKpi, isMs: isMs, isSub: isSub,
     canEdit: !ro
   });
+  if (typeof XOKR !== 'undefined') Object.assign(row, XOKR.krRow(C, ctx, kr));   // layered OKRs: its shares, and what its KPIs feed above
   if (!open) return row;
 
   /* % completion: the inline progress control */
@@ -258,7 +259,7 @@ function krRow(C, ctx, kr, b, pool) {
         r.progress = v;
       });
     };
-    row.pctHint = ro ? 'Progress is set in the key result.' : 'The objective score follows as you drag.';
+    row.pctHint = ro ? 'Progress is set in the key result.' : row.hasAside ? 'Set aside while an objective measures this key result directly; it counts again if that link goes.' : 'The objective score follows as you drag.';
   }
 
   /* KPI table (also shown when a non-KPI key result still hosts KPIs, as today) */
@@ -504,6 +505,8 @@ function krAskDelete(C, ctx, krId) {
   if (alone.length) parts.push(F.plural(alone.length, 'KPI') + ' elsewhere that ' + (alone.length === 1 ? 'links' : 'link') + ' to it (' + F.list(alone.map((m) => imp.nm(m) + ' on ' + krHostLabel(C, ctx, m))) + ') ' + (alone.length === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (alone.length === 1 ? 'stands' : 'stand') + ' alone.');
   if (imp.borrowers.length) parts.push(F.plural(imp.borrowers.length, 'KPI') + ' that ' + (imp.borrowers.length === 1 ? 'borrows' : 'borrow') + ' its sample (' + F.list(imp.borrowers.map(imp.nm)) + ') ' + (imp.borrowers.length === 1 ? 'goes' : 'go') + ' back to ' + (imp.borrowers.length === 1 ? 'its' : 'their') + ' own readings.');
   if (imp.sources.length) parts.push('The milestone ' + (imp.sources.length === 1 ? 'target ' : 'targets ') + F.list(imp.sources.map((k) => k.name || k.id)) + ' will stop reading from it.');
+  const okr = krOkrLinks(C, kr, ids);   // layered OKRs: links on it, and its KPIs' links above, go with it
+  okr.lines.forEach((t) => parts.push(t));
   C.confirm({
     title: 'Delete ' + tag + '?',
     body: parts.join(' '),
@@ -516,6 +519,7 @@ function krAskDelete(C, ctx, krId) {
         const p = krPool(C, ctx);
         const gone = (d.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId).map((k) => k.id);
         krDetach(d, p, gone);
+        if (okr.any) RD.okrDropLinks(D.portfolio, [krId], gone);
         d.kpis = (d.kpis || []).filter((k) => gone.indexOf(k.id) < 0);
         d.kpiUpdates = (d.kpiUpdates || []).filter((u) => gone.indexOf(u.kpiId) < 0);
         d.keyResults = (d.keyResults || []).filter((x) => x.id !== krId);
@@ -530,6 +534,27 @@ function krAskDelete(C, ctx, krId) {
       }
     }
   });
+}
+
+/* layered OKRs (December 7): what deleting a key result does to links in the plan. The objectives that measure it
+   directly or feed it through their KPIs stay under its objective, not linked to it; a KPI of its own that feeds a key
+   result above stops feeding it. Only an app that writes the plan removes them (My Projects never does; the engine
+   ignores a link to something that is gone). */
+function krOkrLinks(C, kr, kpiIds) {
+  const out = { any: false, lines: [] };
+  if (typeof OKRL === 'undefined' || APP === 'mine') return out;
+  const P = C.D.portfolio;
+  const on = RD.okrKrLinks(P, kr.id, kr.objectiveId);
+  if (on.length && on[0].kind === 'direct') out.lines.push('“' + on[0].objective.statement + '” measures it directly; it stays under this objective, not linked to it.');
+  else if (on.length) out.lines.push(F.list(on.map((x) => OKRL.kpiName(C, OKRL.kpi(C, x.kpiId)) + ' (“' + x.objective.statement + '”)')) + (on.length === 1 ? ' feeds' : ' feed') + ' it; ' + (on.length === 1 ? 'that link goes, and its objective stays' : 'those links go, and their objectives stay') + ' under this one.');
+  const me = OKRL.obj(C, kr.objectiveId), p = me ? RD.okrParentOf(me) : null;
+  const up = p ? p.feeds.filter((f) => kpiIds.indexOf(f.kpiId) >= 0) : [];
+  up.forEach((f) => {
+    const k = OKRL.kpi(C, f.kpiId), pkr = OKRL.kr(C, f.krId), top = OKRL.obj(C, p.objectiveId);
+    out.lines.push('Its KPI ' + OKRL.kpiName(C, k) + ' feeds ' + OKRL.krTag(C, pkr) + ' of “' + (top ? top.statement : '') + '”; that link goes too.');
+  });
+  out.any = on.length > 0 || up.length > 0;
+  return out;
 }
 
 /* Duplicate (today L3891–3922): the definition copies, what happened does not. Fixed here: the copy

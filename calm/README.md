@@ -40,7 +40,8 @@ markers so `build_rdcore.py` can check every copy.
 - `kit/` — shared by every app: `core.js` (component, formatting, dialogs, save state, Hub sign-in),
   `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge for the
   portfolio), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
-  counts for the Usage page), `repair.js` (load-time clean-up of stored documents), `kit.css`.
+  counts for the Usage page), `repair.js` (load-time clean-up of stored documents), `okr.js` (layered OKRs: what
+  counts toward a key result and the rules of a link, December 7), `kit.css`.
 - `mods/<name>/` — feature modules (key results, KPIs, pulled KPIs, stage gates, kanban, FMEA, experiments,
   initiative metrics, the Overview's review table, Gantt, specifications …): `mod.js`, its templates and
   CSS, and `seed.js` for the sample data.
@@ -344,6 +345,18 @@ a real broker on this machine are described in `test/live/README.md`.
   when the counts did or a unit closed. By the day, periods end yesterday, so today's use shows the next day. Regulars, Gone quiet, what shipped and a person's own page stay in days. Counts from
   before December 1 have no time of day: Day and Month show them, the finer ones don't. A broker from before keeps
   Day, and the choice waits for its update.
+
+- Layered OKRs (December 7, `kit/okr.js`, `mods/okrl`, `mods/plyr`, `mods/xokr`; the engine's "layered OKRs" in
+  `rdcore.js`): an objective can sit under another, in the plan (`objective.parent`): not linked yet, measuring one
+  of its key results directly (the key result takes the objective's score alone, its own measure set aside), or
+  through its KPIs, each feeding one key result above and weighing its target (a pass/fail KPI, a range or no
+  number weighs 1; the key result's own measure is one more share, as big as an average KPI, once it has one; a
+  share with no score counts 0 beside one that has). Planning's Structure nests objectives under their parents at
+  any depth and sets the links (row menu, the editor's Above it, the link sheet); Execution and Sales show what
+  counts toward each key result, and the CTO and CEO's setting (`portfolio.okrLinks`) lets an objective's owners
+  and its division's lead put it under another objective (Put it under another objective…) and change its link
+  there too; the CTO and CEO always can. Links save in the portfolio, which merges a link as one value;
+  rollups are unchanged; the Hub scores the layers through the broker's copy of the engine.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

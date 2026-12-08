@@ -237,6 +237,7 @@ def build(app, publish=False):
         '/* ================= kit/core.js */\n' + read('kit/core.js'),
         '/* ================= kit/merge.js */\n' + read('kit/merge.js'),
         '/* ================= kit/orders.js */\n' + read('kit/orders.js'),
+        '/* ================= kit/okr.js */\n' + read('kit/okr.js'),
         '/* ================= kit/repair.js */\n' + read('kit/repair.js'),
         '/* ================= kit/net.js */\n' + read('kit/net.js'),
         '/* ================= kit/usage.js */\n' + read('kit/usage.js'),

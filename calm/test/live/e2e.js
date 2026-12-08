@@ -4422,6 +4422,105 @@ add('RAID log: Execution keeps assumptions and issues in its division\'s documen
   } finally { await sv2.close(); }
 });
 
+/* ---------------------------------------------------------------------------------------------- layered OKRs */
+add('Layered OKRs: Planning puts an objective under another, measuring a key result directly; with the CTO\'s leave, an owner puts hers under it from Execution, through its KPIs; the broker\'s engine scores the layers', async () => {
+  /* December 7: the CTO puts "Lock Tera 25-30-R5 components" under "Qualify the 10-cell short stack", measuring its
+     KR2 directly: one portfolio PUT, the link on the objective. The broker's engine (what the Hub loads) gives KR2
+     Lock Tera's score. In Execution, Erin (Run full roll-to-roll's owner) has no Put it under another objective…
+     until the CTO lets owners link (the plan keeps the setting); then she puts it under "Qualify the 10-cell short
+     stack" with both its KPIs feeding KR1: the page's shares and the engine's KR1 agree. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const O1 = 'OBJ-EL-2026Q4-01', O2 = 'OBJ-EL-2026Q4-02', O3 = 'OBJ-FC-2026Q4-01', KR1 = 'KR-EL-2026Q4-01-1', KR2 = 'KR-EL-2026Q4-01-2';
+  const THICK = 'KPI-FC-2026Q4-01-1-1', COND = 'KPI-FC-2026Q4-01-2-1';
+  const engine = async () => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) { const g = await broker.get((RD.divisionKind(d) === 'biz' ? 'BIZ-' : 'EXEC-') + d.id).catch(() => null); if (g && g.doc) docs[d.id] = g.doc; }
+    return { P: P, em: RD.withPortfolio(P, docs) };
+  };
+  const objOf = async (id) => ((await broker.get('portfolio')).doc.objectives || []).find((o) => o.id === id) || {};
+  const shown = (v) => (v == null || !isFinite(v) ? '—' : String(Math.round(v)));
+  const e0 = await engine();
+  const r = await page(FILES.planning);
+  await r.page.waitForLoadState('networkidle');
+  await waitText(r, 'Lock Tera 25-30-R5 components');
+  const p = r.page, ed = p.locator('[aria-label="Editor"]');
+  try {
+    await p.getByRole('button', { name: 'Structure', exact: true }).click();
+    await p.getByRole('button', { name: 'More actions for Lock Tera 25-30-R5 components' }).click();
+    await p.getByRole('menuitem', { name: 'Put it under another objective…', exact: true }).click();
+    await ed.getByLabel('Under objective').selectOption(O1);
+    await ed.getByRole('button', { name: 'Directly, one key result', exact: true }).click();
+    await ed.locator('[data-k="' + KR2 + '"] input').check();
+    await waitText(r, 'then (“Lock Tera 25-30-R5 components” alone, its own measure set aside)');
+    await ed.getByRole('button', { name: 'Save link', exact: true }).click();
+    await waitText(r, 'Link saved.');
+    await live.waitFor(async () => !!((await objOf(O2)).parent), { timeout: 10000, what: 'the link on the broker' });
+    T.eq('on the broker, on the objective', (await objOf(O2)).parent, { objectiveId: O1, direct: KR2 });
+    T.eq('one portfolio PUT, accepted', puts(r).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
+    T.ok(await has(r, 'Direct: KR2'), 'Structure nests it, measuring KR2');
+    const e1 = await engine();
+    T.eq('the broker\'s engine: KR2 is Lock Tera\'s score, its own measure set aside', shown(RD.keyResultScore(KR2, e1.em)), shown(RD.objectiveScore(O2, e1.em)));
+    T.ok(shown(RD.keyResultScore(KR2, e1.em)) !== shown(RD.keyResultOwnScore(KR2, e1.em)), 'not its own ' + shown(RD.keyResultOwnScore(KR2, e1.em)));
+    T.ok(shown(RD.objectiveScore(O1, e1.em)) !== shown(RD.objectiveScore(O1, e0.em)), 'Qualify the 10-cell stack moves with it: ' + shown(RD.objectiveScore(O1, e0.em)) + ' to ' + shown(RD.objectiveScore(O1, e1.em)));
+    T.eq('Planning wrote only the portfolio', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/portfolio']);
+    T.eq('Planning: no errors', clean(r), []);
+  } finally { await r.close(); }
+
+  /* Execution: Erin has no button while owners may not link; the CTO lets them; then she puts Run full roll-to-roll
+     under Qualify the 10-cell short stack, its KPIs feeding KR1 */
+  const ERIN = { email: 'erin@celadyne.com', orgRole: 'lead' };
+  const PUT = 'Put it under another objective…';
+  const y0 = await page(FILES.execution + '?objective=' + O3, { hubSession: ERIN });
+  try {
+    await waitText(y0, 'Loaded ');
+    await waitText(y0, 'Run full roll-to-roll membrane production');
+    T.eq('the setting off: no ' + PUT + ' for its owner', await y0.page.getByRole('button', { name: PUT, exact: true }).count(), 0);
+    T.eq('Execution (Erin, off): wrote nothing, no errors', [stateWrites(y0).length, clean(y0)], [0, []]);
+  } finally { await y0.close(); }
+  const x = await page(FILES.execution + '?objective=' + O3);
+  try {
+    await waitText(x, 'Loaded ');
+    await waitText(x, 'None: a top-level objective.');
+    T.eq('the CTO: ' + PUT + ' always', await x.page.locator('[data-k="xokr-top"]').getByRole('button', { name: PUT, exact: true }).count(), 1);
+    await x.page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await x.page.getByLabel('Owners may link their objectives to the key results above them').check();
+    await waitText(x, 'Owners and division leads can now link their objectives here and in Sales.');
+    await live.waitFor(async () => !!(((await broker.get('portfolio')).doc.okrLinks || {}).owners), { timeout: 10000, what: 'the setting in the plan' });
+    const st = (await broker.get('portfolio')).doc.okrLinks;
+    T.eq('kept in the plan', [st.owners, st.by], [true, CTO.email]);
+    T.eq('one portfolio PUT', puts(x).map((y) => y.path + ' ' + y.status), ['/state/portfolio 200']);
+    T.eq('Execution (the CTO): no errors', clean(x), []);
+  } finally { await x.close(); }
+  const y = await page(FILES.execution + '?objective=' + O3, { hubSession: ERIN });
+  try {
+    await waitText(y, 'Loaded ');
+    const strip = y.page.locator('[data-k="xokr-top"]');
+    await strip.waitFor();
+    T.ok(/None: a top-level objective\./.test(await strip.innerText()), 'the setting on: Above it, none, and the button');
+    await strip.getByRole('button', { name: PUT, exact: true }).click();
+    const yed = y.page.locator('[aria-label="Editor"]');
+    await yed.getByLabel('Under objective').selectOption(O1);
+    await yed.getByRole('button', { name: 'Through its KPIs', exact: true }).click();
+    await yed.getByLabel('Key result that Thickness variation (2σ) feeds').selectOption(KR1);
+    await yed.getByLabel('Key result that Proton conductivity feeds').selectOption(KR1);
+    await waitText(y, 'The KPIs that feed it count in different units');
+    const line = await yed.locator('[data-k="okrl-shares"]').innerText();
+    await yed.getByRole('button', { name: 'Save link', exact: true }).click();
+    await waitText(y, 'Link saved.');
+    await live.waitFor(async () => (((await objOf(O3)).parent || {}).feeds || []).length === 2, { timeout: 10000, what: 'the feeds on the broker' });
+    T.eq('Erin\'s link, on the objective in the plan', (await objOf(O3)).parent, { objectiveId: O1, feeds: [{ kpiId: THICK, krId: KR1 }, { kpiId: COND, krId: KR1 }] });
+    T.eq('Erin wrote only the portfolio, once', puts(y).map((z) => z.path + ' ' + z.status), ['/state/portfolio 200']);
+    const e2 = await engine();
+    const parts = RD.okrKrParts(KR1, e2.em);
+    const pct = (w) => Math.round(100 * w) + '%';
+    const want = 'its own measure ' + pct(parts.parts[0].share) + ', Proton conductivity ' + pct(parts.parts.find((q) => q.kpi && q.kpi.id === COND).share) + ', Thickness variation (2σ) ' + pct(parts.parts.find((q) => q.kpi && q.kpi.id === THICK).share);
+    T.ok(line.indexOf(want) >= 0, 'the sheet\'s shares are the broker engine\'s: ' + want);
+    T.ok(shown(RD.keyResultScore(KR1, e2.em)) !== shown(RD.keyResultOwnScore(KR1, e2.em)), 'KR1 moves: ' + shown(RD.keyResultOwnScore(KR1, e2.em)) + ' to ' + shown(RD.keyResultScore(KR1, e2.em)));
+    T.ok(/Proton conductivity feeds it, weighs 95 mS\/cm/.test(await y.page.locator('[data-k="xokr-up"]').innerText()), 'the strip says how it counts');
+    T.eq('Execution (Erin): no errors', clean(y), []);
+  } finally { await y.close(); }
+});
+
 add('Hub: signs in through the broker, which keeps its users and settings; the page holds no key', async () => {
   if (!HUB_DIR || !fs.existsSync(path.join(HUB_DIR, 'index.html'))) { console.log('   skipped: pass --hub <the folder with the Hub\'s index.html>'); return; }
   const html = fs.readFileSync(path.join(HUB_DIR, 'index.html'), 'utf8');

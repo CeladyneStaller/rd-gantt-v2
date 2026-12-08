@@ -8,7 +8,8 @@
                                         default order processes, numbering from PO-1001)
      REPAIR.orders(doc)                 the shared Orders document: ORD.repair (fills what is missing, keeps
                                         every field it doesn't know)
-     REPAIR.portfolio(P)                missing lists filled (today's blankPortfolio merge)
+     REPAIR.portfolio(P)                missing lists filled (today's blankPortfolio merge); an objective under one
+                                        that is gone, or under itself through others, at the top level (December 7)
      REPAIR.exec(doc)                   missing lists filled (blankExec; the RAID log's three lists and raidSeq
                                         since December 5), workstream clean-up
                                         (migrateStageGateSets without today's forced chaining: the
@@ -41,6 +42,19 @@ const REPAIR = (function () {
   function portfolio(P) {
     if (!P || typeof P !== 'object') return;
     arr(P, PORTFOLIO_LISTS);
+    layers(P);
+  }
+  /* layered OKRs (December 7): an objective under one that is gone, or under itself through others, becomes a
+     top-level objective; a link with no objective to sit under is dropped */
+  function layers(P) {
+    const ids = {};
+    P.objectives.forEach((o) => { if (o && o.id) ids[o.id] = 1; });
+    P.objectives.forEach((o) => {
+      if (!o || !('parent' in o)) return;
+      const p = o.parent;
+      if (!p || typeof p !== 'object' || !p.objectiveId || !ids[p.objectiveId] || p.objectiveId === o.id) delete o.parent;
+    });
+    P.objectives.forEach((o) => { if (o && o.parent && RD.okrAncestors(P, o.id).indexOf(o.id) >= 0) delete o.parent; });
   }
   function exec(x) {
     if (!x || typeof x !== 'object') return;
