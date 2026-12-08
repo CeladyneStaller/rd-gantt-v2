@@ -39,3 +39,9 @@
 .ped-src-kpi{padding-left:28px}
 .ped-rel{padding:4px 0}
 @media (max-width: 900px){.ped-form{grid-template-columns:minmax(0,1fr)}}
+
+/* product types by model (December 7): Edit product's list of its models and their types */
+.ped-mtypes{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+.ped-mtypes li{display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:13px}
+.ped-mtypes li+li{border-top:1px solid var(--line-2)}
+.ped-mtypes .tag.muted{color:var(--muted);border-style:dashed}

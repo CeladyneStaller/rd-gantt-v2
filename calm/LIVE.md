@@ -109,10 +109,13 @@ APP_LIVE_STATUS(C, s)           // s.phase: 'loading' | 'ok' | 'notoken' | 'badt
 APP_LIVE_NOTICE(C, tone, text)  // optional; tone 'ok' | 'info' | 'bad'. Default: a toast.
 ```
 Which documents (mirror today's apps; never write a document today's app doesn't write):
-- Planning: loads every division's EXEC-<div> (R&D) or BIZ-<div> (business) and SPEC-<div> (R&D); writes only
+- Planning: loads every division's EXEC-<div> (R&D) or BIZ-<div> (business) and SPEC-<div> (R&D); writes
   `portfolio`. No autoPass. Prefs on since December 7: the years the Gantt's Timeframe grid offers, chosen in
-  Settings, are kept per person (area `planning`, key `ganttYears`). Also loads `orders`, read-only (November 9):
-  the order processes a product can follow, and the open orders that keep an objective from being switched off.
+  Settings, are kept per person (area `planning`, key `ganttYears`). Also loads `orders` (November 9): the order
+  processes a product can follow, and the open orders that keep an objective from being switched off. It writes
+  `orders` only when a product's type switches from one type to Varies by model (December 7): the order lines that
+  read their type from the product store it, in the same change as the portfolio, so one save PUTs both (a 412 on
+  `orders` merges order by order, as everywhere).
 - Execution: loads EXEC-<div> for every R&D division, then BIZ-<div> for every business division (read-only, quiet:
   pulled KPIs reach any objective, October 19), and SPEC-<div> for every R&D division; writes EXEC-* and
   `portfolio` (Revise plan's new planned finish; since December 7 also an objective's link to the objective above,

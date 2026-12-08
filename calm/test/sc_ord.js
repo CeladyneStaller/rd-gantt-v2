@@ -2907,7 +2907,7 @@ if (APP === 'plan') {
     fresh();
     s.ns.PED.open(s.c, s.c.ctx, 'product', 'PRD-EL-1'); s.render();
     const f = s.vals.ped.edit.fields.find((x) => x.key === 'kind');
-    s.eq('Product type, after Code', [f.label, f.opts.map((o) => o.label), s.vals.ped.edit.fields.map((x) => x.key)], ['Product type', ['No type yet', 'Membrane', 'CCM', 'Unitized CCM', 'MEA', 'Stack', 'System'], ['name', 'divisionId', 'code', 'kind', 'orderProcessId', 'order']]);
+    s.eq('Product type, after Code', [f.label, f.opts.map((o) => o.label), s.vals.ped.edit.fields.map((x) => x.key)], ['Product type', ['No type yet', 'Membrane', 'CCM', 'Unitized CCM', 'MEA', 'Stack', 'System', 'Varies by model'], ['name', 'divisionId', 'code', 'kind', 'orderProcessId', 'order']]);
     s.type('Product type', 'stack', ED);
     s.click('Save product', ED);
     s.eq('stored', s.c.D.portfolio.products.find((p) => p.id === 'PRD-EL-1').kind, 'stack');

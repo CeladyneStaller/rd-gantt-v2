@@ -133,7 +133,7 @@ function broker(o) {
     Object.keys(SEED.docs).forEach((id) => { if ((o.skip || []).indexOf(id) < 0) B.save(id, SEED.docs[id]); });
     Object.keys(SEED.spec).forEach((id) => { if ((o.skip || []).indexOf(id) < 0) B.save(id, SEED.spec[id]); });
     B.save('gantt-view', { overrides: {} });          // today's pass-through document: Calm never reads or writes it
-    if (SEED.orders && (o.skip || []).indexOf('orders') < 0) B.save('orders', SEED.orders);   // read only here (November 9)
+    if (SEED.orders && (o.skip || []).indexOf('orders') < 0) B.save('orders', SEED.orders);   // written only by a product's switch to Varies by model (December 7)
     B.save('SPEC-DIV-BD', { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [], modelSpec: {} });   // a business division has no spec to read
   }
   B.gets = () => B.log.filter((r) => r.method === 'GET').map((r) => r.path);
@@ -525,6 +525,45 @@ step('412: another editor changed a different objective; the merge keeps both an
   s.eq('client calm-1 on both', puts.map((r) => r.client), ['calm-1', 'calm-1']);
   s.expect('Saved just now');
   s.clean('merged');
+});
+
+/* product types by model (December 7): switching a product to Varies by model stores its order lines' type, so
+   Planning writes the Orders document that once; another editor's change to an order merges order by order */
+step('a product switching to Varies by model: the portfolio and, this once, the Orders document are PUT; a change to another order merges', async () => {
+  const B = broker();
+  const P0 = clone(B.docs.portfolio.doc);
+  P0.products.find((p) => p.id === 'PRD-FC-1').kind = 'membrane';
+  P0.models.push({ id: 'MDL-FC-1-2', productId: 'PRD-FC-1', name: 'HP6-12 CCM', order: 2 });
+  B.save('portfolio', P0);
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  const oEtag0 = B.docs.orders.etag, ED = { within: 'Editor' };
+  B.beforePut = () => {                     // Sam saves first, on a stack order
+    const theirs = clone(B.docs.orders.doc);
+    theirs.orders['ord-1042'].customerPo = 'SH-77 (Sam)';
+    B.save('orders', theirs);
+  };
+  go(s, 'Structure');
+  s.click('More actions for HP membrane');
+  s.click('Edit');
+  s.type('Product type', 'bymodel', ED);
+  s.expect('2 order lines take Membrane from this product today.');
+  s.click('Save product', ED);
+  await settle(s, 800);
+  const byPath = (p) => B.puts().filter((r) => r.path === p).map((r) => r.status);
+  s.eq('the portfolio once; the Orders document refused once (Sam saved first), then merged', [byPath('/state/portfolio'), byPath('/state/orders')], [[200], [412, 200]]);
+  s.eq('every PUT by calm-1; the first of the orders If-Match the loaded etag', [B.puts().every((r) => r.client === 'calm-1'), B.puts().find((r) => r.path === '/state/orders').ifMatch], [true, oEtag0]);
+  const bo = B.docs.orders.doc.orders, bp = B.docs.portfolio.doc;
+  s.eq('the broker’s orders: HP membrane’s lines store Membrane, the stacks’ lines nothing, and Sam’s change kept',
+    [['ord-1036', 'ord-1041', 'ord-1038', 'ord-1042', 'ord-1043'].map((id) => bo[id].lines.map((l) => l.kind || '-').join(',')), bo['ord-1042'].customerPo],
+    [['membrane', 'membrane', '-', '-', '-'], 'SH-77 (Sam)']);
+  s.eq('the broker’s portfolio: HP membrane varies by model, its models start as Membrane', [bp.products.find((p) => p.id === 'PRD-FC-1').kind, bp.models.filter((m) => m.productId === 'PRD-FC-1').map((m) => m.kind)], ['bymodel', ['membrane', 'membrane']]);
+  s.eq('and on the page', [s.c.D.orders.orders['ord-1042'].customerPo, s.c.D.orders.orders['ord-1036'].lines[0].kind], ['SH-77 (Sam)', 'membrane']);
+  const n = B.puts().length;
+  editObjective(s, 'Run full roll-to-roll membrane production', 'Run full roll-to-roll membrane production at 2 m/min');
+  await settle(s, 800);
+  s.eq('the next change: the portfolio alone', B.puts().slice(n).map((r) => r.path), ['/state/portfolio']);
+  s.ok(!WARN.some((w) => /was not saved/.test(w)), 'no change was left unsaved');
+  s.clean('switch saved live');
 });
 
 /* tentative goals (December 4): each change is one portfolio PUT, and records two editors append merge by id */
@@ -1007,12 +1046,14 @@ step('two changes of the years in a row: one request at a time, and the last one
 
 (async () => {
   for (const f of pending) await f();
-  /* the suite-wide rule: Planning writes the portfolio and nothing else, always as client calm-1 (usage counts,
-     POST /usage, are not writes to any document: the usage step checks them; nor is a person's own view setting,
-     PATCH /prefs/<them>: the years step checks those) */
+  /* the suite-wide rule: Planning writes the portfolio, and the Orders document only for a product's switch to Varies
+     by model (December 7: its step checks those, two), always as client calm-1 (usage counts, POST /usage, are not
+     writes to any document: the usage step checks them; nor is a person's own view setting, PATCH /prefs/<them>: the
+     years step checks those) */
   const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage') && !(r.method === 'PATCH' && /^\/prefs\//.test(r.path)));
   R.ok(writes.length > 0, 'the suite made writes to check');
-  R.eq('every write is a PUT of the portfolio by calm-1', writes.filter((r) => !(r.method === 'PUT' && r.path === '/state/portfolio' && r.client === 'calm-1')).map((r) => r.method + ' ' + r.path), []);
+  R.eq('every write is a PUT of the portfolio by calm-1, or of the Orders document in the switch', writes.filter((r) => !(r.method === 'PUT' && (r.path === '/state/portfolio' || r.path === '/state/orders') && r.client === 'calm-1')).map((r) => r.method + ' ' + r.path), []);
+  R.eq('the Orders document: the switch’s two PUTs and no more', writes.filter((r) => r.path === '/state/orders').map((r) => r.status), [412, 200]);
   R.eq('never a gantt-view read or write', ALL.filter((r) => /gantt-view/.test(r.path)).length, 0);
   R.eq('no request ever left for another address', FOREIGN, []);
   done();

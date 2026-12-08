@@ -49,8 +49,9 @@ const IC = { email: 'maya@celadyne.com', orgRole: 'ic' };
 const PRIYA = { email: 'priya@celadyne.com', orgRole: 'ic' };
 /* what each app may write (LIVE.md) */
 const WRITES = {
-  planning: (p) => p === '/state/portfolio',
-  /* the shared Orders document (November 9): Sales, Execution and My Projects write it; Planning only reads it */
+  /* Planning: the portfolio; the Orders document only when a product's type switches to Varies by model (December 7) */
+  planning: (p) => p === '/state/portfolio' || p === '/state/orders',
+  /* the shared Orders document (November 9): Sales, Execution and My Projects write it */
   execution: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/EXEC-/.test(p),
   sales: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/BIZ-/.test(p),
   spec: (p) => p === '/state/portfolio' || /^\/state\/SPEC-/.test(p),
@@ -4535,6 +4536,80 @@ add('Layered OKRs: Planning puts an objective under another, measuring a key res
   } finally { await y.close(); }
 });
 
+add('Product types by model: Planning switches HP membrane to Varies by model (its lines’ type stored on the broker, the Orders document once) and types a model; Sales adds a CCM by its model; the Orders app’s CCM page names it', async () => {
+  /* December 7: HP membrane is a membrane with a second model, HP6-12 CCM. The CTO switches it to Varies by model: one
+     portfolio PUT and one Orders document PUT, its two older orders' lines storing Membrane, its models starting as
+     Membrane. He makes HP6-12 CCM a CCM (the portfolio alone). Sam adds a CCM order: the CCM card lists HP membrane
+     with Any CCM model and HP6-12 CCM; the line is a CCM, and so is its PO number. The Orders app's CCM page names
+     HP membrane's CCM model. */
+  await broker.saveAs('portfolio', (d) => {
+    d.products.forEach((p) => { const k = { 'PRD-FC-1': 'membrane', 'PRD-EL-1': 'stack', 'PRD-EL-2': 'system' }[p.id]; if (k) p.kind = k; });
+    d.models.push({ id: 'MDL-FC-1-2', productId: 'PRD-FC-1', name: 'HP6-12 CCM', order: 2 });
+  });
+  const prodOn = async (id) => ((await broker.get('portfolio')).doc.products || []).find((x) => x.id === id) || {};
+  const modelsOn = async () => ((await broker.get('portfolio')).doc.models || []).filter((m) => m.productId === 'PRD-FC-1').map((m) => m.kind || null);
+  const linesOn = async () => (await ordersOn()).filter((o) => ['ord-1036', 'ord-1041', 'ord-1038'].indexOf(o.id) >= 0).sort((x, y) => x.no - y.no).map((o) => o.lines.map((l) => l.kind || '-').join(','));
+  let r = await page(FILES.planning);
+  await r.page.waitForLoadState('networkidle');
+  await waitText(r, 'HP membrane');
+  const p = r.page, ed = p.locator('[aria-label="Editor"]');
+  await p.getByRole('button', { name: 'Structure', exact: true }).click();
+  await p.getByRole('button', { name: 'More actions for HP membrane' }).click();
+  await p.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await ed.getByLabel('Product type').selectOption('bymodel');
+  await waitText(r, '2 order lines take Membrane from this product today.');
+  T.eq('its models and their types, as they start', (await ed.locator('[data-k="ped-mtypes"]').innerText()).replace(/\s+/g, ' ').trim(), 'HP6-12 Membrane HP6-12 CCM Membrane');
+  await ed.getByRole('button', { name: 'Save product', exact: true }).click();
+  await waitText(r, 'Product saved. Its type varies by model; 2 order lines keep Membrane.');
+  await live.waitFor(async () => (await linesOn()).join(' ') === 'membrane - membrane', { timeout: 10000, what: 'the lines’ type on the broker' });
+  await live.waitFor(async () => (await prodOn('PRD-FC-1')).kind === 'bymodel', { timeout: 10000, what: 'the product on the broker' });
+  T.eq('on the broker: HP membrane varies by model, its models start as Membrane; its lines store Membrane, the stack’s nothing',
+    [(await prodOn('PRD-FC-1')).kind, await modelsOn(), await linesOn()], ['bymodel', ['membrane', 'membrane'], ['membrane', '-', 'membrane']]);
+  T.eq('one portfolio PUT and one Orders document PUT, accepted', puts(r).map((x) => x.path + ' ' + x.status).sort(), ['/state/orders 200', '/state/portfolio 200']);
+  const n = puts(r).length;
+  await p.getByRole('button', { name: 'More actions for HP6-12 CCM' }).click();
+  await p.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await ed.getByLabel(/^Type/).selectOption('ccm');
+  await ed.getByRole('button', { name: 'Save model', exact: true }).click();
+  await waitText(r, 'Model saved.');
+  await live.waitFor(async () => (await modelsOn())[1] === 'ccm', { timeout: 10000, what: 'the model’s type on the broker' });
+  T.eq('a model’s type: the portfolio alone', puts(r).slice(n).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
+  T.ok(await has(r, 'Varies by model'), 'Structure says it varies by model');
+  T.ok(stateWrites(r).every((x) => WRITES.planning(x.path)), 'Planning writes only what it may');
+  T.eq('Planning: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=orders', { hubSession: SAM });
+  await waitText(r, 'RID-STK-1043 · Ridgeline Power');
+  const se = r.page.locator('aside[aria-label="Editor"]');
+  await r.page.getByRole('button', { name: 'Add order' }).click();
+  await se.getByRole('group', { name: 'What’s ordered' }).getByRole('button', { name: /^CCM/ }).click();
+  await se.getByLabel('Customer', { exact: true }).fill('Tamarack Energy');
+  await se.getByLabel('Line 1 product').selectOption('PRD-FC-1');
+  T.eq('line 1’s models: Any CCM model and the CCM one', await se.getByLabel('Line 1 model').locator('option').allInnerTexts(), ['Any CCM model', 'HP6-12 CCM (CCM)']);
+  await se.getByLabel('Line 1 model').selectOption('MDL-FC-1-2');
+  await se.getByLabel('Line 1 quantity').fill('25');
+  await se.getByLabel('Line 1 unit price').fill('180');
+  await se.getByLabel(/^Desired ship date/).fill('2026-11-27');
+  T.eq('the PO number with the CCM code; the line counts pieces', [(await se.locator('[data-k="ord-po"] .ord-ponum').innerText()).replace(/\s+/g, ''), await se.getByLabel('Line 1 unit', { exact: true }).inputValue()], ['TAM-CCM-1044', 'pieces']);
+  await se.locator('.sh-foot').getByRole('button', { name: 'Add order' }).click();
+  await waitText(r, 'TAM-CCM-1044 added.');
+  await live.waitFor(async () => (await ordersOn()).some((o) => o.ref === 'TAM-CCM-1044'), { timeout: 10000, what: 'TAM-CCM-1044 on the broker' });
+  const o = (await ordersOn()).find((x) => x.ref === 'TAM-CCM-1044');
+  T.eq('on the broker: HP membrane, its CCM model, a CCM line', [o.lines[0].productId, o.lines[0].modelId, o.lines[0].kind, o.lines[0].unit], ['PRD-FC-1', 'MDL-FC-1-2', 'ccm', 'pieces']);
+  T.ok(stateWrites(r).every((x) => WRITES.sales(x.path)), 'Sales writes only what it may');
+  T.eq('Sales: no errors', clean(r), []);
+  await r.close();
+
+  r = await page(FILES.orders);
+  await waitText(r, 'Ordered and shipped');
+  await r.page.locator('[data-k="nav-ccm"]').click();
+  await waitText(r, 'HP membrane (HP6-12 CCM)');
+  T.ok(await has(r, 'TAM-CCM-1044'), 'the CCM page lists the order');
+  T.eq('Orders: nothing written', stateWrites(r).length, 0);
+  T.eq('Orders: no errors', clean(r), []);
+  await r.close();
+});
 add('Hub: signs in through the broker, which keeps its users and settings; the page holds no key', async () => {
   if (!HUB_DIR || !fs.existsSync(path.join(HUB_DIR, 'index.html'))) { console.log('   skipped: pass --hub <the folder with the Hub\'s index.html>'); return; }
   const html = fs.readFileSync(path.join(HUB_DIR, 'index.html'), 'utf8');

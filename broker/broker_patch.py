@@ -28,7 +28,8 @@ This file is additive and self-contained. To deploy:
   2. set env vars: BROKER_TOKEN, JSONBIN_MASTER_KEY, UNIFIED_DIVISIONS, and one <DOC>_BIN per doc
      (PORTFOLIO_BIN, GANTT_VIEW_BIN, ORDERS_BIN, EXEC_DIV_FC_BIN, ... — create_bins.py prints them).
      ORDERS_BIN holds the shared customer-orders document (Sales, Execution and My Projects write it,
-     Planning reads it); make it with  ONLY=orders python ops/create_bins.py
+     Planning reads it, and writes it when a product's type switches to Varies by model); make it with
+     ONLY=orders python ops/create_bins.py
      Optional: RD_ALLOWED_CLIENTS (default "calm-1,ops").
 
 The JSONBin read/write is implemented below (urllib, no extra dependency). The

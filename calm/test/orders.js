@@ -2393,7 +2393,7 @@ const MUTANTS = [
   ['a reading posted on an area by hand stays', 'if (sig(have) === sig(want) && have.every((u) => u.calc)) return;', 'if (sig(have) === sig(want) || have.some((u) => !u.calc)) return;'],
   ['area readings are written where the page can’t', 'if (!doc || !(opt.writable && opt.writable(key))) return;', 'if (!doc) return;'],
   /* what's ordered and PO numbers (November 13) */
-  ['a line’s own type is ignored', "return !l ? '' : isKind(l.kind) ? l.kind : productKind(P, l.productId);", "return !l ? '' : productKind(P, l.productId);"],
+  ['a line’s own type is ignored', "return !l ? '' : isKind(l.kind) ? l.kind : (l.modelId ? modelKind(P, l.modelId) : '') || productKind(P, l.productId);", "return !l ? '' : productKind(P, l.productId);"],
   ['a mixed order takes its last typed line’s type', 'for (let i = 0; i < ls.length; i++) { const k = lineKind(P, ls[i]); if (k) return k; }', 'for (let i = ls.length - 1; i >= 0; i--) { const k = lineKind(P, ls[i]); if (k) return k; }'],
   ['a taken code is proposed again', 'for (let i = 0; i < cs.length; i++) if (!t[cs[i]]) return cs[i];', 'if (cs.length) return cs[0];'],
   ['codes are proposed newest first', 'sort((a, b) => (a.first == null ? 1e12 : a.first) - (b.first == null ? 1e12 : b.first) || (a.key < b.key ? -1 : 1))', 'sort((a, b) => (b.first == null ? 1e12 : b.first) - (a.first == null ? 1e12 : a.first) || (a.key < b.key ? -1 : 1))'],
@@ -3535,7 +3535,7 @@ const RD_MUTANTS = [
   ['RD: a total of an area counts the spares kit', 'if (ordUnitLine(l)) units += n; });\n    return lm.prod ? units : all;', 'if (ordUnitLine(l)) units += n; });\n    return all;'],
   ['RD: an order with nothing shipped drops out of a total of an area', "if (!sent) add(o, { id: o.id, kind: 'order', name: ordLabel(o), day: null, units: 0 });", ''],
   /* the product-type spec (November 14) */
-  ['RD: a line\'s own type ignored, its product\'s read', "if (typeof l.kind === 'string' && ORD_KINDS[l.kind]) return l.kind;", 'if (false) return l.kind;'],
+  ['RD: a line\'s own type ignored, its product\'s read', "    if (ordIsKind(l.kind)) return l.kind;\n    var pm = km", "    if (false) return l.kind;\n    var pm = km"],
   ['RD: a membrane\'s size read off roll goods', "return key === 'size' ? sp.form !== 'roll'", "return key === 'size' ? true"],
   ['RD: a UCCM reads a MEA\'s layers', "if (kind === 'uccm' || kind === 'ccm') return !ORD_MEA_ONLY[key];", ''],
   ['RD: hydrogen not by its molar mass', 'I * cells / (2 * ORD_F) * ORD_MH2 * 86.4', 'I * cells / (2 * ORD_F) * 2 * 86.4'],

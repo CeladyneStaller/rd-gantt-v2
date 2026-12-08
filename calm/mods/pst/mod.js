@@ -140,6 +140,9 @@ function pstHier(C, ctx) {
     prows.push(Object.assign({
       isProd: true, isModel: false, id: p.id, name: p.name || p.id, cls: 'pst-prow',
       div: dv ? dv.name : 'No division', code: p.code || '—', order: PLAN.ord(p) === 1e9 ? '—' : String(p.order),
+      /* its type (December 7): one type, or Varies by model */
+      typeText: ORD.isByModel(P, p.id) ? 'Varies by model' : ORD.productKind(P, p.id) ? ORD.KIND_WORD[ORD.productKind(P, p.id)] : 'No type yet',
+      typeCls: ORD.isByModel(P, p.id) ? 'tag pst-ty by' : ORD.productKind(P, p.id) ? 'tag pst-ty' : 'sub', typeTitle: ORD.productTypeText(P, p.id),
       lineage: lineage('product', p.id), conf: '', hasConf: false, confCls: ''
     }, t, pstMenu(C, ctx, 'product', p)));
     if (!t.isOpen) return;
@@ -148,6 +151,10 @@ function pstHier(C, ctx) {
       prows.push(Object.assign({
         isProd: false, isModel: true, id: m.id, name: m.name || m.id, cls: 'pst-crow',
         div: '', code: '', order: PLAN.ord(m) === 1e9 ? '—' : String(m.order),
+        /* a model's own type under a product that varies by model; else its product's, muted */
+        typeText: ORD.modelKind(P, m.id) ? ORD.KIND_WORD[ORD.modelKind(P, m.id)] : 'No type yet',
+        typeCls: !ORD.modelKind(P, m.id) ? 'sub' : ORD.isByModel(P, p.id) ? 'tag pst-ty' : 'sub pst-inh',
+        typeTitle: ORD.isByModel(P, p.id) ? 'Its own type' : 'From its product, ' + (p.name || p.id),
         lineage: lineage('model', m.id),
         hasConf: conf != null, conf: conf != null ? Math.round(conf) + '% conformance' : '', confCls: 'sub tx-' + PLAN.tone(RD.band(conf))
       }, pstMenu(C, ctx, 'model', m)));

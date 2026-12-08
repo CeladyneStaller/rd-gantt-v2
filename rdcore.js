@@ -4213,18 +4213,28 @@
   }
   /* ---- the product-type spec (November 14) ---- */
   function ordRec(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
-  // each product's type, from Planning (kept with what the page worked out)
+  function ordIsKind(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(ORD_KINDS, k); }
+  // each product's type and each model's, from Planning (kept with what the page worked out): { p: { id: kind },
+  // m: { id: kind } }. A product whose type varies by model ('bymodel', December 7) has none of its own; its models
+  // carry theirs. A model of any other product has its product's
   function ordKindsOf(src) {
     var c = pullCache(src);
-    if (!c.kinds) { c.kinds = {}; ((src.portfolio && src.portfolio.products) || []).forEach(function (p) { if (p && p.id && ORD_KINDS[p.kind]) c.kinds[p.id] = p.kind; }); }
+    if (!c.kinds) {
+      var P = src.portfolio || {}, pk = {}, mk = {}, byM = {};
+      (P.products || []).forEach(function (p) { if (!p || !p.id) return; if (ordIsKind(p.kind)) pk[p.id] = p.kind; else if (p.kind === 'bymodel') byM[p.id] = 1; });
+      (P.models || []).forEach(function (m) { if (!m || !m.id) return; var k = byM[m.productId] ? m.kind : pk[m.productId]; if (ordIsKind(k)) mk[m.id] = k; });
+      c.kinds = { p: pk, m: mk };
+    }
     return c.kinds;
   }
-  // a line's type: the one it was added with, else its product's (kit/orders.js lineKind)
+  // a line's type: the one it was added with, else its model's, else its product's (kit/orders.js lineKind). km is
+  // ordKindsOf's { p, m }, or (as before December 7) a map of products alone
   function ordLineKind(l, km) {
     if (!l) return '';
-    if (typeof l.kind === 'string' && ORD_KINDS[l.kind]) return l.kind;
-    var k = l.productId && km ? km[l.productId] : '';
-    return k && ORD_KINDS[k] ? k : '';
+    if (ordIsKind(l.kind)) return l.kind;
+    var pm = km && ordRec(km.p) ? km.p : km, mm = km && ordRec(km.m) ? km.m : null;
+    var k = (l.modelId && mm ? mm[l.modelId] : '') || (l.productId && pm ? pm[l.productId] : '');
+    return ordIsKind(k) ? k : '';
   }
   // a size from a line's spec: its axis (V for a single value), or null
   function ordSpecNum(l, key, axis) { var sp = l && ordRec(l.spec) ? l.spec : null, x = sp ? sp[key] : null; return ordRec(x) ? ordNum(x[axis || 'V']) : null; }

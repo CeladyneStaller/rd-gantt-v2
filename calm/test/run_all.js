@@ -39,6 +39,8 @@ SUITES.push(['orders.js', '']);
 SUITES.push(['orders_app.js', '']);   // the Orders app's figures (November 15)
 SUITES.push(['sc_oa.js', B('Orders-A.dc.html')]);   // the Orders app's screens (November 15)
 ['Sales-A', 'Main', 'Mine-A', 'Plan-A'].forEach((b) => { SUITES.push(['sc_ord.js', B(b + '.dc.html')]); });
+SUITES.push(['ptype.js', '']);   // product types by model: a model's type, a line's, the import, the engine's (December 7)
+['Plan-A', 'Sales-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptype.js', B(b + '.dc.html')]); });   // and their screens
 ['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
 
 const LIMIT = Math.max(2, Math.min(8, require('os').cpus().length));

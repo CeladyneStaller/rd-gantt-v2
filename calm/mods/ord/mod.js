@@ -3111,19 +3111,27 @@ const ORDERS = (function () {
   function pickCard(C, card) {
     const dd = C.draft();
     const l1 = (dd.lines || [])[0];
-    const pk1 = l1 && !l1.custom ? ORD.productKind(P(C), l1.productId) : '';
+    const pk1 = l1 && !l1.custom ? ORD.namedKind(P(C), l1.productId, l1.modelId) : '';
     if (ORD.cardOf(dd.kind) === card) { setKind(C, ''); return; }
     setKind(C, card === 'framed' ? (pk1 === 'uccm' || pk1 === 'mea' ? pk1 : dd.kind === 'mea' ? 'mea' : 'uccm') : card);
   }
   function setKind(C, kind) {
     const dd = C.draft(), Pf = P(C);
     const was = ORD.isKind(dd.kind) ? dd.kind : '';
+    const kinds = kind ? (ORD.CARDS.find((c) => c[3].indexOf(kind) >= 0) || [0, 0, 0, [kind]])[3] : [];
     const ls = (dd.lines || []).map((l, i) => {
       let x = l;
-      const pk = l.custom ? '' : ORD.productKind(Pf, l.productId);
-      /* line 1 lists only the type's products: a product of another type goes */
-      if (i === 0 && kind && pk && pk !== kind) x = Object.assign({}, x, { productId: '', modelId: '' });
-      const k1 = pk || was, k2 = (x.custom ? '' : ORD.productKind(Pf, x.productId)) || kind;
+      /* line 1 lists only the type's products: a product of another type goes. A product whose type varies by model
+         (December 7) stays while the card lists it, its model of another type goes, and it takes the card's type (its
+         model's, when that is the card's: picking the card picks the model again) */
+      if (i === 0 && kind && !l.custom && l.productId) {
+        const pk = ORD.namedKind(Pf, l.productId, l.modelId);
+        if (!ORD.isByModel(Pf, l.productId)) { if (pk && pk !== kind) x = Object.assign({}, x, { productId: '', modelId: '' }); }
+        else if (!ORD.offeredFor(Pf, l.productId, kinds)) x = Object.assign({}, x, { productId: '', modelId: '', kind: '' });
+        else if (pk && pk !== kind) x = Object.assign({}, x, { modelId: '', kind: '' });
+        else x = Object.assign({}, x, { kind: pk });
+      }
+      const k1 = ORD.draftKind(Pf, l, was), k2 = ORD.draftKind(Pf, x, kind);
       const u = String(x.unit || '').trim();
       if (k2 !== k1 && (!u || u === ORD.KIND_UNIT[k1])) x = Object.assign({}, x, { unit: ORD.KIND_UNIT[k2] || '' });
       return x;
@@ -3183,7 +3191,8 @@ const ORDERS = (function () {
   function orderDraft(C, o) {
     return {
       customer: o.customer || '', customerPo: o.customerPo || '', receivedOn: iso(o.receivedOn), files: (o.files || []).map((f) => ({ id: f.id, name: f.name || '', url: f.url || '' })),
-      /* an older line with only a description opens as a custom item */
+      /* an older line with only a description opens as a custom item; a line keeps its own type unless its product has
+         one (a product whose type varies by model has none: its line keeps the type it was placed as, December 7) */
       lines: (o.lines || []).map((l) => ({ id: l.id, custom: ORD.isCustom(l) || (!l.productId && !l.modelId), productId: l.productId || '', modelId: l.modelId || '', desc: l.desc || '', qty: str(l.qty), unit: l.unit || '', unitPrice: str(l.unitPrice), note: l.note || '',
         kind: ORD.isKind(l.kind) && !ORD.productKind(P(C), l.productId) ? l.kind : '', spec: specDraft(l.spec), ships: specDraft(l.ships), unchecked: Array.isArray(l.unchecked) ? l.unchecked.slice() : [] })),
       kind: ORD.orderKind(P(C), o), custCode: '',
@@ -3210,7 +3219,11 @@ const ORDERS = (function () {
       /* the dates, the customer's PO number, documents and notes start empty (the customer's requirements, in their words,
          stay with the rest of the requirements); a line keeps no record of what was made */
       Object.assign(d, { customerPo: '', receivedOn: F.iso(C.D.today), files: [], shipBy: '', notes: '', fileName: '', fileUrl: '' });
-      d.lines.forEach((l) => { delete l.made; });
+      /* a copy places its lines again (December 7): a model of a product whose type varies by model gives its type now;
+         Any model keeps the one it was placed as. What's ordered follows line 1 */
+      d.lines.forEach((l) => { delete l.made; if (!l.custom && ORD.isByModel(P(C), l.productId) && ORD.modelKind(P(C), l.modelId)) l.kind = ''; });
+      const k1 = d.lines[0] ? ORD.draftKind(P(C), d.lines[0], '') : '';
+      if (k1) d.kind = k1;
     }
     if (!src && !orderId && more && ORD.isKind(more.kind)) d.kind = more.kind;
     /* who takes it (the Orders app): a copy's, the one asked for, the person's only one; the CTO, the CEO and leads may
@@ -3257,9 +3270,10 @@ const ORDERS = (function () {
       const x = { id: l.id, productId: c ? '' : l.productId || '', modelId: c ? '' : l.modelId || '', desc: c ? String(l.desc || '').trim() : '', qty: num(l.qty), unit: String(l.unit || '').trim(), unitPrice: String(l.unitPrice == null ? '' : l.unitPrice).trim() === '' ? 0 : moneyIn(l.unitPrice) };
       if (c) x.custom = true;
       if (note) x.note = note;
-      /* its type (November 13): its product's, else its own (Patch 2), else the one picked under What's ordered; its spec,
-         how it ships, and the checks unticked */
-      const kind = (c ? '' : ORD.productKind(P(C), x.productId)) || (ORD.isKind(l.kind) ? l.kind : '') || dk;
+      /* its type (November 13): its product's, else its own (Patch 2), else the one picked under What's ordered; a
+         product whose type varies by model (December 7): the type it was placed as, else its model's, else the one
+         picked (ORD.draftKind); its spec, how it ships, and the checks unticked */
+      const kind = ORD.draftKind(P(C), { custom: c, productId: x.productId, modelId: x.modelId, kind: l.kind }, dk);
       if (kind) x.kind = kind;
       const sp = specRead(kind, l.spec);
       if (Object.keys(sp).length) x.spec = sp;
@@ -3301,12 +3315,15 @@ const ORDERS = (function () {
   function draftProducts(d) { return K.uniq((d.lines || []).map((l) => l.productId).filter(Boolean)); }
   /* the process an order starts with until someone picks one: Built to order when a custom item is on it (it is made
      to order), else the process of the product just chosen */
-  function procFor(C, lines, pid) {
+  function procFor(C, lines, pid, dk) {
     const doc = docOf(C);
     if (!doc) return '';
     if ((lines || []).some((x) => x.custom) && doc.processes['built-to-order']) return 'built-to-order';
     const pp = pid ? ORD.processOfProduct(P(C), pid) : '';
-    if (!pp && pid && ORD.productKind(P(C), pid) === 'system' && doc.processes.system) return 'system';   // a system with no process set (Patch 3)
+    /* a system with no process set (Patch 3): the line's type decides, so a system model gets it (December 7) */
+    const l0 = (lines || []).find((x) => !x.custom && x.productId === pid);
+    const lk = l0 ? ORD.draftKind(P(C), l0, dk) : ORD.productKind(P(C), pid);
+    if (!pp && pid && lk === 'system' && doc.processes.system) return 'system';
     return pp && doc.processes[pp] ? pp : '';
   }
   /* the payment schedule in the draft (Patch 3): the process's own until someone edits it (planPicked) */
@@ -3413,34 +3430,60 @@ const ORDERS = (function () {
     const cardKinds = dk ? (ORD.CARDS.find((c) => c[0] === ORD.cardOf(dk)) || [0, 0, 0, [dk]])[3] : null;
     const lineVMs = (d.lines || []).map((l, i) => {
       const custom = !!l.custom;
-      const models = custom ? [] : (Pf.models || []).filter((m) => m.productId === l.productId).sort(K.byOrder);
+      /* a product whose type varies by model (December 7): line 1 lists its models of the card's type, and those with
+         no type yet; each model says its type */
+      const byM = !custom && ORD.isByModel(Pf, l.productId);
+      const onCard = (m) => { const mk = ORD.modelKind(Pf, m.id); return !mk || cardKinds.indexOf(mk) >= 0 || m.id === l.modelId; };
+      const models = custom ? [] : (Pf.models || []).filter((m) => m.productId === l.productId && (!byM || !(i === 0 && cardKinds) || onCard(m))).sort(K.byOrder);
       const total = (num(l.qty) || 0) * (moneyIn(l.unitPrice) || 0);
       const lk = (rec.lines[i] && rec.lines[i].kind) || '';
-      const offer = i === 0 && cardKinds ? prods.filter((p) => cardKinds.indexOf(ORD.productKind(Pf, p.id)) >= 0 || !ORD.productKind(Pf, p.id) || p.id === l.productId) : prods;
+      const offer = i === 0 && cardKinds ? prods.filter((p) => ORD.offeredFor(Pf, p.id, cardKinds) || p.id === l.productId) : prods;
       return {
         k: 'dl-' + l.id, n: String(i + 1),
         product: custom ? CUSTOM : l.productId || '',
-        prodOpts: [{ v: '', label: 'Choose a product' }].concat(offer.map((p) => ({ v: p.id, label: (p.name || p.id) + (i === 0 && cardKinds && !ORD.productKind(Pf, p.id) ? ' (no type yet)' : '') })), [{ v: CUSTOM, label: 'Custom item' + (i === 0 && dk ? ', ' + ORD.KIND_WORD[dk] : '') }]),
+        prodOpts: [{ v: '', label: 'Choose a product' }].concat(offer.map((p) => ({ v: p.id, label: (p.name || p.id) + (i === 0 && cardKinds && !ORD.productKinds(Pf, p.id).length ? ' (no type yet)' : '') })), [{ v: CUSTOM, label: 'Custom item' + (i === 0 && dk ? ', ' + ORD.KIND_WORD[dk] : '') }]),
         unitPh: ORD.KIND_UNIT[lk] || 'each',
         onProduct: (e) => {
           const v = e && e.target ? e.target.value : '';
           const pid = v === CUSTOM ? '' : v;
-          /* a custom item keeps nothing of a product; a product drops the custom item's name. A typed product picked on
-             line 1 switches what's ordered to its type; the unit follows the type unless typed by hand */
+          /* a custom item keeps nothing of a product; a product drops the custom item's name and the type the line had
+             (December 7: a product whose type varies by model takes the card's until a model is picked). A typed product
+             picked on line 1 switches what's ordered to its type; the unit follows the type unless typed by hand */
           const pk = ORD.productKind(Pf, pid), dkNow = ORD.isKind(C.draft().kind) ? C.draft().kind : '';
-          const kNew = pk || dkNow, kOld = (!l.custom && ORD.productKind(Pf, l.productId)) || dkNow;
-          const unitNow = String(l.unit || '').trim();
-          const unit = kNew && (!unitNow || unitNow === ORD.KIND_UNIT[kOld]) ? ORD.KIND_UNIT[kNew] : l.unit || '';
-          const ls = (C.draft().lines || []).map((x) => (x.id === l.id ? Object.assign({}, x, v === CUSTOM ? { custom: true, productId: '', modelId: '', unit: unit } : { custom: false, productId: pid, modelId: '', desc: '', unit: unit }) : x));
+          const cur = (C.draft().lines || []).find((x) => x.id === l.id) || l;
+          const nx = Object.assign({}, cur, v === CUSTOM ? { custom: true, productId: '', modelId: '' } : { custom: false, productId: pid, modelId: '', desc: '', kind: '' });
+          const kOld = ORD.draftKind(Pf, cur, dkNow), kNew = ORD.draftKind(Pf, nx, i === 0 && pk ? pk : dkNow);
+          const unitNow = String(cur.unit || '').trim();
+          nx.unit = kNew && (!unitNow || unitNow === ORD.KIND_UNIT[kOld]) ? ORD.KIND_UNIT[kNew] : cur.unit || '';
+          const ls = (C.draft().lines || []).map((x) => (x.id === l.id ? nx : x));
           const patch = { lines: ls };
           if (i === 0 && pk && pk !== dkNow) patch.kind = pk;
           const nd = Object.assign({}, C.draft(), patch);
-          if (!C.draft().procPicked && !agreed) { const pp = procFor(C, ls, pid); if (pp) patch.processId = pp; }
+          if (!C.draft().procPicked && !agreed) { const pp = procFor(C, ls, pid, patch.kind || dkNow); if (pp) patch.processId = pp; }
           if (!C.draft().delivPicked) patch.deliveringObjectiveId = suggestion(C, nd).id;
           C.setDraft(patch);
         },
-        model: l.modelId || '', hasModels: models.length > 0, modelOpts: [{ v: '', label: 'Any model' }].concat(models.map((m) => ({ v: m.id, label: m.name || m.id }))),
-        onModel: (e) => C.setDraftPath('lines.' + i + '.modelId', e && e.target ? e.target.value : ''),
+        model: l.modelId || '', hasModels: models.length > 0,
+        modelOpts: [{ v: '', label: byM && lk ? 'Any ' + ORD.KIND_WORD[lk] + ' model' : 'Any model' }]
+          .concat(models.map((m) => { const mk = ORD.modelKind(Pf, m.id); return { v: m.id, label: (m.name || m.id) + (byM ? ' (' + (mk ? ORD.KIND_WORD[mk] : 'no type yet') + ')' : '') }; })),
+        onModel: (e) => {
+          const mid = e && e.target ? e.target.value : '';
+          if (!byM) { C.setDraftPath('lines.' + i + '.modelId', mid); return; }
+          /* a product whose type varies by model: picking a model sets the line's type (line 1's sets the card too);
+             Any model, or a model with no type yet, keeps the type the line has */
+          const dd = C.draft(), dkNow = ORD.isKind(dd.kind) ? dd.kind : '';
+          const cur = (dd.lines || [])[i] || l, mk = ORD.modelKind(Pf, mid);
+          const nx = Object.assign({}, cur, { modelId: mid }, mk ? { kind: mk } : {});
+          const dkNew = i === 0 && mk ? mk : dkNow;
+          const kOld = ORD.draftKind(Pf, cur, dkNow), kNew = ORD.draftKind(Pf, nx, dkNew);
+          const unitNow = String(cur.unit || '').trim();
+          if (kNew !== kOld && (!unitNow || unitNow === ORD.KIND_UNIT[kOld])) nx.unit = ORD.KIND_UNIT[kNew] || '';
+          const ls = (dd.lines || []).map((x, j) => (j === i ? nx : x));
+          const patch = { lines: ls };
+          if (dkNew !== dkNow) patch.kind = dkNew;
+          if (!dd.procPicked && !agreed) { const pp = procFor(C, ls, cur.productId, dkNew); if (pp) patch.processId = pp; }
+          C.setDraft(patch);
+        },
         isItem: custom, desc: l.desc || '', onDesc: (e) => C.setDraftPath('lines.' + i + '.desc', e && e.target ? e.target.value : ''),
         note: l.note || '', onNote: (e) => C.setDraftPath('lines.' + i + '.note', e && e.target ? e.target.value : ''),
         qty: str(l.qty), onQty: (e) => C.setDraftPath('lines.' + i + '.qty', e && e.target ? e.target.value : ''),
@@ -3522,7 +3565,7 @@ const ORDERS = (function () {
     const specBlocks = (d.lines || []).map((l, i) => {
       const rl = rec.lines[i] || {};
       const kind = rl.kind || '';
-      const canType = i > 0 && !(l.custom ? '' : ORD.productKind(Pf, l.productId));
+      const canType = i > 0 && !(l.custom ? '' : ORD.namedKind(Pf, l.productId, l.modelId));   // its model's type, or its product's, sets it
       if (!kind && !canType) return null;
       const ln = 'Line ' + (i + 1), base = 'lines.' + i + '.';
       const sp = l.spec || {}, sh = l.ships || {};

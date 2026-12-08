@@ -77,7 +77,7 @@
     <sc-if value="{{pst.h.noProds}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.prodEmpty}}</div></sc-if>
     <sc-if value="{{pst.h.hasProds}}" hint-placeholder-val="{{true}}">
       <table class="tbl pst-tbl">
-        <thead><tr><th>Product or model</th><th>Division</th><th>Code</th><th class="r">Order</th><th class="pst-act"><span class="pst-sr">Actions</span></th></tr></thead>
+        <thead><tr><th>Product or model</th><th>Division</th><th>Type</th><th>Code</th><th class="r">Order</th><th class="pst-act"><span class="pst-sr">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{pst.h.prods}}" as="r" hint-placeholder-count="4">
             <tr class="hov {{r.cls}}" data-k="{{r.id}}">
@@ -86,6 +86,7 @@
                 <sc-if value="{{r.isModel}}" hint-placeholder-val="{{false}}"><div class="row g12 pst-ind"><span class="tag">Model</span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasConf}}" hint-placeholder-val="{{false}}"><span class="{{r.confCls}}">{{r.conf}}</span></sc-if></div></sc-if>
               </td>
               <td>{{r.div}}</td>
+              <td><span class="{{r.typeCls}}" title="{{r.typeTitle}}">{{r.typeText}}</span></td>
               <td class="num">{{r.code}}</td>
               <td class="r num">{{r.order}}</td>
               <td class="pst-act">

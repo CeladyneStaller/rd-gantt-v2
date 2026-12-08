@@ -1186,7 +1186,7 @@ s.step('Editor: fields per entity', () => {
     unit: ['Name', 'Order'],
     division: ['Name', 'Unit', 'Kind', 'Order'],
     product: ['Name', 'Division', 'Code', 'Product type', 'Order process', 'Order'],   // Order process: November 9; Product type: November 13
-    model: ['Name', 'Product', 'Order'],
+    model: ['Name', 'Product', 'Type', 'Order'],   // Type: December 7 (product types by model)
     initiative: ['Name', 'Division', 'Description', 'Planned start', 'Planned end', 'Product', 'Model', 'Order'],
     milestone: ['Name', 'Initiative', 'Planned date', 'Completed date', 'TRL achieved', 'MRL achieved', 'Order'],
     objective: ['Statement', 'Division', 'Initiative', 'Quarter', 'Owners', 'Planned start', 'Planned end', 'Linked milestones', 'Product', 'Model', 'Customer orders', 'Order']   // Customer orders: November 9

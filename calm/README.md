@@ -139,6 +139,15 @@ a real broker on this machine are described in `test/live/README.md`.
   10% at site acceptance); the order sheet lists each invoice and its payments, and a payment names the invoice it
   pays. Technical records Installed and Site acceptance in its technical update after Sales' receipt at site. A gate
   passed by its targets marks the steps done by hand just before it. Key results reading invoices count each one.
+  Product types by model (December 7): a product has one type, or its type varies by model (Edit product, Varies by
+  model) and each model carries one (Edit model, Type). A one-type product's models have its type and can't override
+  it. An order line's type is the one it was placed with, else its model's, else its product's; Add order lists a
+  product that varies by model on each of its models' types, with only those models (and any with no type yet, on
+  every card); Any model takes the card's type, a model sets it, and Change order keeps a placed line's type until its
+  model is picked again. Switching a product from one type stores that type on its order lines that read it from the
+  product (Planning saves the Orders document for that) and starts its models with no type as it; switching back
+  keeps the models' types, unused. The site-acceptance rule follows the line's type; the order process stays on the
+  product. Structure has a Type column, and the Orders app's type pages name a product's models of that type.
   November 14: a key result's Total of an area or volume from the orders counts every unit shipped: each shipment's
   units × one unit's area (the average of the order's readings), in the quarter it shipped. An order partly read
   counts its readings so far ("1 of 6 read so far"), so each reading technical posts moves the key result at once.

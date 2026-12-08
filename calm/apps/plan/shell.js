@@ -825,7 +825,8 @@ function planLiveDocs(P) {
     ids.push((biz ? 'BIZ-' : 'EXEC-') + d.id);
     if (!biz) ids.push('SPEC-' + d.id);
   });
-  ids.push('orders');   // read only (November 9): the order processes Edit product names, and open orders
+  ids.push('orders');   // the order processes Edit product names, and open orders (November 9); written once when a
+                        // product's type switches to Varies by model, to store its lines' type (December 7)
   return ids;
 }
 function APP_LIVE_PLAN(C) {
@@ -838,7 +839,9 @@ function APP_LIVE_PLAN(C) {
        until then 'noportfolio' leaves the page empty, with a banner. */
     createPortfolio: true,
     docs: planLiveDocs,
-    writable: (id) => id === 'portfolio'
+    /* the portfolio; the Orders document only when a product's type switches to Varies by model (December 7): the order
+       lines that read their type from the product store it. Nothing else in Planning changes an order */
+    writable: (id) => id === 'portfolio' || id === 'orders'
   };
 }
 /* /prefs answered for the signed-in person (NET): send a choice of the Gantt grid's years this browser still holds */

@@ -29,7 +29,9 @@
               "other item".
    What's ordered (November 13, canvas row 5; additive, nothing here is required):
      product.kind (Planning) and line.kind   'membrane' | 'ccm' | 'uccm' | 'mea' | 'stack' | 'system' (KINDS): the
-              type of what a line is; a line keeps the type it was added with, else its product's
+              type of what a line is; a line keeps the type it was added with, else its model's, else its product's
+     product.kind 'bymodel' and model.kind (December 7): a product whose type varies by model; each model carries
+              one of KINDS (Planning, Edit model), read only while its product's type varies by model
      line.spec  { <DIMS key>: { L, W, H, T, M, tol } }: the dimensions it is ordered in, in the type's terms (a
               sample's size, a CCM's membrane and active areas, a frame, a stack's envelope, a system's footprint)
      line.made  { names, count, proc: { <PROC key>: value }, dims: { <DIMS key>: sizes }, notes, at, by }: the
@@ -242,8 +244,64 @@ const ORD = (function () {
   function isKind(k) { return typeof k === 'string' && KIND_WORD.hasOwnProperty(k); }
   function cardOf(kind) { const c = CARDS.find((x) => x[3].indexOf(kind) >= 0); return c ? c[0] : ''; }
   function productKind(P, productId) { const p = productId ? arr(P && P.products).find((x) => x.id === productId) : null; return p && isKind(p.kind) ? p.kind : ''; }
-  /* a line's type: the one it was added with, else its product's (an older line), else none */
-  function lineKind(P, l) { return !l ? '' : isKind(l.kind) ? l.kind : productKind(P, l.productId); }
+  /* Product types by model (December 7): a product has one type, or its type varies by model (product.kind
+     'bymodel') and each of its models carries one (model.kind). A model of a one-type product has its product's
+     type and can't override it; its own is kept, unused, while the product has one type (and counts again if the
+     product's type varies by model again). */
+  const BY_MODEL = 'bymodel';
+  function productRec(P, id) { return id ? arr(P && P.products).find((x) => rec(x) && x.id === id) || null : null; }
+  function modelRec(P, id) { return id ? arr(P && P.models).find((x) => rec(x) && x.id === id) || null : null; }
+  function isByModel(P, productId) { const p = productRec(P, productId); return !!p && p.kind === BY_MODEL; }
+  /* a model's type: its own when its product's type varies by model, else its product's; '' with none */
+  function modelKind(P, modelId) {
+    const m = modelRec(P, modelId);
+    if (!m) return '';
+    return isByModel(P, m.productId) ? (isKind(m.kind) ? m.kind : '') : productKind(P, m.productId);
+  }
+  /* a product's models, in their order (blank last), as Structure lists them */
+  function modelsOf(P, productId) {
+    const o = (m) => (num(m.order) == null ? 1e9 : m.order);
+    return arr(P && P.models).map((m, i) => ({ m: m, i: i })).filter((x) => rec(x.m) && x.m.productId === productId)
+      .sort((a, b) => o(a.m) - o(b.m) || a.i - b.i).map((x) => x.m);
+  }
+  /* the types a product is ordered as: its one type, or its models' types in their order */
+  function productKinds(P, productId) {
+    if (!isByModel(P, productId)) { const k = productKind(P, productId); return k ? [k] : []; }
+    const out = [];
+    modelsOf(P, productId).forEach((m) => { if (isKind(m.kind) && out.indexOf(m.kind) < 0) out.push(m.kind); });
+    return out;
+  }
+  /* is a product listed on a card of these types (Add order's line 1)? One of its types is on it, or it has one with
+     no type yet: a product with no type, or a model with none (offered on every card, like such a product) */
+  function offeredFor(P, productId, kinds) {
+    const ks = arr(kinds);
+    if (!isByModel(P, productId)) { const k = productKind(P, productId); return !k || ks.indexOf(k) >= 0; }
+    const ms = modelsOf(P, productId);
+    return !ms.length || ms.some((m) => !isKind(m.kind) || ks.indexOf(m.kind) >= 0);
+  }
+  /* "Membrane", "Varies by model: Membrane, CCM and MEA", "No type yet" */
+  function productTypeText(P, productId) {
+    if (isByModel(P, productId)) { const ks = productKinds(P, productId).map((k) => KIND_WORD[k]); return 'Varies by model' + (ks.length ? ': ' + listWords(ks) : ''); }
+    const k = productKind(P, productId);
+    return k ? KIND_WORD[k] : 'No type yet';
+  }
+  function listWords(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  /* a line's type: the one it was added with, else its model's, else its product's (an older line), else none */
+  function lineKind(P, l) { return !l ? '' : isKind(l.kind) ? l.kind : (l.modelId ? modelKind(P, l.modelId) : '') || productKind(P, l.productId); }
+  /* the type a line takes from what it names: its model's, else its one-type product's ('' for a product whose type
+     varies by model and no model: the line keeps the type picked for it) */
+  function namedKind(P, productId, modelId) { return (modelId ? modelKind(P, modelId) : '') || productKind(P, productId); }
+  /* the type an order line is saved with (Add order and Change order): a custom item's own, else the one picked on
+     the order (dk, the card); a product whose type varies by model: the type it was placed as, else its model's,
+     else dk, so a placed line keeps its type through Change order until its model is picked again; any other
+     product: its type, else the line's own, else dk */
+  function draftKind(P, l, dk) {
+    if (!rec(l)) return '';
+    const own = isKind(l.kind) ? l.kind : '', d = isKind(dk) ? dk : '';
+    if (l.custom) return own || d;
+    const named = namedKind(P, l.productId, l.modelId);
+    return (isByModel(P, l.productId) ? own || named : named || own) || d;
+  }
   /* an order's type: its first line with one (a stack with spare MEAs is a stack order) */
   function orderKind(P, o) { const ls = arr(o && o.lines); for (let i = 0; i < ls.length; i++) { const k = lineKind(P, ls[i]); if (k) return k; } return ''; }
   function orderKinds(P, o) { const out = []; arr(o && o.lines).forEach((l) => { const k = lineKind(P, l); if (k && out.indexOf(k) < 0) out.push(k); }); return out; }
@@ -3990,7 +4048,7 @@ const ORD = (function () {
     const best = (list, kindOf) => list.map((x, i) => ({ x: x, i: i, s: (low(x.id) === k ? 4 : 0) + (kind && kindOf(x) === kind ? 2 : 0) + (kindOf(x) ? 1 : 0) }))
       .sort((a, b) => b.s - a.s || a.i - b.i)[0].x;
     const ms = arr(P && P.models).filter((x) => rec(x) && ((x.name && nameKey(x.name) === k) || low(x.id) === k));
-    if (ms.length) { const m = best(ms, (x) => productKind(P, x.productId)); return { productId: m.productId || '', modelId: m.id }; }
+    if (ms.length) { const m = best(ms, (x) => modelKind(P, x.id)); return { productId: m.productId || '', modelId: m.id }; }
     const ps = arr(P && P.products).filter((x) => rec(x) && ((x.name && nameKey(x.name) === k) || low(x.id) === k));
     return ps.length ? { productId: best(ps, (x) => (isKind(x.kind) ? x.kind : '')).id, modelId: '' } : null;
   }
@@ -4098,7 +4156,7 @@ const ORD = (function () {
         const hit = importProduct(P, prodT, kk || '');
         const l = { id: newId('l'), productId: hit ? hit.productId : '', modelId: hit ? hit.modelId : '', desc: hit ? '' : prodT, qty: q, unit: cell(r, 'unit'), unitPrice: p == null ? 0 : p };
         if (!hit) l.custom = true;
-        const kind = (hit ? productKind(P, l.productId) : '') || kk || '';
+        const kind = (hit ? namedKind(P, l.productId, l.modelId) : '') || kk || '';   // its model's (December 7), its product's, else the row's Type
         if (kind) l.kind = kind;
         if (!l.unit) l.unit = KIND_UNIT[kind] || '';
         lines.push(l);
@@ -4173,7 +4231,7 @@ const ORD = (function () {
       if (!proc && lines.some((l) => l.custom) && doc.processes['built-to-order']) proc = doc.processes['built-to-order'];
       if (!proc) {
         const pl = lines.find((l) => l.productId), pp = pl ? processOfProduct(P, pl.productId) : '';
-        proc = pp && doc.processes[pp] ? doc.processes[pp] : pl && productKind(P, pl.productId) === 'system' && doc.processes.system ? doc.processes.system : null;
+        proc = pp && doc.processes[pp] ? doc.processes[pp] : pl && lineKind(P, pl) === 'system' && doc.processes.system ? doc.processes.system : null;   // the site-acceptance rule follows the line's type (December 7)
       }
       if (!proc) proc = processList(doc)[0] || null;
       if (!proc) { fail('there is no order process yet'); return; }
@@ -4692,6 +4750,7 @@ const ORD = (function () {
     techText: techText, techWords: techWords, IMPORT_SKIP: IMPORT_SKIP, importSizes: importSizes, techSteps: techSteps, finishedOf: finishedOf,
     blank: blank, defaultProcesses: defaultProcesses, repair: repair, processList: processList, orderList: orderList, newId: newId, label: label, nextNo: nextNo,
     KINDS: KINDS, KIND_WORD: KIND_WORD, KIND_CODE: KIND_CODE, KIND_UNIT: KIND_UNIT, CARDS: CARDS, isKind: isKind, cardOf: cardOf, productKind: productKind, lineKind: lineKind, orderKind: orderKind, orderKinds: orderKinds,
+    BY_MODEL: BY_MODEL, isByModel: isByModel, modelKind: modelKind, modelsOf: modelsOf, productKinds: productKinds, offeredFor: offeredFor, productTypeText: productTypeText, namedKind: namedKind, draftKind: draftKind,
     AXIS_WORD: AXIS_WORD, DIMS: DIMS, dimsOf: dimsOf, dimText: dimText, dimArea: dimArea, specWords: specWords, sizesProblem: sizesProblem,
     MADE: MADE, PROC: PROC, madeWords: madeWords, procOf: procOf, procNow: procNow, procOld: procOld, nameRange: nameRange,
     BUILD_ROWS: BUILD_ROWS, UNIT_WORD: UNIT_WORD, UNITS_MAX: UNITS_MAX, buildKind: buildKind, buildRows: buildRows, unitNames: unitNames, workedLoad: workedLoad, richEsc: richEsc,

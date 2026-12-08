@@ -24,7 +24,7 @@ const PED_SCHEMA = {
   unit: [['name', 'Name', 'text'], ['order', 'Order', 'number']],
   division: [['name', 'Name', 'text'], ['unitId', 'Unit', 'ref:unit?'], ['kind', 'Kind', 'kind'], ['order', 'Order', 'number']],
   product: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['code', 'Code', 'code'], ['kind', 'Product type', 'ptype'], ['orderProcessId', 'Order process', 'process'], ['order', 'Order', 'number']],
-  model: [['name', 'Name', 'text'], ['productId', 'Product', 'ref:product'], ['order', 'Order', 'number']],
+  model: [['name', 'Name', 'text'], ['productId', 'Product', 'ref:product'], ['kind', 'Type', 'mtype'], ['order', 'Order', 'number']],
   initiative: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['desc', 'Description', 'area'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['order', 'Order', 'number']],
   milestone: [['name', 'Name', 'text'], ['initiativeId', 'Initiative', 'ref:initiative'], ['plannedDate', 'Planned date', 'date'], ['completedDate', 'Completed date', 'date'], ['trl', 'TRL achieved', 'number'], ['mrl', 'MRL achieved', 'number'], ['order', 'Order', 'number']],
   objective: [['statement', 'Statement', 'text'], ['divisionId', 'Division', 'ref:division'], ['initiativeId', 'Initiative', 'ref:initiative'], ['quarter', 'Quarter', 'quarter'], ['owner', 'Owners', 'owners'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['milestoneIds', 'Linked milestones', 'milestones'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['orders', 'Customer orders', 'orders'], ['order', 'Order', 'number']]
@@ -63,7 +63,8 @@ function pedDraftFrom(type, rec, P) {
     else if (kind === 'kind') d[k] = v === 'biz' ? 'biz' : 'rd';
     else if (kind === 'orders') d[k] = ORD.flags(rec);
     else if (kind === 'process') d[k] = typeof v === 'string' ? v : '';
-    else if (kind === 'ptype') d[k] = typeof ORD !== 'undefined' && ORD.isKind(v) ? v : '';
+    else if (kind === 'ptype') d[k] = typeof ORD !== 'undefined' && (ORD.isKind(v) || v === ORD.BY_MODEL) ? v : '';
+    else if (kind === 'mtype') d[k] = typeof ORD !== 'undefined' && ORD.isKind(v) ? v : '';
     else if (kind.indexOf('ref:') === 0) {
       const ent = kind.slice(4).replace('?', '');
       const opt = /\?$/.test(kind);
@@ -231,7 +232,10 @@ function pedRead(type, d, P) {
     else if (kind === 'kind') data[k] = d[k] === 'biz' ? 'biz' : 'rd';
     else if (kind === 'orders') data[k] = pedOrdersOf(d, P);
     else if (kind === 'process') data[k] = d[k] ? String(d[k]) : null;
-    else if (kind === 'ptype') data[k] = d[k] && typeof ORD !== 'undefined' && ORD.isKind(d[k]) ? d[k] : null;
+    else if (kind === 'ptype') data[k] = d[k] && typeof ORD !== 'undefined' && (ORD.isKind(d[k]) || d[k] === ORD.BY_MODEL) ? d[k] : null;
+    /* a model's own type (December 7) counts only under a product whose type varies by model: under a one-type product
+       it is left as it is (unused), never overriding the product's */
+    else if (kind === 'mtype') { if (typeof ORD !== 'undefined' && ORD.isByModel(P, d.productId)) data[k] = ORD.isKind(d[k]) ? d[k] : null; }
     else if (kind === 'quarter') data[k] = d[k] ? String(d[k]) : null;
     else if (kind.indexOf('ref:') === 0) {
       const ent = kind.slice(4).replace('?', '');
@@ -289,8 +293,12 @@ function pedSave(C, ctx) {
     msg = !cleared ? PLAN.ENT[type] + ' saved.' : (data.initiativeId !== rec.initiativeId
       ? 'Objective saved. Its product and model were cleared to match the new initiative.'
       : 'Objective saved. Its product and model didn\u2019t fit its initiative, so they were cleared and it inherits the initiative\u2019s again.');
+    /* a product switching to Varies by model (December 7): its models and the order lines that read its type keep it */
+    const sw = type === 'product' ? pedTypeSwitch(D, rec, data) : null;
+    if (sw) msg = sw.msg;
     if (!C.mutate((DD) => {
       const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false;
+      if (sw) sw.apply(DD);
       Object.assign(r2, data);
       if (okrParent !== undefined) { if (okrParent) r2.parent = okrParent; else delete r2.parent; }
       PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today);
@@ -307,6 +315,65 @@ function pedSave(C, ctx) {
     if (!C.mutate((DD) => { const key = PLAN.KEY[type]; DD.portfolio[key] = DD.portfolio[key] || []; DD.portfolio[key].push(rec); PTG.afterAdd(DD, type, newId, s.d || {}, PTG.who(C), ctx.today); }, { msg: msg })) return;
   }
   if ((C.state.sheets || []).length > 1) C.closeSheet(); else C.closeAllSheets();
+}
+
+/* ---------------------------------------------------------------- product types by model (December 7) */
+/* the order lines of a product that read their type from it, having none of their own: lines from before types were
+   stored (November 13), and lines brought in without one */
+function pedLinesReading(D, productId) {
+  const out = [];
+  if (typeof ORD === 'undefined' || !D || !D.orders || !productId) return out;
+  ORD.orderList(D.orders).forEach((o) => (o.lines || []).forEach((l) => { if (l && l.productId === productId && !ORD.isKind(l.kind)) out.push({ o: o, l: l }); }));
+  return out;
+}
+/* Edit product's Product type: with Varies by model, its models and their types; switching, what saving does */
+function pedTypeVM(C, ctx, s, d) {
+  const P = ctx.P, id = s.data.id || '', rec = id ? PLAN.byId(P, 'product', id) : null;
+  const was = rec ? (rec.kind === ORD.BY_MODEL ? ORD.BY_MODEL : ORD.isKind(rec.kind) ? rec.kind : '') : '';
+  const now = d.kind === ORD.BY_MODEL ? ORD.BY_MODEL : ORD.isKind(d.kind) ? d.kind : '';
+  const out = { hasModelTypes: false, modelTypes: [], hasNote: false, note: '' };
+  const models = id ? ORD.modelsOf(P, id) : [];
+  const start = was && was !== ORD.BY_MODEL ? was : '';   // the type models with none start as, when it switches
+  if (now === ORD.BY_MODEL) {
+    out.cls = 'ped-f wide';
+    out.hint = 'Each model has its own type, set in Edit model. An order line takes its model’s type; with Any model, the type picked on the order.';
+    out.modelTypes = models.map((m) => {
+      const k = ORD.isKind(m.kind) ? m.kind : start;
+      return { k: m.id, name: m.name || m.id, type: k ? ORD.KIND_WORD[k] : 'No type yet', cls: 'tag' + (k ? '' : ' muted') };
+    });
+    out.hasModelTypes = out.modelTypes.length > 0;
+    if (!models.length) { out.hasNote = true; out.note = 'It has no models yet. Add them from its row in Structure, and give each its type in Edit model.'; }
+  }
+  if (rec && start && now === ORD.BY_MODEL) {
+    const n = pedLinesReading(C.D, id).length, w = ORD.KIND_WORD[start];
+    const bare = models.filter((m) => !ORD.isKind(m.kind)).length;
+    out.hasNote = true;
+    out.note = (n ? F.plural(n, 'order line') + ' take' + (n === 1 ? 's ' : ' ') + w + ' from this product today. Saving stores ' + w + ' on ' + (n === 1 ? 'it, so its order stays' : 'each, so those orders stay') + ' on the ' + w + ' page. ' : '')
+      + (!models.length ? 'It has no models yet. Add them from its row in Structure, and give each its type in Edit model.'
+        : bare === models.length ? 'Its models start as ' + w + ': change the ones that differ, in Edit model.'
+        : bare ? 'Its models with no type of their own start as ' + w + ': change the ones that differ, in Edit model.'
+        : 'Its models keep the types they had: change any in Edit model.');
+  } else if (rec && was === ORD.BY_MODEL && now !== ORD.BY_MODEL) {
+    out.hasNote = true;
+    out.note = 'Its models keep their types, unused while it has one type. Order lines keep the types they were placed as.';
+  }
+  return out;
+}
+/* saving a product's switch from one type to Varies by model: its models with no type start as the type it had, and
+   the order lines that read their type from it store it, so their orders stay on that type's page (Planning saves
+   the Orders document for this). null: not that switch */
+function pedTypeSwitch(D, rec, data) {
+  if (!rec || typeof ORD === 'undefined' || data.kind !== ORD.BY_MODEL) return null;
+  const was = ORD.isKind(rec.kind) ? rec.kind : '';
+  if (!was) return null;
+  const n = pedLinesReading(D, rec.id).length;
+  return {
+    msg: 'Product saved. Its type varies by model' + (n ? '; ' + F.plural(n, 'order line') + ' keep' + (n === 1 ? 's ' : ' ') + ORD.KIND_WORD[was] : '') + '.',
+    apply: (DD) => {
+      (DD.portfolio.models || []).forEach((m) => { if (m && m.productId === rec.id && !ORD.isKind(m.kind)) m.kind = was; });
+      pedLinesReading(DD, rec.id).forEach((x) => { x.l.kind = was; });
+    }
+  };
 }
 
 /* ---------------------------------------------------------------- customer orders (November 9) */
@@ -565,7 +632,7 @@ function pedFieldsVM(C, ctx, s) {
   const fields = [];
   PED_SCHEMA[type].forEach((f) => {
     const k = f[0], label = f[1], kind = f[2];
-    const fl = { key: k, label: label, v: d[k] == null ? '' : d[k], cls: 'ped-f', hasTag: false, hasHint: false, hint: '', placeholder: '',
+    const fl = { key: k, label: label, v: d[k] == null ? '' : d[k], cls: 'ped-f', hasTag: false, hasHint: false, hint: '', placeholder: '', hasModelTypes: false, modelTypes: [], hasNote: false, note: '',
       isText: false, isTextRest: false, first: false, isArea: false, isNum: false, isDate: false, isSel: false, isKind: false, isChecks: false, isOrders: false, ord: null, disabled: false, opts: [], checks: [], segs: [], noChecks: false, emptyChecks: '',
       on: (e) => set({ [k]: e && e.target ? e.target.value : '' }) };
     if (kind === 'text' || kind === 'code') {
@@ -596,8 +663,22 @@ function pedFieldsVM(C, ctx, s) {
       fl.hasHint = true; fl.hint = 'New orders for this product start with it. Sales can switch it on an order until technical agrees. Processes are edited in Sales settings.';
     } else if (kind === 'ptype') {
       fl.isSel = true;
-      fl.opts = [{ v: '', label: 'No type yet' }].concat((typeof ORD !== 'undefined' ? ORD.KINDS : []).map((x) => ({ v: x[0], label: x[1] })));
+      fl.opts = [{ v: '', label: 'No type yet' }].concat((typeof ORD !== 'undefined' ? ORD.KINDS : []).map((x) => ({ v: x[0], label: x[1] })), typeof ORD !== 'undefined' ? [{ v: ORD.BY_MODEL, label: 'Varies by model' }] : []);
       fl.hasHint = true; fl.hint = 'Sets what an order line asks for, and the PO number’s type code. With none, orders read as before.';
+      if (typeof ORD !== 'undefined') Object.assign(fl, pedTypeVM(C, ctx, s, d));
+    } else if (kind === 'mtype') {
+      /* a model's type (December 7): its own when its product's type varies by model, else its product's, shown */
+      fl.isSel = true;
+      const pr = PLAN.byId(P, 'product', d.productId);
+      if (typeof ORD !== 'undefined' && ORD.isByModel(P, d.productId)) {
+        fl.opts = [{ v: '', label: 'No type yet' }].concat(ORD.KINDS.map((x) => ({ v: x[0], label: x[1] })));
+        fl.hasHint = true; fl.hint = 'Its product’s type varies by model: an order line for this model takes this type, its build spec and its PO number’s type code.';
+      } else {
+        const pk = typeof ORD !== 'undefined' ? ORD.productKind(P, d.productId) : '';
+        fl.v = pk; fl.disabled = true;
+        fl.opts = [{ v: pk, label: pk ? ORD.KIND_WORD[pk] : 'No type yet' }];
+        fl.hasHint = true; fl.hint = (pr ? 'From its product, ' + (pr.name || pr.id) + '. ' : '') + 'A model has its own type only when its product’s type varies by model (Edit product).';
+      }
     } else if (kind === 'quarter') {
       fl.isSel = true;
       const list = RD.quarterList(PLAN.quarters(P), F.dateOf(ctx.today).getUTCFullYear(), 1, 2);

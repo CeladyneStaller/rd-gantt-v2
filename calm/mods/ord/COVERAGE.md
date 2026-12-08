@@ -497,7 +497,8 @@ The app itself is `apps/orders` (its figures from `ORD.facts`, `rollup`, `typeRo
 - [x] `orders` is a broker document (`ORDERS_BIN`); backup includes it (`ops/backup_docs.py`); `ops/create_bins.py`
   creates it alone with `ONLY=orders`. A broker without `ORDERS_BIN` gives "Orders not saved: the broker has no
   ORDERS_BIN yet." A missing document is created on its first save (If-Match "0").
-- [x] Sales, Execution and My Projects load and write it; Planning loads it read-only; Product spec doesn't load it.
+- [x] Sales, Execution and My Projects load and write it; Planning loads it and writes it only for a product's switch to
+  Varies by model (December 7: the lines that read its type store it); Product spec doesn't load it.
 - [x] Execution's answer writes the Orders document and the delivering objective's own document (its tile and gates);
   an approval in My Projects writes both when the order has gates.
 - Tests: test/sc_exec_live.js, sc_mine_live.js, sc_plan_live.js; broker/test_auth_gate.py and orders_ops.test.py;

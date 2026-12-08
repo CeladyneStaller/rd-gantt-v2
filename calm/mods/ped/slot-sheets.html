@@ -39,6 +39,8 @@
             </sc-if>
             <sc-if value="{{fl.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag ped-ftag">Classification</span></sc-if>
             <sc-if value="{{fl.hasHint}}" hint-placeholder-val="{{false}}"><div class="hint">{{fl.hint}}</div></sc-if>
+            <sc-if value="{{fl.hasModelTypes}}" hint-placeholder-val="{{false}}"><ul class="ped-mtypes" aria-label="Its models and their types" data-k="ped-mtypes"><sc-for list="{{fl.modelTypes}}" as="x" hint-placeholder-count="3"><li data-k="{{x.k}}"><span class="grow">{{x.name}}</span><span class="{{x.cls}}">{{x.type}}</span></li></sc-for></ul></sc-if>
+            <sc-if value="{{fl.hasNote}}" hint-placeholder-val="{{false}}"><div class="note t-info" role="status" data-k="ped-typenote">{{fl.note}}</div></sc-if>
           </div>
         </sc-for>
       </div>

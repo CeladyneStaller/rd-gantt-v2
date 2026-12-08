@@ -66,6 +66,8 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
 - [x] (dead code §18, intended behaviour) `slicesHtml` — "Scores by product and model" table at the foot of the Overview: spec conformance (product = mean of its models), overall and per-quarter `RD.sliceScore`.
 
 ## Structure
+- [x] [new] Products' Type column (December 7): a product's type, or Varies by model (a tag); a model's own type under a
+  product whose type varies by model, else its product's, greyed (test/sc_ptype.js).
 - [x] Units, Divisions, Products (with model rows) and Initiatives (with objective and milestone rows) tables — four panels. [~] Added columns: Division has Unit, Kind and Score; Products has Code and Order (today put a model's Order in the Division column); Initiatives shows Division, When (planned window / quarter / planned date) and Status (band dot + word; initiative score).
 - [x] "+ New unit / division / product / initiative" — "Add unit", "Add division", "Add product", "Add initiative".
 - [x] Row actions "✎", "+ model", "+ obj", "+ ms", "✕" — each row's "…" menu: Edit, Add model / Add objective / Add milestone (and Add initiative / Add product on divisions, from today's tree), Pause / Deprioritize / Resume and Mark achieved / Reopen milestone on milestones, Open in Execution/Sales on objectives, Open in Product spec on models, Show lineage, Delete.
@@ -96,6 +98,12 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
 - [x] Specifications block (read-only) with hints — "Product specifications: X" / "Model specifications: X", "Read-only, from Product spec"; rows dot, name, target summary, current or "No reading", score; hints for an unloaded spec doc (with "Add a broker token in Settings." when there is none) and "No headline KPIs on this model yet. Add them in Product spec."; "Open in Product spec" for models.
 - [x] Where you can add from — table Add buttons, row menus, custom group buttons, flat toolbar, the initiative editor's "Add milestone", and `PED.open(…, { parentId })` for the Gantt's hover actions.
 - [x] [new] Validation that today lacked: a name/statement is required; planned end before start is refused.
+- [x] [new] Product types by model (December 7): Edit product's Product type adds Varies by model, with the product's
+  models and their types under it and what saving a switch does (its models with no type start as the type it had;
+  the order lines that read their type from it store it, and Planning saves the Orders document for that); switching
+  back to one type keeps the models' types, unused. Edit model's Type: set under a product that varies by model, shown
+  (disabled) from a one-type product and never written there (test/sc_ptype.js, test/sc_plan_live.js, browser e2e
+  "Product types by model …").
 
 ## Targets (initiative / milestone KPIs) and readings
 - [x] Targets list: dot, summary, current, edit, remove/confirm — "Initiative targets" / "Milestone targets" with "Add target"; rows: band dot, name, summary ("≥ 75%", "Median ≤ 1800 $/kW, 3 readings expected", "Binary, met or not met"), current value, score, edit and remove icons. [~] Remove confirms with a dialog ("Remove target"). Empty: "No targets yet. Define a KPI at this … here, then link key results or stage-gates to it from Execution to feed its value." (Tasks dropped from the sentence on October 15, when Execution and Sales lost their Tasks tab.)

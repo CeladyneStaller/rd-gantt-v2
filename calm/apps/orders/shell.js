@@ -486,7 +486,16 @@ function oaTypeVM(C, ctx, kind) {
     qty: oaQty(x.qty, x.unit), shipped: oaN(x.shipped), toShip: oaN(Math.max(0, x.qty - x.shipped)), value: ORD.money(x.value), customers: x.customers.map((c) => c.split(' ')[0]).join(', ') }));
   const customers = (money ? T.customers : T.customers.slice().sort((a, b) => b.orders - a.orders || (a.name < b.name ? -1 : 1))).map((c) => ({ k: 'c-' + c.key, name: c.name, orders: String(c.orders), units: c.units.map((u) => oaQty(u.ordered, u.unit)).join(', ') || '—', value: ORD.money(c.value) }));
   const open = ctx.inPer.filter((f) => !f.cancelled && f.open && f.lines.some((x) => x.kind === kind)).map((f) => oaRow(C, ctx, f, { where: 'ty' }));
-  const prods = ((ctx.P.products || []).filter((p) => p && (kind ? p.kind === kind : !p.kind)).map((p) => p.name || p.id));
+  /* the products ordered as this type: one-type products, and the models of a product whose type varies by model
+     (December 7): "HP membrane (HP6-12 CCM)" */
+  const prods = [];
+  (ctx.P.products || []).forEach((p) => {
+    if (!p) return;
+    if (ORD.isByModel(ctx.P, p.id)) {
+      const ms = ORD.modelsOf(ctx.P, p.id).filter((m) => ORD.modelKind(ctx.P, m.id) === kind).map((m) => m.name || m.id);
+      if (ms.length) prods.push((p.name || p.id) + ' (' + ms.join(', ') + ')');
+    } else if (kind ? p.kind === kind : !ORD.isKind(p.kind)) prods.push(p.name || p.id);
+  });
   return {
     kind: kind, word: oaKindWord(kind), icon: { mem: kind === 'membrane', ccm: kind === 'ccm', frame: kind === 'uccm' || kind === 'mea', stack: kind === 'stack', system: kind === 'system', none: !kind },
     iconCls: 'oa-ic ' + OA_TY[kind], sub: prods.length ? prods.join(', ') + ' · ' + oaLow(OA_TYPE_SUB[kind]) : OA_TYPE_SUB[kind],
