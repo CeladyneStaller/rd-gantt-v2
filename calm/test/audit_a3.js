@@ -2386,7 +2386,7 @@ s.step('Gantt: hover actions (edit, add initiative, add objective, add milestone
   const acts = (k) => s.vals.pgt.rows.find((r) => r.key === k).acts.map((a) => a.label);
   s.eq('division', acts('division:DIV-EL'), ['Edit division', 'Add initiative here', 'Delete division']);
   s.eq('initiative', acts('initiative:INIT-EL-02'), ['Edit initiative', 'Add objective here', 'Add milestone here', 'Delete initiative']);
-  s.eq('objective', acts('objective:OBJ-EL-2027Q1-01'), ['Edit objective', 'Delete objective']);
+  s.eq('objective (Add objective under this one: layered OKRs, December 7)', acts('objective:OBJ-EL-2027Q1-01'), ['Edit objective', 'Add objective under this one', 'Delete objective']);
   s.eq('gates get none (Execution owns them)', acts('stagegate:SG-EL-2026Q4-01-1'), []);
   s.click('Add objective here', { within: 'initiative:INIT-EL-02' });
   s.eq('+obj pre-fills', [top().data.type, draft().initiativeId, draft().divisionId], ['objective', 'INIT-EL-02', 'DIV-EL']);

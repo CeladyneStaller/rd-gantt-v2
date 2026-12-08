@@ -351,8 +351,10 @@ a real broker on this machine are described in `test/live/README.md`.
   of its key results directly (the key result takes the objective's score alone, its own measure set aside), or
   through its KPIs, each feeding one key result above and weighing its target (a pass/fail KPI, a range or no
   number weighs 1; the key result's own measure is one more share, as big as an average KPI, once it has one; a
-  share with no score counts 0 beside one that has). Planning's Structure nests objectives under their parents at
-  any depth and sets the links (row menu, the editor's Above it, the link sheet); Execution and Sales show what
+  share with no score counts 0 beside one that has). Planning's Structure and Gantt nest objectives under their
+  parents at any depth (on the Gantt, Collapse to Objectives keeps every layer and folds the work under each; every
+  objective row adds one under it) and Structure sets the links (row menu, the editor's Above it, the link sheet);
+  Execution and Sales show what
   counts toward each key result, and the CTO and CEO's setting (`portfolio.okrLinks`) lets an objective's owners
   and its division's lead put it under another objective (Put it under another objective…) and change its link
   there too; the CTO and CEO always can. Links save in the portfolio, which merges a link as one value;

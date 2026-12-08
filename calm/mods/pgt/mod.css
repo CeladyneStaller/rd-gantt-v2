@@ -54,6 +54,8 @@
 .pgt-chev:hover{background:var(--press);color:var(--ink)}
 .pgt-chev svg{transition:transform .15s ease}
 .pgt-chev.shut svg{transform:rotate(-90deg)}
+.pgt-chev.part svg{transform:rotate(-45deg)}   /* layered OKRs: its work folded, the objectives under it in view */
+.pgt-row.ptr .pgt-nm,.pgt-row.ptr .pgt-trk{opacity:.62}   /* drawn under its objective above elsewhere */
 .pgt-sp{width:20px;flex:none}
 .pgt-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--none)}
 .pgt-dot.dia{width:8px;height:8px;border-radius:1px;transform:rotate(45deg)}

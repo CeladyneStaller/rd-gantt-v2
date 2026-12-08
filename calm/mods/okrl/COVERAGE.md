@@ -36,6 +36,7 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 - [x] The editor's Above it: Under objective; Not linked yet, Directly (one key result) or Through its KPIs (Choose KPIs… opens the link sheet over the editor; Back keeps the editor in step). A new objective has no KPIs yet. An edit that doesn't touch Above it leaves the link as it is.
 - [x] Deleting an objective moves the ones under it to the top level; the confirm (and a cascade's) says so.
 - [x] Read-only for everyone but the CTO and CEO.
+- [x] The Gantt (December 7, 17:30): objectives drawn under their objective above at any depth, a dimmed row where each is listed itself, Collapse to Objectives keeping every layer in view with the work folded, Add objective under this one on every objective row; see `mods/pgt/COVERAGE.md`.
 
 ## The link sheet (Planning, Execution, Sales)
 - [x] Under objective (loops never offered), how it counts, the key results a direct link can't take (and why), a key result per KPI (one measured directly isn't offered), the shares each key result would have, a warning when KPIs in different units feed one (D-14), What changes (each key result and the objective above, now and then; not linked yet; top level again; tentative).

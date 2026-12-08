@@ -324,6 +324,131 @@ function planning() {
   });
 }
 
+/* ======================================================================================== Planning's Gantt */
+/* December 7 (17:30): "Layered OKRs should also layer on the Gantt. Objectives on the Gantt should have a button to add an
+   Objective under them (like initiatives have for adding objectives and milestones). When Objectives are layered,
+   'collapse to objectives' should keep the child objective displayed but hide the stage-gates and kanban under all
+   objectives still." */
+function planGantt() {
+  s = new Sim(FILE);
+  seed();
+  obj(O6).parent = { objectiveId: O3 };
+  s.c.bump(); s.render();
+  const rows = () => s.vals.pgt.rows;
+  const row = (key) => rows().find((r) => r.key === key) || null;
+  const keys = () => rows().map((r) => r.key);
+  const pad = (key) => { const r = row(key); return r ? parseInt(r.pad.replace('padding-left: ', ''), 10) : null; };
+  const WORK = /^(stagegate|stagegateset|milestonekr|mstep|board|boardtile):/;
+  const objKeys = () => keys().filter((k) => /^obj/.test(k));
+  const under = (key) => { const ks = keys(), i = ks.indexOf(key), d = pad(key), out = []; for (let j = i + 1; j < ks.length && pad(ks[j]) > d; j++) out.push(ks[j]); return out; };
+  const popFacts = () => { const p = s.vals.pgt.pop; const o = {}; (p ? p.facts : []).forEach((f) => { o[f.k] = f.v; }); return o; };
+  const K1 = 'objective:' + O1, K2 = 'objective:' + O2, K3 = 'objective:' + O3, K5 = 'objective:' + O5, K6 = 'objective:' + O6, KB = 'objective:' + BD;
+
+  s.step('the Gantt: an objective under another is drawn under it, after its own work, at any depth', () => {
+    s.click('Gantt', { tag: 'button', within: 'Views' });
+    s.click('Expand all');
+    const u1 = under(K1);
+    s.eq('under Qualify the 10-cell stack: its workstreams, then the objectives under it by their end', u1.filter((k) => /^objective:/.test(k)), [K2, K5, KB, K3, K6]);
+    s.ok(u1.indexOf('stagegateset:SGSET-EL-2026Q4-01-1') === 0 && u1.indexOf(K2) > u1.indexOf('stagegate:SG-EL-2026Q4-01-5'), 'its own work first');
+    s.eq('one level in, and two', [pad(K2) - pad(K1), pad(K3) - pad(K1), pad(K6) - pad(K3)], [16, 16, 16]);
+    s.ok(under(K3).indexOf(K6) > under(K3).indexOf('stagegate:SG-FC-2026Q4-01-5') && under(K2).indexOf('board:BRD-EL-LOCK') >= 0, 'each with its own work');
+    s.eq('a Business objective too, with its key result milestones and board', ['milestonekr:KR-BD-2026Q4-01-1', 'board:BRD-BD-PIPE'].map((k) => under(KB).indexOf(k) >= 0), [true, true]);
+    s.clean('nested');
+  });
+
+  s.step('the Gantt: where it is listed itself, a dimmed row says where it sits', () => {
+    const p3 = 'objptr:' + O3 + '@i:INIT-FC-01', p5 = 'objptr:' + O5 + '@i:INIT-FC-02', p6 = 'objptr:' + O6 + '@i:INIT-FC-02', pb = 'objptr:' + BD + '@i:INIT-BD-01';
+    s.eq('pointers in their own initiatives', [p3, p5, p6, pb].map((k) => !!row(k)), [true, true, true, true]);
+    s.eq('each says where', [p3, p6, pb].map((k) => row(k).sub), ['Sits under “Qualify the 10-cell short…”', 'Sits under “Run full roll-to-roll mem…”', 'Sits under “Qualify the 10-cell short…”']);
+    s.eq('dimmed, no rows of its own, not draggable', [row(p3).cls, row(p3).hasChev, row(p3).hit.drag, row(K3).hit.drag], ['pgt-row lv-row e-objective ptr', false, false, true]);
+    s.ok(/drawn under “Qualify the 10-cell short stack for durability testing”/.test(row(p3).hit.label), 'its bar says so: ' + row(p3).hit.label);
+    s.eq('its full row once, under the objective above', keys().filter((k) => k === K3).length, 1);
+    s.eq('a unit counts an objective once', [row('grp:unit:UNIT-TECHNI').sub, row('grp:unit:UNIT-BUSINE').sub], ['9 objectives', '2 objectives']);
+    s.clean('pointers');
+  });
+
+  s.step('Collapse to Objectives keeps the objectives under others in view and folds every objective\'s work', () => {
+    s.click('Objectives', { tag: 'button', within: 'Collapse to' });
+    s.eq('no stage-gates, workstreams, key result milestones or boards', keys().filter((k) => WORK.test(k)), []);
+    s.eq('every objective, at every layer', [K1, K2, K3, K5, K6, KB].map((k) => !!row(k)), [true, true, true, true, true, true]);
+    s.eq('under Qualify the 10-cell stack', under(K1), [K2, K5, KB, K3, K6]);
+    s.eq('a parent shows its work folded, the objectives under it open', [row(K1).chevCls, row(K3).chevCls, row(K2).chevCls, row(K1).open], ['pgt-chev part', 'pgt-chev part', 'pgt-chev shut', false]);
+    s.click('Expand ' + name(O1));
+    s.eq('its chevron opens its work; the one under it keeps its own folded', [under(K1).filter((k) => WORK.test(k)).slice(0, 1), under(K3).filter((k) => WORK.test(k)), row(K1).open], [['stagegateset:SGSET-EL-2026Q4-01-1'], [], true]);
+    s.click('Collapse ' + name(O1));
+    s.eq('and folds it all', [row(K1).chevCls, under(K1)], ['pgt-chev shut', []]);
+    s.click('Initiatives', { tag: 'button', within: 'Collapse to' });
+    s.eq('Collapse to Initiatives: no objectives', objKeys(), []);
+    s.click('Expand all');
+    s.clean('collapse');
+  });
+
+  s.step('Add objective under this one, on every objective row, and in its details', () => {
+    s.click('Add objective under this one', { within: K3 });
+    s.eq('the editor, with it above', [sheetKind(), s.vals.plyr.ed.parentV], ['ped.edit', O3]);
+    s.type('Statement', 'Qualify the coating line', { within: 'Editor' });
+    s.click('Add objective', { within: 'Editor' });
+    const o = P().objectives.find((x) => x.statement === 'Qualify the coating line');
+    s.ok(!!o, 'added');
+    if (!o) return;
+    s.eq('in Run full roll-to-roll\'s initiative and quarter, under it', [o.parent, o.initiativeId, o.divisionId, o.quarter], [{ objectiveId: O3 }, 'INIT-FC-01', 'DIV-FC', '2026Q4']);
+    s.ok(under(K3).indexOf('objective:' + o.id) >= 0, 'drawn under it');
+    s.ok(!!row('objptr:' + o.id + '@i:INIT-FC-01'), 'and pointed to in its initiative, where Run full roll-to-roll is a pointer too');
+    s.ok(!!s.all('Add objective under this one', { within: 'objptr:' + O3 + '@i:INIT-FC-01' }).length, 'a pointer row has the button too');
+    s.click(row(K2).hit.label, { within: K2 });
+    const f = popFacts();
+    s.eq('its details: the objective above and how it counts', f['Above it'], '“' + name(O1) + '”, measuring its KR2 directly');
+    s.click('Close details');
+    s.click(row(K3).hit.label, { within: K3 });
+    s.eq('through its KPIs; and what sits under it', [popFacts()['Above it'], popFacts()['Under it']], ['“' + name(O1) + '”, through 2 KPIs', '2 objectives']);
+    s.click('Close details');
+    s.click(row(K5).hit.label, { within: K5 });
+    s.eq('not linked yet', popFacts()['Above it'], '“' + name(O1) + '”, not linked yet');
+    s.click('Add objective under it');
+    s.eq('the details add one under it too', [sheetKind(), s.vals.plyr.ed.parentV], ['ped.edit', O5]);
+    s.c.closeAllSheets(); s.render();
+    s.clean('add under');
+  });
+
+  s.step('the objective above filtered out: an objective stays in its own place', () => {
+    s.type('Division', 'DIV-FC');
+    s.eq('no Electrolyzer objective', [!!row(K1), !!row(K2)], [false, false]);
+    s.eq('Run full roll-to-roll in its own initiative, the one under it still under it', [pad(K3), under(K3).filter((k) => /^objective:/.test(k)).slice(0, 1)], [54, [K6]]);
+    s.eq('no pointer to a hidden objective', [!!row('objptr:' + O3 + '@i:INIT-FC-01'), !!row(K5), !!row('objptr:' + O6 + '@i:INIT-FC-02')], [false, true, true]);
+    s.type('Division', '');
+    s.clean('filtered');
+  });
+
+  s.step('custom grouping layers too', () => {
+    s.click('Custom', { within: 'Group by' });
+    s.eq('by division: under Qualify the 10-cell stack in Electrolyzer', under(K1).filter((k) => /^objective:/.test(k)).slice(0, 4), [K2, K5, KB, K3]);
+    s.ok(!!row('objptr:' + O3 + '@g:/division:DIV-FC') && !!row('objptr:' + BD + '@g:/division:DIV-BD'), 'pointers in their own groups');
+    s.click('Objectives', { tag: 'button', within: 'Collapse to' });
+    s.eq('Collapse to Objectives', [keys().filter((k) => WORK.test(k)), row(K1).chevCls], [[], 'pgt-chev part']);
+    s.click('Hierarchy', { within: 'Group by' });
+    s.clean('custom');
+  });
+
+  s.step('a loop stored anyway draws, each at the top of its initiative', () => {
+    obj(O1).parent = { objectiveId: O2 };
+    s.c.bump(); s.render();
+    s.click('Expand all');
+    s.eq('neither under the other', [pad(K1), pad(K2)], [54, 54]);
+    s.ok(under(K1).indexOf(K3) >= 0, 'the rest still under it');
+    delete obj(O1).parent;
+    s.c.bump(); s.render();
+    s.clean('loop');
+  });
+
+  s.step('read-only: no button', () => {
+    signIn('toru@celadyne.com');
+    s.click('Gantt', { tag: 'button', within: 'Views' });
+    s.eq('no Add objective under this one', s.all('Add objective under this one').length, 0);
+    s.ok(under(K1).indexOf(K2) >= 0, 'the layers show');
+    s.clean('read-only');
+  });
+}
+
 /* ======================================================================================== Execution, Sales, My Projects */
 function seed() {
   const Pp = P();
@@ -653,7 +778,7 @@ function myProjects() {
   });
 }
 
-if (APPN === 'plan') planning();
+if (APPN === 'plan') { planning(); planGantt(); }
 else if (APPN === 'exec' || APPN === 'sales') execution();
 else if (APPN === 'mine') myProjects();
 

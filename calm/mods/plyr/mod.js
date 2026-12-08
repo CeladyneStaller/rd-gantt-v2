@@ -37,12 +37,16 @@ const PLYR = {
   menuItems(C, ctx, o, add) {
     if (ctx.ro) return;
     const p = PLYR.parent(o);
-    add('Add objective under this one', () => PED.open(C, ctx, 'objective', null, { prefill: { divisionId: o.divisionId, initiativeId: o.initiativeId, quarter: o.quarter, parent: { objectiveId: o.id } } }));
+    add('Add objective under this one', () => PLYR.addUnder(C, ctx, o));
     if (p) {
       add(RD.okrIsLinked(o) ? 'Change link…' : 'Link to the objective above…', () => OKRL.open(C, ctx, o.id));
       if (RD.okrIsLinked(o)) add('Unlink from the key results above', () => PLYR.unlink(C, ctx, o));
       add('Move to the top level', () => PLYR.toTop(C, ctx, o));
     } else add('Put it under another objective…', () => OKRL.open(C, ctx, o.id));
+  },
+  /* the editor for a new objective under this one, in its division, initiative and quarter (Structure's menu, the Gantt) */
+  addUnder(C, ctx, o) {
+    PED.open(C, ctx, 'objective', null, { prefill: { divisionId: o.divisionId, initiativeId: o.initiativeId, quarter: o.quarter, parent: { objectiveId: o.id } } });
   },
   unlink(C, ctx, o) {
     const p = PLYR.parent(o), up = p ? PLYR.obj(ctx.P, p.objectiveId) : null;

@@ -22,6 +22,11 @@
    pg_drag (bar drag in progress), pg_rz (name-column resize in progress).
    The years the timeframe grid offers (December 7): last year, this year and the next two, or the person's own
    choice in Settings (Gantt timeframe), kept on their account (/prefs, area planning).
+   Layered OKRs (December 7): an objective under another is drawn under it, at any depth, after the objective's own
+   stage-gates, key result milestones and boards, whatever its initiative or division; where it is listed itself (its
+   initiative, or its group) a dimmed row says where it sits. Only when the objective above is on the chart too: one
+   filtered out leaves it in its place. Collapse to Objectives keeps every objective in view and folds the work under
+   each ('work' in pg_col). Every objective row has Add objective under this one.
    ========================================================================== */
 const PGT = {
   LMIN: 140, LMAX: 640, LDEF: 240,
@@ -213,6 +218,11 @@ const PGT = {
     else if (child === 'objective') { const i = (ctx.P.initiatives || []).find((x) => x.id === parentId); prefill = { initiativeId: parentId, divisionId: i ? i.divisionId : '' }; }
     else if (child === 'milestone') prefill = { initiativeId: parentId };
     PGT.ped.add(C, ctx, child, parentId, prefill);
+  },
+  /* "Add objective under this one" (layered OKRs): the editor, with this objective above */
+  addUnder(C, ctx, o) {
+    if (typeof PLYR !== 'undefined' && PLYR.addUnder) return PLYR.addUnder(C, ctx, o);
+    PGT.ped.add(C, ctx, 'objective', o.initiativeId, { divisionId: o.divisionId, initiativeId: o.initiativeId, quarter: o.quarter, parent: { objectiveId: o.id } });
   },
   /* Pause / deprioritize / resume: appends a record (the last one wins), saved at once. */
   msStatus(C, ctx, msId, status, note) {
@@ -440,7 +450,7 @@ const PGT = {
     function childRefs(entity, r) {
       if (entity === 'division') return (P.initiatives || []).filter((i) => i.divisionId === r.id).map((i) => ({ entity: 'initiative', rec: i }));
       if (entity === 'initiative') return (P.milestones || []).filter((m) => m.initiativeId === r.id).map((m) => ({ entity: 'milestone', rec: m }))
-        .concat((P.objectives || []).filter((o) => o.initiativeId === r.id).map((o) => ({ entity: 'objective', rec: o })));
+        .concat(objRefs((P.objectives || []).filter((o) => o.initiativeId === r.id), 'i:' + r.id));
       if (entity === 'objective') {
         const doc = docOf(r.divisionId);
         const grps = groupGates(doc, r.id).filter((grp) => grp.gates.length);
@@ -505,6 +515,50 @@ const PGT = {
       if (entity === 'boardtile') return 'boardtile:' + r.__board.id + '/' + r.id;
       return entity + ':' + r.id;
     };
+    /* ---- layered OKRs: which objectives are on the chart, and under which objective each is drawn ---- */
+    const qualMemo = {};
+    function qual(o) {
+      if (!o) return false;
+      if (Object.prototype.hasOwnProperty.call(qualMemo, o.id)) return qualMemo[o.id];
+      let ok = !(anyFilter && !objMatch(o)) && !(activeOnly && !PGT.isActiveObj(C, ctx, o));
+      if (ok) { const g = geom('objective', o); ok = visible(g) && objInWin(o, g); }
+      if (ok) { const ts = PTG.status(P, 'objective', o.id); ok = !((ts === 'dropped' && !showDropped) || (ts === 'tentative' && hideTent)); }
+      return (qualMemo[o.id] = ok);
+    }
+    /* the objective it is drawn under: its objective above, when both are on the chart (never round a loop) */
+    const upMemo = {};
+    function upOf(o) {
+      if (Object.prototype.hasOwnProperty.call(upMemo, o.id)) return upMemo[o.id];
+      const p = RD.okrParentOf(o), up = p ? objById[p.objectiveId] : null;
+      const ok = !!up && up.id !== o.id && qual(o) && qual(up) && RD.okrAncestors(P, o.id).indexOf(o.id) < 0;
+      return (upMemo[o.id] = ok ? up : null);
+    }
+    const subsOf = {};
+    (P.objectives || []).forEach((o) => { const up = upOf(o); if (up) (subsOf[up.id] = subsOf[up.id] || []).push(o); });
+    /* one list of objectives (an initiative's, or a group's): a top-level one is drawn here; one whose objective above
+       is drawn in this list too is drawn under it there; any other under an objective is a pointer here */
+    function objRefs(objs, where) {
+      const inL = {};
+      objs.forEach((o) => { inL[o.id] = 1; });
+      const st = {};
+      const status = (o, d) => {
+        if (st[o.id]) return st[o.id];
+        const up = upOf(o);
+        const v = !up ? 'top' : inL[up.id] && d < 64 && status(up, d + 1) !== 'ptr' ? 'nested' : 'ptr';
+        return (st[o.id] = v);
+      };
+      const out = [];
+      objs.forEach((o) => {
+        const v = status(o, 0);
+        if (v === 'top') out.push({ entity: 'objective', rec: o });
+        else if (v === 'ptr') out.push({ entity: 'objective', rec: o, ptr: upOf(o), where: where });
+      });
+      return out;
+    }
+    function buildRef(c, depth) {
+      if (!c.ptr) return build(c.entity, c.rec, depth);
+      return { entity: 'objective', rec: c.rec, depth: depth, g: geom('objective', c.rec), kids: [], key: 'objptr:' + c.rec.id + '@' + c.where, ptr: c.ptr };
+    }
     function build(entity, r, depth) {
       if (entity === 'objective' && anyFilter && !objMatch(r)) return null;
       if (entity === 'objective' && activeOnly && !PGT.isActiveObj(C, ctx, r)) return null;
@@ -518,7 +572,8 @@ const PGT = {
       }
       if ((entity === 'milestone' || entity === 'stagegate') && !ptInWin(g)) return null;
       const kids = [];
-      childRefs(entity, r).forEach((c) => { const n = build(c.entity, c.rec, depth + 1); if (n) kids.push(n); });
+      childRefs(entity, r).forEach((c) => { const n = buildRef(c, depth + 1); if (n) kids.push(n); });
+      if (entity === 'objective') (subsOf[r.id] || []).forEach((o) => { const n = build('objective', o, depth + 1); if (n) kids.push(n); });   // the objectives under it, after its own work
       sortObjKids(kids);
       if ((anyFilter || activeOnly || qWin) && (entity === 'division' || entity === 'initiative')
         && !kids.some((k) => k.entity === 'objective' || k.entity === 'initiative')) {
@@ -535,7 +590,8 @@ const PGT = {
        with the wrong arguments and is always grey) */
     function groupTone(kids) {
       const vs = [];
-      (function walk(list) { list.forEach((n) => { if (n.entity === 'objective' && PTG.committed(P, 'objective', n.rec.id)) { const s = RD.rollupObjective(n.rec.id, P, em); if (s != null) vs.push(s); } walk(n.kids); }); })(kids);   // tentative goals stay out
+      const seen = {};   // an objective drawn under another and pointed to in its own place counts once
+      (function walk(list) { list.forEach((n) => { if (n.entity === 'objective' && !seen[n.rec.id] && PTG.committed(P, 'objective', n.rec.id)) { seen[n.rec.id] = 1; const s = RD.rollupObjective(n.rec.id, P, em); if (s != null) vs.push(s); } walk(n.kids); }); })(kids);   // tentative goals stay out
       return F.band(vs.length ? K.sum(vs) / vs.length : null);
     }
     function groupSpan(kids) {
@@ -551,7 +607,7 @@ const PGT = {
       })(kids);
       return { kind: 'bar', ds: dss.length ? min(dss) : null, de: des.length ? max(des) : null, pe: null, slip: 0, derived: false };
     }
-    function countObjs(kids) { let n = 0; (function walk(list) { list.forEach((k) => { if (k.entity === 'objective') n++; walk(k.kids); }); })(kids); return n; }
+    function countObjs(kids) { const seen = {}; let n = 0; (function walk(list) { list.forEach((k) => { if (k.entity === 'objective' && !seen[k.rec.id]) { seen[k.rec.id] = 1; n++; } walk(k.kids); }); })(kids); return n; }
     /* Hierarchy: Unit -> Division -> Initiative -> Milestones and Objectives -> gates.
        Divisions with no (known) unit sit under "Unassigned". */
     function unitRoots() {
@@ -586,10 +642,10 @@ const PGT = {
       nodes.forEach((n) => {
         const key = keyPrefix + '/' + n.dim + ':' + n.key;
         if (n.key === '' || n.key === '__all__') {
-          (n.children ? groupRoots(n.children, depth, keyPrefix) : (n.objs || []).map((o) => build('objective', o, depth)).filter(Boolean).sort(objEndCmp)).forEach((k) => out.push(k));
+          (n.children ? groupRoots(n.children, depth, keyPrefix) : objRefs(n.objs || [], 'g:' + key).map((c) => buildRef(c, depth)).filter(Boolean).sort(objEndCmp)).forEach((k) => out.push(k));
           return;
         }
-        const kids = n.children ? groupRoots(n.children, depth + 1, key) : (n.objs || []).map((o) => build('objective', o, depth + 1)).filter(Boolean).sort(objEndCmp);
+        const kids = n.children ? groupRoots(n.children, depth + 1, key) : objRefs(n.objs || [], 'g:' + key).map((c) => buildRef(c, depth + 1)).filter(Boolean).sort(objEndCmp);
         if (!kids.length) return;
         out.push({ synthetic: true, dim: n.dim, dimKey: n.key, label: dimLabel(n.dim, n.key), tone: groupTone(kids), depth: depth, key: 'grp:' + key, kids: kids, g: groupSpan(kids), nObj: countObjs(kids) });
       });
@@ -604,7 +660,7 @@ const PGT = {
       roots = groupRoots(RD.groupObjectives(gobjs, dims, P), 0, '');
     } else if (custom) {
       const gobjs = (P.objectives || []).filter((o) => !anyFilter || objMatch(o));
-      roots = gobjs.map((o) => build('objective', o, 0)).filter(Boolean).sort(objEndCmp);
+      roots = objRefs(gobjs, 'all').map((c) => buildRef(c, 0)).filter(Boolean).sort(objEndCmp);
     } else {
       roots = unitRoots();
     }
@@ -637,7 +693,8 @@ const PGT = {
   },
 
   /* collapse map for "Collapse to <level>" (null = expand all). Boards start folded; once the
-     viewer has used these buttons they open like everything else, as today. */
+     viewer has used these buttons they open like everything else, as today. Layered OKRs (December 7): at
+     Objectives, an objective with objectives under it keeps them in view and folds only its own work ('work'). */
   collapseMap(M, level) {
     const map = {};
     const lvl = (n) => (n.synthetic ? n.dim : n.entity);
@@ -645,19 +702,34 @@ const PGT = {
     if (level == null) return map;
     (function walk(list) {
       list.forEach((n) => {
-        if (lvl(n) === level) { if (n.kids.length) map[n.key] = true; }
-        else walk(n.kids);
+        if (lvl(n) === level) {
+          if (!n.kids.length) return;
+          const subs = level === 'objective' ? n.kids.filter((k) => k.entity === 'objective') : [];
+          if (!subs.length) { map[n.key] = true; return; }
+          map[n.key] = subs.length < n.kids.length ? 'work' : false;
+          walk(subs);
+        } else walk(n.kids);
       });
     })(M.roots);
     return map;
   },
-  isCollapsed(C, n) {
+  /* false: open; true: folded; 'work': its work folded, the objectives under it in view */
+  colState(C, n) {
     const m = C.state.pg_col || {};
-    return Object.prototype.hasOwnProperty.call(m, n.key) ? !!m[n.key] : n.entity === 'board';
+    if (Object.prototype.hasOwnProperty.call(m, n.key)) return m[n.key] === 'work' ? 'work' : !!m[n.key];
+    return n.entity === 'board';
   },
+  isCollapsed(C, n) { return PGT.colState(C, n) !== false; },
   flatRows(C, M) {
     const rows = [];
-    (function go(list) { list.forEach((n) => { rows.push(n); if (!PGT.isCollapsed(C, n)) go(n.kids); }); })(M.roots);
+    (function go(list) {
+      list.forEach((n) => {
+        rows.push(n);
+        const st = PGT.colState(C, n);
+        if (st === false) go(n.kids);
+        else if (st === 'work') go(n.kids.filter((k) => k.entity === 'objective'));
+      });
+    })(M.roots);
     return rows;
   },
   /* quarter and month ticks between lo and hi */
@@ -707,13 +779,14 @@ function pgtTentFacts(C, ctx, kind, id, fact, act, ro) {
   if (dec.has) fact('Decision', PGT.date(r.decideBy, ctx) + (dec.late ? ' (' + dec.text.replace('Decision ', '') + ')' : ''), dec.late ? 'tx-warn' : '');
   if (!ro) PTG.menuItems(C, ctx, kind, id).forEach((x) => act(x[0].replace(/…$/, ''), x[1]));
 }
+function pgtCut(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n - 1).replace(/[\s,;:]+$/, '') + '…' : t; }
 function pgtGateWord(st) { return { passed: 'Passed', 'passed-late': 'Passed late', overdue: 'Overdue', pending: 'Pending', done: 'Done', 'passed-ontime': 'Passed' }[st] || F.cap(st || ''); }
 
 function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
   const fin = PGT.fin, ro = !!ctx.ro, present = !!ctx.present;
   const g = n.g, S = C.state;
   const hasKids = n.kids.length > 0;
-  const collapsed = PGT.isCollapsed(C, n);
+  const colSt = PGT.colState(C, n), collapsed = colSt !== false;
   const dk = n.key;
   const ent = n.synthetic ? 'group' : n.entity;
   const drag = S.pg_drag && S.pg_drag.key === n.key && S.pg_drag.moved ? S.pg_drag : null;
@@ -724,9 +797,9 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
   const tent = !!tc && tc.status === 'tentative', dropped = !!tc && tc.status === 'dropped';
   const r = {
     key: n.key, dk: dk, ent: ent,
-    cls: 'pgt-row ' + lvCls + ' e-' + ent + (sel ? ' sel' : '') + (n.entity === 'milestone' && PGT.paused(ctx.P, n.rec) ? ' paused' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : ''),
+    cls: 'pgt-row ' + lvCls + ' e-' + ent + (sel ? ' sel' : '') + (n.entity === 'milestone' && PGT.paused(ctx.P, n.rec) ? ' paused' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (n.ptr ? ' ptr' : ''),
     pad: 'padding-left: ' + (n.depth * 16 + 6) + 'px',
-    hasChev: hasKids, open: hasKids ? !collapsed : false, chevLabel: '', toggle: null, chevCls: 'pgt-chev' + (collapsed ? ' shut' : ''),
+    hasChev: hasKids, open: hasKids ? !collapsed : false, chevLabel: '', toggle: null, chevCls: 'pgt-chev' + (colSt === 'work' ? ' part' : collapsed ? ' shut' : ''),
     noChev: !hasKids,
     dotCls: 'pgt-dot none', hasDot: false,
     hasTag: false, tag: '',
@@ -767,6 +840,8 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       else if (e === 'milestonekr') { r.hasTag = true; r.tag = 'KR'; }
       else if (e === 'mstep') { r.hasTag = true; r.tag = 'KR-M' + n.rec.__krm; }
     }
+    /* layered OKRs: drawn under its objective above elsewhere; here, where it is listed, a dimmed pointer */
+    if (n.ptr) { r.hasSub = true; r.sub = 'Sits under “' + pgtCut(M.nameOf(n.ptr), 26) + '”'; }
     /* hover actions: edit, add a child here, delete (all through the Planning editor) */
     if (!ro && !present) {
       const word = PGT.ENT_WORD[e];
@@ -778,6 +853,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
         r.acts.push({ label: 'Add objective here', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'objective', n.rec.id) });
         r.acts.push({ label: 'Add milestone here', icon: 'addms', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'milestone', n.rec.id) });
       }
+      if (e === 'objective') r.acts.push({ label: 'Add objective under this one', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addUnder(C, ctx, n.rec) });   // layered OKRs
       if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
         r.acts.push({ label: 'Delete ' + word, icon: 'del', isEdit: false, isAdd: false, isDel: true, fn: () => PGT.ped.del(C, ctx, e, n.rec.id) });
       }
@@ -837,8 +913,9 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     bits.push(dateFacts(ds, de));
     if (g.slip > 0 && fin(g.pe) && !tent && !dropped) bits.push('projected ' + PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')');
     if (g.derived && (n.entity === 'objective' || n.entity === 'initiative')) bits.push('dates inferred');
+    if (n.ptr) bits.push('drawn under “' + M.nameOf(n.ptr) + '”');
     hit = {
-      cls: 'pgt-bar t-' + tone + (g.derived ? ' derived' : '') + (g.set ? ' set' : '') + (cancelled ? ' cancelled' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : ''),
+      cls: 'pgt-bar t-' + tone + (g.derived ? ' derived' : '') + (g.set ? ' set' : '') + (cancelled ? ' cancelled' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : '') + (n.ptr ? ' ptr' : ''),
       style: 'left: ' + X(ds) + '%; width: ' + pw(X(de) - X(ds)),
       label: nameText + ', ' + bits.join(', '), title: F.cap(bits.join(', '))
     };
@@ -952,7 +1029,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
 }
 
 PGT.canShift = function (C, ctx, n) {
-  if (ctx.ro || ctx.present || n.synthetic) return false;
+  if (ctx.ro || ctx.present || n.synthetic || n.ptr) return false;   // a pointer row moves nothing: its row under the objective above does
   const r = n.rec;
   if (n.entity === 'objective') return PGT.fin(r.plannedStart) && PGT.fin(r.plannedEnd) && !PGT.objEnd(ctx, r);
   if (n.entity === 'initiative') return PGT.fin(r.plannedStart) && PGT.fin(r.plannedEnd);
@@ -1029,13 +1106,21 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       fact('Projected end', PGT.date(g.pe, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ')' : ''), g.slip > 0 ? 'tx-bad' : '');
     }
     fact('Score', scoreFact(RD.rollupObjective(o.id, P, em)));
+    /* layered OKRs: the objective above and how it counts toward it; how many sit under it */
+    const lp = RD.okrParentOf(o), lup = lp ? M.objById[lp.objectiveId] : null;
+    if (lup) {
+      const lkr = lp.direct ? (typeof OKRL !== 'undefined' ? OKRL.krTag(C, OKRL.kr(C, lp.direct)) : 'a key result') : '';
+      fact('Above it', '“' + M.nameOf(lup) + '”, ' + (lp.direct ? 'measuring its ' + lkr + ' directly' : lp.feeds.length ? 'through ' + F.plural(lp.feeds.length, 'KPI') : 'not linked yet'));
+    }
+    const nUnder = RD.okrChildren(P, o.id).length;
+    if (nUnder) fact('Under it', F.plural(nUnder, 'objective'));
     pgtTentFacts(C, ctx, 'objective', o.id, fact, act, ro);
     const qr = o.quarter ? F.qRange(o.quarter) : null;
     if (qr && fin(o.plannedStart) && fin(o.plannedEnd) && (o.plannedEnd > qr.end || o.plannedStart < qr.start)) {
       fact('Heads-up', 'Its dates run outside ' + F.q(o.quarter) + ', its quarter tag', 'tx-warn');
     }
     shiftActs();
-    if (!ro) act('Edit objective', () => PGT.ped.edit(C, ctx, 'objective', o.id));
+    if (!ro) { act('Edit objective', () => PGT.ped.edit(C, ctx, 'objective', o.id)); act('Add objective under it', () => PGT.addUnder(C, ctx, o)); }
     act('Show lineage', () => PGT.ped.lineage(C, ctx, 'objective', o.id), 'q');
     handoffApp = PGT.divKind(ctx, o.divisionId) === 'biz' ? 'sales' : 'exec';
     handoff = () => PGT.openIn(C, ctx, o.id); handoffObj = o.id;

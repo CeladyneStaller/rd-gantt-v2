@@ -96,6 +96,19 @@ every handler site in these files reached.
 - [x] A milestone deleted while its report is open shows "This milestone no longer exists, so its report can't be shown."
 - [ ] Planned-vs-actual variance and the context fields budget / buildNo / linkedOkr — not done: today's report deliberately dropped these rows (its own tests assert they are gone); the data is kept on save.
 
+## Layered OKRs on the Gantt (December 7)
+Corey, 17:30: "Layered OKRs should also layer on the Gantt. Objectives on the Gantt should have a button to add an
+Objective under them (like initiatives have for adding objectives and milestones). When Objectives are layered,
+'collapse to objectives' should keep the child objective displayed but hide the stage-gates and kanban under all
+objectives still." Tests: `test/sc_okr.js` (Plan-A, "the Gantt" steps), the live section "Layered OKRs".
+- [x] An objective under another is drawn under it, at any depth, after the objective's own workstreams, stage-gates, key result milestones and boards, by end date, whatever its initiative, division or unit; in custom grouping too.
+- [x] Where it is listed itself (its initiative, or its group), a dimmed row: "Sits under “…”", its bar dimmed and labelled "drawn under “…”", no rows of its own, not draggable (its row under the objective above moves it). An objective under one that is itself drawn elsewhere is pointed to as well.
+- [x] Only when the objective above is on the chart: one filtered out (division, quarter, Active only, timeframe, tentative hidden) leaves the objective in its own place. A loop stored anyway draws each at the top of its initiative.
+- [x] Collapse to Objectives: every objective at every layer stays in view; the stage-gates, workstreams, key result milestones and boards under each are folded. A parent's chevron reads half open; clicking it opens its work, again folds it all. Collapse to Initiatives (or above) folds the objectives with their initiative.
+- [x] Add objective under this one on every objective row (pointer rows too) and "Add objective under it" in an objective's details: the editor with the objective above set, in its division, initiative and quarter. Not in read-only or present mode.
+- [x] An objective's details: "Above it" (the objective and how it counts: measuring its KR2 directly, through 2 KPIs, not linked yet) and "Under it" (how many).
+- [x] A unit's or group's count and dot take each objective once, though drawn under another and pointed to in its own place.
+
 ## Computed values (Gantt and milestone parts of §17)
 - [x] Bands (80 / 65), objective, initiative, division and set scores — `RD.rollup*`, `RD.setScore`, `ctx.objBand` / `ctx.msBand`.
 - [x] Milestone achieved: completed date, or score ≥ 100 (`RD.milestoneAchieved`).

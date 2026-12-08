@@ -4458,6 +4458,20 @@ add('Layered OKRs: Planning puts an objective under another, measuring a key res
     T.eq('on the broker, on the objective', (await objOf(O2)).parent, { objectiveId: O1, direct: KR2 });
     T.eq('one portfolio PUT, accepted', puts(r).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
     T.ok(await has(r, 'Direct: KR2'), 'Structure nests it, measuring KR2');
+    /* the Gantt nests it too (17:30): Collapse to Objectives folds the work under every objective and keeps the one
+       under it in view; every objective row adds one under it */
+    await p.getByRole('button', { name: 'Gantt', exact: true }).click();
+    await p.locator('[aria-label="Collapse to"]').getByRole('button', { name: 'Objectives', exact: true }).click();
+    const gk = await p.evaluate(() => [...document.querySelectorAll('.pgt-row[data-k]')].map((el) => el.getAttribute('data-k')));
+    const i1 = gk.indexOf('objective:' + O1);
+    T.eq('the Gantt, collapsed to objectives: Lock Tera right under Qualify the 10-cell stack, no stage-gates or boards',
+      [i1 >= 0, gk[i1 + 1], gk.filter((k) => /^(stagegate|stagegateset|board|boardtile|milestonekr|mstep):/.test(k))], [true, 'objective:' + O2, []]);
+    const gRow = p.locator('[data-k="objective:' + O2 + '"]');
+    await gRow.hover();
+    await gRow.getByRole('button', { name: 'Add objective under this one', exact: true }).click();
+    await waitText(r, 'New objective, under “Lock Tera 25-30-R5 components”');
+    await ed.getByRole('button', { name: 'Cancel', exact: true }).click();
+    T.eq('the Gantt wrote nothing', puts(r).length, 1);
     const e1 = await engine();
     T.eq('the broker\'s engine: KR2 is Lock Tera\'s score, its own measure set aside', shown(RD.keyResultScore(KR2, e1.em)), shown(RD.objectiveScore(O2, e1.em)));
     T.ok(shown(RD.keyResultScore(KR2, e1.em)) !== shown(RD.keyResultOwnScore(KR2, e1.em)), 'not its own ' + shown(RD.keyResultOwnScore(KR2, e1.em)));
