@@ -1,7 +1,8 @@
 /* Help on the boards (December 8, 2026; claude/help-rollout-plan.md, CONTRACT.md §10): the cards a button shows, ?
    and the Help sheet on every page, Show me, the guides end to end, What's new across a reload, capabilities by
    person, search answers and Do it now, read-only and direct-link views.
-     node test/sc_help.js out/Main.dc.html      (and Sales-A, Mine-A; Orders-A for an app without Help yet)
+     node test/sc_help.js out/Main.dc.html      (and Sales-A, Mine-A; from help's patch 2 Plan-A, Orders-A, Spec-A and
+                                                 Usage-A, each with what it has: the Usage page no guides or capabilities)
    Real handlers on the real template. A browser sends the board's root (.cw) pointer, focus and key events with the
    element under the pointer as their target; here the root's own handlers get them the same way, with a stand-in for
    the DOM over the rendered tree (its elements, their attributes and a laid-out box each). Buttons are clicked. */
@@ -19,7 +20,21 @@ global.window.localStorage = {
 let s = new Sim(file);
 const APP = s.c.APP;
 const EXEC = APP === 'exec', SALES = APP === 'sales', MINE = APP === 'mine';
+const PLAN = APP === 'plan', ORDERS = APP === 'orders', SPEC = APP === 'spec', USAGE = APP === 'usage';
+const XS = EXEC || SALES;   /* the Execution shell, which Sales shares */
 const H = s.ns.HELP, HP = s.ns.HP;
+/* each app's buttons the general steps use: Settings, a second button beside it, one with words on it (no name card when
+   descriptions are off), how to reach each page, a button on a page that isn't the first (a card's Help for that page)
+   and one of the first page's (help's patch 2) */
+const CFG = {
+  exec: { settings: 'exec.settings', next: 'exec.save', worded: 'exec.settings', pageBtn: ['gates', 'gates.addWs'], firstBtn: 'exec.settings' },
+  sales: { settings: 'exec.settings', next: 'exec.save', worded: 'exec.settings', pageBtn: ['gates', 'gates.addWs'], firstBtn: 'exec.settings' },
+  mine: { settings: 'mine.settings', next: 'mine.save', worded: 'mine.settings' },
+  plan: { settings: 'plan.settings', next: 'plan.save', worded: 'plan.save', pageBtn: ['structure', 'pst.addUnit'], firstBtn: 'plan.settings' },
+  orders: { settings: 'orders.nav.settings', next: 'orders.add', worded: 'orders.nav.settings', pageBtn: ['ship', 'orders.spCols'], firstBtn: 'orders.nav.settings' },
+  spec: { settings: 'spec.settings', next: 'spec.save', worded: 'spec.save', firstBtn: 'spec.settings' },
+  usage: { settings: 'usage.nav.settings', next: 'usage.nav.people', worded: 'usage.nav.settings', pageBtn: ['people', 'usage.show'], firstBtn: 'usage.nav.people' }
+}[APP];
 console.log('board:', file, 'app:', APP);
 const T = { show: 480, quick: 90, hide: 180, key: 350, name: 700, ring: 3600, tick: 400 };
 
@@ -103,76 +118,37 @@ function fresh(o) {
   return s;
 }
 /* the pages of this app, and the control that goes to each */
-const PAGES = MINE ? ['mine'] : ['overview', 'krs', 'gates', 'kanban', 'orders', 'risks'].concat(EXEC ? ['exp'] : []);
+const ORDER_TYPES = ['membrane', 'ccm', 'uccm', 'mea', 'stack', 'system'];
+const PAGES = MINE ? ['mine'] : PLAN ? ['overview', 'structure', 'gantt', 'milestones'] : ORDERS ? ['overview', 'table', 'ship'].concat(ORDER_TYPES, ['none'])
+  : SPEC ? ['models'] : USAGE ? ['overview', 'people', 'apps', 'settings'] : ['overview', 'krs', 'gates', 'kanban', 'orders', 'risks'].concat(EXEC ? ['exp'] : []);
 function goPage(p) {
-  if (MINE) return;
-  const k = 'exec.tab.' + p;
+  if (MINE || SPEC) return;
+  const k = PLAN ? 'plan.tab.' + p : ORDERS ? (ORDER_TYPES.indexOf(p) >= 0 || p === 'none' ? 'orders.nav.type@' + p : 'orders.nav.' + p) : USAGE ? 'usage.nav.' + p : 'exec.tab.' + p;
   if (s.has('key:' + k)) s.click('key:' + k);
 }
 const pageNow = () => String(s.ns.HP.page(s.c));
 const OBJ_ORDERS = EXEC ? 'OBJ-EL-2026Q4-03' : 'OBJ-BD-2026Q4-01';   /* an objective with the Orders tab on */
 
-/* ===================================================================== 0. an app without Help yet */
-/* Orders and Planning until patch 2 (claude/help-rollout-plan.md, Patch 1): the kit is in every page, so the shared
-   modules' keyed buttons describe themselves there, in that app's words; no ?, Help sheet, banner or guide, and no card
-   points at them. The rest of this suite is for the apps with Help. */
-if (!H.on()) {
-  s.step('an app without Help yet: no ?, no banner, no guide (and no top-bar search to answer from), and its own buttons keep their titles', () => {
-    fresh({ seen: false });
-    s.eq('no ?, banner or guide, though notes are unseen', [s.has('key:help.open'), s.vals.help.top, s.vals.help.banner, s.vals.help.guide], [false, null, null, null]);
-    s.ok(s.els.some((el) => el.tag === 'button' && !el.attrs['data-help'] && el.attrs.title), 'its own buttons keep today’s tooltips until patch 2');
-  });
-  s.step('a shared module’s button: its card in this app’s words, with no link to Help; Stop says where the switch is', () => {
-    fresh({ seen: false });
-    s.click('Add order');   /* Orders' own button, keyed in patch 2; the sheet is the ord module's */
-    s.eq('the ord module’s sheet', sheetKind(), 'ord.add');
-    hover(atKey('ord.addProduct'));
-    s.advance(T.show - 1);
-    s.eq('nothing yet at 0.47 s', card(), null);
-    s.advance(1);
-    const c = card();
-    s.eq('at 0.48 s: its words', c && [c.full, c.label, c.does], [true, 'Add product', 'Add a line for one of the products: its model, quantity and price.']);
-    s.eq('no More in Help, as there is no Help here yet', [c.more, s.has('key:help.more'), s.has('key:help.stop')], [null, false, true]);
-    hover(atKey('ord.addSave'));
-    s.advance(T.quick);
-    s.eq('Save order, as Orders says it: an order may be for no objective yet', card().does,
-      'Save the order. The delivering objective’s owners are asked to answer it (the CTO, the CEO and leads while none delivers it), and each objective it’s for makes its gates and tile by its tracking rule.');
-    s.ok(card().does !== H.word('ord.addSave', 'sales').does, 'not as Sales says it');
-    s.click('key:help.stop');
-    const o = card();
-    s.eq('Stop: where to turn them back on', o && [o.offNote, o.label, o.does], [true, 'Descriptions off', 'Buttons won’t describe themselves in this browser. Settings › Appearance in Execution, Sales or My Projects turns it back on.']);
-    s.eq('kept in this browser, for every app', LS.rd_help_cards, 'off');
-    s.ok(inWindow(o.style, 336), 'inside the window: ' + o.style);
-    s.click('key:help.undo');
-    s.eq('Undo: on again, nothing kept', [s.c.state.help_cards, LS.rd_help_cards], [true, undefined]);
-    hover(atKey('ord.addProduct'));
-    s.advance(T.show);
-    s.eq('and the card again', card() && card().label, 'Add product');
-  });
-  done();
-  return;
-}
-
 /* ===================================================================== 1. cards by pointer */
 s.step('a card after 0.48 s on a button, then 0.09 s from one to the next, and 0.18 s to close', () => {
   fresh();
-  const st = atKey(MINE ? 'mine.settings' : 'exec.settings');
+  const st = atKey(CFG.settings);
   hover(st);
   s.advance(T.show - 1);
   s.eq('nothing yet at 0.47 s', card(), null);
   s.advance(1);
   const c1 = card();
-  s.eq('at 0.48 s: its words', c1 && [c1.full, c1.label, c1.does], [true, 'Settings', H.word(MINE ? 'mine.settings' : 'exec.settings').does]);
+  s.eq('at 0.48 s: its words', c1 && [c1.full, c1.label, c1.does], [true, 'Settings', H.word(CFG.settings).does]);
   s.ok(c1 && inWindow(c1.style, 336), 'inside the window: ' + (c1 && c1.style));
-  const nx = atKey(MINE ? 'mine.save' : 'exec.save');
+  const nx = atKey(CFG.next);
   hover(nx);
   s.advance(T.quick - 1);
   s.eq('the next button: still the first card at 0.089 s', card() && card().label, 'Settings');
   s.advance(1);
-  s.eq('then the next one, 0.09 s on', card() && card().label, 'Save');
+  s.eq('then the next one, 0.09 s on', card() && card().label, H.word(CFG.next).label);
   hover(null);
   s.advance(T.hide - 1);
-  s.eq('off any button: still there at 0.179 s', card() && card().label, 'Save');
+  s.eq('off any button: still there at 0.179 s', card() && card().label, H.word(CFG.next).label);
   s.advance(1);
   s.eq('gone at 0.18 s', card(), null);
   s.clean('cards');
@@ -181,17 +157,17 @@ s.step('a card after 0.48 s on a button, then 0.09 s from one to the next, and 0
 s.step('a page that takes a while to draw asks for its card that much sooner, at most 40 ms, so the card is on the page at 0.48 s', () => {
   fresh();
   s.c.drawMs = () => 9;   /* kit/core.js measures it in a browser (the fastest of the last nine draws); here, 9 ms */
-  const st = atKey(MINE ? 'mine.settings' : 'exec.settings');
+  const st = atKey(CFG.settings);
   hover(st);
   s.advance(T.show - 9 - 1);
   s.eq('not asked for yet at 0.47 s less the drawing', card(), null);
   s.advance(1);
   s.eq('asked for at 0.471 s, so drawn by 0.48 s', card() && card().label, 'Settings');
-  hover(atKey(MINE ? 'mine.save' : 'exec.save'));
+  hover(atKey(CFG.next));
   s.advance(T.quick - 9 - 1);
   s.eq('the next one: not yet at 0.08 s', card() && card().label, 'Settings');
   s.advance(1);
-  s.eq('then at 0.081 s', card() && card().label, 'Save');
+  s.eq('then at 0.081 s', card() && card().label, H.word(CFG.next).label);
   hover(null);
   s.advance(T.hide - 9);
   s.eq('and it closes 9 ms sooner too', card(), null);
@@ -211,6 +187,36 @@ s.step('the card says who can use it, why it’s off and what a title used to: w
     s.ok(k.length > 0, 'Settings: Restore the sample data is there');
     s.c.closeAllSheets(); s.render();
     return;
+  }
+  /* the patch-2 apps: who on a narrow button, off on a disabled one, a note where a title was */
+  const offCard = (k) => { const el = s.find((x) => x.attrs['data-help'] === k); s.eq(k + ' is disabled', D(el).disabled, true); hover(el); s.advance(T.show);
+    s.eq(k + ' off: its words say why', card() && [card().hasOff, card().off], [true, H.word(k).off]); hover(null); s.advance(T.hide); };
+  const noteCard = (k) => { const el = s.find((x) => x.attrs['data-help'] === k && x.attrs['data-note']); hover(el); s.advance(T.show);
+    s.eq(k + ': a note carries what its title said', card() && [card().hasNote, card().note], [true, el.attrs['data-note']]);
+    s.ok(!('title' in el.attrs), k + ': no title left on it'); hover(null); s.advance(T.hide); };
+  const whoCard = (k, who) => { hover(atKey(k)); s.advance(T.show); s.eq(k + ' who: ' + who, card() && [card().hasWho, card().who], [true, H.whoText(who)]); hover(null); s.advance(T.hide); };
+  if (PLAN) {
+    goPage('structure'); whoCard('pst.addUnit', 'admin');
+    s.click('key:plan.settings'); offCard('plan.link.openPaste'); s.c.closeAllSheets(); s.render();
+    goPage('gantt'); noteCard('pgt.rowPick');
+    s.clean('who, off, note'); return;
+  }
+  if (ORDERS) {
+    goPage('table'); whoCard('orders.pickMode', 'admin');
+    goPage('ship'); noteCard('orders.colSort');
+    s.click('key:orders.spCols'); offCard('orders.colsReset'); s.c.closeAllSheets(); s.render();
+    s.clean('who, off, note'); return;
+  }
+  if (SPEC) {
+    hover(atKey('sspec.add')); s.advance(T.show);
+    s.eq('anyone signed in may: the card says nothing of who', card() && card().hasWho, false); hover(null); s.advance(T.hide);
+    noteCard('spec.modelPick');
+    s.click('key:ssub.prodAddFrom'); offCard('ssrc.addSave'); s.c.closeAllSheets(); s.render();
+    s.clean('who, off, note'); return;
+  }
+  if (USAGE) {
+    goPage('settings'); whoCard('usage.del', 'admin'); offCard('usage.del');
+    s.clean('who, off'); return;
   }
   /* who: Put it under another objective… is the CTO's and CEO's, and owners' or leads' when allowed */
   if (s.has('key:xokr.putUnder')) {
@@ -234,22 +240,32 @@ s.step('the card says who can use it, why it’s off and what a title used to: w
   s.clean('who, off, note');
 });
 
+const MENU = XS ? ['krs', 'kr.menu', 'kr.edit'] : PLAN ? ['structure', 'pst.menu', 'pst.miEdit'] : ORDERS ? ['table', 'orders.rowMenu', 'orders.act.open']
+  : SPEC ? ['models', 'sspec.menu', 'sspec.edit'] : null;
 s.step('no card on a backdrop, nor on a dialog’s scrim', () => {
   fresh();
   if (MINE) { s.ok(true, 'My Projects: menus are covered by Execution’s run'); return; }
-  goPage('krs');
-  s.click('key:kr.menu');
+  if (!MENU) {   /* the Usage page has no menus: its dialog's scrim only */
+    s.c.confirm({ title: 'Delete it?', ok: 'Delete', danger: true, onOk: () => {} }); s.render();
+    const sc = s.find((el) => /\bdlg-scrim\b/.test(String(el.attrs.class || '')) || (el.attrs['aria-label'] === 'Cancel' && el.attrs['data-help'] === 'ui.cancel' && !textOf(el).trim()));
+    hover(sc); s.advance(T.show * 2);
+    s.eq('no card over the scrim', card(), null);
+    s.click('Cancel', { within: 'Delete it?' });
+    s.clean('backdrops'); return;
+  }
+  goPage(MENU[0]);
+  s.click('key:' + MENU[1]);
   const bd = s.find((el) => el.attrs['data-help'] === 'none');
   s.eq('the backdrop says Close menu', bd.attrs['aria-label'], 'Close menu');
   hover(bd); s.advance(T.show * 2);
   s.eq('no card over it', card(), null);
   /* a menu item's card sits beside the menu */
-  const mi = s.find((el) => el.attrs.role === 'menuitem' && el.attrs['data-help'] === 'kr.edit');
-  BOX.set('kr.edit', { left: 300, top: 200, width: 180, height: 30 });
+  const mi = s.find((el) => el.attrs.role === 'menuitem' && el.attrs['data-help'] === MENU[2]);
+  BOX.set(MENU[2], { left: 300, top: 200, width: 180, height: 30 });
   const menuEl = (function up(p) { return !p ? null : /\bmenu\b/.test(String(p.attrs.class || '')) || p.attrs.role === 'menu' ? p : up(p.parent); })(mi.parent);
   if (menuEl && menuEl.attrs['data-help'] == null) BOX.set('__menu', null);
   hover(mi); s.advance(T.show);
-  s.eq('a menu item has its card', card() && card().label, H.word('kr.edit').label);
+  s.eq('a menu item has its card', card() && card().label, H.word(MENU[2]).label);
   s.c.closeMenus(); s.render();
   /* the dialog's scrim is keyed (ui.cancel) but shows no card */
   s.c.confirm({ title: 'Delete it?', ok: 'Delete', danger: true, onOk: () => {} });
@@ -281,7 +297,7 @@ s.step('New: a button a note shows gets New on its card for 21 days from the not
 /* ===================================================================== 2. by keyboard */
 s.step('by keyboard: a card 0.35 s after focus lands on a button; a click’s focus shows none; Escape and blur close it', () => {
   fresh();
-  const k = MINE ? 'mine.settings' : 'exec.settings';
+  const k = CFG.settings;
   focusOn(atKey(k), false);
   s.advance(T.show);
   s.eq('a mouse click’s focus: no card', card(), null);
@@ -297,7 +313,7 @@ s.step('by keyboard: a card 0.35 s after focus lands on a button; a click’s fo
   s.eq('leaving the button closes it', card(), null);
   /* a press anywhere drops a showing card */
   focusOn(atKey(k), true); s.advance(T.key);
-  pressDown(atKey(MINE ? 'mine.save' : 'exec.save'));
+  pressDown(atKey(CFG.next));
   s.eq('a press closes it', card(), null);
   s.clean('keyboard');
 });
@@ -305,7 +321,7 @@ s.step('by keyboard: a card 0.35 s after focus lands on a button; a click’s fo
 /* ===================================================================== 3. Stop describing buttons, Undo, the switch, off mode */
 s.step('Stop describing buttons, then Undo; the switch in Settings; off mode names icon buttons only', () => {
   fresh();
-  const k = MINE ? 'mine.settings' : 'exec.settings';
+  const k = CFG.settings;
   hover(atKey(k)); s.advance(T.show);
   s.click('key:help.stop');
   s.eq('the card says they’re off, with Undo', card() && [card().offNote, card().label], [true, 'Descriptions off']);
@@ -317,7 +333,7 @@ s.step('Stop describing buttons, then Undo; the switch in Settings; off mode nam
   hover(null); s.advance(T.hide);
   s.eq('off any button the note goes', card(), null);
   /* off: a button with words on it shows nothing; an icon-only one shows its name after 0.7 s */
-  hover(atKey(k)); s.advance(T.name * 2);
+  hover(atKey(CFG.worded)); s.advance(T.name * 2);
   s.eq('off: no card on a button with words on it', card(), null);
   const icon = s.find((el) => el.attrs['data-help'] && el.attrs['data-help'] !== 'none' && el.on.onClick && !textOf(el).trim() && el.attrs['aria-label']);
   hover(null); s.advance(T.hide);
@@ -333,14 +349,14 @@ s.step('Stop describing buttons, then Undo; the switch in Settings; off mode nam
   s.eq('Turn on', [s.c.state.help_cards, LS.rd_help_cards], [true, undefined]);
   s.c.closeAllSheets(); s.render();
   /* Settings › Appearance: the switch, both ways, kept across a reload */
-  s.click('key:' + (MINE ? 'mine.settings' : 'exec.settings'));
+  s.click('key:' + CFG.settings);
   const sw = atKey('help.cards');
   s.eq('a switch, on', [sw.attrs.role, String(sw.attrs['aria-checked'])], ['switch', 'true']);
   s.click('key:help.cards');
   s.eq('off from Settings', LS.rd_help_cards, 'off');
   fresh({ keepStore: true });
   s.eq('a reload keeps them off', s.c.state.help_cards, false);
-  s.click('key:' + (MINE ? 'mine.settings' : 'exec.settings'));
+  s.click('key:' + CFG.settings);
   s.click('key:help.cards');
   s.eq('and on again', [s.c.state.help_cards, LS.rd_help_cards], [true, undefined]);
   s.clean('stop and undo');
@@ -350,7 +366,7 @@ s.step('Stop describing buttons, then Undo; the switch in Settings; off mode nam
 const wait = (ms) => { const end = Date.now() + ms; s.flush(ms); const left = end - Date.now(); if (left > 0) s.advance(left); return s; };
 
 /* ===================================================================== 4. ? and the Help sheet on every page */
-const SECS = [['page', 'isPage'], ['guides', 'isGuides'], ['news', 'isNews'], ['caps', 'isCaps']];
+const SECS = USAGE ? [['page', 'isPage'], ['news', 'isNews']] : [['page', 'isPage'], ['guides', 'isGuides'], ['news', 'isNews'], ['caps', 'isCaps']];
 /* the pages a person can reach here, and how: My Projects' Owned and Team Projects are a lead's, My Projects anyone's */
 function pagesHere() {
   if (!MINE) return PAGES.map((p) => [p, () => goPage(p)]);
@@ -367,7 +383,8 @@ s.step('? opens Help on the page you’re on, on every page, and each of its fou
     const vm = helpVM();
     s.eq(p + ': Help on its page', [sheetKind(), vm && vm.isPage, vm && vm.page.title], ['help.main', true, H.pageOf(p).title]);
     s.ok(vm.page.groups.length > 0 && vm.page.groups.every((g) => g.rows.length > 0), p + ': its buttons, in groups: ' + vm.page.groups.map((g) => g.name).join(', '));
-    s.ok(vm.page.hasGuides, p + ': its guides: ' + vm.page.guides.map((g) => g.title).join(', '));
+    if (USAGE) s.eq(p + ': the Usage page has no guides, and no Guides or Capabilities sections', [vm.page.hasGuides, s.has('key:help.sec.guides'), s.has('key:help.sec.caps')], [false, false, false]);
+    else s.ok(vm.page.hasGuides, p + ': its guides: ' + vm.page.guides.map((g) => g.title).join(', '));
     SECS.forEach(([sec, flag]) => {
       s.click('key:help.sec.' + sec);
       s.eq(p + ': ' + sec, [helpVM()[flag], s.find('key:help.sec.' + sec).attrs['aria-pressed']], [true, 'true']);
@@ -380,24 +397,28 @@ s.step('? opens Help on the page you’re on, on every page, and each of its fou
 
 s.step('Help over an open sheet stacks on it; Close goes back to the sheet; a card’s Help for this page opens at the button', () => {
   fresh();
-  s.click('key:' + (MINE ? 'mine.settings' : 'exec.settings'));
+  /* a sheet to stack on: Settings (the Usage page's Settings is a page, so the Help sheet stands alone there) */
+  s.click('key:' + CFG.settings);
   const under = sheetKind();
   s.click('key:help.open');
-  s.eq('Help stacks on the sheet', s.c.state.sheets.map((x) => x.kind), [under, 'help.main']);
+  s.eq('Help stacks on what’s open', s.c.state.sheets.map((x) => x.kind), (under ? [under] : []).concat(['help.main']));
   s.click('key:ui.close', { within: undefined, nth: 0 });
-  s.eq('Close: back to the sheet under it', s.c.state.sheets.map((x) => x.kind).slice(-1), [under]);
+  s.eq('Close: back to what was under it', s.c.state.sheets.map((x) => x.kind).slice(-1), under ? [under] : []);
   s.c.closeAllSheets(); s.render();
-  if (!MINE) {
-    goPage('gates');
-    hover(atKey('gates.addWs')); s.advance(T.show);
-    s.eq('on its page the card offers Help for it', card() && card().moreLabel, 'Help for Stage-gates');
+  if (CFG.pageBtn) {
+    const [pg, k] = CFG.pageBtn;
+    goPage(pg);
+    hover(atKey(k)); s.advance(T.show);
+    s.eq('on its page the card offers Help for it', card() && card().moreLabel, 'Help for ' + H.pageOf(pg).title);
     s.click('key:help.more');
-    s.eq('Help opens at the button', [sheetKind(), s.c.state.help_at], ['help.main', 'gates.addWs']);
-    s.ok(s.has((el) => el.attrs['data-k'] === 'help-row-gates.addWs' && /\bat\b/.test(String(el.attrs.class || ''))), 'its row is marked');
+    s.eq('Help opens at the button', [sheetKind(), s.c.state.help_at], ['help.main', k]);
+    s.ok(s.has((el) => el.attrs['data-k'] === 'help-row-' + k && /\bat\b/.test(String(el.attrs.class || ''))), 'its row is marked');
     s.c.closeAllSheets(); s.render();
-    goPage('overview');
-    hover(atKey('exec.settings')); s.advance(T.show);
-    s.eq('a word of the Overview page shows Help for Overview', card().moreLabel, 'Help for Overview');
+  }
+  if (CFG.firstBtn) {
+    goPage(PAGES[0]);
+    hover(atKey(CFG.firstBtn)); s.advance(T.show);
+    s.eq('a word of the first page shows Help for it', card() && card().moreLabel, 'Help for ' + H.pageOf(PAGES[0]).title);
   }
   s.clean('stacked help');
 });
@@ -429,16 +450,18 @@ s.step('Show me for every word with a page: it goes to the page and rings the bu
     });
   });
   s.eq('every one rang or said where', bad, []);
-  s.ok(rang > 20, rang + ' rang, ' + said + ' said where');
+  s.ok(rang > (USAGE ? 10 : 20), rang + ' rang, ' + said + ' said where');
   s.eq('a ring goes after 3.6 s', s.c.state.help_ring, null);
-  /* from another page: Show me goes there first (a capability on the Stage-gates tab, from the Overview) */
-  if (!MINE) {
-    goPage('overview');
+  /* from another page: Show me goes there first (a capability on another page, from the first) */
+  const CAP = XS ? [/Group gates in workstreams/, 'gates', 'gates.addWs'] : PLAN ? [/Move planned dates by dragging/, 'gantt', 'pgt.bar']
+    : ORDERS ? [/Change a line’s cells in place/, 'ship', 'orders.spCellEdit'] : null;
+  if (CAP) {
+    goPage(PAGES[0]);
     s.click('key:help.open'); s.click('key:help.sec.caps');
-    const cap = s.find((el) => el.attrs['data-help'] === 'help.showMe' && (function up(p) { return !!p && (/Group gates in workstreams/.test(textOf(p)) && /help-cap/.test(String(p.attrs.class || '')) || up(p.parent)); })(el.parent));
+    const cap = s.find((el) => el.attrs['data-help'] === 'help.showMe' && (function up(p) { return !!p && (CAP[0].test(textOf(p)) && /help-cap/.test(String(p.attrs.class || '')) || up(p.parent)); })(el.parent));
     s.fire(cap, 'onClick');
     wait(T.tick);
-    s.eq('it went to Stage-gates and rang Add workstream', [pageNow(), s.c.state.help_ring && s.c.state.help_ring.key], ['gates', 'gates.addWs']);
+    s.eq('it went to ' + CAP[1] + ' and rang ' + CAP[2], [pageNow(), s.c.state.help_ring && s.c.state.help_ring.key], [CAP[1], CAP[2]]);
   }
   s.clean('show me');
 });
@@ -592,6 +615,101 @@ const FLOWS = {
     s.type('What’s wrong', 'A broken fixture, found in the guide.', { within: 'raid-item' });
     s.click('key:raid.itemOk');
   },
+  /* Record a shipment: Ordered and shipped in Orders (PO-1041 has 20 m² left), the Orders tab of its objective in Execution */
+  ship: () => {
+    if (ORDERS) {
+      s.click('key:orders.nav.table'); tick();
+      s.eq('ship: Ordered and shipped', stepsDone()[0], true);
+      s.click('key:orders.rowMenu@ord-1041');
+      s.click('key:orders.act.ship'); tick();
+      s.eq('ship: the shipment sheet', [sheetKind(), stepsDone()[1]], ['ord.ship', true]);
+      s.click('key:ord.recordShipment');
+      return;
+    }
+    s.click('key:exec.side.division');
+    s.click('key:exec.side.div=~Fuel Cell');
+    s.click('key:exec.side.objective@OBJ-FC-2026Q4-01');
+    s.click('key:exec.tab.orders'); tick();
+    s.click('key:ord.open@ord-1041'); tick();
+    s.eq('ship: the order', [sheetKind(), stepsDone().slice(0, 2)], ['ord.order', [true, true]]);
+    s.click('key:ord.stepAct=~Record shipment'); tick();
+    s.eq('ship: the shipment sheet', [sheetKind(), stepsDone()[2]], ['ord.ship', true]);
+    s.click('key:ord.recordShipment');
+  },
+  /* Orders */
+  'orders-late': () => {
+    s.click('key:orders.nav.overview'); tick();
+    s.click('key:orders.ovOpen');
+  },
+  'orders-add': () => {
+    s.click('key:orders.add'); tick();
+    s.eq('add: the Add order sheet, who takes and delivers it already picked', [sheetKind(), stepsDone()[0]], ['ord.add', true]);
+    ordersAddForm();
+  },
+  'orders-addtype': () => {
+    s.click('key:orders.nav.type@stack');
+    s.click('key:orders.typeAdd'); tick();
+    s.eq('addtype: the Add order sheet', [sheetKind(), stepsDone()[0]], ['ord.add', true]);
+    ordersAddForm();
+  },
+  'orders-cell': () => {
+    s.click('key:orders.nav.ship'); tick();
+    s.eq('cell: Ship Out Samples', stepsDone()[0], true);
+    s.click('key:orders.spCellEdit');
+    s.type('Customer: PO-1041, line 1', 'Tamarack Energy Inc.');
+    s.key('Customer: PO-1041, line 1', 'Enter');
+  },
+  /* Planning (the default person is Corey, the CTO, who may change the plan) */
+  'plan-tentative': () => {
+    s.click('key:plan.tab.overview'); tick();
+    s.click('key:pov.commit@OBJ-EL-2026Q4-02'); tick();
+    s.eq('tentative: the commit sheet', [sheetKind(), stepsDone().slice(0, 2)], ['ptg.commit', [true, true]]);
+    s.type('~What decided it', 'Selection notice received.');
+    s.click('key:ptg.commitOk');
+  },
+  'plan-addobj': () => {
+    s.click('key:plan.tab.structure'); tick();
+    s.click('key:pst.menu@INIT-EL-02');
+    s.click('key:pst.miAddObj'); tick();
+    s.eq('addobj: the editor', [sheetKind(), stepsDone()[1]], ['ped.edit', true]);
+    s.type('Statement', 'Halve the stack bill of materials');
+    s.click('key:ped.save');
+  },
+  'plan-lineage': () => {
+    s.click('key:plan.tab.structure'); tick();
+    s.click('key:pst.lineage@OBJ-EL-2026Q4-01');
+  },
+  'plan-move': () => {
+    s.click('key:plan.tab.gantt'); tick();
+    s.click('key:pgt.bar@OBJ-EL-2026Q4-02'); tick();
+    s.eq('move: its details, with Week later', stepsDone().slice(0, 2), [true, true]);
+    s.click('key:pgt.popLater');
+  },
+  'plan-quarter': () => {
+    s.click('key:plan.tab.gantt'); tick();
+    s.click('key:pgt.timeframe'); tick();
+    s.eq('quarter: the quarters to pick', stepsDone().slice(0, 2), [true, true]);
+    s.click('key:pgt.tfQuarter@2027Q1');
+  },
+  'plan-addms': () => {
+    s.click('key:plan.tab.milestones'); tick();
+    s.click('key:pms.add'); tick();
+    s.eq('addms: the editor', [sheetKind(), stepsDone()[1]], ['ped.edit', true]);
+    s.type('Name', 'Stack bill of materials review');
+    s.type('Planned date', '2027-01-15');
+    s.click('key:ped.save');
+  },
+  'plan-report': () => {
+    s.click('key:plan.tab.milestones'); tick();
+    s.click('key:pms.report@MS-EL-01-01');
+  },
+  /* Product spec */
+  'spec-add': () => {
+    s.click('key:sspec.add'); tick();
+    s.eq('spec: the specification sheet', [sheetKind(), stepsDone()[0]], ['sspec.spec', true]);
+    s.type('Specification', 'Stack efficiency above 70% at rated load');
+    s.click('key:sspec.save');
+  },
   exp: () => {
     s.click('key:exec.tab.exp'); tick();
     const v = s.find((el) => el.attrs['data-help'] === 'step.value' && el.on.onClick);
@@ -606,11 +724,70 @@ const FLOWS = {
     s.fire(c, 'onClick'); tick();
     s.eq('exp: the recorder', [sheetKind(), stepsDone()[2]], ['step.rec', true]);
     s.click('key:step.recordOutcome', { within: 'Editor' });
+  },
+  /* Add an experiment with key reads and possible results (December 9): a new experiment in the first logic tree,
+     filled in field by field; each field saves on blur, as a person's would */
+  'exp-add': () => {
+    const fill = (q, v, nth) => {
+      s.type(q, v, { within: 'Editor', nth: nth || 0 });
+      const el = s.all(q, { within: 'Editor' }).filter((e) => (e.tag === 'input' || e.tag === 'textarea') && e.on.onBlur)[nth || 0];
+      s.fire(el, 'onBlur');
+    };
+    const exp = () => s.vals.etb.exp;
+    s.click('key:exec.tab.exp'); tick();
+    s.eq('exp-add: the Experiments tab', stepsDone(), [true, false, false, false]);
+    s.click('key:etb.add'); tick();
+    s.eq('exp-add: the new experiment opens', [sheetKind(), exp().name.v, exp().krs.length, exp().results.length, stepsDone()],
+      ['etb.exp', 'New experiment', 0, 0, [true, true, false, false]]);
+    fill('Name', 'Ionomer ratio screen');
+    fill('~Hypothesis', 'An ionomer-to-carbon ratio of 0.9 holds cell voltage at 2 A/cm² with less loading.');
+    tick();
+    s.eq('exp-add: named, and no key read yet', [exp().name.v, stepsDone()[2]], ['Ionomer ratio screen', false]);
+    s.click('key:etb.addKeyRead'); tick();
+    s.eq('exp-add: a key read', [exp().krs.length, stepsDone()], [1, [true, true, true, false]]);
+    fill('Key read', 'Cell voltage at 2 A/cm²');
+    fill('Unit', 'V');
+    s.type('Pass condition', '>=', { within: 'Editor' });
+    fill('Critical value', '0.6');
+    s.click('key:etb.addResult'); tick();
+    s.eq('exp-add: a possible result', [exp().results.length, stepsDone().every(Boolean)], [1, true]);
+    fill('Result', 'Holds 0.6 V');
+    s.type('Hit or miss', 'hit', { within: 'Editor' });
+    fill('Conclusion', 'Run the lower loading at this ratio.');
+    s.type('Leads to', 'term:target_achieved', { within: 'Editor' });
+    const t = exp();
+    s.eq('exp-add: the experiment as written, saved', [t.name.v, t.krs.length, t.results.length, t.results[0].label.v, t.results[0].hm[0].sel.v, t.results[0].lead.v],
+      ['Ionomer ratio screen', 1, 1, 'Holds 0.6 V', 'hit', 'term:target_achieved']);
+    s.click('key:ui.close', { within: 'Editor' });
+    s.eq('exp-add: closed, it’s in the logic tree', [sheetKind(), s.see('Ionomer ratio screen')], ['', true]);
   }
 };
+/* what a guide needs before it starts: a tentative goal to commit (the sample has none) */
+const PREP = {
+  'plan-tentative': () => {
+    s.click('key:plan.tab.structure');
+    s.click('key:pst.menu@OBJ-EL-2026Q4-02');
+    s.click('key:pst.miMakeTent');
+    s.type('~What decides it', 'DOE selection notice');
+    s.type('~Why it’s no longer committed', 'Capex moved to the January board.');
+    s.click('key:ptg.markOk');
+    s.eq('a tentative goal to commit', s.has('key:pov.commit@OBJ-EL-2026Q4-02') || (s.click('key:plan.tab.overview'), s.has('key:pov.commit@OBJ-EL-2026Q4-02')), true);
+  }
+};
+/* the Add order sheet: a customer, their PO and a line (who takes and delivers it come picked) */
+function ordersAddForm() {
+  s.type('Customer', 'Bluefin Hydrogen', { within: 'Editor' });
+  s.type('~Customer’s PO number', 'BH-2207', { within: 'Editor' });
+  s.type('Line 1 product', 'PRD-EL-1', { within: 'Editor' });
+  s.type('Line 1 quantity', '2', { within: 'Editor' });
+  s.type('Line 1 unit price', '93,000', { within: 'Editor' });
+  s.type('~Desired ship date', '2026-12-18', { within: 'Editor' });
+  s.click('key:ord.addSave');
+}
 H.guidesFor().forEach((g) => {
   s.step('the guide “' + g.title + '” end to end, by real clicks', () => {
     fresh();
+    if (PREP[g.id]) PREP[g.id]();
     startGuide(g.id);
     if (!FLOWS[g.id]) { s.ok(false, 'no flow for ' + g.id); return; }
     FLOWS[g.id]();
@@ -619,7 +796,7 @@ H.guidesFor().forEach((g) => {
   });
 });
 
-s.step('a guide survives a reload for a day; its Show me rings the step’s button; a locked plan’s step says so', () => {
+if (!USAGE) s.step('a guide survives a reload for a day; its Show me rings the step’s button; a locked plan’s step says so', () => {
   fresh();
   const g = H.guidesFor()[0];
   startGuide(g.id);
@@ -641,7 +818,25 @@ s.step('a guide survives a reload for a day; its Show me rings the step’s butt
   s.click('key:help.guideAll');
   s.eq('All guides: this one stops and Help opens at the guides', [guide(), sheetKind(), helpVM().isGuides], [null, 'help.main', true]);
   s.c.closeAllSheets(); s.render();
-  if (!MINE && s.ns.PLK) {
+  if (PLAN) {
+    /* a locked objective's bar doesn't drag: Move planned dates' steps point at Edit objective instead */
+    const was = s.ns.PLK.lockedObj, wasState = s.ns.PLK.state;
+    const LOCKED = 'OBJ-EL-2026Q4-02';
+    s.ns.PLK.lockedObj = (C, id) => id === LOCKED || was(C, id);
+    s.ns.PLK.state = (C, o, td) => (o && o.id === LOCKED ? Object.assign({}, wasState(C, o, td), { locked: true }) : wasState(C, o, td));
+    s.click('key:help.open'); s.click('key:help.sec.guides');
+    s.click('key:help.guideStart', { within: 'help-g-plan-move' });
+    s.click('key:plan.tab.gantt'); tick();
+    s.click('key:pgt.bar@OBJ-EL-2026Q4-02'); tick();
+    const st = guide().steps[1];
+    s.eq('the locked bar has no Week earlier or later', s.has('key:pgt.popLater'), false);
+    s.eq('the locked step says where the change goes', [st.text, guide().canShow], [H.guideOf('plan-move').steps[1].lock.say, true]);
+    s.click('key:help.guideShow'); wait(T.tick);
+    s.eq('and Show me rings Edit objective', s.c.state.help_ring && s.c.state.help_ring.key, 'pgt.popEdit');
+    s.ns.PLK.lockedObj = was; s.ns.PLK.state = wasState;
+    s.click('key:help.guideStop');
+  }
+  if (XS && s.ns.PLK) {
     /* a locked plan: Add a key result's second step points at Revise OKR instead */
     const was = s.ns.PLK.locked;
     s.ns.PLK.locked = () => true;
@@ -683,7 +878,14 @@ s.step('What’s new: a first visit counts the newest note; the banner and the d
 });
 
 /* ===================================================================== 8. capabilities by person */
-s.step('Capabilities: how many things the app can do, and how many this person can', () => {
+if (USAGE) s.step('the Usage page lists no capabilities, and has no guides or practice copy', () => {
+  fresh();
+  s.eq('none', [H.capsFor().length, H.guidesFor().length, H.exercisesFor().length, H.practiceHref('usage')], [0, 0, 0, '']);
+  s.click('key:help.open');
+  s.eq('Help has This page and What’s new only', helpVM().nav.map((x) => x.label), ['This page', 'What’s new']);
+  s.clean('usage help');
+});
+if (!USAGE) s.step('Capabilities: how many things the app can do, and how many this person can', () => {
   fresh();
   const count = (who) => {
     if (who) { s.c.setViewer(who); s.c.setState({ toasts: [] }); s.render(); }
@@ -703,7 +905,9 @@ s.step('Capabilities: how many things the app can do, and how many this person c
   const cto = count('');
   s.eq('the CTO can do everything', cto[0], cto[1]);
   const ic = count('maya@celadyne.com');
-  s.ok(ic[1] < cto[1], 'someone who isn’t a lead or an owner can do less: ' + ic[1] + ' of ' + ic[0]);
+  const narrow = H.capsFor().some((g) => g.items.some((it) => H.narrow(it.who)));
+  if (narrow) s.ok(ic[1] < cto[1], 'someone who isn’t a lead or an owner can do less: ' + ic[1] + ' of ' + ic[0]);
+  else s.eq('everything here is anyone’s who is signed in', ic[1], cto[1]);
   s.c.setViewer(''); s.render();
   s.click('key:help.open'); s.click('key:help.sec.caps');
   s.ok(/Sign in to the Hub/.test(helpVM().caps.lead), 'signed out: sign in to see what you can do');
@@ -711,7 +915,7 @@ s.step('Capabilities: how many things the app can do, and how many this person c
 });
 
 /* ===================================================================== 9. search answers and Do it now */
-if (!MINE) s.step('search: Help’s answers and Do it now, which presses the real button', () => {
+if (XS) s.step('search: Help’s answers and Do it now, which presses the real button', () => {
   fresh();
   s.type('~Search, or ask how to do something', 'pass a gate');
   const groups = (s.vals.sh.search && s.vals.sh.search.groups || []).map((g) => g.label);
@@ -730,11 +934,25 @@ if (!MINE) s.step('search: Help’s answers and Do it now, which presses the rea
   s.clean('search');
 });
 
+/* Planning, Orders, Product spec and the Usage page answer from Help's own search (no top-bar search answers there) */
+const ASK = PLAN ? ['milestone report', 'Open a milestone report'] : ORDERS ? ['record a shipment', 'Record a shipment'] : SPEC ? ['add a specification', 'Add a specification to a model'] : USAGE ? ['people', ''] : null;
+if (ASK) s.step('Help’s search: what’s asked finds its guide and its buttons', () => {
+  fresh();
+  s.click('key:help.open');
+  s.type('~Search help', ASK[0]);
+  const vm = helpVM();
+  s.eq('a search', vm.isSearch, true);
+  if (ASK[1]) s.ok(vm.found.guides.some((g) => g.title === ASK[1]), 'its guide is an answer: ' + vm.found.guides.map((g) => g.title).join(', '));
+  s.ok(vm.found.words.length > 0, 'and buttons: ' + vm.found.words.map((w) => w.label).join(', '));
+  s.c.closeAllSheets(); s.render();
+  s.clean('help search');
+});
+
 /* ===================================================================== 10. read-only and direct-link views */
 s.step('read-only: disabled buttons say why; Do it now offers nothing; Help still opens', () => {
   fresh();
   s.c.setState({ ro: true }); s.render();
-  if (!MINE) {
+  if (XS) {
     goPage('gates');
     s.click('key:gates.name');
     const st = s.find((el) => el.attrs['data-help'] === 'gates.status');
@@ -749,7 +967,7 @@ s.step('read-only: disabled buttons say why; Do it now offers nothing; Help stil
   s.eq('Help opens', sheetKind(), 'help.main');
   s.clean('read-only');
 });
-if (!MINE) s.step('a direct-link view: no ?, no banner; cards still show', () => {
+if (XS) s.step('a direct-link view: no ?, no banner; cards still show', () => {
   fresh({ seen: false });
   s.c.setState({ view: 'gates' }); s.render();
   s.eq('no ? and no banner', [s.vals.help.top, s.vals.help.banner], [null, null]);
@@ -758,6 +976,19 @@ if (!MINE) s.step('a direct-link view: no ?, no banner; cards still show', () =>
   hover(b); s.advance(T.show);
   s.ok(!!card(), 'a card on ' + b.attrs['data-help']);
   s.clean('view');
+});
+if (APP === 'plan') s.step('present mode: no ?, no banner (nothing to act on but Exit present mode); cards still show', () => {
+  fresh({ seen: false });
+  s.eq('a first visit: the banner', !!s.vals.help.banner, true);
+  s.c.setState({ present: true, ro: true }); s.render();
+  s.eq('no ? and no banner', [s.vals.help.top, s.vals.help.banner], [null, null]);
+  s.eq('nothing keyed help.open, help.news or help.newsDismiss', ['help.open', 'help.news', 'help.newsDismiss'].filter((k) => s.has('key:' + k)), []);
+  const b = s.find('key:plan.exitPresent');
+  hover(b); s.advance(T.show);
+  s.eq('a card on Exit present mode', card() && card().label, H.word('plan.exitPresent').label);
+  s.c.setState({ present: false, ro: false }); s.render();
+  s.eq('out of present mode: ? and the banner again', [!!s.vals.help.top, !!s.vals.help.banner], [true, true]);
+  s.clean('present');
 });
 
 done();

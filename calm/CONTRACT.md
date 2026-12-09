@@ -301,7 +301,8 @@ a menu or panel carries `data-help="none"`. Its words go in your folder's `help.
 
 No `title` on a keyed button: the card is its tooltip, and information a title carried goes in `data-note`. A new task
 people do on purpose gets a guide step or a capability line; a changed one updates them. A new page or tab gets its
-This page entry and at least one guide (the Usage page none).
+This page entry and at least one guide (the Usage page none). In an app with a practice copy, a new task gets an
+exercise too, or says in its patch why not.
 
 Every patch that changes a page adds a note at the top of `calm/RELEASES.md`: the date and title, the apps, the buttons
 to show, and what you can do now. Use `quiet: yes` for a fix nobody needs to read about. A Usage page change gets a note
@@ -333,8 +334,28 @@ HELP.words({
   string in a `help:` field, or in a field named `…Help:` (`nameHelp: 'kpi.override'`), or a value of a table named
   `…_HKEYS` (`SHELL_TAB_HKEYS`). The check reads the JS that way to know which keys it names.
 - **`data-hid="{{id}}"`** on a button that acts on one item, so Show me, Do it now and guides point at that row's.
-- **Apps whose Help isn't on yet** (`"help": true` in `app.json` turns it on: exec, sales and mine): the kit is in every
-  page, so the shared modules' keyed buttons get their cards there; their own buttons may stay unkeyed until then, but a
-  keyed one needs words.
-- **Help writes nothing but this browser's storage** (`rd_help_cards`, `rd_help_seen`, `rd_help_guide`; LIVE.md): no
-  save, no `/prefs`. A guide's steps are the person's own clicks and saves.
+- **Every app has Help on** (`"help": true` in each `app.json`, all seven since patch 2). A new app keys and words every
+  button before it turns Help on; its switch goes in its Settings (the `help-appearance` slot). The check takes an
+  app's pages from the usage engine's tabs (`USG.TABS`); an app whose pages aren't its tabs lists them in
+  `HELP_PAGES` (test/help.js: Orders, whose Settings is a sheet and which has a page for orders with no type, and the
+  Usage page).
+- **Guides:** `steps: [{ say, key, done, open, lock }]`. `done` is a rule: `tab:<page>`, `open:<sheet kind>`,
+  `saved:<sheet kind>`, `saved` (any save), `seen:<key>` (that button on screen), each with `@<id>` for one item's.
+  `who` on a guide shows it only to those who can (Planning's four that change the plan are for the CTO and CEO;
+  its three that only look are everyone's). A step's `lock` holds what it says instead when the item is locked (plan
+  lock: the change goes in as a revision); the help module asks the plan lock about the objective in view, or the
+  app's `APP_HELP_LOCKED(C)` when its shell defines one (Planning's: the objective under the Gantt's open popover).
+- **Practice copies** (patch 2): `standalone.py --practice` (and the root `build.py`) builds the six apps on the sample
+  data into `practice/` beside the live pages. A banner says it's practice, with Practice as… (the sample person, from
+  your Hub role) and a link back; an exercise card lists what to try; Settings › Start over restores the sample and
+  the exercises; `?guide=<id>` starts a guide. No broker, no usage counts, no token, and storage prefixed
+  `calm-practice:`. The Usage page has none. Help › Guides links each live app's practice copy, and each guide has
+  Practice this. `<!--@if practice-->` keeps markup to the practice copies; `PRACTICE` is true in their JS (a module's
+  practice-only sample, like the Short-stack build board, checks it).
+- **Exercises:** `HELP.exercise(id, { text, key, done, apps, open, who })`, in the app's `help.js`. `done` uses only the
+  guide rules above. A bare `saved` is for a change saved in place: it ticks when a save follows a press of the
+  exercise's `key` button (or its `open` one). `who` as on a guide. Every exercise is done end to end by real clicks
+  in test/practice.js.
+- **Help writes nothing but this browser's storage** (`rd_help_cards`, `rd_help_seen`, `rd_help_guide`, and on a
+  practice copy `rd_help_practice`, the exercises done; LIVE.md): no save, no `/prefs`. A guide's steps are the
+  person's own clicks and saves.

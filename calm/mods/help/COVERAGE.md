@@ -1,4 +1,6 @@
-# Help: coverage (patch 1)
+# Help: coverage (patches 1 and 2)
+
+Patch 2 (December 9) is at the end: Help in Planning, Orders, Product spec and the Usage page, and the practice copies.
 
 Built December 8 from claude/help-rollout-plan.md (patch 1) and the build guide, with Corey's decisions HT-1 to HT-9
 (12:16, with a turn-off in the card itself) and R-1 to R-5 (15:04, 15:15), and the boards on the canvas "R&D suite:
@@ -35,7 +37,7 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 - [x] Its label and what it does; who can use it when that's narrower than anyone signed in; why it's off on a disabled button (its `off` words, or `data-off` where the reason varies); what a title used to add (`data-note`); New for 21 days from the note that shows it.
 - [x] More in Help (Help for <page> when the button's page is the one you're on) and Stop describing buttons.
 - [x] Direct-link views (`?objective=…&view=…`) get cards but no ?.
-- [~] An app without Help yet (Orders and Planning in this patch): the shared modules' buttons (orders, plan lock, layered OKRs) get their cards, with no More in Help, and Stop's note says the switch is in Execution, Sales or My Projects (changed: the T3 wording names a switch those apps don't have until patch 2). Their own buttons keep today's titles.
+- [x] (Patch 2: every app has Help now.) An app without Help yet (Orders and Planning in this patch): the shared modules' buttons (orders, plan lock, layered OKRs) get their cards, with no More in Help, and Stop's note says the switch is in Execution, Sales or My Projects (changed: the T3 wording names a switch those apps don't have until patch 2). Their own buttons keep today's titles.
 
 ## Turning it off (T3 turning it off, HT-2, R-1)
 - [x] Settings › Appearance, under the theme: "Describe buttons on hover", on by default, with the board's hint.
@@ -59,7 +61,7 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 - [x] The guide card docks bottom right (bottom left while a sheet is open), points at each step's button and rings it, and ticks the step when it happens (`tab:`, `open:`, `saved:`, `saved`, `seen:` with `@id`). Its first card says it works on your real data.
 - [x] A step whose button is locked or off says why (a locked plan: Revise plan, Build revised plan, Revise OKR).
 - [x] A guide in progress is kept in this browser for a day (`rd_help_guide`), and carries on after a reload.
-- [ ] Practice this and Practice copy (W3's practice pages) — not done: patch 2.
+- [x] Practice this and Practice copy (W3's practice pages): patch 2, below.
 
 ## What's new (C2, HT-5)
 - [x] This app's notes from `calm/RELEASES.md`, newest first; the dot and a one-time banner ("Updated <date>: <title>. N changes since your last visit.") with See what's new and Dismiss.
@@ -76,7 +78,46 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 - [x] `test/help.js`: keys and words on every board and its sources (file:line from the build's markers), every key starting with its folder, no words for a key nothing names, guides' steps in every app they name, sheet kinds the usage engine knows, This page and a guide for every page, capabilities' keys, RELEASES.md well formed, the review and release stamps; apps without Help yet are checked leniently (an unkeyed button passes; a keyed one needs words). The build notes a button without a key, as it does an unused slot.
 - [x] `test/help.js` also runs `fuzz.js` (4,000 steps) on each board with help: no problems, and every button and link the walk renders has a key with words. `--static` leaves the walks out; `ops/hooks/pre-commit` runs that (`git config core.hooksPath ops/hooks` turns it on).
 
-## Not in this patch
-- [ ] Planning, Orders, Product spec and the Usage page's own buttons, pages, guides and capabilities, and the switch in their Settings — patch 2.
-- [ ] The practice pages (W3, `standalone.py --practice`) — patch 2.
+## Not in patch 1
+- [x] Planning, Orders, Product spec and the Usage page's own buttons, pages, guides and capabilities, and the switch in their Settings: patch 2, below.
+- [x] The practice pages (W3, `standalone.py --practice`): patch 2, below.
 - [ ] The help site (H3), the first-visit tour (W1), hover on phones, a setting that follows a person across browsers, counting guide use — out of scope.
+
+## Patch 2 (December 9): the other four apps, and the practice copies
+
+Built from claude/help-rollout-plan.md (patch 2), the build guide and the boards W3 (the practice page, its banner and
+exercise card), H1 and C1. Files: a `help.js` beside Planning, Orders, Product spec and the Usage page (`apps/plan`,
+`apps/orders`, `apps/spec`, `apps/usage`) and their modules (pov, pst, ped, pgt, pms, ptg, sspec, scomp, ssub, ssrc;
+plk's Plan locks panel; ord's Orders lines); `kit/help.js` (exercises, Practice as, the practice links, `?guide=`, the
+exercises done); `mods/help` (who may see a guide or exercise, the practice banner and card, Start over, the pressed
+rule); `standalone.py --practice` and the root `build.py` (`practice/`); `mods/ord/seed.js` and `mods/kb/seed.js` (two
+practice-only samples); `apps/plan/shell.js` (`APP_HELP_LOCKED`).
+
+Tests: `test/help.js` (173 engine assertions; 131 mutants of `kit/help.js`, all caught; the check over all seven
+boards); `test/sc_help.js` on all seven boards (Plan-A 185, Orders-A 223, Spec-A 110, Usage-A 107 beside Main, Sales-A
+and Mine-A); `test/practice.js` (new, 188: builds the six copies and does every exercise end to end by real clicks);
+the live suites of Planning, Orders, Product spec and the Usage page (help writes nothing; Guides links the practice
+copy); `test/live/e2e.js` "Help in Planning, Orders, Product spec and the Usage page" and "Practice copies".
+
+### Help in the four apps
+- [x] Keys: every button and link in Planning, Orders, Product spec and the Usage page, 477 template sites by `help/keys.py` (1,208 across the 31 keyed folders, none left), and the keys their JS writes out (`OA_NAV_HKEYS`, `OA_ACT_HKEYS`, `PGT_POP_HKEYS`, `help:` fields). Titles came off; a title that said more is `data-note`. Backdrops are `none`.
+- [x] Words for every key, with an `orders:` or `plan:` line where the app says it differently: Planning 221, Orders 230, Product spec 155, the Usage page 46 (the words table).
+- [x] The switch in each app's Settings (Appearance), and ? on the top bar.
+- [x] This page for every page: Planning's four; Orders' Overview, Ordered and shipped, Ship Out Samples, the six type pages (sharing Membrane's layout) and No type yet; Product spec's Products and models; the Usage page's four.
+- [x] Guides: Orders five (Find what’s late or due soon, Record a shipment, Change a line in place, Add an order from Add a <type> order, Add an order); Planning seven, the four that change the plan for the CTO and CEO and the three that only look for everyone (R-5); Product spec one (Add a specification to a model). Move planned dates on a locked objective says its bar doesn't drag and points at Edit objective, where the change saves, with a reason, as the plan's next version.
+- [x] Capabilities: Planning 19 in five areas, Orders 11 in four, Product spec 12 in four.
+- [x] Execution's Experiments page has a second guide (December 9, after patch 2): Add an experiment with key reads and possible results. Its steps tick as the new experiment opens, takes its first key read and takes its first result; the fields in between save as they're left, so the last step says what to fill in for each result.
+- [x] The Usage page: cards, ?, This page and What's new from the notes that name only usage; no guides, practice copy or capabilities, and nothing outside `apps/usage` names it.
+- [~] Product spec's three exercises stand in for the draft's: Add a specification (no Add a model button exists), a spec value through the metric's target sheet, and a reorder by Move up.
+- [~] My Projects' exercises: a % progress (the milestone step is the same button) and Show only what needs a check-in (opening an objective in Execution leaves the copy).
+
+### The practice copies (W3)
+- [x] `standalone.py --practice`, and the root `build.py`, build the six apps on the sample data into `practice/`; no broker, no usage counts, no token, and the runtime's storage prefixed `calm-practice:`.
+- [x] The banner: Practice copy of <app>, Practice as… (the sample person from your Hub role: the CTO and CEO as Corey, a lead as Toru, Sam in Sales and Orders, the rest as Maya), Start over and Open the real <app>.
+- [x] The exercise card: each app's exercises, ticking themselves by the guide rules (`tab:`, `open:`, `saved:`, `saved`, `seen:`, with `@id`); a bare `saved` ticks when a save follows a press of the exercise's button (the pressed rule). Folded or not; kept in `rd_help_practice`. It gives way to a running guide.
+- [x] Exercises: Execution's nine from W3; Sales four, Planning six, Orders five, Product spec three, My Projects three, each shown only to those who can (`who`).
+- [x] Start over (banner and Settings): the sample data back, the view reset, and every exercise to do again.
+- [x] Help › Guides links the practice copy, each guide has Practice this, and `?guide=<id>` starts it there.
+- [x] Practice-only samples: the Short-stack build board (W3's tile exercise) and PO-1038 built and shipped (Sales' Record a delivery). The live pages' sample is unchanged.
+- [x] In Chromium: each copy makes no request beyond the page and its fonts (no broker, no `/usage`), keeps its storage under `calm-practice:`, and links back.
+

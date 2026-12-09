@@ -106,7 +106,7 @@ HELP.page('kanban', {
 HELP.page('orders', {
   title: 'Orders',
   intro: 'The customer orders this objective delivers. Sales adds them in Sales; here you answer each order’s requirements, build, test and ship. A row says which step the order is at and what it’s waiting on, and Tracked says how its gates and tile follow it. Tick orders to make them count in a key result.',
-  guides: ['answer'],
+  guides: ['answer', 'ship'],
   groups: ['The list', 'An order', 'Tracking', 'Orders in a key result'],
   sales: {
     intro: 'The customer orders this objective takes. Add each order here; technical answers its requirements in Execution, then builds, tests and ships it. A row says which step the order is at and what it’s waiting on, and Tracked says how its gates and tile follow it. Tick orders to make them count in a key result.',
@@ -122,7 +122,7 @@ HELP.page('risks', {
 HELP.page('exp', {
   title: 'Experiments',
   intro: 'The current step is the next experiment to run in each logic tree: its hypothesis, its key reads with their pass criteria, and the readings so far. Conclude it once the reads are in, and the branch its outcome leads to becomes the current step. Below, the whole logic tree as an outline, a graph, a timeline, its JSON or its tests.',
-  guides: ['exp'],
+  guides: ['exp', 'exp-add'],
   groups: ['The current step', 'The logic tree', 'In the outline and the graph']
 });
 
@@ -241,6 +241,16 @@ HELP.guide('exp', {
     { say: 'Pick the outcome the reads support and record it. The branch it leads to becomes the current step.', key: 'step.recordOutcome', done: 'saved:step.rec' }
   ]
 });
+/* December 9 (after help's patch 2): the experiment saves as you go, so the last step ticks once a result is there */
+HELP.guide('exp-add', {
+  title: 'Add an experiment with key reads and possible results', apps: ['exec'], mins: 4,
+  steps: [
+    { say: 'Open the Experiments tab.', key: 'exec.tab.exp', done: 'tab:exp' },
+    { say: 'Click Add experiment. The new experiment joins this logic tree and opens.', key: 'etb.add', done: 'open:etb.exp' },
+    { say: 'Name it and write its hypothesis. Then click Add key read for each measurement it needs: its name, unit, pass condition and critical value.', key: 'etb.addKeyRead', done: 'seen:etb.removeKeyRead' },
+    { say: 'Click Add result for each outcome you might see. Name it, mark each key read Hit or Miss, write its conclusion and pick what it leads to: another experiment or an end. Everything saves as you go.', key: 'etb.addResult', done: 'seen:etb.removeResult' }
+  ]
+});
 
 /* ------------------------------------------------------------------ what the app can do, by area. `key` is the button
    Show me rings (or @<data-k> for a part of the page); `apps` narrows an item to the apps it's true in. */
@@ -300,3 +310,21 @@ HELP.caps('Sharing and finding', [
   { text: 'Light, dark or the system’s theme, and a read-only preview', where: 'Settings', who: 'all', since: '2026-11-03', key: 'exec.settings' },
   { text: 'See what any button does, with step-by-step guides and what’s new', where: 'Help', who: 'all', since: '2026-12-08', key: 'help.open' }
 ]);
+
+/* ------------------------------------------------------------------ the practice copies' exercises (help's patch 2):
+   they tick themselves by their rule. Execution's nine are board W3's, at least one per tab; Sales' four are settled in
+   the patch. One whose change saves in place (done: 'saved') ticks on a change saved after pressing its button, or the
+   one Show me opens first. */
+HELP.exercise('x-need', { text: 'Show only what needs attention on the Overview.', key: 'review.need', done: 'seen:review.clear', apps: ['exec'] });
+HELP.exercise('x-post', { text: 'Post a reading for H₂ in O₂ crossover.', key: 'kpi.value@KPI-EL-2026Q4-01-3-1', open: 'kr.row@KR-EL-2026Q4-01-3', done: 'saved', apps: ['exec'] });
+HELP.exercise('x-a2', { text: 'Open SG-A2’s targets and see what it still needs.', key: 'gates.targets@SG-EL-2026Q4-01-2', done: 'seen:kpi.value@KPI-EL-2026Q4-01-5-1', apps: ['exec'] });
+HELP.exercise('x-a3', { text: 'Mark SG-A3 complete, with a reason.', key: 'gates.mark@SG-EL-2026Q4-01-3', done: 'saved:gates.done@SG-EL-2026Q4-01-3', apps: ['exec'] });
+HELP.exercise('x-kb', { text: 'Move a tile on the Short-stack build board to its next stage.', key: 'kb.tileSave', open: 'kb.tile', done: 'saved', apps: ['exec'] });
+HELP.exercise('x-answer', { text: 'Answer PO-1043 for Ridgeline Power.', key: 'ord.open@ord-1043', done: 'saved:ord.answer@ord-1043', apps: ['exec'] });
+HELP.exercise('x-issue', { text: 'Log an issue in the RAID log.', key: 'raid.addIssue', open: 'raid.add', done: 'saved:raid.item', apps: ['exec'] });
+HELP.exercise('x-exp', { text: 'Add an experiment to the logic tree.', key: 'etb.add', done: 'saved:etb.exp', apps: ['exec'] });
+HELP.exercise('x-link', { text: 'Make a read-only link to this view.', key: 'exec.vlRo', open: 'exec.vlink', done: 'seen:exec.vlCopy@ro', apps: ['exec', 'sales'] });
+HELP.exercise('s-order', { text: 'Add an order.', key: 'ord.add', done: 'saved:ord.add', apps: ['sales'] });
+HELP.exercise('s-deliver', { text: 'Record PO-1038’s delivery to Ridgeline Power as accepted.', key: 'ord.open@ord-1038', done: 'saved:ord.mark@ord-1038', apps: ['sales'] });
+/* a KPI that reads the orders: its objective's owners and its division's leads */
+HELP.exercise('s-kpi', { text: 'Add a KPI that reads the orders to KR2, Grow qualified pipeline.', key: 'kpi.add', open: 'kr.row@KR-BD-2026Q4-01-2', done: 'saved:pull.build', apps: ['sales'], who: 'owner' });

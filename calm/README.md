@@ -417,6 +417,17 @@ a real broker on this machine are described in `test/live/README.md`.
   (`rd_help_cards`, `rd_help_seen`, `rd_help_guide`): no save and no `/prefs`; opening Help is counted like any sheet.
   Orders and Planning show the cards of the modules they share with Execution (orders, plan lock, layered OKRs) from
   now; their own buttons, and Product spec's and the Usage page's, keep today's tooltips until patch 2.
+- Help in every app, and practice copies (December 9, help's patch 2; claude/help-rollout-plan.md, CONTRACT.md §10):
+  Planning, Orders, Product spec and the Usage page have cards on every button, ?, This page for each page and the
+  switch in Settings. Guides: Orders five, Planning seven (the four that change the plan for the CTO and CEO), Product
+  spec one; capabilities for all three. The Usage page has This page and What's new only. `python build.py` also
+  builds `practice/`: the six apps on the sample data, with a banner (Practice as…, Start over, Open the real app), an
+  exercise card whose exercises tick themselves (Execution's nine, and three to six in each other app), and
+  `?guide=<id>`. A practice copy reaches no broker, counts no usage and keeps its storage under `calm-practice:`;
+  Help › Guides links it, and each guide has Practice this. Help still writes nothing but this browser's storage.
+- A guide for new experiments (December 9): Execution's Experiments tab has Add an experiment with key reads and
+  possible results beside Conclude the current step. It points at Add experiment, Add key read and Add result in
+  turn and says what to fill in for each.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

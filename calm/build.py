@@ -315,6 +315,7 @@ def build(app, publish=False):
     parts = [
         f"const APP = {json.dumps(man['app'])};",
         f"const LIVE = {'true' if live else 'false'};",
+        f"const PRACTICE = {'true' if 'practice' in flags else 'false'};   /* a practice copy (help's patch 2): standalone.py --practice */",
         '/* ================= engine: the live apps\' rdcore.js, unchanged */',
         'const RD = (function () { var module = { exports: {} };\n'
         f'{RDCORE_START} sha256:{digest} — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */\n'

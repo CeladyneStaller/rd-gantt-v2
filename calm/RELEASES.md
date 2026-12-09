@@ -1,6 +1,20 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-09 · Help on the Usage page
+apps: usage
+show: help.open
+Rest the pointer on any button to see what it does and who can use it. ? at the right of the top bar opens Help on the page you’re on: its buttons and what’s new.
+
+## 2026-12-09 · Practice copies
+apps: execution, sales, my projects, planning, orders, product spec
+Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back.
+
+## 2026-12-09 · Hover help in Planning, Orders and Product spec
+apps: planning, orders, product spec
+show: help.open
+Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do.
+
 ## 2026-12-08 · Hover help and the Help button
 apps: execution, sales, my projects
 show: help.open

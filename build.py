@@ -9,7 +9,7 @@ rdcore.js and writes the single-file pages beside this script (RD_OUT overrides)
     planning_app.html  execution_app.html  sales_app.html  product_designer.html  my_projects.html  orders_app.html
     usage_app.html     (the CTO's Usage page, November 30: linked from nowhere, opened with the usage key)
 
-    python build.py            # build the six apps and the Usage page
+    python build.py            # build the six apps and the Usage page, and the practice copies of the six in practice/
     python build.py --check    # run the Node core harness and every Calm suite first, then build
     python build.py --help-reviewed [folders]   # stamp the help words as reviewed (calm/help/reviewed.json)
     python build.py --release  # stamp the pages as announced by the newest note in calm/RELEASES.md
@@ -35,6 +35,8 @@ OUT = os.environ.get("RD_OUT") or ("/mnt/user-data/outputs" if SANDBOX else HERE
 CORE = os.path.join(HERE, "rdcore.js")
 CALM = os.path.join(HERE, "calm")
 PAGES = ("planning_app.html", "execution_app.html", "sales_app.html", "product_designer.html", "my_projects.html", "orders_app.html", "usage_app.html")
+# the practice copies (help's patch 2): the six apps under the same names, in practice/ beside them (no Usage page)
+PRACTICE_PAGES = tuple(p for p in PAGES if p != "usage_app.html")
 
 # The broker deploys from its own root, so the engine it serves to the R&D Hub is a SECOND copy of rdcore.js
 # living in the broker's directory. A copy you have to remember to make is a copy that drifts — and when it
@@ -232,6 +234,13 @@ def main():
     missing = [p for p in PAGES if not os.path.exists(os.path.join(OUT, p))]
     if missing:
         sys.exit("build did not produce: " + ", ".join(missing))
+    # the practice copies (help's patch 2, board W3): the six apps on the sample data, beside the live pages
+    r = subprocess.run([sys.executable, os.path.join(CALM, "standalone.py"), "--practice", "--out=" + os.path.join(OUT, "practice")], cwd=CALM)
+    if r.returncode != 0:
+        sys.exit("Calm practice build FAILED")
+    missing = [p for p in PRACTICE_PAGES if not os.path.exists(os.path.join(OUT, "practice", p))]
+    if missing:
+        sys.exit("build did not produce practice/" + ", practice/".join(missing))
 
     synced = sync_broker_copy()
     if synced:
@@ -245,6 +254,9 @@ def main():
     for name in PAGES:
         kb = round(os.path.getsize(os.path.join(OUT, name)) / 1024, 1)
         print(f"   {OUT}/{name}  ({kb} KB)")
+    for name in PRACTICE_PAGES:
+        kb = round(os.path.getsize(os.path.join(OUT, "practice", name)) / 1024, 1)
+        print(f"   {OUT}/practice/{name}  ({kb} KB)")
 
 
 if __name__ == "__main__":

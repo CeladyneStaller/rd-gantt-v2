@@ -64,7 +64,13 @@ first; this file adds what changes when Calm talks to the real broker.
   the person's own, made by the module that always makes them. Storage that throws (a blocked browser) is ignored.
   Its handlers are on each shell's `.cw` (pointer move and leave, pointer down, focus in and out, key down), not on
   window; its timers run only while a card, the Show me ring or a guide shows. Opening Help counts as a `sheet`
-  (`help.main`), like any sheet.
+  (`help.main`), like any sheet. All seven pages have it since patch 2 (December 9).
+- The practice copies (help's patch 2, December 9): `practice/` beside the live pages, the six apps (not the Usage page)
+  built with `standalone.py --practice` on the sample data. No broker, no NET, no usage counts and no token; the
+  runtime's storage is prefixed `calm-practice:`, so nothing touches the live pages' keys, and the exercises done are
+  kept in `rd_help_practice` there. The Hub sign-in (`hub_session_v1`) is read as the live pages read it, only to pick
+  who you practice as. A live page links to its copy (Help › Guides, each guide's Practice this, `?guide=<id>`), and
+  the copy links back (`../<page>`). Corey deploys `practice/` with the pages.
 - The portal's own sign-in (December 3). Its server (the portal repo's app/signin.py) asks the broker: POST
   /auth/pin {email, pin, addr} -> 200 {ok, email, name, orgRole} | 401 {reason: "wrong", left, lockMinutes} | 429
   {reason: "locked", scope: "email" | "addr", until} | 503 {reason: "unavailable"} (the users bin unreadable; not
@@ -218,8 +224,8 @@ says "Not updated since"; a 401 forgets the key, as on loading; a resolution cha
   reload); "Load from the broker" calls `NET.reload(C)`; show `NET.info(C)` (loaded?, last loaded time,
   offline, unsaved changes count). Never display the token itself.
 - Hub sign-in section: the fixed picker plus its hint (already from C.viewerVM()).
-- Appearance: help's switch (Describe buttons on hover, `mods/help` slot help-appearance) in Execution, Sales and My Projects,
-  kept in `rd_help_cards` (December 8).
+- Appearance: help's switch (Describe buttons on hover, `mods/help` slot help-appearance) in every app's Settings,
+  kept in `rd_help_cards` (December 8; Planning, Orders, Product spec and the Usage page December 9).
 
 ## Rules
 - Do not change module files unless the live flavour needs it, and keep sample behaviour identical.
