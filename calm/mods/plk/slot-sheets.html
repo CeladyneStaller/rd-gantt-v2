@@ -1,0 +1,141 @@
+<!--@if !plan-->
+<sc-if value="{{plk.shRv}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <div class="sh-title"><h2>{{plk.shRv.title}}</h2><span class="sub">{{plk.shRv.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{plk.shRv.cancel}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+  </div>
+  <div class="sh-body">
+    <sc-if value="{{plk.shRv.gone}}" hint-placeholder-val="{{false}}"><div class="muted">This revision is no longer open. Start again from Revise OKR.</div></sc-if>
+    <sc-if value="{{!plk.shRv.gone}}" hint-placeholder-val="{{true}}">
+      <div class="note t-info plk-note"><span>{{plk.shRv.intro}}</span></div>
+      <sc-for list="{{plk.shRv.krs}}" as="r" hint-placeholder-count="3">
+        <fieldset class="{{r.cls}}" data-k="{{r.k}}">
+          <div class="plk-krh">
+            <span class="tid">{{r.tag}}</span>
+            <span class="sub">{{r.typeWord}}</span>
+            <sc-if value="{{r.isNew}}" hint-placeholder-val="{{false}}"><span class="tag gates-add">New</span></sc-if>
+            <sc-if value="{{r.isDel}}" hint-placeholder-val="{{false}}"><span class="tag gates-rem">Removed</span></sc-if>
+            <button class="btn xs q push" type="button" aria-label="{{r.delAria}}" onClick="{{r.del}}">{{r.delLabel}}</button>
+          </div>
+          <label class="fld"><span class="lab">Statement</span><input class="in" aria-label="{{r.stAria}}" value="{{r.statement}}" onChange="{{r.onStatement}}" disabled="{{r.ro}}" placeholder="What this key result will show"></label>
+          <sc-if value="{{r.restated}}" hint-placeholder-val="{{false}}"><span class="plk-was">{{r.was}}</span></sc-if>
+          <sc-if value="{{r.isDel}}" hint-placeholder-val="{{false}}"><span class="sub">{{r.delNote}}</span></sc-if>
+          <sc-if value="{{r.isKpi}}" hint-placeholder-val="{{true}}">
+            <div class="plk-sub">
+              <span class="lab">KPIs and their targets</span>
+              <sc-for list="{{r.kpis}}" as="k" hint-placeholder-count="2">
+                <div class="{{k.cls}}" data-k="{{k.k}}">
+                  <sc-if value="{{k.isNew}}" hint-placeholder-val="{{false}}">
+                    <input class="in sm" aria-label="{{k.nameAria}}" value="{{k.name}}" onChange="{{k.onName}}" placeholder="KPI name">
+                    <select class="sel sm" aria-label="{{k.dirAria}}" value="{{k.dir}}" onChange="{{k.onDir}}"><option value="up">at least</option><option value="down">at most</option></select>
+                    <input class="in sm plk-num" aria-label="{{k.tAria}}" value="{{k.target}}" onChange="{{k.onTarget}}" placeholder="Target">
+                    <input class="in sm plk-unit" aria-label="{{k.unitAria}}" value="{{k.unit}}" onChange="{{k.onUnit}}" placeholder="Unit">
+                  </sc-if>
+                  <sc-if value="{{!k.isNew}}" hint-placeholder-val="{{true}}">
+                    <span class="plk-kname">{{k.name}}<sc-if value="{{k.linked}}" hint-placeholder-val="{{false}}"><span class="tag plk-ltag" title="{{k.tTitle}}">Linked</span></sc-if></span>
+                    <span class="sub">{{k.dirWord}}</span>
+                    <input class="in sm plk-num" aria-label="{{k.tAria}}" value="{{k.target}}" onChange="{{k.onTarget}}" disabled="{{k.tOff}}" placeholder="{{k.tPh}}" title="{{k.tTitle}}">
+                    <span class="sub plk-unitw">{{k.unit}}</span>
+                  </sc-if>
+                  <button class="btn xs q push" type="button" aria-label="{{k.delAria}}" onClick="{{k.del}}" disabled="{{r.isDel}}">{{k.delLabel}}</button>
+                  <sc-if value="{{k.hasWas}}" hint-placeholder-val="{{false}}"><span class="plk-was">{{k.was}}</span></sc-if>
+                </div>
+              </sc-for>
+              <div><button class="btn xs" type="button" onClick="{{r.addKpi}}" disabled="{{r.isDel}}">Add KPI</button></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{r.isMs}}" hint-placeholder-val="{{false}}">
+            <div class="plk-sub">
+              <span class="lab">Steps</span>
+              <sc-for list="{{r.steps}}" as="st" hint-placeholder-count="3">
+                <div class="{{st.cls}}" data-k="{{st.k}}">
+                  <input class="in sm grow" aria-label="{{st.nameAria}}" value="{{st.name}}" onChange="{{st.onName}}" disabled="{{st.off}}" placeholder="Step">
+                  <input class="in sm plk-num" aria-label="{{st.wAria}}" value="{{st.weight}}" onChange="{{st.onW}}" disabled="{{st.off}}" placeholder="Weight">
+                  <input class="in sm" type="date" aria-label="{{st.dueAria}}" value="{{st.due}}" onChange="{{st.onDue}}" disabled="{{st.off}}">
+                  <sc-if value="{{st.canDel}}" hint-placeholder-val="{{true}}"><button class="btn xs q" type="button" aria-label="{{st.delAria}}" onClick="{{st.del}}" disabled="{{r.isDel}}">{{st.delLabel}}</button></sc-if>
+                  <sc-if value="{{st.hasWas}}" hint-placeholder-val="{{false}}"><span class="plk-was plk-wasrow">{{st.was}}</span></sc-if>
+                </div>
+              </sc-for>
+              <div><button class="btn xs" type="button" onClick="{{r.addStep}}" disabled="{{r.isDel}}">Add step</button></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{r.isPct}}" hint-placeholder-val="{{false}}"><span class="hint">{{r.pctNote}}</span></sc-if>
+        </fieldset>
+      </sc-for>
+      <label class="fld plk-addkr"><span class="lab">Add a key result</span><select class="sel" value="" onChange="{{plk.shRv.addKr}}" aria-label="Add a key result, measured by"><option value="">Measured by…</option><option value="kpi">KPIs</option><option value="percentage">% completion</option><option value="milestone">Milestone steps</option></select></label>
+    </sc-if>
+  </div>
+  <div class="sh-foot">
+    <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err" role="alert">{{ui.sheetErr}}</span></sc-if>
+    <sc-if value="{{!plk.shRv.gone}}" hint-placeholder-val="{{true}}">
+      <span class="sub" data-k="plk-counts">{{plk.shRv.counts}}</span>
+      <label class="fld plk-why">Why the plan changes<textarea class="ta" rows="2" value="{{plk.shRv.reason}}" onChange="{{plk.shRv.onReason}}" placeholder="{{plk.shRv.reasonPh}}"></textarea></label>
+      <div class="row push">
+        <button class="btn q" type="button" onClick="{{plk.shRv.cancel}}">Cancel</button>
+        <button class="btn pri" type="button" onClick="{{plk.shRv.commit}}">{{plk.shRv.commitLabel}}</button>
+      </div>
+    </sc-if>
+  </div>
+</sc-if>
+
+<sc-if value="{{plk.shHist}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <div class="sh-title"><h2>{{plk.shHist.title}}</h2><span class="sub">{{plk.shHist.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+  </div>
+  <div class="sh-body">
+    <sc-if value="{{!plk.shHist.gone}}" hint-placeholder-val="{{true}}">
+      <div class="row wrap g8"><span class="{{plk.shHist.lockCls}}"><span class="dot"></span>{{plk.shHist.lock}}</span><span class="cnt">{{plk.shHist.count}}</span></div>
+      <div class="plk-hist">
+        <sc-for list="{{plk.shHist.rows}}" as="h" hint-placeholder-count="3">
+          <div class="li" data-k="{{h.key}}">
+            <div class="col g2 gates-hv"><span class="strong">{{h.v}}</span><span class="{{h.tagCls}}"><span class="dot"></span>{{h.tag}}</span></div>
+            <div class="col g2 grow">
+              <span>{{h.reason}}</span>
+              <span class="sub">{{h.date}}</span>
+              <sc-if value="{{h.hasChips}}" hint-placeholder-val="{{false}}"><div class="row wrap g4"><sc-for list="{{h.chips}}" as="c" hint-placeholder-count="2"><span class="{{c.cls}}">{{c.t}}</span></sc-for></div></sc-if>
+            </div>
+            <div class="col g6 plk-hbtns"><button class="btn sm" type="button" onClick="{{h.cmp}}">{{h.cmpLabel}}</button><sc-if value="{{h.hasCmp2}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{h.cmp2}}">{{h.cmp2Label}}</button></sc-if></div>
+          </div>
+        </sc-for>
+        <sc-if value="{{plk.shHist.none}}" hint-placeholder-val="{{false}}"><div class="empty">No versions yet. The plan as it stands is recorded when it locks.</div></sc-if>
+      </div>
+    </sc-if>
+  </div>
+  <div class="sh-foot">
+    <div class="row push">
+      <sc-if value="{{plk.shHist.canRevisePlan}}" hint-placeholder-val="{{false}}"><button class="btn" type="button" onClick="{{plk.shHist.revisePlan}}">Revise plan</button></sc-if><sc-if value="{{plk.shHist.canRevise}}" hint-placeholder-val="{{false}}"><button class="btn" type="button" onClick="{{plk.shHist.reviseOkr}}">Revise OKR</button></sc-if>
+      <button class="btn pri" type="button" onClick="{{ui.closeSheet}}">Done</button>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{plk.shCmp}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{plk.shCmp.title}}</h2><span class="sub">{{plk.shCmp.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+  </div>
+  <div class="sh-body">
+    <sc-if value="{{plk.shCmp.hasReason}}" hint-placeholder-val="{{false}}"><div class="note">{{plk.shCmp.reason}}</div></sc-if>
+    <div class="plk-clines"><sc-for list="{{plk.shCmp.lines}}" as="l" hint-placeholder-count="3"><div class="plk-cline" data-k="{{l.k}}"><span class="{{l.cls}}">{{l.t}}</span></div></sc-for></div>
+    <sc-if value="{{plk.shCmp.none}}" hint-placeholder-val="{{false}}"><div class="empty">{{plk.shCmp.noneText}}</div></sc-if>
+  </div>
+  <div class="sh-foot"><div class="row push"><button class="btn pri" type="button" onClick="{{ui.closeSheet}}">Done</button></div></div>
+</sc-if>
+<!--@endif-->
+
+<sc-if value="{{plk.shLock}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <div class="sh-title"><h2>{{plk.shLock.title}}</h2><span class="sub">{{plk.shLock.sub}}</span></div>
+    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+  </div>
+  <div class="sh-body">
+    <div class="note"><span>{{plk.shLock.text}}</span></div>
+    <label class="fld">Reason<textarea class="ta" rows="3" value="{{plk.shLock.reason}}" onChange="{{plk.shLock.onReason}}" placeholder="{{plk.shLock.ph}}"></textarea></label>
+  </div>
+  <div class="sh-foot">
+    <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err" role="alert">{{ui.sheetErr}}</span></sc-if>
+    <div class="row push"><button class="btn q" type="button" onClick="{{ui.closeSheet}}">Cancel</button><button class="btn pri" type="button" onClick="{{plk.shLock.commit}}">{{plk.shLock.go}}</button></div>
+  </div>
+</sc-if>

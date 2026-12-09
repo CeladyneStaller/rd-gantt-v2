@@ -379,6 +379,27 @@ class Component extends DCLogic {
   memo(key, fn) { const m = this._memo || (this._memo = {}); if (!(key in m)) m[key] = fn(); return m[key]; }
   /* another module's view model (computed once per render) */
   vmOf(name) { return this.memo('vm:' + name, () => this.computeVM(name)); }
+  /* December 8 (mods/ssrc): the KPIs in Product spec that READ an objective KPI (a product KPI's or a model metric's
+     `sources`), by the KPI they read: { [kpiId]: [{ k, where: 'product Tera stack' | 'model Tera 25-30-R5' }] }. A
+     milestone target's sources are Planning's and are not listed here. Execution, Sales and My Projects name them on a
+     KPI ("Read by Tera stack") and when deleting what they read. */
+  srcReaders() {
+    return this.memo('srcReaders', () => {
+      const P = (this.D && this.D.portfolio) || {}, idx = {};
+      const add = (k, where) => (k.sources || []).forEach((id) => { (idx[id] = idx[id] || []).push({ k: k, where: where }); });
+      (P.kpis || []).forEach((k) => { if (k && k.hostType === 'product' && (k.sources || []).length) { const p = (P.products || []).find((x) => x.id === k.hostId); add(k, 'product ' + (p ? p.name : k.hostId)); } });
+      Object.keys((this.D && this.D.spec) || {}).forEach((key) => (((this.D.spec[key] || {}).kpis) || []).forEach((k) => {
+        if (k && k.hostType !== 'milestone' && (k.sources || []).length) { const m = (P.models || []).find((x) => x.id === k.objectiveId); add(k, 'model ' + (m ? m.name : k.objectiveId)); }
+      }));
+      return idx;
+    });
+  }
+  /* "Product spec’s “Rated stack power” (product Tera stack)" for the readers of any of these KPIs, or '' */
+  srcReadersText(ids) {
+    const idx = this.srcReaders(), seen = new Set(), rs = [];
+    (ids || []).forEach((id) => (idx[id] || []).forEach((r) => { if (!seen.has(r.k.id)) { seen.add(r.k.id); rs.push(r); } }));
+    return rs.length ? { text: 'Product spec’s ' + F.list(rs.map((r) => '“' + (r.k.name || r.k.id) + '” (' + r.where + ')')), n: rs.length } : { text: '', n: 0 };
+  }
 
   /* -------------------------------------------- data changes (simulated save) */
   /* read-only: the preview / link flag, or an app rule about who may edit (APP_LOCKED) */
@@ -401,13 +422,21 @@ class Component extends DCLogic {
   }
   pullSource() {
     const D = this.D, s = this._pullSrc;
-    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s.today === D.today) return s;
+    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s._s === D.spec && s.today === D.today) return s;
     const docs = {};
     Object.keys(D.docs || {}).forEach((k) => { const m = /^(?:EXEC|BIZ)-(.+)$/.exec(k); if (m && D.docs[k]) docs[m[1]] = D.docs[k]; });
     /* the Orders document too (November 9): key results can read customer orders (RD's "orders as a source") */
-    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders };
+    /* the specification documents too (December 8): an objective's KPI can take its target from Product spec, and the
+       objectives under another (layered OKRs) are scored over this source */
+    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, spec: D.spec || {}, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders, _s: D.spec };
     return this._pullSrc;
   }
+  /* The map the engine works every score out over: the portfolio, these division documents (keyed by division) and
+     every specification document loaded (SPEC-<div>, Product spec's). A key result's or a gate's KPI can link up to a
+     model's or a product's specification KPI and inherit its target; without the specification documents the engine
+     can't see that target, so it left the KPI out of the key result's, the gate's and the objective's scores (and out
+     of auto-pass) while the KPI's own row showed a score (December 8). The Hub builds the same map. */
+  engineMap(docs) { return RD.withPortfolio(this.D.portfolio, Object.assign({}, docs || {}, this.D.spec || {})); }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only
      mode or when fn returns false. Pass { quiet:true } to skip the save indicator
      (view-only state that the real app also does not save). */

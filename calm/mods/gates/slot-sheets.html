@@ -7,14 +7,15 @@
     <sc-if value="{{gates.shEdit.gone}}" hint-placeholder-val="{{false}}"><div class="muted">This gate no longer exists.</div></sc-if>
     <sc-if value="{{!gates.shEdit.gone}}" hint-placeholder-val="{{true}}">
       <section class="sh-sec" aria-label="Gate details">
-        <label class="fld">Name<input class="in" value="{{gates.shEdit.name}}" onChange="{{gates.shEdit.onName}}" disabled="{{gates.shEdit.ro}}" placeholder="e.g. Durability screen, 500 h" autoFocus=""></label>
-        <label class="fld">Intention<textarea class="ta" value="{{gates.shEdit.intention}}" onChange="{{gates.shEdit.onIntention}}" disabled="{{gates.shEdit.ro}}" placeholder="What is this gate meant to prove?"></textarea></label>
+        <sc-if value="{{gates.shEdit.plkNote}}" hint-placeholder-val="{{false}}"><div class="note t-info plk-note" data-k="plk-gatesheet"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{gates.shEdit.plkNote}}</span></div></sc-if>
+        <label class="fld">Name<input class="in" value="{{gates.shEdit.name}}" onChange="{{gates.shEdit.onName}}" disabled="{{gates.shEdit.pro}}" placeholder="e.g. Durability screen, 500 h" autoFocus=""></label>
+        <label class="fld">Intention<textarea class="ta" value="{{gates.shEdit.intention}}" onChange="{{gates.shEdit.onIntention}}" disabled="{{gates.shEdit.pro}}" placeholder="What is this gate meant to prove?"></textarea></label>
         <div class="grid2">
-          <label class="fld"><span class="lab">Gate id <span class="hint">optional</span></span><input class="in" value="{{gates.shEdit.gid}}" onChange="{{gates.shEdit.onGid}}" disabled="{{gates.shEdit.ro}}" placeholder="e.g. DUR-500"></label>
+          <label class="fld"><span class="lab">Gate id <span class="hint">optional</span></span><input class="in" value="{{gates.shEdit.gid}}" onChange="{{gates.shEdit.onGid}}" disabled="{{gates.shEdit.pro}}" placeholder="e.g. DUR-500"></label>
           <sc-if value="{{gates.shEdit.multi}}" hint-placeholder-val="{{false}}">
-            <label class="fld">Workstream<select class="sel" value="{{gates.shEdit.setId}}" onChange="{{gates.shEdit.onSet}}" disabled="{{gates.shEdit.ro}}"><sc-for list="{{gates.shEdit.sets}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+            <label class="fld">Workstream<select class="sel" value="{{gates.shEdit.setId}}" onChange="{{gates.shEdit.onSet}}" disabled="{{gates.shEdit.pro}}"><sc-for list="{{gates.shEdit.sets}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
           </sc-if>
-          <label class="fld">Planned date<input class="in" type="date" value="{{gates.shEdit.planned}}" onChange="{{gates.shEdit.onPlanned}}" disabled="{{gates.shEdit.ro}}"></label>
+          <label class="fld">Planned date<input class="in" type="date" value="{{gates.shEdit.planned}}" onChange="{{gates.shEdit.onPlanned}}" disabled="{{gates.shEdit.pro}}"></label>
           <label class="fld">Passed date<input class="in" type="date" value="{{gates.shEdit.actual}}" onChange="{{gates.shEdit.onActual}}" disabled="{{gates.shEdit.ro}}"></label>
         </div>
         <div class="fld">
@@ -405,6 +406,7 @@
   </div>
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err gates-ferr" role="alert">{{ui.sheetErr}}</span></sc-if>
+    <sc-if value="{{gates.shRec.locked}}" hint-placeholder-val="{{false}}"><label class="fld plk-why">Why the plan changes<textarea class="ta" rows="2" value="{{gates.shRec.reason}}" onChange="{{gates.shRec.onReason}}" placeholder="{{gates.shRec.reasonPh}}"></textarea></label></sc-if>
     <span class="sub">{{gates.shRec.count}}</span>
     <div class="row push">
       <button class="btn q" type="button" onClick="{{ui.closeSheet}}">Cancel</button>

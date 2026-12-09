@@ -221,6 +221,7 @@ async function boot(o) {
   return s;
 }
 const toasts = (s) => (s.c.state.toasts || []).map((t) => t.text);
+const RD_ = (s) => s.ns.RD;
 const hasToast = (s, t) => toasts(s).some((x) => x.indexOf(t) >= 0);
 const go = (s, tab) => s.click(tab, { tag: 'button', within: 'Views' });
 const obj = (P, id) => (P.objectives || []).find((o) => o.id === id);
@@ -645,6 +646,141 @@ step('polling brings another editor\'s change in without writing anything', asyn
   s.eq('nothing written', B.puts().length, 0);
 });
 
+/* ===================================================================== the plan lock (December 8, mods/plk) */
+/* Planning writes a division's document for the plan lock alone: the Locked, Re-planned and Objective versions in its
+   Plan history. Those requests are the only division-document writes the suite-wide rule below allows. The live
+   board's today is the real one, so the objective is locked by a record of its own (from Oct 2, 2026), not by date. */
+const LOCKW = new Set();
+const lockWrites = (B) => B.log.forEach((r) => LOCKW.add(r));
+const EL1 = 'OBJ-EL-2026Q4-01';
+const pvOf = (doc, objId) => ((doc && doc.planVersions) || []).filter((v) => v.objectiveId === objId).sort((a, b) => a.v - b.v);
+const isoDay = (d) => new Date(Date.UTC(2020, 0, 1) + d * 86400000).toISOString().slice(0, 10);
+function lockedBroker() {
+  const B = broker();
+  const P0 = clone(B.docs.portfolio.doc);
+  P0.planLockLog = [{ id: 'LK-' + EL1 + '-1', objectiveId: EL1, act: 'locked', day: obj(P0, EL1).plannedStart + 1, by: 'corey@celadyne.com', reason: 'Freeze for the customer review' }];
+  B.save('portfolio', P0);
+  return B;
+}
+/* Edit objective on the locked objective: its planned end a week later, with a reason */
+function editEnd(s, why) {
+  const o = obj(s.c.D.portfolio, EL1), end0 = o.plannedEnd;
+  go(s, 'Structure');
+  s.click('More actions for ' + o.statement);
+  s.click('Edit');
+  s.type('Planned end', isoDay(o.plannedEnd + 7), { within: 'Editor' });
+  s.type('Why it changes', why, { within: 'Editor' });
+  s.click('Save objective', { within: 'Editor' });
+  return end0;
+}
+step('the plan lock: turning it on in Settings writes the portfolio, nothing else', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  s.click('Settings');
+  s.check('Lock every objective’s plan on its quarter’s lock date', true);
+  s.c.closeAllSheets(); s.render();
+  await settle(s, 800);
+  s.eq('one portfolio PUT', B.puts().map((r) => [r.path, r.status, r.client]), [['/state/portfolio', 200, 'calm-1']]);
+  s.eq('the broker has it, from today', [B.docs.portfolio.doc.planLock.on, B.docs.portfolio.doc.planLock.days, B.docs.portfolio.doc.planLock.since], [true, 14, s.c.D.today]);
+  await settle(s, 3000);
+  s.eq('a lock by date writes no version on the spot', B.puts().length, 1);
+  lockWrites(B);
+  s.clean('on');
+});
+
+step('the plan lock: Edit objective on a locked objective PUTs the portfolio and its division’s Locked and Objective versions', async () => {
+  const B = lockedBroker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  const end0 = editEnd(s, 'The endurance hold runs a week longer');
+  s.ok(hasToast(s, 'Objective saved. Recorded as v4 in Plan history.'), 'saved, and says which version');
+  await settle(s, 800);
+  s.eq('the portfolio and Electrolyzer’s document, by calm-1', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-1'], ['/state/portfolio', 200, 'calm-1']]);
+  s.eq('the new end on the broker', obj(B.docs.portfolio.doc, EL1).plannedEnd, end0 + 7);
+  const vs = pvOf(B.docs['EXEC-DIV-EL'].doc, EL1);
+  s.eq('v3 Locked (its record), v4 Objective', vs.slice(2).map((v) => [v.v, v.kind, v.reason, v.committedBy]), [[3, 'lock', 'Freeze for the customer review', 'corey@celadyne.com'], [4, 'objective', 'The endurance hold runs a week longer', 'corey@celadyne.com']]);
+  s.eq('v4 holds the new end', vs[3].snapshot.obj.plannedEnd, end0 + 7);
+  const bare = (d) => { const x = clone(d); s.ns.REPAIR.exec(x); delete x.planVersions; return JSON.stringify(x); };
+  s.eq('nothing else in the division’s document changed', bare(B.docs['EXEC-DIV-EL'].doc), bare(SEED.docs['EXEC-DIV-EL']));
+  await settle(s, 3000);
+  s.eq('nothing more written', B.puts().length, 2);
+  lockWrites(B);
+  s.clean('edit objective');
+});
+
+step('412 on a division document: Planning’s versions merge with Execution’s reading, both kept', async () => {
+  const B = lockedBroker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  const once = (r) => {
+    if (r.path !== '/state/EXEC-DIV-EL') { B.beforePut = once; return; }
+    const theirs = clone(B.docs['EXEC-DIV-EL'].doc);   // Toru posts a reading in Execution meanwhile
+    theirs.kpiUpdates.push({ id: 'UPD-TH-live-1', kpiId: 'KPI-EL-2026Q4-01-3-1', value: 0.7, timestamp: T0, note: '' });
+    B.save('EXEC-DIV-EL', theirs);
+  };
+  B.beforePut = once;
+  editEnd(s, 'A week more');
+  await settle(s, 800);
+  s.eq('the portfolio, a refused division PUT, the merged one', B.puts().map((r) => [r.path, r.status]), [['/state/portfolio', 200], ['/state/EXEC-DIV-EL', 412], ['/state/EXEC-DIV-EL', 200]]);
+  const el = B.docs['EXEC-DIV-EL'].doc;
+  s.eq('both on the broker', [pvOf(el, EL1).slice(2).map((v) => v.kind), el.kpiUpdates.some((u) => u.id === 'UPD-TH-live-1')], [['lock', 'objective'], true]);
+  s.eq('and on the page', [pvOf(s.c.D.docs['EXEC-DIV-EL'], EL1).length, s.c.D.docs['EXEC-DIV-EL'].kpiUpdates.some((u) => u.id === 'UPD-TH-live-1')], [4, true]);
+  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
+  lockWrites(B);
+  s.clean('merged division document');
+});
+
+step('412 where Execution wrote a version too: Planning’s go after theirs, renumbered, and nothing is lost', async () => {
+  const B = lockedBroker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  const once = (r) => {
+    if (r.path !== '/state/EXEC-DIV-EL') { B.beforePut = once; return; }
+    const theirs = clone(B.docs['EXEC-DIV-EL'].doc);   // Toru commits Revise OKR as v3 meanwhile
+    theirs.planVersions.push({ id: 'PV-' + EL1 + '-3', objectiveId: EL1, v: 3, kind: 'okr', committedDay: s.c.D.today, committedBy: 'toru@celadyne.com', reason: 'HFR', snapshot: clone(theirs.planVersions[1].snapshot) });
+    B.save('EXEC-DIV-EL', theirs);
+  };
+  B.beforePut = once;
+  editEnd(s, 'A week more');
+  await settle(s, 800);
+  s.eq('the portfolio, a refused division PUT, the merged one', B.puts().map((r) => [r.path, r.status]), [['/state/portfolio', 200], ['/state/EXEC-DIV-EL', 412], ['/state/EXEC-DIV-EL', 200]]);
+  s.eq('their v3, then Planning’s as v4 and v5', pvOf(B.docs['EXEC-DIV-EL'].doc, EL1).map((v) => [v.id, v.v, v.kind || '']).slice(2),
+    [['PV-' + EL1 + '-3', 3, 'okr'], ['PV-' + EL1 + '-4', 4, 'lock'], ['PV-' + EL1 + '-5', 5, 'objective']]);
+  s.eq('the page has the same', pvOf(s.c.D.docs['EXEC-DIV-EL'], EL1).map((v) => v.v), [1, 2, 3, 4, 5]);
+  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
+  await settle(s, 3000);
+  s.eq('nothing more written', B.puts().length, 3);
+  lockWrites(B);
+  s.clean('renumbered');
+});
+
+step('the plan lock: deleting a locked objective PUTs the portfolio (gone, and the log’s record) and its division’s Locked and Deleted versions', async () => {
+  const B = lockedBroker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  const o = obj(s.c.D.portfolio, EL1);
+  go(s, 'Structure');
+  s.click('More actions for ' + o.statement);
+  s.click('Delete');
+  s.click('Delete objective', { within: 'Editor' });
+  s.eq('a reason first: nothing deleted, nothing written', [!!obj(s.c.D.portfolio, EL1), B.puts().length], [true, 0]);
+  s.type('Why it’s deleted', 'Tera cancelled the program', { within: 'Editor' });
+  s.click('Delete objective', { within: 'Editor' });
+  s.ok(hasToast(s, 'Objective deleted. Recorded as v4, Deleted, in Plan locks on the Overview.'), 'deleted, and says where it’s recorded');
+  await settle(s, 800);
+  s.eq('the portfolio and Electrolyzer’s document, by calm-1', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-1'], ['/state/portfolio', 200, 'calm-1']]);
+  const P1 = B.docs.portfolio.doc;
+  s.eq('gone from the plan; the log names it', [!!obj(P1, EL1), P1.planLockLog.map((r) => [r.act, r.reason, r.statement, r.doc])],
+    [false, [['locked', 'Freeze for the customer review', undefined, undefined], ['deleted', 'Tera cancelled the program', o.statement, 'EXEC-DIV-EL']]]);
+  const vs = pvOf(B.docs['EXEC-DIV-EL'].doc, EL1);
+  s.eq('v3 Locked (its record), v4 Deleted, with the plan as it stood', vs.slice(2).map((v) => [v.v, v.kind, v.reason, v.committedBy, v.snapshot.obj && v.snapshot.obj.statement]),
+    [[3, 'lock', 'Freeze for the customer review', 'corey@celadyne.com', o.statement], [4, 'deleted', 'Tera cancelled the program', 'corey@celadyne.com', o.statement]]);
+  const bare = (d) => { const x = clone(d); s.ns.REPAIR.exec(x); delete x.planVersions; return JSON.stringify(x); };
+  s.eq('nothing else in the division’s document changed', bare(B.docs['EXEC-DIV-EL'].doc), bare(SEED.docs['EXEC-DIV-EL']));
+  await settle(s, 3000);
+  s.eq('nothing more written', B.puts().length, 2);
+  go(s, 'Overview');
+  s.eq('Plan locks lists it', s.vals.plk.panel.rev.map((x) => [x.name, x.v, x.kind]), [[o.statement, 'v4', 'Deleted']]);
+  lockWrites(B);
+  s.clean('deleted');
+});
+
 /* ===================================================================== load phases */
 step('no token: today\'s message, a way to Settings, and no request at all', async () => {
   const B = broker();
@@ -800,6 +936,23 @@ step('Settings: no simulations; the broker section works on the real connection'
   s.expect('No token set — add one to load live data.');
   s.eq('stale plan stays to read, not to change', [s.vals.sh.ready, s.c.ctx.ro], [true, true]);
   s.eq('nothing written', B.puts().length, 0);
+});
+
+/* December 8: a change still waiting to save when the person turns the read-only preview on is saved all the same
+   (the random walk once left "Saving…" on a read-only page for good); a ?readonly page still writes nothing (above) */
+step('a change waiting when the read-only preview goes on is saved, then the page is read-only', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  editObjective(s, 'Cut stack cost 18%', 'Cut stack cost 18% by Q1');
+  s.click('Settings');
+  s.check('Preview the read-only view', true);
+  s.eq('read-only at once, the save still waiting', [s.c.state.ro, B.puts().length], [true, 0]);
+  await settle(s, 3000);
+  s.eq('then saved', [B.puts().map((r) => r.path + ' ' + r.status), s.c.state.save.state, obj(B.docs.portfolio.doc, 'OBJ-EL-2027Q1-01').statement], [['/state/portfolio 200'], 'saved', 'Cut stack cost 18% by Q1']);
+  s.eq('still read-only: nothing else can change', s.c.mutate((D) => { D.portfolio.units[0].name = 'x'; }), false);
+  await settle(s, 3000);
+  s.eq('nothing more written', B.puts().length, 1);
+  s.clean('saved before read-only');
 });
 
 step('the link builder: Copy link carries the token, the screen never shows it, Open goes to the link', async () => {
@@ -1052,7 +1205,11 @@ step('two changes of the years in a row: one request at a time, and the last one
      years step checks those) */
   const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage') && !(r.method === 'PATCH' && /^\/prefs\//.test(r.path)));
   R.ok(writes.length > 0, 'the suite made writes to check');
-  R.eq('every write is a PUT of the portfolio by calm-1, or of the Orders document in the switch', writes.filter((r) => !(r.method === 'PUT' && (r.path === '/state/portfolio' || r.path === '/state/orders') && r.client === 'calm-1')).map((r) => r.method + ' ' + r.path), []);
+  /* and a division's document for the plan lock (December 8): its steps check what those PUTs hold */
+  const div = (r) => /^\/state\/(EXEC|BIZ)-/.test(r.path);
+  R.eq('every write is a PUT of the portfolio by calm-1, or of the Orders document in the switch, or a plan-lock version', writes.filter((r) => !(r.method === 'PUT' && r.client === 'calm-1' && (r.path === '/state/portfolio' || r.path === '/state/orders' || (div(r) && LOCKW.has(r))))).map((r) => r.method + ' ' + r.path), []);
+  R.eq('division documents: only in the plan-lock steps', writes.filter((r) => div(r)).length, writes.filter((r) => div(r) && LOCKW.has(r)).length);
+  R.ok(writes.filter((r) => div(r)).length >= 5, 'and those steps wrote some');
   R.eq('the Orders document: the switch’s two PUTs and no more', writes.filter((r) => r.path === '/state/orders').map((r) => r.status), [412, 200]);
   R.eq('never a gantt-view read or write', ALL.filter((r) => /gantt-view/.test(r.path)).length, 0);
   R.eq('no request ever left for another address', FOREIGN, []);

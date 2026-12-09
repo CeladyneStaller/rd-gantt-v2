@@ -41,7 +41,7 @@ const pasteLink = (url) => {
 
 /* ---- today's helpers, re-implemented from the template ---- */
 const execMap = () => { const m = {}; Object.keys(D().docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = D().docs[k]; }); return m; };
-const em = () => RD.withPortfolio(P(), execMap());
+const em = () => RD.withPortfolio(P(), Object.assign(execMap(), D().spec || {}));   // and Product spec's documents (December 8)
 const poolOf = (pm) => { const out = []; Object.keys(pm).forEach((k) => ((pm[k] && pm[k].kpis) || []).forEach((x) => out.push(x))); return out; };
 const kindOf = (divId) => RD.divisionKind((P().divisions || []).find((d) => d.id === divId));
 const docOf = (divId) => D().docs[(kindOf(divId) === 'biz' ? 'BIZ-' : 'EXEC-') + divId] || null;

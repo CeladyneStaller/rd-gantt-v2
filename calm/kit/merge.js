@@ -114,5 +114,24 @@ const MERGE = (function () {
     const value = merge(base, mine, theirs, cx, '');
     return { ok: cx.ok, value: value, clashes: cx.clashes };
   }
-  return { three: three, same: same };
+  /* a division's document (the plan lock, December 8): versions this page added to an objective's Plan history while
+     another editor added theirs go after theirs, renumbered (v and id), so the merge keeps both and the history stays
+     in order. -> mine, or a copy with its new versions renumbered */
+  function versionsAfter(base, mine, theirs) {
+    const had = {};
+    ((base && base.planVersions) || []).forEach((v) => { if (v && v.id != null) had[v.id] = 1; });
+    const theirNew = ((theirs && theirs.planVersions) || []).filter((v) => v && !had[v.id]);
+    if (!theirNew.length || !mine || !Array.isArray(mine.planVersions)) return mine;
+    const top = {}, hit = {};
+    ((theirs && theirs.planVersions) || []).forEach((v) => { if (v) top[v.objectiveId] = Math.max(top[v.objectiveId] || 0, Number(v.v) || 0); });
+    theirNew.forEach((v) => { hit[v.objectiveId] = 1; });
+    const out = clone(mine);
+    out.planVersions.filter((v) => v && !had[v.id] && hit[v.objectiveId]).sort((a, b) => (Number(a.v) || 0) - (Number(b.v) || 0)).forEach((v) => {
+      const nv = ++top[v.objectiveId];
+      v.v = nv;
+      v.id = 'PV-' + v.objectiveId + '-' + nv;
+    });
+    return out;
+  }
+  return { three: three, same: same, versionsAfter: versionsAfter };
 })();

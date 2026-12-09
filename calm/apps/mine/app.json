@@ -23,7 +23,8 @@
     "fmea",
     "step",
     "etb",
-    "review"
+    "review",
+    "plk"
   ],
   "flags": []
 }

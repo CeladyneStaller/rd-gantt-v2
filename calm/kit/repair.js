@@ -17,16 +17,17 @@
                                         (RD.migrateProblem), milestone step due dates as ISO strings
      REPAIR.spec(doc)                   missing lists, legacy KPI links and host types, colliding
                                         ids renumbered (today's L356–384); returns true if ids moved
-     REPAIR.autoPass(doc, divId, P, today)
+     REPAIR.autoPass(doc, divId, P, today, spec)
                                         a gate with no passed date whose targets are all met is passed
-                                        today ("auto"), as today's first render does. Returns the
+                                        today ("auto"), as today's first render does (spec: the SPEC-
+                                        documents, for a target inherited from Product spec). Returns the
                                         number of gates passed. This one is a real change and is saved.
    Structural repairs are not saved on their own: they go out with the next real change, as today.
    ========================================================================== */
 const REPAIR = (function () {
   function arr(o, keys) { keys.forEach((k) => { if (!Array.isArray(o[k])) o[k] = []; }); }
   function obj(o, keys) { keys.forEach((k) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); }
-  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState'];
+  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState', 'planLockLog'];   // planLockLog: the plan lock's records (December 8), so two pages' first ones merge
   const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans', 'assumptions', 'issues', 'dependencies'];
   const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees', 'raidSeq'];
   const SPEC_LISTS = ['keyResults', 'stageGates', 'kpis', 'kpiUpdates'];
@@ -119,11 +120,11 @@ const REPAIR = (function () {
   /* a gate bound to an order's agreement or shipment passes with that step only, whatever its targets read
      (November 10: one gate per order carries the requirements and passes when the order ships) */
   function followsStep(g) { return !!g.orderId && (g.orderPasses === 'answer' || g.orderPasses === 'shipped'); }
-  function autoPass(doc, divId, P, today) {
+  function autoPass(doc, divId, P, today, spec) {
     if (!doc || !(doc.stageGates || []).length) return 0;
     const m = {};
     m[divId] = doc;
-    const em = RD.withPortfolio(P, m);
+    const em = RD.withPortfolio(P, Object.assign(m, spec || {}));   // a target inherited from Product spec counts (December 8)
     let n = 0;
     doc.stageGates.forEach((g) => {
       if (g && g.actualDate == null && !followsStep(g) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }

@@ -456,9 +456,14 @@ function execScenarios() {
     doc(s).risks.push({ rid: 'r-test', objectiveId: EL1, problem: 'Membrane thinning', gateId: 'SG-EL-2026Q4-01-4', status: 'open', knowns: [], modes: [] });
     doc(s).stageGateEdges.push({ fromGate: 'SG-EL-2026Q4-01-4', toGate: 'SG-EL-2026Q4-01-5', lagDays: 2 });
     s.render();
+    /* December 8: a product KPI in Product spec reads the gate's target */
+    const tk = doc(s).kpis.find((k) => k.hostType === 'stageGate' && k.hostId === 'SG-EL-2026Q4-01-4');
+    s.c.D.portfolio.kpis.find((k) => k.id === 'KPI-PRD-EL-1-1').sources = [tk.id];
+    s.c.D.version++; s.render();
     menuOf(s, 'SG-EL-2026Q4-01-4');
     s.click('Delete gate', { within: gk('SG-EL-2026Q4-01-4') });
     s.ok(s.c.state.dlg && /1 target, 2 predecessor links and 1 FMEA gate link/.test(s.c.state.dlg.body), 'confirm lists the loss: ' + (s.c.state.dlg && s.c.state.dlg.body));
+    s.ok(s.c.state.dlg && s.c.state.dlg.body.indexOf('Product spec’s “Rated stack power” (product Tera stack) reads its value from its target and will stop. This cannot be undone.') >= 0, 'and the product KPI that reads it (December 8)');
     s.click('Cancel', { within: 'Delete this gate?' });
     s.ok(!!gate(s, 'SG-EL-2026Q4-01-4'), 'cancel keeps it');
     s.click('Post-test teardown and SEM', { within: wsKey(W2) });
@@ -614,6 +619,10 @@ function execScenarios() {
     const ids = ['SG-EL-2026Q4-02-1', 'SG-EL-2026Q4-02-2', 'SG-EL-2026Q4-02-3'];
     const kpiIds = doc(s).kpis.filter((k) => k.hostType === 'stageGate' && ids.indexOf(k.hostId) >= 0).map((k) => k.id);
     s.ok(doc(s).kpiUpdates.some((u) => kpiIds.indexOf(u.kpiId) >= 0), 'there are readings to lose');
+    /* December 8: a product KPI in Product spec reads one of their targets */
+    s.c.D.portfolio.kpis.find((k) => k.id === 'KPI-PRD-EL-1-1').sources = [kpiIds[0]];
+    s.c.D.version++; s.render();
+    s.ok(s.vals.gates.shWsDel && s.vals.gates.shWsDel.lossText.indexOf('Their 1 target, 1 reading and 1 FMEA gate link go too. Product spec’s “Rated stack power” (product Tera stack) reads its value from their target and will stop. This cannot be undone.') >= 0, 'the choice says the product KPI stops reading: ' + (s.vals.gates.shWsDel && s.vals.gates.shWsDel.lossText));
     s.click('Continue', ED);
     s.eq('gates gone', doc(s).stageGates.filter((g) => g.objectiveId === EL2).length, 0);
     s.eq('their KPIs gone', doc(s).kpis.filter((k) => kpiIds.indexOf(k.id) >= 0).length, 0);

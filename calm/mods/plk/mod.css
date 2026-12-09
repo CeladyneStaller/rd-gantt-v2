@@ -1,0 +1,63 @@
+/* plan lock (December 8): the head chip and its menu, the tabs' notes, Revise OKR, Plan history and compare, Planning's Settings and Overview panel, Edit objective's reason */
+.plk-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.plk-chip:hover{border-color:var(--field-hover);color:var(--ink)}
+.plk-chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.plk-chip.warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+.plk-menu{top:42px;left:0;width:340px}
+.plk-mtext{padding:6px 10px;font-size:13px;color:var(--ink-2);line-height:1.45}
+.plk-notewrap{padding:0 20px 12px}
+.plk-note{align-items:center}
+.plk-ic{flex:none}
+.tag.plk-rev{margin-left:8px;background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink);vertical-align:middle}
+.tag.plk-lockchip{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.plk-kr{display:flex;flex-direction:column;gap:10px;margin:0;padding:14px 16px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.plk-kr.new{border-color:var(--ok-line);background:var(--ok-soft)}
+.plk-kr.del{opacity:.6;border-style:dashed}
+.plk-kr.del .in{text-decoration:line-through}
+.plk-krh{display:flex;align-items:center;gap:8px}
+.plk-krh .push{margin-left:auto}
+.plk-sub{display:flex;flex-direction:column;gap:6px}
+.plk-sub .lab{font-size:12px;font-weight:600;color:var(--muted)}
+.plk-kpi{display:grid;grid-template-columns:minmax(0,1fr) 92px 88px 80px 72px;align-items:center;gap:6px 10px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.plk-kpi .push{justify-self:end}
+.plk-kpi .plk-was{grid-column:1/-1}
+.plk-step{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.plk-kpi.chg,.plk-step.chg{background:var(--warn-soft);border-color:var(--warn-line)}
+.plk-kpi.new,.plk-step.new{background:var(--ok-soft);border-color:var(--ok-line)}
+.plk-kpi.del,.plk-step.del{opacity:.55;text-decoration:line-through}
+.plk-kname{font-weight:600;min-width:0}
+.plk-num{width:88px}
+.plk-unit{width:76px}
+.plk-kpi .plk-num,.plk-kpi .plk-unit{width:100%}
+.plk-unitw{min-width:0}
+.plk-was{font-size:12px;color:var(--warn-ink)}
+.plk-wasrow{flex-basis:100%;padding-left:2px}
+.plk-why{flex:1 1 100%}
+.plk-why .ta{min-height:52px}
+.plk-addkr{max-width:320px}
+.plk-hist{border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.plk-cline .plk-add{color:var(--ok-ink)}
+.plk-cline .plk-rem{color:var(--bad-ink)}
+.plk-ph{padding:12px 20px 4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.plk-tog{align-items:center;font-weight:600}
+.plk-days{align-items:center}
+.plk-days .sel{width:auto;min-width:120px}
+.plk-clines{display:flex;flex-direction:column;gap:2px}
+.plk-cline{padding:5px 2px;font-size:13.5px;line-height:1.45}
+.plk-cline .plk-vh{display:block;margin-top:12px;padding-bottom:4px;border-bottom:1px solid var(--line-3);font-size:12.5px;font-weight:600;color:var(--muted)}
+.plk-cline:first-child .plk-vh{margin-top:0}
+.plk-cline .strong{font-weight:600}
+.plk-cline .plk-vsub{display:block;padding-left:18px;color:var(--ink-2)}
+.plk-hist .li,.plk-revrow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:start;gap:12px}
+.plk-revrow{grid-template-columns:96px minmax(0,1fr)}
+.tag.plk-chg{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+.plk-hbtns{align-items:stretch}
+.plk-qs{display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.plk-q{display:grid;grid-template-columns:84px 120px minmax(0,1fr);align-items:center;gap:12px;min-height:28px}
+.plk-panel .ph{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.plk-panel .ph .push{margin-left:auto;align-self:center}
+.plk-foot{padding:10px 20px 14px;border-top:1px solid var(--line-3)}
+.ped-plk{display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.ped-plk .lab{font-weight:600;color:var(--ink-2);font-size:13px}
+.ped-plk .plk-cline{padding:2px 0}
+.plk-ltag{margin-left:6px;font-weight:500}

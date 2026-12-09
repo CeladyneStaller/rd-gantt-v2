@@ -1,0 +1,26 @@
+<sc-if value="{{plk.panel}}" hint-placeholder-val="{{true}}">
+<section class="panel plk-panel" aria-label="Plan locks" data-k="plk-panel">
+  <div class="ph"><h2 class="h2">Plan locks</h2><span class="sub">{{plk.panel.lede}}</span><sc-if value="{{plk.panel.canLockQ}}" hint-placeholder-val="{{true}}"><button class="btn sm push" type="button" onClick="{{plk.panel.lockQ}}">{{plk.panel.lockQLabel}}</button></sc-if></div>
+  <sc-if value="{{plk.panel.hasOpen}}" hint-placeholder-val="{{true}}">
+    <div class="plk-ph">{{plk.panel.openHead}}</div>
+    <sc-for list="{{plk.panel.open}}" as="x" hint-placeholder-count="3">
+      <div class="li" data-k="{{x.k}}"><div class="col g2 grow"><span class="row g8"><span class="strong">{{x.name}}</span><sc-if value="{{x.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag plk-chg">{{x.tag}}</span></sc-if></span><span class="sub">{{x.sub}}</span></div><sc-if value="{{x.can}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{x.go}}">{{x.act}}</button></sc-if></div>
+    </sc-for>
+  </sc-if>
+  <sc-if value="{{plk.panel.hasUnl}}" hint-placeholder-val="{{false}}">
+    <div class="plk-ph">{{plk.panel.unlHead}}</div>
+    <sc-for list="{{plk.panel.unl}}" as="x" hint-placeholder-count="1">
+      <div class="li" data-k="{{x.k}}"><div class="col g2 grow"><span class="strong">{{x.name}}</span><span class="sub">{{x.sub}}</span></div><sc-if value="{{x.can}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{x.go}}">{{x.act}}</button></sc-if></div>
+    </sc-for>
+  </sc-if>
+  <div class="plk-ph">{{plk.panel.revHead}}</div>
+  <sc-for list="{{plk.panel.rev}}" as="x" hint-placeholder-count="2">
+    <div class="li plk-revrow" data-k="{{x.k}}">
+      <div class="col g2 gates-hv"><span class="strong">{{x.v}}</span><span class="{{x.kindCls}}"><span class="dot"></span>{{x.kind}}</span></div>
+      <div class="col g2 grow"><span class="strong">{{x.name}}</span><span class="sub">{{x.sub}}</span><sc-if value="{{x.hasChips}}" hint-placeholder-val="{{true}}"><div class="row wrap g4"><sc-for list="{{x.chips}}" as="c" hint-placeholder-count="2"><span class="{{c.cls}}">{{c.t}}</span></sc-for></div></sc-if></div>
+    </div>
+  </sc-for>
+  <sc-if value="{{plk.panel.noRev}}" hint-placeholder-val="{{false}}"><div class="empty">No revisions since locking this quarter.</div></sc-if>
+  <sc-if value="{{plk.panel.hasRunOn}}" hint-placeholder-val="{{false}}"><div class="plk-foot sub">{{plk.panel.runOn}}</div></sc-if>
+</section>
+</sc-if>

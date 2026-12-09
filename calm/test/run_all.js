@@ -29,6 +29,8 @@ SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Plannin
 SUITES.push(['raid.js', '']);   // the RAID log's engine (December 5)
 SUITES.push(['gantt_years.js', '']);   // the years the Gantt's timeframe grid offers (December 7)
 SUITES.push(['okr_layers.js', '']);   // layered OKRs: what a key result scores with objectives under it (December 7)
+SUITES.push(['sources.js', '']);   // product KPIs and model specifications that read objective KPIs: the engine (December 8)
+SUITES.push(['sc_ssrc.js', B('Spec-A.dc.html')]);   // and Product spec's screens for them
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_okr.js', B(b + '.dc.html')]); });   // and their screens
 SUITES.push(['sc_raid.js', B('Main.dc.html')], ['sc_raid.js', B('Sales-A.dc.html')]);   // and its screens in Execution and Sales
 SUITES.push(['usage_engine.js', '']);   // the Usage page's figures (November 30)
@@ -41,6 +43,7 @@ SUITES.push(['sc_oa.js', B('Orders-A.dc.html')]);   // the Orders app's screens 
 ['Sales-A', 'Main', 'Mine-A', 'Plan-A'].forEach((b) => { SUITES.push(['sc_ord.js', B(b + '.dc.html')]); });
 SUITES.push(['ptype.js', '']);   // product types by model: a model's type, a line's, the import, the engine's (December 7)
 ['Plan-A', 'Sales-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptype.js', B(b + '.dc.html')]); });   // and their screens
+['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_plk.js', B(b + '.dc.html')]); });   // the plan lock: its rules, then every board (December 8)
 ['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
 
 const LIMIT = Math.max(2, Math.min(8, require('os').cpus().length));

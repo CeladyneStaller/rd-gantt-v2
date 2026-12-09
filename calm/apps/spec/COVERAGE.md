@@ -162,6 +162,19 @@ Legend: `[x]` done as today · `[~]` changed (reason) · `[ ]` not done (reason)
 ## §21 decisions (mine)
 - 2 range target erased by the spec editor — fixed. 3 silent loss of progress / sub-specs when linking — warned. 4 dangling references after deleting a spec — fixed. 5 unsaved typing lost on re-render — fixed (all sheets keep drafts). 6 polling doesn't refresh the pickers — fixed. 7 wrong "latest reads" hint — fixed. 8 import without confirmation or repairs — fixed. (1 is S-comp's sub-product picker.)
 
+## Product KPIs that read objective KPIs (December 8, mods/ssrc; not in today's app)
+Corey, December 8: "The product KPI just needs the ability to read the KPI value from the objective KPI … if I add a new
+product, I need recreate all KPIs downstream to be linked." Built from the canvas "Product spec & Execution: product KPIs
+read objective KPIs" with decisions D-1 to D-7 (`mods/ssrc/mod.js`). Tests: `test/sc_ssrc.js` (Product spec),
+`test/sources.js` (the engine, with its mutants), `test/sc_spec_live.js` (the writes), `test/sc_kpi.js`, `test/sc_kr.js`,
+`test/sc_gates.js` (Execution's side), and the browser walk-through's "Product KPIs read objective KPIs".
+- [x] A: Read from objective KPIs… in a product KPI's menu and a model metric's (specification or component; not a linked one), and on their editors' Reads from objective KPIs line (Change what it reads… once it reads some). Same name and unit on top; a different unit is warned on the ticked row; notes when the KPI has readings of its own (they outrank) or KPIs linked to it (the newest reading counts). Its button is off while what is ticked is what the KPI reads already ("Read from none" on a KPI that reads nothing, until something is ticked).
+- [x] B: the Product KPIs panel offers, for a product KPI that reads nothing and has nothing linked to it, the objective KPI with the same name and unit (this product's objectives first, then the newest reading): Read it, Read all.
+- [x] C: Add from objectives…: each ticked objective KPI becomes a product KPI with its name, unit and direction (pass or fail stays pass or fail), the product's own target typed beside it, reading the KPI it came from. One a KPI of this product reads already shows "Already read by “‹name›”" and can't be ticked (a tick another save overtakes is dropped, not added twice); one another product reads is still offered. A row ticks by its name as well as its box.
+- [x] The filtered list both sheets share: search (KPI, key result, gate, tag, objective); Quarter (this quarter and later to start), Division (the product's), Product (this product in A, every product in C; No product), Owner, Unit, each choice counting what it holds under the others and leaving out the empty ones; Key results, Stage-gates, With readings; objectives fold (three or fewer, or a search, open by themselves; Open all, Fold all); Reset filters; ticks kept when hidden ("1 ticked not shown"), Ticked only. Filters are not an unsaved change.
+- [x] Rows: "Reads KR1 of “Qualify the 10-cell short…”" / "Reads 2 objective KPIs" / "Reads nothing now" (a source deleted in Execution), and "From SG-A1, Oct 9" beside the value.
+- [x] Writes: a product KPI's `sources` through the portfolio write, a model metric's in the SPEC document; nothing to Execution's documents.
+
 ## Data (b)
 - [x] Spec document `SPEC-‹div›`: `keyResults[]`, `stageGates[]`, `kpis[]`, `kpiUpdates[]`, `modelSpec{}` — in `C.D.spec`; blank document on first use; export / import.
 - [x] Product specification (`keyResults`): id (RD.allocId keyResult, e.g. KR-EL-1-1-5), objectiveId, statement, notes, trackingType, progress, subKrs.

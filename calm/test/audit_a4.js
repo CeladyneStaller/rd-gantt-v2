@@ -1344,7 +1344,8 @@ const ruleBand = (x) => (x == null ? 'No score yet' : x >= 80 ? 'On track' : x >
   const mine = sites.filter((k) => {
     const m = s0.parsed.srcmap[k.split('@')[1]];
     if (!m) return false;
-    if (m[0] === 'mods/ssub/slot-main.html') { const src = require('fs').readFileSync(path.join(__dirname, '..', m[0]), 'utf8').split('\n')[m[1] - 1] || ''; return /ssub\.prod|\{\{pk\./.test(src); }
+    /* not the December 8 sites (Add from objectives…, the suggestions, a KPI's Read from objective KPIs…): test/sc_ssrc.js fires those */
+    if (m[0] === 'mods/ssub/slot-main.html') { const src = require('fs').readFileSync(path.join(__dirname, '..', m[0]), 'utf8').split('\n')[m[1] - 1] || ''; return /ssub\.prod|\{\{pk\./.test(src) && !/addFrom|readAll|pk\.src\}\}/.test(src); }
     return m[0] === 'shell' && /onkeydown/i.test(k) && /aria-label="Editor"/.test(require('fs').readFileSync(path.join(__dirname, '..', 'apps/spec/shell.html'), 'utf8').split('\n')[m[1] - 1] || '');
   });
   const missed = mine.filter((k) => !HIT.has(k.toLowerCase()));

@@ -184,5 +184,39 @@ const base = {
   R2.portfolio(P);
   eq('repairing again changes nothing', JSON.stringify(P), before);
 }
+/* 17. a division's document (the plan lock, December 8: Planning's Locked and Objective versions merge rather than drop
+   when Execution saved first): versions added on each side are both kept; the same version written twice clashes */
+{
+  const ex = { keyResults: [{ id: 'KR-1', objectiveId: 'OBJ-1', statement: 'Hold 1.85 V' }], kpis: [], stageGates: [{ id: 'SG-1', objectiveId: 'OBJ-1', name: 'Build', plannedDate: 10 }],
+    planVersions: [{ id: 'PV-OBJ-1-1', objectiveId: 'OBJ-1', v: 1, kind: 'lock', committedDay: 5, reason: 'plan as locked', snapshot: { gates: [] } }] };
+  const mine = clone(ex);
+  mine.planVersions.push({ id: 'PV-OBJ-2-1', objectiveId: 'OBJ-2', v: 1, kind: 'lock', committedDay: 9, reason: 'locked with Q4', snapshot: { gates: [] } });
+  const theirs = clone(ex);
+  theirs.planVersions.push({ id: 'PV-OBJ-1-2', objectiveId: 'OBJ-1', v: 2, kind: 'okr', committedDay: 9, reason: 'HFR', snapshot: { gates: [] } });
+  theirs.stageGates[0].actualDate = 9;
+  const m = MERGE.three(ex, mine, theirs);
+  eq('both versions kept, their gate passed', [m.ok, m.value.planVersions.map((v) => v.id), m.value.stageGates[0].actualDate], [true, ['PV-OBJ-1-1', 'PV-OBJ-1-2', 'PV-OBJ-2-1'], 9]);
+  const mine2 = clone(ex);
+  mine2.planVersions.push({ id: 'PV-OBJ-1-2', objectiveId: 'OBJ-1', v: 2, kind: 'objective', committedDay: 9, reason: 'Dates', snapshot: { gates: [] } });
+  const m2 = MERGE.three(ex, mine2, theirs);
+  eq('the same version written on both sides, as is: a clash', [m2.ok, m2.clashes.length > 0], [false, true]);
+  mine2.planVersions.push({ id: 'PV-OBJ-1-3', objectiveId: 'OBJ-1', v: 3, kind: 'objective', committedDay: 9, reason: 'More', snapshot: { gates: [] } },
+    { id: 'PV-OBJ-2-1', objectiveId: 'OBJ-2', v: 1, kind: 'lock', committedDay: 9, reason: 'other objective', snapshot: { gates: [] } });
+  const r2 = MERGE.versionsAfter(ex, mine2, theirs);
+  eq('renumbered after theirs, in order; another objective’s untouched', r2.planVersions.map((v) => [v.id, v.v, v.reason]),
+    [['PV-OBJ-1-1', 1, 'plan as locked'], ['PV-OBJ-1-3', 3, 'Dates'], ['PV-OBJ-1-4', 4, 'More'], ['PV-OBJ-2-1', 1, 'other objective']]);
+  eq('mine itself unchanged', mine2.planVersions[1].v, 2);
+  const m3 = MERGE.three(ex, r2, theirs);
+  eq('then both histories merge', [m3.ok, m3.value.planVersions.filter((v) => v.objectiveId === 'OBJ-1').map((v) => [v.v, v.kind])], [true, [[1, 'lock'], [2, 'okr'], [3, 'objective'], [4, 'objective']]]);
+  eq('nothing of theirs new: mine as it is', MERGE.versionsAfter(ex, mine2, ex) === mine2, true);
+}
+/* 18. the plan lock's records (December 8): two pages' first ones both kept, once a load has repaired the list in */
+{
+  const P0 = clone(base); REPAIR.portfolio(P0);
+  eq('repair adds the records list', P0.planLockLog, []);
+  const a = clone(P0); a.planLockLog.push({ id: 'LK-OBJ-1-1', objectiveId: 'OBJ-1', act: 'locked', day: 5, by: 'a@x', reason: '' });
+  const b = clone(P0); b.planLockLog.push({ id: 'LK-OBJ-2-1', objectiveId: 'OBJ-2', act: 'locked', day: 5, by: 'b@x', reason: '' });
+  eq('both kept', MERGE.three(P0, a, b).value.planLockLog.map((r) => r.id), ['LK-OBJ-2-1', 'LK-OBJ-1-1']);
+}
 console.log(PASS + ' passed, ' + FAIL + ' failed');
 if (FAIL) process.exitCode = 1;

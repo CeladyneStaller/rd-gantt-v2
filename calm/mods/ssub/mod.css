@@ -56,3 +56,7 @@
 .ssub-badges{margin-top:4px}
 .ssub-pkmenu{display:inline-block}
 .ssub-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* December 8 (mods/ssrc): objective KPIs with the same name and unit as product KPIs that read nothing yet */
+.ssub-sugg{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin:0 20px 14px;border:1px solid var(--accent-line);border-radius:10px;background:var(--accent-soft)}
+.ssub-sugg .row{align-items:center}
+.ssub-sugg .sub{color:var(--ink-2)}

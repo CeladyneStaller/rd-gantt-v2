@@ -1,0 +1,30 @@
+/* Product KPIs and model specifications that read objective KPIs (December 8): the two sheets and the Product KPIs panel's suggestions */
+.ssrc-obj{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:var(--surface)}
+.ssrc-obj + .ssrc-obj{margin-top:6px}
+.ssrc-oh{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;background:var(--surface-2);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ssrc-oh:hover{background:var(--press)}
+.ssrc-oh[aria-expanded="true"]{border-bottom:1px solid var(--line-2)}
+.ssrc-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line-2);cursor:pointer}
+.ssrc-oh + .ssrc-row{border-top:0}
+.ssrc-row.on{background:var(--accent-soft)}
+div.ssrc-row{cursor:default}
+.ssrc-lab{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;cursor:pointer}
+.ssrc-row.has .ssrc-lab{cursor:default}
+.ssrc-tag{flex:none;min-width:46px;font-size:12px;font-weight:650;color:var(--ink-2)}
+.ssrc-last{flex:none;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ssrc-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+.ssrc-sugg .ssrc-row{border:1px solid var(--accent-line);border-radius:10px;background:var(--surface)}
+.ssrc-sugg .ssrc-row.on{background:var(--accent-soft)}
+.ssrc-list{gap:8px}
+.ssrc-fb{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:8px;margin:0 -22px 2px;padding:10px 22px;background:var(--surface);border-bottom:1px solid var(--line-2)}
+.ssrc-q{flex:1 1 100%;width:auto;height:32px}
+.ssrc-sel{flex:0 1 auto;max-width:210px}
+.ssrc-sep{width:1px;height:18px;background:var(--line);margin:0 2px}
+.ssrc-sum{min-height:26px}
+.ssrc-fb .push{margin-left:auto}
+.ssrc-chev{flex:none;color:var(--muted);transition:transform .15s}
+.ssrc-chev.open{transform:rotate(90deg)}
+.ssrc-n{flex:none;white-space:nowrap}
+.ssrc-none{display:flex;align-items:center;gap:10px;padding:16px 12px;border:1px dashed var(--line);border-radius:10px}
+.ssrc-tgt .in{width:76px}
+.ssrc-rule{max-width:420px}

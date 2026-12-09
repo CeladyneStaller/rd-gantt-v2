@@ -461,6 +461,20 @@ const SSUB = {
       sub: 'Shared by ' + (nModels === 1 ? 'the one model' : 'all ' + nModels + ' models') + ' of ' + pname + '. Specifications and components link to them from Link a metric.',
       canEdit: !ro,
       add: () => { if (!C.guard()) return; SSPEC.openMetric(C, ctx, host, null); },
+      /* December 8 (mods/ssrc): C, product KPIs made from objective KPIs; B, suggestions by name and unit */
+      hasSrc: typeof SSRC !== 'undefined', addFrom: () => SSRC.openAdd(C, ctx, pid),
+      sugg: typeof SSRC !== 'undefined' && open && !ro ? SSRC.suggestions(C, ctx, pid) : [],
+      get hasSugg() { return this.sugg.length > 0; },
+      get suggHead() { const n = this.sugg.length; return n === 1 ? 'An objective KPI has the same name and unit as one of these' : n + ' objective KPIs have the same name and unit as these'; },
+      readAll: () => {
+        const sg = SSRC.suggestions(C, ctx, pid);
+        if (!sg.length || !C.guard()) return;
+        sspecPortfolioWrite(C, ctx, (D) => { sg.forEach((x) => { const k = (D.portfolio.kpis || []).find((y) => y.id === x.kpiId); if (k) k.sources = [x.srcId]; }); },
+          F.plural(sg.length, 'product KPI') + ' now ' + (sg.length === 1 ? 'reads its' : 'read their') + ' objective ' + (sg.length === 1 ? 'KPI.' : 'KPIs.'));
+      },
+      get readAllLabel() { return 'Read all ' + this.sugg.length; },
+      get readAllAria() { return 'Read the objective KPI suggested for each of ' + this.sugg.length + ' product KPIs'; },
+      get suggMany() { return this.sugg.length > 1; },
       rows: open ? mt.rows : [],
       has: open && mt.rows.length > 0, empty: open && !mt.rows.length,
       emptyText: 'No product KPIs yet. Add one to give every model of ' + pname + ' the same target to link to.'

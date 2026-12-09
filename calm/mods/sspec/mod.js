@@ -248,6 +248,9 @@ function sspecMetricTable(C, ctx, host, opts) {
       const n = sspecChildCount(k, AK);
       badges.push({ text: 'Defines ' + F.plural(n, 'link'), title: n === 1 ? 'Another metric links to this one' : n + ' metrics link to this one' });
     }
+    /* a KPI that reads objective KPIs (December 8, mods/ssrc) says which, and where its value came from */
+    const si = typeof SSRC !== 'undefined' ? SSRC.rowInfo(C, ctx, k) : null;
+    if (si) badges.push(si.badge);
     if (k.gates) {
       const gk = (doc.keyResults || []).find((r) => r.id === k.gates);
       badges.push({ text: 'Gates ' + (gk ? (gk.statement || gk.id) : k.gates), title: 'A gate for a product specification: a different measure of the same requirement. It keeps its own target and readings and does not count in that specification’s score.' });
@@ -255,7 +258,7 @@ function sspecMetricTable(C, ctx, host, opts) {
     const rk = pkey + '|' + k.id;
     const readVal = reads[rk] != null ? reads[rk] : '';
     const menuId = 'sspec.m.' + pkey + '|' + k.id;
-    const sample = parts.expected != null && cv != null ? parts.n + ' of ' + parts.expected + ' readings' : '';
+    const sample = [si && si.from ? si.from : '', parts.expected != null && cv != null ? parts.n + ' of ' + parts.expected + ' readings' : ''].filter(Boolean).join(', ');
     const canDrag = !ro && !isProd && rows0.length > 1;
     const isHot = !!drag && drag.table === tkey && hot === 'row:' + pkey + '|' + k.id && drag.id !== k.id;
     const lifted = !!drag && drag.table === tkey && drag.id === k.id;
@@ -287,6 +290,10 @@ function sspecMetricTable(C, ctx, host, opts) {
       currentTitle: cv == null ? 'No reading yet' : String(cv) + (unit ? ' ' + unit : ''),
       currentCls: cv == null ? 'muted' : 'num',
       sample, hasSample: !!sample,
+      /* A (December 8): a product KPI, or a model's own metric, may read objective KPIs */
+      canSrc: typeof SSRC !== 'undefined' && SSRC.canRead(k, AK),   // a product KPI or a model's own metric; the menu is only drawn to someone who may edit
+      srcLabel: (k.sources || []).length ? 'Change what it reads…' : 'Read from objective KPIs…',
+      src: () => { C.closeMenus(); SSRC.openPick(C, ctx, k.id); },
       sampleCls: parts.partial ? 'sub tx-warn' : 'sub',
       score: F.score(s),
       scoreCls: sspecScoreCls(s),
@@ -566,7 +573,7 @@ function sspecMetricSheetVM(C, ctx, sh) {
   const specs = (ctx.specs || (ctx.doc.keyResults || []).filter((r) => r.objectiveId === ctx.modelId));
   const save = () => sspecSaveMetric(C, ctx);
   const hostName = isProd ? sspecProductName(ctx, data.hostId) : isKr ? sspecSpecName(ctx, data.hostId) : sspecCompName(ctx, data.hostId);
-  return {
+  return Object.assign({
     title: (data.kpiId ? 'Edit ' : 'Add ') + noun,
     sub: isProd ? 'On product ' + hostName + ', shared by all its models' : (isKr ? 'On specification ' : 'On component ') + hostName,
     name: d.name, onName: C.bindDraft('name'),
@@ -593,7 +600,16 @@ function sspecMetricSheetVM(C, ctx, sh) {
     save,
     onKey: sspecKeyNav(C, save),
     cancel: () => C.closeSheet()
-  };
+  }, sspecReadsVM(C, ctx, data.kpiId));
+}
+/* December 8 (mods/ssrc): an editor's "Reads from objective KPIs" line, for a KPI that exists and may read them */
+function sspecReadsVM(C, ctx, kpiId) {
+  const none = { hasReads: false, readsText: '', readsLabel: '', reads: null };
+  if (typeof SSRC === 'undefined' || !kpiId) return none;   // a read-only view opens no editor, and SSRC.openPick asks C.guard()
+  const AK = sspecAK(ctx);
+  const k = AK.find((x) => x.id === kpiId);
+  if (!k || !SSRC.canRead(k, AK) || !(k.hostType === 'product' || k.objectiveId === ctx.modelId)) return none;
+  return { hasReads: true, readsText: SSRC.readsText(C, ctx, k), readsLabel: (k.sources || []).length ? 'Change what it reads…' : 'Read from objective KPIs…', reads: () => SSRC.openPick(C, ctx, k.id) };
 }
 
 /* ============================================================ LINK A METRIC (L1341–1430) */
@@ -961,6 +977,8 @@ function sspecSpecSheetVM(C, ctx, sh) {
     lo: d.kpiLo, onLo: C.bindDraft('kpiLo'), hi: d.kpiHi, onHi: C.bindDraft('kpiHi'),
     unit: d.kpiUnit, onUnit: C.bindDraft('kpiUnit'),
     linkedNote, hasLinkedNote: !!linkedNote,
+    /* December 8 (mods/ssrc): the specification's metric may read objective KPIs */
+    readsKpi: pk && (sh.d.trackingType || 'kpi') === 'kpi' ? sspecReadsVM(C, ctx, pk.id) : sspecReadsVM(C, ctx, null),
     kpiHint: 'These fields set the specification’s primary metric, named after the statement. Readings are posted from the specification’s metric table.',
     subs, hasSubs: subs.length > 0, noSubs: !subs.length,
     subScore: ws == null ? 'No score yet' : 'Weighted score ' + F.score(ws),

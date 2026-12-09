@@ -208,11 +208,15 @@ const ORDERS = (function () {
         if (r !== false && docOf(C)) { try { ORD.calcAll(C.D.orders, C.D.docs, { keyOf: (id) => execKey(C, id), writable: execWritable }); } catch (e) { try { console.error('[calm] orders: area and volume readings failed', e); } catch (x) { /* ignore */ } } }
         return r;
       };
+      /* plan lock (December 8, mods/plk): what orders change in a locked plan goes ahead and is recorded From orders */
+      let plk0 = null, caughtNow = [];
+      try { if (typeof PLK !== 'undefined' && PLK.ordersBefore) plk0 = PLK.ordersBefore(C); } catch (e) { plk0 = null; }
       const ok = orig.call(C, fn2, opts);
       if (ok && before && docOf(C)) {
         try {
           const ch = ORD.sync(C.D.orders, C.D.docs, before, syncOpt(C));
           const caught = catchUp(C);
+          caughtNow = caught;
           if (syncMilestones(C)) C.D.version = (C.D.version || 0) + 1;
           if (caught.length) {
             C.D.version = (C.D.version || 0) + 1;
@@ -225,6 +229,9 @@ const ORDERS = (function () {
             if (o) C.toast(ORD.label(o) + ': ' + m.step + (m.kind === 'marked' ? ' is done on the order.' : m.kind === 'unmarked' ? ' is open again on the order.' : ' moved with its gate; the agreed ship date stays.'), 'ok');
           }
         } catch (e) { try { console.error('[calm] orders: keeping the bound tile and gates in step failed', e); } catch (x) { /* ignore */ } }
+      }
+      if (ok && plk0 && Object.keys(plk0).length) {
+        try { if (PLK.ordersAfter(C, plk0, caughtNow)) C.D.version = (C.D.version || 0) + 1; } catch (e) { try { console.error('[calm] plan lock: recording what orders changed failed', e); } catch (x) { /* ignore */ } }
       }
       return ok;
     };

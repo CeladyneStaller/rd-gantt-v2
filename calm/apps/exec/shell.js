@@ -17,7 +17,8 @@
      divs           this app's divisions, unit order then division order
      div, divId     the selected division (in All divisions, the division of the objective on screen)
      docKey, doc    'EXEC-DIV-EL' / 'BIZ-DIV-BD' and that document (always exists)
-     em             RD.withPortfolio(P, { [divId]: doc }) — the exact map the live app hands the engine
+     em             C.engineMap({ [divId]: doc }): the portfolio, this division's document and the specification
+                    documents (an inherited target from Product spec counts in the scores, December 8)
      spec           D.spec (SPEC-<div> documents, link targets)
      allObjs        every objective in the division (portfolio records, plan order)
      all            Sales' All divisions is on: the sidebar lists every business division's objectives
@@ -1021,7 +1022,7 @@ function APP_CTX(C) {
   const docKey = divId ? shellDocKey(divId) : '';
   if (docKey && !D.docs[docKey]) D.docs[docKey] = shellBlankDoc();
   const doc = docKey ? D.docs[docKey] : shellBlankDoc();
-  const em = RD.withPortfolio(P, divId ? { [divId]: doc } : {});
+  const em = C.engineMap(divId ? { [divId]: doc } : {});
   const allObjs = loaded && divId ? shellAllObjs(D, divId) : [];
   if (!all) {
     sideObjs = allObjs;
@@ -1290,7 +1291,7 @@ function shellAllGroups(C, ctx) {
     const list = ctx.objs.filter((x) => x.divisionId === d.id);
     const here = d.id === ctx.divId;
     const doc = here ? ctx.doc : (D.docs[shellDocKey(d.id)] || shellBlankDoc());
-    const em = here ? ctx.em : RD.withPortfolio(ctx.P, { [d.id]: doc });
+    const em = here ? ctx.em : C.engineMap({ [d.id]: doc });
     const head = { div: d.name || d.id, hasDiv: true, divCls: di ? 'shl-dgrp gap' : 'shl-dgrp' };
     const none = { div: '', hasDiv: false, divCls: '' };
     if (!list.length) {

@@ -737,6 +737,8 @@ T.del = () => {
     d.kpis.push({ id: 'KPI-TEST-MEMBER', objectiveId: ctx(s).objId, hostType: 'stageGate', hostId: gate.id, linkParent: ids[0], linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 5 });
     d.kpis.push({ id: 'KPI-TEST-BORROW', objectiveId: ctx(s).objId, hostType: 'stageGate', hostId: gate.id, name: 'Borrowed spread', targetType: 'statistical', statistic: 'cv', readsFrom: ids[0], direction: 'down', target: 5, unit: '%', order: 6 });
     s.render();
+    /* December 8: a product KPI in Product spec reads one of its KPIs */
+    if (!SALES) { s.c.D.portfolio.kpis.find((k) => k.id === 'KPI-PRD-EL-1-1').sources = ids.slice(); s.c.D.version++; s.render(); }   // all of them: named once
     const reads = d.kpiUpdates.filter((u) => ids.indexOf(u.kpiId) >= 0).length;
     const tag = row(s, id).tag;
     s.click('Actions for ' + tag);
@@ -748,6 +750,9 @@ T.del = () => {
     s.ok(body.indexOf('1 KPI elsewhere that links to it') >= 0, 'names the linked KPI elsewhere');
     s.ok(body.indexOf('1 KPI that borrows its sample (Borrowed spread) goes back to its own readings.') >= 0, 'names the borrower');
     if (!SALES) s.ok(body.indexOf('The milestone target Cell voltage at 2 A/cm² will stop reading from it.') >= 0, 'names the milestone target fed by it');
+    if (!SALES) s.ok(body.indexOf('Product spec’s “Rated stack power” (product Tera stack) reads its value from ' + (own.length === 1 ? 'its KPI' : 'one of its KPIs') + ' and will stop.') >= 0, 'names the product KPI that reads it (December 8): ' + body);
+    if (!SALES) s.eq('named once, though it reads ' + ids.length + ' of them', body.split('“Rated stack power”').length - 1, 1);
+    if (SALES) s.ok(body.indexOf('Product spec') < 0, 'Sales: nothing in Product spec reads a Sales KPI');
     s.click('Cancel', { within: 'Delete ' + tag + '?' });
     s.ok(!!kr(s, id), 'cancel keeps it');
     const pool = d.kpis.concat(s.c.D.portfolio.kpis);
@@ -758,6 +763,7 @@ T.del = () => {
     s.click('Delete key result', { within: 'Delete ' + tag + '?' });
     const d2 = doc(s);
     s.eq('KR gone', !!kr(s, id), false);
+    if (!SALES) { delete s.c.D.portfolio.kpis.find((k) => k.id === 'KPI-PRD-EL-1-1').sources; s.c.D.version++; s.render(); }
     s.eq('its KPIs gone', d2.kpis.filter((k) => ids.indexOf(k.id) >= 0).length, 0);
     s.eq('their readings gone', d2.kpiUpdates.filter((u) => ids.indexOf(u.kpiId) >= 0).length, 0);
     const m2 = d2.kpis.find((k) => k.id === 'KPI-TEST-MEMBER');
@@ -1076,6 +1082,41 @@ T.tokens = () => {
 };
 
 /* ===================================================== 15. local fuzz of states the board-wide walk rarely reaches */
+/* ===================================================== plan lock (December 8, mods/plk; test/sc_plk.js has the rest) */
+/* plan locks on, Q4 2026 locked Oct 8 (seven days after it started), turned on long before */
+function lockPlan(s) { s.c.D.portfolio.planLock = { on: true, days: 7, since: 2400 }; s.c.D.version = (s.c.D.version || 0) + 1; return s.render(); }
+T.planLock = () => {
+  const s = sim();
+  tab(s); lockPlan(s);
+  const first = (s.vals.kr.rows || [])[0];
+  s.step('a locked plan: the tab says so, and its key results change through Revise OKR', () => {
+    s.ok(!!s.vals.plk.kr && s.vals.plk.kr.locked === true, 'the tab is locked');
+    s.expect('Locked Oct 8. Check-ins stay open; changes to key results go through Revise OKR.');
+    s.ok(!s.has('Add key result'), 'no Add key result');
+    s.ok(!!first && first.canPlan === false && first.canEdit === true, 'no plan edits on a key result; check-ins stay (' + (first && first.tag) + ')');
+    if (first.hasMenu) {
+      s.click('Actions for ' + first.tag);
+      s.ok(!s.has('Edit key result') && !s.has('Delete key result') && !s.has('Duplicate key result'), 'its menu has no Edit, Duplicate or Delete');
+      s.ok(SALES ? false : s.has('Connect data', { within: 'Actions for ' + first.tag }), 'Execution keeps Connect data');
+      s.c.closeMenus(); s.render();
+    } else s.ok(SALES, 'Sales: no menu left on a locked key result');
+    s.clean('locked tab');
+  });
+  s.step('Plan history and Revise OKR open their sheets', () => {
+    s.click('Plan history', { within: 'Key results' });
+    s.eq('Plan history', [top(s).kind, s.vals.plk.shHist.title], ['plk.hist', 'Plan history']);
+    s.c.closeAllSheets(); s.render();
+    s.click('Revise OKR', { within: 'Key results' });
+    s.eq('Revise OKR', [top(s).kind, s.vals.plk.shRv.title], ['plk.rv', 'Revise OKR']);
+    s.c.closeAllSheets(); s.render();
+  });
+  s.step('a stale Add key result is refused, with the way it changes instead', () => {
+    s.vals.kr.add(); s.render();
+    s.ok(!top(s), 'no editor opened');
+    s.ok(toastSeen(s, 'The plan is locked: key results and their targets change through Revise OKR, with a reason.'), 'it says how');
+  });
+};
+
 T.localFuzz = () => {
   const { parsed } = load(file);
   const mineLine = (line) => { const src = parsed.srcmap[line]; return !!(src && /^mods\/kr\//.test(src[0])); };
@@ -1098,7 +1139,8 @@ T.localFuzz = () => {
     ['KPI editor', (s) => { tab(s); const id = SALES ? 'KR-BD-2026Q4-01-2' : 'KR-EL-2026Q4-01-1'; edit(s, row(s, id).tag); s.c.setDraft({ openKpi: 0 }); s.render(); }],
     ['legacy editor', (s) => { legacySetup(s); edit(s, 'KR' + (SALES ? '3' : '1')); }],
     ['sub-key result sheet', (s) => { legacySetup(s); edit(s, 'KR' + (SALES ? '3' : '1')); s.click('Add sub-key result'); }],
-    ['read-only', (s) => { tab(s); s.c.setState({ ro: true, kr_open: {} }); s.render(); }]
+    ['read-only', (s) => { tab(s); s.c.setState({ ro: true, kr_open: {} }); s.render(); }],
+    ['plan locked', (s) => { tab(s); lockPlan(s); }]
   ];
   let problems = 0, fires = 0;
   states.forEach(([label, setup]) => {

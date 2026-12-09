@@ -259,6 +259,7 @@ const PGT = {
     if (!dd) return false;
     const n = Math.abs(dd);
     const word = n === 7 ? 'a week' : F.plural(n, 'day');
+    if (entity === 'objective' && typeof PLK !== 'undefined' && PLK.refuse(C, id, 'objective')) return false;
     return C.mutate((D) => {
       const P = D.portfolio;
       const list = entity === 'milestone' ? P.milestones : entity === 'initiative' ? P.initiatives : P.objectives;
@@ -1031,7 +1032,8 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
 PGT.canShift = function (C, ctx, n) {
   if (ctx.ro || ctx.present || n.synthetic || n.ptr) return false;   // a pointer row moves nothing: its row under the objective above does
   const r = n.rec;
-  if (n.entity === 'objective') return PGT.fin(r.plannedStart) && PGT.fin(r.plannedEnd) && !PGT.objEnd(ctx, r);
+  if (n.entity === 'objective') return PGT.fin(r.plannedStart) && PGT.fin(r.plannedEnd) && !PGT.objEnd(ctx, r)
+    && !(typeof PLK !== 'undefined' && PLK.state(C, r, C.D.today).locked);   // plan lock (N-5): a locked objective's dates change in Edit objective, with a reason
   if (n.entity === 'initiative') return PGT.fin(r.plannedStart) && PGT.fin(r.plannedEnd);
   if (n.entity === 'milestone') return PGT.fin(r.plannedDate) && r.completedDate == null && !PGT.paused(ctx.P, r);
   return false;
@@ -1119,6 +1121,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     if (qr && fin(o.plannedStart) && fin(o.plannedEnd) && (o.plannedEnd > qr.end || o.plannedStart < qr.start)) {
       fact('Heads-up', 'Its dates run outside ' + F.q(o.quarter) + ', its quarter tag', 'tx-warn');
     }
+    if (typeof PLK !== 'undefined') { const ls = PLK.state(C, o, C.D.today); if (ls.locked) fact('Plan', 'Locked ' + F.dayY(ls.since) + '. Its dates change in Edit objective, with a reason.'); }   // plan lock (N-5)
     shiftActs();
     if (!ro) { act('Edit objective', () => PGT.ped.edit(C, ctx, 'objective', o.id)); act('Add objective under it', () => PGT.addUnder(C, ctx, o)); }
     act('Show lineage', () => PGT.ped.lineage(C, ctx, 'objective', o.id), 'q');

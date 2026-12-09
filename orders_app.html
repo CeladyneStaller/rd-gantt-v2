@@ -961,6 +961,71 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .ord-said .k{font-size:12px;font-weight:600;color:var(--muted)}
 @media (max-width:700px){.ord-brec{grid-template-columns:minmax(0,1fr)}}
 
+/* ---- mods/plk/mod.css */
+/* plan lock (December 8): the head chip and its menu, the tabs' notes, Revise OKR, Plan history and compare, Planning's Settings and Overview panel, Edit objective's reason */
+.plk-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.plk-chip:hover{border-color:var(--field-hover);color:var(--ink)}
+.plk-chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.plk-chip.warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+.plk-menu{top:42px;left:0;width:340px}
+.plk-mtext{padding:6px 10px;font-size:13px;color:var(--ink-2);line-height:1.45}
+.plk-notewrap{padding:0 20px 12px}
+.plk-note{align-items:center}
+.plk-ic{flex:none}
+.tag.plk-rev{margin-left:8px;background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink);vertical-align:middle}
+.tag.plk-lockchip{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.plk-kr{display:flex;flex-direction:column;gap:10px;margin:0;padding:14px 16px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.plk-kr.new{border-color:var(--ok-line);background:var(--ok-soft)}
+.plk-kr.del{opacity:.6;border-style:dashed}
+.plk-kr.del .in{text-decoration:line-through}
+.plk-krh{display:flex;align-items:center;gap:8px}
+.plk-krh .push{margin-left:auto}
+.plk-sub{display:flex;flex-direction:column;gap:6px}
+.plk-sub .lab{font-size:12px;font-weight:600;color:var(--muted)}
+.plk-kpi{display:grid;grid-template-columns:minmax(0,1fr) 92px 88px 80px 72px;align-items:center;gap:6px 10px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.plk-kpi .push{justify-self:end}
+.plk-kpi .plk-was{grid-column:1/-1}
+.plk-step{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.plk-kpi.chg,.plk-step.chg{background:var(--warn-soft);border-color:var(--warn-line)}
+.plk-kpi.new,.plk-step.new{background:var(--ok-soft);border-color:var(--ok-line)}
+.plk-kpi.del,.plk-step.del{opacity:.55;text-decoration:line-through}
+.plk-kname{font-weight:600;min-width:0}
+.plk-num{width:88px}
+.plk-unit{width:76px}
+.plk-kpi .plk-num,.plk-kpi .plk-unit{width:100%}
+.plk-unitw{min-width:0}
+.plk-was{font-size:12px;color:var(--warn-ink)}
+.plk-wasrow{flex-basis:100%;padding-left:2px}
+.plk-why{flex:1 1 100%}
+.plk-why .ta{min-height:52px}
+.plk-addkr{max-width:320px}
+.plk-hist{border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.plk-cline .plk-add{color:var(--ok-ink)}
+.plk-cline .plk-rem{color:var(--bad-ink)}
+.plk-ph{padding:12px 20px 4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.plk-tog{align-items:center;font-weight:600}
+.plk-days{align-items:center}
+.plk-days .sel{width:auto;min-width:120px}
+.plk-clines{display:flex;flex-direction:column;gap:2px}
+.plk-cline{padding:5px 2px;font-size:13.5px;line-height:1.45}
+.plk-cline .plk-vh{display:block;margin-top:12px;padding-bottom:4px;border-bottom:1px solid var(--line-3);font-size:12.5px;font-weight:600;color:var(--muted)}
+.plk-cline:first-child .plk-vh{margin-top:0}
+.plk-cline .strong{font-weight:600}
+.plk-cline .plk-vsub{display:block;padding-left:18px;color:var(--ink-2)}
+.plk-hist .li,.plk-revrow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:start;gap:12px}
+.plk-revrow{grid-template-columns:96px minmax(0,1fr)}
+.tag.plk-chg{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+.plk-hbtns{align-items:stretch}
+.plk-qs{display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.plk-q{display:grid;grid-template-columns:84px 120px minmax(0,1fr);align-items:center;gap:12px;min-height:28px}
+.plk-panel .ph{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.plk-panel .ph .push{margin-left:auto;align-self:center}
+.plk-foot{padding:10px 20px 14px;border-top:1px solid var(--line-3)}
+.ped-plk{display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.ped-plk .lab{font-weight:600;color:var(--ink-2);font-size:13px}
+.ped-plk .plk-cline{padding:2px 0}
+.plk-ltag{margin-left:6px;font-weight:500}
+
 </style>
 <style>
 html,body{height:100%;margin:0}
@@ -1692,7 +1757,7 @@ const APP = "orders";
 const LIVE = true;
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:9065fd65beaad85b — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:1f025bb8ac662d57 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -2197,8 +2262,24 @@ const RD = (function () { var module = { exports: {} };
     for(var i=0;i<ids.length;i++){ var k=kpiById(ids[i], kpis); if(k) out.push(k); }
     return out;
   }
+  // A product KPI or a model's specification may READ objective KPIs (December 8, Corey: "The product KPI just
+  // needs the ability to read the KPI value from the objective KPI"). It names them in kpi.sources, as a milestone
+  // target does, because Product spec cannot write Execution's documents. Unlike a milestone's sources:
+  //   - each gives its OWN value: its own statistic over its own sample, as the objective's pages show it, and its
+  //     sample completeness travels with it (entry.sample, which sampleOfEntry takes), so the product scores that
+  //     value against its own target with the same discount;
+  //   - its own link elsewhere (a specification link up to a model, say) is no firewall here: the product names it;
+  //   - among everything that reaches the KPI, sources and KPIs linked to it alike, the NEWEST reading counts. A
+  //     reading posted on the KPI itself still outranks them all, as everywhere.
+  // A milestone target keeps its rules (best score, the milestone's statistic).
+  function readsObjectives(kpi, ex){ return ex.length>0 && kpi.hostType!=='milestone'; }
+  function newestReadingTs(kpiId, kpis, execDocs){
+    var k=kpiById(kpiId, kpis), r=latestReadingObj(k ? readingSourceId(k, kpis) : kpiId, execDocs);
+    return r ? (r.timestamp||0) : 0;
+  }
   // effectiveValueEntry: like effectiveValue but reports WHICH contributor won, so callers can name the
-  // source of a value. { value, src, own }.
+  // source of a value. { value, src, own }, and for a KPI that reads objective KPIs also via (the source or
+  // linked KPI it came through), ts (its newest reading) and, from a source, sample (that source's own).
   function effectiveValueEntry(kpi, kpis, execDocs, root, seen){
     seen=seen||{}; if(seen[kpi.id]) return null; seen[kpi.id]=1;
     if(kpi.pull){ var pv=pulledEntryValue(kpi, execDocs); return pv==null?null:{ value:pv, src:kpi.id, own:true, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }   // a pulled KPI: its statistic over what it pulls (see pulled KPIs)
@@ -2209,12 +2290,32 @@ const RD = (function () { var module = { exports: {} };
     var kids=childrenOf(kpi.id, kpis);
     var ex=sourcesOf(kpi, kpis);
     for(var j=0;j<ex.length;j++) if(kids.indexOf(ex[j])===-1) kids.push(ex[j]);   // explicit sources join the children
+    var reads=readsObjectives(kpi, ex), above=null;
+    if(reads){ above={}; for(var sk in seen) if(seen.hasOwnProperty(sk)) above[sk]=1; }   // each source walks on its own: only what is above it is off limits
     for(var i=0;i<kids.length;i++){ var lk=linkOf(kids[i],kpis);
-      if(lk.type==='specification') continue;                          // firewall: value does not flow up
-      var e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
-      if(e!=null && e.value!=null) pool.push({ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) });
+      var isSrc=reads && ex.indexOf(kids[i])!==-1;
+      if(!isSrc && lk.type==='specification') continue;                // firewall: value does not flow up
+      var e, smp=null;
+      if(isSrc){
+        var mine={}; for(var ak in above) mine[ak]=1;
+        e=effectiveValueEntry(kids[i], kpis, execDocs, null, mine);   // its own root: its own statistic
+        if(e!=null && e.value!=null) smp=sampleOfEntry(kids[i], kpis, execDocs, e);
+      } else e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
+      if(e!=null && e.value!=null){
+        var ent={ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) };
+        if(reads){ ent.via=kids[i].id; ent.ts=newestReadingTs(e.src, kpis, execDocs); if(smp) ent.sample=smp; }
+        pool.push(ent);
+      }
     }
     if(!pool.length) return null;
+    if(reads){
+      pool.sort(function(a,b){
+        if(a.own!==b.own) return a.own?-1:1;                         // a reading posted on it outranks what it reads
+        if((a.ts||0)!==(b.ts||0)) return (b.ts||0)-(a.ts||0);         // the newest reading counts
+        return precCmp(a.key, b.key);
+      });
+      return pool[0];
+    }
     // A milestone KPI draws from several sources at once and asks "did ANY of them meet the milestone?", so
     // the BEST-SCORING source wins — each contributor's value scored against THIS kpi's own target, not the
     // contributor's. (Pressure >= 40 bar fed by a 10 bar KR and a 40 bar KR -> the 40 bar KR wins.) A value
@@ -2301,6 +2402,7 @@ const RD = (function () { var module = { exports: {} };
   // from the root definer — the same record resolvedReadingValue takes the statistic from — so the
   // statistic and its completeness can never be measured over different data.
   function sampleOfEntry(kpi, kpis, execDocs, entry) {
+    if (entry && entry.sample) return entry.sample;   // read from an objective KPI: that KPI's own sample (December 8)
     var root = rootOf(kpi, kpis);
     var stat = !!root && root.targetType === 'statistical';
     var want = stat && !root.pull ? Number(root.readCount) : NaN;      // a pulled KPI's sample is what it pulls: never discounted
@@ -2935,7 +3037,15 @@ const RD = (function () { var module = { exports: {} };
   }
   function okrFullMap(execDocs) {
     var src = pullSourceFor(execDocs);
-    if (!src.__okrEm) pullHide(src, '__okrEm', withPortfolio(src.portfolio, src.docs));
+    if (!src.__okrEm) {
+      /* with the specification documents (December 8): a KPI of an objective under can take its target from a model's
+         or a product's specification in Product spec. The page's pull source carries them (Calm: spec); the Hub's
+         doesn't, but its map does, under their SPEC- keys */
+      var m = {}, k, sp = src.spec || execDocs || {};
+      for (k in src.docs) if (src.docs.hasOwnProperty(k)) m[k] = src.docs[k];
+      for (k in sp) if (sp.hasOwnProperty(k) && /^SPEC-/.test(k)) m[k] = sp[k];
+      pullHide(src, '__okrEm', withPortfolio(src.portfolio, m));
+    }
     return src.__okrEm;
   }
   var OKR_BUSY = {};   // objectives being scored right now: a loop in the stored links counts as no score, never forever
@@ -4266,7 +4376,7 @@ const RD = (function () { var module = { exports: {} };
   function capturePlanSnapshot(exec, portfolio, objId){
     var sets = ((exec && exec.stageGateSets) || [])
       .filter(function (s) { return s && s.objectiveId === objId; })
-      .map(function (s) { return { id: s.id, name: s.name || '', order: s.order || 0 }; })
+      .map(function (s) { var x = { id: s.id, name: s.name || '', order: s.order || 0 }; if (s.orderId) x.orderId = s.orderId; return x; })
       .sort(function (a, b) { return a.order - b.order; });
     var kpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'stageGate'; });
     var gates = ((exec && exec.stageGates) || [])
@@ -4277,14 +4387,36 @@ const RD = (function () { var module = { exports: {} };
             return { kpiId: k.id, name: k.name || '', direction: k.direction || '',
                      target: (k.target == null ? null : k.target), unit: k.unit || '' };
           });
-        return { id: g.id, setId: g.setId || null, name: g.name || '',
+        var x = { id: g.id, setId: g.setId || null, name: g.name || '',
                  plannedDate: (g.plannedDate == null ? null : g.plannedDate),
                  actualDate: (g.actualDate == null ? null : g.actualDate),
                  order: (g.order == null ? i : g.order), kpis: links };
+        if (g.orderId) x.orderId = g.orderId;   // a gate an order made: Plan history names the order (plan lock, December 8)
+        return x;
       })
       .sort(function (a, b) { return a.order - b.order; });
     var obj = ((portfolio && portfolio.objectives) || []).filter(function (o) { return o && o.id === objId; })[0];
-    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null };
+    /* the key results and the objective's own fields too (plan lock, December 8): a version records the whole plan, so
+       Plan history can say what a key result, a target or the objective's dates were at any version. A KPI keeps its
+       own fields (a linked one's inherited target isn't this objective's plan); a step keeps its order, if it follows one. */
+    var krKpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'keyResult'; });
+    var krs = ((exec && exec.keyResults) || [])
+      .filter(function (r) { return r && r.objectiveId === objId; })
+      .map(function (r) {
+        return { id: r.id, statement: r.statement || '', type: r.trackingType || 'kpi',
+                 kpis: krKpis.filter(function (k) { return k.hostId === r.id; }).map(function (k) {
+                   var y = { id: k.id, name: k.name || '', direction: k.direction || '', target: (k.target == null ? null : k.target),
+                            unit: k.unit || '', type: k.targetType || '', linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };
+                   if (k.orderId) y.orderId = k.orderId;
+                   return y;
+                 }),
+                 steps: (r.steps || []).filter(function (x) { return !!x; }).map(function (x) {
+                   return { id: x.id, name: x.name || '', due: x.due || '', weight: (x.weight == null || x.weight === '' ? null : x.weight), orderId: x.orderId || null };
+                 }) };
+      });
+    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null, krs: krs,
+             obj: obj ? { statement: obj.statement || '', quarter: obj.quarter || '', plannedStart: (obj.plannedStart == null ? null : obj.plannedStart),
+                          plannedEnd: (obj.plannedEnd == null ? null : obj.plannedEnd), owners: ownersOf(obj).slice() } : null };
   }
   function gatesById(snap){
     var m = {}; ((snap && snap.gates) || []).forEach(function (g) { m[g.id] = g; }); return m;
@@ -4386,7 +4518,11 @@ const RD = (function () { var module = { exports: {} };
      committed later. -> { day, v (Execution's version number, else null), kind: 'version' | 'recommit' }, or
      null when the plan was never revised. A revision takes in every delay known that day (cascade). */
   function planRevision(exec, objId){
-    var best = null, last = latestPlanVersion(exec, objId);
+    /* only a version that re-plans the stage-gates moves the schedule's baseline (plan lock, December 8): a Locked, Key
+       results, Objective or From orders version doesn't take in the delays known that day. Versions from before the
+       lock have no kind and are stage-gate revisions. */
+    var sched = planVersionsOf(exec, objId).filter(function (r) { return !r.kind || r.kind === 'gates' || r.kind === 'replan'; });
+    var best = null, last = sched.length ? sched[sched.length - 1] : null;
     if (last && (last.v || 0) >= 2 && last.committedDay != null && isFinite(last.committedDay)) best = { day: Number(last.committedDay), v: last.v, kind: 'version' };
     var cu = activeCatchupPlan(exec && exec.catchupPlans, objId);
     if (cu && cu.enactedDay != null && isFinite(cu.enactedDay) && (!best || Number(cu.enactedDay) > best.day)) best = { day: Number(cu.enactedDay), v: null, kind: 'recommit' };
@@ -7113,6 +7249,27 @@ class Component extends DCLogic {
   memo(key, fn) { const m = this._memo || (this._memo = {}); if (!(key in m)) m[key] = fn(); return m[key]; }
   /* another module's view model (computed once per render) */
   vmOf(name) { return this.memo('vm:' + name, () => this.computeVM(name)); }
+  /* December 8 (mods/ssrc): the KPIs in Product spec that READ an objective KPI (a product KPI's or a model metric's
+     `sources`), by the KPI they read: { [kpiId]: [{ k, where: 'product Tera stack' | 'model Tera 25-30-R5' }] }. A
+     milestone target's sources are Planning's and are not listed here. Execution, Sales and My Projects name them on a
+     KPI ("Read by Tera stack") and when deleting what they read. */
+  srcReaders() {
+    return this.memo('srcReaders', () => {
+      const P = (this.D && this.D.portfolio) || {}, idx = {};
+      const add = (k, where) => (k.sources || []).forEach((id) => { (idx[id] = idx[id] || []).push({ k: k, where: where }); });
+      (P.kpis || []).forEach((k) => { if (k && k.hostType === 'product' && (k.sources || []).length) { const p = (P.products || []).find((x) => x.id === k.hostId); add(k, 'product ' + (p ? p.name : k.hostId)); } });
+      Object.keys((this.D && this.D.spec) || {}).forEach((key) => (((this.D.spec[key] || {}).kpis) || []).forEach((k) => {
+        if (k && k.hostType !== 'milestone' && (k.sources || []).length) { const m = (P.models || []).find((x) => x.id === k.objectiveId); add(k, 'model ' + (m ? m.name : k.objectiveId)); }
+      }));
+      return idx;
+    });
+  }
+  /* "Product spec’s “Rated stack power” (product Tera stack)" for the readers of any of these KPIs, or '' */
+  srcReadersText(ids) {
+    const idx = this.srcReaders(), seen = new Set(), rs = [];
+    (ids || []).forEach((id) => (idx[id] || []).forEach((r) => { if (!seen.has(r.k.id)) { seen.add(r.k.id); rs.push(r); } }));
+    return rs.length ? { text: 'Product spec’s ' + F.list(rs.map((r) => '“' + (r.k.name || r.k.id) + '” (' + r.where + ')')), n: rs.length } : { text: '', n: 0 };
+  }
 
   /* -------------------------------------------- data changes (simulated save) */
   /* read-only: the preview / link flag, or an app rule about who may edit (APP_LOCKED) */
@@ -7135,13 +7292,21 @@ class Component extends DCLogic {
   }
   pullSource() {
     const D = this.D, s = this._pullSrc;
-    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s.today === D.today) return s;
+    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s._s === D.spec && s.today === D.today) return s;
     const docs = {};
     Object.keys(D.docs || {}).forEach((k) => { const m = /^(?:EXEC|BIZ)-(.+)$/.exec(k); if (m && D.docs[k]) docs[m[1]] = D.docs[k]; });
     /* the Orders document too (November 9): key results can read customer orders (RD's "orders as a source") */
-    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders };
+    /* the specification documents too (December 8): an objective's KPI can take its target from Product spec, and the
+       objectives under another (layered OKRs) are scored over this source */
+    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, spec: D.spec || {}, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders, _s: D.spec };
     return this._pullSrc;
   }
+  /* The map the engine works every score out over: the portfolio, these division documents (keyed by division) and
+     every specification document loaded (SPEC-<div>, Product spec's). A key result's or a gate's KPI can link up to a
+     model's or a product's specification KPI and inherit its target; without the specification documents the engine
+     can't see that target, so it left the KPI out of the key result's, the gate's and the objective's scores (and out
+     of auto-pass) while the KPI's own row showed a score (December 8). The Hub builds the same map. */
+  engineMap(docs) { return RD.withPortfolio(this.D.portfolio, Object.assign({}, docs || {}, this.D.spec || {})); }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only
      mode or when fn returns false. Pass { quiet:true } to skip the save indicator
      (view-only state that the real app also does not save). */
@@ -7536,7 +7701,26 @@ const MERGE = (function () {
     const value = merge(base, mine, theirs, cx, '');
     return { ok: cx.ok, value: value, clashes: cx.clashes };
   }
-  return { three: three, same: same };
+  /* a division's document (the plan lock, December 8): versions this page added to an objective's Plan history while
+     another editor added theirs go after theirs, renumbered (v and id), so the merge keeps both and the history stays
+     in order. -> mine, or a copy with its new versions renumbered */
+  function versionsAfter(base, mine, theirs) {
+    const had = {};
+    ((base && base.planVersions) || []).forEach((v) => { if (v && v.id != null) had[v.id] = 1; });
+    const theirNew = ((theirs && theirs.planVersions) || []).filter((v) => v && !had[v.id]);
+    if (!theirNew.length || !mine || !Array.isArray(mine.planVersions)) return mine;
+    const top = {}, hit = {};
+    ((theirs && theirs.planVersions) || []).forEach((v) => { if (v) top[v.objectiveId] = Math.max(top[v.objectiveId] || 0, Number(v.v) || 0); });
+    theirNew.forEach((v) => { hit[v.objectiveId] = 1; });
+    const out = clone(mine);
+    out.planVersions.filter((v) => v && !had[v.id] && hit[v.objectiveId]).sort((a, b) => (Number(a.v) || 0) - (Number(b.v) || 0)).forEach((v) => {
+      const nv = ++top[v.objectiveId];
+      v.v = nv;
+      v.id = 'PV-' + v.objectiveId + '-' + nv;
+    });
+    return out;
+  }
+  return { three: three, same: same, versionsAfter: versionsAfter };
 })();
 
 /* ================= kit/orders.js */
@@ -12346,8 +12530,10 @@ const OKRL = {
   P(C) { return C.D.portfolio; },
   /* every division's document, keyed by division (EXEC-DIV-EL -> DIV-EL), the shape the engine reads */
   docs(C) { return C.memo('okrl.docs', () => { const m = {}; Object.keys(C.D.docs || {}).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = C.D.docs[k]; }); return m; }); },
-  full(C) { return C.memo('okrl.full', () => RD.withPortfolio(C.D.portfolio, OKRL.docs(C))); },
-  kpisAll(C) { return C.memo('okrl.kpis', () => { const out = []; Object.keys(C.D.docs || {}).forEach((k) => ((C.D.docs[k] || {}).kpis || []).forEach((x) => out.push(x))); return out; }); },
+  full(C) { return C.memo('okrl.full', () => C.engineMap(OKRL.docs(C))); },   // with the specification documents
+  /* every KPI the engine reads them with: the documents', the portfolio's and Product spec's (a feeding KPI can take its
+     name, unit and target from a product's or a model's specification, December 8) */
+  kpisAll(C) { return C.memo('okrl.kpis', () => { const out = [], m = OKRL.full(C); Object.keys(m).forEach((k) => ((m[k] || {}).kpis || []).forEach((x) => out.push(x))); return out; }); },
   krsAll(C) { return C.memo('okrl.krs', () => { const out = []; Object.keys(C.D.docs || {}).forEach((k) => ((C.D.docs[k] || {}).keyResults || []).forEach((x) => { if (x) out.push(x); })); return out; }); },
   obj(C, id) { return (OKRL.P(C).objectives || []).find((o) => o.id === id) || null; },
   krsOf(C, objId) { return OKRL.krsAll(C).filter((kr) => kr.objectiveId === objId); },
@@ -12491,7 +12677,7 @@ const OKRL = {
   preview(C, childId, parent) {
     const P = OKRL.P(C);
     const objs = (P.objectives || []).map((o) => { if (o.id !== childId) return o; const x = Object.assign({}, o); if (parent) x.parent = parent; else delete x.parent; return x; });
-    return RD.withPortfolio(Object.assign({}, P, { objectives: objs }), OKRL.docs(C));
+    return RD.withPortfolio(Object.assign({}, P, { objectives: objs }), Object.assign({}, OKRL.docs(C), C.D.spec || {}));
   },
   /* who else counts toward key result krId of upId, this objective left out */
   others(C, krId, childId, upId) { return RD.okrKrLinks(OKRL.P(C), krId, upId).filter((x) => x.objective.id !== childId); },
@@ -12563,16 +12749,17 @@ const OKRL = {
                                         (RD.migrateProblem), milestone step due dates as ISO strings
      REPAIR.spec(doc)                   missing lists, legacy KPI links and host types, colliding
                                         ids renumbered (today's L356–384); returns true if ids moved
-     REPAIR.autoPass(doc, divId, P, today)
+     REPAIR.autoPass(doc, divId, P, today, spec)
                                         a gate with no passed date whose targets are all met is passed
-                                        today ("auto"), as today's first render does. Returns the
+                                        today ("auto"), as today's first render does (spec: the SPEC-
+                                        documents, for a target inherited from Product spec). Returns the
                                         number of gates passed. This one is a real change and is saved.
    Structural repairs are not saved on their own: they go out with the next real change, as today.
    ========================================================================== */
 const REPAIR = (function () {
   function arr(o, keys) { keys.forEach((k) => { if (!Array.isArray(o[k])) o[k] = []; }); }
   function obj(o, keys) { keys.forEach((k) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); }
-  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState'];
+  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState', 'planLockLog'];   // planLockLog: the plan lock's records (December 8), so two pages' first ones merge
   const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans', 'assumptions', 'issues', 'dependencies'];
   const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees', 'raidSeq'];
   const SPEC_LISTS = ['keyResults', 'stageGates', 'kpis', 'kpiUpdates'];
@@ -12665,11 +12852,11 @@ const REPAIR = (function () {
   /* a gate bound to an order's agreement or shipment passes with that step only, whatever its targets read
      (November 10: one gate per order carries the requirements and passes when the order ships) */
   function followsStep(g) { return !!g.orderId && (g.orderPasses === 'answer' || g.orderPasses === 'shipped'); }
-  function autoPass(doc, divId, P, today) {
+  function autoPass(doc, divId, P, today, spec) {
     if (!doc || !(doc.stageGates || []).length) return 0;
     const m = {};
     m[divId] = doc;
-    const em = RD.withPortfolio(P, m);
+    const em = RD.withPortfolio(P, Object.assign(m, spec || {}));   // a target inherited from Product spec counts (December 8)
     let n = 0;
     doc.stageGates.forEach((g) => {
       if (g && g.actualDate == null && !followsStep(g) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
@@ -12704,9 +12891,11 @@ const REPAIR = (function () {
 
    Shell hooks (all optional):
      APP_LIVE_PLAN(C) -> { roster, prefs, autoPass, createPortfolio, docs(P) -> [ids], writable(id) -> bool,
-                           quiet(id) -> bool }
+                           quiet(id) -> bool, merges(id) -> bool }
                                 createPortfolio: with no portfolio on the broker, load a blank one (Planning)
                                 quiet: a document whose changes the poll takes in without "Updated from another editor."
+                                merges: a division's document that merges like the portfolio when another editor saved
+                                first (Planning's plan-lock versions, December 8); other division documents reload
      APP_LIVE_READY(C, url)     after a load; `url` (the page's parameters, lower-case keys) on the first
                                 successful load only, null after that
      APP_LIVE_STATUS(C, s)      s = { phase, status } with phase 'loading' | 'ok' | 'notoken' | 'badtoken' |
@@ -12742,7 +12931,7 @@ const NET = (function () {
   }
   function plan(C) {
     const p = typeof APP_LIVE_PLAN === 'function' ? APP_LIVE_PLAN(C) : null;
-    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false }, p || {});
+    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false, merges: () => false }, p || {});
   }
   function now() { return Date.now(); }
 
@@ -12808,7 +12997,7 @@ const NET = (function () {
     repair(C, id, doc);
     const base = JSON.stringify(doc);
     const writable = !!p.writable(id);
-    if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today) && C.net) C.net.sinceSave = true;
+    if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec) && C.net) C.net.sinceSave = true;
     setObj(C, id, doc);
     reg[id] = { id: id, kind: kind, writable: writable, etag: resp ? String(resp.etag) : '0', version: resp ? Number(resp.version) || 0 : 0, base: base, missing: !resp };
     return doc;
@@ -12816,7 +13005,7 @@ const NET = (function () {
   function passOnLoad(C, id, p) {
     const doc = getObj(C, id);
     if (!doc || kindOf(id) !== 'exec' || !p.autoPass || !p.writable(id) || C.state.ro) return;
-    if (REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today)) {
+    if (REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec)) {
       C.D.version = (C.D.version || 0) + 1;      // a passed gate changes what other documents' pulled targets read
       if (C.net) C.net.sinceSave = true;
     }
@@ -12998,7 +13187,10 @@ const NET = (function () {
   }
   async function saveAll(C) {
     const n = C.net;
-    if (!n.loaded || C.state.ro) return true;
+    /* a read-only page writes nothing, but changes made before the person turned it read-only (Settings' preview,
+       Planning's present mode) still save: sinceSave is only ever set while the page was editable (December 8: the
+       random walk left one "Saving…" for good) */
+    if (!n.loaded || (C.state.ro && !n.sinceSave)) return true;
     const list = dirty(C);
     if (!list.length) { if (!n.offline) setSave(C, 'saved'); return true; }
     /* every change should come through C.mutate; a document that changed without one is a bug to find
@@ -13047,12 +13239,15 @@ const NET = (function () {
       notice(C, 'bad', 'Save conflict couldn’t resolve (' + (e.status || 'error') + ').');
       return;
     }
-    if (r.kind === 'portfolio' || r.kind === 'orders') {
+    const execMerge = r.kind === 'exec' && !!(n.plan && n.plan.merges && n.plan.merges(id));   // Planning's plan-lock versions
+    if (r.kind === 'portfolio' || r.kind === 'orders' || execMerge) {
       const ord = r.kind === 'orders';
-      const fix = ord ? REPAIR.orders : REPAIR.portfolio;
+      const fix = ord ? REPAIR.orders : execMerge ? REPAIR.exec : REPAIR.portfolio;
       const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' ? fresh.doc : REPAIR.blank(r.kind);
       fix(theirs);
-      const m = ord ? ORD.merge(JSON.parse(r.base), getObj(C, id), theirs, MERGE.three) : MERGE.three(JSON.parse(r.base), getObj(C, id), theirs);
+      const base0 = JSON.parse(r.base);
+      const mine = execMerge ? MERGE.versionsAfter(base0, getObj(C, id), theirs) : getObj(C, id);   // versions both added: this page's after theirs
+      const m = ord ? ORD.merge(base0, mine, theirs, MERGE.three) : MERGE.three(base0, mine, theirs);
       if (!m.ok) {
         warnOnce(r.kind + ' merge gave up: ' + m.clashes.join('; '));
         adopt(C, id, fresh);
@@ -13631,6 +13826,14 @@ function gxNewKpiId(doc, objId) {
   return RD.allocId('kpi', objId, ids);
 }
 /* what deleting these gates takes with it, for the confirm text (quiet: only what there is, '' for nothing) */
+/* December 8: Product spec's KPIs that read one of these gates' targets (mods/ssrc), as a sentence, or '' */
+function gxReadersText(C, doc, ids) {
+  const idset = new Set(ids);
+  const ks = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && idset.has(k.hostId)).map((k) => k.id);
+  const r = typeof C.srcReadersText === 'function' ? C.srcReadersText(ks) : { text: '', n: 0 };
+  const whose = ids.length === 1 ? 'its' : 'their';
+  return r.n ? r.text + (r.n === 1 ? ' reads' : ' read') + ' its value from ' + (ks.length === 1 ? whose + ' target' : 'one of ' + whose + ' targets') + ' and will stop. ' : '';
+}
 function gxLossText(doc, ids, quiet) {
   const idset = {}; ids.forEach((i) => { idset[i] = 1; });
   const ks = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && idset[k.hostId]);
@@ -13655,7 +13858,9 @@ function gxDocKeys(D) {
   const pre = APP === 'sales' ? ['BIZ-'] : APP === 'mine' ? ['EXEC-', 'BIZ-'] : ['EXEC-'];
   return Object.keys((D && D.docs) || {}).filter((k) => pre.some((p) => k.indexOf(p) === 0));
 }
-function gxEmOf(D, key) { const m = {}; m[String(key).replace(/^[A-Z]+-/, '')] = D.docs[key]; return RD.withPortfolio(D.portfolio, m); }
+/* a division's document with the portfolio and the specification documents (an inherited target from Product spec
+   counts, December 8; kit/core.js engineMap) */
+function gxEmOf(D, key) { const m = {}; m[String(key).replace(/^[A-Z]+-/, '')] = D.docs[key]; return RD.withPortfolio(D.portfolio, Object.assign(m, D.spec || {})); }
 function gxAtTargetMap(D, keys) {
   const m = {};
   keys.forEach((key) => {
@@ -13706,6 +13911,9 @@ function gxHook(C) {
 }
 
 /* ------------------------------------------------------------------ actions */
+/* plan lock (December 8, mods/plk): a plan edit on a locked objective is refused, with the way it changes instead */
+function gxLockRefuse(C, ctx, objId) { return typeof PLK !== 'undefined' && PLK.refuse(C, objId || ctx.objId, 'gates'); }
+function gxLocked(C, ctx) { return typeof PLK !== 'undefined' && PLK.locked(C, ctx); }
 function gxMutDoc(C, ctx, fn, msg) {
   const key = ctx.docKey;
   return C.mutate((D) => { const doc = D.docs[key]; if (!doc) return false; return fn(doc, D); }, msg ? { msg: msg } : {});
@@ -13736,6 +13944,7 @@ function gxOpenEdit(C, ctx, gid) {
 }
 function gxOpenAdd(C, ctx, setId) {
   if (!C.guard() || !ctx.objId) return;
+  if (gxLockRefuse(C, ctx)) return;
   const sets = gxSetsOf(ctx.doc, ctx.objId);
   C.setState({ gates_pend: [] });
   C.openSheet('gates.edit', { add: true, objId: ctx.objId }, {
@@ -13763,6 +13972,9 @@ function gxSaveGate(C, ctx, thenLink) {
   const pd = gxDateOrErr(C, d.planned, 'Planned date'); if (!pd.ok) return;
   const ad = gxDateOrErr(C, d.actual, 'Passed date'); if (!ad.ok) return;
   const status = GX_STATUS.some((s) => s[0] === d.status) ? d.status : 'pending';
+  /* plan lock: on a locked objective only its passed date and status save here; the rest goes through Revise plan */
+  const lockedNow = typeof PLK !== 'undefined' && PLK.lockedObj(C, sh.data.add ? (sh.data.objId || ctx.objId) : g0.objectiveId);
+  if (sh.data.add && gxLockRefuse(C, ctx, sh.data.objId || ctx.objId)) return;
   if (sh.data.add) {
     const objId = sh.data.objId || ctx.objId;
     const pend = (C.state.gates_pend || []).slice();
@@ -13795,7 +14007,7 @@ function gxSaveGate(C, ctx, thenLink) {
     return;
   }
   const id = sh.data.id;
-  const dirty = (f) => gxDirty(sh, f);
+  const dirty = (f) => gxDirty(sh, f) && (!lockedNow || f === 'actual' || f === 'status');
   const ok = gxMutDoc(C, ctx, (doc) => {
     const g = gxGate(doc, id);
     if (!g) return false;
@@ -13818,9 +14030,10 @@ function gxDeleteGate(C, ctx, gid) {
   if (!C.guard()) return;
   const g = gxGate(ctx.doc, gid);
   if (!g) return;
+  if (gxLockRefuse(C, ctx, g.objectiveId)) return;
   C.confirm({
     title: 'Delete this gate?',
-    body: gxLabel(ctx.doc, gid) + ' ' + (g.name || '') + ' is deleted with its ' + gxLossText(ctx.doc, [gid]) + '. This cannot be undone.',
+    body: gxLabel(ctx.doc, gid) + ' ' + (g.name || '') + ' is deleted with its ' + gxLossText(ctx.doc, [gid]) + '. ' + gxReadersText(C, ctx.doc, [gid]) + 'This cannot be undone.',
     ok: 'Delete gate', danger: true,
     onOk: () => {
       const ok = gxMutDoc(C, ctx, (doc) => { if (!gxGate(doc, gid)) return false; gxRemoveGates(doc, [gid]); }, 'Gate deleted.');
@@ -13837,6 +14050,7 @@ function gxDeleteGate(C, ctx, gid) {
 function gxDuplicate(C, ctx, gid, setId) {
   const g0 = gxGate(ctx.doc, gid);
   if (!g0) return;
+  if (gxLockRefuse(C, ctx, g0.objectiveId)) return;
   const sets = gxSetsOf(ctx.doc, g0.objectiveId);
   const target = sets.find((s) => s.id === setId);
   const into = setId && setId !== g0.setId && target ? ' into ' + (target.name || 'the other workstream') : '';
@@ -13868,6 +14082,7 @@ function gxStartDuplicate(C, ctx, gid) {
   if (!C.guard()) return;
   const g = gxGate(ctx.doc, gid);
   if (!g) return;
+  if (gxLockRefuse(C, ctx, g.objectiveId)) return;
   if (gxSetsOf(ctx.doc, g.objectiveId).length < 2) { gxDuplicate(C, ctx, gid, g.setId); return; }
   C.openSheet('gates.dup', { id: gid }, { to: g.setId || '' });
 }
@@ -13883,6 +14098,7 @@ function gxOpenCompletion(C, ctx, gid, stacked) {
 }
 function gxOpenWs(C, ctx, setId) {
   if (!C.guard() || !ctx.objId) return;
+  if (gxLockRefuse(C, ctx)) return;
   const s = setId ? (ctx.doc.stageGateSets || []).find((x) => x.id === setId) : null;
   C.openSheet('gates.ws', { id: s ? s.id : '' }, { name: s ? (s.name || '') : '', chained: s ? s.chained !== false : true });
 }
@@ -13891,6 +14107,7 @@ function gxDelWs(C, ctx, setId, stacked) {
   const doc = ctx.doc;
   const set = (doc.stageGateSets || []).find((s) => s.id === setId);
   if (!set) return;
+  if (gxLockRefuse(C, ctx, set.objectiveId)) return;
   const gates = gxGatesOf(doc, set.objectiveId).filter((g) => g.setId === setId);
   const others = gxSetsOf(doc, set.objectiveId).filter((s) => s.id !== setId);
   if (!gates.length) {
@@ -13914,6 +14131,7 @@ function gxApplyWsDel(C, ctx) {
   const doc = ctx.doc;
   const set = (doc.stageGateSets || []).find((s) => s.id === setId);
   if (!set) { C.closeAllSheets(); return; }
+  if (gxLockRefuse(C, ctx, set.objectiveId)) return;
   const ids = gxGatesOf(doc, set.objectiveId).filter((g) => g.setId === setId).map((g) => g.id);
   const others = gxSetsOf(doc, set.objectiveId).filter((s) => s.id !== setId);
   const choice = d.choice || (others.length ? 'move' : 'keep');
@@ -13936,6 +14154,7 @@ function gxApplyWsDel(C, ctx) {
 }
 function gxMoveWs(C, ctx, setId, toId, delta) {
   const objId = ctx.objId;
+  if (gxLockRefuse(C, ctx)) return false;
   return gxMutDoc(C, ctx, (doc) => {
     const list = gxSetsOf(doc, objId);
     const from = list.findIndex((s) => s.id === setId);
@@ -13954,11 +14173,13 @@ function gxRename(C, ctx) {
   const set = (ctx.doc.stageGateSets || []).find((s) => s.id === r.setId);
   C.setState({ gates_ren: null });
   if (!set || set.name === name) return;
+  if (gxLockRefuse(C, ctx, set.objectiveId)) return;
   gxMutDoc(C, ctx, (doc) => { const s = (doc.stageGateSets || []).find((x) => x.id === r.setId); if (!s) return false; s.name = name; }, 'Workstream renamed.');
 }
 function gxToggleChain(C, ctx, setId) {
   const set = (ctx.doc.stageGateSets || []).find((s) => s.id === setId);
   if (!set) return;
+  if (gxLockRefuse(C, ctx, set.objectiveId)) return;
   const next = set.chained === false;
   gxMutDoc(C, ctx, (doc) => { const s = (doc.stageGateSets || []).find((x) => x.id === setId); if (!s) return false; s.chained = next; },
     next ? 'Workstream chained: a gate finishing late pushes the next one.' : 'Workstream set to independent: its gates keep their own dates.');
@@ -13968,6 +14189,7 @@ function gxToggleChain(C, ctx, setId) {
 function gxOpenRevise(C, ctx) {
   if (!C.guard()) return;
   if (!ctx || !ctx.objId) return;
+  if (gxLocked(C, ctx) && !PLK.canRevise(C, ctx, PLK.ctxObj(C, ctx))) { C.toast('The plan is locked: only its owners, its division’s lead, the CTO and the CEO can revise it.', 'info'); return; }
   if (APP === 'sales') { gxOpenRecommit(C, ctx); return; }
   const doc = ctx.doc, objId = ctx.objId;
   /* workstreams too (November 24): renamed, added (isNew) or removed (del) in the draft; name0 is the name it opened with */
@@ -14102,10 +14324,17 @@ function gxCommitRevise(C, ctx) {
   if (bad.length) { C.sheetErr('Every gate needs a name and a date before committing.'); return; }
   const doc0 = C.D.docs[rp.docKey];
   if (!doc0) return;
-  const vNext = RD.planVersionsOf(doc0, rp.objId).length ? RD.nextPlanVersionNumber(doc0, rp.objId) : 2;
+  /* plan lock (December 8): a locked plan's revision says why, and the plan as it locked is recorded first */
+  const lockObj = typeof PLK !== 'undefined' ? PLK.obj(C, rp.objId) : null;
+  const lockSt = lockObj ? PLK.state(C, lockObj, C.D.today) : null, locked = !!(lockSt && lockSt.locked);
+  if (locked && !gxTxt(rp.reason)) { C.sheetErr('The plan is locked: say why it changes. The reason is recorded with the revision.'); return; }
+  if (locked && !PLK.canRevise(C, ctx, lockObj)) { C.sheetErr('Only its owners, its division’s lead, the CTO and the CEO can revise a locked plan.'); return; }
+  const base0 = locked && !PLK.recorded(RD.planVersionsOf(doc0, rp.objId), lockSt);
+  const vNext = RD.planVersionsOf(doc0, rp.objId).length ? RD.nextPlanVersionNumber(doc0, rp.objId) + (base0 ? 1 : 0) : (base0 ? 2 : 2);
   const ok = C.mutate((D) => {
     const doc = D.docs[rp.docKey], P = D.portfolio, objId = rp.objId;
     if (!doc) return false;
+    if (locked) PLK.ensureBaseline(D, doc, P, lockObj, lockSt);
     doc.planVersions = doc.planVersions || [];
     if (!RD.planVersionsOf(doc, objId).length) {
       doc.planVersions.push({ id: 'PV-' + objId + '-1', objectiveId: objId, v: 1, committedDay: D.today,
@@ -14156,6 +14385,7 @@ function gxCommitRevise(C, ctx) {
     const v = RD.nextPlanVersionNumber(doc, objId);
     const pv = { id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, committedDay: D.today,
       reason: gxTxt(rp.reason), snapshot: RD.capturePlanSnapshot(doc, P, objId) };
+    if (typeof PLK !== 'undefined') pv.kind = 'gates';   // one Plan history with key results and the objective (mods/plk)
     /* who committed it (November 30, additive): the Usage page's work recorded counts it for them */
     if (D.me && D.me.email) pv.committedBy = D.me.email;
     doc.planVersions.push(pv);
@@ -14186,7 +14416,14 @@ function gxEnact(C, ctx) {
   gates.forEach((g) => { const v = F.fromIso(ds[g.id] || ''); if (v == null) all = false; else map[g.id] = v; });
   if (!all) { C.sheetErr('Every gate needs a date.'); return; }
   const n = gates.length;
+  /* plan lock (December 8): a locked plan's re-commit says why and is recorded in Plan history */
+  const lockObj = typeof PLK !== 'undefined' ? PLK.obj(C, objId) : null;
+  const lockSt = lockObj ? PLK.state(C, lockObj, C.D.today) : null, locked = !!(lockSt && lockSt.locked);
+  const why = gxTxt((sh.d && sh.d.reason) || '');
+  if (locked && !why) { C.sheetErr('The plan is locked: say why it changes. The reason is recorded with the revision.'); return; }
+  if (locked && !PLK.canRevise(C, ctx, lockObj)) { C.sheetErr('Only its owners, its division’s lead, the CTO and the CEO can revise a locked plan.'); return; }
   const ok = gxMutDoc(C, ctx, (doc, D) => {
+    if (locked) PLK.ensureBaseline(D, doc, D.portfolio, lockObj, lockSt);
     const prev = RD.activeCatchupPlan(doc.catchupPlans, objId);
     const prevOrig = {}, prevVer = {};
     if (prev) (prev.gates || []).forEach((e) => { prevOrig[e.gateId] = e.originalDate; prevVer[e.gateId] = e.version || 0; });
@@ -14200,6 +14437,7 @@ function gxEnact(C, ctx) {
     });
     doc.catchupPlans = (doc.catchupPlans || []).filter((p) => p.objectiveId !== objId);
     doc.catchupPlans.push({ id: 'catchup:' + objId, objectiveId: objId, enactedDay: D.today, gates: entries });
+    if (locked) { const me = C.viewer(); PLK.push(doc, D.portfolio, objId, 'gates', D.today, me ? me.email : '', why); }
   }, 'Plan revision enacted: ' + F.plural(n, 'gate') + ' re-committed.');
   if (ok) C.closeAllSheets();
 }
@@ -14223,7 +14461,9 @@ function gxClearPlan(C, ctx) {
    (doc.gateMode) is no longer read or written; stored values stay in the documents untouched. */
 function gxHasBoards(ctx) { return ((ctx.doc && ctx.doc.boards) || []).some((b) => b && b.objectiveId === ctx.objId); }
 function gxGateRow(C, ctx, g, setGates, info) {
-  const doc = ctx.doc, td = ctx.today, em = ctx.em, canEdit = !ctx.ro;
+  /* plan lock (December 8): a locked plan's gates change through Revise plan; marking them passed, readings and
+     Connect data stay open */
+  const doc = ctx.doc, td = ctx.today, em = ctx.em, canAct = !ctx.ro, canEdit = canAct && !info.locked;
   const casc = info.casc, marks = info.marks, rev = info.rev;
   let st = RD.classifyGate(g, td);
   const cancelled = ctx.ended && g.actualDate == null;
@@ -14312,7 +14552,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     hatchStyle: raw != null && sc != null ? 'left: ' + K.clamp(sc, 0, 100) + '%; width: ' + (K.clamp(raw, 0, 100) - K.clamp(sc, 0, 100)) + '%' : '',
     hasPartial: !!smp.partial,
     partialText: smp.partial ? 'Partial check-in: ' + Math.round(raw == null ? 0 : raw) + '% without discount, ' + smp.n + ' of ' + smp.expected + ' samples. Readiness reaches 100 only once all ' + smp.expected + ' are in.' : '',
-    canMark: canEdit && !passed && !cancelled && !(oi && oi.follows),
+    canMark: canAct && !passed && !cancelled && !(oi && oi.follows),
     markLabel: 'Mark ' + label + ' complete',
     markComplete: () => gxOpenMark(C, ctx, g.id),
     isPassed: passed && !cancelled,
@@ -14324,8 +14564,8 @@ function gxGateRow(C, ctx, g, setGates, info) {
     isOpen: open && tks.length > 0, openStr: open ? 'true' : 'false',
     chevCls: open ? 'gates-chev on' : 'gates-chev',
     toggle: () => C.setState({ gates_open: Object.assign({}, C.state.gates_open, { [g.id]: !open }) }),
-    kt: open && tks.length ? gxKT(C, ctx, g.id, { key: 'gate:' + g.id }) : null,
-    canEdit: canEdit,
+    kt: open && tks.length ? gxKT(C, ctx, g.id, { key: 'gate:' + g.id, planLocked: !!info.locked }) : null,
+    canEdit: canEdit, hasMenu: canEdit || (APP === 'exec' && canAct),
     addTarget: () => gxKpiTarget(C, ctx, g.id, null),
     addLink: () => gxLink(C, ctx, g.id),
     connect: () => gxConnect(C, ctx, g.id),
@@ -14337,9 +14577,10 @@ function gxGateRow(C, ctx, g, setGates, info) {
   };
 }
 function gxTabVM(C, ctx) {
-  const doc = ctx.doc, objId = ctx.objId, canEdit = !ctx.ro;
+  const locked = gxLocked(C, ctx), mayRevise = !ctx.ro && (!locked || PLK.canRevise(C, ctx, PLK.ctxObj(C, ctx)));
+  const doc = ctx.doc, objId = ctx.objId, canEdit = !ctx.ro && !locked;
   const all = gxGatesOf(doc, objId);
-  const info = { casc: gxCasc(C, ctx), marks: gxMarks(C, ctx), rev: RD.planRevision(doc, objId) };
+  const info = { casc: gxCasc(C, ctx), marks: gxMarks(C, ctx), rev: RD.planRevision(doc, objId), locked: locked };
   const sets = gxSetsOf(doc, objId);
   const multi = sets.length > 1;
   const ren = C.state.gates_ren;
@@ -14415,7 +14656,7 @@ function gxTabVM(C, ctx) {
     const n = (cu.gates || []).length;
     cuVM = {
       text: F.plural(n, 'gate') + ' re-committed. Enacted ' + gxD(ctx, cu.enactedDay) + (slip != null ? ', now ' + (slip > 0 ? gxDays(slip) + ' behind schedule' : 'on schedule') : '') + '.',
-      canEdit: canEdit,
+      canEdit: mayRevise,
       revise: () => gxOpenRevise(C, ctx),
       clear: () => gxClearPlan(C, ctx)
     };
@@ -14427,7 +14668,7 @@ function gxTabVM(C, ctx) {
     canAdd: canEdit,
     /* Sales: a revised plan can be built whenever work is unfinished, not only past the 10-day alarm (October 20;
        Execution revises from Plan history); with a plan active, its banner's Revise does it */
-    canRecommit: APP === 'sales' && canEdit && !cu && !ctx.ended && all.some((g) => g.actualDate == null),
+    canRecommit: APP === 'sales' && mayRevise && !cu && !ctx.ended && all.some((g) => g.actualDate == null),
     recommit: () => gxOpenRevise(C, ctx),
     addGate: () => gxOpenAdd(C, ctx, ''),
     addWs: () => gxOpenWs(C, ctx, ''),
@@ -14441,6 +14682,13 @@ function gxTabVM(C, ctx) {
 function gxHistVM(C, ctx) {
   if (APP === 'sales' || !ctx.objId) return null;   /* under the gates, Execution only */
   const doc = ctx.doc, objId = ctx.objId;
+  /* plan lock (December 8): once plans lock, one history for key results, stage-gates and the objective (mods/plk) */
+  if (typeof PLK !== 'undefined' && PLK.inPlay(C, doc, objId)) {
+    const hr = PLK.hist(C, ctx, objId), lk = gxLocked(C, ctx);
+    return { has: hr.length > 0, none: !hr.length, count: F.plural(hr.length, 'version'), held: '', hasHeld: false,
+      rows: hr.map((x, i) => Object.assign({}, x, { hasTag: true, tag: i === 0 ? x.tag + ', live' : x.tag, tagCls: i === 0 && x.tagCls === 'st t-none' ? 'st t-ok' : x.tagCls })),
+      canRevise: !ctx.ro && (!lk || PLK.canRevise(C, ctx, PLK.ctxObj(C, ctx))), revise: () => gxOpenRevise(C, ctx) };
+  }
   const vs = RD.planVersionsOf(doc, objId);
   const finishes = vs.map((r) => r.snapshot && r.snapshot.finishDay).filter((v) => v != null);
   const held = finishes.length > 1 && finishes.every((f) => f === finishes[0]);
@@ -14485,14 +14733,18 @@ function gxSheetEdit(C, ctx, sh) {
   const doc = ctx.doc, d = sh.d || {}, ro = !!ctx.ro;
   const isAdd = !!sh.data.add;
   const g = isAdd ? null : gxGate(doc, sh.data.id);
-  if (!isAdd && !g) return { gone: true, ro: ro, canDelete: false, title: 'Gate deleted', sub: '', isAdd: false, isEditMode: false, statuses: [], sets: [], preds: [], predOpts: [], hist: [] };
+  if (!isAdd && !g) return { gone: true, ro: ro, pro: ro, canDelete: false, title: 'Gate deleted', sub: '', isAdd: false, isEditMode: false, statuses: [], sets: [], preds: [], predOpts: [], hist: [] };
   const objId = isAdd ? (sh.data.objId || ctx.objId) : g.objectiveId;
+  /* plan lock (December 8): pro, its plan fields read-only (name, intention, id, workstream, planned date, targets,
+     predecessors, commitment) */
+  const plk = typeof PLK !== 'undefined' && PLK.lockedObj(C, objId), pro = ro || plk;
   const sets = gxSetsOf(doc, objId);
   const v = isAdd ? d : gxShown(sh, g);
   const set = sets.find((s) => s.id === (isAdd ? d.setId : g.setId));
   const si = set ? sets.indexOf(set) : -1;
   const base = {
-    gone: false, ro: ro, canEdit: !ro, isAdd: isAdd, isEditMode: !isAdd, canDelete: false,
+    gone: false, ro: ro, pro: pro, canEdit: !pro, isAdd: isAdd, isEditMode: !isAdd, canDelete: false,
+    plkNote: plk && !ro ? 'The plan is locked: its name, date, workstream, targets and predecessors change through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + '. Its passed date and status stay open.' : '',
     title: isAdd ? 'Add stage-gate' : (g.name || g.id),
     sub: isAdd ? (sets.length ? gxObjName(ctx, objId) : 'Goes into a new workstream, General') : gxLabel(doc, g.id) + (set ? ', Workstream ' + String.fromCharCode(65 + si) + ': ' + (set.name || 'unnamed') : ''),
     name: v.name || '', onName: C.bindDraft('name'),
@@ -14530,7 +14782,7 @@ function gxSheetEdit(C, ctx, sh) {
   const em = ctx.em;
   const sc = RD.stageGateScore(g.id, em);
   const smp = RD.hostSample('stageGate', g.id, em);
-  base.kt = gxKT(C, ctx, g.id, { key: 'gsheet:' + g.id });
+  base.kt = gxKT(C, ctx, g.id, { key: 'gsheet:' + g.id, planLocked: plk });
   base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + Math.round(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
   /* commit baseline / release (today's gateSchedRow) */
   const committed = g.baselineDate != null;
@@ -14571,7 +14823,7 @@ function gxSheetEdit(C, ctx, sh) {
   const cand = gxSortDue((doc.stageGates || []).filter((x) => x && x.id !== g.id && !taken[x.id] && !succ[x.id]))
     .sort((a, b) => (a.objectiveId === g.objectiveId ? -1 : 0) - (b.objectiveId === g.objectiveId ? -1 : 0) || ((objOrder[a.objectiveId] == null ? 1e6 : objOrder[a.objectiveId]) - (objOrder[b.objectiveId] == null ? 1e6 : objOrder[b.objectiveId])));
   base.predOpts = [{ v: '', label: 'Pick a gate' }].concat(cand.map((x) => ({ v: x.id, label: gxLabel(doc, x.id) + ' ' + (x.name || x.id) + (x.objectiveId !== g.objectiveId ? ' (' + gxObjName(ctx, x.objectiveId) + ')' : '') })));
-  base.canAddPred = !ro && cand.length > 0;
+  base.canAddPred = !pro && cand.length > 0;
   base.predFrom = d.predFrom || ''; base.onPredFrom = C.bindDraft('predFrom');
   base.predLag = d.predLag == null ? '' : String(d.predLag); base.onPredLag = C.bindDraft('predLag');
   base.addPred = () => {
@@ -14601,7 +14853,7 @@ function gxSheetEdit(C, ctx, sh) {
   if (g.actualDate != null) hist.push('Passed ' + F.dayY(g.actualDate) + ((g.completionMethod || 'manual') === 'auto' ? ', every target met.' : ', marked complete by hand.'));
   base.hasHist = hist.length > 0;
   base.hist = hist.map((t, i) => ({ key: 'h' + i, t: t }));
-  base.canDelete = !ro;
+  base.canDelete = !pro;
   base.del = () => gxDeleteGate(C, ctx, g.id);
   base.dup = () => gxStartDuplicate(C, ctx, g.id);
   base.isPassed = g.actualDate != null;
@@ -14710,6 +14962,7 @@ function gxSaveWs(C, ctx) {
   if (!name) { C.sheetErr('Give the workstream a name.'); return; }
   const chained = d.chained !== false;
   const objId = ctx.objId;
+  if (gxLockRefuse(C, ctx)) return;
   let ok;
   if (sh.data.id) {
     ok = gxMutDoc(C, ctx, (doc) => { const s = (doc.stageGateSets || []).find((x) => x.id === sh.data.id); if (!s) return false; s.name = name; s.chained = chained; }, 'Workstream updated.');
@@ -14744,7 +14997,7 @@ function gxSheetWsDel(C, ctx, sh) {
     delAllLabel: 'Delete the workstream and its ' + F.plural(n, 'stage-gate'),
     moveLabel: 'Move ' + (n === 1 ? 'it' : 'them') + ' to',
     delLabel: 'Delete ' + (n === 1 ? 'it' : 'them') + ' with the workstream',
-    lossText: 'Their ' + gxLossText(doc, ids) + ' go too. This cannot be undone.',
+    lossText: 'Their ' + gxLossText(doc, ids) + ' go too. ' + gxReadersText(C, doc, ids) + 'This cannot be undone.',
     to: d.to || (others[0] ? others[0].id : ''), onTo: (e) => C.setDraft({ to: e && e.target ? e.target.value : '', choice: 'move' }),
     opts: others.map((s) => ({ v: s.id, label: s.name || 'Unnamed workstream' })),
     goCls: choice === 'keep' ? 'btn pri' : 'btn danger solid',
@@ -14993,7 +15246,11 @@ function gxSheetRecommit(C, ctx, sh) {
     rows: rows,
     count: dated + ' of ' + rows.length + ' dated',
     off: !all,
-    enact: () => gxEnact(C, ctx)
+    enact: () => gxEnact(C, ctx),
+    /* plan lock (December 8): a locked plan's re-commit is a revision, with its reason */
+    locked: gxLocked(C, ctx),
+    reason: (sh.d && sh.d.reason) || '', onReason: (e) => C.setDraftPath('reason', e && e.target ? e.target.value : ''),
+    reasonPh: 'Required: why the plan changes, recorded in Plan history'
   };
 }
 
@@ -15260,11 +15517,15 @@ const ORDERS = (function () {
         if (r !== false && docOf(C)) { try { ORD.calcAll(C.D.orders, C.D.docs, { keyOf: (id) => execKey(C, id), writable: execWritable }); } catch (e) { try { console.error('[calm] orders: area and volume readings failed', e); } catch (x) { /* ignore */ } } }
         return r;
       };
+      /* plan lock (December 8, mods/plk): what orders change in a locked plan goes ahead and is recorded From orders */
+      let plk0 = null, caughtNow = [];
+      try { if (typeof PLK !== 'undefined' && PLK.ordersBefore) plk0 = PLK.ordersBefore(C); } catch (e) { plk0 = null; }
       const ok = orig.call(C, fn2, opts);
       if (ok && before && docOf(C)) {
         try {
           const ch = ORD.sync(C.D.orders, C.D.docs, before, syncOpt(C));
           const caught = catchUp(C);
+          caughtNow = caught;
           if (syncMilestones(C)) C.D.version = (C.D.version || 0) + 1;
           if (caught.length) {
             C.D.version = (C.D.version || 0) + 1;
@@ -15277,6 +15538,9 @@ const ORDERS = (function () {
             if (o) C.toast(ORD.label(o) + ': ' + m.step + (m.kind === 'marked' ? ' is done on the order.' : m.kind === 'unmarked' ? ' is open again on the order.' : ' moved with its gate; the agreed ship date stays.'), 'ok');
           }
         } catch (e) { try { console.error('[calm] orders: keeping the bound tile and gates in step failed', e); } catch (x) { /* ignore */ } }
+      }
+      if (ok && plk0 && Object.keys(plk0).length) {
+        try { if (PLK.ordersAfter(C, plk0, caughtNow)) C.D.version = (C.D.version || 0) + 1; } catch (e) { try { console.error('[calm] plan lock: recording what orders changed failed', e); } catch (x) { /* ignore */ } }
       }
       return ok;
     };
@@ -19882,6 +20146,1301 @@ MODS.ord = {
   search(C, ctx, q) { return ORDERS.search(C, ctx, q); }
 };
 
+/* ================= module: plk (mods/plk/mod.js) */
+/* ============================================================================
+   plk: the plan lock (December 8; Corey's decisions L-1 to L-8 and N-1 to N-7, the orders exception, and the
+   canvas "Execution & Planning: plan lock").
+   Every objective's plan locks on its quarter's lock date, N days after the quarter starts (Planning › Settings, 14
+   by default), or earlier when the CTO or CEO locks it. One that starts after its quarter's lock date locks N days
+   after it starts (N-1). One that runs into a new quarter re-opens when that quarter starts and locks again on that
+   quarter's lock date; what changed in between is one version (L-3, N-3). Objectives running when plan locks are
+   turned on lock that day, with the plan as it stands (L-5). Tentative goals lock once they're committed.
+   Once locked, a plan changes only through a revision committed with a reason and kept in Plan history as the
+   objective's next version: key results through Revise OKR (here), stage-gates through Revise plan, or Build
+   revised plan in Sales (mods/gates), the objective's statement, quarter, planned dates and owners through
+   Planning's Edit objective (mods/ped, L-8, N-4). Who may revise: its owners, its division's lead, the CTO and the
+   CEO (L-1); no approval, every revision is listed in Planning's Overview (L-2). Check-ins, readings, passing gates
+   and steps done stay open, and so do layered-OKR links (L-7). A locked objective's Gantt bar doesn't drag (N-5).
+   What orders add or move in a locked plan goes ahead and is recorded as a From orders version (mods/ord calls
+   ordersBefore and ordersAfter around its sync; N-7). The CTO and CEO can unlock one for re-planning, with a reason
+   (L-4); the unlock ends with Lock again or the quarter's lock date, whichever comes first, and every change since
+   is one Re-planned version (N-6). Deleting a locked objective in Planning goes ahead and is recorded too: a Deleted
+   version of its plan as it stood, with a reason (Corey, December 8, 14:50; mods/ped calls delCheck and delRecord).
+
+   Data
+     portfolio.planLock    { on, days, since, kept: { '2026Q4': day }, by, at }; absent: off
+       since  the day plan locks were last turned on: an objective whose lock date had passed locks that day
+       kept   a quarter under way when the days changed keeps the lock date it had (a change applies from the next one)
+     portfolio.planLockLog [{ id, objectiveId, act: 'locked' | 'unlocked' | 'deleted', day, by, reason, how? }]
+       A lock or unlock by hand holds within its quarter. how 'time': a time lock kept when plan locks were turned off.
+       'deleted' (with statement and doc, its division's document): a locked objective deleted in Planning; the
+       Overview lists it from here, whatever happens to its division. A lock's state reads locks and unlocks only.
+     EXEC-/BIZ- planVersions [{ id, objectiveId, v, kind, committedDay, committedBy, reason, snapshot }]
+       kind 'lock' | 'okr' | 'gates' | 'replan' | 'objective' | 'orders' | 'deleted'; none: a stage-gate revision from before the
+       lock, or v1, the plan as first committed. The snapshot is RD.capturePlanSnapshot: gates, key results and the
+       objective's own fields.
+   A time lock isn't written the day it happens: its Locked version is written with the first change after it (the
+   plan can't change in between) and is shown until then as if written (pendingLock), so the history has no gap.
+   Planning writes division documents for this alone (apps/plan: writable and merges).
+   ========================================================================== */
+const PLK_KIND = {
+  lock: ['Locked', 'st t-info'], okr: ['Key results', 'st t-none'], gates: ['Stage-gates', 'st t-none'], replan: ['Re-planned', 'st t-warn'],
+  objective: ['Objective', 'st t-none'], orders: ['From orders', 'st t-none'], first: ['Original', 'st t-none'],
+  deleted: ['Deleted', 'st t-bad']
+};
+const PLK_DIR = { down: 'at most', up: 'at least', range: 'between' };
+
+const PLK = {
+  P(C) { return C.D.portfolio || {}; },
+  cfg(C) { return PLK.P(C).planLock || {}; },
+  on(C) { return !!PLK.cfg(C).on; },
+  days(C) { const n = Number(PLK.cfg(C).days); return n > 0 && isFinite(n) ? Math.round(n) : 14; },
+  /* the day plan locks were turned on, while they are */
+  sinceDay(C) { const c = PLK.cfg(C); return c.on && c.since != null && isFinite(c.since) ? Number(c.since) : null; },
+  /* a quarter's lock date: N days after it starts, or the date it kept when the days changed while it was under way */
+  qLockDay(C, q) {
+    const c = PLK.cfg(C), qr = F.qRange(q);
+    if (!qr) return null;
+    const kept = c.kept && c.kept[q];
+    return kept != null && isFinite(kept) ? Number(kept) : qr.start + PLK.days(C);
+  },
+  nextQ(q) { const r = F.qRange(q); return r ? F.qOfDay(r.end + 1) : null; },
+  obj(C, id) { return ((PLK.P(C).objectives) || []).find((o) => o && o.id === id) || null; },
+  startDay(o) {
+    if (!o) return null;
+    if (o.plannedStart != null && isFinite(o.plannedStart)) return o.plannedStart;
+    const r = F.qRange(o.quarter);
+    return r ? r.start : null;
+  },
+  endDay(o) {
+    if (!o) return null;
+    if (o.plannedEnd != null && isFinite(o.plannedEnd)) return o.plannedEnd;
+    const r = F.qRange(o.quarter);
+    return r ? r.end : null;
+  },
+  /* the quarter of an objective's window a day falls in (clamped to the window), and when the objective locks in it */
+  segment(C, o, today) {
+    const s0 = PLK.startDay(o), e = PLK.endDay(o);
+    if (s0 == null) return null;
+    const t = Math.max(s0, e != null ? Math.min(today, e) : today);
+    const q = F.qOfDay(t), qr = F.qRange(q);
+    if (!qr) return null;
+    const qLock = PLK.qLockDay(C, q), segStart = Math.max(s0, qr.start), late = segStart > qLock;
+    let lockDay = late ? segStart + PLK.days(C) : qLock;
+    const on = PLK.sinceDay(C), rollout = on != null && on > lockDay;
+    if (rollout) lockDay = on;
+    return { q: q, qStart: qr.start, qEnd: qr.end, segStart: segStart, qLock: qLock, lockDay: lockDay, late: late, rollout: rollout,
+      first: F.qOfDay(s0) === q, start: s0, end: e };
+  },
+  /* { locked, how: 'manual' | 'time', since, by, reason, lockDay, daysLeft, unlocked, relocksOn, relocked, afterUnlock,
+       reopened, notStarted, seg, tentative, ended } for an objective on a day */
+  state(C, o, today) {
+    if (!o) return { locked: false };
+    const P = PLK.P(C);
+    if (typeof RD.isCommitted === 'function' && !RD.isCommitted(P, 'objective', o.id)) return { locked: false, tentative: true };
+    const on = PLK.on(C), seg = PLK.segment(C, o, today);
+    const from = seg && !seg.first ? seg.qStart : -Infinity;
+    const recs = (P.planLockLog || []).filter((x) => x && x.objectiveId === o.id && (x.act === 'locked' || x.act === 'unlocked') && x.day >= from && x.day <= today);
+    const rec = recs.length ? recs[recs.length - 1] : null;
+    const base = { seg: seg, lockDay: seg ? seg.lockDay : null, days: PLK.days(C) };
+    const lockable = !!seg && (seg.end == null || seg.lockDay <= seg.end);
+    if (rec && rec.act === 'unlocked') {
+      /* N-6: Lock again, or the quarter's lock date if it was still ahead at the unlock, whichever comes first */
+      const relocksOn = on && lockable && seg.lockDay > rec.day ? seg.lockDay : null;
+      if (relocksOn != null && today >= relocksOn) return Object.assign(base, { locked: true, how: 'time', since: relocksOn, by: '', reason: '', relocked: rec });
+      return Object.assign(base, { locked: false, unlocked: rec, relocksOn: relocksOn });
+    }
+    if (rec && rec.act === 'locked') {
+      const prev = recs.length > 1 ? recs[recs.length - 2] : null;
+      return Object.assign(base, { locked: true, how: rec.how === 'time' ? 'time' : 'manual', since: rec.day, by: rec.by || '', reason: rec.reason || '',
+        afterUnlock: prev && prev.act === 'unlocked' ? prev : null });
+    }
+    if (!on || !seg) return Object.assign(base, { locked: false, lockDay: null });
+    if (lockable && today >= seg.lockDay) return Object.assign(base, { locked: true, how: 'time', since: seg.lockDay, by: '', reason: '' });
+    if (!lockable && seg.end != null && today > seg.end) return Object.assign(base, { locked: false, ended: true, lockDay: null });
+    if (!lockable) return Object.assign(base, { locked: false, lockDay: null });
+    return Object.assign(base, { locked: false, daysLeft: seg.lockDay - today, notStarted: today < seg.start,
+      reopened: !seg.first ? { since: seg.qStart, q: seg.q } : null });
+  },
+  /* how its lock day was set, for sentences: "Q4 2026’s lock date" */
+  dayWhy(st) {
+    const g = st.seg;
+    if (!g) return '';
+    if (g.rollout && st.since === g.lockDay) return 'when plan locks were turned on';
+    if (g.late) return st.days + ' days after it started (it started after ' + F.q(g.q) + '’s lock date, ' + F.day(g.qLock) + ')';
+    return F.q(g.q) + '’s lock date';
+  },
+  lockedLine(st, td) {
+    if (st.relocked) return 'Locked again ' + F.dayAuto(st.since, td) + ', ' + PLK.dayWhy(st) + ', after re-planning (unlocked ' + F.dayAuto(st.relocked.day, td) + ' by ' + PLK.who(st.relocked.by) + ').';
+    if (st.how === 'manual') return 'Locked ' + F.dayAuto(st.since, td) + (st.by ? ' by ' + PLK.who(st.by) : '') + (st.reason ? ': ' + st.reason : '.');
+    return 'Locked ' + F.dayAuto(st.since, td) + ', ' + PLK.dayWhy(st) + (st.seg && !st.seg.first && !st.seg.late && !st.seg.rollout ? ', after re-opening for the quarter.' : '.');
+  },
+  /* when an unlock ends (N-6) */
+  unlockEnds(C, st, td) {
+    if (st.relocksOn != null) return 'It locks again ' + F.dayAuto(st.relocksOn, td) + ' (' + F.rel(st.relocksOn, td) + '), ' + PLK.dayWhy(Object.assign({}, st, { since: null })) + ', or sooner with Lock again.';
+    const on = PLK.on(C) ? PLK.runsOn(C, st) : null;
+    return 'It stays unlocked until the CTO or CEO locks it again' + (on ? ', or ' + F.dayAuto(on.locks, td) + ', ' + F.q(on.q) + '’s lock date' : '') + '.';
+  },
+  /* the next quarter it runs into, with the day it re-opens and the day it locks again */
+  runsOn(C, st) {
+    const g = st.seg;
+    if (!g || g.end == null) return null;
+    const nq = PLK.nextQ(g.q), r = nq ? F.qRange(nq) : null;
+    if (!r || g.end < r.start) return null;
+    return { q: nq, opens: r.start, locks: PLK.qLockDay(C, nq) };
+  },
+  ctxObj(C, ctx) { return ctx ? (ctx.obj || (ctx.objId ? PLK.obj(C, ctx.objId) : null)) : null; },
+  locked(C, ctx) {
+    const o = PLK.ctxObj(C, ctx);
+    return !!(o && PLK.state(C, o, ctx.today != null ? ctx.today : C.D.today).locked);
+  },
+  lockedObj(C, objId) { const o = PLK.obj(C, objId); return !!(o && PLK.state(C, o, C.D.today).locked); },
+  isLead(C, o) {
+    const v = C.viewer();
+    if (!v || !o) return false;
+    const me = String(v.email).toLowerCase();
+    if (RD.ownersOf(o).some((e) => String(e).trim().toLowerCase() === me)) return true;
+    const u = F.person(v.email);
+    return !!(u && (u.leadDivisions || []).indexOf(o.divisionId) >= 0);
+  },
+  /* who may commit a revision to a locked plan: its owners, its division's lead, the CTO and the CEO (L-1) */
+  canRevise(C, ctx, o) { return !!o && !(ctx && ctx.ro) && !C.isRo() && (C.canEditPlan() || PLK.isLead(C, o)); },
+  who(email) { return email ? F.name(email) : ''; },
+  /* the lock feature in play: on, or something locked or unlocked by hand, or a version only the lock writes */
+  inPlay(C, doc, objId) {
+    if (PLK.on(C) || (PLK.P(C).planLockLog || []).length) return true;
+    return !!(doc && objId && RD.planVersionsOf(doc, objId).some((r) => r.kind && r.kind !== 'gates'));
+  },
+  /* a plan edit on a locked objective (a sheet opened before it locked, or a path the screens don't offer): refused,
+     with the way it changes instead. true when refused. */
+  refuse(C, o, what) {
+    if (typeof o === 'string') o = PLK.obj(C, o);
+    if (!o || !PLK.state(C, o, C.D.today).locked) return false;
+    const msg = 'The plan is locked: ' + (what === 'objective' ? 'its statement, quarter, dates and owners change in Edit objective, in Planning, with a reason.'
+      : what === 'gates' ? 'stage-gates, their dates and targets change through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + ', with a reason.'
+        : 'key results and their targets change through Revise OKR, with a reason.');
+    if (C.sheet && C.sheet()) C.sheetErr(msg); else C.toast(msg, 'info');
+    return true;
+  },
+
+  /* ------------------------------------------------------------ versions: differences */
+  tgtStr(t) { return t == null ? '' : typeof t === 'object' ? (t.lo != null ? t.lo : '') + '–' + (t.hi != null ? t.hi : '') : String(t); },
+  tv(k) {
+    if (k.type === 'binary') return 'pass or fail';
+    if (k.target == null) return k.linked ? 'inherited' : 'no target';
+    return (PLK_DIR[k.direction] || 'at least') + ' ' + PLK.tgtStr(k.target) + (k.unit ? ' ' + k.unit : '');
+  },
+  snap(doc, P, objId) { return RD.capturePlanSnapshot(doc, P, objId); },
+  /* the objective's own fields a version keeps (the engine's snapshot.obj) */
+  objRec(o) {
+    return o ? { statement: o.statement || '', quarter: o.quarter || '', plannedStart: o.plannedStart == null ? null : o.plannedStart,
+      plannedEnd: o.plannedEnd == null ? null : o.plannedEnd, owners: RD.ownersOf(o).slice() } : null;
+  },
+  objDiff(a, b) {
+    if (!a || !b || !a.obj || !b.obj) return null;
+    const x = a.obj, y = b.obj, out = { lines: [], c: { restated: 0, quarter: 0, dates: 0, owners: 0 } };
+    const dd = (v) => (v == null ? 'none' : F.dayY(v));
+    const nm = (l) => (l || []).map((e) => F.name(e)).join(', ') || 'none';
+    if (x.statement !== y.statement) { out.c.restated++; out.lines.push({ k: 'o-s', t: 'Statement: “' + x.statement + '” to “' + y.statement + '”' }); }
+    if (x.quarter !== y.quarter) { out.c.quarter++; out.lines.push({ k: 'o-q', t: 'Quarter: ' + (x.quarter ? F.q(x.quarter) : 'none') + ' to ' + (y.quarter ? F.q(y.quarter) : 'none') }); }
+    if (x.plannedStart !== y.plannedStart) { out.c.dates++; out.lines.push({ k: 'o-ps', t: 'Planned start: ' + dd(x.plannedStart) + ' to ' + dd(y.plannedStart) }); }
+    if (x.plannedEnd !== y.plannedEnd) { out.c.dates++; out.lines.push({ k: 'o-pe', t: 'Planned end: ' + dd(x.plannedEnd) + ' to ' + dd(y.plannedEnd) }); }
+    if (JSON.stringify((x.owners || []).slice().sort()) !== JSON.stringify((y.owners || []).slice().sort())) { out.c.owners++; out.lines.push({ k: 'o-o', t: 'Owners: ' + nm(x.owners) + ' to ' + nm(y.owners) }); }
+    return out;
+  },
+  objChips(d) {
+    if (!d) return [];
+    const c = d.c, x = [];
+    if (c.restated) x.push({ t: 'Objective restated', cls: 'tag' });
+    if (c.quarter) x.push({ t: 'Quarter changed', cls: 'tag plk-chg' });
+    if (c.dates) x.push({ t: 'Dates moved', cls: 'tag' });
+    if (c.owners) x.push({ t: 'Owners changed', cls: 'tag' });
+    return x;
+  },
+  /* stage-gate changes between two snapshots, as chips */
+  gateChipsOf(a, b) {
+    if (!a || !b) return [];
+    const d = RD.diffPlanSnapshots(a, b), x = [];
+    if (d.wsAdded.length) x.push({ t: F.plural(d.wsAdded.length, 'workstream') + ' added', cls: 'tag gates-add' });
+    if (d.wsRemoved.length) x.push({ t: F.plural(d.wsRemoved.length, 'workstream') + ' removed', cls: 'tag gates-rem' });
+    if (d.added.length) x.push({ t: F.plural(d.added.length, 'gate') + ' added', cls: 'tag gates-add' });
+    if (d.removed.length) x.push({ t: F.plural(d.removed.length, 'gate') + ' removed', cls: 'tag gates-rem' });
+    if (d.moved.length) x.push({ t: F.plural(d.moved.length, 'gate') + ' moved', cls: 'tag' });
+    if (d.retargeted.length) x.push({ t: d.retargeted.length + ' retargeted', cls: 'tag' });
+    if (d.renamed.length) x.push({ t: d.renamed.length + ' renamed', cls: 'tag' });
+    if (d.finishChanged) x.push({ t: 'Finish moved', cls: 'tag gates-rem' });
+    return x;
+  },
+  /* what changed since the objective's last version (a re-open window): 'one key result added, 1 gate moved' */
+  pending(C, ctx) {
+    const doc = ctx.doc, o = PLK.ctxObj(C, ctx), vs = doc && o ? RD.planVersionsOf(doc, o.id) : [];
+    if (!vs.length) return '';
+    const a = vs[vs.length - 1].snapshot, b = PLK.snap(doc, PLK.P(C), o.id);
+    return PLK.gateChipsOf(a, b).concat(PLK.krChips(PLK.krDiff(a, b)), PLK.objChips(PLK.objDiff(a, b))).map((c) => c.t.charAt(0).toLowerCase() + c.t.slice(1)).join(', ');
+  },
+  /* the key results' tags as the Key results tab shows them (krTags): KR2 is the second, KR-M1 the first milestone one */
+  tags(krs) {
+    const m = {}; let ms = 0;
+    (krs || []).forEach((r, i) => { m[r.id] = r.type === 'milestone' ? 'KR-M' + (++ms) : 'KR' + (i + 1); });
+    return m;
+  },
+  /* what changed in the key results between two snapshots: one line each, and counts for the chips. null when either
+     snapshot is from before key results were recorded */
+  krDiff(a, b) {
+    if (!a || !b || !a.krs || !b.krs) return null;
+    const out = { lines: [], ids: {}, c: { added: 0, removed: 0, restated: 0, targets: 0, kpiAdd: 0, kpiRem: 0, stepAdd: 0, stepRem: 0, stepMoved: 0, stepRen: 0 } };
+    const A = {}, tagA = PLK.tags(a.krs), tagB = PLK.tags(b.krs);
+    a.krs.forEach((r) => { A[r.id] = r; });
+    const day = (iso) => (iso ? F.dayY(F.fromIso(iso)) : 'no date');
+    b.krs.forEach((r) => {
+      const o = A[r.id], tag = tagB[r.id];
+      const hit = (line) => { out.ids[r.id] = 1; out.lines.push(Object.assign({ kr: r.id }, line)); };
+      if (!o) { out.c.added++; hit({ k: 'a-' + r.id, t: 'Added ' + tag + ' “' + r.statement + '”', cls: 'plk-add' }); return; }
+      if (o.statement !== r.statement) { out.c.restated++; hit({ k: 's-' + r.id, t: tag + ' restated: “' + o.statement + '” to “' + r.statement + '”' }); }
+      const ok = {}; (o.kpis || []).forEach((k) => { ok[k.id] = k; });
+      (r.kpis || []).forEach((k) => {
+        const p = ok[k.id];
+        if (!p) { out.c.kpiAdd++; hit({ k: 'ka-' + k.id, t: tag + ': KPI added, ' + k.name + ', ' + PLK.tv(k), cls: 'plk-add' }); return; }
+        if (JSON.stringify(p.target) !== JSON.stringify(k.target) || (p.direction || '') !== (k.direction || '') || (p.type || '') !== (k.type || '')) {
+          out.c.targets++; hit({ k: 't-' + k.id, t: tag + ' ' + (k.name || p.name) + ': target ' + PLK.tv(p) + ' to ' + PLK.tv(k) });
+        }
+      });
+      (o.kpis || []).forEach((k) => { if (!(r.kpis || []).some((x) => x.id === k.id)) { out.c.kpiRem++; hit({ k: 'kr-' + k.id, t: tag + ': KPI removed, ' + k.name, cls: 'plk-rem' }); } });
+      const os = {}; (o.steps || []).forEach((s) => { os[s.id] = s; });
+      (r.steps || []).forEach((s) => {
+        const p = os[s.id];
+        if (!p) { out.c.stepAdd++; hit({ k: 'sa-' + s.id, t: tag + ': step added, ' + s.name + (s.due ? ', due ' + day(s.due) : ''), cls: 'plk-add' }); return; }
+        if (p.due !== s.due) { out.c.stepMoved++; hit({ k: 'sm-' + s.id, t: tag + ' step “' + s.name + '”: due ' + day(p.due) + ' to ' + day(s.due) }); }
+        else if (!s.orderId && String(p.weight == null ? '' : p.weight) !== String(s.weight == null ? '' : s.weight)) { out.c.stepMoved++; hit({ k: 'sw-' + s.id, t: tag + ' step “' + s.name + '”: weight ' + (p.weight == null ? 'shared' : p.weight) + ' to ' + (s.weight == null ? 'shared' : s.weight) }); }
+        if (p.name !== s.name) { out.c.stepRen++; hit({ k: 'sn-' + s.id, t: tag + ' step renamed: “' + p.name + '” to “' + s.name + '”' }); }
+      });
+      (o.steps || []).forEach((s) => { if (!(r.steps || []).some((x) => x.id === s.id)) { out.c.stepRem++; hit({ k: 'sr-' + s.id, t: tag + ': step removed, ' + s.name, cls: 'plk-rem' }); } });
+    });
+    a.krs.forEach((r) => { if (!b.krs.some((x) => x.id === r.id)) { out.c.removed++; out.lines.push({ kr: r.id, k: 'r-' + r.id, t: 'Removed ' + tagA[r.id] + ' “' + r.statement + '”', cls: 'plk-rem' }); } });
+    return out;
+  },
+  krChips(d) {
+    if (!d) return [];
+    const c = d.c, x = [];
+    if (c.added) x.push({ t: F.plural(c.added, 'key result') + ' added', cls: 'tag gates-add' });
+    if (c.removed) x.push({ t: F.plural(c.removed, 'key result') + ' removed', cls: 'tag gates-rem' });
+    if (c.restated) x.push({ t: c.restated + ' restated', cls: 'tag' });
+    if (c.targets) x.push({ t: F.plural(c.targets, 'target') + ' changed', cls: 'tag plk-chg' });
+    if (c.kpiAdd) x.push({ t: F.plural(c.kpiAdd, 'KPI') + ' added', cls: 'tag gates-add' });
+    if (c.kpiRem) x.push({ t: F.plural(c.kpiRem, 'KPI') + ' removed', cls: 'tag gates-rem' });
+    if (c.stepAdd) x.push({ t: F.plural(c.stepAdd, 'step') + ' added', cls: 'tag gates-add' });
+    if (c.stepRem) x.push({ t: F.plural(c.stepRem, 'step') + ' removed', cls: 'tag gates-rem' });
+    if (c.stepMoved) x.push({ t: F.plural(c.stepMoved, 'step') + ' moved', cls: 'tag' });
+    if (c.stepRen) x.push({ t: F.plural(c.stepRen, 'step') + ' renamed', cls: 'tag' });
+    return x;
+  },
+  /* a version's chips: its gates', key results' and, but for a gate, key result or orders version, the objective's
+     own (whose dates say what Finish moved would) */
+  chipsFor(kind, gateChips, kd, od) {
+    const own = kind === 'gates' || kind === 'okr' || kind === 'orders' ? [] : PLK.objChips(od);
+    const dated = own.some((c) => c.t === 'Dates moved');
+    return gateChips.filter((c) => !(dated && c.t === 'Finish moved')).concat(PLK.krChips(kd), own);
+  },
+  /* the stage-gate chips of a written version, from the engine's summary */
+  gateChips(doc, objId, v) {
+    const sm = RD.planVersionSummary(doc, objId, v) || { counts: {} }, c = sm.counts || {}, x = [];
+    if (c.wsAdded) x.push({ t: F.plural(c.wsAdded, 'workstream') + ' added', cls: 'tag gates-add' });
+    if (c.wsRemoved) x.push({ t: F.plural(c.wsRemoved, 'workstream') + ' removed', cls: 'tag gates-rem' });
+    if (c.added) x.push({ t: F.plural(c.added, 'gate') + ' added', cls: 'tag gates-add' });
+    if (c.removed) x.push({ t: F.plural(c.removed, 'gate') + ' removed', cls: 'tag gates-rem' });
+    if (c.moved) x.push({ t: c.moved + ' moved', cls: 'tag' });
+    if (c.retargeted) x.push({ t: c.retargeted + ' retargeted', cls: 'tag' });
+    if (c.renamed) x.push({ t: c.renamed + ' renamed', cls: 'tag' });
+    if (sm.finishChanged) x.push({ t: 'Finish moved', cls: 'tag gates-rem' });
+    return { chips: x, first: !!sm.first };
+  },
+  /* the objective's plan history, newest first: every version, its kind, who, when, why, what changed */
+  hist(C, ctx, objId) {
+    const doc = ctx.doc, vs = PLK.versionsOf(C, ctx, objId);
+    const rows = vs.map((r, i) => {
+      const prev = i > 0 ? vs[i - 1] : null;
+      const kd = prev ? PLK.krDiff(prev.snapshot, r.snapshot) : null;
+      const od = prev ? PLK.objDiff(prev.snapshot, r.snapshot) : null;
+      const g = r.pending ? { chips: prev ? PLK.gateChipsOf(prev.snapshot, r.snapshot) : [], first: !prev } : PLK.gateChips(doc, objId, r.v);
+      const kind = r.kind || (g.first ? 'first' : 'gates');
+      const changes = PLK.chipsFor(kind, g.chips, kd, od);
+      const chips = kind === 'lock' ? [{ t: 'Plan locked', cls: 'tag plk-lockchip' }].concat(changes) : changes;
+      const K2 = PLK_KIND[kind] || PLK_KIND.gates;
+      const both = kind === 'lock' && !!prev && changes.length > 0;
+      const cmp = () => C.pushSheet('plk.cmp', { objId: objId, v: r.v }, {});
+      const by = r.committedBy ? ' by ' + PLK.who(r.committedBy) : '';
+      return {
+        key: 'pv-' + r.v, v: 'v' + r.v, vn: r.v, kind: kind,
+        tag: K2[0], tagCls: K2[1],
+        live: i === vs.length - 1,
+        reason: String(r.reason || '').trim() || (kind === 'first' ? 'plan as first committed' : 'revision'),
+        date: r.pending ? (kind === 'replan' ? 'Locked again ' : 'Locked ') + F.dayY(r.committedDay) + ', recorded with its next change'
+          : kind === 'orders' ? 'Recorded ' + F.dayY(r.committedDay) + (r.committedBy ? ', from a change by ' + PLK.who(r.committedBy) : '')
+            : r.committedDay == null ? '' : (kind === 'lock' ? 'Locked ' : kind === 'replan' ? 'Locked again ' : 'Committed ') + F.dayY(r.committedDay) + by,
+        chips: chips, hasChips: chips.length > 0,
+        kd: kd,
+        cmpLabel: kind === 'first' || kind === 'lock' || !prev ? 'View' : 'Compare to v' + prev.v,
+        /* Execution's stage-gate compare for its own versions (they change gates only); the whole plan for the rest */
+        cmp: (kind === 'gates' || kind === 'first') && !r.pending && APP === 'exec' ? () => C.pushSheet('gates.cmp', { objId: objId, v: r.v }, {})
+          : kind === 'first' || kind === 'lock' || !prev ? () => C.pushSheet('plk.cmp', { objId: objId, v: r.v, view: true }, {}) : cmp,
+        hasCmp2: both, cmp2Label: prev ? 'Compare to v' + prev.v : '', cmp2: cmp
+      };
+    }).reverse();
+    return rows;
+  },
+  /* the version since the plan last locked that changed this key result, if any */
+  krRevised(C, ctx, krId) {
+    if (PLK.pendingLock(C, ctx, ctx.objId)) return null;   // locked again and nothing revised since
+    const vs = RD.planVersionsOf(ctx.doc, ctx.objId);
+    let base = -1;
+    vs.forEach((r, i) => { if (r.kind === 'lock' || r.kind === 'replan') base = i; });
+    if (base < 0) return null;
+    let hit = null;
+    for (let i = base + 1; i < vs.length; i++) {
+      const d = PLK.krDiff(vs[i - 1].snapshot, vs[i].snapshot);
+      if (d && d.ids[krId]) hit = { v: vs[i], d: d };
+    }
+    return hit;
+  },
+
+  /* ------------------------------------------------------------ versions: written */
+  nextV(doc, objId) { const vs = RD.planVersionsOf(doc, objId); return vs.length ? (vs[vs.length - 1].v || 0) + 1 : 1; },
+  push(doc, P, objId, kind, day, by, reason, snapshot) {
+    const v = PLK.nextV(doc, objId);
+    doc.planVersions = doc.planVersions || [];
+    const rec = { id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, kind: kind, committedDay: day, committedBy: by || '', reason: reason || '',
+      snapshot: snapshot || PLK.snap(doc, P, objId) };
+    doc.planVersions.push(rec);
+    return rec;
+  },
+  /* has the lock in force been recorded as a version? (the last Locked or Re-planned one is from its day or later) */
+  recorded(vs, st) {
+    let since = -1;
+    vs.forEach((r, i) => { if (r.kind === 'lock' || r.kind === 'replan') since = i; });
+    return since >= 0 && vs[since].committedDay != null && vs[since].committedDay >= st.since;
+  },
+  needsBaseline(C, ctx) {
+    const o = PLK.ctxObj(C, ctx);
+    if (!o || !ctx.doc) return false;
+    const st = PLK.state(C, o, ctx.today != null ? ctx.today : C.D.today);
+    return !!st.locked && !PLK.recorded(RD.planVersionsOf(ctx.doc, o.id), st);
+  },
+  lockReason(st) {
+    const g = st.seg, un = st.relocked || st.afterUnlock;
+    if (un) return (un.reason || 're-planned') + ' (unlocked ' + F.day(un.day) + ' to ' + F.day(st.since) + ')';
+    if (st.how === 'manual') return st.reason || 'plan as locked';
+    if (g && g.rollout && st.since === g.lockDay) return 'plan as it stood when plan locks were turned on';
+    if (g && g.late) return 'plan as locked, ' + st.days + ' days after it started (after ' + F.q(g.q) + '’s lock date)';
+    if (g && !g.first) return 'plan as locked for ' + F.q(g.q) + ', after re-opening ' + F.day(g.qStart);
+    return 'plan as locked on ' + (g ? F.q(g.q) + '’s lock date' : 'its lock date');
+  },
+  /* inside a mutation, before a change to a locked plan: the plan as it locked, if that isn't recorded yet */
+  ensureBaseline(D, doc, P, o, st) {
+    if (!doc || !o || !st || !st.locked) return null;
+    if (PLK.recorded(RD.planVersionsOf(doc, o.id), st)) return null;
+    return PLK.push(doc, P, o.id, st.relocked || st.afterUnlock ? 'replan' : 'lock', st.since, st.by || '', PLK.lockReason(st));
+  },
+  /* a lock that has happened but isn't written yet: the version it will be, shown as if written */
+  pendingLock(C, ctx, objId) {
+    const o = PLK.obj(C, objId), td = ctx && ctx.today != null ? ctx.today : C.D.today, doc = ctx && ctx.doc;
+    if (!o || !doc) return null;
+    const st = PLK.state(C, o, td);
+    if (!st.locked) return null;
+    const vs = RD.planVersionsOf(doc, objId);
+    if (PLK.recorded(vs, st)) return null;
+    const v = (vs.length ? vs[vs.length - 1].v || 0 : 0) + 1;
+    return { st: st, v: v, ver: { v: v, kind: st.relocked || st.afterUnlock ? 'replan' : 'lock', committedDay: st.since, committedBy: st.by || '',
+      reason: PLK.lockReason(st), snapshot: PLK.snap(doc, PLK.P(C), objId), pending: true } };
+  },
+  /* versions, with the pending one on the end */
+  versionsOf(C, ctx, objId) {
+    const vs = RD.planVersionsOf(ctx.doc, objId).slice(), pl = PLK.pendingLock(C, ctx, objId);
+    if (pl) vs.push(pl.ver);
+    return vs;
+  },
+  /* the version number a revision committed now gets: after the Locked version, if that is written first */
+  nextAfterBaseline(C, ctx) {
+    const o = PLK.ctxObj(C, ctx);
+    return PLK.nextV(ctx.doc, o.id) + (PLK.needsBaseline(C, ctx) ? 1 : 0);
+  },
+  logRec(P, objId, act, day, by, reason, how) {
+    P.planLockLog = P.planLockLog || [];
+    const n = P.planLockLog.filter((x) => x && x.objectiveId === objId).length + 1;
+    const rec = { id: 'LK-' + objId + '-' + n, objectiveId: objId, act: act, day: day, by: by || '', reason: reason || '' };
+    if (how) rec.how = how;
+    P.planLockLog.push(rec);
+    return rec;
+  },
+  /* inside a mutation: lock one objective now (after an unlock, one Re-planned version of every change since) */
+  lockIn(C, D, o, reason, today, me) {
+    const P = D.portfolio, doc = D.docs[PLK.docKey(C, o)];
+    const was = PLK.state(C, o, today), by = me ? me.email : '';
+    if (was.locked) return false;
+    if (doc) {
+      if (was.unlocked) PLK.push(doc, P, o.id, 'replan', today, by, (was.unlocked.reason || 're-planned') + ' (unlocked ' + F.day(was.unlocked.day) + ' to ' + F.day(today) + ')');
+      else PLK.push(doc, P, o.id, 'lock', today, by, reason || (was.reopened ? 'plan as locked for ' + F.q(was.seg.q) + ', before its lock date' : 'plan as locked'));
+    }
+    PLK.logRec(P, o.id, 'locked', today, by, reason);
+    return true;
+  },
+  lockNow(C, o, reason, today) {
+    const me = C.viewer();
+    return C.mutate((D) => { if (!PLK.lockIn(C, D, o, reason, today, me)) return false; }, { msg: 'Plan locked. Changes to it now go through a revision, with a reason.' });
+  },
+  lockMany(C, objs, reason, today) {
+    const me = C.viewer();
+    let n = 0;
+    return C.mutate((D) => { objs.forEach((o) => { if (PLK.lockIn(C, D, o, reason, today, me)) n++; }); if (!n) return false; }, { msg: F.plural(objs.length, 'objective') + ' locked.' });
+  },
+  unlock(C, o, reason, today) {
+    const me = C.viewer();
+    return C.mutate((D) => {
+      const P = D.portfolio, doc = D.docs[PLK.docKey(C, o)], st0 = PLK.state(C, o, today);
+      if (!st0.locked) return false;
+      if (doc) PLK.ensureBaseline(D, doc, P, o, st0);   // a time lock not written yet goes first, so the re-plan compares with it
+      PLK.logRec(P, o.id, 'unlocked', today, me ? me.email : '', reason);
+    }, { msg: 'Unlocked for re-planning. Lock it again to record the changes as one revision.' });
+  },
+  docKey(C, o) {
+    if (!o || !o.divisionId) return '';
+    const div = (PLK.P(C).divisions || []).find((d) => d && d.id === o.divisionId);
+    const k = (div && typeof RD.divisionKind === 'function' && RD.divisionKind(div) === 'biz' ? 'BIZ-' : 'EXEC-') + o.divisionId;
+    const docs = C.D.docs || {};
+    if (docs[k]) return k;
+    return Object.keys(docs).find((x) => x.replace(/^(EXEC|BIZ)-/, '') === o.divisionId) || k;
+  },
+
+  /* ------------------------------------------------------------ orders (Corey, December 8, 11:21; N-7)
+     What orders write into a locked plan goes ahead: an order's workstream, gates and requirement targets (its
+     tracking rule, or Track in Execution), a gate's date following the order's expected date, steps that follow
+     orders in a milestone key result (their dates and weights; a cancelled order's step leaving). Each change is
+     recorded as a From orders version, written by whoever's change it followed. */
+  ordersBefore(C) {
+    const P = PLK.P(C), out = {}, td = C.D.today;
+    if (!PLK.on(C) && !(P.planLockLog || []).length) return out;
+    (P.objectives || []).forEach((o) => {
+      if (!o) return;
+      const st = PLK.state(C, o, td);
+      if (!st.locked) return;
+      const key = PLK.docKey(C, o), doc = (C.D.docs || {})[key];
+      if (!doc) return;
+      out[o.id] = { key: key, st: st, n: RD.planVersionsOf(doc, o.id).length, snap: PLK.snap(doc, P, o.id) };
+    });
+    return out;
+  },
+  planChanged(a, b) {
+    const d = RD.diffPlanSnapshots(a, b), kd = PLK.krDiff(a, b), od = PLK.objDiff(a, b);
+    return d.added.length + d.removed.length + d.moved.length + d.retargeted.length + d.renamed.length + d.wsAdded.length + d.wsRemoved.length + d.wsRenamed.length + (d.finishChanged ? 1 : 0) > 0
+      || !!(kd && kd.lines.length) || !!(od && od.lines.length);
+  },
+  /* after a change: a From orders version for each locked plan that changed beyond its last version. -> how many */
+  ordersAfter(C, pre, caught) {
+    const P = PLK.P(C), me = C.viewer();
+    let n = 0;
+    Object.keys(pre || {}).forEach((objId) => {
+      const x = pre[objId], doc = (C.D.docs || {})[x.key], o = PLK.obj(C, objId);
+      if (!doc || !o) return;
+      const vs = RD.planVersionsOf(doc, objId), base = vs.length > x.n ? vs[vs.length - 1].snapshot : x.snap;
+      const now = PLK.snap(doc, P, objId);
+      if (!PLK.planChanged(base, now)) return;
+      /* the plan as it locked, first, if it was never recorded (a time lock): the plan before this change */
+      if (vs.length === x.n && !PLK.recorded(vs, x.st)) PLK.push(doc, P, objId, x.st.relocked || x.st.afterUnlock ? 'replan' : 'lock', x.st.since, x.st.by || '', PLK.lockReason(x.st), x.snap);
+      /* which orders: those whose gates, workstreams, targets or steps changed, and any the rule just tracked */
+      const ids = {};
+      const d = RD.diffPlanSnapshots(base, now);
+      d.added.concat(d.removed).forEach((g) => { if (g.orderId) ids[g.orderId] = 1; });
+      const gNow = {}; (now.gates || []).forEach((g) => { gNow[g.id] = g; });
+      d.moved.concat(d.retargeted, d.renamed).forEach((m) => { const g = gNow[m.id]; if (g && g.orderId) ids[g.orderId] = 1; });
+      d.wsAdded.concat(d.wsRemoved).forEach((w) => {
+        const s = (now.sets || []).concat(base.sets || []).find((y) => y.id === w.id);
+        if (s && s.orderId) ids[s.orderId] = 1;
+        (w.gates || []).forEach((g) => { if (g.orderId) ids[g.orderId] = 1; });
+      });
+      const kd = PLK.krDiff(base, now);
+      if (kd && kd.lines.length) {
+        (now.krs || []).concat(base.krs || []).forEach((r) => {
+          if (!kd.ids[r.id] && !kd.lines.some((l) => l.kr === r.id)) return;
+          (r.steps || []).forEach((s) => { if (s.orderId) ids[s.orderId] = 1; });
+          (r.kpis || []).forEach((k) => { if (k.orderId) ids[k.orderId] = 1; });
+        });
+      }
+      (caught || []).forEach((oo) => { if (oo && oo.id) ids[oo.id] = 1; });
+      const od = C.D.orders && C.D.orders.orders ? C.D.orders.orders : {};
+      const names = Object.keys(ids).filter((id) => od[id]).map((id) => (typeof ORD !== 'undefined' && ORD.label ? ORD.label(od[id]) : id) + (od[id].customer ? ' (' + od[id].customer + ')' : ''));
+      const nT = d.added.reduce((m, g) => m + ((g.kpis || []).length), 0);   // "3 gates added, with 2 targets"
+      const what = PLK.gateChipsOf(base, now).concat(PLK.krChips(kd)).map((c) => c.t.charAt(0).toLowerCase() + c.t.slice(1) + (nT && / gates? added$/.test(c.t) ? ', with ' + F.plural(nT, 'target') : ''));
+      PLK.push(doc, P, objId, 'orders', C.D.today, me ? me.email : '', (names.length ? F.list(names) : 'Orders') + ': ' + (what.length ? what.join(', ') : 'changed'), now);
+      n++;
+    });
+    return n;
+  },
+  /* does it take or deliver orders (Edit objective's Customer orders box) */
+  hasOrders(o) { return !!(o && o.orders && (o.orders.takes || o.orders.delivers)); },
+
+  /* ------------------------------------------------------------ Planning: Edit objective (L-8, N-4) */
+  /* the quarters an objective runs through */
+  quarters(o) {
+    const a = PLK.startDay(o), b = PLK.endDay(o), out = [];
+    if (a == null || b == null || b < a) return out;
+    let q = F.qOfDay(a);
+    for (let i = 0; i < 12 && q; i++) { out.push(q); const r = F.qRange(q); if (!r || r.end >= b) break; q = PLK.nextQ(q); }
+    return out;
+  },
+  /* a locked objective's statement, quarter, planned dates or owners change with a reason, recorded as a version */
+  objEditVM(C, ctx, rec, d, data) {
+    if (!rec) return null;
+    const td = C.D.today, st = PLK.state(C, rec, td);
+    if (!st.locked) return null;
+    const doc = (C.D.docs || {})[PLK.docKey(C, rec)], vs = doc ? RD.planVersionsOf(doc, rec.id) : [];
+    const next = (vs.length ? vs[vs.length - 1].v || 0 : 0) + 1 + (PLK.recorded(vs, st) ? 0 : 1);
+    const after = data ? Object.assign({}, rec, data) : rec;
+    const diff = PLK.objDiff({ obj: PLK.objRec(rec) }, { obj: PLK.objRec(after) });
+    const lines = diff ? diff.lines.map((l) => ({ k: l.k, t: l.t })) : [];
+    const q0 = PLK.quarters(rec), added = PLK.quarters(after).filter((q) => q0.indexOf(q) < 0 && F.qRange(q).end >= td);
+    const qNote = added.length && PLK.on(C) ? 'It now runs into ' + F.list(added.map((q) => F.q(q))) + ': it re-opens ' + F.list(added.map((q) => F.day(F.qRange(q).start)))
+      + ' and locks again on ' + (added.length === 1 ? F.q(added[0]) + '’s lock date, ' + F.day(PLK.qLockDay(C, added[0])) : 'each quarter’s lock date') + '.' : '';
+    return {
+      text: 'Locked ' + F.dayAuto(st.since, td) + '. A change to its statement, quarter, planned dates or owners is recorded in Plan history as v' + next + ', with your reason.',
+      changed: lines.length > 0, lines: lines, summary: lines.map((l) => l.t).join('; '), reason: (d && d.plkReason) || '',
+      onReason: (e) => C.setDraft({ plkReason: e && e.target ? e.target.value : '' }),
+      ph: 'Required: why it changes, recorded with v' + next, next: next,
+      hasQ: !!qNote && lines.length > 0, qNote: qNote
+    };
+  },
+  /* before Edit objective saves: null (not locked, or nothing the lock covers changed), { err }, or what to record */
+  objSaveCheck(C, rec, merged, reason) {
+    const st = PLK.state(C, rec, C.D.today);
+    if (!st.locked) return null;
+    const diff = PLK.objDiff({ obj: PLK.objRec(rec) }, { obj: PLK.objRec(merged) });
+    if (!diff || !diff.lines.length) return null;
+    if (!String(reason || '').trim()) return { err: 'The objective is locked: say why it changes. The reason is recorded in Plan history.' };
+    const key = PLK.docKey(C, rec), doc = (C.D.docs || {})[key], vs = doc ? RD.planVersionsOf(doc, rec.id) : [];
+    return { st: st, reason: String(reason).trim(), key: key, next: (vs.length ? vs[vs.length - 1].v || 0 : 0) + 1 + (PLK.recorded(vs, st) ? 0 : 1) };
+  },
+  /* inside Edit objective's mutation, before the record changes, then after */
+  objBefore(C, DD, chk, rec) { const doc = DD.docs[chk.key]; if (doc) PLK.ensureBaseline(DD, doc, DD.portfolio, rec, chk.st); },
+  objAfter(C, DD, chk, objId) {
+    const doc = DD.docs[chk.key];
+    if (!doc) return 0;
+    const me = C.viewer();
+    return PLK.push(doc, DD.portfolio, objId, 'objective', DD.today, me ? me.email : '', chk.reason).v;
+  },
+
+  /* ------------------------------------------------------------ Planning: deleting a locked objective (Corey,
+     December 8, 14:50: "deleting a locked objective is allowed and recorded as a version")
+     One locked, or unlocked for re-planning, deletes with a reason: its plan as it stood is recorded as a Deleted
+     version in its division's document (the Locked version first, if not written yet), and the log keeps a 'deleted'
+     record naming it, which Planning's Overview lists. One not locked yet, or re-opened for a new quarter (its plan
+     open until that quarter's lock date), deletes as before. mods/ped: the delete sheet and pedRunDelete. */
+  delState(C, o) {
+    const st = o ? PLK.state(C, o, C.D.today) : null;
+    return st && (st.locked || st.unlocked) ? st : null;
+  },
+  /* the objectives among these whose deletion is recorded: [{ o, st, key, next }], next the Deleted version's number */
+  delCheck(C, ids) {
+    const out = [];
+    (ids || []).forEach((id) => {
+      const o = PLK.obj(C, id), st = PLK.delState(C, o);
+      if (!st) return;
+      const key = PLK.docKey(C, o), doc = (C.D.docs || {})[key], vs = doc ? RD.planVersionsOf(doc, o.id) : [];
+      out.push({ o: o, st: st, key: key, next: (vs.length ? vs[vs.length - 1].v || 0 : 0) + 1 + (st.locked && !PLK.recorded(vs, st) ? 1 : 0) });
+    });
+    return out;
+  },
+  delWord(list) {
+    return list.every((x) => x.st.locked) ? 'locked' : list.every((x) => !x.st.locked) ? 'unlocked for re-planning' : 'locked or unlocked for re-planning';
+  },
+  /* the delete sheet's lock note and reason: one objective, or the ones a cascade takes (single: the objective itself) */
+  delVM(C, d, list, single) {
+    if (!list.length) return null;
+    const one = list.length === 1, w = PLK.delWord(list), x0 = list[0];
+    const text = single
+      ? 'Its plan is ' + w + '. Deleting it records the plan as it stands as v' + x0.next + ', Deleted, with your reason. It’s listed in Plan locks on the Overview.'
+      : (one ? '“' + x0.o.statement + '” is ' + w : F.plural(list.length, 'objective') + ' among them are ' + w + ': ' + F.list(list.map((x) => '“' + x.o.statement + '”')))
+        + '. Deleting ' + (one ? 'it' : 'them') + ' too records ' + (one ? 'its plan' : 'each one’s plan') + ' as it stands as a Deleted version, with your reason, listed in Plan locks on the Overview.';
+    return {
+      text: text, label: one ? 'Why it’s deleted' : 'Why they’re deleted', reason: (d && d.plkReason) || '',
+      onReason: (e) => C.setDraft({ plkReason: e && e.target ? e.target.value : '' }),
+      ph: (single ? 'Required' : one ? 'Required to delete it too' : 'Required to delete them too') + ': recorded with ' + (one ? 'v' + x0.next : 'each Deleted version')
+    };
+  },
+  delErr(list) {
+    return list.length === 1 ? 'The objective is ' + PLK.delWord(list) + ': say why it’s deleted. The reason is recorded with its Deleted version.'
+      : 'The objectives are ' + PLK.delWord(list) + ': say why they’re deleted. The reason is recorded with each Deleted version.';
+  },
+  delMsg(list) {
+    return list.length === 1 ? ' Recorded as v' + list[0].next + ', Deleted, in Plan locks on the Overview.'
+      : ' ' + F.plural(list.length, 'locked plan') + ' recorded as Deleted versions, in Plan locks on the Overview.';
+  },
+  /* inside the delete's mutation, before the records go: for each, the Locked version if not written yet, then the
+     Deleted version (the plan as it stands), then the log's record */
+  delRecord(C, D, list, reason) {
+    const me = C.viewer(), by = me ? me.email : '', P = D.portfolio;
+    list.forEach((x) => {
+      const doc = (D.docs || {})[x.key];
+      if (doc) {
+        PLK.ensureBaseline(D, doc, P, x.o, x.st);
+        PLK.push(doc, P, x.o.id, 'deleted', D.today, by, reason);
+      }
+      const rec = PLK.logRec(P, x.o.id, 'deleted', D.today, by, reason);
+      rec.statement = x.o.statement || '';
+      rec.doc = x.key;
+    });
+  },
+  /* what a Deleted version took with it */
+  delChips(sn) {
+    const nk = ((sn && sn.krs) || []).length, ng = ((sn && sn.gates) || []).length, x = [];
+    if (nk) x.push({ t: F.plural(nk, 'key result'), cls: 'tag gates-rem' });
+    if (ng) x.push({ t: F.plural(ng, 'stage-gate'), cls: 'tag gates-rem' });
+    return x;
+  },
+
+  /* ------------------------------------------------------------ Execution and Sales: the head */
+  headVM(C, ctx) {
+    const o = ctx.obj;
+    if (!o || ctx.view) return null;
+    const td = ctx.today, st = PLK.state(C, o, td), cto = C.canEditPlan() && !ctx.ro && !C.isRo();
+    if (st.tentative || st.ended) return null;
+    const menuId = 'plk.head';
+    const vs = PLK.versionsOf(C, ctx, o.id), live = vs.length ? vs[vs.length - 1].v : null;
+    const out = { menuOpen: C.isMenu(menuId), toggle: () => C.toggleMenu(menuId), menuLabel: 'Plan lock', items: [], lines: [] };
+    const hist = () => { C.closeMenus(); C.openSheet('plk.hist', { objId: o.id }, {}); };
+    const sheet = (act) => () => { C.closeMenus(); C.openSheet('plk.lock', { objId: o.id, act: act }, { reason: '' }); };
+    const on = PLK.on(C) ? PLK.runsOn(C, st) : null;
+    if (st.locked) {
+      out.cls = 'plk-chip on'; out.label = 'Plan locked' + (live ? ', v' + live : '');
+      out.lines.push(PLK.lockedLine(st, td));
+      out.lines.push('Key results change through Revise OKR and stage-gates through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + ', each with a reason; its statement, dates and owners through Edit objective in Planning. Check-ins stay open.');
+      if (PLK.hasOrders(o)) out.lines.push('Orders it ' + (o.orders.delivers ? 'delivers' : 'takes') + ' can still add or move their own gates, targets and steps; each change is recorded in Plan history as From orders.');
+      if (on) out.lines.push('It runs into ' + F.q(on.q) + ': it re-opens ' + F.dayAuto(on.opens, td) + ' and locks again ' + F.dayAuto(on.locks, td) + '.');
+      out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'u', label: 'Unlock for re-planning…', fn: sheet('unlock'), cls: 'mi' });
+    } else if (st.unlocked) {
+      out.cls = 'plk-chip warn'; out.label = 'Unlocked for re-planning';
+      out.lines.push('Unlocked ' + F.dayAuto(st.unlocked.day, td) + ' by ' + PLK.who(st.unlocked.by) + ': ' + st.unlocked.reason);
+      out.lines.push(PLK.unlockEnds(C, st, td) + ' The changes since the unlock are recorded then as one revision.');
+      out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'l', label: 'Lock again…', fn: sheet('relock'), cls: 'mi' });
+    } else if (st.reopened) {
+      out.cls = 'plk-chip warn'; out.label = 'Re-opened until ' + F.dayAuto(st.lockDay, td);
+      out.lines.push('It runs into ' + F.q(st.seg.q) + ', so it re-opened ' + F.dayAuto(st.seg.qStart, td) + ' and locks again ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '), ' + F.q(st.seg.q) + '’s lock date. Until then, change it freely.');
+      const pend = PLK.pending(C, ctx);
+      out.lines.push(pend ? 'Changed since ' + F.dayAuto(st.seg.qStart, td) + ': ' + pend + '. Recorded as one version when it locks.' : 'Nothing has changed since it re-opened. Whatever changes is recorded as one version when it locks.');
+      out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'l', label: 'Lock now…', fn: sheet('lock'), cls: 'mi' });
+    } else if (st.lockDay != null) {
+      out.cls = 'plk-chip'; out.label = 'Locks ' + F.dayAuto(st.lockDay, td);
+      out.lines.push('Its key results, stage-gates, statement, dates and owners lock ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '), ' + PLK.dayWhy(st) + '. Until then, change them freely.');
+      if (on) out.lines.push('It runs into ' + F.q(on.q) + ': it re-opens ' + F.dayAuto(on.opens, td) + ' and locks again ' + F.dayAuto(on.locks, td) + '.');
+      if (vs.length) out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'l', label: 'Lock now…', fn: sheet('lock'), cls: 'mi' });
+    } else return null;
+    out.lines = out.lines.map((t, i) => ({ k: 'l' + i, t: t }));
+    out.hasItems = out.items.length > 0;
+    return out;
+  },
+  /* ------------------------------------------------------------ the Key results and Stage-gates tabs */
+  krTabVM(C, ctx) {
+    const o = ctx.obj;
+    if (!o) return null;
+    const td = ctx.today, st = PLK.state(C, o, td), can = PLK.canRevise(C, ctx, o);
+    const hist = () => C.openSheet('plk.hist', { objId: o.id }, {});
+    if (st.locked) {
+      return {
+        locked: true, canRevise: can, revise: () => PLK.openRevise(C, ctx), hist: hist,
+        note: 'Locked ' + F.dayAuto(st.since, td) + '. Check-ins stay open; changes to key results go through Revise OKR' + (can ? '.' : ', by its owners, its division’s lead, the CTO or the CEO.'),
+        noteCls: 'note t-info plk-note'
+      };
+    }
+    if (st.unlocked) return { locked: false, canRevise: false, hist: hist, noteCls: 'note t-warn plk-note',
+      note: 'Unlocked for re-planning by ' + PLK.who(st.unlocked.by) + (st.relocksOn != null ? ' until ' + F.dayAuto(st.relocksOn, td) + ' (' + F.rel(st.relocksOn, td) + '), or until it is locked again' : ' until it is locked again') + '. The changes are recorded then as one revision.' };
+    if (st.reopened) return { locked: false, canRevise: false, hist: hist, noteCls: 'note t-warn plk-note',
+      note: 'Re-opened for ' + F.q(st.seg.q) + ' until ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '): change key results freely. What changes is recorded as one version when it locks again.' };
+    if (st.lockDay != null && st.daysLeft != null && st.daysLeft <= 14) return { locked: false, canRevise: false, hist: null, noteCls: 'note plk-note',
+      note: 'Key results lock ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '), ' + PLK.dayWhy(st) + '. Until then, change them freely; after that, through Revise OKR.' };
+    return null;
+  },
+  gatesTabVM(C, ctx) {
+    const o = ctx.obj;
+    if (!o) return null;
+    const td = ctx.today, st = PLK.state(C, o, td), can = PLK.canRevise(C, ctx, o);
+    const rev = APP === 'sales' ? 'Build revised plan' : 'Revise plan';
+    if (st.locked) return { locked: true, canRevise: can && APP !== 'sales', revise: () => GATES.openRevise(C, ctx), hist: () => C.openSheet('plk.hist', { objId: o.id }, {}),
+      note: 'Locked ' + F.dayAuto(st.since, td) + '. Marking gates passed and readings stay open; gates, dates, workstreams and targets change through ' + rev + (can ? '.' : ', by its owners, its division’s lead, the CTO or the CEO.')
+        + (PLK.hasOrders(o) ? ' Orders still add and move their own gates and targets; each change is recorded in Plan history.' : ''),
+      noteCls: 'note t-info plk-note' };
+    if (st.unlocked) return { locked: false, canRevise: false, noteCls: 'note t-warn plk-note',
+      note: 'Unlocked for re-planning by ' + PLK.who(st.unlocked.by) + (st.relocksOn != null ? ' until ' + F.dayAuto(st.relocksOn, td) + ' (' + F.rel(st.relocksOn, td) + '), or until it is locked again' : ' until it is locked again') + '. The changes are recorded then as one revision.' };
+    if (st.reopened) return { locked: false, canRevise: false, noteCls: 'note t-warn plk-note',
+      note: 'Re-opened for ' + F.q(st.seg.q) + ' until ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '): change stage-gates freely. What changes is recorded as one version when it locks again.' };
+    if (st.lockDay != null && st.daysLeft != null && st.daysLeft <= 14) return { locked: false, canRevise: false, noteCls: 'note plk-note',
+      note: 'Stage-gates lock ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '), ' + PLK.dayWhy(st) + '. Until then, change them freely; after that, through ' + rev + '.' };
+    return null;
+  },
+  /* a key result revised since the plan locked: "Revised in v4" */
+  krRow(C, ctx, kr) {
+    if (!PLK.locked(C, ctx)) return { hasRev: false };
+    const h = PLK.krRevised(C, ctx, kr.id);
+    if (!h) return { hasRev: false };
+    const ln = h.d.lines.filter((l) => l.kr === kr.id);
+    return { hasRev: true, revText: 'Revised in v' + h.v.v, revTitle: (ln.length ? ln.map((l) => l.t).join('; ') : 'Changed') + ' (v' + h.v.v + ', ' + F.day(h.v.committedDay) + ')' };
+  },
+
+  /* ------------------------------------------------------------ Revise OKR: one revision of the key results */
+  openRevise(C, ctx) {
+    if (!C.guard()) return;
+    const o = PLK.ctxObj(C, ctx);
+    if (!o || !ctx.doc) return;
+    if (!PLK.canRevise(C, ctx, o)) { C.toast('Only its owners, its division’s lead, the CTO and the CEO can revise its key results.', 'info'); return; }
+    const doc = ctx.doc, objId = o.id;
+    const pool = typeof krPool === 'function' ? krPool(C, ctx) : (doc.kpis || []);
+    const kpisOf = (id) => (doc.kpis || []).filter((k) => k && k.hostType === 'keyResult' && k.hostId === id);
+    const isMember = (k) => k.linkParent != null || (!!k.groupId && !k.isDefiner);
+    const rv = {
+      objId: objId, docKey: ctx.docKey, reason: '', v: PLK.nextAfterBaseline(C, ctx), base: PLK.needsBaseline(C, ctx),
+      krs: (doc.keyResults || []).filter((r) => r && r.objectiveId === objId).map((r) => ({
+        id: r.id, isNew: false, del: false, type: r.trackingType || 'kpi', statement: r.statement || '', statement0: r.statement || '',
+        kpis: kpisOf(r.id).map((k) => {
+          const linked = isMember(k), lk = linked && typeof RD.linkOf === 'function' ? RD.linkOf(k, pool) : null;
+          const dir = (typeof RD.kpiDirection === 'function' ? RD.kpiDirection(k, pool) : k.direction) || 'up';
+          const eff = typeof RD.effTarget === 'function' ? RD.effTarget(k, pool) : k.target;
+          const t = PLK.tgtStr(k.target);
+          return { id: k.id, isNew: false, del: false, name: (typeof RD.kpiName === 'function' ? RD.kpiName(k, pool) : k.name) || k.name || '', dir: dir,
+            unit: (typeof RD.kpiUnit === 'function' ? RD.kpiUnit(k, pool) : k.unit) || '', target: t, target0: t, range: dir === 'range',
+            binary: ((RD.definerOf ? RD.definerOf(k, pool) || k : k).targetType) === 'binary', linked: linked, direct: !!(lk && lk.type === 'direct'),
+            eff: eff == null ? '' : PLK.tgtStr(eff) };
+        }),
+        steps: (r.steps || []).filter(Boolean).map((s) => ({ id: s.id, isNew: false, del: false, bound: !!s.orderId, name: s.name || '', name0: s.name || '',
+          due: s.due || '', due0: s.due || '', weight: s.weight == null ? '' : String(s.weight), weight0: s.weight == null ? '' : String(s.weight) }))
+      })),
+      seq: 0
+    };
+    C.setState({ plk_rv: rv });
+    C.openSheet('plk.rv', { objId: objId }, {});
+  },
+  rvSet(C, patch) { const rv = C.state.plk_rv; if (rv) C.setState({ plk_rv: Object.assign({}, rv, patch) }); },
+  rvKr(C, krId, fn) { const rv = C.state.plk_rv; if (!rv) return; PLK.rvSet(C, { krs: rv.krs.map((r) => (r.id === krId ? fn(Object.assign({}, r)) : r)) }); },
+  rvCounts(rv) {
+    const c = { added: 0, removed: 0, restated: 0, targets: 0, kpiAdd: 0, kpiRem: 0, stepAdd: 0, stepRem: 0, stepMoved: 0 };
+    rv.krs.forEach((r) => {
+      if (r.isNew) { if (!r.del) c.added++; return; }
+      if (r.del) { c.removed++; return; }
+      if (r.statement.trim() !== r.statement0.trim()) c.restated++;
+      r.kpis.forEach((k) => { if (k.isNew) { if (!k.del) c.kpiAdd++; } else if (k.del) c.kpiRem++; else if (String(k.target).trim() !== String(k.target0).trim()) c.targets++; });
+      r.steps.forEach((s) => { if (s.isNew) { if (!s.del) c.stepAdd++; } else if (s.del) c.stepRem++; else if (s.due !== s.due0 || s.name.trim() !== s.name0.trim() || String(s.weight).trim() !== String(s.weight0).trim()) c.stepMoved++; });
+    });
+    return c;
+  },
+  /* a target typed in Revise OKR: a number, or for a range "6–10" (en dash, hyphen or "to"); blank: none */
+  parseTarget(s, range) {
+    const t = String(s == null ? '' : s).trim();
+    if (t === '') return { ok: true, v: null };
+    if (range) {
+      const m = /^(-?[\d.,]+)\s*(?:–|—|-|to)\s*(-?[\d.,]+)$/i.exec(t);
+      const lo = m ? K.num(m[1]) : null, hi = m ? K.num(m[2]) : null;
+      return lo == null || hi == null ? { ok: false } : { ok: true, v: { lo: Math.min(lo, hi), hi: Math.max(lo, hi) } };
+    }
+    const n = K.num(t);
+    return n == null ? { ok: false } : { ok: true, v: n };
+  },
+  /* the draft's problems, in the order a reader meets them: '' when it can be committed */
+  rvCheck(rv) {
+    const tags = PLK.tags(rv.krs.filter((r) => !r.isNew).map((r) => ({ id: r.id, type: r.type })));
+    let nn = 0;
+    for (let i = 0; i < rv.krs.length; i++) {
+      const r = rv.krs[i], tag = r.isNew ? 'new key result ' + (++nn) : tags[r.id];
+      if (r.del) continue;
+      if (!String(r.statement).trim()) return 'Every key result needs a statement (' + tag + ').';
+      for (let j = 0; j < r.kpis.length; j++) {
+        const k = r.kpis[j];
+        if (k.del || k.binary || k.direct) continue;
+        if (k.isNew && !String(k.name).trim() && !String(r.statement).trim()) return 'Name the new KPI of ' + tag + '.';
+        if (!PLK.parseTarget(k.target, k.range).ok) return k.range ? 'Use two numbers for the range of ' + (k.name || 'the KPI') + ' in ' + tag + ', like 6–10.' : 'Use a number for the target of ' + (k.name || 'the new KPI') + ' in ' + tag + ', like 1.85.';
+      }
+      for (let j = 0; j < r.steps.length; j++) {
+        const s = r.steps[j];
+        if (s.del || s.bound) continue;
+        const nm = s.name ? '“' + s.name + '”' : 'step ' + (j + 1);
+        if (!String(s.name).trim()) return 'Every step of ' + tag + ' needs a name.';
+        if (String(s.weight).trim() !== '' && (K.num(s.weight) == null || K.num(s.weight) < 0)) return 'Use a number for the weight of ' + nm + ', like 25, or leave it blank to share what is left.';
+        if (s.due && !/^\d{4}-\d{2}-\d{2}$/.test(String(s.due))) return 'Use a date like 2026-11-20 for ' + nm + ', or leave it blank.';
+      }
+    }
+    return '';
+  },
+  rvCommit(C, ctx) {
+    const rv = C.state.plk_rv;
+    if (!rv) return;
+    const o = PLK.obj(C, rv.objId);
+    if (!o) { C.sheetErr('This objective no longer exists. Close this panel.'); return; }
+    if (!PLK.canRevise(C, ctx, o)) { C.sheetErr('Only its owners, its division’s lead, the CTO and the CEO can revise its key results.'); return; }
+    const c = PLK.rvCounts(rv), n = Object.keys(c).reduce((m, k) => m + c[k], 0);
+    if (!n) { C.sheetErr('Nothing has changed yet.'); return; }
+    const bad = PLK.rvCheck(rv);
+    if (bad) { C.sheetErr(bad); return; }
+    const reason = String(rv.reason || '').trim();
+    const vNext = PLK.nextAfterBaseline(C, Object.assign({}, ctx, { obj: o, objId: o.id, doc: C.D.docs[rv.docKey] || ctx.doc }));
+    if (!reason) { C.sheetErr('Say why the plan changes: the reason is recorded with v' + vNext + '.'); return; }
+    const st = PLK.state(C, o, ctx.today), me = C.viewer();
+    const ok = C.mutate((D) => {
+      const doc = D.docs[rv.docKey], P = D.portfolio;
+      if (!doc) return false;
+      PLK.ensureBaseline(D, doc, P, o, st);
+      doc.keyResults = doc.keyResults || [];
+      doc.kpis = doc.kpis || [];
+      const pool = typeof krPool === 'function' ? krPool(C, ctx) : doc.kpis;
+      const goneKpis = [], goneKrs = [];
+      rv.krs.forEach((r) => {
+        if (r.del && !r.isNew) {
+          goneKrs.push(r.id);
+          doc.kpis.forEach((k) => { if (k.hostType === 'keyResult' && k.hostId === r.id) goneKpis.push(k.id); });
+          return;
+        }
+        if (r.del) return;
+        let rec = doc.keyResults.find((x) => x.id === r.id);
+        if (r.isNew) {
+          rec = { id: RD.allocId('keyResult', o.id, doc.keyResults.map((x) => x.id)), objectiveId: o.id, statement: '', trackingType: r.type };
+          if (r.type === 'percentage') rec.progress = 0;
+          if (r.type === 'milestone') { rec.creditMode = 'binary'; rec.steps = []; }
+          doc.keyResults.push(rec);
+        }
+        if (!rec) return;
+        rec.statement = String(r.statement).trim();
+        r.kpis.forEach((k) => {
+          if (k.del) { if (!k.isNew) goneKpis.push(k.id); return; }
+          const t = PLK.parseTarget(k.target, k.range);
+          if (k.isNew) {
+            const dir = k.dir === 'down' ? 'down' : 'up';
+            doc.kpis.push({ id: RD.allocId('kpi', o.id, doc.kpis.map((x) => x.id)), objectiveId: o.id, hostType: 'keyResult', hostId: rec.id, groupId: null, isDefiner: true,
+              name: String(k.name || '').trim() || rec.statement, targetType: 'demonstration', direction: dir, target: t.v, unit: String(k.unit || '').trim() || null });
+            return;
+          }
+          if (k.binary || k.direct || String(k.target).trim() === String(k.target0).trim()) return;
+          const kk = doc.kpis.find((x) => x.id === k.id);
+          if (!kk) return;
+          kk.target = t.v;   // a linked KPI's own target overrides the one it inherits; blank inherits again
+          if (k.range && !k.linked) { if (t.v) kk.rangeSpec = { mode: 'minmax' }; else delete kk.rangeSpec; }
+        });
+        if (r.type === 'milestone') {
+          const old = {}; (rec.steps || []).forEach((s) => { if (s) old[s.id] = s; });
+          let max = 0;   // new steps number on from the key result's own ('ST-4'), as its editor does
+          (rec.steps || []).forEach((s) => { const m = /(\d+)$/.exec(String((s && s.id) || '')); if (m) max = Math.max(max, Number(m[1])); });
+          rec.steps = r.steps.filter((s) => !s.del || s.bound).map((s) => {
+            const was = old[s.id];
+            if (s.bound && was) return was;   // a step from an order follows it
+            const w = String(s.weight).trim() === '' ? null : K.num(s.weight);
+            if (was && !s.isNew) return Object.assign({}, was, { name: String(s.name).trim(), due: s.due || '', weight: w });
+            return { id: 'ST-' + (++max), name: String(s.name).trim(), weight: w, due: s.due || '', completion: 0 };
+          });
+        }
+      });
+      if (goneKpis.length) {
+        if (typeof krDetach === 'function') krDetach(doc, pool, goneKpis);
+        doc.kpis = doc.kpis.filter((k) => goneKpis.indexOf(k.id) < 0);
+        doc.kpiUpdates = (doc.kpiUpdates || []).filter((u) => goneKpis.indexOf(u.kpiId) < 0);
+      }
+      if (goneKrs.length) {
+        if (typeof RD.okrDropLinks === 'function') RD.okrDropLinks(P, goneKrs, goneKpis);
+        doc.keyResults = doc.keyResults.filter((x) => goneKrs.indexOf(x.id) < 0);
+      }
+      PLK.push(doc, P, o.id, 'okr', D.today, me ? me.email : '', reason);
+    }, { msg: 'Key results revised as v' + vNext + '.' });
+    if (!ok) return;
+    C.setState({ plk_rv: null });
+    C.closeAllSheets();
+  },
+  rvVM(C, ctx) {
+    const rv = C.state.plk_rv, o = PLK.ctxObj(C, ctx);
+    if (!rv || !o || rv.objId !== o.id) return { gone: true, title: 'Revise OKR', sub: '', cancel: () => { C.setState({ plk_rv: null }); C.closeAllSheets(); } };
+    const tags = PLK.tags(rv.krs.filter((r) => !r.isNew).map((r) => ({ id: r.id, type: r.type })));
+    const setKpi = (r, k, patch) => PLK.rvKr(C, r.id, (x) => Object.assign(x, { kpis: x.kpis.map((y) => (y.id === k.id ? Object.assign({}, y, patch) : y)) }));
+    const setStep = (r, s, patch) => PLK.rvKr(C, r.id, (x) => Object.assign(x, { steps: x.steps.map((y) => (y.id === s.id ? Object.assign({}, y, patch) : y)) }));
+    const val = (e) => (e && e.target ? e.target.value : '');
+    let nn = 0;
+    const krs = rv.krs.map((r) => {
+      const tag = r.isNew ? 'New ' + (++nn) : tags[r.id];
+      const kpis = r.kpis.map((k) => {
+        const changed = !k.isNew && !k.del && String(k.target).trim() !== String(k.target0).trim();
+        const was = k.target0 === '' ? (k.linked ? 'inherited' : 'no target') : (PLK_DIR[k.dir] || '') + ' ' + k.target0 + (k.unit ? ' ' + k.unit : '');
+        return {
+          k: 'k-' + k.id, name: k.name, unit: k.unit, dir: k.dir, dirWord: k.binary ? 'pass or fail' : (PLK_DIR[k.dir] || ''), target: k.target, isNew: k.isNew, isDel: k.del,
+          cls: 'plk-kpi' + (k.del ? ' del' : changed ? ' chg' : k.isNew ? ' new' : ''),
+          was: changed ? 'was ' + was : '', hasWas: changed,
+          tOff: r.del || k.del || k.binary || k.direct,
+          tPh: k.binary ? '' : k.linked ? (k.direct ? 'Inherited' : 'Inherits ' + (k.eff || 'its target')) : k.range ? 'e.g. 6–10' : 'Target',
+          tTitle: k.direct ? 'Linked directly: its target is the one it inherits' : k.linked ? 'Linked: a target here overrides the one it inherits; blank inherits it' : '',
+          tAria: tag + ' ' + (k.name || 'new KPI') + ' target', nameAria: tag + ' new KPI name', unitAria: tag + ' new KPI unit', dirAria: tag + ' new KPI direction',
+          onTarget: (e) => setKpi(r, k, { target: val(e) }),
+          onName: (e) => setKpi(r, k, { name: val(e) }),
+          onUnit: (e) => setKpi(r, k, { unit: val(e) }),
+          onDir: (e) => setKpi(r, k, { dir: val(e) === 'down' ? 'down' : 'up' }),
+          del: () => PLK.rvKr(C, r.id, (x) => Object.assign(x, { kpis: k.isNew ? x.kpis.filter((y) => y.id !== k.id) : x.kpis.map((y) => (y.id === k.id ? Object.assign({}, y, { del: !y.del }) : y)) })),
+          delLabel: k.del ? 'Undo' : 'Remove', delAria: (k.del ? 'Keep ' : 'Remove ') + (k.name || 'the new KPI') + ' from ' + tag
+        };
+      });
+      const steps = r.steps.map((s) => {
+        const moved = !s.isNew && !s.del && s.due !== s.due0;
+        return {
+          k: 's-' + s.id, name: s.name, due: s.due, weight: s.weight, isDel: s.del, bound: s.bound, off: r.del || s.del || s.bound,
+          cls: 'plk-step' + (s.del ? ' del' : moved ? ' chg' : s.isNew ? ' new' : ''),
+          was: moved ? 'was ' + (s.due0 ? F.dayY(F.fromIso(s.due0)) : 'no date') : s.bound ? 'Follows its order: it changes with the order, recorded as From orders' : '', hasWas: moved || s.bound,
+          nameAria: tag + ' step name', dueAria: tag + ' step ' + (s.name || 'new') + ' due', wAria: tag + ' step ' + (s.name || 'new') + ' weight',
+          onName: (e) => setStep(r, s, { name: val(e) }),
+          onDue: (e) => setStep(r, s, { due: val(e) }),
+          onW: (e) => setStep(r, s, { weight: val(e) }),
+          canDel: !s.bound,
+          del: () => PLK.rvKr(C, r.id, (x) => Object.assign(x, { steps: s.isNew ? x.steps.filter((y) => y.id !== s.id) : x.steps.map((y) => (y.id === s.id ? Object.assign({}, y, { del: !y.del }) : y)) })),
+          delLabel: s.del ? 'Undo' : 'Remove', delAria: (s.del ? 'Keep step ' : 'Remove step ') + (s.name || 'new') + ' of ' + tag
+        };
+      });
+      const restated = !r.isNew && !r.del && r.statement.trim() !== r.statement0.trim();
+      const kpiN = r.kpis.filter((k) => !k.isNew).length;
+      return {
+        k: 'rv-' + r.id, tag: tag, statement: r.statement, isNew: r.isNew, isDel: r.del,
+        cls: 'plk-kr' + (r.del ? ' del' : r.isNew ? ' new' : ''),
+        typeWord: typeof krTypeLabel === 'function' ? krTypeLabel(r.type) : r.type, stAria: tag + ' statement',
+        restated: restated, was: restated ? 'was “' + r.statement0 + '”' : '',
+        onStatement: (e) => PLK.rvKr(C, r.id, (x) => Object.assign(x, { statement: val(e) })),
+        isKpi: r.type === 'kpi' || kpis.length > 0, isMs: r.type === 'milestone', isPct: r.type === 'percentage' || r.type === 'subkr',
+        kpis: kpis, hasKpis: kpis.length > 0, steps: steps, hasSteps: steps.length > 0,
+        pctNote: r.type === 'subkr' ? 'Sub-key results are kept as they are: only its statement changes here.' : 'Progress is a check-in, set on the tab: nothing to plan here but its statement.',
+        addKpi: () => PLK.rvKr(C, r.id, (x) => Object.assign(x, { kpis: x.kpis.concat([{ id: 'NEW-' + (++rv.seq) + '-' + x.kpis.length, isNew: true, del: false, name: '', dir: 'up', unit: '', target: '', target0: '', range: false, binary: false, linked: false, direct: false, eff: '' }]) })),
+        addStep: () => PLK.rvKr(C, r.id, (x) => Object.assign(x, { steps: x.steps.concat([{ id: 'NEWST-' + (++rv.seq), isNew: true, del: false, bound: false, name: '', name0: '', due: '', due0: '', weight: '', weight0: '' }]) })),
+        del: () => {
+          const rv2 = C.state.plk_rv;
+          PLK.rvSet(C, { krs: r.isNew ? rv2.krs.filter((x) => x.id !== r.id) : rv2.krs.map((x) => (x.id === r.id ? Object.assign({}, x, { del: !x.del }) : x)) });
+        },
+        delLabel: r.del ? 'Undo' : 'Remove key result', delAria: (r.del ? 'Keep ' : 'Remove ') + tag,
+        delNote: r.del ? 'Will be removed' + (kpiN ? ' with its ' + F.plural(kpiN, 'KPI') + ' and their readings' : '') + '. Earlier versions keep it.' : '',
+        ro: r.del
+      };
+    });
+    const c = PLK.rvCounts(rv), parts = [];
+    if (c.added) parts.push(F.plural(c.added, 'key result') + ' added');
+    if (c.removed) parts.push(F.plural(c.removed, 'key result') + ' removed');
+    if (c.restated) parts.push(c.restated + ' restated');
+    if (c.targets) parts.push(F.plural(c.targets, 'target') + ' changed');
+    if (c.kpiAdd) parts.push(F.plural(c.kpiAdd, 'KPI') + ' added');
+    if (c.kpiRem) parts.push(F.plural(c.kpiRem, 'KPI') + ' removed');
+    if (c.stepAdd) parts.push(F.plural(c.stepAdd, 'step') + ' added');
+    if (c.stepRem) parts.push(F.plural(c.stepRem, 'step') + ' removed');
+    if (c.stepMoved) parts.push(F.plural(c.stepMoved, 'step') + ' changed');
+    const v = PLK.nextAfterBaseline(C, ctx), base = PLK.needsBaseline(C, ctx);
+    return {
+      gone: false, title: 'Revise OKR', sub: o.statement + ', v' + (v - 1) + ' to v' + v,
+      intro: 'The plan is locked, so its key results change here. What you commit becomes v' + v + ' in Plan history, with your reason. Check-ins and readings don’t need a revision.' + (base ? ' The plan as it locked is recorded first, as v' + (v - 1) + '.' : ''),
+      krs: krs,
+      addKr: (e) => {
+        const t = val(e);
+        if (!t) return;
+        const rv2 = C.state.plk_rv, seq = (rv2.seq || 0) + 1;
+        PLK.rvSet(C, { seq: seq, krs: rv2.krs.concat([{ id: 'NEWKR-' + seq, isNew: true, del: false, type: t, statement: '', statement0: '',
+          kpis: t === 'kpi' ? [{ id: 'NEW-' + seq + '-0', isNew: true, del: false, name: '', dir: 'up', unit: '', target: '', target0: '', range: false, binary: false, linked: false, direct: false, eff: '' }] : [],
+          steps: t === 'milestone' ? [{ id: 'NEWST-' + seq, isNew: true, del: false, bound: false, name: '', name0: '', due: '', due0: '', weight: '', weight0: '' }] : [] }]) });
+      },
+      counts: parts.length ? parts.join(', ') : 'No changes yet',
+      reason: rv.reason, onReason: (e) => PLK.rvSet(C, { reason: val(e) }),
+      reasonPh: 'Required: why the plan changes, recorded with v' + v,
+      commitLabel: 'Commit as v' + v,
+      commit: () => PLK.rvCommit(C, ctx),
+      cancel: () => { C.setState({ plk_rv: null }); C.closeAllSheets(); }
+    };
+  },
+
+  /* ------------------------------------------------------------ Plan history and compare */
+  histVM(C, ctx, objId) {
+    const o = PLK.obj(C, objId);
+    if (!o || !ctx.doc) return { gone: true, title: 'Plan history', sub: '' };
+    const st = PLK.state(C, o, ctx.today), rows = PLK.hist(C, ctx, objId);
+    const can = PLK.canRevise(C, ctx, o);
+    return {
+      gone: false, title: 'Plan history', sub: o.statement,
+      lock: st.locked ? PLK.lockedLine(st, ctx.today).replace(/\.$/, '')
+        : st.unlocked ? 'Unlocked for re-planning ' + F.dayY(st.unlocked.day) + ' by ' + PLK.who(st.unlocked.by) + ': ' + st.unlocked.reason
+          : st.lockDay != null ? 'Locks ' + F.dayY(st.lockDay) + ' (' + F.rel(st.lockDay, ctx.today) + ')' : 'Not locked',
+      lockCls: st.locked ? 'st t-info' : st.unlocked ? 'st t-warn' : 'st t-none',
+      rows: rows, has: rows.length > 0, none: !rows.length, count: F.plural(rows.length, 'version'),
+      canRevise: st.locked && can, canRevisePlan: st.locked && can && APP !== 'sales',
+      reviseOkr: () => { C.closeAllSheets(); PLK.openRevise(C, ctx); },
+      revisePlan: () => { C.closeAllSheets(); GATES.openRevise(C, ctx); }
+    };
+  },
+  cmpVM(C, ctx, data) {
+    const vs = PLK.versionsOf(C, ctx, data.objId), i = vs.findIndex((r) => r.v === data.v);
+    if (i < 0 || (!data.view && i < 1)) return { gone: true, title: 'Compare', sub: '', lines: [], none: true, noneText: 'That version is no longer there.' };
+    const r = vs[i], who = r.committedBy ? ' by ' + PLK.who(r.committedBy) : '';
+    const fin = (lines) => lines.map((l) => Object.assign({ cls: '' }, l));
+    if (data.view) {
+      const lines = fin(PLK.viewLines(r.snapshot));
+      const kind = r.kind || (i === 0 ? 'first' : 'gates');
+      return { gone: false, title: 'v' + r.v + (kind === 'lock' || kind === 'replan' ? ', the plan as it locked' : ', the plan as committed'), sub: (r.committedDay != null ? F.dayY(r.committedDay) : '') + who,
+        reason: '“' + (r.reason || '') + '”', hasReason: !!r.reason, lines: lines, has: lines.length > 0, none: !lines.length, noneText: 'Nothing was recorded.' };
+    }
+    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), d = PLK.krDiff(p.snapshot, r.snapshot), gl = PLK.gateLines(p.snapshot, r.snapshot), out = [];
+    if (od && od.lines.length) out.push({ k: 'h-o', t: 'Objective', cls: 'plk-vh' }, ...od.lines);
+    if (d && d.lines.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' }, ...d.lines);
+    if (gl.length) out.push({ k: 'h-g', t: 'Stage-gates', cls: 'plk-vh' }, ...gl);
+    const lines = fin(out);
+    return {
+      gone: false, title: 'v' + r.v + ' compared to v' + p.v, sub: (PLK_KIND[r.kind || 'gates'] || PLK_KIND.gates)[0] + (r.committedDay != null ? ', ' + F.dayY(r.committedDay) : '') + who,
+      reason: '“' + (r.reason || '') + '”', hasReason: !!r.reason,
+      lines: lines, has: lines.length > 0, none: !lines.length,
+      noneText: d || !p.snapshot || p.snapshot.krs ? 'Nothing changed.' : 'v' + p.v + ' didn’t record key results (versions before the lock hold stage-gates only).'
+    };
+  },
+  gateLines(a, b) {
+    if (!a || !b) return [];
+    const d = RD.diffPlanSnapshots(a, b), out = [], dd = (x) => (x == null ? 'no date' : F.dayY(x));
+    d.wsAdded.forEach((w) => out.push({ k: 'wa-' + w.id, t: 'Workstream added: ' + w.name, cls: 'plk-add' }));
+    d.wsRemoved.forEach((w) => out.push({ k: 'wr-' + w.id, t: 'Workstream removed: ' + w.name, cls: 'plk-rem' }));
+    d.wsRenamed.forEach((w) => out.push({ k: 'wn-' + w.id, t: 'Workstream renamed: ' + w.from + ' to ' + w.to }));
+    d.added.forEach((g) => {
+      out.push({ k: 'ga-' + g.id, t: 'Gate added: ' + g.name + ', ' + dd(g.plannedDate), cls: 'plk-add' });
+      const ks = (g.kpis || []).map((k) => k.name + (k.target != null && k.target !== '' ? ', ' + (PLK_DIR[k.direction] || '') + ' ' + PLK.tgtStr(k.target) + (k.unit ? ' ' + k.unit : '') : ''));
+      if (ks.length) out.push({ k: 'gk-' + g.id, t: 'Its targets: ' + ks.join('; '), cls: 'plk-vsub' });
+    });
+    d.removed.forEach((g) => out.push({ k: 'gr-' + g.id, t: 'Gate removed: ' + g.name, cls: 'plk-rem' }));
+    d.moved.forEach((g) => out.push({ k: 'gm-' + g.id, t: g.name + ': ' + dd(g.from) + ' to ' + dd(g.to) + (g.deltaDays ? ' (' + (g.deltaDays > 0 ? '+' : '') + g.deltaDays + ' days)' : '') }));
+    d.retargeted.forEach((g) => out.push({ k: 'gt-' + g.id, t: g.name + ': gate targets changed' }));
+    d.renamed.forEach((g) => out.push({ k: 'gn-' + g.id, t: 'Gate renamed: ' + g.from + ' to ' + g.to }));
+    d.wsMoved.forEach((g) => out.push({ k: 'gw-' + g.id, t: g.name + ': moved from ' + g.fromName + ' to ' + g.toName }));
+    if (d.finishChanged) out.push({ k: 'fin', t: 'Finish: ' + dd(d.fromFinish) + ' to ' + dd(d.toFinish) });
+    return out;
+  },
+  /* the whole plan in one version: the objective, key results with their targets, gates with their dates */
+  viewLines(sn) {
+    const out = [], krs = (sn && sn.krs) || [], tags = PLK.tags(krs), ob = sn && sn.obj;
+    if (ob) {
+      out.push({ k: 'h-o', t: 'Objective', cls: 'plk-vh' }, { k: 'o-s', t: ob.statement, cls: 'strong' });
+      out.push({ k: 'o-d', t: 'Planned ' + (ob.plannedStart != null ? F.dayY(ob.plannedStart) : '—') + ' to ' + (ob.plannedEnd != null ? F.dayY(ob.plannedEnd) : '—') + (ob.quarter ? ', ' + F.q(ob.quarter) : ''), cls: 'plk-vsub' });
+      out.push({ k: 'o-o', t: 'Owners: ' + ((ob.owners || []).map((e) => F.name(e)).join(', ') || 'none'), cls: 'plk-vsub' });
+    }
+    if (krs.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' });
+    krs.forEach((r) => {
+      out.push({ k: 'v-' + r.id, t: tags[r.id] + '  ' + r.statement, cls: 'strong' });
+      (r.kpis || []).forEach((k) => out.push({ k: 'vk-' + k.id, t: k.name + ': ' + PLK.tv(k), cls: 'plk-vsub' }));
+      (r.steps || []).forEach((st) => out.push({ k: 'vs-' + st.id, t: st.name + (st.due ? ', due ' + F.dayY(F.fromIso(st.due)) : ''), cls: 'plk-vsub' }));
+      if (r.type === 'percentage') out.push({ k: 'vp-' + r.id, t: '% completion', cls: 'plk-vsub' });
+    });
+    const gates = (sn && sn.gates) || [], sets = ((sn && sn.sets) || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (gates.length) out.push({ k: 'h-g', t: 'Stage-gates', cls: 'plk-vh' });
+    sets.forEach((ws) => {
+      const gs = gates.filter((g) => g.setId === ws.id).sort((a, b) => (a.order || 0) - (b.order || 0));
+      if (!gs.length) return;
+      out.push({ k: 'vw-' + ws.id, t: ws.name, cls: 'strong' });
+      gs.forEach((g) => out.push({ k: 'vg-' + g.id, t: g.name + ', ' + (g.plannedDate != null ? F.dayY(g.plannedDate) : 'no date') + (g.actualDate != null ? ' (passed ' + F.dayY(g.actualDate) + ')' : ''), cls: 'plk-vsub' }));
+    });
+    const loose = gates.filter((g) => !sets.some((ws) => ws.id === g.setId));
+    loose.forEach((g) => out.push({ k: 'vg-' + g.id, t: g.name + ', ' + (g.plannedDate != null ? F.dayY(g.plannedDate) : 'no date'), cls: 'plk-vsub' }));
+    return out;
+  },
+  /* the lock sheet: Lock now, Unlock for re-planning, Lock again (one objective), Lock a quarter now (Planning) */
+  lockVM(C, ctx, sh) {
+    const act = sh.data.act, d = sh.d || {};
+    const why = () => String((C.sheet() && (C.sheet().d || {}).reason) || d.reason || '').trim();
+    if (act === 'lockq') {
+      const q = sh.data.q, td = C.D.today, objs = PLK.openIn(C, q, td), qd = PLK.qLockDay(C, q);
+      return {
+        gone: false, title: 'Lock ' + F.q(q) + ' now', sub: F.plural(objs.length, 'objective') + ' still open',
+        text: 'Locks now, instead of ' + F.dayY(qd) + ', the ' + F.plural(objs.length, 'objective') + ' of ' + F.q(q) + ' still open: ' + objs.map((o) => '“' + o.statement + '”').join(', ') + '. Each one’s plan as it stands is recorded as its Locked version.',
+        go: 'Lock ' + F.plural(objs.length, 'objective'), ph: 'Optional: why now (recorded with each Locked version)',
+        reason: d.reason || '', onReason: (e) => C.setDraft({ reason: e && e.target ? e.target.value : '' }),
+        commit: () => {
+          if (!C.guard()) return;
+          if (!C.canEditPlan()) { C.sheetErr('Only the CTO and CEO can lock plans.'); return; }
+          const now = PLK.openIn(C, q, C.D.today);
+          if (!now.length) { C.closeAllSheets(); return; }
+          if (PLK.lockMany(C, now, why() || 'locked with ' + F.q(q) + ', before its lock date', C.D.today)) C.closeAllSheets();
+        }
+      };
+    }
+    const o = PLK.obj(C, sh.data.objId);
+    if (!o) return { gone: true, title: 'Plan lock', sub: '', text: 'That objective no longer exists.', go: '', ph: '', reason: '', commit: () => C.closeAllSheets() };
+    const td = ctx.today != null ? ctx.today : C.D.today;
+    const st = PLK.state(C, o, td), vs = ctx.doc ? PLK.versionsOf(C, ctx, o.id) : [], next = (vs.length ? vs[vs.length - 1].v || 0 : 0) + 1;
+    const ends = st.lockDay != null && st.lockDay > td && st.seg && (st.seg.end == null || st.lockDay <= st.seg.end)
+      ? 'It locks again ' + F.dayY(st.lockDay) + ', ' + PLK.dayWhy(Object.assign({}, st, { since: null })) + ', or sooner with Lock again'
+      : 'It stays unlocked until the CTO or CEO locks it again' + ((() => { const on = PLK.on(C) ? PLK.runsOn(C, st) : null; return on ? ', or ' + F.dayY(on.locks) + ', ' + F.q(on.q) + '’s lock date' : ''; })());
+    const T = {
+      lock: ['Lock the plan now', 'Lock now', 'Locks its key results, stage-gates, statement, dates and owners now' + (st.lockDay != null && st.lockDay > td ? ' instead of ' + F.dayY(st.lockDay) : '') + '. The plan as it stands is recorded as v' + next + '. From then on, changes go through Revise OKR, Revise plan and Edit objective, each with a reason.', 'Optional: why lock it now (recorded with v' + next + ')'],
+      unlock: ['Unlock for re-planning', 'Unlock', 'Its owners can then change key results and stage-gates directly, as before the lock. ' + ends + '. Every change since is recorded then as one revision, with this reason.', 'Required: why it needs re-planning'],
+      relock: ['Lock again', 'Lock again', 'Records every change since it was unlocked as v' + next + ' (“' + (st.unlocked ? st.unlocked.reason : '') + '”), then locks it.', 'Optional note']
+    }[act] || ['Plan lock', 'Close', '', ''];
+    return {
+      gone: false, title: T[0], sub: o.statement, text: T[2], go: T[1], ph: T[3],
+      reason: d.reason || '', onReason: (e) => C.setDraft({ reason: e && e.target ? e.target.value : '' }),
+      commit: () => {
+        if (!C.guard()) return;
+        if (!C.canEditPlan()) { C.sheetErr('Only the CTO and CEO can lock or unlock a plan.'); return; }
+        const now = PLK.state(C, o, C.D.today), r = why();
+        if (act === 'unlock') {
+          if (!now.locked) { C.sheetErr('It isn’t locked any more. Close this panel.'); return; }
+          if (!r) { C.sheetErr('Say why it needs re-planning.'); return; }
+          if (PLK.unlock(C, o, r, C.D.today)) C.closeAllSheets();
+          return;
+        }
+        if (now.locked) { C.sheetErr('It is locked already. Close this panel.'); return; }
+        if (PLK.lockNow(C, o, r, C.D.today)) C.closeAllSheets();
+      }
+    };
+  },
+
+  /* ------------------------------------------------------------ Planning: Settings and the Overview panel */
+  settingsVM(C) {
+    const r = PLK.cfg(C), can = C.canEditPlan() && !C.isRo(), td = C.D.today, days = PLK.days(C);
+    const set = (fn, msg) => {
+      if (!C.guard()) return;
+      if (!C.canEditPlan()) { C.toast('Only the CTO and CEO can change this.', 'info'); return; }
+      const me = C.viewer();
+      C.mutate((D) => {
+        const P = D.portfolio;
+        const cur = Object.assign({ on: false, days: 14 }, P.planLock || {});
+        if (fn(cur, P) === false) return false;
+        P.planLock = Object.assign(cur, { by: me ? me.email : '', at: D.today });
+      }, { msg: msg });
+    };
+    const q0 = F.qOfDay(td), qs = [q0, PLK.nextQ(q0)];
+    qs.push(PLK.nextQ(qs[1]));
+    const since = PLK.sinceDay(C);
+    const quarters = qs.filter(Boolean).map((q) => {
+      const d = PLK.qLockDay(C, q), kept = !!(r.kept && r.kept[q] != null), qr = F.qRange(q);
+      const roll = since != null && since > d && since <= qr.end;
+      return { k: 'q-' + q, label: F.q(q), dayText: F.dayY(d),
+        when: roll ? 'locked ' + F.dayAuto(since, td) + ', when plan locks were turned on' : d <= td ? 'locked ' + F.dayAuto(d, td) : F.rel(d, td),
+        hasNote: kept, note: 'kept from when it started' };
+    });
+    return {
+      on: !!r.on, off: !can, days: String(days),
+      dayOpts: [7, 10, 14, 21, 30].map((n) => ({ v: String(n), label: n + ' days' })),
+      toggle: (e) => {
+        const want = !!(e && e.target && e.target.checked);
+        if (want === !!r.on) return;
+        set((cur, P) => {
+          if (want) { cur.on = true; cur.since = td; return; }
+          /* ones locked stay locked: a time lock in force becomes a lock of its own, from its day */
+          (P.objectives || []).forEach((o) => {
+            const st = o ? PLK.state(C, o, td) : null;
+            if (st && st.locked && st.how === 'time') PLK.logRec(P, o.id, 'locked', st.since, '', '', 'time');
+          });
+          cur.on = false;
+        }, want ? 'Plans now lock on each quarter’s lock date. Objectives past theirs locked today.' : 'Plans no longer lock on their own. Ones locked stay locked.');
+      },
+      onDays: (e) => {
+        const n = Number(e && e.target ? e.target.value : days);
+        if (!n || n === days) return;
+        /* the quarter under way keeps its date: a change applies from the next quarter */
+        const keepDay = PLK.qLockDay(C, q0);
+        set((cur) => { cur.kept = Object.assign({}, cur.kept || {}); if (cur.kept[q0] == null) cur.kept[q0] = keepDay; cur.days = n; },
+          'Quarters from ' + F.q(PLK.nextQ(q0)) + ' lock ' + n + ' days after they start. ' + F.q(q0) + ' keeps ' + F.day(keepDay) + '.');
+      },
+      quarters: quarters,
+      hint: 'On its quarter’s lock date, every objective’s key results, stage-gates, statement, dates and owners lock. From then on they change through Revise OKR, Revise plan or Edit objective, each committed with a reason and kept in Plan history. Check-ins, readings and passing gates stay open, and what orders add or move is recorded as it happens.',
+      hint2: 'An objective that starts after its quarter’s lock date locks ' + days + ' days after it starts. One that runs into a new quarter re-opens when that quarter starts and locks again on its lock date; what changed in between is recorded as one version. A change to the days applies from the next quarter: the quarter under way keeps its date.',
+      who: can ? 'The CTO and CEO decide this for everyone (' + C.planEditorsText() + '). Either of you can also lock an objective early or unlock one for re-planning, on its page in Execution or Sales, or lock a whole quarter from the Overview. An unlock lasts until it is locked again or the quarter’s lock date, whichever comes first.' : 'Only the CTO and CEO can change this (' + C.planEditorsText() + ').',
+      hasBy: !!r.by, byText: 'Last changed by ' + PLK.who(r.by) + (r.at != null ? ', ' + F.dayAuto(r.at, td) : '') + '.'
+    };
+  },
+  panelVM(C) {
+    const P = PLK.P(C), td = C.D.today, can = C.canEditPlan() && !C.isRo(), on = PLK.on(C);
+    if (!on && !(P.planLockLog || []).length) return null;
+    const q = F.qOfDay(td), qr = F.qRange(q), qd = PLK.qLockDay(C, q);
+    const inQ = (o) => { const a = PLK.startDay(o), b = PLK.endDay(o); return a != null && b != null && a <= qr.end && b >= qr.start; };
+    const all = (P.objectives || []).filter((o) => o && !o.ended && (typeof RD.isCommitted !== 'function' || RD.isCommitted(P, 'objective', o.id)) && inQ(o));
+    const open = [], unl = [], rev = [];
+    const span = (o) => F.day(PLK.startDay(o)) + ' to ' + F.day(PLK.endDay(o));
+    /* an objective's versions committed this quarter, but Locked ones (the lede counts those) */
+    const revs = (objId, name, doc) => {
+      const vs = RD.planVersionsOf(doc, objId);
+      vs.forEach((r, i) => {
+        if (!r.kind || r.kind === 'lock' || r.committedDay == null || r.committedDay < qr.start) return;
+        const kd = i > 0 ? PLK.krDiff(vs[i - 1].snapshot, r.snapshot) : null, od = i > 0 ? PLK.objDiff(vs[i - 1].snapshot, r.snapshot) : null;
+        const chips = r.kind === 'deleted' ? PLK.delChips(r.snapshot) : PLK.chipsFor(r.kind, PLK.gateChips(doc, objId, r.v).chips, kd, od);
+        const K2 = PLK_KIND[r.kind] || PLK_KIND.gates;
+        rev.push({ k: 'r-' + objId + '-' + r.v, name: name, v: 'v' + r.v, vn: r.v, day: r.committedDay, kind: K2[0], kindCls: K2[1],
+          sub: F.dayAuto(r.committedDay, td) + (r.committedBy ? ' by ' + PLK.who(r.committedBy) : '') + ': “' + (r.reason || '') + '”', chips: chips, hasChips: chips.length > 0 });
+      });
+    };
+    all.forEach((o) => {
+      const st = PLK.state(C, o, td);
+      const owners = RD.ownersOf(o).map((e) => F.first(e)).join(', ') || 'No owner';
+      const go = (act) => () => C.openSheet('plk.lock', { objId: o.id, act: act }, { reason: '' });
+      if (st.unlocked) unl.push({ k: 'u-' + o.id, name: o.statement, sub: 'Unlocked ' + F.dayAuto(st.unlocked.day, td) + ' by ' + PLK.who(st.unlocked.by) + ': ' + st.unlocked.reason + ' ' + (st.relocksOn != null ? 'Locks again ' + F.dayAuto(st.relocksOn, td) + ' (' + F.rel(st.relocksOn, td) + ').' : 'Stays unlocked until locked again.'), can: can, act: 'Lock again…', go: go('relock') });
+      else if (!st.locked && st.lockDay != null && !st.notStarted) {
+        open.push({ k: 's-' + o.id, name: o.statement, day: st.lockDay, can: can, act: 'Lock now…', go: go('lock'),
+          hasTag: !!st.reopened || st.seg.late, tag: st.reopened ? 'Re-opened' : st.seg.late ? 'Started late' : '',
+          sub: owners + ', locks ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + ')'
+            + (st.reopened ? '. It runs ' + span(o) + ', so it re-opened ' + F.dayAuto(st.seg.qStart, td) : st.seg.late ? ', ' + st.days + ' days after it started' : '') });
+      }
+      const doc = (C.D.docs || {})[PLK.docKey(C, o)];
+      if (doc) revs(o.id, o.statement, doc);
+    });
+    /* objectives deleted this quarter while locked: their log record names them, and their division's document, if it
+       is still here, holds their versions (the Deleted one last) */
+    const seen = {};
+    (P.planLockLog || []).forEach((x) => {
+      if (!x || x.act !== 'deleted' || x.day < qr.start || x.day > qr.end || seen[x.objectiveId] || PLK.obj(C, x.objectiveId)) return;
+      seen[x.objectiveId] = 1;
+      const doc = (C.D.docs || {})[x.doc];
+      if (doc && RD.planVersionsOf(doc, x.objectiveId).some((r) => r.kind === 'deleted')) { revs(x.objectiveId, x.statement, doc); return; }
+      rev.push({ k: 'r-' + x.objectiveId + '-d', name: x.statement || x.objectiveId, v: '', vn: 0, day: x.day, kind: PLK_KIND.deleted[0], kindCls: PLK_KIND.deleted[1],
+        sub: F.dayAuto(x.day, td) + (x.by ? ' by ' + PLK.who(x.by) : '') + ': “' + (x.reason || '') + '”', chips: [], hasChips: false });
+    });
+    open.sort((a, b) => a.day - b.day);
+    rev.sort((a, b) => b.day - a.day || b.vn - a.vn);
+    const lockedN = all.filter((o) => PLK.state(C, o, td).locked).length;
+    const nq = PLK.nextQ(q), runOn = all.filter((o) => PLK.endDay(o) != null && PLK.endDay(o) > qr.end);
+    const since = PLK.sinceDay(C), rolled = since != null && since > qd && since <= qr.end;
+    return {
+      lede: on ? F.q(q) + (qd > td ? ' locks ' + F.dayAuto(qd, td) + ' (' + F.rel(qd, td) + ')' : ' locked ' + F.dayAuto(rolled ? since : qd, td) + (rolled ? ', when plan locks were turned on' : '')) + '. ' + lockedN + ' of ' + F.plural(all.length, 'objective') + ' locked.'
+        : 'Plans don’t lock on their own (Settings). ' + lockedN + ' of ' + F.plural(all.length, 'objective') + ' locked by hand.',
+      canLockQ: can && on && open.length > 0, lockQLabel: 'Lock ' + F.q(q) + ' now…', lockQ: () => C.openSheet('plk.lock', { q: q, act: 'lockq' }, { reason: '' }),
+      open: open, hasOpen: open.length > 0, openHead: 'Still open',
+      unl: unl, hasUnl: unl.length > 0, unlHead: 'Unlocked for re-planning',
+      rev: rev, hasRev: rev.length > 0, noRev: !rev.length, revHead: 'Revised since locking, ' + F.q(q),
+      hasRunOn: on && runOn.length > 0, runOn: runOn.length ? F.plural(runOn.length, 'objective') + ' run into ' + F.q(nq) + ': ' + runOn.map((o) => '“' + o.statement + '”').join(', ') + '. ' + (runOn.length === 1 ? 'It re-opens ' : 'They re-open ') + F.dayAuto(F.qRange(nq).start, td) + (runOn.length === 1 ? ' and locks again ' : ' and lock again ') + F.dayAuto(PLK.qLockDay(C, nq), td) + '.' : ''
+    };
+  },
+  /* the objectives of a quarter still open (not locked, not unlocked by hand, started) */
+  openIn(C, q, td) {
+    const qr = F.qRange(q), P = PLK.P(C);
+    if (!qr) return [];
+    return (P.objectives || []).filter((o) => {
+      if (!o || o.ended || (typeof RD.isCommitted === 'function' && !RD.isCommitted(P, 'objective', o.id))) return false;
+      const a = PLK.startDay(o), b = PLK.endDay(o);
+      if (a == null || b == null || a > qr.end || b < qr.start || a > td) return false;
+      const st = PLK.state(C, o, td);
+      return !st.locked && !st.unlocked && !st.ended;
+    });
+  }
+};
+
+MODS.plk = {
+  state: { plk_rv: null },
+  vm(C, ctx) {
+    const s = C.sheet();
+    const kind = s && s.kind;
+    if (APP === 'plan') {
+      const o = kind === 'plk.lock' && s.data && s.data.objId ? PLK.obj(C, s.data.objId) : null;
+      return {
+        settings: kind === 'shell.settings' ? PLK.settingsVM(C) : null,
+        panel: PLK.panelVM(C),
+        shLock: kind === 'plk.lock' ? PLK.lockVM(C, Object.assign({}, ctx, { today: C.D.today, obj: o, objId: o ? o.id : '', doc: o ? (C.D.docs || {})[PLK.docKey(C, o)] : null }), s) : null
+      };
+    }
+    if (APP !== 'exec' && APP !== 'sales') return {};   // My Projects and Orders: the orders hook only (mods/ord)
+    const tab = ctx && (ctx.tab || 'overview');
+    return {
+      head: ctx && ctx.obj ? PLK.headVM(C, ctx) : null,
+      kr: ctx && ctx.obj && tab === 'krs' ? PLK.krTabVM(C, ctx) : null,
+      gates: ctx && ctx.obj && tab === 'gates' ? PLK.gatesTabVM(C, ctx) : null,
+      shRv: kind === 'plk.rv' ? PLK.rvVM(C, ctx) : null,
+      shHist: kind === 'plk.hist' ? PLK.histVM(C, ctx, s.data.objId) : null,
+      shCmp: kind === 'plk.cmp' ? PLK.cmpVM(C, ctx, s.data) : null,
+      shLock: kind === 'plk.lock' ? PLK.lockVM(C, ctx, s) : null
+    };
+  }
+};
+
 /* ================= app: apps/orders/shell.js */
 /* ============================================================================
    Orders (APP = 'orders'). Every customer order in one app, beside Sales and Execution: row 6 of the "Sales &
@@ -21231,7 +22790,7 @@ function APP_SHELL(C, ctx) {
   };
 }
 
-const MOD_ORDER = ["gates", "ord"];
+const MOD_ORDER = ["gates", "ord", "plk"];
 
 ;return (typeof Component !== "undefined" && Component) || undefined;
   }

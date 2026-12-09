@@ -1,0 +1,16 @@
+<sc-if value="{{plk.settings}}" hint-placeholder-val="{{false}}">
+  <section class="sh-sec" aria-label="Plan lock" data-k="plk-settings">
+    <h3>Plan lock</h3>
+    <label class="row g8 plk-tog"><input type="checkbox" checked="{{plk.settings.on}}" disabled="{{plk.settings.off}}" onChange="{{plk.settings.toggle}}"><span>Lock every objective’s plan on its quarter’s lock date</span></label>
+    <div class="row g8 plk-days"><span>Each quarter locks</span><select class="sel" aria-label="Days after the quarter starts" value="{{plk.settings.days}}" onChange="{{plk.settings.onDays}}" disabled="{{plk.settings.off}}"><sc-for list="{{plk.settings.dayOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.label}}</option></sc-for></select><span>after it starts</span></div>
+    <div class="plk-qs" role="list" aria-label="Lock dates">
+      <sc-for list="{{plk.settings.quarters}}" as="qq" hint-placeholder-count="3">
+        <div class="plk-q" role="listitem" data-k="{{qq.k}}"><span class="strong">{{qq.label}}</span><span>{{qq.dayText}}</span><span class="sub">{{qq.when}}<sc-if value="{{qq.hasNote}}" hint-placeholder-val="{{false}}">, {{qq.note}}</sc-if></span></div>
+      </sc-for>
+    </div>
+    <span class="hint">{{plk.settings.hint}}</span>
+    <span class="hint">{{plk.settings.hint2}}</span>
+    <span class="hint">{{plk.settings.who}}</span>
+    <sc-if value="{{plk.settings.hasBy}}" hint-placeholder-val="{{false}}"><span class="hint">{{plk.settings.byText}}</span></sc-if>
+  </section>
+</sc-if>

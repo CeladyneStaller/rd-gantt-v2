@@ -7,7 +7,8 @@
    Public (used by mods/pst, mods/pov, mods/pgt, mods/pms):
      PED.open(C, ctx, type, id, opts)     id null = add. opts: { parentId, prefill, push }
      PED.lineage(C, ctx, type, id)        read-only navigator (pushes when a lineage sheet is open)
-     PED.del(C, ctx, type, id)            delete with today's cascade choices and counts
+     PED.del(C, ctx, type, id)            delete with today's cascade choices and counts; a locked objective
+                                          (mods/plk) deletes from the sheet, with a reason, recorded as a version
      PED.milestoneStatus(C, ctx, msId, status, note)
                                           'paused' | 'deprioritized' | 'active' | 'achieved' | 'open'
    Sheet kinds: ped.edit, ped.target, ped.lineage, ped.delete
@@ -281,6 +282,14 @@ function pedSave(C, ctx) {
     const stuck = pedOrdersStuck(D, PLAN.byId(P, type, id), data);
     if (stuck) { C.sheetErr(stuck); return; }
   }
+  /* plan lock (December 8, L-8 and N-4): a locked objective's statement, quarter, planned dates and owners change with
+     a reason, recorded in Plan history as its next version */
+  let plkChk = null;
+  if (id && type === 'objective' && typeof PLK !== 'undefined') {
+    const rec0 = PLAN.byId(P, type, id);
+    plkChk = rec0 ? PLK.objSaveCheck(C, rec0, Object.assign({}, rec0, data), (s.d || {}).plkReason) : null;
+    if (plkChk && plkChk.err) { C.sheetErr(plkChk.err); return; }
+  }
   if (id) {
     const rec = PLAN.byId(P, type, id);
     if (!rec) { C.sheetErr('This ' + type + ' was deleted, so it can’t be saved.'); return; }
@@ -296,12 +305,15 @@ function pedSave(C, ctx) {
     /* a product switching to Varies by model (December 7): its models and the order lines that read its type keep it */
     const sw = type === 'product' ? pedTypeSwitch(D, rec, data) : null;
     if (sw) msg = sw.msg;
+    if (plkChk) msg += ' Recorded as v' + plkChk.next + ' in Plan history.';
     if (!C.mutate((DD) => {
       const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false;
       if (sw) sw.apply(DD);
+      if (plkChk) PLK.objBefore(C, DD, plkChk, r2);   // the plan as it locked first, if not recorded yet
       Object.assign(r2, data);
       if (okrParent !== undefined) { if (okrParent) r2.parent = okrParent; else delete r2.parent; }
       PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today);
+      if (plkChk) PLK.objAfter(C, DD, plkChk, id);
     }, { msg: msg })) return;
   } else {
     let newId;
@@ -496,13 +508,31 @@ function pedDeleteData(P, targets) {
   if (P.milestoneEdges) P.milestoneEdges = P.milestoneEdges.filter((e) => !gone('milestone', e.fromMs) && !gone('milestone', e.toMs));
   if (P.composition) P.composition = P.composition.filter((c) => !gone('model', c.parent) && !gone('model', c.child));
 }
-function pedRunDelete(C, type, id, cascade) {
+/* the plan lock (December 8, mods/plk): the objectives a delete takes whose deletion is recorded, locked or unlocked
+   for re-planning ([] without the module) */
+function pedLocked(C, ids) {
+  return typeof PLK !== 'undefined' && ids.length ? PLK.delCheck(C, ids) : [];
+}
+function pedRunDelete(C, type, id, cascade, reason) {
   const P = C.D.portfolio;
   const kids = cascade ? pedCascadeSet(P, type, id) : [];
   const targets = kids.concat([{ ent: type, id: id }]);
+  /* a locked objective deletes with a reason, recorded as its Deleted version (Corey, December 8, 14:50); reached
+     from the plain confirm (it locked since), the delete sheet asks for one */
+  const locked = pedLocked(C, targets.filter((t) => t.ent === 'objective').map((t) => t.id));
+  const why = String(reason || '').trim();
+  if (locked.length && !why) {
+    const top = C.sheet();
+    if (top && top.kind === 'ped.delete') { C.sheetErr(PLK.delErr(locked)); return; }
+    if (top) C.pushSheet('ped.delete', { type: type, id: id }, {}); else C.openSheet('ped.delete', { type: type, id: id }, {});
+    return;
+  }
   const n = targets.length - 1;
-  const msg = PLAN.ENT[type] + (n > 0 ? ' and ' + F.plural(n, 'item') + ' deleted.' : ' deleted.');
-  const ok = C.mutate((D) => { pedDeleteData(D.portfolio, targets); }, { msg: msg });
+  const msg = PLAN.ENT[type] + (n > 0 ? ' and ' + F.plural(n, 'item') + ' deleted.' : ' deleted.') + (locked.length ? PLK.delMsg(locked) : '');
+  const ok = C.mutate((D) => {
+    if (locked.length) PLK.delRecord(C, D, locked, why);   // before the records go: the snapshot reads the objective
+    pedDeleteData(D.portfolio, targets);
+  }, { msg: msg });
   if (!ok) return;
   /* close the delete sheet, and any editor or lineage of something that no longer exists */
   const live = (C.state.sheets || []).filter((s) => {
@@ -532,13 +562,12 @@ function pedDel(C, ctx, type, id) {
     return;
   }
   const kids = pedCascadeSet(P, type, id);
-  if (!kids.length) {
-    const under = type === 'objective' && typeof PLYR !== 'undefined' ? PLYR.orphans(P, [id]) : [];
-    const note = under.length ? ' ' + (under.length === 1 ? '“' + under[0].statement + '” sits under it and moves' : F.plural(under.length, 'objective') + ' sit under it (' + F.list(under.map((o) => '“' + o.statement + '”')) + ') and move') + ' to the top level.' : '';
-    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + note, ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
+  const data = { type: type, id: id };
+  if (!kids.length && !(type === 'objective' && pedLocked(C, [id]).length)) {
+    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id), ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
     return;
   }
-  const data = { type: type, id: id };
+  /* nested items to delete or keep, or a locked objective (the sheet asks why) */
   if (C.sheet()) C.pushSheet('ped.delete', data, {}); else C.openSheet('ped.delete', data, {});
 }
 
@@ -1080,6 +1109,13 @@ function pedEditVM(C, ctx, s) {
     vm.targets = pedTargetsVM(C, ctx, 'milestone', id); vm.hasTargets = true;
     vm.pause = pedPauseVM(C, ctx, rec, d); vm.hasPause = true;
   }
+  /* plan lock (December 8, L-8): what changing a locked objective records, and the reason it needs */
+  vm.plk = null;
+  if (rec && type === 'objective' && typeof PLK !== 'undefined') {
+    let data = null;
+    try { const r0 = pedRead(type, d, P); if (!r0.err) data = r0.data; } catch (e) { data = null; }
+    vm.plk = PLK.objEditVM(C, ctx, rec, d, data);
+  }
   if (live && (type === 'initiative' || type === 'objective')) {
     vm.specs = pedSpecsVM(C, ctx, live);
     vm.hasSpecs = !!vm.specs;
@@ -1211,6 +1247,11 @@ function pedModelMeta(D, m) {
   if (nPar) bits.push('used in ' + F.plural(nPar, 'model'));
   return bits.join(', ');
 }
+/* layered OKRs: the objectives under one deleted move to the top level */
+function pedUnderNote(P, type, id) {
+  const under = type === 'objective' && typeof PLYR !== 'undefined' ? PLYR.orphans(P, [id]) : [];
+  return under.length ? ' ' + (under.length === 1 ? '“' + under[0].statement + '” sits under it and moves' : F.plural(under.length, 'objective') + ' sit under it (' + F.list(under.map((o) => '“' + o.statement + '”')) + ') and move') + ' to the top level.' : '';
+}
 /* layered OKRs: objectives under the ones a cascade would delete move to the top level */
 function pedOrphanNote(P, kids) {
   if (typeof PLYR === 'undefined') return '';
@@ -1220,8 +1261,21 @@ function pedOrphanNote(P, kids) {
 function pedDeleteVM(C, ctx, s) {
   const P = ctx.P, type = s.data.type, id = s.data.id;
   const rec = PLAN.byId(P, type, id);
-  if (!rec) return { title: 'Delete ' + type, lead: 'Already deleted.', body: '', onlyHint: '', only: () => C.closeSheet(), all: () => C.closeSheet(), onlyLabel: 'Close', allLabel: 'Close', onlyTitle: '', cancel: () => C.closeSheet() };
+  if (!rec) return { title: 'Delete ' + type, lead: 'Already deleted.', body: '', hasOnly: false, onlyHint: '', only: () => C.closeSheet(), all: () => C.closeSheet(), onlyLabel: 'Close', allLabel: 'Close', onlyTitle: '', plk: null, cancel: () => C.closeSheet() };
   const kids = pedCascadeSet(P, type, id);
+  const why = () => ((C.sheet() || {}).d || {}).plkReason;
+  if (!kids.length) {
+    /* nothing nested: a locked objective (the plan lock), its note and a reason */
+    const locked = type === 'objective' ? pedLocked(C, [id]) : [];
+    return {
+      title: 'Delete ' + type, lead: 'Delete ' + PLAN.nameOf(rec) + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id),
+      hasOnly: false, onlyLabel: '', onlyTitle: '', onlyHint: '', only: () => C.closeSheet(),
+      allLabel: 'Delete ' + type, all: () => pedRunDelete(C, type, id, false, why()),
+      plk: locked.length ? PLK.delVM(C, s.d, locked, true) : null,
+      cancel: () => C.closeSheet()
+    };
+  }
+  const locked = pedLocked(C, kids.filter((k) => k.ent === 'objective').map((k) => k.id));
   const counts = {};
   kids.forEach((k) => { counts[k.ent] = (counts[k.ent] || 0) + 1; });
   const summary = F.list(['product', 'model', 'initiative', 'objective', 'milestone'].filter((k) => counts[k]).map((k) => F.plural(counts[k], k)));
@@ -1233,8 +1287,10 @@ function pedDeleteVM(C, ctx, s) {
     onlyTitle: 'Keep the nested items; they lose their ' + type + ' link',
     onlyHint: 'Keeps the nested items. They lose their link to this ' + type + '.',
     allLabel: 'Delete ' + type + ' and ' + F.plural(kids.length, 'item'),
+    hasOnly: true,
     only: () => pedRunDelete(C, type, id, false),
-    all: () => pedRunDelete(C, type, id, true),
+    all: () => pedRunDelete(C, type, id, true, why()),
+    plk: locked.length ? PLK.delVM(C, s.d, locked, false) : null,
     cancel: () => C.closeSheet()
   };
 }

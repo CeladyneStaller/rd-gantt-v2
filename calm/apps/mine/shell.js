@@ -839,7 +839,7 @@ function mineOctx(C, ctx, ent) {
     const D = C.D, P = ctx.P, o = ent.o, divId = o.divisionId;
     const div = (P.divisions || []).find((d) => d && d.id === divId) || null;
     const doc = (D.docs || {})[ent.docKey] || mineBlankDoc();
-    const em = RD.withPortfolio(P, { [divId]: doc });
+    const em = C.engineMap({ [divId]: doc });   // with the specification documents (kit/core.js engineMap)
     const end = RD.objectiveEndState(doc.objectiveState, o.id);
     const today = D.today;
     return {
@@ -859,7 +859,7 @@ function mineEmAll(C) {
   return C.memo('mine.emAll', () => {
     const D = C.D, P = D.portfolio || {}, docs = {};
     (P.divisions || []).forEach((d) => { if (!d || !d.id) return; const doc = (D.docs || {})[MINE.docKey(P, d.id)]; if (doc) docs[d.id] = doc; });
-    return RD.withPortfolio(P, docs);
+    return C.engineMap(docs);
   });
 }
 function mineGateLabel(doc, g) {

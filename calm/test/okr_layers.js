@@ -162,6 +162,22 @@ function checks(RD) {
     eq('the pull source: every document', [parts(RD, em(P, { EL: D.EL }), 'K12')[0], parts(RD, em(P, { EL: D.EL }), 'K11')[0]], [54.4444, 60]);
   } finally { RD.setPullSource(null); }
 
+  /* ---- a target from Product spec (December 8): O3's P3a takes its target from a model's specification KPI, M1, in a
+     SPEC- document. The objectives under are read with the specification documents: the pull source's (Calm's pages),
+     or those in the map handed in (the Hub's pull source has none) */
+  const Ds = clone(D);
+  Object.assign(Ds.FC.kpis[0], { target: null, linkParent: 'M1', linkType: 'contribute' });
+  const SPEC = { 'SPEC-FC': { keyResults: [], kpis: [{ id: 'M1', name: 'M1', objectiveId: 'MDL-1', hostType: 'keyResult', hostId: 'MK1', target: 10, direction: 'up', unit: 'parts' }], kpiUpdates: [] } };
+  RD.setPullSource(() => ({ portfolio: P, docs: Ds, today: 2500, todayIso: '2026-11-03' }));
+  try {
+    eq('no specification document anywhere: P3a has no target, so it feeds nothing', parts(RD, em(P, { EL: Ds.EL }), 'K12')[3].map((x) => [x[0], x[2], x[4]]), [['own', null, 30], ['feed', 'P3a', null], ['feed', 'P4a', 100]]);
+    eq('in the map handed in (the Hub): P3a feeds its 50 again', parts(RD, em(P, Object.assign({ EL: Ds.EL }, SPEC)), 'K12')[0], 54.4444);
+  } finally { RD.setPullSource(null); }
+  RD.setPullSource(() => ({ portfolio: P, docs: Ds, spec: SPEC, today: 2500, todayIso: '2026-11-03' }));
+  try {
+    eq('in the pull source (Calm\'s pages): the same', parts(RD, em(P, { EL: Ds.EL }), 'K12')[0], 54.4444);
+  } finally { RD.setPullSource(null); }
+
   /* ---- rollups: unchanged, so an objective under another counts on its own and through its parent */
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
   eq('Electrolyzer: the mean of its objectives, O2 and O4 counted on their own too', r4(RD.rollupDivision('EL', P, E)), r4(mean(['O1', 'O2', 'O4', 'O6'].map((id) => RD.objectiveScore(id, E)))));
@@ -209,6 +225,9 @@ const RD_MUTANTS = [
   ['an unscored share is left out', 'for (var m = 0; m < parts.length; m++) { sw += parts[m].w;', 'for (var m = 0; m < parts.length; m++) { if (parts[m].s != null) sw += parts[m].w;'],
   ['nothing scored reads 0', 'score: any && sw ? sum / sw : null,', 'score: sw ? sum / sw : null,'],
   ['the objectives under are read on this page\'s map alone', 'var full = okrFullMap(execDocs), kpis = allKpis(full)', 'var full = execDocs, kpis = allKpis(full)'],
+  ['the objectives under are read without the specification documents', "for (k in sp) if (sp.hasOwnProperty(k) && /^SPEC-/.test(k)) m[k] = sp[k];", ''],
+  ['the pull source\'s specification documents are ignored', 'sp = src.spec || execDocs || {};', 'sp = execDocs || {};'],
+  ['the map\'s are ignored', 'sp = src.spec || execDocs || {};', 'sp = src.spec || {};'],
   ['no loop guard', 'if (OKR_BUSY[o.id]) return null;', 'if (false) return null;'],
   ['the loop guard never lets go', 'finally { delete OKR_BUSY[o.id]; }', 'finally { }'],
   ['an objective may sit under itself', 'return !!parentId && (parentId === childId || okrAncestors', 'return !!parentId && (okrAncestors'],

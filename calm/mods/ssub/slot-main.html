@@ -88,8 +88,16 @@
   <div class="ph">
     <h2 id="ssub-pk-h" class="h2 ssub-h"><button class="ssub-tgl" type="button" aria-expanded="{{ssub.prod.open}}" onClick="{{ssub.prod.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Product KPIs<span class="cnt">{{ssub.prod.count}}</span></button></h2>
     <span class="sub">{{ssub.prod.sub}}</span>
-    <sc-if value="{{ssub.prod.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{ssub.prod.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add product KPI</button></div></sc-if>
+    <sc-if value="{{ssub.prod.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><sc-if value="{{ssub.prod.hasSrc}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{ssub.prod.addFrom}}">Add from objectives…</button></sc-if><button class="btn sm" type="button" onClick="{{ssub.prod.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add product KPI</button></div></sc-if>
   </div>
+  <sc-if value="{{ssub.prod.hasSugg}}" hint-placeholder-val="{{false}}">
+    <div class="ssub-sugg" data-k="ssub-sugg">
+      <div class="row g8"><span class="strong grow">{{ssub.prod.suggHead}}</span><sc-if value="{{ssub.prod.suggMany}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" aria-label="{{ssub.prod.readAllAria}}" onClick="{{ssub.prod.readAll}}">{{ssub.prod.readAllLabel}}</button></sc-if></div>
+      <sc-for list="{{ssub.prod.sugg}}" as="sg" hint-placeholder-count="2">
+        <div class="row g8" data-k="{{sg.key}}"><span class="col g2 grow"><span>{{sg.name}}</span><span class="sub">{{sg.from}}</span></span><button class="btn xs" type="button" aria-label="{{sg.readLabel}}" onClick="{{sg.read}}">Read it</button></div>
+      </sc-for>
+    </div>
+  </sc-if>
   <sc-if value="{{ssub.prod.empty}}" hint-placeholder-val="{{false}}"><div class="empty">{{ssub.prod.emptyText}}</div></sc-if>
   <sc-if value="{{ssub.prod.has}}" hint-placeholder-val="{{true}}">
     <div class="ssub-pk">
@@ -118,6 +126,7 @@
                       <div class="menu r ssub-menu" role="menu" aria-label="{{pk.menuLabel}}">
                         <button class="mi" type="button" role="menuitem" onClick="{{pk.open}}">{{pk.editLabel}}</button>
                         <sc-if value="{{pk.isMember}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{pk.unlink}}">Unlink</button></sc-if>
+                        <sc-if value="{{pk.canSrc}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{pk.src}}">{{pk.srcLabel}}</button></sc-if>
                         <div class="msep"></div>
                         <button class="mi bad" type="button" role="menuitem" onClick="{{pk.del}}">{{pk.delLabel}}</button>
                       </div>

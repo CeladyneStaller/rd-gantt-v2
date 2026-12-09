@@ -42,3 +42,5 @@
 .sspec-radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--field-hover);flex:none;background:var(--surface)}
 .sspec-cand.on .sspec-radio{border:5px solid var(--accent)}
 .sspec-subname{text-align:left;font-weight:500}
+/* December 8 (mods/ssrc): an editor's Reads from objective KPIs line */
+.sspec-reads{font-size:13.5px;line-height:1.5;color:var(--ink-2);padding-top:5px}

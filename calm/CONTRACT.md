@@ -174,7 +174,8 @@ MODS.kr = {
 start from the same data, so the story agrees across apps.
 
 - Compute with the engine exactly like the real app does (same RD calls, same arguments, same doc
-  maps — e.g. Execution passes `ctx.em = RD.withPortfolio(P, { [divId]: doc })`). Copy the real app's
+  maps — e.g. Execution passes `ctx.em = C.engineMap({ [divId]: doc })`: the portfolio, that document
+  and the `SPEC-` documents, so a target inherited from a Product spec KPI scores). Copy the real app's
   logic for anything the engine doesn't do (find it at the inventory's line numbers). Same rules,
   same rounding, same messages.
 - Write data only through `C.mutate`. Mutate the real document fields the real app writes (so other

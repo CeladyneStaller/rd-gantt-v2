@@ -455,6 +455,11 @@ const KPI = (function () {
       count: 0, met: 0, partialCount: 0, summary: '', hasHl: false, isGate: false
     };
   }
+  /* plan lock (December 8, mods/plk): a key result's or a gate's KPIs on a locked objective change through a revision */
+  function planRefuse(C, hostType, objId) {
+    if (typeof PLK === 'undefined' || (hostType !== 'keyResult' && hostType !== 'stageGate')) return false;
+    return PLK.refuse(C, objId, hostType === 'stageGate' ? 'gates' : 'okr');
+  }
   function tableVM(C, ctx, host, opts) {
     const isGate = host.type === 'stageGate';
     const portfolioHost = host.type === 'initiative' || host.type === 'milestone';
@@ -463,13 +468,13 @@ const KPI = (function () {
     const editable = !ro && !opts.readOnly && !portfolioHost;
     const objScope = opts.objScope !== undefined ? opts.objScope : (portfolioHost ? null : ctx.objId);
     const P = pool(C, ctx), em = ctx.em, doc = docOf(C, ctx);
-    const T = { C, ctx, host, key, isGate, editable, ro, P, em, doc, portfolioHost, readOnly: !!opts.readOnly || portfolioHost };
+    const T = { C, ctx, host, key, isGate, editable, ro, P, em, doc, portfolioHost, readOnly: !!opts.readOnly || portfolioHost, planLocked: !!opts.planLocked };
     const list = P.filter((k) => k.objectiveId === objScope && k.hostType === host.type && k.hostId === host.id);
     const rows = list.map((k) => rowVM(T, k));
     const met = rows.filter((r) => r._s != null && r._s >= 100).length;
     let partialCount = 0;
     try { partialCount = RD.hostSample(host.type, host.id, em).partialCount; } catch (e) { partialCount = 0; }
-    const canAdd = editable && (opts.canAdd == null || !!opts.canAdd);
+    const canAdd = editable && !opts.planLocked && (opts.canAdd == null || !!opts.canAdd);
     const summary = rows.length ? (isGate ? met + ' of ' + rows.length + ' met' : met + ' of ' + rows.length + ' on target') + (partialCount ? ', ' + partialCount + ' partial' : '') : '';
     const showActs = editable;
     const canConnect = !!opts.connect && APP !== 'sales' && editable && (host.type === 'keyResult' || host.type === 'stageGate' || host.type === 'task');
@@ -513,6 +518,13 @@ const KPI = (function () {
       badges.push({ label: 'Linked from ' + (kids === 1 ? shortHost(C, ctx, kidList[0]) : kids),
         title: F.cap(F.list(kidList.map((x) => hostLabel(C, ctx, x) + ' (' + RD.linkOf(x, P).type + ')'))) + (kids === 1 ? ' links' : ' link') + ' to this one' });
     }
+    /* December 8: a product KPI or a model's specification in Product spec reads its value; nothing about it changes here */
+    const readers = typeof C.srcReaders === 'function' ? (C.srcReaders()[k.id] || []) : [];
+    if (readers.length) {
+      const names = readers.map((r) => r.where.replace(/^(product|model) /, '')).filter((v, i, a) => a.indexOf(v) === i);
+      badges.push({ label: 'Read by ' + (names.length <= 2 ? F.list(names) : names.length + ' products and models'),
+        title: 'Product spec reads its value into ' + F.list(readers.map((r) => '“' + (r.k.name || r.k.id) + '” on ' + r.where)) + '. Its target here stays its own, and nothing about it changes here.' });
+    }
     if (T.portfolioHost && doc.kpis && doc.kpis.indexOf(k) >= 0) badges.push({ label: 'Local', title: 'Defined locally in this division; move it to the portfolio from the Planning app' });
     if (isCalc(k)) badges.push({ label: 'Worked out', title: calcNote(k) });
     const crit = critText(dir, tgt, unit, isBin);
@@ -547,7 +559,7 @@ const KPI = (function () {
     const provOpen = !!(imp && C.state.kpi_prov && C.state.kpi_prov[edKey]);
     const hasOwn = ownReadings(doc, k.id).length > 0;
     const menuItems = [];
-    if (editable) {
+    if (editable && !T.planLocked) {
       if (member) {
         menuItems.push({ label: 'Edit override', cls: 'mi', fn: () => { C.closeMenus(); openOverride(C, ctx, k.id); } });
         menuItems.push({ label: 'Unlink', cls: 'mi', fn: () => { C.closeMenus(); unlink(C, ctx, k.id); } });
@@ -556,13 +568,13 @@ const KPI = (function () {
       }
       if (isStat) menuItems.push({ label: 'Readings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });
       menuItems.push({ label: isGate ? 'Delete target' : 'Delete KPI', cls: 'mi bad', fn: () => { C.closeMenus(); del(C, ctx, k.id); } });
-    }
+    } else if (editable && isStat) menuItems.push({ label: 'Readings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });   // locked: readings stay open
     const row = {
       id: k.id, _s: s,
       dk: 'kpi:' + k.id,
       hl: !!(C.state.kpi_hl && C.state.kpi_hl === k.id),
       rowCls: 'kpi-row' + ((C.state.kpi_hl && C.state.kpi_hl === k.id) ? ' hl' : '') + (rdOpen ? ' open' : ''),
-      name, nameBtn: editable, openTitle: member ? 'Edit the override for ' + name : (isGate ? 'Edit target ' : 'Edit KPI ') + name,
+      name, nameBtn: editable && !T.planLocked, openTitle: member ? 'Edit the override for ' + name : (isGate ? 'Edit target ' : 'Edit KPI ') + name,
       open: () => openEdit(C, ctx, k.id),
       badges, hasBadges: badges.length > 0,
       crit, critTag, hasCritTag: !!critTag,
@@ -946,20 +958,22 @@ const KPI = (function () {
     const k = (doc.kpis || []).find((x) => x.id === kpiId);
     if (!k) return;
     if (k.orderId && typeof ORDERS !== 'undefined' && ORDERS.targetLock(C, k)) { C.toast(ORDERS.targetLock(C, k), 'info'); return; }
+    if (planRefuse(C, k.hostType, k.objectiveId || ctx.objId)) return;
     const kids = RD.childrenOf(kpiId, P).length;
     if (kids) { C.toast('This KPI defines a linked metric — unlink its members first (' + plural(kids, 'KPI links', 'KPIs link') + ' to it).', 'err'); return; }
     const nm = RD.kpiName(k, P) || 'this KPI';
     const isGate = k.hostType === 'stageGate';
     const nRead = ownReadings(doc, kpiId).length;
     const borrowers = (doc.kpis || []).filter((x) => x.readsFrom === kpiId).length;
-    const feeds = P.filter((x) => (x.sources || []).indexOf(kpiId) >= 0).map((x) => '“' + (RD.kpiName(x, P) || x.id) + '”');
+    const feeds = P.filter((x) => x.hostType === 'milestone' && (x.sources || []).indexOf(kpiId) >= 0).map((x) => '“' + (RD.kpiName(x, P) || x.id) + '”');
+    const rdr = typeof C.srcReadersText === 'function' ? C.srcReadersText([kpiId]) : { text: '', n: 0 };   // December 8: Product spec reads it
     const docKey = ctx.docKey;
     const okr = kpiOkrFeed(C, k);   // layered OKRs: a KPI that feeds a key result above stops feeding it
     C.confirm({
       title: 'Delete “' + nm + '”?',
       body: (nRead ? 'Its ' + plural(nRead, 'reading') + ' will be deleted too. ' : 'It has no readings. ') +
         (borrowers ? plural(borrowers, 'other KPI borrows', 'other KPIs borrow') + ' its sample and will have no readings. ' : '') +
-        (feeds.length ? 'The milestone target ' + F.list(feeds) + ' reads its value from this KPI. ' : '') + (okr ? okr.text + ' ' : '') + 'This can’t be undone.',
+        (feeds.length ? 'The milestone target ' + F.list(feeds) + ' reads its value from this KPI. ' : '') + (rdr.n ? rdr.text + (rdr.n === 1 ? ' reads' : ' read') + ' its value from this KPI and will stop. ' : '') + (okr ? okr.text + ' ' : '') + 'This can’t be undone.',
       ok: isGate ? 'Delete target' : 'Delete KPI', danger: true,
       onOk: () => {
         const ok = C.mutate((D) => {
@@ -989,6 +1003,8 @@ const KPI = (function () {
   }
   function unlink(C, ctx, kpiId) {
     if (!C.guard()) return;
+    const m0 = (docOf(C, ctx).kpis || []).find((k) => k.id === kpiId);
+    if (m0 && planRefuse(C, m0.hostType, m0.objectiveId || ctx.objId)) return;
     const ok = C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const m = (doc.kpis || []).find((k) => k.id === kpiId);
@@ -1044,6 +1060,7 @@ const KPI = (function () {
     const pk = kpiId ? (doc.kpis || []).find((k) => k.id === kpiId) : null;
     if (pk && pk.pull && typeof PULL !== 'undefined') { PULL.openEdit(C, ctx, pk); return; }   // a pulled KPI has its own sheet
     if (pk && pk.orderId && typeof ORDERS !== 'undefined' && ORDERS.targetLock(C, pk)) { C.toast(ORDERS.targetLock(C, pk), 'info'); return; }   // from an order's requirements (mods/ord)
+    if (!pending && planRefuse(C, host.type, (pk && pk.objectiveId) || ctx.objId)) return;
     if (pk && isMember(pk)) { openOverride(C, ctx, pk.id); return; }   // a linked KPI's target is edited as an override
     const d = draftFrom(pk || opts.value || null);
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
@@ -1138,6 +1155,7 @@ const KPI = (function () {
       C.toast(data.editing ? 'Target updated.' : 'Target added. It’s saved with the gate.', 'ok');
       return;
     }
+    if (planRefuse(C, host.type, data.objId || ctx.objId)) return;   // locked while the sheet was open
     let gone = false;
     const ok = C.mutate((D) => {
       const doc = D.docs[data.docKey] || docOf(C, ctx);
@@ -1231,6 +1249,7 @@ const KPI = (function () {
   function openLink(C, ctx, host) {
     if (!C.guard()) return;
     host = host || {};
+    if (planRefuse(C, host.type, ctx.objId)) return;
     const P = buildPool(C, ctx);
     const cands = linkCandidates(C, ctx, host, ctx.objId, P);
     const ordered = linkTree(C, ctx, host, ctx.objId, cands, P).filter((x) => !x.isHead);
@@ -1361,6 +1380,7 @@ const KPI = (function () {
     const clear = d.clr ? ownAbove(C, ctx, def, type, P).here : [];
     const clearIds = new Set(clear.map((x) => x.id));
     const nClear = clear.reduce((a, x) => a + x.n, 0);
+    if (planRefuse(C, host.type, data.objId)) return;
     const ok = C.mutate((D) => {
       const d2 = D.docs[data.docKey] || doc;
       if (!Array.isArray(d2.kpis)) d2.kpis = [];
@@ -1376,6 +1396,7 @@ const KPI = (function () {
     const doc = docOf(C, ctx);
     const rec = (doc.kpis || []).find((k) => k.id === kpiId);
     if (!rec) return;
+    if (planRefuse(C, rec.hostType, rec.objectiveId || ctx.objId)) return;
     const own = rec.target;
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
     C[fn]('kpi.override', { kpiId, docKey: ctx.docKey }, {
@@ -1431,6 +1452,7 @@ const KPI = (function () {
     const doc = C.D.docs[data.docKey] || docOf(C, ctx);
     const rec = (doc.kpis || []).find((k) => k.id === data.kpiId);
     if (!rec) { C.sheetErr('This KPI was deleted in the meantime. Close this panel.'); return; }
+    if (planRefuse(C, rec.hostType, rec.objectiveId || ctx.objId)) return;
     const dir = RD.kpiDirection(rec, P);
     const t = (x) => String(x == null ? '' : x).trim();
     let target = null;

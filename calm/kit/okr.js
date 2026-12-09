@@ -17,8 +17,10 @@ const OKRL = {
   P(C) { return C.D.portfolio; },
   /* every division's document, keyed by division (EXEC-DIV-EL -> DIV-EL), the shape the engine reads */
   docs(C) { return C.memo('okrl.docs', () => { const m = {}; Object.keys(C.D.docs || {}).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = C.D.docs[k]; }); return m; }); },
-  full(C) { return C.memo('okrl.full', () => RD.withPortfolio(C.D.portfolio, OKRL.docs(C))); },
-  kpisAll(C) { return C.memo('okrl.kpis', () => { const out = []; Object.keys(C.D.docs || {}).forEach((k) => ((C.D.docs[k] || {}).kpis || []).forEach((x) => out.push(x))); return out; }); },
+  full(C) { return C.memo('okrl.full', () => C.engineMap(OKRL.docs(C))); },   // with the specification documents
+  /* every KPI the engine reads them with: the documents', the portfolio's and Product spec's (a feeding KPI can take its
+     name, unit and target from a product's or a model's specification, December 8) */
+  kpisAll(C) { return C.memo('okrl.kpis', () => { const out = [], m = OKRL.full(C); Object.keys(m).forEach((k) => ((m[k] || {}).kpis || []).forEach((x) => out.push(x))); return out; }); },
   krsAll(C) { return C.memo('okrl.krs', () => { const out = []; Object.keys(C.D.docs || {}).forEach((k) => ((C.D.docs[k] || {}).keyResults || []).forEach((x) => { if (x) out.push(x); })); return out; }); },
   obj(C, id) { return (OKRL.P(C).objectives || []).find((o) => o.id === id) || null; },
   krsOf(C, objId) { return OKRL.krsAll(C).filter((kr) => kr.objectiveId === objId); },
@@ -162,7 +164,7 @@ const OKRL = {
   preview(C, childId, parent) {
     const P = OKRL.P(C);
     const objs = (P.objectives || []).map((o) => { if (o.id !== childId) return o; const x = Object.assign({}, o); if (parent) x.parent = parent; else delete x.parent; return x; });
-    return RD.withPortfolio(Object.assign({}, P, { objectives: objs }), OKRL.docs(C));
+    return RD.withPortfolio(Object.assign({}, P, { objectives: objs }), Object.assign({}, OKRL.docs(C), C.D.spec || {}));
   },
   /* who else counts toward key result krId of upId, this objective left out */
   others(C, krId, childId, upId) { return RD.okrKrLinks(OKRL.P(C), krId, upId).filter((x) => x.objective.id !== childId); },

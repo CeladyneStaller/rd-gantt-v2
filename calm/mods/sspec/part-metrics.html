@@ -35,6 +35,7 @@
                   <div class="menu r" role="menu" aria-label="{{sspec_mr.menuLabel}}" style="top: 30px">
                     <button class="mi" type="button" role="menuitem" onClick="{{sspec_mr.open}}">{{sspec_mr.editLabel}}</button>
                     <sc-if value="{{sspec_mr.isMember}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{sspec_mr.unlink}}">Unlink</button></sc-if>
+                    <sc-if value="{{sspec_mr.canSrc}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{sspec_mr.src}}">{{sspec_mr.srcLabel}}</button></sc-if>
                     <sc-if value="{{sspec_mr.canUp}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{sspec_mr.up}}">Move up</button></sc-if>
                     <sc-if value="{{sspec_mr.canDown}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{sspec_mr.down}}">Move down</button></sc-if>
                     <div class="msep"></div>

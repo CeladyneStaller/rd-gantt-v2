@@ -1205,7 +1205,10 @@ function SSPEC_link(s) { const b = s.all((el) => el.on.onClick && /Link a metric
   const s0 = fresh();
   const sites = [];
   (function walk(n) { if (n.attrs) for (const k of Object.keys(n.attrs)) if (k.startsWith('on')) sites.push(k + '@' + n.line); (n.kids || []).forEach(walk); })(s0.parsed.tree);
-  const mine = sites.filter((k) => { const m = s0.parsed.srcmap[k.split('@')[1]]; return m && (m[0] === 'shell' || m[0].indexOf('mods/sspec/') === 0); });
+  /* the December 8 sites (a KPI that reads objective KPIs: its menu item and the editors' Reads lines) are fired by
+     test/sc_ssrc.js, with the rest of that feature */
+  const dec8 = (m) => /srcLabel|\.src\}\}|readsLabel|\.reads\}\}/.test(require('fs').readFileSync(require('path').join(__dirname, '..', m[0]), 'utf8').split('\n')[m[1] - 1] || '');
+  const mine = sites.filter((k) => { const m = s0.parsed.srcmap[k.split('@')[1]]; return m && (m[0] === 'shell' || (m[0].indexOf('mods/sspec/') === 0 && !dec8(m))); });
   const missed = mine.filter((k) => !HIT.has(k.toLowerCase()));
   s0.ok(!missed.length, 'scenarios fire every handler site in shell + mods/sspec (' + (mine.length - missed.length) + ' of ' + mine.length + ')' + (missed.length ? ': ' + missed.map((k) => k + ' ' + s0.parsed.srcmap[k.split('@')[1]].join(':')).join(', ') : ''));
 }

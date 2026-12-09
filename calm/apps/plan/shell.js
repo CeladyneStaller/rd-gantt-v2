@@ -12,9 +12,10 @@
      tab              'overview' | 'structure' | 'gantt' | 'milestones'
      execDocs         D.docs keyed 'EXEC-DIV-EL' / 'BIZ-DIV-BD'
      execMap          the same docs keyed by division id (what the live app hands the engine)
-     em               RD.withPortfolio(P, execMap)            — scores, rollups, cascade
+     em               C.engineMap(execMap): the portfolio, execMap and the spec docs — scores, rollups, cascade
+                      (an inherited target from Product spec counts in the scores, December 8; the Hub's map too)
      specMap          D.spec keyed 'SPEC-DIV-EL'
-     fullEm           RD.withPortfolio(P, execMap + spec docs) — product/model KPI currents
+     fullEm           the same map — product/model KPI currents
      pool             every KPI in em (the engine's resolution pool, like the live app's poolOf)
      docOf(divId)     that division's execution doc (EXEC- or BIZ- by the division's kind) or null
      appOf(divId)     'exec' | 'sales' — the app that executes that division
@@ -656,8 +657,8 @@ function APP_CTX(C) {
   const D = C.D, S = C.state, P = D.portfolio;
   const today = D.today;
   const execMap = planExecMap(D);
-  const em = RD.withPortfolio(P, execMap);
-  const fullEm = RD.withPortfolio(P, Object.assign({}, execMap, D.spec || {}));
+  const em = C.engineMap(execMap);
+  const fullEm = em;
   const pool = planPool(em);
   const qNow = F.qOfDay(today);
   const f = Object.assign({ unit: '', div: '', prod: '', q: '', status: '' }, S.f || {});
@@ -833,15 +834,20 @@ function APP_LIVE_PLAN(C) {
   return {
     roster: true,              // names and roles: only the CTO and the CEO change the plan
     prefs: true,               // the person's own view settings (December 7: the Gantt grid's years, area planning)
-    autoPass: false,           // Planning never writes execution documents, so it passes no gates
+    autoPass: false,           // Planning writes execution documents only for the plan lock (below), so it passes no gates
     /* no portfolio on the broker yet: today's Planning starts from a blank one and saves it with If-Match "0"
        on the first change. Read by the kit only once kit/net.js supports it (see the report / LIVE.md);
        until then 'noportfolio' leaves the page empty, with a banner. */
     createPortfolio: true,
     docs: planLiveDocs,
     /* the portfolio; the Orders document only when a product's type switches to Varies by model (December 7): the order
-       lines that read their type from the product store it. Nothing else in Planning changes an order */
-    writable: (id) => id === 'portfolio' || id === 'orders'
+       lines that read their type from the product store it. Nothing else in Planning changes an order. A division's
+       document only for the plan lock (December 8, mods/plk): the version Locking, Locking a quarter, Lock again or Edit
+       objective on a locked objective records in its Plan history. Planning changes nothing else there */
+    writable: (id) => id === 'portfolio' || id === 'orders' || /^(EXEC|BIZ)-/.test(String(id)),
+    /* a division's document another editor saved first merges record by record (a version added on each side keeps
+       both) instead of dropping this page's change */
+    merges: (id) => /^(EXEC|BIZ)-/.test(String(id))
   };
 }
 /* /prefs answered for the signed-in person (NET): send a choice of the Gantt grid's years this browser still holds */

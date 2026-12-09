@@ -5,7 +5,15 @@
     <sc-if value="{{kr.canEdit}}" hint-placeholder-val="{{true}}">
       <div class="act"><button class="btn sm" type="button" onClick="{{kr.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add key result</button></div>
     </sc-if>
+<!--@if !mine-->
+    <sc-if value="{{plk.kr}}" hint-placeholder-val="{{false}}"><sc-if value="{{plk.kr.locked}}" hint-placeholder-val="{{false}}">
+      <div class="act"><button class="btn sm q" type="button" onClick="{{plk.kr.hist}}">Plan history</button><sc-if value="{{plk.kr.canRevise}}" hint-placeholder-val="{{true}}"><button class="btn sm pri" type="button" onClick="{{plk.kr.revise}}">Revise OKR</button></sc-if></div>
+    </sc-if></sc-if>
+<!--@endif-->
   </div>
+<!--@if !mine-->
+  <sc-if value="{{plk.kr}}" hint-placeholder-val="{{false}}"><div class="plk-notewrap"><div class="{{plk.kr.noteCls}}" data-k="plk-krnote"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{plk.kr.note}}</span></div></div></sc-if>
+<!--@endif-->
   <sc-if value="{{kr.none}}" hint-placeholder-val="{{false}}">
     <div class="empty kr-empty"><span>{{kr.emptyText}}</span><span class="faint">{{kr.emptyHint}}</span></div>
   </sc-if>
@@ -15,7 +23,7 @@
         <button class="kr-main" type="button" aria-expanded="{{krw.exp}}" autoFocus="{{krw.focus}}" onClick="{{krw.toggle}}">
           <svg class="{{krw.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
           <span class="kr-txt">
-            <span class="kr-st"><span class="tid kr-tag">{{krw.tag}}</span>{{krw.statement}}</span>
+            <span class="kr-st"><span class="tid kr-tag">{{krw.tag}}</span>{{krw.statement}}<sc-if value="{{krw.hasRev}}" hint-placeholder-val="{{false}}"><span class="tag plk-rev" title="{{krw.revTitle}}">{{krw.revText}}</span></sc-if></span>
             <span class="kr-meta"><span>{{krw.typeLabel}}</span><sc-if value="{{krw.hasDetail}}" hint-placeholder-val="{{true}}"><span>{{krw.detail}}</span></sc-if></span>
           </span>
         </button>
@@ -37,14 +45,14 @@
               <button class="btn xs ic q" type="button" aria-label="{{krw.menuLabel}}" title="{{krw.menuLabel}}" aria-haspopup="menu" aria-expanded="{{krw.menuOpen}}" onClick="{{krw.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
               <sc-if value="{{krw.menuOpen}}" hint-placeholder-val="{{false}}">
                 <div class="menu r" role="menu" aria-label="{{krw.menuLabel}}" style="top: 30px">
-                  <button class="mi" type="button" role="menuitem" onClick="{{krw.edit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit key result</button>
-                  <button class="mi" type="button" role="menuitem" onClick="{{krw.dup}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>Duplicate</button>
+                  <sc-if value="{{krw.canPlan}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{krw.edit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit key result</button>
+                  <button class="mi" type="button" role="menuitem" onClick="{{krw.dup}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>Duplicate</button></sc-if>
                   <sc-if value="{{krw.hasAddKpi}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{krw.addKpi}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add KPI</button><button class="mi" type="button" role="menuitem" onClick="{{krw.linkKpi}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Link a metric</button></sc-if>
 <!--@if exec-->
                   <sc-if value="{{krw.hasConnect}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{krw.connect}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Connect data</button></sc-if>
 <!--@endif-->
-                  <div class="msep"></div>
-                  <button class="mi bad" type="button" role="menuitem" onClick="{{krw.del}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Delete key result</button>
+                  <sc-if value="{{krw.canPlan}}" hint-placeholder-val="{{true}}"><div class="msep"></div>
+                  <button class="mi bad" type="button" role="menuitem" onClick="{{krw.del}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Delete key result</button></sc-if>
                 </div>
               </sc-if>
             </div>
@@ -156,7 +164,7 @@
           </sc-if>
           <!-- the orders behind its KPIs that read them (November 10, Patch C; mods/ord) -->
           <!--@include mods/ord/part-krviews.html V=krw.ov-->
-          <sc-if value="{{krw.canEdit}}" hint-placeholder-val="{{true}}">
+          <sc-if value="{{krw.canPlan}}" hint-placeholder-val="{{true}}">
             <div class="kr-foot"><button class="btn xs q" type="button" onClick="{{krw.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit key result</button></div>
           </sc-if>
         </div>

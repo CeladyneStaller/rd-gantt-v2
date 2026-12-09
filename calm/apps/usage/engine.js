@@ -31,12 +31,12 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr'],
-    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr'],
-    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'okrl', 'plyr'],
-    spec: ['sspec', 'scomp', 'ssub'],
-    mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review'],
-    orders: ['gates', 'ord'],
+    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
+    spec: ['sspec', 'scomp', 'ssub', 'ssrc'],
+    mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
+    orders: ['gates', 'ord', 'plk'],
     portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
@@ -72,8 +72,10 @@ const USG = (function () {
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
     'okrl.link': 'Link to the objective above',
+    'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
+    'ssrc.pick': 'Read from objective KPIs', 'ssrc.add': 'Add product KPIs from objective KPIs',
     'shell.settings': 'Settings', 'shell.link': 'Link to a view', 'shell.end': 'End objective',
     'shell.model': 'Add or edit a model', 'shell.export': 'Export specifications', 'shell.import': 'Import specifications',
     /* the Analysis Portal's actions (its PortalUsage.ACTIONS; the browser test checks they agree) */
@@ -92,7 +94,9 @@ const USG = (function () {
     { id: 'cells-in-place', name: 'Cells changed in place', day: '2026-11-19', app: 'orders', kind: 'save', tab: 'ship' },
     { id: 'revise-workstreams', name: 'Revise plan: workstreams', day: '2026-11-24', kind: 'sheet', key: 'gates.revise' },
     { id: 'raid-log', name: 'RAID log', day: '2026-12-05', kind: 'sheet', key: 'raid.item' },
-    { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' }
+    { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' },
+    { id: 'plan-lock', name: 'Plan lock', day: '2026-12-08', kind: 'sheet', key: 'plk.hist' },
+    { id: 'product-reads-objectives', name: 'Product KPIs read objective KPIs', day: '2026-12-08', kind: 'sheet', key: 'ssrc.pick' }
   ];
 
   /* ---------------------------------------------------------------- days */

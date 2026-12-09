@@ -11,10 +11,11 @@ const FILE = process.argv[2] || 'out/pcore/Plan-A.dc.html';
 
 let s = new Sim(FILE);
 const P = () => s.c.D.portfolio;
+/* the map Planning scores over: the portfolio, every division's document and Product spec's (December 8) */
 const em = () => {
   const m = {};
   Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; });
-  return RD.withPortfolio(P(), m);
+  return RD.withPortfolio(P(), Object.assign(m, s.c.D.spec || {}));
 };
 const toasts = () => (s.c.state.toasts || []).map((t) => t.text);
 const lastToast = () => { const t = toasts(); return t[t.length - 1] || ''; };
@@ -449,6 +450,30 @@ s.step('overview numbers match the engine', () => {
   s.eq('worst slip text', fc.slip, w > 0 ? 'Worst initiative slip: ' + w + ' days' : 'No initiative is slipping');
   const biz = s.vals.pov.units.find((u) => u.id === 'UNIT-BUSINE');
   s.eq('business unit', biz.divs.map((d) => d.id), ['DIV-BD', 'DIV-PT']);
+});
+s.step('a target inherited from Product spec counts in the scores Planning shows (December 8)', () => {
+  /* KR3's KPI takes its target from the model's Stack power, in Product spec's document; a gate's target reads 26.5 kW
+     into it. Planning scores over the specification documents too, as the Hub does */
+  const doc = s.c.D.docs['EXEC-DIV-EL'], SP = 'KPI-EL-1-1-1-1', KR3 = 'KR-EL-2026Q4-01-3', XO = 'KPI-EL-2026Q4-01-3-1', Q = 'OBJ-EL-2026Q4-01', INI = 'INIT-EL-01';
+  const keep = JSON.stringify(doc);
+  const bare = () => { const m = {}; Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; }); return RD.withPortfolio(P(), m); };
+  try {
+    doc.kpiUpdates = doc.kpiUpdates.filter((u) => u.kpiId !== XO);
+    doc.kpis.push({ id: 'KPI-X-1', objectiveId: Q, hostType: 'keyResult', hostId: KR3, linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 9 },
+      { id: 'KPI-X-2', objectiveId: Q, hostType: 'stageGate', hostId: 'SG-EL-2026Q4-01-5', linkParent: 'KPI-X-1', linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 0 });
+    doc.kpiUpdates.push({ id: 'UPD-X-2', kpiId: 'KPI-X-2', value: 26.5, timestamp: s.c.now(), note: '' });
+    s.c.D.version++; s.render();
+    const o = s.vals.pov.groups.find((x) => x.id === 'DIV-EL').blocks.reduce((a, b) => a.concat(b.objs), []).find((x) => x.id === Q);
+    s.eq('the Overview: the objective’s score; KR3 off track at 50', [o.score, RD.keyResultScore(KR3, em()), o.krs[2].dotCls], [String(Math.round(RD.objectiveScore(Q, em()))), 50, 'dot t-bad']);
+    s.eq('without Product spec’s documents KR3 had none', RD.keyResultScore(KR3, bare()), null);
+    s.c.setState({ tab: 'structure' }); s.render();
+    const ir = s.vals.pst.h.inits.find((r) => r.isInit && r.id === INI);
+    s.eq('Structure: the initiative’s score', ir.score, String(Math.round(RD.rollupInitiative(INI, P(), em()))));
+    s.ok(Math.round(RD.rollupInitiative(INI, P(), em())) !== Math.round(RD.rollupInitiative(INI, P(), bare())), 'and it moved');
+  } finally {
+    s.c.D.docs['EXEC-DIV-EL'] = JSON.parse(keep);
+    s.c.setState({ tab: 'overview' }); s.c.D.version++; s.render();
+  }
 });
 s.step('overview active work', () => {
   const g = s.vals.pov.groups;

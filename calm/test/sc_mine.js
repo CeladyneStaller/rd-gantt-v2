@@ -75,8 +75,9 @@ const label = (r) => (r.tid ? r.tid + ' ' : '') + (r.isGroup ? r.gname : r.name)
 const toasts = () => (s.c.state.toasts || []).map((t) => t.text);
 const docOf = (k) => s.c.D.docs[k];
 const P = () => s.c.D.portfolio;
-const emOf = (divId) => RD.withPortfolio(P(), { [divId]: docOf((divId === 'DIV-BD' || divId === 'DIV-PT' ? 'BIZ-' : 'EXEC-') + divId) });
-const emAll = () => { const m = {}; Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; }); return RD.withPortfolio(P(), m); };
+/* the engine maps the page scores over: the portfolio, the documents, and Product spec's (December 8) */
+const emOf = (divId) => RD.withPortfolio(P(), Object.assign({ [divId]: docOf((divId === 'DIV-BD' || divId === 'DIV-PT' ? 'BIZ-' : 'EXEC-') + divId) }, s.c.D.spec || {}));
+const emAll = () => { const m = {}; Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; }); return RD.withPortfolio(P(), Object.assign(m, s.c.D.spec || {})); };
 const objIds = () => rows().filter((r) => /k-obj/.test(r.cls)).map((r) => r.k.slice(2));
 const kpi = (id) => docOf(EL).kpis.find((k) => k.id === id);
 const pool = () => docOf(EL).kpis.concat(P().kpis || []);
@@ -328,6 +329,30 @@ s.step('three owners: the first, then +2 naming the rest', () => {
   s.eq('the second names the rest', o.owners[1].name, 'Priya Natarajan and Maya Okafor');
   s.eq('whose', o.sub, 'You, Toru and Maya, Q4 2026');
   s.clean('owners');
+});
+s.step('a target inherited from Product spec counts in the key result’s, the objective’s and the project’s scores', () => {
+  /* December 8: KR3's KPI takes its target from the model's Stack power (Product spec's document); a gate's target
+     reads 26.5 kW into it. The page scores over the specification documents too (kit/core.js engineMap) */
+  fresh('corey@celadyne.com');
+  teamScope('~Every division');
+  s.click('Team Projects');
+  s.click('Expand all');
+  const doc = docOf('EXEC-DIV-EL'), SP = 'KPI-EL-1-1-1-1', KR3 = 'KR-EL-2026Q4-01-3', XO = 'KPI-EL-2026Q4-01-3-1', INI = 'INIT-EL-01';
+  doc.kpiUpdates = doc.kpiUpdates.filter((u) => u.kpiId !== XO);
+  doc.kpis.push({ id: 'KPI-X-1', objectiveId: QUAL, hostType: 'keyResult', hostId: KR3, linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 9 },
+    { id: 'KPI-X-2', objectiveId: QUAL, hostType: 'stageGate', hostId: 'SG-EL-2026Q4-01-5', linkParent: 'KPI-X-1', linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 0 });
+  doc.kpiUpdates.push({ id: 'UPD-X-2', kpiId: 'KPI-X-2', value: 26.5, timestamp: s.c.now(), note: '' });
+  s.c.D.version++; s.render();
+  const bareOf = () => RD.withPortfolio(P(), { 'DIV-EL': doc });
+  const bareAll = () => { const m = {}; Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; }); return RD.withPortfolio(P(), m); };
+  s.eq('KR3: 50 (XO unread counts 0)', [row('i:' + QUAL + ':kr:' + KR3).score, RD.keyResultScore(KR3, emOf('DIV-EL'))], ['50', 50]);
+  s.eq('without Product spec’s documents it had no score', RD.keyResultScore(KR3, bareOf()), null);
+  s.eq('the objective', row('o:' + QUAL).score, String(Math.round(RD.objectiveScore(QUAL, emOf('DIV-EL')))));
+  s.ok(Math.round(RD.objectiveScore(QUAL, emOf('DIV-EL'))) !== Math.round(RD.objectiveScore(QUAL, bareOf())), 'and it moved');
+  const pr = row('p:' + INI);
+  s.eq('the project', pr && pr.score, String(Math.round(RD.rollupInitiative(INI, P(), emAll()))));
+  s.ok(Math.round(RD.rollupInitiative(INI, P(), emAll())) !== Math.round(RD.rollupInitiative(INI, P(), bareAll())), 'and it moved');
+  s.clean('inherited from Product spec');
 });
 s.step('signed out', () => {
   fresh('');

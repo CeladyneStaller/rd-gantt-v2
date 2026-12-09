@@ -121,11 +121,56 @@ function checks(RD) {
   eq('a gate in no workstream that joined one has not changed workstream', RD.diffPlanSnapshots(nul, v1).wsMoved, []);
   eq('…nor one that left them all', RD.diffPlanSnapshots(v1, nul).wsMoved, []);
   eq('no snapshot to compare with: nothing', RD.diffPlanSnapshots(null, v1).wsAdded, []);
+
+  /* the plan lock (December 8): a version records the whole plan, key results and the objective's own fields too */
+  const ek = exec0();
+  ek.keyResults = [
+    { id: 'KR1', objectiveId: 'O1', statement: 'Hold 1.85 V', trackingType: 'kpi' },
+    { id: 'KR2', objectiveId: 'O1', statement: 'Ship three stacks', trackingType: 'milestone', steps: [{ id: 'ST-1', name: 'First', due: '2026-11-01', weight: 40, completion: 100 }, { id: 'ST-2', name: 'Second', due: '', weight: null, completion: 0, orderId: 'ord-7' }, null] },
+    { id: 'KR3', objectiveId: 'O1', statement: 'Close the review' },
+    { id: 'KRX', objectiveId: 'O2', statement: 'Not ours', trackingType: 'kpi' }];
+  ek.kpis.push({ id: 'K3', hostType: 'keyResult', hostId: 'KR1', name: 'Cell voltage', direction: 'down', target: 1.85, unit: 'V', targetType: 'statistical', isDefiner: true },
+    { id: 'K4', hostType: 'keyResult', hostId: 'KR1', name: 'Crossover', linkParent: 'KP-9', target: null },
+    { id: 'K5', hostType: 'keyResult', hostId: 'KR3', name: 'In range', direction: 'range', target: { lo: 6, hi: 10 }, groupId: 'GR-1', isDefiner: false, orderId: 'ord-7' },
+    { id: 'K6', hostType: 'keyResult', hostId: 'KRX', name: 'Elsewhere', target: 1 });
+  ek.stageGates[1].orderId = 'ord-7';
+  ek.stageGateSets[2].orderId = 'ord-7';
+  const PK = { objectives: [{ id: 'O1', statement: 'Qualify the stack', quarter: '2026Q4', plannedStart: 90, plannedEnd: 200, owner: ['toru@x', 'priya@x'] }, { id: 'O2', plannedEnd: 180 }] };
+  const sk = RD.capturePlanSnapshot(ek, PK, 'O1');
+  eq('its key results, only its own, in order', sk.krs.map((r) => [r.id, r.statement, r.type]), [['KR1', 'Hold 1.85 V', 'kpi'], ['KR2', 'Ship three stacks', 'milestone'], ['KR3', 'Close the review', 'kpi']]);
+  eq('a key result’s KPIs: their own fields, linked or not', sk.krs[0].kpis, [
+    { id: 'K3', name: 'Cell voltage', direction: 'down', target: 1.85, unit: 'V', type: 'statistical', linked: false },
+    { id: 'K4', name: 'Crossover', direction: '', target: null, unit: '', type: '', linked: true }]);
+  eq('a group member is linked; an order’s target says so', sk.krs[2].kpis, [{ id: 'K5', name: 'In range', direction: 'range', target: { lo: 6, hi: 10 }, unit: '', type: '', linked: true, orderId: 'ord-7' }]);
+  eq('steps: name, due, weight, its order; completion is no plan', sk.krs[1].steps, [{ id: 'ST-1', name: 'First', due: '2026-11-01', weight: 40, orderId: null }, { id: 'ST-2', name: 'Second', due: '', weight: null, orderId: 'ord-7' }]);
+  eq('the objective’s own fields', sk.obj, { statement: 'Qualify the stack', quarter: '2026Q4', plannedStart: 90, plannedEnd: 200, owners: ['toru@x', 'priya@x'] });
+  eq('gates and workstreams an order made carry it; others don’t', [sk.gates.map((g) => g.orderId || ''), sk.sets.map((x) => x.orderId || '')], [['', 'ord-7', '', '', ''], ['', '', 'ord-7']]);
+  eq('no objective: no fields', RD.capturePlanSnapshot(ek, { objectives: [] }, 'O1').obj, null);
+  eq('…and a diff of gates is the same as before', RD.diffPlanSnapshots(sk, RD.capturePlanSnapshot(ek, PK, 'O1')).moved.length, 0);
+  /* which versions move the schedule: stage-gate ones and Re-planned; a Locked, Key results, Objective or From orders one doesn't */
+  const er = exec0();
+  const pv = (v, kind, day) => { const x = { id: 'PV-O1-' + v, objectiveId: 'O1', v: v, committedDay: day, reason: '', snapshot: {} }; if (kind) x.kind = kind; return x; };
+  er.planVersions = [pv(1, 'lock', 100), pv(2, 'okr', 110)];
+  eq('Locked then Key results: no revision', RD.planRevision(er, 'O1'), null);
+  er.planVersions.push(pv(3, 'gates', 120), pv(4, 'objective', 130), pv(5, 'orders', 140));
+  eq('a Stage-gates version is the revision, whatever came after', RD.planRevision(er, 'O1'), { day: 120, v: 3, kind: 'version' });
+  er.planVersions.push(pv(6, 'replan', 150));
+  eq('a Re-planned one too', RD.planRevision(er, 'O1'), { day: 150, v: 6, kind: 'version' });
+  er.planVersions = [pv(1, null, 100), pv(2, null, 110)];
+  eq('versions from before the lock (no kind) as ever', RD.planRevision(er, 'O1'), { day: 110, v: 2, kind: 'version' });
 }
 
 checks(loadRD(RD_SRC));
 
 const RD_MUTANTS = [
+  ['plan lock: every kind moves the schedule', "return !r.kind || r.kind === 'gates' || r.kind === 'replan'; });", 'return true; });'],
+  ['plan lock: a Re-planned version doesn’t move it', "return !r.kind || r.kind === 'gates' || r.kind === 'replan'; });", "return !r.kind || r.kind === 'gates'; });"],
+  ['plan lock: no key results recorded', ".filter(function (r) { return r && r.objectiveId === objId; })\n      .map(function (r) {", ".filter(function (r) { return false; })\n      .map(function (r) {"],
+  ['plan lock: another objective’s key results recorded', ".filter(function (r) { return r && r.objectiveId === objId; })\n      .map(function (r) {", ".filter(function (r) { return !!r; })\n      .map(function (r) {"],
+  ['plan lock: a member reads as its own', "linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };", "linked: k.linkParent != null };"],
+  ['plan lock: steps keep their completion', "orderId: x.orderId || null };", "orderId: x.orderId || null, completion: x.completion };"],
+  ['plan lock: no owners', 'owners: ownersOf(obj).slice() } : null };', 'owners: [] } : null };'],
+  ['plan lock: a gate’s order not recorded', 'if (g.orderId) x.orderId = g.orderId;', ''],
   ['removed workstreams not reported', 'if (s && !sb[s.id]) out.wsRemoved.push({', 'if (false) out.wsRemoved.push({'],
   ['a removed workstream lists every gate it had', "return g && g.setId === s.id && !b[g.id]; }) });", 'return g && g.setId === s.id; }) });'],
   ['an added workstream lists every gate it has', "return g && g.setId === s.id && !a[g.id]; }) });", 'return g && g.setId === s.id; }) });'],

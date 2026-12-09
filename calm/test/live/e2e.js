@@ -49,8 +49,9 @@ const IC = { email: 'maya@celadyne.com', orgRole: 'ic' };
 const PRIYA = { email: 'priya@celadyne.com', orgRole: 'ic' };
 /* what each app may write (LIVE.md) */
 const WRITES = {
-  /* Planning: the portfolio; the Orders document only when a product's type switches to Varies by model (December 7) */
-  planning: (p) => p === '/state/portfolio' || p === '/state/orders',
+  /* Planning: the portfolio; the Orders document only when a product's type switches to Varies by model (December 7); a
+     division's document only for the plan lock's versions (December 8: the "Plan lock" section checks what they hold) */
+  planning: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/(EXEC|BIZ)-/.test(p),
   /* the shared Orders document (November 9): Sales, Execution and My Projects write it */
   execution: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/EXEC-/.test(p),
   sales: (p) => p === '/state/portfolio' || p === '/state/orders' || /^\/state\/BIZ-/.test(p),
@@ -1436,6 +1437,107 @@ add('KPI chains: a stage-gate reading reaches the key result, the model and the 
   T.eq('Product spec writes nothing', stateWrites(sp).length, 0);
   T.eq('Product spec: no errors', clean(sp), []);
   await sp.close();
+});
+
+/* December 8 (mods/ssrc, "Product spec & Execution: product KPIs read objective KPIs"): a product KPI made in Product
+   spec reads the KPI an objective already has. Offered by name and unit (B), read (its sources go with the portfolio);
+   Execution shows "Read by Tera stack" and its readings reach the product; Add from objectives (C); a model's
+   specification reads a gate's target (D-6, the SPEC document). Product spec never writes Execution's documents. */
+add('Product KPIs read objective KPIs: suggested, read, shown in Execution, added from objectives', async () => {
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const CV = 'KPI-EL-2026Q4-01-1-1', HFR = 'KPI-EL-2026Q4-01-1-2', DEC = 'KPI-EL-2026Q4-01-5-1', SE = 'KPI-EL-1-1-2-1';
+  const engine = async () => {
+    const P = (await broker.get('portfolio')).doc, docs = {};
+    for (const d of P.divisions || []) {
+      if (RD.divisionKind(d) === 'biz') continue;
+      const g = await broker.get('EXEC-' + d.id).catch(() => null); if (g && g.doc) docs['EXEC-' + d.id] = g.doc;
+      const s2 = await broker.get('SPEC-' + d.id).catch(() => null); if (s2 && s2.doc) docs['SPEC-' + d.id] = s2.doc;
+    }
+    const em = RD.withPortfolio(P, docs);
+    return { P, em, all: [].concat(...Object.keys(em).map((k) => (em[k] && em[k].kpis) || [])) };
+  };
+  const sp = await page(FILES.spec + '?division=DIV-EL');
+  await waitText(sp, 'Loaded ');
+  const p = sp.page, ed = p.locator('aside[aria-label="Editor"]'), pk = p.locator('[data-k="product-kpis"]');
+  /* a new product KPI with the key result's name and unit */
+  await pk.getByRole('button', { name: 'Add product KPI' }).click();
+  await ed.getByLabel('Name').fill('Cell voltage at 2 A/cm²');
+  await ed.getByRole('button', { name: 'At most', exact: true }).click();
+  await ed.getByRole('textbox', { name: 'Target', exact: true }).fill('1.85');
+  await ed.getByLabel('Unit').fill('V');
+  await ed.getByRole('button', { name: 'Save product KPI' }).click();
+  await waitText(sp, 'Product KPI saved.');
+  /* B: offered KR1's Cell voltage; Read it */
+  const box = p.locator('[data-k="ssub-sugg"]');
+  T.eq('B: offered by name and unit', (await box.innerText()).replace(/\s+/g, ' ').trim(),
+    'An objective KPI has the same name and unit as one of these Cell voltage at 2 A/cm² Cell voltage at 2 A/cm² on KR1 of “Qualify the 10-cell short stack for durability testing”, 1.825 V, Oct 13 Read it');
+  await box.getByRole('button', { name: 'Read KR1 for Cell voltage at 2 A/cm²' }).click();
+  await waitText(sp, '“Cell voltage at 2 A/cm²” reads KR1’s Cell voltage at 2 A/cm².');
+  await live.waitFor(async () => ((await broker.get('portfolio')).doc.kpis || []).some((k) => k.hostType === 'product' && k.name === 'Cell voltage at 2 A/cm²' && (k.sources || [])[0] === CV), { timeout: 10000, what: 'the product KPI’s sources on the broker' });
+  const mine = (await broker.get('portfolio')).doc.kpis.find((k) => k.hostType === 'product' && k.name === 'Cell voltage at 2 A/cm²');
+  const row = pk.locator('tr[data-k="' + mine.id + '"]');
+  let E = await engine();
+  const v0 = RD.effValue(E.all.find((k) => k.id === mine.id), E.all, E.em), sm0 = RD.kpiScoreParts(E.all.find((k) => k.id === mine.id), E.all, E.em);
+  T.eq('the engine over the broker’s documents: the key result’s own value and sample (D-4)', [Math.round(v0 * 1000) / 1000, sm0.n, sm0.expected, Math.round(sm0.score)], [1.825, 4, 10, 40]);
+  T.eq('its row: what it reads, its value, where from, the sample', (await row.innerText()).replace(/\s+/g, ' ').trim().split(' Post')[0].replace(/ Value$/, ''),
+    'Cell voltage at 2 A/cm² Reads KR1 of “Qualify the 10-cell short…” ≤ 1.85 V 1.825 V From KR1, Oct 13, 4 of 10 readings 40');
+  T.eq('Product spec wrote only the portfolio', [...new Set(stateWrites(sp).map((x) => x.path))], ['/state/portfolio']);
+  await settled(sp);
+  await sp.close();
+  /* Execution: Read by Tera stack; a new reading there reaches the product */
+  const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=krs');
+  await waitText(r, 'Loaded ');
+  const xp = r.page, before = r.log.broker.length;
+  await xp.locator('[data-k="KR-EL-2026Q4-01-1"] button.kr-main').click();
+  const krow = xp.locator('[data-k="kpi-t:keyResult:KR-EL-2026Q4-01-1"] tr[data-k="kpi:' + CV + '"]');
+  T.eq('Execution: the key result’s KPI says Product spec reads it', (await krow.locator('.kpi-badges').innerText()).replace(/\s+/g, ' ').trim(), 'Read by Tera stack');
+  await krow.getByRole('button', { name: /^(Add readings|Readings) for Cell voltage at 2 A\/cm²$/ }).first().click();
+  const vin = xp.getByLabel('New reading for Cell voltage at 2 A/cm²').first();
+  await vin.fill('1.80');
+  await vin.press('Enter');
+  await waitText(r, 'Reading added.');
+  await live.waitFor(async () => ((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).some((u) => u.kpiId === CV && u.value === 1.8), { timeout: 10000, what: 'the reading on the broker' });
+  T.eq('Execution writes only its own document', [...new Set(stateWrites(r, before).map((x) => x.path))], ['/state/EXEC-DIV-EL']);
+  T.eq('Execution: no errors', clean(r), []);
+  await settled(r);
+  await r.close();
+  E = await engine();
+  const v1 = RD.effValue(E.all.find((k) => k.id === mine.id), E.all, E.em);
+  T.eq('the engine: the product reads the new average of 5', Math.round(v1 * 1000) / 1000, 1.82);
+  const sp2 = await page(FILES.spec + '?division=DIV-EL');
+  await waitText(sp2, 'Loaded ');
+  const p2 = sp2.page, ed2 = p2.locator('aside[aria-label="Editor"]'), pk2 = p2.locator('[data-k="product-kpis"]');
+  T.eq('Product spec shows it', (await pk2.locator('tr[data-k="' + mine.id + '"] td:nth-child(3)').innerText()).replace(/\s+/g, ' ').trim().split(' From')[0], '1.82 V');
+  /* C: Add from objectives — High-frequency resistance, with the product's own target */
+  await pk2.getByRole('button', { name: 'Add from objectives…' }).click();
+  T.ok(/^\d+ of \d+ objectives, \d+ KPIs$/.test((await ed2.locator('.ssrc-sum .strong').innerText()).trim()), 'C opens with its filters and says what they leave');
+  await ed2.getByLabel('Find a KPI, key result, gate or objective').fill('cell voltage');
+  const cvRow = ed2.locator('[data-k="a-' + CV + '"]');
+  T.eq('C: the key result’s KPI the product reads already is not offered again', [await cvRow.locator('input[type=checkbox]').isDisabled(), (await cvRow.locator('.tag').innerText()).trim()], [true, 'Already read by “' + mine.name + '”']);
+  await ed2.getByLabel('Find a KPI, key result, gate or objective').fill('high-frequency');
+  await ed2.locator('[data-k="a-' + HFR + '"] .ssrc-lab').getByText('High-frequency resistance', { exact: true }).click();
+  T.ok(await ed2.locator('[data-k="a-' + HFR + '"] input[type=checkbox]').isChecked(), 'C: clicking a row’s name ticks it');
+  await ed2.getByLabel('Product target for High-frequency resistance').fill('58');
+  await ed2.getByRole('button', { name: 'Add 1 product KPI' }).click();
+  await waitText(sp2, '1 product KPI added, each reading its objective KPI.');
+  await live.waitFor(async () => ((await broker.get('portfolio')).doc.kpis || []).some((k) => k.hostType === 'product' && (k.sources || [])[0] === HFR), { timeout: 10000, what: 'the added product KPI on the broker' });
+  const hk = (await broker.get('portfolio')).doc.kpis.find((k) => k.hostType === 'product' && (k.sources || [])[0] === HFR);
+  T.eq('C: a product KPI reading the key result, with its own target', [hk.hostId, hk.name, hk.direction, hk.target, hk.unit], ['PRD-EL-1', 'High-frequency resistance', 'down', 58, 'mΩ·cm²']);
+  /* D-6: the model's Specific energy reads the 500 h gate's decay (in another unit: warned) */
+  await p2.locator('button[aria-label="More actions for Specific energy"]').first().click();
+  await p2.getByRole('menuitem', { name: 'Read from objective KPIs…' }).click();
+  T.ok(await ed2.getByRole('button', { name: 'Read from none' }).isDisabled(), 'A: it reads nothing and nothing is ticked, so the button is off');
+  await ed2.getByLabel('Find a KPI, key result, gate or objective').fill('voltage decay');
+  await ed2.locator('[data-k="r-' + DEC + '"] input[type=checkbox]').check();
+  T.eq('a different unit is warned on the ticked row (D-5)', (await ed2.locator('[data-k="r-' + DEC + '"] .ssrc-warn').innerText()).trim(), 'In µV/h, not kWh/kg');
+  await ed2.getByRole('button', { name: 'Read from 1 objective KPI' }).click();
+  await waitText(sp2, '“Specific energy” reads 1 objective KPI.');
+  await live.waitFor(async () => (((await broker.get('SPEC-DIV-EL')).doc.kpis || []).find((k) => k.id === SE) || {}).sources, { timeout: 10000, what: 'the specification’s sources on the broker' });
+  T.eq('D-6: written in the SPEC document', (await broker.get('SPEC-DIV-EL')).doc.kpis.find((k) => k.id === SE).sources, [DEC]);
+  T.ok(stateWrites(sp2).every((x) => WRITES.spec(x.path)) && !stateWrites(sp2).some((x) => /^\/state\/(EXEC|BIZ)-/.test(x.path)), 'Product spec wrote only the portfolio and SPEC documents');
+  T.eq('Product spec: no errors', clean(sp2), []);
+  await settled(sp2);
+  await sp2.close();
 });
 
 add('Product spec: an edit, a 412, a merged portfolio save, a poll', async () => {
@@ -4534,6 +4636,169 @@ add('Layered OKRs: Planning puts an objective under another, measuring a key res
     T.ok(/Proton conductivity feeds it, weighs 95 mS\/cm/.test(await y.page.locator('[data-k="xokr-up"]').innerText()), 'the strip says how it counts');
     T.eq('Execution (Erin): no errors', clean(y), []);
   } finally { await y.close(); }
+});
+
+add('Plan lock: the CTO turns it on in Planning (the portfolio only); a locked objective’s Edit objective records its versions in its division’s document; Toru revises its key results in Execution; the CTO unlocks and locks it again; Sam revises his in Sales', async () => {
+  /* December 8. The pages' today is the real one, so the objectives are locked by records of their own (the day after
+     they started), not by date: the scenario means the same on any day. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const EL1 = 'OBJ-EL-2026Q4-01', BD = 'OBJ-BD-2026Q4-01', HFR = 'KPI-EL-2026Q4-01-1-2';
+  const pv = async (id, objId) => RD.planVersionsOf((await broker.get(id)).doc, objId);
+  const kinds = async (id, objId) => (await pv(id, objId)).map((v) => v.kind || '');
+  const lockRec = (P, objId, n) => { const o = (P.objectives || []).find((x) => x.id === objId); (P.planLockLog = P.planLockLog || []).push({ id: 'LK-' + objId + '-' + n, objectiveId: objId, act: 'locked', day: o.plannedStart + 1, by: CTO.email, reason: 'Freeze for the review' }); };
+  const iso = (d) => new Date(Date.UTC(2020, 0, 1) + d * 86400000).toISOString().slice(0, 10);
+
+  /* Planning: Settings turns plan locks on: one portfolio PUT */
+  const r = await page(FILES.planning);
+  try {
+    await r.page.waitForLoadState('networkidle');
+    await waitText(r, 'Qualify the 10-cell short stack for durability testing');
+    await r.page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await r.page.getByLabel('Lock every objective’s plan on its quarter’s lock date').check();
+    await waitText(r, 'Plans now lock on each quarter’s lock date.');
+    await live.waitFor(async () => !!(((await broker.get('portfolio')).doc.planLock || {}).on), { timeout: 10000, what: 'plan locks on, on the broker' });
+    const pl = (await broker.get('portfolio')).doc.planLock;
+    T.eq('on the broker: on, 14 days, by the CTO', [pl.on, pl.days, pl.by], [true, 14, CTO.email]);
+    T.eq('one portfolio PUT', puts(r).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
+    T.eq('Planning (on): no errors', clean(r), []);
+  } finally { await r.close(); }
+
+  /* Qualify the 10-cell short stack locked by a record; Planning's Edit objective moves its end with a reason */
+  await broker.saveAs('portfolio', (P) => { lockRec(P, EL1, 1); lockRec(P, BD, 1); });
+  const end0 = ((await broker.get('portfolio')).doc.objectives.find((o) => o.id === EL1)).plannedEnd;
+  const q = await page(FILES.planning);
+  try {
+    await q.page.waitForLoadState('networkidle');
+    await waitText(q, 'Qualify the 10-cell short stack for durability testing');
+    const p = q.page, ed = p.locator('[aria-label="Editor"]');
+    await p.getByRole('button', { name: 'Structure', exact: true }).click();
+    await p.getByRole('button', { name: 'More actions for Qualify the 10-cell short stack for durability testing' }).click();
+    await p.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await waitText(q, 'A change to its statement, quarter, planned dates or owners is recorded in Plan history as v4, with your reason.');
+    await ed.getByLabel('Planned end').fill(iso(end0 + 7));
+    await waitText(q, 'Recorded in Plan history as v4: Planned end:');
+    await ed.getByRole('button', { name: 'Save objective', exact: true }).click();
+    await waitText(q, 'The objective is locked: say why it changes.');
+    await ed.getByLabel('Why it changes').fill('The endurance hold runs a week longer');
+    await ed.getByRole('button', { name: 'Save objective', exact: true }).click();
+    await waitText(q, 'Objective saved. Recorded as v4 in Plan history.');
+    await live.waitFor(async () => (await pv('EXEC-DIV-EL', EL1)).length === 4, { timeout: 10000, what: 'v4 on the broker' });
+    const vs = await pv('EXEC-DIV-EL', EL1);
+    T.eq('Electrolyzer’s document: v3 Locked (its record), v4 Objective', vs.slice(2).map((v) => [v.kind, v.reason, v.committedBy]), [['lock', 'Freeze for the review', CTO.email], ['objective', 'The endurance hold runs a week longer', CTO.email]]);
+    T.eq('the end moved in the plan', ((await broker.get('portfolio')).doc.objectives.find((o) => o.id === EL1)).plannedEnd, end0 + 7);
+    T.eq('the portfolio and Electrolyzer’s document, once each', puts(q).map((x) => x.path + ' ' + x.status).sort(), ['/state/EXEC-DIV-EL 200', '/state/portfolio 200']);
+    T.eq('Planning (Edit objective): no errors', clean(q), []);
+  } finally { await q.close(); }
+
+  /* Execution: Toru (its owner and lead) revises a target through Revise OKR: v5, Electrolyzer's document only */
+  const x = await page(FILES.execution + '?objective=' + EL1 + '&tab=krs', { hubSession: LEAD });
+  try {
+    await waitText(x, 'Loaded ');
+    await waitText(x, 'Check-ins stay open; changes to key results go through Revise OKR.');
+    T.eq('no Add key result on a locked plan', await x.page.getByRole('button', { name: 'Add key result', exact: true }).count(), 0);
+    await x.page.locator('[data-k="kr-panel"]').getByRole('button', { name: 'Revise OKR', exact: true }).click();
+    const ed = x.page.locator('[aria-label="Editor"]');
+    await ed.getByLabel('KR1 High-frequency resistance target').fill('65');
+    await ed.getByLabel('KR1 High-frequency resistance target').press('Tab');
+    await ed.getByLabel('Why the plan changes').fill('HFR target too tight for the new PTL');
+    await ed.getByLabel('Why the plan changes').press('Tab');
+    await ed.getByRole('button', { name: 'Commit as v5', exact: true }).click();
+    await waitText(x, 'Key results revised as v5.');
+    await live.waitFor(async () => (await pv('EXEC-DIV-EL', EL1)).length === 5, { timeout: 10000, what: 'v5 on the broker' });
+    const d = (await broker.get('EXEC-DIV-EL')).doc;
+    T.eq('v5 Key results by Toru; the target in the document', [RD.planVersionsOf(d, EL1)[4].kind, RD.planVersionsOf(d, EL1)[4].committedBy, d.kpis.find((k) => k.id === HFR).target], ['okr', LEAD.email, 65]);
+    T.eq('Execution (Toru) wrote Electrolyzer’s document only', [...new Set(stateWrites(x).map((y) => y.path))], ['/state/EXEC-DIV-EL']);
+    T.eq('Execution (Toru): no errors', clean(x), []);
+  } finally { await x.close(); }
+
+  /* Execution: the CTO unlocks it (the portfolio), then locks it again (a Re-planned version) */
+  const u = await page(FILES.execution + '?objective=' + EL1 + '&tab=krs');
+  try {
+    await waitText(u, 'Loaded ');
+    await u.page.getByRole('button', { name: 'Plan locked, v5', exact: true }).click();
+    await u.page.getByRole('menuitem', { name: 'Unlock for re-planning…', exact: true }).click();
+    const ed = u.page.locator('[aria-label="Editor"]');
+    await ed.getByLabel('Reason').fill('The customer moved the durability window');
+    await ed.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await waitText(u, 'Unlocked for re-planning. Lock it again to record the changes as one revision.');
+    await live.waitFor(async () => ((await broker.get('portfolio')).doc.planLockLog || []).some((y) => y.act === 'unlocked'), { timeout: 10000, what: 'the unlock on the broker' });
+    await u.page.getByRole('button', { name: 'Unlocked for re-planning', exact: true }).click();
+    await u.page.getByRole('menuitem', { name: 'Lock again…', exact: true }).click();
+    await ed.getByRole('button', { name: 'Lock again', exact: true }).click();
+    await waitText(u, 'Plan locked. Changes to it now go through a revision, with a reason.');
+    await live.waitFor(async () => (await pv('EXEC-DIV-EL', EL1)).length === 6, { timeout: 10000, what: 'v6 on the broker' });
+    T.eq('v6 Re-planned, with the unlock’s reason', [(await pv('EXEC-DIV-EL', EL1))[5].kind, /^The customer moved the durability window \(unlocked /.test((await pv('EXEC-DIV-EL', EL1))[5].reason)], ['replan', true]);
+    T.eq('the records', ((await broker.get('portfolio')).doc.planLockLog || []).filter((y) => y.objectiveId === EL1).map((y) => y.act), ['locked', 'unlocked', 'locked']);
+    T.eq('Execution (the CTO) wrote the portfolio and Electrolyzer’s document', [...new Set(stateWrites(u).map((y) => y.path))].sort(), ['/state/EXEC-DIV-EL', '/state/portfolio']);
+    T.eq('Execution (the CTO): no errors', clean(u), []);
+  } finally { await u.close(); }
+
+  /* Sales: Sam revises his own key result: the Locked version, then Key results, in Business Development's document */
+  const SAM = { email: 'sam@celadyne.com', orgRole: 'lead' };
+  const sl = await page(FILES.sales + '?objective=' + BD + '&tab=krs', { hubSession: SAM });
+  try {
+    await waitText(sl, 'Loaded ');
+    await sl.page.locator('[data-k="kr-panel"]').getByRole('button', { name: 'Revise OKR', exact: true }).click();
+    const ed = sl.page.locator('[aria-label="Editor"]');
+    await ed.getByLabel('KR2 statement').fill('Grow qualified pipeline to $5 M');
+    await ed.getByLabel('KR2 statement').press('Tab');
+    await ed.getByLabel('Why the plan changes').fill('Two more utilities in the funnel');
+    await ed.getByLabel('Why the plan changes').press('Tab');
+    await ed.getByRole('button', { name: 'Commit as v2', exact: true }).click();
+    await waitText(sl, 'Key results revised as v2.');
+    await live.waitFor(async () => (await pv('BIZ-DIV-BD', BD)).length === 2, { timeout: 10000, what: 'v2 on the broker' });
+    T.eq('Business Development’s document: Locked, then Key results by Sam', [await kinds('BIZ-DIV-BD', BD), (await pv('BIZ-DIV-BD', BD))[1].committedBy], [['lock', 'okr'], SAM.email]);
+    T.eq('Sales (Sam) wrote its division’s document only', [...new Set(stateWrites(sl).map((y) => y.path))], ['/state/BIZ-DIV-BD']);
+    T.eq('Sales (Sam): no errors', clean(sl), []);
+  } finally { await sl.close(); }
+});
+
+add('Plan lock: deleting a locked objective in Planning asks why and records a Deleted version in its division’s document; Plan locks lists it; Execution still loads', async () => {
+  /* December 8, 14:50 (Corey): "deleting a locked objective is allowed and recorded as a version". Locked by a record of
+     its own (the day after it started), so the scenario means the same on any day. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const EL1 = 'OBJ-EL-2026Q4-01', NAME = 'Qualify the 10-cell short stack for durability testing';
+  const pv = async (id, objId) => RD.planVersionsOf((await broker.get(id)).doc, objId);
+  await broker.saveAs('portfolio', (P) => {
+    const o = P.objectives.find((x) => x.id === EL1);
+    (P.planLockLog = P.planLockLog || []).push({ id: 'LK-' + EL1 + '-1', objectiveId: EL1, act: 'locked', day: o.plannedStart + 1, by: CTO.email, reason: 'Freeze for the review' });
+  });
+  const r = await page(FILES.planning);
+  try {
+    await r.page.waitForLoadState('networkidle');
+    await waitText(r, NAME);
+    const p = r.page, ed = p.locator('[aria-label="Editor"]');
+    await p.getByRole('button', { name: 'Structure', exact: true }).click();
+    await p.getByRole('button', { name: 'More actions for ' + NAME }).click();
+    await p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await waitText(r, 'Its plan is locked. Deleting it records the plan as it stands as v4, Deleted, with your reason.');
+    await ed.getByRole('button', { name: 'Delete objective', exact: true }).click();
+    await waitText(r, 'The objective is locked: say why it’s deleted.');
+    T.eq('nothing written without a reason', puts(r).length, 0);
+    await ed.getByLabel('Why it’s deleted').fill('Tera cancelled the program');
+    await ed.getByLabel('Why it’s deleted').press('Tab');
+    await ed.getByRole('button', { name: 'Delete objective', exact: true }).click();
+    await waitText(r, 'Objective deleted. Recorded as v4, Deleted, in Plan locks on the Overview.');
+    await live.waitFor(async () => (await pv('EXEC-DIV-EL', EL1)).length === 4, { timeout: 10000, what: 'v4 on the broker' });
+    const vs = await pv('EXEC-DIV-EL', EL1), P1 = (await broker.get('portfolio')).doc;
+    T.eq('Electrolyzer’s document: v3 Locked (its record), v4 Deleted with the plan as it stood', vs.slice(2).map((v) => [v.kind, v.reason, v.committedBy, v.snapshot.obj && v.snapshot.obj.statement]),
+      [['lock', 'Freeze for the review', CTO.email, NAME], ['deleted', 'Tera cancelled the program', CTO.email, NAME]]);
+    T.eq('the portfolio: gone, and the log names it', [P1.objectives.some((o) => o.id === EL1), (P1.planLockLog || []).map((x) => [x.act, x.statement || '', x.doc || ''])],
+      [false, [['locked', '', ''], ['deleted', NAME, 'EXEC-DIV-EL']]]);
+    await live.waitFor(async () => puts(r).length >= 2, { timeout: 10000, what: 'both saves' });
+    T.eq('the portfolio and Electrolyzer’s document, once each', puts(r).map((x) => x.path + ' ' + x.status).sort(), ['/state/EXEC-DIV-EL 200', '/state/portfolio 200']);
+    await p.getByRole('button', { name: 'Overview', exact: true }).click();
+    await waitText(r, 'by Corey Staller: “Tera cancelled the program”');
+    T.eq('Plan locks lists it as Deleted', (await p.locator('[data-k="r-' + EL1 + '-4"]').innerText()).replace(/\s+/g, ' ').trim().startsWith('v4 Deleted ' + NAME), true);
+    T.eq('Planning (delete): no errors', clean(r), []);
+  } finally { await r.close(); }
+
+  /* Execution loads Electrolyzer's document, versions of a deleted objective and all */
+  const x = await page(FILES.execution);
+  try {
+    await waitText(x, 'Loaded ');
+    T.eq('Execution: no errors, nothing written', [clean(x), stateWrites(x).length], [[], 0]);
+  } finally { await x.close(); }
 });
 
 add('Product types by model: Planning switches HP membrane to Varies by model (its lines’ type stored on the broker, the Orders document once) and types a model; Sales adds a CCM by its model; the Orders app’s CCM page names it', async () => {

@@ -1106,6 +1106,135 @@ c.step('chain to the product: deleting KR1 re-links its gates to the model, keep
 });
 }
 
+/* … and a target inherited from Product spec counts in the scores (December 8; Corey: "I have a KPI linked from SG to KR
+   to Product. The KPI is scored on the SG and Product, but not the KR"). KR3's new KPI links to the model's Stack power,
+   in Product spec's document, and takes its ≥ 25 kW; gates link to it. The KPI rows always scored it (the module's pool
+   holds the spec's KPIs), but the key result's, the gate's and the objective's scores, and auto-pass, were worked out
+   over the portfolio and this division's document alone: the inherited target looked empty there, so the KPI was left
+   out (KR3 "—"). The engine map now carries the specification documents (kit/core.js engineMap), as the Hub's does. */
+{
+const c = new Sim(file);
+const SP = 'KPI-EL-1-1-1-1', SGA4 = 'SG-EL-2026Q4-01-4', SGA5 = 'SG-EL-2026Q4-01-5', TD = 'KPI-EL-2026Q4-01-7-1';
+const pick = (id) => c.check((el) => el.tag === 'input' && el.scope && el.scope.kpi_i && el.scope.kpi_i.id === id, true);
+const fresh = (ids0) => doc(c).kpis.find((x) => ids0.indexOf(x.id) < 0);
+const linkFrom = (table, id) => {
+  c.click('Link a metric', { within: table });
+  pick(id);
+  const ids0 = doc(c).kpis.map((k) => k.id);
+  c.click('Link');
+  return fresh(ids0);
+};
+const post = (kpiId, name, v) => {
+  c.click(POST(name), { within: 'kpi:' + kpiId });
+  c.type('New value for ' + name, v, { within: 'kpi:' + kpiId });
+  c.key('New value for ' + name, 'Enter', { within: 'kpi:' + kpiId });
+};
+const em = () => c.c.ctx.em;
+const bare = () => RD.withPortfolio(c.c.D.portfolio, { [c.c.ctx.divId]: doc(c) });   // the map before: no spec documents
+const gate = (id) => doc(c).stageGates.find((g) => g.id === id);
+let k3 = null;
+c.step('inherited from Product spec: the engine map carries the specification documents', () => {
+  c.eq('the portfolio, this division’s document, Product spec’s documents', Object.keys(em()).sort(), ['DIV-EL', 'SPEC-DIV-EL', 'SPEC-DIV-FC', RD.PORTFOLIO_KEY].sort());
+  c.eq('and the page’s pull source (what layered objectives are scored over) carries them too', Object.keys(c.c.pullSource().spec || {}).sort(), ['SPEC-DIV-EL', 'SPEC-DIV-FC']);
+});
+c.step('inherited from Product spec: KR3’s KPI and a gate’s target linked to it score in KR3, the gate and the objective; the gate auto-passes', () => {
+  doc(c).kpiUpdates = (doc(c).kpiUpdates || []).filter((u) => u.kpiId !== XO); c.c.D.version++; c.render();   // KR3 then rests on the new KPI
+  c.eq('KR3 unread', [RD.keyResultScore(KR3, em()), sideScore(c, OBJ)], [null, round(RD.objectiveScore(OBJ, em()))]);
+  openReadings(c);
+  k3 = linkFrom('kpi-t:all:keyResult:' + KR3, SP);
+  c.eq('KR3’s new KPI takes the model’s target', [k3.linkParent, k3.target, RD.effTarget(k3, pool(c))], [SP, null, 25]);
+  /* SG-A5 has no target yet: its row on the Stage-gates tab offers Add linked KPI */
+  closeSheets(c);
+  c.click('Stage-gates', { within: 'Objective sections' });
+  c.click('Add linked KPI', { within: 'gate-' + SGA5 });
+  pick(k3.id);
+  const ids0 = doc(c).kpis.map((k) => k.id);
+  c.click('Link');
+  const g5 = fresh(ids0);
+  c.eq('SG-A5’s only target links to it', [g5.linkParent, doc(c).kpis.filter((k) => k.hostType === 'stageGate' && k.hostId === SGA5).length], [k3.id, 1]);
+  c.click('Overview');
+  openReadings(c);
+  const obj0 = RD.objectiveScore(OBJ, bare());
+  post(g5.id, 'Rated stack power', '26.5');
+  c.expect('Reading posted.');
+  c.eq('the rows, as before', [row(c, g5.id).cur, row(c, g5.id).score, row(c, k3.id).cur, row(c, k3.id).score], ['26.5 kW', '100', '26.5 kW', '100']);
+  c.eq('KR3 scores it (XO unread counts 0)', RD.keyResultScore(KR3, em()), 50);
+  c.eq('the gate scores it', RD.stageGateScore(SGA5, em()), 100);
+  c.eq('and passes on it, today', [gate(SGA5).actualDate, gate(SGA5).completionMethod], [c.c.D.today, 'auto']);
+  c.eq('without Product spec’s documents: unscored, as KR3 showed', [RD.keyResultScore(KR3, bare()), RD.stageGateScore(SGA5, bare())], [null, null]);
+  c.ok(round(RD.objectiveScore(OBJ, em())) !== round(obj0), 'the objective’s score moves with KR3');
+  c.eq('the sidebar shows it', sideScore(c, OBJ), round(RD.objectiveScore(OBJ, em())));
+  closeSheets(c);
+  c.click('Key results');
+  const r3 = c.vals.kr.rows.find((r) => r.id === KR3);
+  c.eq('the Key results tab: KR3 50', [r3.score, r3.detail], ['50', '1 of 2 KPIs on target']);
+  c.clean('inherited, scored');
+});
+c.step('inherited from Product spec: a gate doesn’t pass on its other targets while the inherited one is short', () => {
+  c.click('Overview');
+  openReadings(c);
+  const g4 = linkFrom('kpi-t:all:stageGate:' + SGA4, k3.id);
+  post(g4.id, 'Rated stack power', '20');
+  c.expect('Reading posted.');
+  post(TD, 'Membrane thinning', '6');
+  c.expect('Reading posted.');
+  c.eq('its own target met, the inherited one short (20 of 25 kW)', [RD.kpiScoreResolved(kpi(c, TD), pool(c), em()), RD.kpiScoreResolved(kpi(c, g4.id), pool(c), em())], [100, 80]);
+  c.eq('the gate: 90, still open', [RD.stageGateScore(SGA4, em()), gate(SGA4).actualDate], [90, null]);
+  c.eq('without Product spec’s documents it read 100: it would have passed, ignoring the short target', RD.stageGateScore(SGA4, bare()), 100);
+  c.eq('on load, the same (REPAIR.autoPass with the specification documents)', [c.ns.REPAIR.autoPass(JSON.parse(JSON.stringify(doc(c))), c.c.ctx.divId, c.c.D.portfolio, c.c.D.today, c.c.D.spec), c.ns.REPAIR.autoPass(JSON.parse(JSON.stringify(doc(c))), c.c.ctx.divId, c.c.D.portfolio, c.c.D.today)], [0, 1]);
+  post(g4.id, 'Rated stack power', '25.4');
+  c.eq('met: it passes', [RD.stageGateScore(SGA4, em()), gate(SGA4).actualDate, gate(SGA4).completionMethod], [100, c.c.D.today, 'auto']);
+  closeSheets(c);
+  c.clean('inherited, short');
+});
+}
+
+/* … and what Product spec reads (December 8, mods/ssrc): a product KPI or a model's specification may read a KPI
+   here by naming it in its `sources`. The KPI shows "Read by Tera stack" and nothing about it changes; deleting it says
+   the product stops reading it. A milestone target's sources keep Planning's own message, and no badge. */
+{
+const r = new Sim(file);
+const PRD = 'KPI-PRD-EL-1-1', SE = 'KPI-EL-1-1-2-1';
+r.step('Read by: a product KPI and a model’s specification read Cell voltage; the milestone that reads it is not listed', () => {
+  openReadings(r);
+  const cur0 = row(r, CV).cur, score0 = row(r, CV).score;
+  r.ok(!row(r, CV).badges.some((x) => /^Read by/.test(x.label)), 'before: only a milestone target reads it, no badge');
+  closeSheets(r);
+  r.c.D.portfolio.kpis.find((k) => k.id === PRD).sources = [CV];
+  r.c.D.spec['SPEC-DIV-EL'].kpis.find((k) => k.id === SE).sources = [CV];
+  r.c.D.version++; r.render();
+  openReadings(r);
+  const b = row(r, CV).badges.find((x) => /^Read by/.test(x.label));
+  r.eq('one badge for both', [b.label, b.title], ['Read by Tera stack and Tera 25-30-R5', 'Product spec reads its value into “Rated stack power” on product Tera stack and “Specific energy” on model Tera 25-30-R5. Its target here stays its own, and nothing about it changes here.']);
+  r.expect('Read by Tera stack and Tera 25-30-R5');
+  r.eq('its value and score here are unchanged', [row(r, CV).cur, row(r, CV).score], [cur0, score0]);
+  r.ok(!row(r, HFR).badges.some((x) => /^Read by/.test(x.label)), 'a KPI nothing reads: no badge');
+  r.c.D.portfolio.kpis.find((k) => k.id === PRD).sources = [CV, HFR];
+  r.c.D.version++; r.render();
+  r.eq('the product reads two: each says so', [row(r, CV).badges.find((x) => /^Read by/.test(x.label)).label, row(r, HFR).badges.find((x) => /^Read by/.test(x.label)).label], ['Read by Tera stack and Tera 25-30-R5', 'Read by Tera stack']);
+  r.clean('read by');
+});
+r.step('deleting it says the product and the model stop reading it, beside the milestone (Cancel keeps it)', () => {
+  r.click('Edit KPI Cell voltage at 2 A/cm²');
+  r.click('Delete KPI', { within: 'Editor' });
+  const body = r.c.state.dlg.body;
+  r.ok(body.indexOf('The milestone target “Cell voltage at 2 A/cm²” reads its value from this KPI. ') >= 0, 'the milestone target, as before: ' + body);
+  r.ok(body.indexOf('Product spec’s “Rated stack power” (product Tera stack) and “Specific energy” (model Tera 25-30-R5) read its value from this KPI and will stop. ') >= 0, 'Product spec’s readers');
+  r.click('Cancel', { within: 'Delete “Cell voltage at 2 A/cm²”?' });
+  r.ok(!!kpi(r, CV), 'kept');
+  closeSheets(r);
+  r.clean('delete');
+});
+r.step('read-only: the badge still shows', () => {
+  setRo(r, true);
+  openReadings(r);
+  r.ok(row(r, CV).badges.some((x) => x.label === 'Read by Tera stack and Tera 25-30-R5'), 'shown read-only');
+  closeSheets(r);
+  setRo(r, false);
+  r.clean('read-only');
+});
+}
+
 closeSheets(s);
 done();
 } else {
@@ -1345,6 +1474,21 @@ s.step('Read-only in Sales', () => {
   s.ok(!s.has('Add KPI') && !s.has(POST('Qualified pipeline value'), IN(s)), 'editing off');
   s.eq('values visible', row(s, PV).cur, '4 $M');
   setRo(s, false);
+});
+/* All divisions (December 8): another division's objectives are scored over the specification documents too, so a
+   target a key result's KPI takes from Product spec counts there as on its own division's page */
+s.step('All divisions: another division’s objective counts a target inherited from Product spec', () => {
+  closeSheets(s);
+  const HUB = 'OBJ-BD-2027Q1-01', KRH = 'KR-BD-2027Q1-01-1', SP = 'KPI-EL-1-1-1-1', PT = s.c.D.docs['BIZ-DIV-PT'];
+  s.c.D.portfolio.objectives.find((o) => o.id === HUB).divisionId = 'DIV-PT';   // its key result is in Partnerships' document
+  PT.kpis.push({ id: 'KPI-PT-X-1', objectiveId: HUB, hostType: 'keyResult', hostId: KRH, linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 9 });
+  PT.kpiUpdates = (PT.kpiUpdates || []).concat([{ id: 'UPD-PT-X-1', kpiId: 'KPI-PT-X-1', value: 26.5, timestamp: s.c.now(), note: '' }]);
+  s.c.D.version++; s.render();
+  s.eq('All divisions, Business Development on screen', [s.c.ctx.all, s.c.ctx.divId], [true, 'DIV-BD']);
+  const g = s.vals.sh.objGroups.find((x) => x.div === 'Partnerships');
+  const em = RD.withPortfolio(s.c.D.portfolio, Object.assign({ 'DIV-PT': PT }, s.c.D.spec)), bare = RD.withPortfolio(s.c.D.portfolio, { 'DIV-PT': PT });
+  s.eq('Partnerships lists it with its score', g && g.objs.map((x) => [x.name, x.right]), [['Build the Q1 hydrogen-hub pipeline', round(RD.objectiveScore(HUB, em))]]);
+  s.eq('the inherited target counts: the key result reads its 26.5 kW (100) beside its other KPI', [RD.keyResultScore(KRH, em) > RD.keyResultScore(KRH, bare), round(RD.objectiveScore(HUB, em)) !== round(RD.objectiveScore(HUB, bare))], [true, true]);
 });
 closeSheets(s);
 done();

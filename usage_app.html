@@ -1129,7 +1129,7 @@ const APP = "usage";
 const LIVE = true;
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:9065fd65beaad85b — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:1f025bb8ac662d57 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -1634,8 +1634,24 @@ const RD = (function () { var module = { exports: {} };
     for(var i=0;i<ids.length;i++){ var k=kpiById(ids[i], kpis); if(k) out.push(k); }
     return out;
   }
+  // A product KPI or a model's specification may READ objective KPIs (December 8, Corey: "The product KPI just
+  // needs the ability to read the KPI value from the objective KPI"). It names them in kpi.sources, as a milestone
+  // target does, because Product spec cannot write Execution's documents. Unlike a milestone's sources:
+  //   - each gives its OWN value: its own statistic over its own sample, as the objective's pages show it, and its
+  //     sample completeness travels with it (entry.sample, which sampleOfEntry takes), so the product scores that
+  //     value against its own target with the same discount;
+  //   - its own link elsewhere (a specification link up to a model, say) is no firewall here: the product names it;
+  //   - among everything that reaches the KPI, sources and KPIs linked to it alike, the NEWEST reading counts. A
+  //     reading posted on the KPI itself still outranks them all, as everywhere.
+  // A milestone target keeps its rules (best score, the milestone's statistic).
+  function readsObjectives(kpi, ex){ return ex.length>0 && kpi.hostType!=='milestone'; }
+  function newestReadingTs(kpiId, kpis, execDocs){
+    var k=kpiById(kpiId, kpis), r=latestReadingObj(k ? readingSourceId(k, kpis) : kpiId, execDocs);
+    return r ? (r.timestamp||0) : 0;
+  }
   // effectiveValueEntry: like effectiveValue but reports WHICH contributor won, so callers can name the
-  // source of a value. { value, src, own }.
+  // source of a value. { value, src, own }, and for a KPI that reads objective KPIs also via (the source or
+  // linked KPI it came through), ts (its newest reading) and, from a source, sample (that source's own).
   function effectiveValueEntry(kpi, kpis, execDocs, root, seen){
     seen=seen||{}; if(seen[kpi.id]) return null; seen[kpi.id]=1;
     if(kpi.pull){ var pv=pulledEntryValue(kpi, execDocs); return pv==null?null:{ value:pv, src:kpi.id, own:true, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }   // a pulled KPI: its statistic over what it pulls (see pulled KPIs)
@@ -1646,12 +1662,32 @@ const RD = (function () { var module = { exports: {} };
     var kids=childrenOf(kpi.id, kpis);
     var ex=sourcesOf(kpi, kpis);
     for(var j=0;j<ex.length;j++) if(kids.indexOf(ex[j])===-1) kids.push(ex[j]);   // explicit sources join the children
+    var reads=readsObjectives(kpi, ex), above=null;
+    if(reads){ above={}; for(var sk in seen) if(seen.hasOwnProperty(sk)) above[sk]=1; }   // each source walks on its own: only what is above it is off limits
     for(var i=0;i<kids.length;i++){ var lk=linkOf(kids[i],kpis);
-      if(lk.type==='specification') continue;                          // firewall: value does not flow up
-      var e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
-      if(e!=null && e.value!=null) pool.push({ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) });
+      var isSrc=reads && ex.indexOf(kids[i])!==-1;
+      if(!isSrc && lk.type==='specification') continue;                // firewall: value does not flow up
+      var e, smp=null;
+      if(isSrc){
+        var mine={}; for(var ak in above) mine[ak]=1;
+        e=effectiveValueEntry(kids[i], kpis, execDocs, null, mine);   // its own root: its own statistic
+        if(e!=null && e.value!=null) smp=sampleOfEntry(kids[i], kpis, execDocs, e);
+      } else e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
+      if(e!=null && e.value!=null){
+        var ent={ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) };
+        if(reads){ ent.via=kids[i].id; ent.ts=newestReadingTs(e.src, kpis, execDocs); if(smp) ent.sample=smp; }
+        pool.push(ent);
+      }
     }
     if(!pool.length) return null;
+    if(reads){
+      pool.sort(function(a,b){
+        if(a.own!==b.own) return a.own?-1:1;                         // a reading posted on it outranks what it reads
+        if((a.ts||0)!==(b.ts||0)) return (b.ts||0)-(a.ts||0);         // the newest reading counts
+        return precCmp(a.key, b.key);
+      });
+      return pool[0];
+    }
     // A milestone KPI draws from several sources at once and asks "did ANY of them meet the milestone?", so
     // the BEST-SCORING source wins — each contributor's value scored against THIS kpi's own target, not the
     // contributor's. (Pressure >= 40 bar fed by a 10 bar KR and a 40 bar KR -> the 40 bar KR wins.) A value
@@ -1738,6 +1774,7 @@ const RD = (function () { var module = { exports: {} };
   // from the root definer — the same record resolvedReadingValue takes the statistic from — so the
   // statistic and its completeness can never be measured over different data.
   function sampleOfEntry(kpi, kpis, execDocs, entry) {
+    if (entry && entry.sample) return entry.sample;   // read from an objective KPI: that KPI's own sample (December 8)
     var root = rootOf(kpi, kpis);
     var stat = !!root && root.targetType === 'statistical';
     var want = stat && !root.pull ? Number(root.readCount) : NaN;      // a pulled KPI's sample is what it pulls: never discounted
@@ -2372,7 +2409,15 @@ const RD = (function () { var module = { exports: {} };
   }
   function okrFullMap(execDocs) {
     var src = pullSourceFor(execDocs);
-    if (!src.__okrEm) pullHide(src, '__okrEm', withPortfolio(src.portfolio, src.docs));
+    if (!src.__okrEm) {
+      /* with the specification documents (December 8): a KPI of an objective under can take its target from a model's
+         or a product's specification in Product spec. The page's pull source carries them (Calm: spec); the Hub's
+         doesn't, but its map does, under their SPEC- keys */
+      var m = {}, k, sp = src.spec || execDocs || {};
+      for (k in src.docs) if (src.docs.hasOwnProperty(k)) m[k] = src.docs[k];
+      for (k in sp) if (sp.hasOwnProperty(k) && /^SPEC-/.test(k)) m[k] = sp[k];
+      pullHide(src, '__okrEm', withPortfolio(src.portfolio, m));
+    }
     return src.__okrEm;
   }
   var OKR_BUSY = {};   // objectives being scored right now: a loop in the stored links counts as no score, never forever
@@ -3703,7 +3748,7 @@ const RD = (function () { var module = { exports: {} };
   function capturePlanSnapshot(exec, portfolio, objId){
     var sets = ((exec && exec.stageGateSets) || [])
       .filter(function (s) { return s && s.objectiveId === objId; })
-      .map(function (s) { return { id: s.id, name: s.name || '', order: s.order || 0 }; })
+      .map(function (s) { var x = { id: s.id, name: s.name || '', order: s.order || 0 }; if (s.orderId) x.orderId = s.orderId; return x; })
       .sort(function (a, b) { return a.order - b.order; });
     var kpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'stageGate'; });
     var gates = ((exec && exec.stageGates) || [])
@@ -3714,14 +3759,36 @@ const RD = (function () { var module = { exports: {} };
             return { kpiId: k.id, name: k.name || '', direction: k.direction || '',
                      target: (k.target == null ? null : k.target), unit: k.unit || '' };
           });
-        return { id: g.id, setId: g.setId || null, name: g.name || '',
+        var x = { id: g.id, setId: g.setId || null, name: g.name || '',
                  plannedDate: (g.plannedDate == null ? null : g.plannedDate),
                  actualDate: (g.actualDate == null ? null : g.actualDate),
                  order: (g.order == null ? i : g.order), kpis: links };
+        if (g.orderId) x.orderId = g.orderId;   // a gate an order made: Plan history names the order (plan lock, December 8)
+        return x;
       })
       .sort(function (a, b) { return a.order - b.order; });
     var obj = ((portfolio && portfolio.objectives) || []).filter(function (o) { return o && o.id === objId; })[0];
-    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null };
+    /* the key results and the objective's own fields too (plan lock, December 8): a version records the whole plan, so
+       Plan history can say what a key result, a target or the objective's dates were at any version. A KPI keeps its
+       own fields (a linked one's inherited target isn't this objective's plan); a step keeps its order, if it follows one. */
+    var krKpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'keyResult'; });
+    var krs = ((exec && exec.keyResults) || [])
+      .filter(function (r) { return r && r.objectiveId === objId; })
+      .map(function (r) {
+        return { id: r.id, statement: r.statement || '', type: r.trackingType || 'kpi',
+                 kpis: krKpis.filter(function (k) { return k.hostId === r.id; }).map(function (k) {
+                   var y = { id: k.id, name: k.name || '', direction: k.direction || '', target: (k.target == null ? null : k.target),
+                            unit: k.unit || '', type: k.targetType || '', linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };
+                   if (k.orderId) y.orderId = k.orderId;
+                   return y;
+                 }),
+                 steps: (r.steps || []).filter(function (x) { return !!x; }).map(function (x) {
+                   return { id: x.id, name: x.name || '', due: x.due || '', weight: (x.weight == null || x.weight === '' ? null : x.weight), orderId: x.orderId || null };
+                 }) };
+      });
+    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null, krs: krs,
+             obj: obj ? { statement: obj.statement || '', quarter: obj.quarter || '', plannedStart: (obj.plannedStart == null ? null : obj.plannedStart),
+                          plannedEnd: (obj.plannedEnd == null ? null : obj.plannedEnd), owners: ownersOf(obj).slice() } : null };
   }
   function gatesById(snap){
     var m = {}; ((snap && snap.gates) || []).forEach(function (g) { m[g.id] = g; }); return m;
@@ -3823,7 +3890,11 @@ const RD = (function () { var module = { exports: {} };
      committed later. -> { day, v (Execution's version number, else null), kind: 'version' | 'recommit' }, or
      null when the plan was never revised. A revision takes in every delay known that day (cascade). */
   function planRevision(exec, objId){
-    var best = null, last = latestPlanVersion(exec, objId);
+    /* only a version that re-plans the stage-gates moves the schedule's baseline (plan lock, December 8): a Locked, Key
+       results, Objective or From orders version doesn't take in the delays known that day. Versions from before the
+       lock have no kind and are stage-gate revisions. */
+    var sched = planVersionsOf(exec, objId).filter(function (r) { return !r.kind || r.kind === 'gates' || r.kind === 'replan'; });
+    var best = null, last = sched.length ? sched[sched.length - 1] : null;
     if (last && (last.v || 0) >= 2 && last.committedDay != null && isFinite(last.committedDay)) best = { day: Number(last.committedDay), v: last.v, kind: 'version' };
     var cu = activeCatchupPlan(exec && exec.catchupPlans, objId);
     if (cu && cu.enactedDay != null && isFinite(cu.enactedDay) && (!best || Number(cu.enactedDay) > best.day)) best = { day: Number(cu.enactedDay), v: null, kind: 'recommit' };
@@ -6550,6 +6621,27 @@ class Component extends DCLogic {
   memo(key, fn) { const m = this._memo || (this._memo = {}); if (!(key in m)) m[key] = fn(); return m[key]; }
   /* another module's view model (computed once per render) */
   vmOf(name) { return this.memo('vm:' + name, () => this.computeVM(name)); }
+  /* December 8 (mods/ssrc): the KPIs in Product spec that READ an objective KPI (a product KPI's or a model metric's
+     `sources`), by the KPI they read: { [kpiId]: [{ k, where: 'product Tera stack' | 'model Tera 25-30-R5' }] }. A
+     milestone target's sources are Planning's and are not listed here. Execution, Sales and My Projects name them on a
+     KPI ("Read by Tera stack") and when deleting what they read. */
+  srcReaders() {
+    return this.memo('srcReaders', () => {
+      const P = (this.D && this.D.portfolio) || {}, idx = {};
+      const add = (k, where) => (k.sources || []).forEach((id) => { (idx[id] = idx[id] || []).push({ k: k, where: where }); });
+      (P.kpis || []).forEach((k) => { if (k && k.hostType === 'product' && (k.sources || []).length) { const p = (P.products || []).find((x) => x.id === k.hostId); add(k, 'product ' + (p ? p.name : k.hostId)); } });
+      Object.keys((this.D && this.D.spec) || {}).forEach((key) => (((this.D.spec[key] || {}).kpis) || []).forEach((k) => {
+        if (k && k.hostType !== 'milestone' && (k.sources || []).length) { const m = (P.models || []).find((x) => x.id === k.objectiveId); add(k, 'model ' + (m ? m.name : k.objectiveId)); }
+      }));
+      return idx;
+    });
+  }
+  /* "Product spec’s “Rated stack power” (product Tera stack)" for the readers of any of these KPIs, or '' */
+  srcReadersText(ids) {
+    const idx = this.srcReaders(), seen = new Set(), rs = [];
+    (ids || []).forEach((id) => (idx[id] || []).forEach((r) => { if (!seen.has(r.k.id)) { seen.add(r.k.id); rs.push(r); } }));
+    return rs.length ? { text: 'Product spec’s ' + F.list(rs.map((r) => '“' + (r.k.name || r.k.id) + '” (' + r.where + ')')), n: rs.length } : { text: '', n: 0 };
+  }
 
   /* -------------------------------------------- data changes (simulated save) */
   /* read-only: the preview / link flag, or an app rule about who may edit (APP_LOCKED) */
@@ -6572,13 +6664,21 @@ class Component extends DCLogic {
   }
   pullSource() {
     const D = this.D, s = this._pullSrc;
-    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s.today === D.today) return s;
+    if (s && s._D === D && s._v === D.version && s._docs === D.docs && s._p === D.portfolio && s._o === D.orders && s._s === D.spec && s.today === D.today) return s;
     const docs = {};
     Object.keys(D.docs || {}).forEach((k) => { const m = /^(?:EXEC|BIZ)-(.+)$/.exec(k); if (m && D.docs[k]) docs[m[1]] = D.docs[k]; });
     /* the Orders document too (November 9): key results can read customer orders (RD's "orders as a source") */
-    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders };
+    /* the specification documents too (December 8): an objective's KPI can take its target from Product spec, and the
+       objectives under another (layered OKRs) are scored over this source */
+    this._pullSrc = { portfolio: D.portfolio || {}, docs: docs, spec: D.spec || {}, orders: D.orders || null, today: D.today, todayIso: D.todayIso || F.iso(D.today), _D: D, _v: D.version, _docs: D.docs, _p: D.portfolio, _o: D.orders, _s: D.spec };
     return this._pullSrc;
   }
+  /* The map the engine works every score out over: the portfolio, these division documents (keyed by division) and
+     every specification document loaded (SPEC-<div>, Product spec's). A key result's or a gate's KPI can link up to a
+     model's or a product's specification KPI and inherit its target; without the specification documents the engine
+     can't see that target, so it left the KPI out of the key result's, the gate's and the objective's scores (and out
+     of auto-pass) while the KPI's own row showed a score (December 8). The Hub builds the same map. */
+  engineMap(docs) { return RD.withPortfolio(this.D.portfolio, Object.assign({}, docs || {}, this.D.spec || {})); }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only
      mode or when fn returns false. Pass { quiet:true } to skip the save indicator
      (view-only state that the real app also does not save). */
@@ -6973,7 +7073,26 @@ const MERGE = (function () {
     const value = merge(base, mine, theirs, cx, '');
     return { ok: cx.ok, value: value, clashes: cx.clashes };
   }
-  return { three: three, same: same };
+  /* a division's document (the plan lock, December 8): versions this page added to an objective's Plan history while
+     another editor added theirs go after theirs, renumbered (v and id), so the merge keeps both and the history stays
+     in order. -> mine, or a copy with its new versions renumbered */
+  function versionsAfter(base, mine, theirs) {
+    const had = {};
+    ((base && base.planVersions) || []).forEach((v) => { if (v && v.id != null) had[v.id] = 1; });
+    const theirNew = ((theirs && theirs.planVersions) || []).filter((v) => v && !had[v.id]);
+    if (!theirNew.length || !mine || !Array.isArray(mine.planVersions)) return mine;
+    const top = {}, hit = {};
+    ((theirs && theirs.planVersions) || []).forEach((v) => { if (v) top[v.objectiveId] = Math.max(top[v.objectiveId] || 0, Number(v.v) || 0); });
+    theirNew.forEach((v) => { hit[v.objectiveId] = 1; });
+    const out = clone(mine);
+    out.planVersions.filter((v) => v && !had[v.id] && hit[v.objectiveId]).sort((a, b) => (Number(a.v) || 0) - (Number(b.v) || 0)).forEach((v) => {
+      const nv = ++top[v.objectiveId];
+      v.v = nv;
+      v.id = 'PV-' + v.objectiveId + '-' + nv;
+    });
+    return out;
+  }
+  return { three: three, same: same, versionsAfter: versionsAfter };
 })();
 
 /* ================= kit/orders.js */
@@ -11783,8 +11902,10 @@ const OKRL = {
   P(C) { return C.D.portfolio; },
   /* every division's document, keyed by division (EXEC-DIV-EL -> DIV-EL), the shape the engine reads */
   docs(C) { return C.memo('okrl.docs', () => { const m = {}; Object.keys(C.D.docs || {}).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = C.D.docs[k]; }); return m; }); },
-  full(C) { return C.memo('okrl.full', () => RD.withPortfolio(C.D.portfolio, OKRL.docs(C))); },
-  kpisAll(C) { return C.memo('okrl.kpis', () => { const out = []; Object.keys(C.D.docs || {}).forEach((k) => ((C.D.docs[k] || {}).kpis || []).forEach((x) => out.push(x))); return out; }); },
+  full(C) { return C.memo('okrl.full', () => C.engineMap(OKRL.docs(C))); },   // with the specification documents
+  /* every KPI the engine reads them with: the documents', the portfolio's and Product spec's (a feeding KPI can take its
+     name, unit and target from a product's or a model's specification, December 8) */
+  kpisAll(C) { return C.memo('okrl.kpis', () => { const out = [], m = OKRL.full(C); Object.keys(m).forEach((k) => ((m[k] || {}).kpis || []).forEach((x) => out.push(x))); return out; }); },
   krsAll(C) { return C.memo('okrl.krs', () => { const out = []; Object.keys(C.D.docs || {}).forEach((k) => ((C.D.docs[k] || {}).keyResults || []).forEach((x) => { if (x) out.push(x); })); return out; }); },
   obj(C, id) { return (OKRL.P(C).objectives || []).find((o) => o.id === id) || null; },
   krsOf(C, objId) { return OKRL.krsAll(C).filter((kr) => kr.objectiveId === objId); },
@@ -11928,7 +12049,7 @@ const OKRL = {
   preview(C, childId, parent) {
     const P = OKRL.P(C);
     const objs = (P.objectives || []).map((o) => { if (o.id !== childId) return o; const x = Object.assign({}, o); if (parent) x.parent = parent; else delete x.parent; return x; });
-    return RD.withPortfolio(Object.assign({}, P, { objectives: objs }), OKRL.docs(C));
+    return RD.withPortfolio(Object.assign({}, P, { objectives: objs }), Object.assign({}, OKRL.docs(C), C.D.spec || {}));
   },
   /* who else counts toward key result krId of upId, this objective left out */
   others(C, krId, childId, upId) { return RD.okrKrLinks(OKRL.P(C), krId, upId).filter((x) => x.objective.id !== childId); },
@@ -12000,16 +12121,17 @@ const OKRL = {
                                         (RD.migrateProblem), milestone step due dates as ISO strings
      REPAIR.spec(doc)                   missing lists, legacy KPI links and host types, colliding
                                         ids renumbered (today's L356–384); returns true if ids moved
-     REPAIR.autoPass(doc, divId, P, today)
+     REPAIR.autoPass(doc, divId, P, today, spec)
                                         a gate with no passed date whose targets are all met is passed
-                                        today ("auto"), as today's first render does. Returns the
+                                        today ("auto"), as today's first render does (spec: the SPEC-
+                                        documents, for a target inherited from Product spec). Returns the
                                         number of gates passed. This one is a real change and is saved.
    Structural repairs are not saved on their own: they go out with the next real change, as today.
    ========================================================================== */
 const REPAIR = (function () {
   function arr(o, keys) { keys.forEach((k) => { if (!Array.isArray(o[k])) o[k] = []; }); }
   function obj(o, keys) { keys.forEach((k) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); }
-  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState'];
+  const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState', 'planLockLog'];   // planLockLog: the plan lock's records (December 8), so two pages' first ones merge
   const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans', 'assumptions', 'issues', 'dependencies'];
   const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees', 'raidSeq'];
   const SPEC_LISTS = ['keyResults', 'stageGates', 'kpis', 'kpiUpdates'];
@@ -12102,11 +12224,11 @@ const REPAIR = (function () {
   /* a gate bound to an order's agreement or shipment passes with that step only, whatever its targets read
      (November 10: one gate per order carries the requirements and passes when the order ships) */
   function followsStep(g) { return !!g.orderId && (g.orderPasses === 'answer' || g.orderPasses === 'shipped'); }
-  function autoPass(doc, divId, P, today) {
+  function autoPass(doc, divId, P, today, spec) {
     if (!doc || !(doc.stageGates || []).length) return 0;
     const m = {};
     m[divId] = doc;
-    const em = RD.withPortfolio(P, m);
+    const em = RD.withPortfolio(P, Object.assign(m, spec || {}));   // a target inherited from Product spec counts (December 8)
     let n = 0;
     doc.stageGates.forEach((g) => {
       if (g && g.actualDate == null && !followsStep(g) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
@@ -12141,9 +12263,11 @@ const REPAIR = (function () {
 
    Shell hooks (all optional):
      APP_LIVE_PLAN(C) -> { roster, prefs, autoPass, createPortfolio, docs(P) -> [ids], writable(id) -> bool,
-                           quiet(id) -> bool }
+                           quiet(id) -> bool, merges(id) -> bool }
                                 createPortfolio: with no portfolio on the broker, load a blank one (Planning)
                                 quiet: a document whose changes the poll takes in without "Updated from another editor."
+                                merges: a division's document that merges like the portfolio when another editor saved
+                                first (Planning's plan-lock versions, December 8); other division documents reload
      APP_LIVE_READY(C, url)     after a load; `url` (the page's parameters, lower-case keys) on the first
                                 successful load only, null after that
      APP_LIVE_STATUS(C, s)      s = { phase, status } with phase 'loading' | 'ok' | 'notoken' | 'badtoken' |
@@ -12179,7 +12303,7 @@ const NET = (function () {
   }
   function plan(C) {
     const p = typeof APP_LIVE_PLAN === 'function' ? APP_LIVE_PLAN(C) : null;
-    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false }, p || {});
+    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false, merges: () => false }, p || {});
   }
   function now() { return Date.now(); }
 
@@ -12245,7 +12369,7 @@ const NET = (function () {
     repair(C, id, doc);
     const base = JSON.stringify(doc);
     const writable = !!p.writable(id);
-    if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today) && C.net) C.net.sinceSave = true;
+    if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec) && C.net) C.net.sinceSave = true;
     setObj(C, id, doc);
     reg[id] = { id: id, kind: kind, writable: writable, etag: resp ? String(resp.etag) : '0', version: resp ? Number(resp.version) || 0 : 0, base: base, missing: !resp };
     return doc;
@@ -12253,7 +12377,7 @@ const NET = (function () {
   function passOnLoad(C, id, p) {
     const doc = getObj(C, id);
     if (!doc || kindOf(id) !== 'exec' || !p.autoPass || !p.writable(id) || C.state.ro) return;
-    if (REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today)) {
+    if (REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec)) {
       C.D.version = (C.D.version || 0) + 1;      // a passed gate changes what other documents' pulled targets read
       if (C.net) C.net.sinceSave = true;
     }
@@ -12435,7 +12559,10 @@ const NET = (function () {
   }
   async function saveAll(C) {
     const n = C.net;
-    if (!n.loaded || C.state.ro) return true;
+    /* a read-only page writes nothing, but changes made before the person turned it read-only (Settings' preview,
+       Planning's present mode) still save: sinceSave is only ever set while the page was editable (December 8: the
+       random walk left one "Saving…" for good) */
+    if (!n.loaded || (C.state.ro && !n.sinceSave)) return true;
     const list = dirty(C);
     if (!list.length) { if (!n.offline) setSave(C, 'saved'); return true; }
     /* every change should come through C.mutate; a document that changed without one is a bug to find
@@ -12484,12 +12611,15 @@ const NET = (function () {
       notice(C, 'bad', 'Save conflict couldn’t resolve (' + (e.status || 'error') + ').');
       return;
     }
-    if (r.kind === 'portfolio' || r.kind === 'orders') {
+    const execMerge = r.kind === 'exec' && !!(n.plan && n.plan.merges && n.plan.merges(id));   // Planning's plan-lock versions
+    if (r.kind === 'portfolio' || r.kind === 'orders' || execMerge) {
       const ord = r.kind === 'orders';
-      const fix = ord ? REPAIR.orders : REPAIR.portfolio;
+      const fix = ord ? REPAIR.orders : execMerge ? REPAIR.exec : REPAIR.portfolio;
       const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' ? fresh.doc : REPAIR.blank(r.kind);
       fix(theirs);
-      const m = ord ? ORD.merge(JSON.parse(r.base), getObj(C, id), theirs, MERGE.three) : MERGE.three(JSON.parse(r.base), getObj(C, id), theirs);
+      const base0 = JSON.parse(r.base);
+      const mine = execMerge ? MERGE.versionsAfter(base0, getObj(C, id), theirs) : getObj(C, id);   // versions both added: this page's after theirs
+      const m = ord ? ORD.merge(base0, mine, theirs, MERGE.three) : MERGE.three(base0, mine, theirs);
       if (!m.ok) {
         warnOnce(r.kind + ' merge gave up: ' + m.clashes.join('; '));
         adopt(C, id, fresh);
@@ -12898,12 +13028,12 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr'],
-    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr'],
-    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'okrl', 'plyr'],
-    spec: ['sspec', 'scomp', 'ssub'],
-    mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review'],
-    orders: ['gates', 'ord'],
+    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
+    spec: ['sspec', 'scomp', 'ssub', 'ssrc'],
+    mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
+    orders: ['gates', 'ord', 'plk'],
     portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
@@ -12939,8 +13069,10 @@ const USG = (function () {
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
     'okrl.link': 'Link to the objective above',
+    'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
+    'ssrc.pick': 'Read from objective KPIs', 'ssrc.add': 'Add product KPIs from objective KPIs',
     'shell.settings': 'Settings', 'shell.link': 'Link to a view', 'shell.end': 'End objective',
     'shell.model': 'Add or edit a model', 'shell.export': 'Export specifications', 'shell.import': 'Import specifications',
     /* the Analysis Portal's actions (its PortalUsage.ACTIONS; the browser test checks they agree) */
@@ -12959,7 +13091,9 @@ const USG = (function () {
     { id: 'cells-in-place', name: 'Cells changed in place', day: '2026-11-19', app: 'orders', kind: 'save', tab: 'ship' },
     { id: 'revise-workstreams', name: 'Revise plan: workstreams', day: '2026-11-24', kind: 'sheet', key: 'gates.revise' },
     { id: 'raid-log', name: 'RAID log', day: '2026-12-05', kind: 'sheet', key: 'raid.item' },
-    { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' }
+    { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' },
+    { id: 'plan-lock', name: 'Plan lock', day: '2026-12-08', kind: 'sheet', key: 'plk.hist' },
+    { id: 'product-reads-objectives', name: 'Product KPIs read objective KPIs', day: '2026-12-08', kind: 'sheet', key: 'ssrc.pick' }
   ];
 
   /* ---------------------------------------------------------------- days */

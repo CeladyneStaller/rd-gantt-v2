@@ -45,6 +45,13 @@
         </sc-if>
         <sc-if value="{{sspec.specSheet.isBin}}" hint-placeholder-val="{{false}}"><div class="hint">A binary metric passes when its reading is 1 (met) and fails at 0 (not met). It has no direction, target or unit.</div></sc-if>
       </section>
+      <sc-if value="{{sspec.specSheet.readsKpi.hasReads}}" hint-placeholder-val="{{false}}">
+        <section class="sh-sec" aria-label="Reads from objective KPIs">
+          <div class="fld"><span class="lab">Reads from objective KPIs</span>
+            <div class="row g8 top"><span class="grow sspec-reads">{{sspec.specSheet.readsKpi.readsText}}</span><button class="btn sm" type="button" onClick="{{sspec.specSheet.readsKpi.reads}}">{{sspec.specSheet.readsKpi.readsLabel}}</button></div>
+          </div>
+        </section>
+      </sc-if>
     </sc-if>
     <sc-if value="{{sspec.specSheet.isSub}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec">
@@ -170,6 +177,13 @@
         <label class="fld">Gates a product specification (optional)<select class="sel" value="{{sspec.metricSheet.gates}}" onChange="{{sspec.metricSheet.onGates}}"><sc-for list="{{sspec.metricSheet.gateOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
         <div class="hint">A gating spec measures the same requirement a different way. It shows as a gate on that product specification, keeps its own target and readings, and does not count in that specification’s score.</div>
         <label class="fld">Notes<textarea class="ta" rows="3" placeholder="Context, rationale, open questions" value="{{sspec.metricSheet.notes}}" onChange="{{sspec.metricSheet.onNotes}}"></textarea></label>
+      </section>
+    </sc-if>
+    <sc-if value="{{sspec.metricSheet.hasReads}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec" aria-label="Reads from objective KPIs">
+        <div class="fld"><span class="lab">Reads from objective KPIs</span>
+          <div class="row g8 top"><span class="grow sspec-reads">{{sspec.metricSheet.readsText}}</span><button class="btn sm" type="button" onClick="{{sspec.metricSheet.reads}}">{{sspec.metricSheet.readsLabel}}</button></div>
+        </div>
       </section>
     </sc-if>
     <div class="hint">{{sspec.metricSheet.readHint}}</div>

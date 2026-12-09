@@ -15,7 +15,8 @@
   ],
   "mods": [
     "gates",
-    "ord"
+    "ord",
+    "plk"
   ],
   "flags": []
 }

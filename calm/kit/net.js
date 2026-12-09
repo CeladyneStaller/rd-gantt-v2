@@ -21,9 +21,11 @@
 
    Shell hooks (all optional):
      APP_LIVE_PLAN(C) -> { roster, prefs, autoPass, createPortfolio, docs(P) -> [ids], writable(id) -> bool,
-                           quiet(id) -> bool }
+                           quiet(id) -> bool, merges(id) -> bool }
                                 createPortfolio: with no portfolio on the broker, load a blank one (Planning)
                                 quiet: a document whose changes the poll takes in without "Updated from another editor."
+                                merges: a division's document that merges like the portfolio when another editor saved
+                                first (Planning's plan-lock versions, December 8); other division documents reload
      APP_LIVE_READY(C, url)     after a load; `url` (the page's parameters, lower-case keys) on the first
                                 successful load only, null after that
      APP_LIVE_STATUS(C, s)      s = { phase, status } with phase 'loading' | 'ok' | 'notoken' | 'badtoken' |
@@ -59,7 +61,7 @@ const NET = (function () {
   }
   function plan(C) {
     const p = typeof APP_LIVE_PLAN === 'function' ? APP_LIVE_PLAN(C) : null;
-    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false }, p || {});
+    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false, merges: () => false }, p || {});
   }
   function now() { return Date.now(); }
 
@@ -125,7 +127,7 @@ const NET = (function () {
     repair(C, id, doc);
     const base = JSON.stringify(doc);
     const writable = !!p.writable(id);
-    if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today) && C.net) C.net.sinceSave = true;
+    if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec) && C.net) C.net.sinceSave = true;
     setObj(C, id, doc);
     reg[id] = { id: id, kind: kind, writable: writable, etag: resp ? String(resp.etag) : '0', version: resp ? Number(resp.version) || 0 : 0, base: base, missing: !resp };
     return doc;
@@ -133,7 +135,7 @@ const NET = (function () {
   function passOnLoad(C, id, p) {
     const doc = getObj(C, id);
     if (!doc || kindOf(id) !== 'exec' || !p.autoPass || !p.writable(id) || C.state.ro) return;
-    if (REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today)) {
+    if (REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec)) {
       C.D.version = (C.D.version || 0) + 1;      // a passed gate changes what other documents' pulled targets read
       if (C.net) C.net.sinceSave = true;
     }
@@ -315,7 +317,10 @@ const NET = (function () {
   }
   async function saveAll(C) {
     const n = C.net;
-    if (!n.loaded || C.state.ro) return true;
+    /* a read-only page writes nothing, but changes made before the person turned it read-only (Settings' preview,
+       Planning's present mode) still save: sinceSave is only ever set while the page was editable (December 8: the
+       random walk left one "Saving…" for good) */
+    if (!n.loaded || (C.state.ro && !n.sinceSave)) return true;
     const list = dirty(C);
     if (!list.length) { if (!n.offline) setSave(C, 'saved'); return true; }
     /* every change should come through C.mutate; a document that changed without one is a bug to find
@@ -364,12 +369,15 @@ const NET = (function () {
       notice(C, 'bad', 'Save conflict couldn’t resolve (' + (e.status || 'error') + ').');
       return;
     }
-    if (r.kind === 'portfolio' || r.kind === 'orders') {
+    const execMerge = r.kind === 'exec' && !!(n.plan && n.plan.merges && n.plan.merges(id));   // Planning's plan-lock versions
+    if (r.kind === 'portfolio' || r.kind === 'orders' || execMerge) {
       const ord = r.kind === 'orders';
-      const fix = ord ? REPAIR.orders : REPAIR.portfolio;
+      const fix = ord ? REPAIR.orders : execMerge ? REPAIR.exec : REPAIR.portfolio;
       const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' ? fresh.doc : REPAIR.blank(r.kind);
       fix(theirs);
-      const m = ord ? ORD.merge(JSON.parse(r.base), getObj(C, id), theirs, MERGE.three) : MERGE.three(JSON.parse(r.base), getObj(C, id), theirs);
+      const base0 = JSON.parse(r.base);
+      const mine = execMerge ? MERGE.versionsAfter(base0, getObj(C, id), theirs) : getObj(C, id);   // versions both added: this page's after theirs
+      const m = ord ? ORD.merge(base0, mine, theirs, MERGE.three) : MERGE.three(base0, mine, theirs);
       if (!m.ok) {
         warnOnce(r.kind + ' merge gave up: ' + m.clashes.join('; '));
         adopt(C, id, fresh);

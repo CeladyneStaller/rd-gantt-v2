@@ -645,6 +645,75 @@ step('a reading posted in the UI is saved: PUT of this division\'s document, cli
   s.clean('after saving');
 });
 
+/* the plan lock (December 8, mods/plk): what a locked objective's revision and an unlock write. The page's today is the
+   real one, so the objective is locked by a record of its own (the day after it started), not by date. */
+step('the plan lock: Revise OKR on a locked objective saves its division’s document; Unlock saves the portfolio', async () => {
+  const docs = clone(SAMPLE.docs);
+  const o = docs.portfolio.objectives.find((x) => x.id === K_.objA);
+  docs.portfolio.planLockLog = [{ id: 'LK-' + K_.objA + '-1', objectiveId: K_.objA, act: 'locked', day: o.plannedStart + 1, by: 'corey@celadyne.com', reason: 'Freeze for the review' }];
+  const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com', docs: docs });
+  s.ok(!!s.vals.plk.kr && s.vals.plk.kr.locked === true, 'locked by its record');
+  const n0 = RD.planVersionsOf(s.c.D.docs[K_.key], K_.objA).length;
+  s.click('Revise OKR', { within: 'Key results' });
+  const kr0 = s.vals.plk.shRv.krs[0];
+  s.type(kr0.stAria, 'Restated on the live page');
+  s.type('Why the plan changes', 'A live revision');
+  s.click(s.vals.plk.shRv.commitLabel);
+  await saveNow(s);
+  const puts = B.puts();
+  s.eq('one write, to ' + K_.key + ', by calm-1', puts.map((x) => [x.id, x.body && x.body.client]), [[K_.key, 'calm-1']]);
+  const vs = RD.planVersionsOf(puts[0].body.doc, K_.objA);
+  s.eq('the Locked version from its record, then Key results', vs.slice(n0).map((v) => [v.kind, v.reason, v.committedBy]), [['lock', 'Freeze for the review', 'corey@celadyne.com'], ['okr', 'A live revision', 'corey@celadyne.com']]);
+  s.click(s.vals.plk.head.label);
+  s.click('Unlock for re-planning…');
+  s.type('Reason', 'Re-plan on the live page');
+  s.click('Unlock', ED);
+  await saveNow(s);
+  const p2 = B.puts().slice(1);
+  s.eq('then the portfolio, with the record', [p2.map((x) => x.id), ((p2[0] && p2[0].body.doc.planLockLog) || []).map((r) => r.act)], [['portfolio'], ['locked', 'unlocked']]);
+  s.eq('saved', [s.c.state.save.state, s.ns.NET.info(s.c).pending], ['saved', 0]);
+  s.clean('plan lock');
+});
+
+/* December 8: a gate whose only target takes its target from Product spec (through KR3's KPI, linked to the model's Stack
+   power) and reads 26.5 kW passes when the page loads, and that is saved: load-time auto-pass works out the gate over
+   the specification documents too (kit/net.js hands REPAIR.autoPass D.spec) */
+if (!SALES) {
+  step('a gate whose target comes from Product spec passes on load once it is met, and that is saved', async () => {
+    const docs = clone(SAMPLE.docs);
+    const el = docs['EXEC-DIV-EL'], Q = 'OBJ-EL-2026Q4-01', SGA5 = 'SG-EL-2026Q4-01-5', KR3 = 'KR-EL-2026Q4-01-3', SP = 'KPI-EL-1-1-1-1';
+    el.kpis.push({ id: 'KPI-X-1', objectiveId: Q, hostType: 'keyResult', hostId: KR3, linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 9 },
+      { id: 'KPI-X-2', objectiveId: Q, hostType: 'stageGate', hostId: SGA5, linkParent: 'KPI-X-1', linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 0 });
+    el.kpiUpdates.push({ id: 'UPD-X-2', kpiId: 'KPI-X-2', value: 26.5, timestamp: Date.now() - 3600e3, note: '' });
+    const s = await boot({ search: '?objective=' + Q, hub: 'corey@celadyne.com', docs: docs });
+    await saveNow(s);
+    const puts = B.puts();
+    s.eq('one write, Electrolyzer’s document, by calm-1', puts.map((x) => [x.id, x.body && x.body.client]), [['EXEC-DIV-EL', 'calm-1']]);
+    const g = puts[0] && puts[0].body.doc.stageGates.find((x) => x.id === SGA5);
+    s.eq('SG-A5 passed on load, today, automatically', g && [g.actualDate, g.completionMethod], [s.c.D.today, 'auto']);
+    s.clean('passed on load');
+  });
+  step('… and when another editor’s reading arrives with the poll', async () => {
+    const docs = clone(SAMPLE.docs);
+    const el = docs['EXEC-DIV-EL'], Q = 'OBJ-EL-2026Q4-01', SGA5 = 'SG-EL-2026Q4-01-5', KR3 = 'KR-EL-2026Q4-01-3', SP = 'KPI-EL-1-1-1-1';
+    el.kpis.push({ id: 'KPI-X-1', objectiveId: Q, hostType: 'keyResult', hostId: KR3, linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 9 },
+      { id: 'KPI-X-2', objectiveId: Q, hostType: 'stageGate', hostId: SGA5, linkParent: 'KPI-X-1', linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null, order: 0 });
+    const s = await boot({ search: '?objective=' + Q, hub: 'corey@celadyne.com', docs: docs });
+    await saveNow(s);
+    s.eq('unread: nothing passes, nothing written', B.puts().length, 0);
+    const theirs = B.doc('EXEC-DIV-EL');
+    theirs.kpiUpdates.push({ id: 'UPD-X-2', kpiId: 'KPI-X-2', value: 26.5, timestamp: Date.now() - 60e3, note: '' });
+    B.put('EXEC-DIV-EL', theirs);
+    await s.ns.NET.poll(s.c);
+    await settle(s);
+    await saveNow(s);
+    const puts = B.puts();
+    s.eq('then one write, Electrolyzer’s document', puts.map((x) => x.id), ['EXEC-DIV-EL']);
+    const g = puts[0] && puts[0].body.doc.stageGates.find((x) => x.id === SGA5);
+    s.eq('SG-A5 passed with the poll, automatically', g && [g.actualDate, g.completionMethod], [s.c.D.today, 'auto']);
+  });
+}
+
 /* October 19: the Overview's review table posts readings with the KPI table's own controls */
 step('a reading posted on the Overview\'s review table is saved the same way', async () => {
   const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });

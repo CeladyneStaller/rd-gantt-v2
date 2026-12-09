@@ -243,6 +243,56 @@ async function main() {
       s.eq('the product KPI in the portfolio', k && [k.hostType, k.hostId, k.direction, k.target, k.unit], ['product', 'PRD-EL-1', 'down', 1800, '$/kW']);
       s.eq('the broker has it', w.B.docs.portfolio.doc, w.C.D.portfolio);
     });
+    /* December 8 (mods/ssrc): a product KPI and a model's specification read objective KPIs. The product KPI's sources
+       go with the portfolio, the specification's with its SPEC document; Execution's documents are only read */
+    /* a row's box: the row's own child (A), or inside the row's label (C) */
+    const tickRow = (key) => s.check((el) => el.tag === 'input' && el.attrs.type === 'checkbox' && el.parent && (el.parent.attrs['data-k'] === key || (el.parent.parent && el.parent.parent.attrs['data-k'] === key)), true);
+    const menuOf = (name, within) => { const b = s.all((el) => el.tag === 'button' && el.attrs['aria-label'] === 'More actions for ' + name && !!el.on.onClick, within ? { within } : undefined)[0]; s.fire(b, 'onClick'); };
+    await step(s, 'Read from objective KPIs on a product KPI: its sources PUT with the portfolio, nothing else', async () => {
+      const before = w.B.puts().length;
+      menuOf('Rated stack power', 'product-kpis');
+      s.click('Read from objective KPIs…');
+      s.type('Find a KPI, key result, gate or objective', 'cell voltage');
+      tickRow('r-KPI-EL-2026Q4-01-1-1');
+      s.click('Read from 1 objective KPI');
+      s.ok(saw(w, '“Rated stack power” reads 1 objective KPI.'), 'toast');
+      await saveCycle(w);
+      const p = w.B.puts().slice(before);
+      s.eq('one portfolio PUT', p.map((r) => [r.path, r.body.client]), [['/state/portfolio', 'calm-1']]);
+      s.eq('the product KPI names it', p[0].body.doc.kpis.find((k) => k.id === 'KPI-PRD-EL-1-1').sources, ['KPI-EL-2026Q4-01-1-1']);
+      s.eq('the broker has it', w.B.docs.portfolio.doc, w.C.D.portfolio);
+      s.ok(!w.B.puts().some((r) => /\/state\/(EXEC|BIZ)-/.test(r.path)), 'Execution’s and Sales’ documents are never written');
+      s.eq('saved', [w.C.state.save.state, NET.dirty(w.C).length], ['saved', 0]);
+    });
+    await step(s, 'a model’s specification reads one: its sources PUT with SPEC-DIV-EL, nothing else', async () => {
+      const before = w.B.puts().length;
+      menuOf('Specific energy');
+      s.click('Read from objective KPIs…');
+      s.type('Find a KPI, key result, gate or objective', 'decay');
+      tickRow('r-KPI-EL-2026Q4-01-5-1');
+      s.click('Read from 1 objective KPI');
+      await saveCycle(w);
+      const p = w.B.puts().slice(before);
+      s.eq('one SPEC-DIV-EL PUT', p.map((r) => r.path), ['/state/SPEC-DIV-EL']);
+      s.eq('the specification names it', p[0].body.doc.kpis.find((k) => k.id === 'KPI-EL-1-1-2-1').sources, ['KPI-EL-2026Q4-01-5-1']);
+      s.eq('the broker has it', w.B.docs['SPEC-DIV-EL'].doc, w.C.D.spec['SPEC-DIV-EL']);
+      s.ok(!w.B.puts().some((r) => /\/state\/(EXEC|BIZ)-/.test(r.path)), 'still nothing written to Execution or Sales');
+    });
+    await step(s, 'Add from objectives: the new product KPIs PUT with the portfolio', async () => {
+      const before = w.B.puts().length;
+      s.click('Add from objectives…');
+      s.type('Find a KPI, key result, gate or objective', 'HFR');
+      s.type('Find a KPI, key result, gate or objective', 'high-frequency');
+      tickRow('a-KPI-EL-2026Q4-01-1-2');
+      s.type('Product target for High-frequency resistance', '58');
+      s.click('Add 1 product KPI');
+      await saveCycle(w);
+      const p = w.B.puts().slice(before);
+      s.eq('one portfolio PUT', p.map((r) => r.path), ['/state/portfolio']);
+      const k = p[0].body.doc.kpis.find((x) => x.hostType === 'product' && x.name === 'High-frequency resistance');
+      s.eq('the new product KPI reads the key result', k && [k.hostId, k.direction, k.target, k.unit, k.sources], ['PRD-EL-1', 'down', 58, 'mΩ·cm²', ['KPI-EL-2026Q4-01-1-2']]);
+      s.ok(!w.B.puts().some((r) => /\/state\/(EXEC|BIZ)-/.test(r.path)), 'still nothing written to Execution or Sales');
+    });
     await step(s, 'a 412 on the portfolio with a change elsewhere merges and saves', async () => {
       w.B.edit('portfolio', (P) => { P.initiatives.find((i) => i.id === 'INIT-EL-02').desc = 'Take 20% out of the stack bill of materials.'; });
       const before = w.B.puts().length;

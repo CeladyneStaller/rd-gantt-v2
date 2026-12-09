@@ -6,6 +6,7 @@
   </div>
   <div class="sh-body">
     <section class="sh-sec" aria-label="Details">
+      <sc-if value="{{ped.edit.plk}}" hint-placeholder-val="{{false}}"><div class="note t-info plk-note" data-k="ped-plknote"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{ped.edit.plk.text}}</span></div></sc-if>
       <div class="ped-form">
         <sc-for list="{{ped.edit.fields}}" as="fl" hint-placeholder-count="4">
           <div class="{{fl.cls}}">
@@ -206,6 +207,13 @@
     </sc-if>
   </div>
   <div class="sh-foot">
+    <sc-if value="{{ped.edit.plk.changed}}" hint-placeholder-val="{{false}}">
+      <div class="ped-plk plk-why" data-k="ped-plk">
+        <span class="lab">Recorded in Plan history as v{{ped.edit.plk.next}}: {{ped.edit.plk.summary}}</span>
+        <sc-if value="{{ped.edit.plk.hasQ}}" hint-placeholder-val="{{false}}"><div class="note t-warn"><span>{{ped.edit.plk.qNote}}</span></div></sc-if>
+        <label class="fld">Why it changes<textarea class="ta" rows="2" value="{{ped.edit.plk.reason}}" onChange="{{ped.edit.plk.onReason}}" placeholder="{{ped.edit.plk.ph}}"></textarea></label>
+      </div>
+    </sc-if>
     <button class="{{ped.edit.okCls}}" type="button" onClick="{{ped.edit.save}}">{{ped.edit.okLabel}}</button>
     <button class="btn" type="button" onClick="{{ped.edit.cancel}}">{{ped.edit.cancelLabel}}</button>
     <span class="push row g12">
@@ -323,12 +331,19 @@
     <section class="sh-sec">
       <div class="h3">{{ped.del.lead}}</div>
       <div class="muted">{{ped.del.body}}</div>
-      <div class="hint">{{ped.del.onlyHint}}</div>
+      <sc-if value="{{ped.del.hasOnly}}" hint-placeholder-val="{{true}}"><div class="hint">{{ped.del.onlyHint}}</div></sc-if>
     </section>
+    <sc-if value="{{ped.del.plk}}" hint-placeholder-val="{{false}}">
+      <section class="sh-sec" data-k="ped-plkdel">
+        <div class="note t-info plk-note"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{ped.del.plk.text}}</span></div>
+        <label class="fld">{{ped.del.plk.label}}<textarea class="ta" rows="2" value="{{ped.del.plk.reason}}" onChange="{{ped.del.plk.onReason}}" placeholder="{{ped.del.plk.ph}}"></textarea></label>
+      </section>
+    </sc-if>
+    <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
   </div>
   <div class="sh-foot">
     <button class="btn danger solid" type="button" onClick="{{ped.del.all}}">{{ped.del.allLabel}}</button>
-    <button class="btn danger" type="button" title="{{ped.del.onlyTitle}}" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button>
+    <sc-if value="{{ped.del.hasOnly}}" hint-placeholder-val="{{true}}"><button class="btn danger" type="button" title="{{ped.del.onlyTitle}}" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button></sc-if>
     <button class="btn push" type="button" onClick="{{ped.del.cancel}}">Cancel</button>
   </div>
 </sc-if>

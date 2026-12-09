@@ -41,7 +41,8 @@ markers so `build_rdcore.py` can check every copy.
   `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge for the
   portfolio), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
   counts for the Usage page), `repair.js` (load-time clean-up of stored documents), `okr.js` (layered OKRs: what
-  counts toward a key result and the rules of a link, December 7), `kit.css`.
+  counts toward a key result and the rules of a link, December 7), `kit.css`. `merge.js` also merges a division's
+  document for Planning's plan-lock versions (December 8).
 - `mods/<name>/` — feature modules (key results, KPIs, pulled KPIs, stage gates, kanban, FMEA, experiments,
   initiative metrics, the Overview's review table, Gantt, specifications …): `mod.js`, its templates and
   CSS, and `seed.js` for the sample data.
@@ -368,6 +369,41 @@ a real broker on this machine are described in `test/live/README.md`.
   and its division's lead put it under another objective (Put it under another objective…) and change its link
   there too; the CTO and CEO always can. Links save in the portfolio, which merges a link as one value;
   rollups are unchanged; the Hub scores the layers through the broker's copy of the engine.
+
+- The plan lock (December 8, `mods/plk`; the engine's plan snapshot and `planRevision` in `rdcore.js`): every
+  objective's plan locks on its quarter's lock date, N days after the quarter starts (Planning › Settings, off until
+  the CTO or CEO turns it on, 14 days by default; a change to the days applies from the next quarter), or earlier when
+  the CTO or CEO locks it. One that starts after the date locks N days after it starts; one that runs into a new
+  quarter re-opens when that quarter starts and locks again on its date; turned on after a date, objectives running
+  lock that day. Once locked, key results change through Revise OKR, stage-gates through Revise plan (Sales: Build
+  revised plan, or its revised plan's Revise), the objective's statement, quarter, dates and owners through Planning's
+  Edit objective, each with a reason, by its owners, its division's lead, the CTO or the CEO; each is the objective's
+  next version in Plan history (`planVersions`, with a kind: Locked, Key results, Stage-gates, Objective, Re-planned,
+  From orders), which now records key results and the objective's own fields too. Check-ins, readings, passing gates,
+  Connect data and layered-OKR links stay open; a locked objective's Gantt bar doesn't drag; what orders add or move
+  goes ahead and is recorded From orders. The CTO and CEO unlock one for re-planning, with a reason, until Lock again
+  or the quarter's lock date; the changes since are one Re-planned version. A lock by date is written with the first
+  change after it (shown until then as if written). Planning's Overview lists what is still open, unlocked and revised
+  this quarter, and locks a whole quarter at once. Deleting a locked objective in Planning (or one unlocked for
+  re-planning) goes ahead with a reason and is recorded: its plan as it stood is a Deleted version in its division's
+  document, the log (`portfolio.planLockLog`) keeps a record naming it, and the Overview lists it. Planning writes a
+  division's document for these versions alone (merging on a 412, LIVE.md). The broker's copy of the engine takes the
+  schedule from stage-gate versions only.
+
+- Product KPIs that read objective KPIs (December 8, `mods/ssrc`; the `sources` rules in `rdcore.js`
+  effectiveValueEntry): a product KPI, or a metric of a model's specifications or components, reads the key-result and
+  stage-gate KPIs that Execution's objectives already have, so a new product needs nothing recreated below it. It names
+  them in `sources` (a product KPI's in the portfolio, a model metric's in its SPEC document), as a milestone target
+  does, and reads each one's own value and sample as Execution shows it (its statistic, its 4-of-10 discount); among
+  what reaches it, sources and KPIs linked to it alike, the newest reading counts, and a reading posted on it in Product
+  spec still outranks them. Product spec: Read from objective KPIs… (a KPI's menu and its editor), suggestions by name
+  and unit on the Product KPIs panel (Read it, Read all), and Add from objectives… (each ticked objective KPI becomes a
+  product KPI with the product's own target; one the product reads already is shown, not offered twice). Both sheets share one list with filters: search, quarter (this quarter
+  and later to start), division, product, owner and unit, each choice counting what it holds; Key results,
+  Stage-gates, With readings; folding objectives; ticks kept when hidden, and Ticked only. Only committed objectives in
+  Execution are offered (Sales objectives are not: Product spec reads Execution's documents only). Execution, Sales
+  and My Projects show "Read by Tera stack" on a KPI that is read (`C.srcReaders`, kit/core.js), and deleting it, its
+  key result, its gate or its workstream says Product spec stops reading it. Milestone targets keep their rules.
 
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

@@ -199,6 +199,7 @@ function krBase(C, ctx, kr, tag) {
 /* --------------------------------------------------------------- list rows */
 function krRow(C, ctx, kr, b, pool) {
   const ro = !!ctx.ro;
+  const locked = typeof PLK !== 'undefined' && PLK.locked(C, ctx);   // plan lock (December 8): plan edits go through Revise OKR
   const tt = kr.trackingType || 'kpi';
   const isMs = tt === 'milestone', isPct = tt === 'percentage', isSub = tt === 'subkr', isKpi = tt === 'kpi';
   const kk = pool.filter((k) => k.objectiveId === ctx.objId && k.hostType === 'keyResult' && k.hostId === kr.id);
@@ -226,7 +227,7 @@ function krRow(C, ctx, kr, b, pool) {
     typeLabel: krFromOrders(kr) ? 'Milestones from orders' : isKpi && kk.length && typeof PULL !== 'undefined' && PULL.isOrders && kk.every((k) => PULL.isOrders(k)) ? 'From the orders' : krTypeLabel(tt), detail: detail, hasDetail: !!detail,
     exp: open, chevCls: open ? 'kr-chev on' : 'kr-chev',
     toggle: () => C.setState({ kr_open: Object.assign({}, C.state.kr_open, { [kr.id]: !open }), kr_cell: null }),
-    hasMenu: !ro, menuOpen: C.isMenu(menuId), menuLabel: 'Actions for ' + b.tag,
+    hasMenu: !ro && (!locked || APP === 'exec'), canPlan: !ro && !locked, menuOpen: C.isMenu(menuId), menuLabel: 'Actions for ' + b.tag,
     aboveCls: C.isMenu(menuId) ? 'above' : 'anchor',
     toggleMenu: () => C.toggleMenu(menuId),
     edit: () => { C.closeMenus(); KR.openEditor(C, ctx, kr.id); },
@@ -236,13 +237,14 @@ function krRow(C, ctx, kr, b, pool) {
     connect: () => { C.closeMenus(); if (krHasKpiApi('openConnect')) KPI.openConnect(C, ctx, { host: host }); },
     /* today every key result offers "+ add a KPI" / "+ link" (exec L4558–4564), whatever its tracking type;
        a KPI-based one has them in its KPI table's footer, the others get them here */
-    hasAddKpi: !ro && !isKpi && krHasKpiApi('openTarget') && krHasKpiApi('openLink'),
+    hasAddKpi: !ro && !locked && !isKpi && krHasKpiApi('openTarget') && krHasKpiApi('openLink'),
     addKpi: () => { C.closeMenus(); C.setState({ kr_open: Object.assign({}, C.state.kr_open, { [kr.id]: true }) }); KPI.openTarget(C, ctx, host, null); },
     linkKpi: () => { C.closeMenus(); C.setState({ kr_open: Object.assign({}, C.state.kr_open, { [kr.id]: true }) }); KPI.openLink(C, ctx, host); },
     isPct: isPct, isKpi: isKpi, isMs: isMs, isSub: isSub,
     canEdit: !ro
   });
   if (typeof XOKR !== 'undefined') Object.assign(row, XOKR.krRow(C, ctx, kr));   // layered OKRs: its shares, and what its KPIs feed above
+  if (typeof PLK !== 'undefined') Object.assign(row, PLK.krRow(C, ctx, kr));     // plan lock: "Revised in v4"
   if (!open) return row;
 
   /* % completion: the inline progress control */
@@ -283,7 +285,7 @@ function krRow(C, ctx, kr, b, pool) {
 /* X-kpi's table (today's kpiTable plus "+ KPI" / "+ link", and Connect data in Execution) */
 function krKpiTable(C, ctx, host) {
   if (krHasKpiApi('table')) {
-    try { const t = KPI.table(C, ctx, host, { connect: true }); if (t) return t; } catch (e) { console.error('[calm] kr: KPI.table failed', e); }
+    try { const t = KPI.table(C, ctx, host, { connect: true, planLocked: typeof PLK !== 'undefined' && PLK.locked(C, ctx) }); if (t) return t; } catch (e) { console.error('[calm] kr: KPI.table failed', e); }
   }
   return {
     key: host.type + ':' + host.id, head: { name: 'KPI', target: 'Target' }, rows: [], has: false, empty: true,
@@ -351,13 +353,13 @@ function krDrawer(C, ctx, kr, ro) {
     partial: partial, binary: !partial,
     modeWord: partial ? 'Partial credit' : 'Binary credit',
     modeHint: partial ? 'Each step adds its weight scaled by its % complete.' : 'A step adds its full weight only when it is done.',
-    hint: ro ? '' : !orders ? 'Update status here. Names, weights and due dates are edited in the key result.' : steps.some((x) => x && !x.orderId) ? 'Tick its own steps here. Names, weights and due dates are edited in the key result.' : '',
+    hint: ro ? '' : (typeof PLK !== 'undefined' && PLK.locked(C, ctx)) ? 'Update status here. Names, weights and due dates change through Revise OKR.' : !orders ? 'Update status here. Names, weights and due dates are edited in the key result.' : steps.some((x) => x && !x.orderId) ? 'Tick its own steps here. Names, weights and due dates are edited in the key result.' : '',
     hasHint: !ro && (!orders || steps.some((x) => x && !x.orderId)),
     has: steps.length > 0, none: !steps.length,
     plainHas: !orders && steps.length > 0, ordersHas: orders && steps.length > 0,
     rows: rows,
     sum: tot.toFixed(0) + '%',
-    canEdit: !ro,
+    canEdit: !ro && !(typeof PLK !== 'undefined' && PLK.locked(C, ctx)),
     edit: () => KR.openEditor(C, ctx, kr.id)
   };
 }
@@ -469,10 +471,11 @@ function krImpact(C, ctx, ids) {
   const goneGroups = new Set((doc.kpis || []).filter((k) => gone.has(k.id) && k.groupId && k.isDefiner).map((k) => k.groupId));
   const members = (doc.kpis || []).filter((m) => !gone.has(m.id) && ((m.linkParent != null && gone.has(m.linkParent)) || (m.groupId && !m.isDefiner && goneGroups.has(m.groupId))));
   const borrowers = (doc.kpis || []).filter((k) => !gone.has(k.id) && k.readsFrom && gone.has(k.readsFrom));
-  const sources = ((ctx.P && ctx.P.kpis) || []).filter((k) => (k.sources || []).some((s) => gone.has(s)));
+  const sources = ((ctx.P && ctx.P.kpis) || []).filter((k) => k.hostType === 'milestone' && (k.sources || []).some((s) => gone.has(s)));
+  const readers = typeof C.srcReadersText === 'function' ? C.srcReadersText(ids) : { text: '', n: 0 };   // December 8: Product spec reads one of its KPIs
   const reads = (doc.kpiUpdates || []).filter((u) => gone.has(u.kpiId)).length;
   const nm = (k) => RD.kpiName(k, pool) || k.id;
-  return { members: members, borrowers: borrowers, sources: sources, reads: reads, nm: nm };
+  return { members: members, borrowers: borrowers, sources: sources, readers: readers, reads: reads, nm: nm };
 }
 
 function krAskDelete(C, ctx, krId) {
@@ -481,6 +484,7 @@ function krAskDelete(C, ctx, krId) {
   const doc = ctx.doc;
   const kr = (doc.keyResults || []).find((x) => x.id === krId);
   if (!kr) { C.toast('That key result was already deleted.', 'info'); return; }
+  if (typeof PLK !== 'undefined' && PLK.refuse(C, kr.objectiveId, 'okr')) return;
   const tag = KR.tag(ctx, krId);
   const pool = krPool(C, ctx);
   const ks = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId);
@@ -505,6 +509,7 @@ function krAskDelete(C, ctx, krId) {
   if (alone.length) parts.push(F.plural(alone.length, 'KPI') + ' elsewhere that ' + (alone.length === 1 ? 'links' : 'link') + ' to it (' + F.list(alone.map((m) => imp.nm(m) + ' on ' + krHostLabel(C, ctx, m))) + ') ' + (alone.length === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (alone.length === 1 ? 'stands' : 'stand') + ' alone.');
   if (imp.borrowers.length) parts.push(F.plural(imp.borrowers.length, 'KPI') + ' that ' + (imp.borrowers.length === 1 ? 'borrows' : 'borrow') + ' its sample (' + F.list(imp.borrowers.map(imp.nm)) + ') ' + (imp.borrowers.length === 1 ? 'goes' : 'go') + ' back to ' + (imp.borrowers.length === 1 ? 'its' : 'their') + ' own readings.');
   if (imp.sources.length) parts.push('The milestone ' + (imp.sources.length === 1 ? 'target ' : 'targets ') + F.list(imp.sources.map((k) => k.name || k.id)) + ' will stop reading from it.');
+  if (imp.readers.n) parts.push(imp.readers.text + (imp.readers.n === 1 ? ' reads' : ' read') + ' its value from ' + (ks.length === 1 ? 'its KPI' : 'one of its KPIs') + ' and will stop.');
   const okr = krOkrLinks(C, kr, ids);   // layered OKRs: links on it, and its KPIs' links above, go with it
   okr.lines.forEach((t) => parts.push(t));
   C.confirm({
@@ -564,6 +569,7 @@ function krOkrLinks(C, kr, kpiIds) {
 function krDuplicate(C, ctx, krId) {
   C.closeMenus();
   if (!C.guard()) return null;
+  if (typeof PLK !== 'undefined' && PLK.refuse(C, ctx.objId, 'okr')) return null;
   let newId = null;
   /* pulled KPIs (mods/pull) are copied only by the people who make them: leads, the CTO and the CEO; one reading the
      customer orders, also the objective's owners when it takes or delivers orders (PULL.canOrders) */
@@ -671,6 +677,7 @@ const KR = {
     ctx = ctx || C.ctx;
     if (!C.guard()) return;
     if (!ctx || !ctx.objId) { C.toast('Pick an objective first.', 'info'); return; }
+    if (typeof PLK !== 'undefined' && PLK.refuse(C, ctx.objId, 'okr')) return;   // plan lock: Revise OKR
     const kr = krId ? (ctx.doc.keyResults || []).find((r) => r.id === krId) : null;
     if (krId && !kr) { C.toast('That key result no longer exists.', 'err'); return; }
     const d = krInitDraft(C, ctx, kr);
@@ -952,6 +959,7 @@ function krSave(C, ctx, thenLink) {
   const data = top.data || {};
   const statement = String(d.statement || '').trim();
   if (!statement) { C.sheetErr('Key result needs a statement.'); return; }
+  if (typeof PLK !== 'undefined' && PLK.refuse(C, data.objId || ctx.objId, 'okr')) return;   // locked while the editor was open
   const tt = d.trackingType || 'percentage';
   /* checks the old modals skipped: a typo used to save as "no target" (or NaN) without a word */
   if (tt === 'kpi') {
@@ -1188,14 +1196,15 @@ function krVM(C, ctx) {
   const ro = !!ctx.ro;
   const doc = ctx.doc || {};
   const obj = ctx.obj;
+  const locked = typeof PLK !== 'undefined' && PLK.locked(C, ctx);   // plan lock: key results are added through Revise OKR
   const list = obj ? krOfObj(doc, obj.id) : [];
   const tags = krTags(list);
   const vm = {
-    ready: true, ro: ro, canEdit: !ro && !!obj,
+    ready: true, ro: ro, canEdit: !ro && !!obj && !locked,
     count: String(list.length),
     has: list.length > 0, none: !list.length,
     emptyText: 'No key results yet. A key result groups the KPIs that score this objective; without one, the objective has no score.',
-    emptyHint: ro ? '' : 'Add one to start scoring.',
+    emptyHint: ro ? '' : locked ? 'The plan is locked: add one through Revise OKR.' : 'Add one to start scoring.',
     add: () => KR.openEditor(C, ctx, null),
     rows: [], sheet: null, sub: null
   };

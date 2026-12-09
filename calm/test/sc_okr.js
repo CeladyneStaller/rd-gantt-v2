@@ -151,6 +151,36 @@ function planning() {
     s.clean('feeds');
   });
 
+  s.step('a KPI that takes its target from Product spec feeds by it: named, read against it, weighed by it, and the preview counts it (December 8)', () => {
+    const d = s.c.D.docs['EXEC-DIV-FC'], SP = 'KPI-EL-1-1-1-1', el = s.c.D.docs['EXEC-DIV-EL'];
+    d.kpis.push({ id: 'KPI-TEST-SP', objectiveId: O5, hostType: 'keyResult', hostId: 'KR-FC-2026Q4-02-1', linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null });
+    d.kpiUpdates.push({ id: 'UPD-TEST-SP', kpiId: 'KPI-TEST-SP', value: 26.5, timestamp: s.c.now(), note: '' });
+    /* KR1 has one of its own too (20 of 25 kW): its own measure counts it in the preview */
+    el.kpis.push({ id: 'KPI-TEST-OWN', objectiveId: O1, hostType: 'keyResult', hostId: KR1, linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null });
+    el.kpiUpdates.push({ id: 'UPD-TEST-OWN', kpiId: 'KPI-TEST-OWN', value: 20, timestamp: s.c.now(), note: '' });
+    s.c.bump(); s.render();
+    const keep = JSON.stringify(obj(O5).parent || null);
+    menu(O5, 'Put it under another objective…');
+    s.type('Under objective', O1);
+    s.click('Through its KPIs', { tag: 'button' });
+    s.eq('its KPI, by Product spec’s target', link().feeds.map((x) => [x.k, x.name, x.facts]), [['KPI-TEST-SP', 'Rated stack power', '26.5 of 25 kW, weighs 25 kW.']]);
+    s.type('Key result that Rated stack power feeds', KR1);
+    const parent = { objectiveId: O1, feeds: [{ kpiId: 'KPI-TEST-SP', krId: KR1 }] };
+    const P2 = withParent(O5, parent);
+    const withSpec = (p) => RD.withPortfolio(p, Object.assign({}, emOf(p), s.c.D.spec));
+    const then = r0(RD.keyResultScore(KR1, withSpec(P2)));
+    s.ok(then !== r0(RD.keyResultScore(KR1, emOf(P2))), 'the target from Product spec moves it (' + then + ')');
+    s.ok(link().lines[0].t.indexOf(', ' + then + ' then (') > 0, 'what changes: KR1 ' + then + ' then: ' + link().lines[0].t);
+    s.click('Cancel', { within: 'Editor' });
+    s.eq('nothing saved', JSON.stringify(obj(O5).parent || null), keep);
+    d.kpis = d.kpis.filter((k) => k.id !== 'KPI-TEST-SP');
+    d.kpiUpdates = d.kpiUpdates.filter((u) => u.id !== 'UPD-TEST-SP');
+    el.kpis = el.kpis.filter((k) => k.id !== 'KPI-TEST-OWN');
+    el.kpiUpdates = el.kpiUpdates.filter((u) => u.id !== 'UPD-TEST-OWN');
+    s.c.bump(); s.render();
+    s.clean('from Product spec');
+  });
+
   s.step('Add objective under this one: a new objective starts under it, not linked yet', () => {
     menu(O1, 'Add objective under this one');
     s.eq('the editor', [sheetKind(), s.vals.plyr.ed.parentV, s.vals.plyr.ed.hows.map((h) => [h.label, h.on, h.off, h.title])],
@@ -522,6 +552,23 @@ function execution() {
     d.kpis = d.kpis.filter((k) => k.id !== 'KPI-TEST-EL');
     s.c.bump(); s.render();
     s.clean('order');
+  });
+
+  s.step('a feeding KPI that takes its target from Product spec: named, read against it, weighed by it, and scored (December 8)', () => {
+    const d = s.c.D.docs['EXEC-DIV-FC'], SP = 'KPI-EL-1-1-1-1';
+    d.kpis.push({ id: 'KPI-TEST-SP', objectiveId: O3, hostType: 'keyResult', hostId: 'KR-FC-2026Q4-01-1', linkParent: SP, linkType: 'contribute', linkPriority: 1, name: null, direction: null, unit: null, target: null });
+    d.kpiUpdates.push({ id: 'UPD-TEST-SP', kpiId: 'KPI-TEST-SP', value: 26.5, timestamp: s.c.now(), note: '' });
+    const keep = obj(O3).parent;
+    obj(O3).parent = { objectiveId: O1, feeds: [{ kpiId: 'KPI-TEST-SP', krId: KR1 }] };
+    s.c.bump();
+    open(O1); s.c.setState({ tab: 'krs' }); s.render();
+    const f = krRow(KR1).parts.find((p) => p.tagText === 'Feeds');
+    s.eq('Rated stack power, 26.5 of its 25 kW: 100', [f.what, f.score, f.sub], ['Rated stack power', '100', '26.5 of 25 kW, weighs 25 kW. From “' + name(O3) + '” (Erin Walsh, Fuel Cell).']);
+    obj(O3).parent = keep;
+    d.kpis = d.kpis.filter((k) => k.id !== 'KPI-TEST-SP');
+    d.kpiUpdates = d.kpiUpdates.filter((u) => u.id !== 'UPD-TEST-SP');
+    s.c.bump(); s.render();
+    s.clean('from Product spec');
   });
 
   s.step('the direct link\'s objective opens; Above it, from below; Change link… saves to the plan', () => {

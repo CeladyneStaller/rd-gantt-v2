@@ -502,8 +502,24 @@
     for(var i=0;i<ids.length;i++){ var k=kpiById(ids[i], kpis); if(k) out.push(k); }
     return out;
   }
+  // A product KPI or a model's specification may READ objective KPIs (December 8, Corey: "The product KPI just
+  // needs the ability to read the KPI value from the objective KPI"). It names them in kpi.sources, as a milestone
+  // target does, because Product spec cannot write Execution's documents. Unlike a milestone's sources:
+  //   - each gives its OWN value: its own statistic over its own sample, as the objective's pages show it, and its
+  //     sample completeness travels with it (entry.sample, which sampleOfEntry takes), so the product scores that
+  //     value against its own target with the same discount;
+  //   - its own link elsewhere (a specification link up to a model, say) is no firewall here: the product names it;
+  //   - among everything that reaches the KPI, sources and KPIs linked to it alike, the NEWEST reading counts. A
+  //     reading posted on the KPI itself still outranks them all, as everywhere.
+  // A milestone target keeps its rules (best score, the milestone's statistic).
+  function readsObjectives(kpi, ex){ return ex.length>0 && kpi.hostType!=='milestone'; }
+  function newestReadingTs(kpiId, kpis, execDocs){
+    var k=kpiById(kpiId, kpis), r=latestReadingObj(k ? readingSourceId(k, kpis) : kpiId, execDocs);
+    return r ? (r.timestamp||0) : 0;
+  }
   // effectiveValueEntry: like effectiveValue but reports WHICH contributor won, so callers can name the
-  // source of a value. { value, src, own }.
+  // source of a value. { value, src, own }, and for a KPI that reads objective KPIs also via (the source or
+  // linked KPI it came through), ts (its newest reading) and, from a source, sample (that source's own).
   function effectiveValueEntry(kpi, kpis, execDocs, root, seen){
     seen=seen||{}; if(seen[kpi.id]) return null; seen[kpi.id]=1;
     if(kpi.pull){ var pv=pulledEntryValue(kpi, execDocs); return pv==null?null:{ value:pv, src:kpi.id, own:true, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }   // a pulled KPI: its statistic over what it pulls (see pulled KPIs)
@@ -514,12 +530,32 @@
     var kids=childrenOf(kpi.id, kpis);
     var ex=sourcesOf(kpi, kpis);
     for(var j=0;j<ex.length;j++) if(kids.indexOf(ex[j])===-1) kids.push(ex[j]);   // explicit sources join the children
+    var reads=readsObjectives(kpi, ex), above=null;
+    if(reads){ above={}; for(var sk in seen) if(seen.hasOwnProperty(sk)) above[sk]=1; }   // each source walks on its own: only what is above it is off limits
     for(var i=0;i<kids.length;i++){ var lk=linkOf(kids[i],kpis);
-      if(lk.type==='specification') continue;                          // firewall: value does not flow up
-      var e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
-      if(e!=null && e.value!=null) pool.push({ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) });
+      var isSrc=reads && ex.indexOf(kids[i])!==-1;
+      if(!isSrc && lk.type==='specification') continue;                // firewall: value does not flow up
+      var e, smp=null;
+      if(isSrc){
+        var mine={}; for(var ak in above) mine[ak]=1;
+        e=effectiveValueEntry(kids[i], kpis, execDocs, null, mine);   // its own root: its own statistic
+        if(e!=null && e.value!=null) smp=sampleOfEntry(kids[i], kpis, execDocs, e);
+      } else e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
+      if(e!=null && e.value!=null){
+        var ent={ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) };
+        if(reads){ ent.via=kids[i].id; ent.ts=newestReadingTs(e.src, kpis, execDocs); if(smp) ent.sample=smp; }
+        pool.push(ent);
+      }
     }
     if(!pool.length) return null;
+    if(reads){
+      pool.sort(function(a,b){
+        if(a.own!==b.own) return a.own?-1:1;                         // a reading posted on it outranks what it reads
+        if((a.ts||0)!==(b.ts||0)) return (b.ts||0)-(a.ts||0);         // the newest reading counts
+        return precCmp(a.key, b.key);
+      });
+      return pool[0];
+    }
     // A milestone KPI draws from several sources at once and asks "did ANY of them meet the milestone?", so
     // the BEST-SCORING source wins — each contributor's value scored against THIS kpi's own target, not the
     // contributor's. (Pressure >= 40 bar fed by a 10 bar KR and a 40 bar KR -> the 40 bar KR wins.) A value
@@ -606,6 +642,7 @@
   // from the root definer — the same record resolvedReadingValue takes the statistic from — so the
   // statistic and its completeness can never be measured over different data.
   function sampleOfEntry(kpi, kpis, execDocs, entry) {
+    if (entry && entry.sample) return entry.sample;   // read from an objective KPI: that KPI's own sample (December 8)
     var root = rootOf(kpi, kpis);
     var stat = !!root && root.targetType === 'statistical';
     var want = stat && !root.pull ? Number(root.readCount) : NaN;      // a pulled KPI's sample is what it pulls: never discounted
@@ -1240,7 +1277,15 @@
   }
   function okrFullMap(execDocs) {
     var src = pullSourceFor(execDocs);
-    if (!src.__okrEm) pullHide(src, '__okrEm', withPortfolio(src.portfolio, src.docs));
+    if (!src.__okrEm) {
+      /* with the specification documents (December 8): a KPI of an objective under can take its target from a model's
+         or a product's specification in Product spec. The page's pull source carries them (Calm: spec); the Hub's
+         doesn't, but its map does, under their SPEC- keys */
+      var m = {}, k, sp = src.spec || execDocs || {};
+      for (k in src.docs) if (src.docs.hasOwnProperty(k)) m[k] = src.docs[k];
+      for (k in sp) if (sp.hasOwnProperty(k) && /^SPEC-/.test(k)) m[k] = sp[k];
+      pullHide(src, '__okrEm', withPortfolio(src.portfolio, m));
+    }
     return src.__okrEm;
   }
   var OKR_BUSY = {};   // objectives being scored right now: a loop in the stored links counts as no score, never forever
@@ -2571,7 +2616,7 @@
   function capturePlanSnapshot(exec, portfolio, objId){
     var sets = ((exec && exec.stageGateSets) || [])
       .filter(function (s) { return s && s.objectiveId === objId; })
-      .map(function (s) { return { id: s.id, name: s.name || '', order: s.order || 0 }; })
+      .map(function (s) { var x = { id: s.id, name: s.name || '', order: s.order || 0 }; if (s.orderId) x.orderId = s.orderId; return x; })
       .sort(function (a, b) { return a.order - b.order; });
     var kpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'stageGate'; });
     var gates = ((exec && exec.stageGates) || [])
@@ -2582,14 +2627,36 @@
             return { kpiId: k.id, name: k.name || '', direction: k.direction || '',
                      target: (k.target == null ? null : k.target), unit: k.unit || '' };
           });
-        return { id: g.id, setId: g.setId || null, name: g.name || '',
+        var x = { id: g.id, setId: g.setId || null, name: g.name || '',
                  plannedDate: (g.plannedDate == null ? null : g.plannedDate),
                  actualDate: (g.actualDate == null ? null : g.actualDate),
                  order: (g.order == null ? i : g.order), kpis: links };
+        if (g.orderId) x.orderId = g.orderId;   // a gate an order made: Plan history names the order (plan lock, December 8)
+        return x;
       })
       .sort(function (a, b) { return a.order - b.order; });
     var obj = ((portfolio && portfolio.objectives) || []).filter(function (o) { return o && o.id === objId; })[0];
-    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null };
+    /* the key results and the objective's own fields too (plan lock, December 8): a version records the whole plan, so
+       Plan history can say what a key result, a target or the objective's dates were at any version. A KPI keeps its
+       own fields (a linked one's inherited target isn't this objective's plan); a step keeps its order, if it follows one. */
+    var krKpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'keyResult'; });
+    var krs = ((exec && exec.keyResults) || [])
+      .filter(function (r) { return r && r.objectiveId === objId; })
+      .map(function (r) {
+        return { id: r.id, statement: r.statement || '', type: r.trackingType || 'kpi',
+                 kpis: krKpis.filter(function (k) { return k.hostId === r.id; }).map(function (k) {
+                   var y = { id: k.id, name: k.name || '', direction: k.direction || '', target: (k.target == null ? null : k.target),
+                            unit: k.unit || '', type: k.targetType || '', linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };
+                   if (k.orderId) y.orderId = k.orderId;
+                   return y;
+                 }),
+                 steps: (r.steps || []).filter(function (x) { return !!x; }).map(function (x) {
+                   return { id: x.id, name: x.name || '', due: x.due || '', weight: (x.weight == null || x.weight === '' ? null : x.weight), orderId: x.orderId || null };
+                 }) };
+      });
+    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null, krs: krs,
+             obj: obj ? { statement: obj.statement || '', quarter: obj.quarter || '', plannedStart: (obj.plannedStart == null ? null : obj.plannedStart),
+                          plannedEnd: (obj.plannedEnd == null ? null : obj.plannedEnd), owners: ownersOf(obj).slice() } : null };
   }
   function gatesById(snap){
     var m = {}; ((snap && snap.gates) || []).forEach(function (g) { m[g.id] = g; }); return m;
@@ -2691,7 +2758,11 @@
      committed later. -> { day, v (Execution's version number, else null), kind: 'version' | 'recommit' }, or
      null when the plan was never revised. A revision takes in every delay known that day (cascade). */
   function planRevision(exec, objId){
-    var best = null, last = latestPlanVersion(exec, objId);
+    /* only a version that re-plans the stage-gates moves the schedule's baseline (plan lock, December 8): a Locked, Key
+       results, Objective or From orders version doesn't take in the delays known that day. Versions from before the
+       lock have no kind and are stage-gate revisions. */
+    var sched = planVersionsOf(exec, objId).filter(function (r) { return !r.kind || r.kind === 'gates' || r.kind === 'replan'; });
+    var best = null, last = sched.length ? sched[sched.length - 1] : null;
     if (last && (last.v || 0) >= 2 && last.committedDay != null && isFinite(last.committedDay)) best = { day: Number(last.committedDay), v: last.v, kind: 'version' };
     var cu = activeCatchupPlan(exec && exec.catchupPlans, objId);
     if (cu && cu.enactedDay != null && isFinite(cu.enactedDay) && (!best || Number(cu.enactedDay) > best.day)) best = { day: Number(cu.enactedDay), v: null, kind: 'recommit' };
