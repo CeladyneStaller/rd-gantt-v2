@@ -7,9 +7,9 @@
     </div>
     <div class="act">
       <div class="seg" role="group" aria-label="Which orders">
-        <sc-for list="{{ord.tab.filters}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}} <span class="ord-fn">{{x.n}}</span></button></sc-for>
+        <sc-for list="{{ord.tab.filters}}" as="x" hint-placeholder-count="3"><button data-help="ord.filter" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}} <span class="ord-fn">{{x.n}}</span></button></sc-for>
       </div>
-      <sc-if value="{{ord.tab.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn sm pri" type="button" onClick="{{ord.tab.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add order</button></sc-if>
+      <sc-if value="{{ord.tab.canAdd}}" hint-placeholder-val="{{true}}"><button data-help="ord.add" class="btn sm pri" type="button" onClick="{{ord.tab.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add order</button></sc-if>
     </div>
   </div>
   <!-- how this objective's orders are tracked in Execution (board 3.1, November 10) -->
@@ -17,20 +17,20 @@
     <div class="sec ord-strip" data-k="ord-strip">
       <span class="lab">Tracking</span>
       <span class="grow">{{ord.tab.strip.text}}</span>
-      <sc-if value="{{ord.tab.strip.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{ord.tab.strip.edit}}">{{ord.tab.strip.editLabel}}</button></sc-if>
-      <sc-if value="{{ord.tab.strip.canSee}}" hint-placeholder-val="{{false}}"><button class="btn sm q" type="button" onClick="{{ord.tab.strip.see}}">See the rule</button></sc-if>
+      <sc-if value="{{ord.tab.strip.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="ord.rule" class="btn sm" type="button" onClick="{{ord.tab.strip.edit}}">{{ord.tab.strip.editLabel}}</button></sc-if>
+      <sc-if value="{{ord.tab.strip.canSee}}" hint-placeholder-val="{{false}}"><button data-help="ord.seeRule" class="btn sm q" type="button" onClick="{{ord.tab.strip.see}}">See the rule</button></sc-if>
     </div>
-    <sc-if value="{{ord.tab.strip.hasTodo}}" hint-placeholder-val="{{false}}"><div class="sec ord-todo" data-k="ord-todo"><span class="grow">{{ord.tab.strip.todo}}</span><button class="btn sm" type="button" onClick="{{ord.tab.strip.review}}">Review</button></div></sc-if>
+    <sc-if value="{{ord.tab.strip.hasTodo}}" hint-placeholder-val="{{false}}"><div class="sec ord-todo" data-k="ord-todo"><span class="grow">{{ord.tab.strip.todo}}</span><button data-help="ord.align" class="btn sm" type="button" onClick="{{ord.tab.strip.review}}">Review</button></div></sc-if>
   </sc-if>
   <!-- by what's ordered (November 13, board 5.1): once an order has a type -->
   <sc-if value="{{ord.tab.hasKinds}}" hint-placeholder-val="{{false}}">
-    <div class="sec ord-kinds" data-k="ord-kinds"><div class="seg" role="group" aria-label="What’s ordered"><sc-for list="{{ord.tab.kinds}}" as="x" hint-placeholder-count="4"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}} <span class="ord-fn">{{x.n}}</span></button></sc-for></div></div>
+    <div class="sec ord-kinds" data-k="ord-kinds"><div class="seg" role="group" aria-label="What’s ordered"><sc-for list="{{ord.tab.kinds}}" as="x" hint-placeholder-count="4"><button data-help="ord.kind" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}} <span class="ord-fn">{{x.n}}</span></button></sc-for></div></div>
   </sc-if>
   <sc-if value="{{ord.tab.empty}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{ord.tab.emptyText}}</div></sc-if>
   <sc-if value="{{ord.tab.has}}" hint-placeholder-val="{{true}}">
     <!-- orders ticked, to use in a key result (November 10, Patch B; board 4.2) -->
     <sc-if value="{{ord.tab.hasPick}}" hint-placeholder-val="{{false}}">
-      <div class="sec ord-pickbar" data-k="ord-pickbar" role="region" aria-label="Orders ticked"><span class="grow">{{ord.tab.pick.text}}</span><button class="btn sm q" type="button" onClick="{{ord.tab.pick.clear}}">Clear</button><button class="btn sm pri" type="button" onClick="{{ord.tab.pick.use}}">Use in a key result</button></div>
+      <div class="sec ord-pickbar" data-k="ord-pickbar" role="region" aria-label="Orders ticked"><span class="grow">{{ord.tab.pick.text}}</span><button data-help="ord.pickClear" class="btn sm q" type="button" onClick="{{ord.tab.pick.clear}}">Clear</button><button data-help="ord.useInKr" class="btn sm pri" type="button" onClick="{{ord.tab.pick.use}}">Use in a key result</button></div>
     </sc-if>
     <div class="sec ord-tw">
       <table class="tbl ord-tbl">
@@ -42,7 +42,7 @@
           <sc-for list="{{ord.tab.rows}}" as="r" hint-placeholder-count="3">
             <tr class="{{r.cls}}" data-k="{{r.k}}">
               <sc-if value="{{ord.tab.canPick}}" hint-placeholder-val="{{false}}"><td class="ord-pk"><sc-if value="{{r.pickable}}" hint-placeholder-val="{{true}}"><input class="cb" type="checkbox" checked="{{r.picked}}" onChange="{{r.onPick}}" aria-label="{{r.pickAria}}"></sc-if></td></sc-if>
-              <td class="ord-oc"><button class="lnk ink ord-ol" type="button" aria-label="{{r.aria}}" onClick="{{r.open}}">{{r.title}}</button><span class="sub">{{r.sub}}</span><sc-if value="{{r.hasKind}}" hint-placeholder-val="{{false}}"><span class="tag ord-kt">{{r.kind}}</span></sc-if></td>
+              <td class="ord-oc"><button data-help="ord.open" data-hid="{{r.id}}" class="lnk ink ord-ol" type="button" aria-label="{{r.aria}}" onClick="{{r.open}}">{{r.title}}</button><span class="sub">{{r.sub}}</span><sc-if value="{{r.hasKind}}" hint-placeholder-val="{{false}}"><span class="tag ord-kt">{{r.kind}}</span></sc-if></td>
               <sc-if value="{{ord.tab.sales}}" hint-placeholder-val="{{true}}"><td class="r num ord-val">{{r.value}}</td></sc-if>
               <td><span class="col g2"><span class="{{r.stCls}}" title="{{r.stTitle}}"><span class="dot"></span>{{r.step}}</span><span class="sub ord-ind">{{r.stepSub}}</span></span></td>
               <td><span class="col g2"><span>{{r.next}}</span><sc-if value="{{r.hasNextSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{r.nextSub}}</span></sc-if></span></td>

@@ -1,0 +1,425 @@
+"""The table help/keys.py keys the templates by: (file, a piece of the opening tag, key[, data-hid hole][, which]).
+Keys from the mock's KEYS, renamed by the prefix rule (top.save -> exec.save, ws.name -> gates.ws.name, gate.mark ->
+gates.mark), then the rest of patch 1's folders where the derived name wouldn't say enough."""
+
+
+def fill(K):
+    X = 'apps/exec/shell.html'
+    K(X, 'class="brand shl-home"', 'exec.home')
+    K(X, 'href="Mine-A.dc.html"', 'exec.nav.mine')
+    K(X, 'href="Plan-A.dc.html"', 'exec.nav.plan', which=0)
+    K(X, '<a class="nav on" href="#main" aria-current="page">', 'exec.nav.here')
+    K(X, 'href="Sales-A.dc.html"', 'exec.nav.sales')
+    K(X, 'href="Main.dc.html"', 'exec.nav.exec')
+    K(X, 'href="Orders-A.dc.html"', 'exec.nav.orders')
+    K(X, 'href="Spec-A.dc.html"', 'exec.nav.spec')
+    K(X, 'onClick="{{sh.toggleDiv}}"', 'exec.side.division')
+    K(X, 'onClick="{{sh.allItem.pick}}"', 'exec.side.all')
+    K(X, 'onClick="{{d.pick}}"', 'exec.side.div')
+    K(X, 'onClick="{{sh.fo.clear}}"', 'exec.side.ownerClear')
+    K(X, 'onClick="{{o.pick}}"', 'exec.side.objective', '{{o.id}}')
+    K(X, 'onClick="{{r.go}}"', 'exec.result')
+    K(X, 'onClick="{{ui.saveNow}}"', 'exec.save')
+    K(X, 'onClick="{{sh.openSettings}}"', 'exec.settings')
+    K(X, 'onClick="{{sh.vw.openApp}}"', 'exec.openApp')
+    K(X, 'onClick="{{sh.goOnline}}"', 'exec.online')
+    K(X, 'onClick="{{sh.banner.dismiss}}"', 'ui.dismiss')
+    K(X, 'onClick="{{w.filter}}"', 'exec.owner', '{{w.email}}')
+    K(X, 'title="Open this objective in Planning to change its owners"', 'exec.planning')
+    K(X, 'onClick="{{sh.head.openEnd}}"', 'exec.end')
+    K(X, 'onClick="{{sh.head.reopen}}"', 'exec.reopen')
+    K(X, 'onClick="{{sh.head.revise}}"', 'exec.revise')
+    K(X, 'onClick="{{t.pick}}"', '{{t.help}}')
+    K(X, 'onClick="{{sh.vlink.toggle}}"', 'exec.vlink')
+    K(X, 'onClick="{{sh.vlink.pickEdit}}"', 'exec.vlEdit')
+    K(X, 'onClick="{{sh.vlink.pickRo}}"', 'exec.vlRo')
+    K(X, 'onClick="{{sh.vlink.copy}}"', 'exec.vlCopy')
+    K(X, 'onClick="{{sh.vlink.openIt}}"', 'exec.vlOpen')
+    K(X, 'onClick="{{sh.empty.act}}"', 'exec.emptyAct')
+    K(X, 'onClick="{{sh.toPlanning}}"', 'exec.openPlanning')
+    K(X, 'onClick="{{x.pick}}"', 'exec.set.theme', which=0)
+    K(X, 'onClick="{{x.pick}}"', 'exec.endOutcome', which=1)
+    K(X, 'onClick="{{sh.settings.saveToken}}"', 'exec.set.saveToken')
+    K(X, 'onClick="{{sh.settings.reload}}"', 'exec.set.reload')
+    K(X, 'onClick="{{sh.settings.simFail}}"', 'exec.set.simFail')
+    K(X, 'onClick="{{sh.settings.simNoPortfolio}}"', 'exec.set.simNoPortfolio')
+    K(X, 'onClick="{{sh.settings.openLink}}"', 'exec.set.openLink')
+    K(X, 'onClick="{{sh.settings.sync.goOffline}}"', 'exec.set.goOffline')
+    K(X, 'onClick="{{sh.settings.sync.goOnline}}"', 'exec.set.goOnline')
+    K(X, 'onClick="{{sh.settings.sync.conflict}}"', 'exec.set.conflict')
+    K(X, 'onClick="{{sh.settings.sync.teammate}}"', 'exec.set.teammate')
+    K(X, 'onClick="{{sh.settings.recover.scan}}"', 'exec.set.recoverScan')
+    K(X, 'onClick="{{sh.settings.recover.move}}"', 'exec.set.recoverMove')
+    K(X, 'onClick="{{sh.settings.reset}}"', 'exec.set.reset')
+    K(X, 'onClick="{{sh.linkSheet.clear}}"', 'exec.link.clear')
+    K(X, 'onClick="{{sh.linkSheet.copy}}"', 'exec.link.copy')
+    K(X, 'onClick="{{sh.linkSheet.open}}"', 'exec.link.open')
+    K(X, 'onClick="{{sh.endSheet.save}}"', 'exec.endSave')
+    K(X, 'class="dlg-scrim"', 'ui.cancel')
+    K(X, 'onClick="{{ui.dlg.cancelFn}}"', 'ui.cancel')
+    K(X, 'onClick="{{ui.dlg.okFn}}"', 'exec.dlgOk')
+    K(X, 'onClick="{{t.drop}}"', 'ui.dismiss')
+
+    # the mock's keys (mock_build.py KEYS), renamed by the prefix rule
+    K('mods/xokr/slot-head.html', 'onClick="{{xokr.head.top.go}}"', 'xokr.putUnder')   # head.putUnder
+    K('mods/xokr/slot-head.html', 'onClick="{{xokr.head.up.go2}}"', 'xokr.changeLink')   # head.changeLink
+    K('mods/xokr/slot-head.html', 'onClick="{{xokr.head.down.goKrs}}"', 'xokr.seeKrs')   # head.seeKrs
+    K('mods/kr/slot-krs.html', 'onClick="{{kr.add}}"', 'kr.add')   # kr.add
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.toggle}}"', 'kr.row', '{{krw.id}}')   # kr.row
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.toggleMenu}}"', 'kr.menu', '{{krw.id}}')   # kr.menu
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.edit}}"', 'kr.edit')   # kr.edit
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.dup}}"', 'kr.dup')   # kr.dup
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.addKpi}}"', 'kr.addKpi')   # kr.addKpi
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.linkKpi}}"', 'kr.linkKpi')   # kr.linkKpi
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.connect}}"', 'kr.connect')   # kr.connect
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.del}}"', 'kr.del')   # kr.del
+    K('mods/kr/slot-krs.html', 'onClick="{{krw.ms.edit}}"', 'kr.msEdit')   # kr.msEdit
+    K('mods/kr/slot-krs.html', 'onClick="{{mst.startCell}}"', 'kr.msCell')   # kr.msCell
+    K('mods/kr/slot-krs.html', 'onClick="{{mst.openOrder}}"', 'kr.msOrder')   # kr.msOrder
+    K('mods/kpi/part-table.html', 'onClick="{{kpi_r.open}}"', '{{kpi_r.nameHelp}}', '{{kpi_r.id}}')   # kpi.name (kpi.override on a linked KPI)
+    K('mods/kpi/part-table.html', 'onClick="{{kpi_r.valClick}}"', 'kpi.value', '{{kpi_r.id}}')   # kpi.value
+    K('mods/kpi/part-table.html', 'onClick="{{kpi_r.toggleProv}}"', 'kpi.prov')   # kpi.prov
+    K('mods/kpi/part-table.html', 'onClick="{{kpi_r.toggleMenu}}"', 'kpi.menu')   # kpi.menu
+    K('mods/kpi/part-table.html', 'onClick="{{kpi_m.fn}}"', '{{kpi_m.help}}')   # kpi.mi:{{kpi_m.label}}
+    K('mods/kpi/part-table.html', 'onClick="{{$KT.add}}"', 'kpi.add')   # kpi.add
+    K('mods/kpi/part-table.html', 'onClick="{{$KT.link}}"', 'kpi.link')   # kpi.link
+    K('mods/kpi/part-table.html', 'onClick="{{$KT.connect}}"', 'kpi.connect')   # kpi.connect
+    K('mods/gates/slot-gates.html', 'onClick="{{gates.tab.recommit}}"', 'gates.recommit')   # gates.recommit
+    K('mods/gates/slot-gates.html', 'onClick="{{gates.tab.addWs}}"', 'gates.addWs')   # gates.addWs
+    K('mods/gates/slot-gates.html', 'onClick="{{gates.tab.addGate}}"', 'gates.addGate')   # gates.addGate
+    K('mods/gates/slot-gates.html', 'onClick="{{gates.tab.cu.revise}}"', 'gates.cuRevise')   # gates.cuRevise
+    K('mods/gates/slot-gates.html', 'onClick="{{gates.tab.cu.clear}}"', 'gates.cuClear')   # gates.cuClear
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.startRen}}"', 'gates.ws.name', '{{ws.id}}')   # ws.name
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.toggleChain}}"', 'gates.ws.chain', '{{ws.id}}')   # ws.chain
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.addGate}}"', 'gates.ws.addGate', '{{ws.id}}')   # ws.addGate
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.toggleMenu}}"', 'gates.ws.menu', '{{ws.id}}')   # ws.menu
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.edit}}"', 'gates.ws.edit')   # ws.edit
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.up}}"', 'gates.ws.up')   # ws.up
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.down}}"', 'gates.ws.down')   # ws.down
+    K('mods/gates/slot-gates.html', 'onClick="{{ws.del}}"', 'gates.ws.del')   # ws.del
+    K('mods/gates/slot-gates.html', 'onClick="{{g.open}}"', 'gates.name', '{{g.id}}')   # gate.name
+    K('mods/gates/slot-gates.html', 'onClick="{{g.markComplete}}"', 'gates.mark', '{{g.id}}')   # gate.mark
+    K('mods/gates/slot-gates.html', 'onClick="{{g.completion}}"', 'gates.completion', '{{g.id}}')   # gate.completion
+    K('mods/gates/slot-gates.html', 'onClick="{{g.toggle}}"', 'gates.targets', '{{g.id}}')   # gate.targets
+    K('mods/gates/slot-gates.html', 'onClick="{{g.addTarget}}"', 'gates.addTarget', '{{g.id}}')   # gate.addTarget
+    K('mods/gates/slot-gates.html', 'onClick="{{g.addLink}}"', 'gates.addLink', '{{g.id}}')   # gate.addLink
+    K('mods/gates/slot-gates.html', 'onClick="{{g.toggleMenu}}"', 'gates.menu', '{{g.id}}')   # gate.menu
+    K('mods/gates/slot-gates.html', 'onClick="{{g.dup}}"', 'gates.dup')   # gate.dup
+    K('mods/gates/slot-gates.html', 'onClick="{{g.connect}}"', 'gates.connect')   # gate.connect
+    K('mods/gates/slot-gates.html', 'onClick="{{g.del}}"', 'gates.del')   # gate.del
+    K('mods/gates/slot-gates.html', 'onClick="{{gates.hist.revise}}"', 'gates.hist.revise')   # hist.revise
+    K('mods/gates/slot-gates.html', 'onClick="{{h.cmp}}"', 'gates.hist.cmp')   # hist.cmp
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvc.pick}}"', 'review.chip')   # review.chip
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.showAll}}"', 'review.all')   # review.all
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.showNeed}}"', 'review.need')   # review.need
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.clear}}"', 'review.clear')   # review.clear
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.byType}}"', 'review.byType')   # review.byType
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.byStatus}}"', 'review.byStatus')   # review.byStatus
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.byDue}}"', 'review.byDue')   # review.byDue
+    K('mods/review/slot-ov-main.html', 'onClick="{{review.toggleAll}}"', 'review.expandAll')   # review.expandAll
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvb.pick}}"', 'review.bar')   # review.bar
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvg.toggle}}"', 'review.group')   # review.group
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvr.subToggle}}"', 'review.sub')   # review.sub
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvr.act}}"', 'review.act')   # review.act
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvr.toggle}}"', 'review.expand')   # review.expand
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvr.go}}"', 'review.open')   # review.open
+    K('mods/review/slot-ov-main.html', 'onClick="{{rvr.vClick}}"', 'review.value')   # review.value
+    K('mods/kpi/part-drawer.html', 'onClick="{{$KD.close}}"', 'kpi.drawerClose')   # kpi.drawerClose
+    K('mods/kpi/part-drawer.html', 'onClick="{{kpi_d.rm}}"', 'kpi.readingRm')   # kpi.readingRm
+    K('mods/kpi/part-drawer.html', 'onClick="{{$KD.add}}"', 'kpi.readingAdd')   # kpi.readingAdd
+    K('mods/kpi/part-drawer.html', 'onClick="{{$KD.newBatch}}"', 'kpi.newBatch')   # kpi.newBatch
+    K('mods/kpi/slot-ov-side.html', 'onClick="{{kpi.latest.open}}"', 'kpi.recordAll')   # kpi.recordAll
+    K('mods/kpi/slot-ov-side.html', 'onClick="{{kpi_l.go}}"', 'kpi.latestRow')   # kpi.latestRow
+    K('mods/xokr/part-krfoot.html', 'onClick="{{lz.go}}"', 'xokr.loose')   # xokr.loose
+    K('mods/xokr/part-krrow.html', 'onClick="{{pt.go}}"', 'xokr.part')   # xokr.part
+    K('mods/xokr/part-krrow.html', 'onClick="{{fu.go}}"', 'xokr.relink')   # xokr.relink
+    K('mods/xokr/slot-head.html', 'onClick="{{xokr.head.up.go}}"', 'xokr.up')   # head.up
+    K('mods/step/slot-ov-side.html', 'onClick="{{step.ov.go}}"', 'step.ovOpen')   # step.ovOpen
+    K('mods/step/slot-ov-side.html', 'onClick="{{o.go}}"', 'step.ovRow')   # step.ovRow
+    K('mods/initm/slot-ov-foot.html', 'onClick="{{initm.toggle}}"', 'initm.toggle')   # initm.toggle
+    K('mods/initm/slot-ov-foot.html', 'href="Plan-A.dc.html"', 'initm.plan')   # initm.plan
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.addBoard}}"', 'kb.addBoard')   # kb.addBoard
+    K('mods/kb/slot-kanban.html', 'onClick="{{b.pick}}"', 'kb.board')   # kb.board
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.addTile}}"', 'kb.addTile')   # kb.addTile
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.configure}}"', 'kb.configure')   # kb.configure
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.delBoard}}"', 'kb.delBoard')   # kb.delBoard
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.done.toggle}}"', 'kb.doneMenu')   # kb.doneMenu
+    K('mods/kb/slot-kanban.html', 'onClick="{{l.add}}"', 'kb.laneAdd')   # kb.laneAdd
+    K('mods/kb/slot-kanban.html', 'onClick="{{t.open}}"', 'kb.tile', '{{t.k}}')   # kb.tile
+    K('mods/kb/slot-kanban.html', 'onClick="{{c.toggleOlder}}"', 'kb.older')   # kb.older
+    K('mods/kb/slot-kanban.html', 'onClick="{{w.pick}}"', 'kb.doneOpt')   # kb.doneOpt
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.bl.toggle}}"', 'kb.backlog')   # kb.backlog
+    K('mods/kb/slot-kanban.html', 'onClick="{{kb.bl.add}}"', 'kb.addTile')   # kb.addTile
+    K('mods/kb/slot-kanban.html', 'onClick="{{g.add}}"', 'kb.laneAdd')   # kb.laneAdd
+    K('mods/ord/slot-orders.html', 'onClick="{{x.pick}}"', 'ord.filter', which=0)   # ord.filter
+    K('mods/ord/slot-orders.html', 'onClick="{{x.pick}}"', 'ord.kind', which=1)   # ord.kind
+    K('mods/ord/slot-orders.html', 'onClick="{{ord.tab.add}}"', 'ord.add')   # ord.add
+    K('mods/ord/slot-orders.html', 'onClick="{{ord.tab.strip.edit}}"', 'ord.rule')   # ord.rule
+    K('mods/ord/slot-orders.html', 'onClick="{{ord.tab.strip.see}}"', 'ord.seeRule')   # ord.seeRule
+    K('mods/ord/slot-orders.html', 'onClick="{{ord.tab.strip.review}}"', 'ord.align')   # ord.align
+    K('mods/ord/slot-orders.html', 'onClick="{{ord.tab.pick.clear}}"', 'ord.pickClear')   # ord.pickClear
+    K('mods/ord/slot-orders.html', 'onClick="{{ord.tab.pick.use}}"', 'ord.useInKr')   # ord.useInKr
+    K('mods/ord/slot-orders.html', 'onClick="{{r.open}}"', 'ord.open', '{{r.id}}')   # ord.open
+    K('mods/ord/part-sheets.html', 'onClick="{{ord.order.agree.answer}}"', 'ord.answer')   # ord.answer
+    K('mods/ord/part-sheets.html', 'onClick="{{ord.answer.save}}"', 'ord.answerSave')   # ord.answerSave
+    K('mods/raid/slot-raid-head.html', 'onClick="{{raid.head.add.toggle}}"', 'raid.add')   # raid.add
+    K('mods/raid/slot-raid-head.html', 'onClick="{{mi.go}}"', '{{mi.help}}')   # raid.mi:{{mi.label}}
+    K('mods/raid/slot-raid-head.html', 'onClick="{{rc.pick}}"', 'raid.card', '{{rc.k}}')   # raid.card
+    K('mods/raid/slot-raid-head.html', 'onClick="{{raid.head.showAll}}"', 'raid.showAll')   # raid.showAll
+    K('mods/fmea/slot-risks.html', 'onClick="{{fmea.reg.add}}"', 'fmea.add')   # fmea.add
+    K('mods/fmea/slot-risks.html', 'onClick="{{fp.edit}}"', 'fmea.problem')   # fmea.problem
+    K('mods/fmea/slot-risks.html', 'onClick="{{fp.moreToggle}}"', 'fmea.more')   # fmea.more
+    K('mods/fmea/slot-risks.html', 'onClick="{{fp.menuEdit}}"', 'fmea.edit')   # fmea.edit
+    K('mods/fmea/slot-risks.html', 'onClick="{{fp.menuDel}}"', 'fmea.del')   # fmea.del
+    K('mods/fmea/slot-risks.html', 'onClick="{{fr.cause.hap.open}}"', 'fmea.happened')   # fmea.happened
+    K('mods/fmea/slot-risks.html', 'onClick="{{fr.cause.sod.toggle}}"', 'fmea.sod')   # fmea.sod
+    K('mods/fmea/slot-risks.html', 'onClick="{{fr.cause.sod.done}}"', 'fmea.sodDone')   # fmea.sodDone
+    K('mods/fmea/slot-risks.html', 'onClick="{{fr.cause.hap.raise}}"', 'fmea.raise')   # fmea.raise
+    K('mods/fmea/slot-risks.html', 'onClick="{{fr.cause.del}}"', 'fmea.causeDel')   # fmea.causeDel
+    K('mods/fmea/part-status.html', 'onClick="{{$ST.toggle}}"', 'fmea.status')   # fmea.status
+    K('mods/fmea/part-status.html', 'onClick="{{so.pick}}"', 'fmea.statusOpt')   # fmea.statusOpt
+    K('mods/fmea/part-chips.html', 'onClick="{{fx.open}}"', 'fmea.exp')   # fmea.exp
+    K('mods/raid/slot-raid.html', 'onClick="{{raid.a.add}}"', 'raid.addA')   # raid.addA
+    K('mods/raid/slot-raid.html', 'onClick="{{ra.edit}}"', 'raid.assumption')   # raid.assumption
+    K('mods/raid/slot-raid.html', 'onClick="{{ra.followGo}}"', 'raid.follow')   # raid.follow
+    K('mods/raid/slot-raid.html', 'onClick="{{raid.i.add}}"', 'raid.addI')   # raid.addI
+    K('mods/raid/slot-raid.html', 'onClick="{{raid.i.toggleDone}}"', 'raid.resolved')   # raid.resolved
+    K('mods/raid/slot-raid.html', 'onClick="{{raid.d.add}}"', 'raid.addD')   # raid.addD
+    K('mods/raid/slot-raid.html', 'onClick="{{rd.edit}}"', 'raid.dependency')   # raid.dependency
+    K('mods/raid/part-issue.html', 'onClick="{{$I.edit}}"', 'raid.issue')   # raid.issue
+    K('mods/raid/part-issue.html', 'onClick="{{$I.fromGo}}"', 'raid.from')   # raid.from
+    K('mods/raid/part-more.html', 'onClick="{{$M.more.toggle}}"', 'raid.more')   # raid.more
+    K('mods/raid/part-more.html', 'onClick="{{mi.go}}"', '{{mi.help}}')   # raid.mi:{{mi.label}}
+    K('mods/step/slot-exp.html', 'onClick="{{bl.hideGraph}}"', 'step.hideGraph')   # step.hideGraph
+    K('mods/step/slot-exp.html', 'onClick="{{bl.showGraph}}"', 'step.showGraph')   # step.showGraph
+    K('mods/step/slot-exp.html', 'onClick="{{cd.open}}"', 'step.open')   # step.open
+    K('mods/step/slot-exp.html', 'onClick="{{cd.connect}}"', 'step.connect')   # step.connect
+    K('mods/step/slot-exp.html', 'onClick="{{r.click}}"', 'step.value')   # step.value
+    K('mods/step/slot-exp.html', 'onClick="{{r.pop.close}}"', 'step.popClose')   # step.popClose
+    K('mods/step/slot-exp.html', 'onClick="{{p.rm}}"', 'step.readingRm')   # step.readingRm
+    K('mods/step/slot-exp.html', 'onClick="{{r.pop.add}}"', 'step.readingAdd')   # step.readingAdd
+    K('mods/step/slot-exp.html', 'onClick="{{r.pop.newBatch}}"', 'step.newBatch')   # step.newBatch
+    K('mods/step/slot-exp.html', 'onClick="{{cd.conclude}}"', 'step.conclude')   # step.conclude
+    K('mods/step/slot-exp.html', 'disabled="{{cd.concludeOff}}"', 'step.conclude')   # step.conclude
+    K('mods/step/slot-exp.html', 'onClick="{{gn.open}}"', 'step.node')   # step.node
+    K('mods/step/slot-exp.html', 'onClick="{{step.manage}}"', 'step.manage')   # step.manage
+    K('mods/step/slot-exp.html', 'onClick="{{step.newTree}}"', 'step.newTree')   # step.newTree
+    K('mods/step/slot-exp.html', 'onClick="{{t.pick}}"', 'step.tree')   # step.tree
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.vw.outline.pick}}"', 'etb.outline')   # etb.outline
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.vw.graph.pick}}"', 'etb.graph')   # etb.graph
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.vw.waterfall.pick}}"', 'etb.waterfall')   # etb.waterfall
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.vw.json.pick}}"', 'etb.json')   # etb.json
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.vw.tests.pick}}"', 'etb.tests')   # etb.tests
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.addExp}}"', 'etb.add')   # etb.add
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.reload}}"', 'etb.reload')   # etb.reload
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.save}}"', 'etb.save')   # etb.save
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.openSettings}}"', 'etb.settings')   # etb.settings
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.fs.toggle}}"', 'etb.fullscreen')   # etb.fullscreen
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.st.openIssues}}"', 'etb.issues')   # etb.issues
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{s.open}}"', 'etb.story')   # etb.story
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.ol.toggleAcc}}"', 'etb.acc')   # etb.acc
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{it.open}}"', 'etb.item')   # etb.item
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.g.fit}}"', 'etb.fit')   # etb.fit
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.g.zin}}"', 'etb.zoomIn')   # etb.zoomIn
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.g.zout}}"', 'etb.zoomOut')   # etb.zoomOut
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.g.relayout}}"', 'etb.relayout')   # etb.relayout
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{gn.open}}"', 'etb.node')   # etb.node
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.js.format}}"', 'etb.jsFormat')   # etb.jsFormat
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.js.validate}}"', 'etb.jsValidate')   # etb.jsValidate
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.js.apply}}"', 'etb.jsApply')   # etb.jsApply
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.js.revert}}"', 'etb.jsRevert')   # etb.jsRevert
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.js.copy}}"', 'etb.jsCopy')   # etb.jsCopy
+    K('mods/etb/slot-exp-tree.html', 'onClick="{{etb.ts.run}}"', 'etb.runTests')   # etb.runTests
+
+    # My Projects' shell
+    M = 'apps/mine/shell.html'
+    K(M, 'class="brand mine-home"', 'mine.home')
+    K(M, '<a class="nav on" href="#main" aria-current="page">', 'mine.nav.here')
+    K(M, 'href="Plan-A.dc.html"', 'mine.nav.plan')
+    K(M, 'href="Main.dc.html"', 'mine.nav.exec')
+    K(M, 'href="Sales-A.dc.html"', 'mine.nav.sales')
+    K(M, 'href="Orders-A.dc.html"', 'mine.nav.orders')
+    K(M, 'href="Spec-A.dc.html"', 'mine.nav.spec')
+    K(M, 'onClick="{{ui.saveNow}}"', 'mine.save')
+    K(M, 'onClick="{{sh.openSettings}}"', 'mine.settings')
+    K(M, 'onClick="{{sh.goOnline}}"', 'mine.online')
+    K(M, 'onClick="{{sh.banner.dismiss}}"', 'ui.dismiss')
+    K(M, 'onClick="{{sh.scopeLink.open}}"', 'mine.scope')
+    K(M, 'onClick="{{v.pick}}"', '{{v.help}}')
+    K(M, 'onClick="{{sh.arrange.toggle}}"', 'mine.arrange')
+    K(M, 'onClick="{{lv.rm}}"', 'mine.arrangeRm')
+    K(M, 'onClick="{{sh.arrange.reset}}"', 'mine.arrangeReset')
+    K(M, 'onClick="{{d.go}}"', 'mine.rollGo')
+    K(M, 'onClick="{{sh.roll.score.due.toggle}}"', 'mine.rollDue')
+    K(M, 'onClick="{{sh.roll.score.alarm.go}}"', 'mine.alarmShow')
+    K(M, 'onClick="{{r.toggle}}"', 'mine.tlToggle')
+    K(M, 'onClick="{{r.go}}"', 'mine.tlOpen')
+    K(M, 'onClick="{{sh.due.toggle}}"', 'mine.needsCheckin')
+    K(M, 'onClick="{{sh.expandAll}}"', 'mine.expandAll')
+    K(M, 'onClick="{{sh.collapse}}"', 'mine.collapse')
+    K(M, 'onClick="{{mr.toggle}}"', 'mine.rowToggle', '{{mr.k}}')
+    K(M, 'onClick="{{mr.gGo}}"', 'mine.rowGroup')
+    K(M, 'onClick="{{mr.go}}"', 'mine.rowOpen', '{{mr.k}}')
+    K(M, 'onClick="{{mr.btnClick}}"', 'mine.rowValue', '{{mr.k}}')
+    K(M, 'onClick="{{r.click}}"', 'mine.value')
+    K(M, 'onClick="{{r.pop.close}}"', 'mine.popClose')
+    K(M, 'onClick="{{p.rm}}"', 'mine.readingRm')
+    K(M, 'onClick="{{r.pop.add}}"', 'mine.readingAdd')
+    K(M, 'onClick="{{r.pop.newBatch}}"', 'mine.newBatch')
+    K(M, 'onClick="{{mr.actGo}}"', 'mine.rowAct', '{{mr.k}}')
+    K(M, 'onClick="{{sh.clearFilters}}"', 'mine.clearFilters')
+    K(M, 'onClick="{{sh.empty.act}}"', 'mine.emptyAct')
+    K(M, 'onClick="{{x.pick}}"', 'mine.set.theme')
+    K(M, 'onClick="{{sh.settings.saveToken}}"', 'mine.set.saveToken')
+    K(M, 'onClick="{{sh.settings.reload}}"', 'mine.set.reload')
+    K(M, 'onClick="{{sh.settings.reset}}"', 'mine.set.reset')
+    K(M, 'class="dlg-scrim"', 'ui.cancel')
+    K(M, 'onClick="{{ui.dlg.cancelFn}}"', 'ui.cancel')
+    K(M, 'onClick="{{ui.dlg.okFn}}"', 'mine.dlgOk')
+    K(M, 'onClick="{{t.drop}}"', 'ui.dismiss')
+
+    # key results
+    R = 'mods/kr/slot-krs.html'
+    K(R, 'onClick="{{plk.kr.hist}}"', 'kr.lockHist')
+    K(R, 'onClick="{{plk.kr.revise}}"', 'kr.lockRevise')
+    S = 'mods/kr/slot-sheets.html'
+    K(S, 'onClick="{{kr.sheet.addKpi}}"', 'kr.sheetAddKpi')
+    K(S, 'onClick="{{kk.toggle}}"', 'kr.sheetKpiToggle')
+    K(S, 'onClick="{{kk.remove}}"', 'kr.sheetKpiRemove')
+    K(S, 'onClick="{{sp.up}}"', 'ui.up')
+    K(S, 'onClick="{{sp.down}}"', 'ui.down')
+    K(S, 'onClick="{{sp.remove}}"', 'kr.stepRemove')
+    K(S, 'onClick="{{kr.sheet.addStep}}"', 'kr.addStep')
+    K(S, 'onClick="{{kr.sheet.addSub}}"', 'kr.addSub')
+    K(S, 'onClick="{{sb.edit}}"', 'kr.subEdit')
+    K(S, 'onClick="{{sb.remove}}"', 'kr.subRemove')
+    K(S, 'onClick="{{kr.sheet.save}}"', 'kr.save')
+    K(S, 'onClick="{{kr.sheet.saveLink}}"', 'kr.saveLink')
+    K(S, 'onClick="{{kr.sheet.dup}}"', 'kr.sheetDup')
+    K(S, 'onClick="{{kr.sheet.del}}"', 'kr.sheetDel')
+    K(S, 'onClick="{{kr.sub.save}}"', 'kr.subSave')
+    K(S, 'onClick="{{kr.sub.cancel}}"', 'ui.cancel')
+
+    # KPIs
+    S = 'mods/kpi/slot-sheets.html'
+    K(S, '<button type="button" aria-pressed="true">', 'kpi.tgPosted')
+    K(S, 'onClick="{{kpi.tg.pulledSeg.pick}}"', 'kpi.tgPulled')
+    K(S, 'onClick="{{kpi.tg.pulledSeg.pickOrders}}"', 'kpi.tgOrders')
+    K(S, 'onClick="{{kpi.tg.del}}"', 'kpi.tgDel')
+    K(S, 'onClick="{{kpi.tg.save}}"', 'kpi.tgSave')
+    K(S, 'onClick="{{kpi.lk.link}}"', 'kpi.lkLink')
+    K(S, 'onClick="{{kpi.ov.del}}"', 'kpi.ovDel')
+    K(S, 'onClick="{{kpi.ov.unlink}}"', 'kpi.ovUnlink')
+    K(S, 'onClick="{{kpi.ov.save}}"', 'kpi.ovSave')
+    K(S, 'onClick="{{kpi.cd.retry}}"', 'kpi.cdRetry')
+    K(S, 'onClick="{{kpi.cd.clear}}"', 'kpi.cdClear')
+    K(S, 'onClick="{{kpi_s.toggle}}"', 'kpi.cdRun')
+    K(S, 'onClick="{{kpi.cd.apply}}"', 'kpi.cdApply')
+
+    # pulled KPIs
+    S = 'mods/pull/slot-sheets.html'
+    K(S, 'onClick="{{pl_m.pick}}"', 'pull.mode')
+    K(S, 'onClick="{{pull.build.widen.go}}"', 'pull.widen')
+    K(S, 'onClick="{{pl_c.toggle}}"', 'pull.pick')
+    K(S, 'onClick="{{pull.build.save}}"', 'pull.save')
+
+    # stage-gates
+    G = 'mods/gates/slot-gates.html'
+    K(G, 'onClick="{{plk.gates.hist}}"', 'gates.lockHist')
+    K(G, 'onClick="{{plk.gates.revise}}"', 'gates.lockRevise')
+    S = 'mods/gates/slot-sheets.html'
+    K(S, 'onClick="{{gates.shEdit.release}}"', 'gates.editRelease')
+    K(S, 'onClick="{{gates.shEdit.commit}}"', 'gates.editCommit')
+    K(S, 'onClick="{{p.remove}}"', 'gates.predRemove')
+    K(S, 'onClick="{{gates.shEdit.addPred}}"', 'gates.predAdd')
+    K(S, 'onClick="{{gates.shEdit.completion}}"', 'gates.editCompletion')
+    K(S, 'onClick="{{gates.shEdit.del}}"', 'gates.editDel')
+    K(S, 'onClick="{{gates.shEdit.dup}}"', 'gates.editDup')
+    K(S, 'onClick="{{gates.shEdit.addLink}}"', 'gates.editAddLink')
+    K(S, 'onClick="{{gates.shEdit.save}}"', 'gates.editSave')
+    K(S, 'onClick="{{gates.shDone.save}}"', 'gates.doneSave')
+    K(S, 'onClick="{{gates.shComp.uncomplete}}"', 'gates.compUndo')
+    K(S, 'onClick="{{gates.shComp.save}}"', 'gates.compSave')
+    K(S, 'onClick="{{gates.shWs.del}}"', 'gates.wsSheetDel')
+    K(S, 'onClick="{{gates.shWs.save}}"', 'gates.wsSave')
+    K(S, 'onClick="{{gates.shWsDel.go}}"', 'gates.wsDelGo')
+    K(S, 'onClick="{{gates.shDup.go}}"', 'gates.dupGo')
+    K(S, 'onClick="{{b.add}}"', 'gates.revAddGate')
+    K(S, 'onClick="{{b.del}}"', 'gates.revWsDel')
+    K(S, 'onClick="{{b.undo}}"', 'gates.revWsUndo')
+    K(S, 'onClick="{{r.openTargets}}"', 'gates.revTargets', '{{r.id}}')
+    K(S, 'onClick="{{r.up}}"', 'ui.up')
+    K(S, 'onClick="{{r.down}}"', 'ui.down')
+    K(S, 'onClick="{{r.del}}"', 'gates.revGateDel')
+    K(S, 'onClick="{{r.undo}}"', 'gates.revGateUndo')
+    K(S, 'onClick="{{gates.shRev.addWs}}"', 'gates.revAddWs')
+    K(S, 'onClick="{{gates.shRev.cancel}}"', 'ui.cancel')
+    K(S, 'onClick="{{gates.shRev.commit}}"', 'gates.revCommit')
+    K(S, 'onClick="{{gates.shRec.enact}}"', 'gates.recEnact')
+
+    # kanban
+    S = 'mods/kb/slot-sheets.html'
+    K(S, 'onClick="{{p.pick}}"', 'kb.tileOwner')
+    K(S, 'onClick="{{kb.tile.pickNone}}"', 'kb.tileUnassigned')
+    K(S, 'onClick="{{kb.tile.del}}"', 'kb.tileDel')
+    K(S, '{{kb.tile.cancelText}}', 'ui.cancel')
+    K(S, 'onClick="{{kb.tile.save}}"', 'kb.tileSave')
+    K(S, 'onClick="{{c.up}}"', 'ui.up')
+    K(S, 'onClick="{{c.down}}"', 'ui.down')
+    K(S, 'onClick="{{c.del}}"', 'kb.stageDel')
+    K(S, 'onClick="{{kb.cfg.addCol}}"', 'kb.stageAdd')
+    K(S, 'onClick="{{l.up}}"', 'ui.up')
+    K(S, 'onClick="{{l.down}}"', 'ui.down')
+    K(S, 'onClick="{{l.del}}"', 'kb.laneDel')
+    K(S, 'onClick="{{kb.cfg.addLane}}"', 'kb.laneAddCfg')
+    K(S, 'onClick="{{kb.cfg.del}}"', 'kb.cfgDel')
+
+    # plan lock
+    H = 'mods/plk/slot-head-actions.html'
+    K(H, 'onClick="{{plk.head.toggle}}"', 'plk.head')
+    K(H, 'onClick="{{it.fn}}"', '{{it.help}}')
+    S = 'mods/plk/slot-sheets.html'
+    K(S, 'onClick="{{plk.shRv.cancel}}"', 'ui.close', which=0)
+    K(S, 'onClick="{{plk.shRv.cancel}}"', 'ui.cancel', which=1)
+    K(S, 'onClick="{{r.del}}"', 'plk.rvKrDel')
+    K(S, 'onClick="{{k.del}}"', 'plk.rvKpiDel')
+    K(S, 'onClick="{{r.addKpi}}"', 'plk.rvAddKpi')
+    K(S, 'onClick="{{st.del}}"', 'plk.rvStepDel')
+    K(S, 'onClick="{{r.addStep}}"', 'plk.rvAddStep')
+    K(S, 'onClick="{{plk.shRv.commit}}"', 'plk.rvCommit')
+    K(S, 'onClick="{{h.cmp}}"', 'plk.histCmp')
+    K(S, 'onClick="{{h.cmp2}}"', 'plk.histCmp2')
+    K(S, 'onClick="{{plk.shHist.revisePlan}}"', 'plk.histRevisePlan')
+    K(S, 'onClick="{{plk.shHist.reviseOkr}}"', 'plk.histReviseOkr')
+    K(S, 'onClick="{{plk.shLock.commit}}"', 'plk.lockCommit')
+
+    # orders
+    O = 'mods/ord/part-sheets.html'
+    K('mods/ord/part-fix.html', 'onClick="{{sh.remove}}"', 'ord.fixShipRemove')
+    K('mods/ord/part-fix.html', 'onClick="{{p.remove}}"', 'ord.fixPayRemove')
+    K('mods/ord/part-rich-bar.html', 'onClick="{{$RE.bold.go}}"', 'ord.bold')
+    K('mods/ord/part-rich-bar.html', 'onClick="{{$RE.italic.go}}"', 'ord.italic')
+    K('mods/ord/part-rich-bar.html', 'onClick="{{$RE.ul.go}}"', 'ord.bullets')
+    K('mods/ord/part-rich-bar.html', 'onClick="{{$RE.ol.go}}"', 'ord.numbers')
+    K('mods/ord/part-settings.html', 'href="{{ord.settings.fixes.href}}"', 'ord.fixesDownload')
+    K(O, 'href="{{st.report.url}}"', 'ord.reportOpen')
+    K(O, 'href="{{f.url}}"', 'ord.file')
+    K(O, 'href="{{ord.order.acceptFile.url}}"', 'ord.acceptFile')
+    K(O, 'onClick="{{f.del}}"', 'ord.fileRemove')
+    K(O, 'onClick="{{a.go}}"', 'ord.stepAct')
+    K(O, 'onClick="{{ord.rule.save}}"', 'ord.ruleSave')
+    K(O, '{{ord.rule.closeLabel}}', 'ui.cancel')
+    K(O, '{{ord.po.closeLabel}}', 'ui.cancel')
+    K(O, 'href="{{ord.renum.href}}"', 'ord.renumDownload')
+    K(O, 'href="{{ord.snolder.href}}"', 'ord.snolderDownload')
+    K(O, 'onClick="{{ord.del.go}}"', 'ord.delGo')
+    K(O, 'Keep {{ord.del.keepWord}}', 'ord.delKeep')
+    K(O, 'onClick="{{st.up}}"', 'ui.up')
+    K(O, 'onClick="{{st.down}}"', 'ui.down')
+
+    # step and the experiments
+    K('mods/step/slot-sheets.html', 'onClick="{{t.open}}"', 'step.treeOpen')
+    K('mods/step/slot-sheets.html', 'onClick="{{t.del}}"', 'step.treeDel')
+    K('mods/ord/part-field.html', 'onClick="{{x.pick}}"', 'ord.fieldPick')
+    K(O, 'title="{{x.desc}}" data-k="{{x.k}}" onClick="{{x.pick}}"', 'ord.usekrAs')
+    K('mods/fmea/slot-sheets.html', 'onClick="{{fmea.ex.addSample}}"', 'fmea.exAddSample')

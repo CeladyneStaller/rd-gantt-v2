@@ -1,10 +1,12 @@
 /* Random-walk check of a built board: renders, fires a random visible handler with a
    plausible event, repeats. Reports exceptions, view-model errors, suspicious text
    (undefined / NaN / [object …]), unresolved holes and handler sites never reached.
+   On a board with help (December 8) every button and link a render shows must have a key with words (test/dc.js's
+   help scan): a "help:" line counts them, and each one without is a problem. test/help.js runs this on those boards.
 
      node test/fuzz.js out/Main.dc.html [steps=4000] [seed=7]
 */
-const { Sim, textOf, where, jsWhere } = require('./dc');
+const { Sim, textOf, where, jsWhere, helpSeen } = require('./dc');
 
 const file = process.argv[2];
 const steps = Number(process.argv[3] || 4000);
@@ -74,4 +76,9 @@ if (missed.length) console.log('never reached (' + missed.length + '):', missed.
 console.log('unresolved holes at start:', [...initialUnresolved].slice(0, 40).map((u) => where(s.parsed, u)).join(' | ') || 'none');
 const later = [...unresolvedAll].filter((u) => !initialUnresolved.has(u));
 console.log('unresolved holes later:', later.slice(0, 40).map((u) => where(s.parsed, u)).join(' | ') || 'none');
+const hs = helpSeen();
+if (hs.on) {
+  console.log('help: ' + hs.n + ' buttons and links rendered, ' + hs.miss.size + ' without a key with words');
+  for (const [why, at] of hs.miss) add('HELP ' + why, at);
+}
 if (problems.size) { console.log('PROBLEMS (' + problems.size + '):'); for (const [k, v] of problems) console.log('- ' + k + (v ? '\n    ' + v : '')); process.exitCode = 1; } else console.log('no problems');

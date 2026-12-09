@@ -19,7 +19,7 @@ const DEF_DIV = SALES ? 'DIV-BD' : 'DIV-EL';
 const DEF_OBJ = SALES ? 'OBJ-BD-2026Q4-01' : 'OBJ-EL-2026Q4-01';
 const KIND = SALES ? 'biz' : 'rd';
 const KIND_WORD = SALES ? 'business' : 'R&D';
-const PICKER = SALES ? 'Choose a business division' : 'Choose an R&D division';
+const PICKER = 'key:exec.side.division';   // the division picker (its title went with help, December 8)
 const TODAY = s.c.D.today;
 
 /* ------------------------------------------------------------------ helpers */
@@ -281,9 +281,9 @@ s.step('A12 sheets: × closes, Escape closes (fixed), dimmed page asks before di
 s.step('A13 tabs replace the long page; initiative metrics start collapsed', () => {
   s.eq('tabs (Kanban its own tab and no Tasks tab since October 15; no Experiments tab in Sales since November 3; Orders on an objective switched on for them since November 9)', s.vals.sh.tabs.map((t) => t.label), ['Overview', 'Key results', 'Stage-gates', 'Kanban', 'Orders', 'RAID log'].concat(SALES ? [] : ['Experiments']));
   s.eq('initiative metrics collapsed at start', s.vals.initm.open, false);
-  s.click('Show initiative metrics');
+  s.click('key:initm.toggle');
   s.eq('expands', s.vals.initm.open, true);
-  s.click('Hide initiative metrics');
+  s.click('key:initm.toggle');
 });
 
 s.step('A14 build identification (today: window.__RD_BUILD)', () => {
@@ -1317,7 +1317,7 @@ if (EXEC) {
     const nm = RD.kpiName(k, pool());
     const imp = doc().kpiUpdates.filter((u) => u.kpiId === k.id && u.src && u.src.portal === 'analysis').sort((a, b) => b.timestamp - a.timestamp)[0];
     const chip = s.find('Show where the imported readings of ' + nm + ' came from');
-    s.ok(chip.attrs.title.indexOf(imp.src.sample) === 0 && chip.attrs.title.indexOf(imp.src.run_t.slice(0, 10)) > 0, 'chip tooltip: sample, conditions, run date');
+    s.ok(chip.attrs['data-note'].indexOf(imp.src.sample) === 0 && chip.attrs['data-note'].indexOf(imp.src.run_t.slice(0, 10)) > 0, 'chip note (on its card): sample, conditions, run date');
     s.click('Show where the imported readings of ' + nm + ' came from');
     const n = doc().kpiUpdates.filter((u) => u.kpiId === k.id && u.src && u.src.portal === 'analysis').length;
     s.expect(n > 1 ? 'Imported from analysis, ' + n + ' readings' : 'Imported from analysis');
@@ -1450,7 +1450,7 @@ s.step('G9 override a linked KPI: local name only, override target, inherited ta
   }
   openReadings();
   const AK = pool(), nm = RD.kpiName(m, AK);
-  s.click((m.hostType === 'stageGate' ? 'Edit the override for ' : 'Edit the override for ') + nm);
+  s.click((m.hostType === 'stageGate' ? 'key:kpi.override=' : 'key:kpi.override=') + nm);
   s.eq('override sheet', sheetKind(), 'kpi.override');
   const parent = AK.find((k) => k.id === m.linkParent);
   const inh = RD.effTarget(parent, AK);
@@ -1467,7 +1467,7 @@ s.step('G9 override a linked KPI: local name only, override target, inherited ta
   s.eq('the row shows the local name, Override tag', [api().table(s.c, ctx(), { type: m.hostType, id: m.hostId }, {}).rows.find((x) => x.id === m.id).name], ['H2 in O2 at stack outlet']);
   s.ok(hasToast('Override saved.'), 'toast');
   /* blank = inherit */
-  s.click('Edit the override for H2 in O2 at stack outlet');
+  s.click('key:kpi.override=H2 in O2 at stack outlet');
   s.type('Name here', ''); s.type('Override target', '');
   s.click('Save override');
   const r2 = doc().kpis.find((k) => k.id === m.id);

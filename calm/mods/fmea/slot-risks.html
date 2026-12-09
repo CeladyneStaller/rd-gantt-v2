@@ -6,7 +6,7 @@
       <span class="sub">{{fmea.reg.summary}}</span>
     </div>
     <sc-if value="{{fmea.reg.canEdit}}" hint-placeholder-val="{{true}}">
-      <div class="act"><button class="btn sm" type="button" onClick="{{fmea.reg.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add problem</button></div>
+      <div class="act"><button data-help="fmea.add" class="btn sm" type="button" onClick="{{fmea.reg.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add problem</button></div>
     </sc-if>
   </div>
   <div class="fmea-legend">RPN is severity × occurrence × detection, each scored 1 to 10. Below 100 is low, 100 to 199 medium, 200 or more high. Problems are sorted by their worst open RPN; resolved items and problems whose stage-gate has passed no longer count as open.</div>
@@ -17,7 +17,7 @@
         <div class="col g4 grow">
           <div class="fmea-ptl">
             <sc-if value="{{fp.hasGate}}" hint-placeholder-val="{{true}}"><span class="tag" title="{{fp.gateTitle}}">{{fp.gateTag}}</span></sc-if>
-            <sc-if value="{{fp.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk ink fmea-pt" type="button" title="Edit problem" autoFocus="{{fp.focus}}" onClick="{{fp.edit}}">{{fp.text}}</button></sc-if>
+            <sc-if value="{{fp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="fmea.problem" class="lnk ink fmea-pt" type="button" autoFocus="{{fp.focus}}" onClick="{{fp.edit}}">{{fp.text}}</button></sc-if>
             <sc-if value="{{!fp.canEdit}}" hint-placeholder-val="{{false}}"><span class="fmea-pt">{{fp.text}}</span></sc-if>
           </div>
           <div class="row wrap sub fmea-meta">
@@ -32,11 +32,11 @@
           <!--@include mods/fmea/part-status.html ST=fp.st-->
           <sc-if value="{{fp.canEdit}}" hint-placeholder-val="{{true}}">
             <div class="{{fp.moreCls}}" onKeyDown="{{fp.moreKey}}">
-              <button class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{fp.moreOpen}}" aria-label="{{fp.moreAria}}" title="More actions" onClick="{{fp.moreToggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+              <button data-help="fmea.more" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{fp.moreOpen}}" aria-label="{{fp.moreAria}}" onClick="{{fp.moreToggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
               <sc-if value="{{fp.moreOpen}}" hint-placeholder-val="{{false}}">
                 <div class="menu r fmea-more" role="menu" aria-label="Problem actions">
-                  <button class="mi" type="button" role="menuitem" onClick="{{fp.menuEdit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit problem</button>
-                  <button class="mi bad" type="button" role="menuitem" onClick="{{fp.menuDel}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Delete problem</button>
+                  <button data-help="fmea.edit" class="mi" type="button" role="menuitem" onClick="{{fp.menuEdit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit problem</button>
+                  <button data-help="fmea.del" class="mi bad" type="button" role="menuitem" onClick="{{fp.menuDel}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Delete problem</button>
                 </div>
               </sc-if>
             </div>
@@ -84,7 +84,7 @@
                       <div class="col g4">
                         <span class="{{fr.cause.tCls}}">{{fr.cause.text}}</span>
                         <sc-if value="{{fr.cause.hasMit}}" hint-placeholder-val="{{true}}"><span class="fmea-mit">{{fr.cause.mit}}</span></sc-if>
-                        <sc-if value="{{fr.cause.hap.has}}" hint-placeholder-val="{{false}}"><button class="{{fr.cause.hap.cls}}" type="button" title="{{fr.cause.hap.title}}" onClick="{{fr.cause.hap.open}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>{{fr.cause.hap.label}}</button></sc-if>
+                        <sc-if value="{{fr.cause.hap.has}}" hint-placeholder-val="{{false}}"><button data-help="fmea.happened" class="{{fr.cause.hap.cls}}" type="button" data-note="{{fr.cause.hap.title}}" onClick="{{fr.cause.hap.open}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>{{fr.cause.hap.label}}</button></sc-if>
 <!--@if exec-->
                         <!--@include mods/fmea/part-chips.html XS=fr.cause-->
 <!--@endif-->
@@ -96,14 +96,14 @@
                     <sc-if value="{{fr.hasCause}}" hint-placeholder-val="{{true}}">
                       <sc-if value="{{fr.cause.sod.edit}}" hint-placeholder-val="{{true}}">
                         <div class="{{fr.cause.sod.wrapCls}}" onKeyDown="{{fr.cause.sod.onKey}}">
-                          <button class="fmea-sodb" type="button" aria-haspopup="dialog" aria-expanded="{{fr.cause.sod.open}}" aria-label="{{fr.cause.sod.aria}}" title="{{fr.cause.sod.title}}" onClick="{{fr.cause.sod.toggle}}"><span class="faint">S</span><span>{{fr.cause.sod.s}}</span><span class="faint">O</span><span>{{fr.cause.sod.o}}</span><span class="faint">D</span><span>{{fr.cause.sod.d}}</span></button>
+                          <button data-help="fmea.sod" class="fmea-sodb" type="button" aria-haspopup="dialog" aria-expanded="{{fr.cause.sod.open}}" aria-label="{{fr.cause.sod.aria}}" data-note="{{fr.cause.sod.title}}" onClick="{{fr.cause.sod.toggle}}"><span class="faint">S</span><span>{{fr.cause.sod.s}}</span><span class="faint">O</span><span>{{fr.cause.sod.o}}</span><span class="faint">D</span><span>{{fr.cause.sod.d}}</span></button>
                           <sc-if value="{{fr.cause.sod.open}}" hint-placeholder-val="{{false}}">
                             <div class="pop fmea-sodp" role="dialog" aria-label="Rescore this cause">
                               <div class="h3">Rescore this cause</div>
                               <sc-for list="{{fr.cause.sod.fields}}" as="sf" hint-placeholder-count="3">
                                 <label class="fld">{{sf.label}}<select class="sel sm" value="{{sf.v}}" onChange="{{sf.on}}"><sc-for list="{{sf.opts}}" as="sfo" hint-placeholder-count="10"><option value="{{sfo.v}}" label="{{sfo.label}}"></option></sc-for></select></label>
                               </sc-for>
-                              <div class="row"><span class="fmea-rpn"><span class="fmea-rpnn">RPN {{fr.cause.rpn}}</span><span class="{{fr.cause.bandCls}}"><span class="dot"></span>{{fr.cause.bandWord}}</span></span><button class="btn sm push" type="button" onClick="{{fr.cause.sod.done}}">Done</button></div>
+                              <div class="row"><span class="fmea-rpn"><span class="fmea-rpnn">RPN {{fr.cause.rpn}}</span><span class="{{fr.cause.bandCls}}"><span class="dot"></span>{{fr.cause.bandWord}}</span></span><button data-help="fmea.sodDone" class="btn sm push" type="button" onClick="{{fr.cause.sod.done}}">Done</button></div>
                             </div>
                           </sc-if>
                         </div>
@@ -121,8 +121,8 @@
                     <sc-if value="{{fr.hasCause}}" hint-placeholder-val="{{true}}"><!--@include mods/fmea/part-status.html ST=fr.cause.st--></sc-if>
                   </td>
                   <td class="fmea-c-act">
-                    <sc-if value="{{fr.hasCause}}" hint-placeholder-val="{{true}}"><sc-if value="{{fr.cause.hap.can}}" hint-placeholder-val="{{true}}"><button class="btn xs ic q" type="button" aria-label="{{fr.cause.hap.raiseAria}}" title="It happened: raise an issue" onClick="{{fr.cause.hap.raise}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg></button></sc-if></sc-if>
-                    <sc-if value="{{fr.canDel}}" hint-placeholder-val="{{true}}"><button class="btn xs ic q" type="button" aria-label="{{fr.cause.delAria}}" title="Remove cause" onClick="{{fr.cause.del}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if>
+                    <sc-if value="{{fr.hasCause}}" hint-placeholder-val="{{true}}"><sc-if value="{{fr.cause.hap.can}}" hint-placeholder-val="{{true}}"><button data-help="fmea.raise" class="btn xs ic q" type="button" aria-label="{{fr.cause.hap.raiseAria}}" onClick="{{fr.cause.hap.raise}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg></button></sc-if></sc-if>
+                    <sc-if value="{{fr.canDel}}" hint-placeholder-val="{{true}}"><button data-help="fmea.causeDel" class="btn xs ic q" type="button" aria-label="{{fr.cause.delAria}}" onClick="{{fr.cause.del}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if>
                   </td>
                 </tr>
               </sc-for>

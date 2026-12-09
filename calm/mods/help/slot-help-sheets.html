@@ -1,0 +1,116 @@
+<sc-if value="{{help.sheet}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head help-head">
+    <div class="sh-title"><h2>Help</h2><span class="sub">{{help.sheet.crumb}}</span></div>
+    <label class="search help-sq"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><input type="search" aria-label="Search help" autoComplete="off" placeholder="Search help" value="{{help.sheet.q}}" onChange="{{help.sheet.onQ}}" onKeyDown="{{help.sheet.qKey}}"></label>
+    <button class="btn ic q" type="button" aria-label="Close" data-help="ui.close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body help-body">
+    <div class="seg help-nav" role="group" aria-label="Help sections">
+      <sc-for list="{{help.sheet.nav}}" as="n" hint-placeholder-count="4"><button type="button" aria-pressed="{{n.on}}" data-help="{{n.help}}" onClick="{{n.pick}}">{{n.label}}<sc-if value="{{n.dot}}" hint-placeholder-val="{{false}}"><span class="help-ndot" aria-hidden="true"></span></sc-if></button></sc-for>
+    </div>
+
+    <sc-if value="{{help.sheet.isPage}}" hint-placeholder-val="{{true}}">
+      <section class="col g16" aria-label="This page" data-k="help-page">
+        <sc-if value="{{help.sheet.page.cardsOff}}" hint-placeholder-val="{{false}}"><div class="note help-offrow" data-k="help-off"><span class="grow">Button descriptions are off in this browser.</span><button class="btn xs" type="button" data-help="help.cardsOn" onClick="{{help.sheet.page.cardsOn}}">Turn on</button></div></sc-if>
+        <div class="col g8"><h3 class="h2">{{help.sheet.page.title}}</h3><div class="help-intro">{{help.sheet.page.intro}}</div></div>
+        <sc-if value="{{help.sheet.page.hasGuides}}" hint-placeholder-val="{{true}}">
+          <div class="row wrap g8"><span class="sub">Guides for this page</span><sc-for list="{{help.sheet.page.guides}}" as="g" hint-placeholder-count="2"><button class="chip" type="button" data-help="help.guideStart" onClick="{{g.start}}">{{g.title}}</button></sc-for></div>
+        </sc-if>
+        <sc-for list="{{help.sheet.page.groups}}" as="grp" hint-placeholder-count="3">
+          <div class="col g8">
+            <div class="help-grp">{{grp.name}}</div>
+            <div class="help-rows">
+              <sc-for list="{{grp.rows}}" as="r" hint-placeholder-count="4">
+                <div class="{{r.cls}}" data-k="{{r.k}}">
+                  <div class="help-row-l"><span>{{r.label}}</span><sc-if value="{{r.isNew}}" hint-placeholder-val="{{false}}"><span class="help-new">{{r.newText}}</span></sc-if></div>
+                  <div class="col g2"><span class="help-row-d">{{r.does}}</span><sc-if value="{{r.hasWho}}" hint-placeholder-val="{{false}}"><span class="help-row-w">{{r.who}}</span></sc-if></div>
+                  <button class="btn xs q" type="button" data-help="help.showMe" onClick="{{r.show}}">Show me</button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <div class="hint">These are the words each button shows when you rest the pointer on it.</div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{help.sheet.isGuides}}" hint-placeholder-val="{{false}}">
+      <section class="col g12" aria-label="Guides" data-k="help-guides">
+        <div class="help-intro">Short walk-throughs of real jobs. Start one and it points at each button in turn, and ticks each step as you do it. Guides work on your real data, so what you change is saved.</div>
+        <div class="help-gcards">
+          <sc-for list="{{help.sheet.guides}}" as="g" hint-placeholder-count="4">
+            <div class="{{g.cls}}" data-k="{{g.k}}">
+              <div class="row g8"><span class="strong grow">{{g.title}}</span><span class="sub">{{g.meta}}</span></div>
+              <ol class="help-gsteps"><sc-for list="{{g.steps}}" as="st" hint-placeholder-count="3"><li>{{st.text}}</li></sc-for></ol>
+              <div class="row"><button class="btn sm" type="button" data-help="help.guideStart" onClick="{{g.start}}">Start guide</button></div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{help.sheet.isNews}}" hint-placeholder-val="{{false}}">
+      <section class="col" aria-label="What’s new" data-k="help-news">
+        <div class="help-intro help-nlead">{{help.sheet.news.lead}}</div>
+        <sc-for list="{{help.sheet.news.items}}" as="n" hint-placeholder-count="5">
+          <div class="{{n.cls}}">
+            <div class="help-ndate">{{n.date}}</div>
+            <div class="col g6">
+              <div class="row wrap g8"><span class="strong">{{n.title}}</span><sc-if value="{{n.fresh}}" hint-placeholder-val="{{false}}"><span class="help-new">New since your last visit</span></sc-if></div>
+              <div class="help-ntext">{{n.text}}</div>
+              <div class="row wrap g6"><sc-for list="{{n.apps}}" as="a" hint-placeholder-count="2"><span class="tag">{{a.t}}</span></sc-for><sc-if value="{{n.canShow}}" hint-placeholder-val="{{true}}"><button class="btn xs q push" type="button" data-help="help.showMe" onClick="{{n.show}}">Show me</button></sc-if></div>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{help.sheet.isCaps}}" hint-placeholder-val="{{false}}">
+      <section class="col g12" aria-label="Capabilities" data-k="help-caps">
+        <div class="row wrap g12"><span class="help-intro grow">{{help.sheet.caps.lead}}</span>
+          <div class="seg" role="group" aria-label="Which capabilities"><button type="button" aria-pressed="{{help.sheet.caps.allOn}}" data-help="help.capsAll" onClick="{{help.sheet.caps.pickAll}}">{{help.sheet.caps.allLabel}}</button><button type="button" aria-pressed="{{help.sheet.caps.mineOn}}" data-help="help.capsMine" onClick="{{help.sheet.caps.pickMine}}">{{help.sheet.caps.mineLabel}}</button></div>
+        </div>
+        <sc-for list="{{help.sheet.caps.groups}}" as="g" hint-placeholder-count="3">
+          <div class="col g8">
+            <div class="help-grp">{{g.area}}</div>
+            <div class="help-rows">
+              <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+                <div class="help-cap">
+                  <div class="col g2"><span class="help-ctext">{{it.text}}</span><sc-if value="{{it.hasWhere}}" hint-placeholder-val="{{true}}"><span class="sub">{{it.where}}</span></sc-if></div>
+                  <span class="{{it.whoCls}}">{{it.who}}</span>
+                  <span class="help-since"><sc-if value="{{it.isNew}}" hint-placeholder-val="{{false}}"><span class="help-new">{{it.since}}</span></sc-if><sc-if value="{{!it.isNew}}" hint-placeholder-val="{{true}}">{{it.since}}</sc-if></span>
+                  <button class="btn xs q" type="button" data-help="help.showMe" onClick="{{it.show}}">Show me</button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{help.sheet.isSearch}}" hint-placeholder-val="{{false}}">
+      <section class="help-found" aria-label="Search results" data-k="help-found">
+        <sc-if value="{{help.sheet.found.hasGuides}}" hint-placeholder-val="{{false}}">
+          <div class="col g8"><div class="help-grp">Guides</div><div class="row wrap g8"><sc-for list="{{help.sheet.found.guides}}" as="g" hint-placeholder-count="1"><button class="chip" type="button" data-help="help.guideStart" onClick="{{g.start}}">{{g.title}}, {{g.meta}}</button></sc-for></div></div>
+        </sc-if>
+        <sc-if value="{{help.sheet.found.hasWords}}" hint-placeholder-val="{{true}}">
+          <div class="col g8"><div class="help-grp">Buttons</div>
+            <div class="help-rows"><sc-for list="{{help.sheet.found.words}}" as="r" hint-placeholder-count="3"><div class="help-row" data-k="{{r.k}}"><div class="help-row-l"><span>{{r.label}}</span></div><div class="col g2"><span class="help-row-d">{{r.does}}</span><sc-if value="{{r.hasWho}}" hint-placeholder-val="{{false}}"><span class="help-row-w">{{r.who}}</span></sc-if></div><button class="btn xs q" type="button" data-help="help.showMe" onClick="{{r.show}}">Show me</button></div></sc-for></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{help.sheet.found.hasCaps}}" hint-placeholder-val="{{false}}">
+          <div class="col g8"><div class="help-grp">Capabilities</div>
+            <div class="help-rows"><sc-for list="{{help.sheet.found.caps}}" as="c" hint-placeholder-count="2"><div class="help-cap"><div class="col g2"><span class="help-ctext">{{c.text}}</span><span class="sub">{{c.where}}</span></div><span></span><span></span><button class="btn xs q" type="button" data-help="help.showMe" onClick="{{c.show}}">Show me</button></div></sc-for></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{help.sheet.found.hasNotes}}" hint-placeholder-val="{{false}}">
+          <div class="col g8"><div class="help-grp">What’s new</div>
+            <sc-for list="{{help.sheet.found.notes}}" as="n" hint-placeholder-count="1"><div class="help-news"><div class="help-ndate">{{n.date}}</div><div class="col g6"><span class="strong">{{n.title}}</span><div class="help-ntext">{{n.text}}</div></div></div></sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{help.sheet.found.none}}" hint-placeholder-val="{{false}}"><div class="empty">{{help.sheet.found.noneText}}</div></sc-if>
+        <div><button class="btn sm q" type="button" data-help="help.back" onClick="{{help.sheet.clearQ}}">Back to help</button></div>
+      </section>
+    </sc-if>
+  </div>
+</sc-if>

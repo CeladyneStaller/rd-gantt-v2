@@ -16,7 +16,7 @@
     <sc-for list="{{$KT.rows}}" as="kpi_r" hint-placeholder-count="2">
       <tr class="{{kpi_r.rowCls}}" data-k="{{kpi_r.dk}}">
         <td class="kpi-name">
-          <sc-if value="{{kpi_r.nameBtn}}" hint-placeholder-val="{{true}}"><button class="lnk ink kpi-nm" type="button" title="{{kpi_r.openTitle}}" onClick="{{kpi_r.open}}">{{kpi_r.name}}</button></sc-if>
+          <sc-if value="{{kpi_r.nameBtn}}" hint-placeholder-val="{{true}}"><button data-help="{{kpi_r.nameHelp}}" data-hid="{{kpi_r.id}}" class="lnk ink kpi-nm" type="button" onClick="{{kpi_r.open}}">{{kpi_r.name}}</button></sc-if>
           <sc-if value="{{!kpi_r.nameBtn}}" hint-placeholder-val="{{false}}"><span class="kpi-nm">{{kpi_r.name}}</span></sc-if>
           <sc-if value="{{kpi_r.hasBadges}}" hint-placeholder-val="{{false}}"><span class="kpi-badges"><sc-for list="{{kpi_r.badges}}" as="kpi_b" hint-placeholder-count="1"><span class="tag" title="{{kpi_b.title}}">{{kpi_b.label}}</span></sc-for></span></sc-if>
         </td>
@@ -25,11 +25,11 @@
           <sc-if value="{{kpi_r.editing}}" hint-placeholder-val="{{false}}">
             <!--@include mods/kpi/part-post.html KE=kpi_r.ed-->
           </sc-if>
-          <sc-if value="{{kpi_r.valBtn}}" hint-placeholder-val="{{true}}"><button class="{{kpi_r.curCls}}" type="button" aria-label="{{kpi_r.valAria}}" aria-expanded="{{kpi_r.valExpanded}}" title="{{kpi_r.valTitle}}" onClick="{{kpi_r.valClick}}">{{kpi_r.valText}}</button></sc-if>
+          <sc-if value="{{kpi_r.valBtn}}" hint-placeholder-val="{{true}}"><button data-help="kpi.value" data-hid="{{kpi_r.id}}" class="{{kpi_r.curCls}}" type="button" aria-label="{{kpi_r.valAria}}" aria-expanded="{{kpi_r.valExpanded}}" onClick="{{kpi_r.valClick}}">{{kpi_r.valText}}</button></sc-if>
           <sc-if value="{{kpi_r.showStatic}}" hint-placeholder-val="{{false}}"><span class="{{kpi_r.curCls}}" title="{{kpi_r.curTitle}}">{{kpi_r.cur}}</span></sc-if>
           <sc-if value="{{kpi_r.hasSub}}" hint-placeholder-val="{{false}}"><div class="{{kpi_r.subCls}}">{{kpi_r.sub}}</div></sc-if>
 <!--@if exec-->
-          <sc-if value="{{kpi_r.chip}}" hint-placeholder-val="{{false}}"><button class="kpi-chip" type="button" aria-expanded="{{kpi_r.chipOpen}}" aria-label="{{kpi_r.chipAria}}" title="{{kpi_r.chipTitle}}" onClick="{{kpi_r.toggleProv}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Analysis</button></sc-if>
+          <sc-if value="{{kpi_r.chip}}" hint-placeholder-val="{{false}}"><button data-help="kpi.prov" class="kpi-chip" type="button" aria-expanded="{{kpi_r.chipOpen}}" aria-label="{{kpi_r.chipAria}}" data-note="{{kpi_r.chipTitle}}" onClick="{{kpi_r.toggleProv}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Analysis</button></sc-if>
 <!--@endif-->
         </td>
         <td class="kpi-score">
@@ -44,10 +44,10 @@
           <td class="kpi-acts">
             <sc-if value="{{kpi_r.hasMenu}}" hint-placeholder-val="{{true}}">
               <div class="above">
-                <button class="btn xs ic q" type="button" aria-label="{{kpi_r.menuAria}}" title="{{kpi_r.menuAria}}" aria-haspopup="menu" aria-expanded="{{kpi_r.menuOpen}}" onClick="{{kpi_r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                <button data-help="kpi.menu" class="btn xs ic q" type="button" aria-label="{{kpi_r.menuAria}}" aria-haspopup="menu" aria-expanded="{{kpi_r.menuOpen}}" onClick="{{kpi_r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                 <sc-if value="{{kpi_r.menuOpen}}" hint-placeholder-val="{{false}}">
                   <div class="menu r kpi-menu" role="menu">
-                    <sc-for list="{{kpi_r.menu}}" as="kpi_m" hint-placeholder-count="3"><button class="{{kpi_m.cls}}" type="button" role="menuitem" onClick="{{kpi_m.fn}}">{{kpi_m.label}}</button></sc-for>
+                    <sc-for list="{{kpi_r.menu}}" as="kpi_m" hint-placeholder-count="3"><button data-help="{{kpi_m.help}}" class="{{kpi_m.cls}}" type="button" role="menuitem" onClick="{{kpi_m.fn}}">{{kpi_m.label}}</button></sc-for>
                   </div>
                 </sc-if>
               </div>
@@ -82,10 +82,10 @@
 <sc-if value="{{$KT.empty}}" hint-placeholder-val="{{false}}"><div class="kpi-empty">{{$KT.emptyText}}</div></sc-if>
 <sc-if value="{{$KT.hasFoot}}" hint-placeholder-val="{{true}}">
   <div class="kpi-foot">
-    <sc-if value="{{$KT.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn xs q" type="button" onClick="{{$KT.add}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{$KT.addLabel}}</button></sc-if>
-    <sc-if value="{{$KT.canLink}}" hint-placeholder-val="{{true}}"><button class="btn xs q" type="button" onClick="{{$KT.link}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>{{$KT.linkLabel}}</button></sc-if>
+    <sc-if value="{{$KT.canAdd}}" hint-placeholder-val="{{true}}"><button data-help="kpi.add" class="btn xs q" type="button" onClick="{{$KT.add}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{$KT.addLabel}}</button></sc-if>
+    <sc-if value="{{$KT.canLink}}" hint-placeholder-val="{{true}}"><button data-help="kpi.link" class="btn xs q" type="button" onClick="{{$KT.link}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>{{$KT.linkLabel}}</button></sc-if>
 <!--@if exec-->
-    <sc-if value="{{$KT.canConnect}}" hint-placeholder-val="{{false}}"><button class="btn xs q" type="button" onClick="{{$KT.connect}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Connect data</button></sc-if>
+    <sc-if value="{{$KT.canConnect}}" hint-placeholder-val="{{false}}"><button data-help="kpi.connect" class="btn xs q" type="button" onClick="{{$KT.connect}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Connect data</button></sc-if>
 <!--@endif-->
   </div>
 </sc-if>

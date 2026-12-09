@@ -5,17 +5,17 @@
           <div class="col g6">
             <sc-for list="{{ord.settings.rows}}" as="p" hint-placeholder-count="2"><div class="col g2" data-k="{{p.k}}"><span class="strong">{{p.name}}</span><span class="sub">{{p.sub}}</span></div></sc-for>
           </div>
-          <div class="row"><button class="btn sm" type="button" onClick="{{ord.settings.open}}">{{ord.settings.label}}</button></div>
+          <div class="row"><button data-help="ord.settingsOpen" class="btn sm" type="button" onClick="{{ord.settings.open}}">{{ord.settings.label}}</button></div>
           <div class="hint">{{ord.settings.hint}}</div>
         </section>
         <sc-if value="{{ord.settings.po}}" hint-placeholder-val="{{false}}">
           <section class="sh-sec" aria-label="PO numbers" data-k="ord-posettings">
             <h3>PO numbers</h3>
             <div class="sub">{{ord.settings.po.text}}</div>
-            <div class="row"><button class="btn sm" type="button" onClick="{{ord.settings.po.open}}">{{ord.settings.po.label}}</button></div>
+            <div class="row"><button data-help="ord.poOpen" class="btn sm" type="button" onClick="{{ord.settings.po.open}}">{{ord.settings.po.label}}</button></div>
             <sc-if value="{{ord.settings.po.renum}}" hint-placeholder-val="{{false}}"><div class="col g6" data-k="ord-renum">
               <span class="sub">{{ord.settings.po.renum.text}}</span>
-              <sc-if value="{{ord.settings.po.renum.open}}" hint-placeholder-val="{{false}}"><div class="row"><button class="btn sm" type="button" onClick="{{ord.settings.po.renum.open}}">Renumber by customer…</button></div></sc-if>
+              <sc-if value="{{ord.settings.po.renum.open}}" hint-placeholder-val="{{false}}"><div class="row"><button data-help="ord.renumberCustomer" class="btn sm" type="button" onClick="{{ord.settings.po.renum.open}}">Renumber by customer…</button></div></sc-if>
             </div></sc-if>
           </section>
         </sc-if>
@@ -23,7 +23,7 @@
           <section class="sh-sec" aria-label="Serial numbers" data-k="ord-snsettings">
             <h3>Serial numbers</h3>
             <div class="sub">{{ord.settings.sn.text}}</div>
-            <sc-if value="{{ord.settings.sn.open}}" hint-placeholder-val="{{false}}"><div class="row"><button class="btn sm" type="button" onClick="{{ord.settings.sn.open}}">Name their units…</button></div></sc-if>
+            <sc-if value="{{ord.settings.sn.open}}" hint-placeholder-val="{{false}}"><div class="row"><button data-help="ord.nameTheirUnits" class="btn sm" type="button" onClick="{{ord.settings.sn.open}}">Name their units…</button></div></sc-if>
           </section>
         </sc-if>
         <sc-if value="{{ord.settings.deleted}}" hint-placeholder-val="{{false}}">
@@ -42,7 +42,7 @@
             <sc-if value="{{ord.settings.fixes.none}}" hint-placeholder-val="{{false}}"><div class="hint">{{ord.settings.fixes.noneText}}</div></sc-if>
             <div class="col g8"><sc-for list="{{ord.settings.fixes.rows}}" as="x" hint-placeholder-count="2"><div class="col g2" data-k="{{x.k}}"><span class="strong">{{x.head}}</span><span>{{x.what}}</span><span class="sub">{{x.why}}</span></div></sc-for></div>
             <sc-if value="{{ord.settings.fixes.hasMore}}" hint-placeholder-val="{{false}}"><div class="hint">{{ord.settings.fixes.more}}</div></sc-if>
-            <sc-if value="{{ord.settings.fixes.has}}" hint-placeholder-val="{{false}}"><div class="row"><a class="btn sm" href="{{ord.settings.fixes.href}}" download="{{ord.settings.fixes.file}}" data-k="ord-fixes-csv">Download the list</a></div></sc-if>
+            <sc-if value="{{ord.settings.fixes.has}}" hint-placeholder-val="{{false}}"><div class="row"><a data-help="ord.fixesDownload" class="btn sm" href="{{ord.settings.fixes.href}}" download="{{ord.settings.fixes.file}}" data-k="ord-fixes-csv">Download the list</a></div></sc-if>
           </section>
         </sc-if>
 </sc-if>

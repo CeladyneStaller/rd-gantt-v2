@@ -564,10 +564,10 @@ if (APP === 'exec') {
     s.ok(hasToast('PO-1043: Built and tested is done on the order.'), 'told');
     s.eq('the order moves on to Shipped', s.ns.ORD.view(byNo(1043), { today: s.c.D.today, P: s.c.D.portfolio, users: s.c.D.roster.users }).curRow.name, 'Shipped');
     s.c.setState({ toasts: [] }); s.render();
-    s.click('View or edit the completion', { within: 'gate-' + g.id });
+    s.click('key:gates.completion', { within: 'gate-' + g.id });
     s.click('Un-complete gate', ED);
     s.eq('un-completed: the step is open again', [g.actualDate, st().doneOn, hasToast('PO-1043: Built and tested is open again on the order.')], [null, undefined, true]);
-    s.click('View or edit the completion', { within: 'gate-' + bound().gateOf.agree.id });
+    s.click('key:gates.completion', { within: 'gate-' + bound().gateOf.agree.id });
     s.eq('the agreement gate follows the order: its completion is read-only', [s.vals.gates.shComp.canEdit, s.vals.gates.shComp.savedJust], [false, 'Done on PO-1043']);
     s.c.closeAllSheets(); s.render();
     tab(); openRow(1043, 'Ridgeline Power');
@@ -1947,7 +1947,7 @@ if (APP === 'sales') {
     /* PO-1043 ships its first stack: the value moves; so would the target, were an order added or left out */
     s.c.mutate((Dd) => { Dd.orders.orders[byNo(1043).id].shipments.push({ id: 'sh13', on: D('2026-10-13'), lines: [{ lineId: 'l1', qty: 1 }], by: 'toru@celadyne.com' }); }); s.render();
     s.eq('a stack shipped: $102,300 of $303,300', [kRow(KR, k.name).cur, kRow(KR, k.name).score], ['$102,300', '34']);
-    s.click('Edit KPI ' + k.name);
+    s.click('key:kpi.name=' + k.name);
     s.type('Total, target', '150000', ED);
     s.click('Save', ED);
     s.eq('a target typed: the row says it, and scores against it', [kRow(KR, k.name).crit, kRow(KR, k.name).score, kpisOn(DK, KR).find((x) => x.id === k.id).target], ['≥ $150,000', '68', 150000]);

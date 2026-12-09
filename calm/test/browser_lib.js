@@ -75,6 +75,7 @@ const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: 
 /* a random walk of real clicks, typing and choices, never leaving the page */
 async function walk(p, steps, seed, errors) {
   let x = seed;
+  walk.cards = 0;   /* help's cards seen on the way (December 8): the walk rests the pointer now and then */
   const rand = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
   const VALUES = ['', '1', '42', '2026-11-05', 'abc', '75', 'Renamed item', '2027Q1', '-3', '0.5'];
   let acted = 0;
@@ -112,6 +113,11 @@ async function walk(p, steps, seed, errors) {
     const el = p.locator('[data-walk="' + pick + '"]');
     try {
       const info = await el.evaluate((e) => ({ tag: e.tagName, type: e.type || '' }));
+      if (rand() < 0.12) {
+        await el.hover({ timeout: 600 });
+        await p.waitForTimeout(520);
+        if (await p.locator('.help-card').count()) walk.cards++;
+      }
       if (rand() < 0.06) await p.keyboard.press('Escape');
       else if (info.tag === 'SELECT') {
         const vals = await el.evaluate((e) => Array.from(e.options).map((o) => o.value));

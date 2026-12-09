@@ -561,20 +561,20 @@ const KPI = (function () {
     const menuItems = [];
     if (editable && !T.planLocked) {
       if (member) {
-        menuItems.push({ label: 'Edit override', cls: 'mi', fn: () => { C.closeMenus(); openOverride(C, ctx, k.id); } });
-        menuItems.push({ label: 'Unlink', cls: 'mi', fn: () => { C.closeMenus(); unlink(C, ctx, k.id); } });
+        menuItems.push({ label: 'Edit override', help: 'kpi.miOverride', cls: 'mi', fn: () => { C.closeMenus(); openOverride(C, ctx, k.id); } });
+        menuItems.push({ label: 'Unlink', help: 'kpi.miUnlink', cls: 'mi', fn: () => { C.closeMenus(); unlink(C, ctx, k.id); } });
       } else {
-        menuItems.push({ label: isGate ? 'Edit target' : 'Edit KPI', cls: 'mi', fn: () => { C.closeMenus(); openTarget(C, ctx, { type: k.hostType, id: k.hostId }, k.id); } });
+        menuItems.push({ label: isGate ? 'Edit target' : 'Edit KPI', help: isGate ? 'kpi.miEditTarget' : 'kpi.miEdit', cls: 'mi', fn: () => { C.closeMenus(); openTarget(C, ctx, { type: k.hostType, id: k.hostId }, k.id); } });
       }
-      if (isStat) menuItems.push({ label: 'Readings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });
-      menuItems.push({ label: isGate ? 'Delete target' : 'Delete KPI', cls: 'mi bad', fn: () => { C.closeMenus(); del(C, ctx, k.id); } });
-    } else if (editable && isStat) menuItems.push({ label: 'Readings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });   // locked: readings stay open
+      if (isStat) menuItems.push({ label: 'Readings', help: 'kpi.miReadings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });
+      menuItems.push({ label: isGate ? 'Delete target' : 'Delete KPI', help: isGate ? 'kpi.miDelTarget' : 'kpi.miDel', cls: 'mi bad', fn: () => { C.closeMenus(); del(C, ctx, k.id); } });
+    } else if (editable && isStat) menuItems.push({ label: 'Readings', help: 'kpi.miReadings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });   // locked: readings stay open
     const row = {
       id: k.id, _s: s,
       dk: 'kpi:' + k.id,
       hl: !!(C.state.kpi_hl && C.state.kpi_hl === k.id),
       rowCls: 'kpi-row' + ((C.state.kpi_hl && C.state.kpi_hl === k.id) ? ' hl' : '') + (rdOpen ? ' open' : ''),
-      name, nameBtn: editable && !T.planLocked, openTitle: member ? 'Edit the override for ' + name : (isGate ? 'Edit target ' : 'Edit KPI ') + name,
+      name, nameBtn: editable && !T.planLocked, nameHelp: member ? 'kpi.override' : 'kpi.name', openTitle: member ? 'Edit the override for ' + name : (isGate ? 'Edit target ' : 'Edit KPI ') + name,
       open: () => openEdit(C, ctx, k.id),
       badges, hasBadges: badges.length > 0,
       crit, critTag, hasCritTag: !!critTag,
@@ -896,7 +896,7 @@ const KPI = (function () {
       const nm = t.name || '(unnamed)';
       return {
         id: 'draft-' + i, _s: null, dk: 'kpi-draft:' + i, hl: false, rowCls: 'kpi-row draft',
-        name: nm, nameBtn: editable, openTitle: 'Edit target ' + nm,
+        name: nm, nameBtn: editable, nameHelp: 'kpi.name', openTitle: 'Edit target ' + nm,
         open: () => openTarget(C, ctx, host, null, { value: t, onSave: (nt) => { const l = list.slice(); l[i] = nt; set(l); } }),
         badges: [], hasBadges: false,
         crit: critText(t.direction, t.target, t.unit || '', isBin), critTag: '', hasCritTag: false,
@@ -911,8 +911,8 @@ const KPI = (function () {
         hasMenu: editable, menuId, menuOpen: C.isMenu(menuId), menuAria: 'Actions for ' + nm,
         toggleMenu: () => C.toggleMenu(menuId),
         menu: editable ? [
-          { label: 'Edit target', cls: 'mi', fn: () => { C.closeMenus(); openTarget(C, ctx, host, null, { value: t, onSave: (nt) => { const l = list.slice(); l[i] = nt; set(l); } }); } },
-          { label: 'Remove target', cls: 'mi bad', fn: () => { C.closeMenus(); const l = list.slice(); l.splice(i, 1); set(l); C.toast('Target removed.', 'ok'); } }
+          { label: 'Edit target', help: 'kpi.miEditTarget', cls: 'mi', fn: () => { C.closeMenus(); openTarget(C, ctx, host, null, { value: t, onSave: (nt) => { const l = list.slice(); l[i] = nt; set(l); } }); } },
+          { label: 'Remove target', help: 'kpi.miDelTarget', cls: 'mi bad', fn: () => { C.closeMenus(); const l = list.slice(); l.splice(i, 1); set(l); C.toast('Target removed.', 'ok'); } }
         ] : [],
         drawer: null, provOpen: false, prov: null
       };

@@ -76,7 +76,7 @@ s.step('Latest readings on the Overview', () => {
 });
 
 s.step('A latest reading opens the Readings sheet at its KPI', () => {
-  s.click('Show Cell voltage at 2 A/cm² in the readings panel');
+  s.click('key:kpi.latestRow=~Cell voltage at 2 A/cm²');
   s.eq('readings sheet', s.c.sheet().kind, 'kpi.all');
   s.ok(row(s, CV).hl, 'the KPI is highlighted');
   s.click('Done');
@@ -288,7 +288,7 @@ s.step('Add a KPI: validation, then saved exactly like today', () => {
 
 s.step('Edit target: statistical with read count, statistic and a borrowed sample', () => {
   const id = global.NEWK;
-  s.click('Edit KPI Open-circuit voltage');
+  s.click('key:kpi.name=Open-circuit voltage');
   s.expect('Edit KPI');
   s.click('Statistical');
   s.type('Read count', '0');
@@ -312,7 +312,7 @@ s.step('Edit target: statistical with read count, statistic and a borrowed sampl
 
 s.step('Edit target: binary clears direction, target, unit and statistics', () => {
   const id = global.NEWK;
-  s.click('Edit KPI Open-circuit voltage');
+  s.click('key:kpi.name=Open-circuit voltage');
   s.click('Binary (pass or fail)');
   s.expectNot('Readings come from');
   s.click('Save KPI');
@@ -344,7 +344,7 @@ s.step('Stacked sheets: Back returns to Readings, Close closes the top sheet, En
   s.expect('KPI saved.');
   const k = doc(s).kpis.find((x) => x.name === 'Crossover at 10 bar');
   s.eq('saved with Enter', [k.hostId, k.direction, k.target], [KR3, 'down', 0.5]);
-  s.click('Edit KPI Crossover at 10 bar');
+  s.click('key:kpi.name=Crossover at 10 bar');
   s.type('Name', 'Crossover at 10 barg');
   s.key('Name', 'Enter');
   s.eq('renamed with Enter', kpi(s, k.id).name, 'Crossover at 10 barg');
@@ -381,7 +381,7 @@ s.step('Gate target with a range: min / max and average ± width %', () => {
   const k = doc(s).kpis.find((x) => ids0.indexOf(x.id) < 0);
   s.eq('range record', [k.hostType, k.hostId, k.direction, k.target, 'rangeSpec' in k, k.unit], ['stageGate', SGA2, 'range', { lo: 6, hi: 10 }, false, 'µm']);
   s.eq('range target text', row(s, k.id).crit, '6 to 10 µm');
-  s.click('Edit target Plate flatness');
+  s.click('key:kpi.name=Plate flatness');
   s.click('Average ± width %');
   s.type('Average', '8');
   s.click('Save target');
@@ -392,7 +392,7 @@ s.step('Gate target with a range: min / max and average ± width %', () => {
   const k2 = kpi(s, k.id);
   s.eq('pct range record', [k2.target, k2.rangeSpec], [{ lo: 6, hi: 10 }, { mode: 'pct', center: 8, pct: 50 }]);
   /* reopening keeps the entry mode */
-  s.click('Edit target Plate flatness');
+  s.click('key:kpi.name=Plate flatness');
   s.eq('round-trips the mode', [s.vals.kpi.tg.isPct, s.vals.kpi.tg.rangeCenter, s.vals.kpi.tg.rangePct], [true, '8', '50']);
   s.click('Cancel');
   /* range scoring: 100 inside, linear to 0 one width outside */
@@ -406,7 +406,7 @@ s.step('Gate target with a range: min / max and average ± width %', () => {
 
 s.step('Delete a target from its sheet (confirm says what is lost)', () => {
   const id = global.FLAT;
-  s.click('Edit target Plate flatness');
+  s.click('key:kpi.name=Plate flatness');
   s.click('Delete target', { within: 'Editor' });
   s.expect('Delete “Plate flatness”?');
   s.expect('Its 1 reading will be deleted too. This can’t be undone.');
@@ -452,7 +452,7 @@ s.step('Link a metric: tree, defaults, priority, write like today', () => {
 
 s.step('Override a linked KPI: local name and target', () => {
   const id = global.MEM;
-  s.click('Edit the override for Cell voltage at 2 A/cm²');
+  s.click('key:kpi.override=Cell voltage at 2 A/cm²');
   s.expect('Linked KPI');
   s.expect('Inherits “Cell voltage at 2 A/cm²” (decrease, V) from key result “Demonstrate cell-to-cell uniformity across the 10-cell build”. Link: contribute, priority 1.');
   s.expect('Inherited target: ≤ 1.85 V.');
@@ -544,13 +544,13 @@ s.step('Override a range target on a task, unlink and delete from the override s
   s.expect('Linked to gate “Second-source bipolar plate trial” (contribute).');
   const m = doc(s).kpis.find((x) => ids0.indexOf(x.id) < 0);
   s.eq('task member', [m.hostType, m.hostId, m.objectiveId, row(s, m.id).crit], ['task', TASK, 'OBJ-EL-2026Q4-02', '6 to 10 mΩ·cm²']);
-  s.click('Edit the override for Interfacial contact resistance');
+  s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Back');
-  s.click('Edit the override for Interfacial contact resistance');
+  s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Close');
-  s.click('Edit the override for Interfacial contact resistance');
+  s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Cancel');
-  s.click('Edit the override for Interfacial contact resistance');
+  s.click('key:kpi.override=Interfacial contact resistance');
   s.expect('Inherited target: 6 to 10 mΩ·cm².');
   s.type('Override minimum', '7');
   s.click('Save override');
@@ -563,7 +563,7 @@ s.step('Override a range target on a task, unlink and delete from the override s
   s.type('New value for Interfacial contact resistance', '8');
   s.key('New value for Interfacial contact resistance', 'Enter');
   s.eq('range scoring against the override = engine', row(s, m.id).score, round(RD.kpiScoreParts(kpi(s, m.id), pool(s), emOf(s)).score));
-  s.click('Edit the override for Interfacial contact resistance');
+  s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Unlink');
   s.expect('Unlinked.');
   const u = kpi(s, m.id);
@@ -575,7 +575,7 @@ s.step('Override a range target on a task, unlink and delete from the override s
   const ids1 = doc(s).kpis.map((k) => k.id);
   s.click('Link');
   const m2 = doc(s).kpis.find((x) => ids1.indexOf(x.id) < 0);
-  s.click('Edit the override for Interfacial contact resistance');
+  s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Delete KPI', { within: 'Editor' });
   s.click('Delete KPI', { within: 'Delete “Interfacial contact resistance”?' });
   s.expect('KPI deleted.');
@@ -820,7 +820,7 @@ r.step('Read-only: values visible, editing blocked with the read-only message', 
   r.eq('values shown', [row(r, XO).cur, row(r, CV).cur], ['0.62%', '1.825 V']);
   r.ok(!r.has('Add KPI') && !r.has('Link a metric') && !r.has('Connect data'), 'no add, link or connect');
   r.ok(!r.has('Actions for Cell voltage at 2 A/cm²'), 'no row menu');
-  r.ok(!r.has('Edit KPI Cell voltage at 2 A/cm²'), 'names are not editors');
+  r.ok(!r.has('key:kpi.name=Cell voltage at 2 A/cm²'), 'names are not editors');
   r.ok(!r.has(POST('H₂ in O₂'), IN(r)), 'single values are not editable');
   r.click(READS('Cell voltage at 2 A/cm²'), IN(r));
   r.expect('Read-only view — editing is disabled.');
@@ -1061,13 +1061,13 @@ c.step('chain to the product: a borrowed sample is named, and isn’t this KPI�
   c.render();
 });
 c.step('chain to the product: the override sheet names each KPI on the way up', () => {
-  c.click('Edit the override for Rated stack power', { within: 'kpi:' + g1.id });
+  c.click('key:kpi.override=Rated stack power', { within: 'kpi:' + g1.id });
   c.expect('Inherits “Rated stack power” (increase, kW) from product Tera stack, through ' + KR1S + ' and model Tera 25-30-R5 spec. Link: contribute, priority ' + kpi(c, g1.id).linkPriority + '.');
   c.click('Cancel');
 });
 c.step('chain to the product: deleting KR1 re-links its gates to the model, keeping the target they showed', () => {
   /* KR1's KPI overrides the model's 25 kW: SG-A1's target shows 26 kW */
-  c.click('Edit the override for Rated stack power', { within: 'kpi:' + k1.id });
+  c.click('key:kpi.override=Rated stack power', { within: 'kpi:' + k1.id });
   c.type('Override target', '26');
   c.click('Save override');
   c.expect('Override saved.');
@@ -1215,7 +1215,7 @@ r.step('Read by: a product KPI and a model’s specification read Cell voltage; 
   r.clean('read by');
 });
 r.step('deleting it says the product and the model stop reading it, beside the milestone (Cancel keeps it)', () => {
-  r.click('Edit KPI Cell voltage at 2 A/cm²');
+  r.click('key:kpi.name=Cell voltage at 2 A/cm²');
   r.click('Delete KPI', { within: 'Editor' });
   const body = r.c.state.dlg.body;
   r.ok(body.indexOf('The milestone target “Cell voltage at 2 A/cm²” reads its value from this KPI. ') >= 0, 'the milestone target, as before: ' + body);
@@ -1322,7 +1322,7 @@ s.step('Sales: drawer remove and new batch, edit and delete targets, override an
   s.eq('removed', readsOf(s, k.id).length, 1);
   s.key('New reading for Pilot proposals out', 'Escape');
   /* edit to a range with average ± width, then delete it from the sheet */
-  s.click('Edit KPI Pilot proposals out');
+  s.click('key:kpi.name=Pilot proposals out');
   s.click('Range');
   s.click('Average ± width %');
   s.type('Average', '4');
@@ -1330,14 +1330,14 @@ s.step('Sales: drawer remove and new batch, edit and delete targets, override an
   s.expect('Full credit from 3 to 5 (width 2); zero one width outside.');
   s.key('Name', 'Enter');
   s.eq('range saved', [kpi(s, k.id).target, kpi(s, k.id).rangeSpec], [{ lo: 3, hi: 5 }, { mode: 'pct', center: 4, pct: 50 }]);
-  s.click('Edit KPI Pilot proposals out');
+  s.click('key:kpi.name=Pilot proposals out');
   s.click('Delete KPI', { within: 'Editor' });
   s.expect('Its 1 reading will be deleted too. This can’t be undone.');
   s.click('Delete KPI', { within: 'Delete “Pilot proposals out”?' });
   s.eq('deleted with its readings', [!!kpi(s, k.id), readsOf(s, k.id).length], [false, 0]);
   /* the linked member made above: override, then unlink from the row menu */
   const m = doc(s).kpis.find((x) => x.linkParent === 'KPI-BD-01-1');
-  s.click('Edit the override for Signed pilot capacity');
+  s.click('key:kpi.override=Signed pilot capacity');
   s.type('Override target', '2');
   s.type('Name here', 'Pilot MW this quarter');
   s.click('Save override');
@@ -1376,7 +1376,7 @@ s.step('Sales: sheet navigation, statistic and sample fields, latest readings', 
   s.click('Close');
   s.click('Done');
   s.eq('all closed', s.c.state.sheets.length, 0);
-  s.click('Show Qualified pipeline value in the readings panel');
+  s.click('key:kpi.latestRow=~Qualified pipeline value');
   s.ok(row(s, PV).hl, 'highlighted from the Overview');
 });
 
@@ -1429,21 +1429,21 @@ s.step('Sales: blank blur cancels; range by min / max; a gate links to it and ov
   s.click('Link');
   const m = doc(s).kpis.find((x) => ids1.indexOf(x.id) < 0);
   s.eq('gate member', [m.hostType, m.hostId, m.linkParent, m.linkType, row(s, m.id).crit], ['stageGate', GATE, k.id, 'contribute', '2 to 6 $M']);
-  s.click('Edit the override for Deal size band');
+  s.click('key:kpi.override=Deal size band');
   s.click('Back');
-  s.click('Edit the override for Deal size band');
+  s.click('key:kpi.override=Deal size band');
   s.click('Close');
-  s.click('Edit the override for Deal size band');
+  s.click('key:kpi.override=Deal size band');
   s.click('Cancel');
   s.eq('override sheet closed', s.c.state.sheets.map((x) => x.kind), ['kpi.all']);
-  s.click('Edit the override for Deal size band');
+  s.click('key:kpi.override=Deal size band');
   s.expect('Inherited target: 2 to 6 $M.');
   s.type('Override minimum', '3');
   s.type('Override maximum', '5');
   s.click('Save override');
   s.expect('Override saved.');
   s.eq('range override', [kpi(s, m.id).target, row(s, m.id).crit, row(s, m.id).critTag], [{ lo: 3, hi: 5 }, '3 to 5 $M', 'Override']);
-  s.click('Edit the override for Deal size band');
+  s.click('key:kpi.override=Deal size band');
   s.click('Delete target', { within: 'Editor' });
   s.click('Delete target', { within: 'Delete “Deal size band”?' });
   s.expect('Target deleted.');

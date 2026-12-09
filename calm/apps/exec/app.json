@@ -14,6 +14,7 @@
     "apps/exec/shell.js"
   ],
   "mods": [
+    "help",
     "kpi",
     "pull",
     "kr",
@@ -30,5 +31,6 @@
     "xokr",
     "plk"
   ],
-  "flags": []
+  "flags": [],
+  "help": true
 }

@@ -31,12 +31,12 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
-    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
-    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
-    spec: ['sspec', 'scomp', 'ssub', 'ssrc'],
-    mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
-    orders: ['gates', 'ord', 'plk'],
+    exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
+    spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
+    mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
+    orders: ['help', 'gates', 'ord', 'plk'],
     portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
@@ -73,6 +73,7 @@ const USG = (function () {
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
     'okrl.link': 'Link to the objective above',
     'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
+    'help.main': 'Help',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
     'ssrc.pick': 'Read from objective KPIs', 'ssrc.add': 'Add product KPIs from objective KPIs',

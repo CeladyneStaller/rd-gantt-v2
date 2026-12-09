@@ -1,0 +1,57 @@
+# What’s new
+<!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
+
+## 2026-12-08 · Hover help and the Help button
+apps: execution, sales, my projects
+show: help.open
+Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do.
+
+## 2026-12-08 · Product KPIs read objective KPIs
+apps: product spec, execution, sales, my projects
+A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it.
+
+## 2026-12-08 · Key results score targets from Product spec
+apps: execution, sales, my projects, planning
+A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met.
+
+## 2026-12-08 · Plan lock
+apps: planning, execution, sales
+show: plk.head
+An objective’s plan locks a set number of days into its quarter, or when the CTO or CEO locks it. Then its key results change through Revise OKR and its stage-gates through Revise plan, each with a reason, and every change is a version in Plan history. Readings, check-ins and passing gates stay open.
+
+## 2026-12-08 · Product types by model
+apps: planning, orders, execution, sales
+A product’s type can vary by model, so HP membrane can be sold as membrane, CCM and MEA. An order line takes its model’s type, and Planning’s Structure has a Type column.
+
+## 2026-12-07 · Layered OKRs
+apps: planning, execution, sales
+show: xokr.putUnder
+An objective can sit under another and count toward one of its key results, directly or through its KPIs. The objective’s head says what it sits under, and Put it under another objective… sets the link.
+
+## 2026-12-07 · The RAID log
+apps: execution, sales
+show: exec.tab.risks
+The Risks tab is now the RAID log: risks (the FMEA), assumptions, issues and dependencies for each objective. The head counts what needs attention.
+
+## 2026-12-07 · My Projects opens on this quarter
+apps: my projects
+My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter.
+
+## 2026-12-05 · Tentative goals
+apps: planning, execution, sales
+Planning can mark an initiative or a milestone tentative while it waits on a decision, a grant or a budget say. Tentative work stays out of division and company scores, and Execution and Sales leave tentative objectives out of their lists.
+
+## 2026-12-04 · Chains of linked KPIs
+apps: execution, sales, product spec
+show: gates.addLink
+Link a gate’s target to a key result’s KPI, and that KPI to a model’s or product’s: a reading posted on the gate now reaches the product. The Linked badge names the whole path.
+
+## 2026-12-02 · How an order line was made
+apps: orders, execution
+show: exec.tab.orders
+The technical update records each CCM, unitized CCM and MEA line’s build: base membrane, coatings, decal presses and catalyst tapes, a row per unit. It writes the line’s production notes as you type.
+
+## 2026-11-24 · Revise plan handles whole workstreams
+apps: execution
+show: gates.hist.revise
+Revise plan adds, renames and removes whole workstreams as well as gates, and comparing two versions names them.

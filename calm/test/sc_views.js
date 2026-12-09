@@ -471,7 +471,7 @@ s.step('Risks rows and Current step open the app\'s tab (Sales: Risks only, sinc
   s.click('~Link to this view');
   s.click('Open in a new tab');
   if (SALES) { s.eq('Sales: no Current step, so no way to Experiments', [s.has('Open experiments'), s.has((el) => el.attrs['data-k'] === 'ov-step')], [false, false]); s.clean('app links'); return; }
-  s.eq('Current step says where it goes', s.find('Open experiments').attrs.title, 'Opens the Experiments tab of ' + APPWORD + ' in a new tab');
+  s.eq('Current step says where it goes', s.find('Open experiments').attrs['data-note'], 'Opens the Experiments tab of ' + APPWORD + ' in a new tab');
   s.click('Open experiments');
   s.eq('the whole app on Experiments', [s.c.state.view, s.c.ctx.tab], ['', 'exp']);
   s.clean('app links');

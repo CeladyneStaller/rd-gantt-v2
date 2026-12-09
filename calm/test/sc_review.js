@@ -53,7 +53,7 @@ const under = (label) => {
 };
 const link = (txt) => (el) => el.tag === 'button' && /\breview-link\b/.test(el.attrs.class || '') && textOf(el).indexOf(txt) >= 0;
 const chip = (label) => (el) => el.tag === 'button' && /\breview-chip\b/.test(el.attrs.class || '') && textOf(el).indexOf(label) === 0;
-const seg = (title) => (el) => el.tag === 'button' && /\breview-seg\b/.test(el.attrs.class || '') && el.attrs.title === title;
+const seg = (name) => (el) => el.tag === 'button' && /\breview-seg\b/.test(el.attrs.class || '') && el.attrs['aria-label'] === name;   // its title became its name (help, December 8)
 const byStatus = (list) => { const c = { off: 0, risk: 0, ok: 0, none: 0, done: 0, cancelled: 0 }; list.forEach((x) => { c[x[2]] += x[3]; }); return c; };
 const toasts = () => (s.c.state.toasts || []).map((t) => t.text);
 
@@ -266,7 +266,7 @@ s.step('chips, Needs attention and the bars filter by status', () => {
   const krOff = items().filter((x) => x.type === 'kr' && x.status === 'off').length;
   s.click(seg('Off track: ' + krOff + '. Select to show only these.'));
   s.eq('a bar segment filters too', s.c.state.review_sel, ['off']);
-  s.ok(s.has((el) => /\breview-seg\b/.test(el.attrs.class || '') && el.attrs.title === 'Off track: ' + krOff + '. Select to stop filtering by it.'), 'and offers to stop');
+  s.ok(s.has((el) => /\breview-seg\b/.test(el.attrs.class || '') && el.attrs['aria-label'] === 'Off track: ' + krOff + '. Select to stop filtering by it.'), 'and offers to stop');
   s.click(seg('Off track: ' + krOff + '. Select to stop filtering by it.'));
   s.eq('again: no filter', s.c.state.review_sel, []);
   s.type('Filter rows by name', SALES ? 'Clearwater' : 'Durability screen');
@@ -314,15 +314,15 @@ s.step('grouped by type: workstream and swimlane headings, each folds; filters k
     s.eq('a heading\'s rows say only the owner', shown().filter((r) => /in-sub/.test(r.cls) && !r.tid).map((r) => r.sub), ['Toru', 'Toru', 'Toru', 'Priya', 'Toru', 'Priya', 'Unassigned']);
     s.eq('the section line names the board', group('Kanban').sub, 'Component lock board, 2 swimlanes');
     s.ok(s.has((el) => el.attrs['data-k'] === 'review-sub:lane:BRD-EL-LOCK:lane-hw'), 'headings are drawn rows');
-    s.click('Collapse Stack hardware');
+    s.click('key:review.sub=~Stack hardware');
     s.eq('a swimlane folds', [under('Kanban')['Stack hardware'], heads('Kanban')[0].subToggleLabel, heads('Kanban')[0].subOpen], [[], 'Expand Stack hardware', false]);
     s.eq('remembered for this objective, grouping and swimlane', s.c.state.review_gc[LOCK + ':type:tile:lane:BRD-EL-LOCK:lane-hw'], true);
     s.eq('the section still counts its tiles', group('Kanban').count, '7');
-    s.click('Expand Stack hardware');
+    s.click('key:review.sub=~Stack hardware');
     s.eq('and unfolds', under('Kanban')['Stack hardware'].length, 4);
-    s.click('Collapse Workstream A: Component lock');
+    s.click('key:review.sub=~Workstream A Component lock');
     s.eq('a workstream folds too', under('Stage-gates')['Workstream A'], []);
-    s.click('Expand Workstream A: Component lock');
+    s.click('key:review.sub=~Workstream A Component lock');
     s.click(chip('At risk'));
     s.eq('a status filter keeps only headings with rows', [V().groups.map((g) => g.label), heads('Kanban').map(headText)], [['Kanban'], ['Soft goods 1']]);
     s.click('Clear filters');
@@ -339,12 +339,12 @@ s.step('grouped by type: workstream and swimlane headings, each folds; filters k
     s.click('Type', { within: 'Group rows by' });
     s.eq('back to type: the headings return', heads('Kanban').length, 3);
   } else {
-    s.click('Collapse Mobility');
+    s.click('key:review.sub=~Mobility');
     s.eq('a swimlane folds', [under('Kanban').Mobility, s.c.state.review_gc[DEF_OBJ + ':type:tile:lane:BRD-BD-PIPE:lane-mo']], [[], true]);
-    s.click('Expand Mobility');
-    s.click('Collapse Workstream A: Pilot readiness');
+    s.click('key:review.sub=~Mobility');
+    s.click('key:review.sub=~Workstream A Pilot readiness');
     s.eq('the workstream folds', under('Stage-gates')['Workstream A'], []);
-    s.click('Expand Workstream A: Pilot readiness');
+    s.click('key:review.sub=~Workstream A Pilot readiness');
     s.click(chip('Off track'));
     s.eq('a status filter keeps only headings with rows', heads('Kanban').map(headText), ['Industrial gas 1', 'Mobility 1']);
     s.click('Clear filters');
@@ -368,10 +368,10 @@ s.step('rows with detail expand; off track and at risk start open; Expand all an
   s.eq('then offers Collapse all', V().expandLabel, 'Collapse all');
   s.click('Collapse all');
   s.eq('Collapse all closes them', kidsShown().length, 0);
-  s.click('Collapse Key results');
+  s.click('key:review.group=~Key results');
   s.eq('a section folds', [group('Key results').open, shown().filter((r) => /^KR/.test(r.tid)).length], [false, 0]);
   s.eq('remembered for this objective and grouping', s.c.state.review_gc[DEF_OBJ + ':type:kr'], true);
-  s.click('Expand Key results');
+  s.click('key:review.group=~Key results');
   s.eq('and unfolds', group('Key results').open, true);
   s.clean('expanding');
 });

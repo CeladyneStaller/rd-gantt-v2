@@ -2,11 +2,11 @@
   <td class="raid-c-no"><span class="raid-no">{{$I.tag}}</span></td>
   <td class="raid-c-main">
     <div class="col g4">
-      <sc-if value="{{$I.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk ink raid-t" type="button" title="Edit issue" autoFocus="{{$I.focus}}" onClick="{{$I.edit}}">{{$I.title}}</button></sc-if>
+      <sc-if value="{{$I.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="raid.issue" class="lnk ink raid-t" type="button" autoFocus="{{$I.focus}}" onClick="{{$I.edit}}">{{$I.title}}</button></sc-if>
       <sc-if value="{{!$I.canEdit}}" hint-placeholder-val="{{false}}"><span class="raid-t">{{$I.title}}</span></sc-if>
       <sc-if value="{{$I.hasDetail}}" hint-placeholder-val="{{false}}"><span class="sub">{{$I.detail}}</span></sc-if>
       <sc-if value="{{$I.hasFrom}}" hint-placeholder-val="{{true}}">
-        <sc-if value="{{$I.fromLink}}" hint-placeholder-val="{{true}}"><button class="lnk raid-fol" type="button" onClick="{{$I.fromGo}}">{{$I.from}}</button></sc-if>
+        <sc-if value="{{$I.fromLink}}" hint-placeholder-val="{{true}}"><button data-help="raid.from" class="lnk raid-fol" type="button" onClick="{{$I.fromGo}}">{{$I.from}}</button></sc-if>
         <sc-if value="{{!$I.fromLink}}" hint-placeholder-val="{{false}}"><span class="sub">{{$I.from}}</span></sc-if>
       </sc-if>
       <sc-if value="{{$I.hasBlocks}}" hint-placeholder-val="{{true}}"><span class="row g4 wrap raid-blocks"><span class="raid-k">Blocks</span><sc-for list="{{$I.blocks}}" as="bk" hint-placeholder-count="2"><span class="tag" title="{{bk.title}}">{{bk.t}}</span></sc-for></span></sc-if>

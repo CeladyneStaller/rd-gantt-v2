@@ -1,0 +1,7 @@
+#!/bin/sh
+# help's fast check before a commit (CONTRACT.md §10): keys and words on the built boards in calm/out and their
+# sources, guides, pages, capabilities, RELEASES.md and the stamps, without the boards' random walks.
+# Turn it on with:  git config core.hooksPath ops/hooks
+# It checks the boards as last built: run `python3 build.py` in calm/ after changing a template or a help.js.
+cd "$(git rev-parse --show-toplevel)/calm" || exit 1
+exec node test/help.js --static

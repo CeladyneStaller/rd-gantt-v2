@@ -14,6 +14,7 @@
     "apps/orders/shell.js"
   ],
   "mods": [
+    "help",
     "gates",
     "ord",
     "plk"

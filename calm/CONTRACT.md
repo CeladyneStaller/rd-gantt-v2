@@ -213,7 +213,9 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
   domain terms (Key result, KPI, Stage-gate, Workstream, FMEA, RPN, Logic tree, Key read). Keep the
   real app's message text where it is already plain; rewrite the cryptic ones.
 - **Icons**: inline SVG, 24-unit viewBox, `stroke="currentColor"`, stroke-width 1.8–2, round caps,
-  `aria-hidden="true"`, 16–18 px. Icon-only buttons need `aria-label` and `title`.
+  `aria-hidden="true"`, 16–18 px. Icon-only buttons need `aria-label` and `data-help`, and no `title`: the help card
+  is their tooltip, and with cards off the name shows after 0.7 s (§10). In an app whose Help isn't on yet (Orders,
+  Planning, Product spec and the Usage page until help's patch 2) their own icon buttons keep `title`.
   plus `<path d="M12 5v14M5 12h14"></path>`, close `<path d="M6 6l12 12M18 6L6 18"></path>`,
   more `<circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle>` (fill="currentColor", stroke none),
   chevron-down `<path d="M6 9l6 6 6-6"></path>`, chevron-right `<path d="M9 6l6 6-6 6"></path>`,
@@ -252,6 +254,9 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
    assert the visible result AND the data (`s.c.D…`) AND the numbers against the engine. Cover every
    checklist item you implemented, read-only behaviour, and Sales differences. Run it for every app
    your module is built into. It must pass.
+4. The help check must pass: `node test/help.js` (in run_all, so in `python build.py --check`; `--static` for its
+   fast part) and `test/sc_help.js` on Main, Sales-A and Mine-A (§10). Every suite run on a board with Help also
+   asserts, once, that every button and link it rendered has a key with words.
 
 ```js
 const { Sim, done } = require('./dc');
@@ -263,6 +268,7 @@ s.click('Save key result');
 s.expect('Hold 2 A/cm² for 100 h');           // anywhere on screen
 s.eq('KR count', s.c.D.docs['EXEC-DIV-EL'].keyResults.length, 6);
 s.click('~Add', { within: 'KR-EL-2026Q4-01-1' });  // ~ = substring; within = ancestor aria-label/title/data-k/id
+s.click('key:gates.mark@SG-EL-2026Q4-01-2'); // by help key (§10) and its data-hid; key:kr.row=~Durability adds a text query
 s.clean('after adding a KR');                  // no undefined/NaN/objects on screen, no view errors
 done();
 ```
@@ -281,3 +287,54 @@ parity review works, so be exact and honest.
 Final report (your last message): what you built (files), checklist counts (done / changed / not
 done), test results (scenario pass count, fuzz summary), anything you need from the kit/shell/another
 module, and known gaps. No narration of your process.
+
+## 10. Help
+
+Every `<button>` and `<a>` carries `data-help="<key>"`, its key starting with your folder's name (`gates.mark`), or `ui.`
+for the shared Close, Cancel and Back (and Done, Save, Dismiss, More actions, Move up and Move down). A backdrop behind
+a menu or panel carries `data-help="none"`. Its words go in your folder's `help.js`:
+- `label`;
+- `does`: what it does and what happens next, in one or two sentences, in §6's copy rules;
+- `who`, when not everyone signed in can use it;
+- `off`, when it can be disabled (or `data-off` with the reason);
+- a line per app that says it differently (`sales:`).
+
+No `title` on a keyed button: the card is its tooltip, and information a title carried goes in `data-note`. A new task
+people do on purpose gets a guide step or a capability line; a changed one updates them. A new page or tab gets its
+This page entry and at least one guide (the Usage page none).
+
+Every patch that changes a page adds a note at the top of `calm/RELEASES.md`: the date and title, the apps, the buttons
+to show, and what you can do now. Use `quiet: yes` for a fix nobody needs to read about. A Usage page change gets a note
+naming only usage, and nothing outside `apps/usage` names the Usage page or counting.
+
+Before delivering: `python build.py --help-reviewed` (naming any folder whose code changed but whose words didn't need
+to), `python build.py --release`, then `python build.py --check`.
+
+```js
+HELP.words({
+  'gates.mark': {
+    label: 'Mark complete',
+    does: 'Record that this gate passed, with the date and why. A gate whose targets are all met passes on its own, so this is for passing it by hand.',
+    who: 'edit',
+    off: 'Read-only view: open the app without ?readonly to mark gates.',
+    page: 'gates', group: 'A gate',
+    find: 'pass a gate, complete a gate, pass it by hand'
+  }
+});
+```
+
+- **Fields:** `label`; `does` (320 characters at most); `who`: `all`, `edit`, `owner`, `okr`, `lead`, `admin` or a
+  sentence; `off`; `page`, a page or a list of them; `group`, one for all its pages or one per page; `find`, more words
+  search should match; `open`, a key to click first so Show me can point at it (a menu's item: the menu); `where`, said
+  when Show me can't point at it (a sheet that needs a row). A word may name no page: it is on no This page.
+- **App lines:** `sales:`, `mine:`, `orders:`, `plan:` hold the fields that app says differently. `{ page: [] }` there
+  keeps the word off that app's This page (a button that app doesn't show).
+- **Keys from the view model** (`data-help="{{t.help}}"`) are written out in the JS, never built from the label: a
+  string in a `help:` field, or in a field named `…Help:` (`nameHelp: 'kpi.override'`), or a value of a table named
+  `…_HKEYS` (`SHELL_TAB_HKEYS`). The check reads the JS that way to know which keys it names.
+- **`data-hid="{{id}}"`** on a button that acts on one item, so Show me, Do it now and guides point at that row's.
+- **Apps whose Help isn't on yet** (`"help": true` in `app.json` turns it on: exec, sales and mine): the kit is in every
+  page, so the shared modules' keyed buttons get their cards there; their own buttons may stay unkeyed until then, but a
+  keyed one needs words.
+- **Help writes nothing but this browser's storage** (`rd_help_cards`, `rd_help_seen`, `rd_help_guide`; LIVE.md): no
+  save, no `/prefs`. A guide's steps are the person's own clicks and saves.

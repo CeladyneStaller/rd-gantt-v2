@@ -405,5 +405,18 @@ a real broker on this machine are described in `test/live/README.md`.
   and My Projects show "Read by Tera stack" on a KPI that is read (`C.srcReaders`, kit/core.js), and deleting it, its
   key result, its gate or its workstream says Product spec stops reading it. Milestone targets keep their rules.
 
+- Help (December 8, help's patch 1: `kit/help.js`, `mods/help`, each folder's `help.js`, `RELEASES.md`;
+  claude/help-rollout-plan.md, CONTRACT.md §10): every button and link in Execution, Sales and My Projects has a key
+  (`data-help`), and its words show on a card 0.48 s after the pointer rests on it (0.35 s by keyboard, 0.09 s from one
+  button to the next): what it does, who can use it, and why it's off when it is. Stop describing buttons on a card,
+  or Settings › Appearance, turns the cards off in this browser for every app; icon buttons then show their name. ?
+  on the top bar opens Help on the tab you're on: This page (each button's words, with Show me), Guides (twelve,
+  each step ticking as you do it for real; one in progress carries on after a reload for a day), What's new (from
+  `RELEASES.md`, with a dot and a banner until read) and What you can do (by who is signed in). The top-bar search
+  answers from Help too, and Do it now opens the sheet for it. Help writes nothing but this browser's storage
+  (`rd_help_cards`, `rd_help_seen`, `rd_help_guide`): no save and no `/prefs`; opening Help is counted like any sheet.
+  Orders and Planning show the cards of the modules they share with Execution (orders, plan lock, layered OKRs) from
+  now; their own buttons, and Product spec's and the Usage page's, keep today's tooltips until patch 2.
+
 Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
 future release turns away tabs left open on this one.

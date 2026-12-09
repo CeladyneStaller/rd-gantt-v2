@@ -6,13 +6,13 @@
     <div class="act">
 <!--@if exec-->
 <!--@else-->
-      <sc-if value="{{gates.tab.canRecommit}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{gates.tab.recommit}}">Build revised plan</button></sc-if>
+      <sc-if value="{{gates.tab.canRecommit}}" hint-placeholder-val="{{false}}"><button data-help="gates.recommit" class="btn sm" type="button" onClick="{{gates.tab.recommit}}">Build revised plan</button></sc-if>
 <!--@endif-->
       <sc-if value="{{gates.tab.canAdd}}" hint-placeholder-val="{{true}}">
-        <button class="btn sm" type="button" onClick="{{gates.tab.addWs}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add workstream</button>
-        <button class="btn sm pri" type="button" onClick="{{gates.tab.addGate}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
+        <button data-help="gates.addWs" class="btn sm" type="button" onClick="{{gates.tab.addWs}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add workstream</button>
+        <button data-help="gates.addGate" class="btn sm pri" type="button" onClick="{{gates.tab.addGate}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
       </sc-if>
-      <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><sc-if value="{{plk.gates.locked}}" hint-placeholder-val="{{false}}"><button class="btn sm q" type="button" onClick="{{plk.gates.hist}}">Plan history</button><sc-if value="{{plk.gates.canRevise}}" hint-placeholder-val="{{true}}"><button class="btn sm pri" type="button" onClick="{{plk.gates.revise}}">Revise plan</button></sc-if></sc-if></sc-if>
+      <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><sc-if value="{{plk.gates.locked}}" hint-placeholder-val="{{false}}"><button data-help="gates.lockHist" class="btn sm q" type="button" onClick="{{plk.gates.hist}}">Plan history</button><sc-if value="{{plk.gates.canRevise}}" hint-placeholder-val="{{true}}"><button data-help="gates.lockRevise" class="btn sm pri" type="button" onClick="{{plk.gates.revise}}">Revise plan</button></sc-if></sc-if></sc-if>
     </div>
   </div>
   <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><div class="plk-notewrap"><div class="{{plk.gates.noteCls}}" data-k="plk-gatenote"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{plk.gates.note}}</span></div></div></sc-if>
@@ -24,8 +24,8 @@
         <div class="col g2 grow"><span class="strong">Revised plan active</span><span>{{gates.tab.cu.text}}</span></div>
         <sc-if value="{{gates.tab.cu.canEdit}}" hint-placeholder-val="{{true}}">
           <div class="row g4">
-            <button class="btn sm" type="button" onClick="{{gates.tab.cu.revise}}">Revise</button>
-            <button class="btn sm q" type="button" onClick="{{gates.tab.cu.clear}}">Clear plan</button>
+            <button data-help="gates.cuRevise" class="btn sm" type="button" onClick="{{gates.tab.cu.revise}}">Revise</button>
+            <button data-help="gates.cuClear" class="btn sm q" type="button" onClick="{{gates.tab.cu.clear}}">Clear plan</button>
           </div>
         </sc-if>
       </div>
@@ -51,12 +51,12 @@
             <sc-if value="{{ws.renErr}}" hint-placeholder-val="{{false}}"><span class="err">{{ws.renErr}}</span></sc-if>
           </sc-if>
           <sc-if value="{{ws.notRenaming}}" hint-placeholder-val="{{true}}">
-            <sc-if value="{{ws.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk ink gates-wsname" type="button" title="Rename workstream" onClick="{{ws.startRen}}">{{ws.name}}</button></sc-if>
+            <sc-if value="{{ws.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="gates.ws.name" data-hid="{{ws.id}}" class="lnk ink gates-wsname" type="button" onClick="{{ws.startRen}}">{{ws.name}}</button></sc-if>
             <sc-if value="{{!ws.canEdit}}" hint-placeholder-val="{{false}}"><span class="gates-wsname">{{ws.name}}</span></sc-if>
           </sc-if>
         </div>
         <sc-if value="{{ws.canEdit}}" hint-placeholder-val="{{true}}">
-          <button class="chip" type="button" aria-label="{{ws.chainTitle}}" title="{{ws.chainTitle}}" onClick="{{ws.toggleChain}}">
+          <button data-help="gates.ws.chain" data-hid="{{ws.id}}" class="chip" type="button" aria-label="{{ws.chainTitle}}" onClick="{{ws.toggleChain}}">
             <sc-if value="{{ws.chained}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></sc-if>
             <sc-if value="{{!ws.chained}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.7 14l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M8.3 10l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path><path d="M4 4l16 16"></path></svg></sc-if>
             {{ws.chainLabel}}
@@ -69,18 +69,18 @@
           <span class="sub num">{{ws.passedText}}</span>
         </div>
         <sc-if value="{{ws.canEdit}}" hint-placeholder-val="{{true}}">
-          <button class="btn sm q" type="button" aria-label="{{ws.addLabel}}" title="{{ws.addLabel}}" onClick="{{ws.addGate}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
+          <button data-help="gates.ws.addGate" data-hid="{{ws.id}}" class="btn sm q" type="button" aria-label="{{ws.addLabel}}" onClick="{{ws.addGate}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
           <div class="above">
-            <button class="btn sm ic q" type="button" aria-label="{{ws.menuLabel}}" title="Workstream actions" aria-haspopup="menu" aria-expanded="{{ws.menuOpen}}" onClick="{{ws.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+            <button data-help="gates.ws.menu" data-hid="{{ws.id}}" class="btn sm ic q" type="button" aria-label="{{ws.menuLabel}}" aria-haspopup="menu" aria-expanded="{{ws.menuOpen}}" onClick="{{ws.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
             <sc-if value="{{ws.showMenu}}" hint-placeholder-val="{{false}}">
               <div class="menu r" role="menu" aria-label="{{ws.menuLabel}}" style="top: 34px">
-                <button class="mi" type="button" role="menuitem" onClick="{{ws.edit}}">Edit workstream</button>
+                <button data-help="gates.ws.edit" class="mi" type="button" role="menuitem" onClick="{{ws.edit}}">Edit workstream</button>
 <!--@if exec-->
-                <sc-if value="{{ws.canUp}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{ws.up}}">Move up</button></sc-if>
-                <sc-if value="{{ws.canDown}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{ws.down}}">Move down</button></sc-if>
+                <sc-if value="{{ws.canUp}}" hint-placeholder-val="{{false}}"><button data-help="gates.ws.up" class="mi" type="button" role="menuitem" onClick="{{ws.up}}">Move up</button></sc-if>
+                <sc-if value="{{ws.canDown}}" hint-placeholder-val="{{false}}"><button data-help="gates.ws.down" class="mi" type="button" role="menuitem" onClick="{{ws.down}}">Move down</button></sc-if>
 <!--@endif-->
                 <div class="msep"></div>
-                <button class="mi bad" type="button" role="menuitem" onClick="{{ws.del}}">Delete workstream</button>
+                <button data-help="gates.ws.del" class="mi bad" type="button" role="menuitem" onClick="{{ws.del}}">Delete workstream</button>
               </div>
             </sc-if>
           </div>
@@ -98,7 +98,7 @@
               <div class="gates-main">
                 <div class="row wrap g4 gates-title">
                   <span class="tid">{{g.label}}</span>
-                  <button class="lnk ink gates-name" type="button" autoFocus="{{g.focus}}" onClick="{{g.open}}">{{g.name}}</button>
+                  <button data-help="gates.name" data-hid="{{g.id}}" class="lnk ink gates-name" type="button" autoFocus="{{g.focus}}" onClick="{{g.open}}">{{g.name}}</button>
                   <sc-if value="{{g.hasMark}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{g.vmarkTitle}}">{{g.vmark}}</span></sc-if>
                   <sc-if value="{{g.committed}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{g.committedTitle}}">Committed</span></sc-if>
                   <sc-if value="{{g.recommitted}}" hint-placeholder-val="{{false}}"><span class="tag" title="Re-committed by the revised plan">Re-committed</span></sc-if>
@@ -120,16 +120,16 @@
                 <span class="track sm"><span class="{{g.fillCls}}" style="{{g.fillStyle}}"></span><sc-if value="{{g.hasHatch}}" hint-placeholder-val="{{false}}"><span class="hatch" style="{{g.hatchStyle}}"></span></sc-if></span>
               </div>
               <div class="gates-cell gates-done">
-                <sc-if value="{{g.canMark}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" aria-label="{{g.markLabel}}" title="{{g.markLabel}}" onClick="{{g.markComplete}}">Mark complete</button></sc-if>
-                <sc-if value="{{g.isPassed}}" hint-placeholder-val="{{false}}"><button class="lnk {{g.passedCls}}" type="button" title="View or edit the completion" onClick="{{g.completion}}">{{g.passedText}}</button></sc-if>
+                <sc-if value="{{g.canMark}}" hint-placeholder-val="{{true}}"><button data-help="gates.mark" data-hid="{{g.id}}" class="btn sm" type="button" aria-label="{{g.markLabel}}" onClick="{{g.markComplete}}">Mark complete</button></sc-if>
+                <sc-if value="{{g.isPassed}}" hint-placeholder-val="{{false}}"><button data-help="gates.completion" data-hid="{{g.id}}" class="lnk {{g.passedCls}}" type="button" onClick="{{g.completion}}">{{g.passedText}}</button></sc-if>
               </div>
               <div class="gates-tgts">
                 <sc-if value="{{g.hasTargets}}" hint-placeholder-val="{{true}}">
-                  <button class="gates-tog" type="button" aria-expanded="{{g.openStr}}" onClick="{{g.toggle}}"><svg class="{{g.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>Targets<span class="sub">{{g.metText}}</span></button>
+                  <button data-help="gates.targets" data-hid="{{g.id}}" class="gates-tog" type="button" aria-expanded="{{g.openStr}}" onClick="{{g.toggle}}"><svg class="{{g.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>Targets<span class="sub">{{g.metText}}</span></button>
                 </sc-if>
                 <sc-if value="{{g.noTargets}}" hint-placeholder-val="{{false}}">
                   <sc-if value="{{g.canEdit}}" hint-placeholder-val="{{true}}">
-                    <div class="row wrap g4"><button class="btn xs q" type="button" onClick="{{g.addTarget}}">Add a target</button><button class="btn xs q" type="button" onClick="{{g.addLink}}">Add linked KPI</button></div>
+                    <div class="row wrap g4"><button data-help="gates.addTarget" data-hid="{{g.id}}" class="btn xs q" type="button" onClick="{{g.addTarget}}">Add a target</button><button data-help="gates.addLink" data-hid="{{g.id}}" class="btn xs q" type="button" onClick="{{g.addLink}}">Add linked KPI</button></div>
                   </sc-if>
                   <sc-if value="{{!g.canEdit}}" hint-placeholder-val="{{false}}"><span class="sub">No targets on this gate.</span></sc-if>
                 </sc-if>
@@ -142,15 +142,15 @@
             </div>
             <sc-if value="{{g.hasMenu}}" hint-placeholder-val="{{true}}">
               <div class="above">
-                <button class="btn sm ic q" type="button" aria-label="{{g.menuLabel}}" title="Gate actions" aria-haspopup="menu" aria-expanded="{{g.menuOpen}}" onClick="{{g.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                <button data-help="gates.menu" data-hid="{{g.id}}" class="btn sm ic q" type="button" aria-label="{{g.menuLabel}}" aria-haspopup="menu" aria-expanded="{{g.menuOpen}}" onClick="{{g.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                 <sc-if value="{{g.showMenu}}" hint-placeholder-val="{{false}}">
                   <div class="menu r" role="menu" aria-label="{{g.menuLabel}}" style="top: 34px">
-<sc-if value="{{g.canEdit}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{g.dup}}">Duplicate gate</button></sc-if>
+<sc-if value="{{g.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="gates.dup" class="mi" type="button" role="menuitem" onClick="{{g.dup}}">Duplicate gate</button></sc-if>
 <!--@if exec-->
-                    <button class="mi" type="button" role="menuitem" onClick="{{g.connect}}">Connect data</button>
+                    <button data-help="gates.connect" class="mi" type="button" role="menuitem" onClick="{{g.connect}}">Connect data</button>
 <!--@endif-->
 <sc-if value="{{g.canEdit}}" hint-placeholder-val="{{true}}"><div class="msep"></div>
-<button class="mi bad" type="button" role="menuitem" onClick="{{g.del}}">Delete gate</button></sc-if>
+<button data-help="gates.del" class="mi bad" type="button" role="menuitem" onClick="{{g.del}}">Delete gate</button></sc-if>
                   </div>
                 </sc-if>
               </div>
@@ -174,7 +174,7 @@
     <sc-if value="{{gates.hist.has}}" hint-placeholder-val="{{true}}"><span class="cnt">{{gates.hist.count}}</span></sc-if>
     <sc-if value="{{gates.hist.hasHeld}}" hint-placeholder-val="{{false}}"><span class="sub">{{gates.hist.held}}</span></sc-if>
     <sc-if value="{{gates.hist.canRevise}}" hint-placeholder-val="{{true}}">
-      <div class="act"><button class="btn sm" type="button" onClick="{{gates.hist.revise}}">Revise plan</button></div>
+      <div class="act"><button data-help="gates.hist.revise" class="btn sm" type="button" onClick="{{gates.hist.revise}}">Revise plan</button></div>
     </sc-if>
   </div>
   <sc-for list="{{gates.hist.rows}}" as="h" hint-placeholder-count="2">
@@ -188,7 +188,7 @@
         <span class="sub">{{h.date}}</span>
         <sc-if value="{{h.hasChips}}" hint-placeholder-val="{{false}}"><div class="row wrap g4"><sc-for list="{{h.chips}}" as="c" hint-placeholder-count="2"><span class="{{c.cls}}">{{c.t}}</span></sc-for></div></sc-if>
       </div>
-      <button class="btn sm" type="button" onClick="{{h.cmp}}">{{h.cmpLabel}}</button>
+      <button data-help="gates.hist.cmp" class="btn sm" type="button" onClick="{{h.cmp}}">{{h.cmpLabel}}</button>
     </div>
   </sc-for>
   <sc-if value="{{gates.hist.none}}" hint-placeholder-val="{{false}}">

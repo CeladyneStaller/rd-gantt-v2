@@ -43,6 +43,7 @@
    Services the shell provides:
      MODS.<mod>.search(C, ctx, q) -> [{ label, sub, go }]   header search. Results are grouped under
          MODS.<mod>.searchLabel (or SHELL_SEARCH_LABELS[mod]) after the shell's own Objectives group;
+         MODS.<mod>.searchGroups(C, ctx, q) -> [{ label, items }] for a module with several groups (mods/help);
          the query is cleared before go() runs; a module whose search throws is skipped.
      Escape inside a sheet closes the top sheet; an input that handles Escape itself calls
          e.preventDefault(). Sheets do not close on a backdrop click (today's rule: no click-off).
@@ -135,6 +136,8 @@ function shellBlankDoc() {
 function shellNoDivsMsg() { return APP === 'sales' ? 'No business (kind=biz) divisions yet — add one in the Planning app.' : 'No R&D (kind=rd) divisions yet — add one in the Planning app.'; }
 function shellViewOk(v) { return SHELL_VIEWS.some((x) => x[0] === v); }
 function shellViewLabel(v) { const x = SHELL_VIEWS.find((y) => y[0] === v); return x ? x[1] : ''; }
+/* each tab's help key (CONTRACT §10) */
+const SHELL_TAB_HKEYS = { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' };
 function shellTabLabel(t) { const x = SHELL_TABS.find((y) => y[0] === t); return x ? x[1] : ''; }
 function shellAppFile() { return APP === 'sales' ? 'sales_app.html' : 'execution_app.html'; }
 function shellTabOk(t) { return SHELL_TABS.some((x) => x[0] === t); }
@@ -1113,6 +1116,7 @@ function APP_SHELL(C, ctx) {
   const tabs = SHELL_TABS.filter((t) => t[0] !== 'orders' || shellOrdersOn(o)).map((t) => ({
     id: t[0],
     label: t[1],
+    help: SHELL_TAB_HKEYS[t[0]] || '',
     cls: ctx.tab === t[0] ? 'tab on' : 'tab',
     cur: ctx.tab === t[0] ? 'page' : undefined,
     pick: () => set({ tab: t[0], menu: '' })
@@ -1272,6 +1276,7 @@ function shellObjRow(C, ctx, x, doc, em) {
   if (end) { tone = end.status === 'achieved' ? 'ok' : 'none'; right = end.status === 'achieved' ? 'Achieved' : 'Abandoned'; word = right; }
   else if (sc == null) { tone = 'none'; right = notStarted ? 'Not started' : 'No score'; word = right; }
   return {
+    id: x.id,   /* the row's data-hid (help: Show me and guides point at one objective) */
     name: x.statement || x.id,
     right: right,
     title: (x.statement || x.id) + ' (' + (sc != null && !end ? right + ', ' + word.toLowerCase() : word) + ')',
@@ -1402,25 +1407,34 @@ function shellSearchGroups(C, ctx, q) {
     });
   });
   if (objItems.length) groups.push({ label: 'Objectives', items: objItems.slice(0, 6) });
+  const items = (res) => res.filter((r) => r && typeof r.go === 'function' && r.label != null && r.label !== '').slice(0, 6).map((r) => ({
+    label: String(r.label),
+    sub: r.sub == null ? '' : String(r.sub),
+    hasSub: r.sub != null && r.sub !== '',
+    go: () => { C.setState({ q: '', menu: '' }); r.go(); }
+  }));
   MOD_ORDER.forEach((n) => {
     const m = MODS[n];
+    /* a module with several groups (mods/help: Help, then Do it now) */
+    if (m && typeof m.searchGroups === 'function') {
+      let gs = null;
+      try { gs = m.searchGroups(C, ctx, q); } catch (e) { gs = null; }
+      if (Array.isArray(gs)) gs.forEach((g) => { const it = g && Array.isArray(g.items) ? items(g.items) : []; if (it.length) groups.push({ label: String(g.label), items: it }); });
+      return;
+    }
     if (!m || typeof m.search !== 'function') return;
     let res = null;
     try { res = m.search(C, ctx, q); } catch (e) { res = null; }
     if (!Array.isArray(res)) return;
-    const items = res.filter((r) => r && typeof r.go === 'function' && r.label != null && r.label !== '').slice(0, 6).map((r) => ({
-      label: String(r.label),
-      sub: r.sub == null ? '' : String(r.sub),
-      hasSub: r.sub != null && r.sub !== '',
-      go: () => { C.setState({ q: '', menu: '' }); r.go(); }
-    }));
-    if (items.length) groups.push({ label: m.searchLabel || SHELL_SEARCH_LABELS[n] || F.cap(n), items: items });
+    const it = items(res);
+    if (it.length) groups.push({ label: m.searchLabel || SHELL_SEARCH_LABELS[n] || F.cap(n), items: it });
   });
   return groups;
 }
 /* "Search objectives, key results, KPIs…" naming only the sources that really answer */
 const SHELL_SEARCH_WORDS = { kr: 'key results', kpi: 'KPIs', gates: 'stage-gates', kb: 'tiles', fmea: 'risks', step: 'experiments', etb: 'experiments', initm: 'initiative metrics' };
 function shellSearchPlaceholder() {
+  if (typeof HELP !== 'undefined' && HELP.on()) return 'Search, or ask how to do something';   // answers in search (December 8)
   const words = K.uniq(MOD_ORDER.filter((n) => MODS[n] && typeof MODS[n].search === 'function').map((n) => (n === 'kb' && APP === 'sales' ? 'deals' : SHELL_SEARCH_WORDS[n] || n)));
   return 'Search objectives' + (words.length ? ', ' + words.slice(0, 3).join(', ') + (words.length > 3 ? '\u2026' : '') : '');
 }

@@ -664,27 +664,27 @@ const PLK = {
       out.lines.push('Key results change through Revise OKR and stage-gates through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + ', each with a reason; its statement, dates and owners through Edit objective in Planning. Check-ins stay open.');
       if (PLK.hasOrders(o)) out.lines.push('Orders it ' + (o.orders.delivers ? 'delivers' : 'takes') + ' can still add or move their own gates, targets and steps; each change is recorded in Plan history as From orders.');
       if (on) out.lines.push('It runs into ' + F.q(on.q) + ': it re-opens ' + F.dayAuto(on.opens, td) + ' and locks again ' + F.dayAuto(on.locks, td) + '.');
-      out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
-      if (cto) out.items.push({ k: 'u', label: 'Unlock for re-planning…', fn: sheet('unlock'), cls: 'mi' });
+      out.items.push({ k: 'h', label: 'Plan history', help: 'plk.hist', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'u', label: 'Unlock for re-planning…', help: 'plk.unlock', fn: sheet('unlock'), cls: 'mi' });
     } else if (st.unlocked) {
       out.cls = 'plk-chip warn'; out.label = 'Unlocked for re-planning';
       out.lines.push('Unlocked ' + F.dayAuto(st.unlocked.day, td) + ' by ' + PLK.who(st.unlocked.by) + ': ' + st.unlocked.reason);
       out.lines.push(PLK.unlockEnds(C, st, td) + ' The changes since the unlock are recorded then as one revision.');
-      out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
-      if (cto) out.items.push({ k: 'l', label: 'Lock again…', fn: sheet('relock'), cls: 'mi' });
+      out.items.push({ k: 'h', label: 'Plan history', help: 'plk.hist', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'l', label: 'Lock again…', help: 'plk.relock', fn: sheet('relock'), cls: 'mi' });
     } else if (st.reopened) {
       out.cls = 'plk-chip warn'; out.label = 'Re-opened until ' + F.dayAuto(st.lockDay, td);
       out.lines.push('It runs into ' + F.q(st.seg.q) + ', so it re-opened ' + F.dayAuto(st.seg.qStart, td) + ' and locks again ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '), ' + F.q(st.seg.q) + '’s lock date. Until then, change it freely.');
       const pend = PLK.pending(C, ctx);
       out.lines.push(pend ? 'Changed since ' + F.dayAuto(st.seg.qStart, td) + ': ' + pend + '. Recorded as one version when it locks.' : 'Nothing has changed since it re-opened. Whatever changes is recorded as one version when it locks.');
-      out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
-      if (cto) out.items.push({ k: 'l', label: 'Lock now…', fn: sheet('lock'), cls: 'mi' });
+      out.items.push({ k: 'h', label: 'Plan history', help: 'plk.hist', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'l', label: 'Lock now…', help: 'plk.lock', fn: sheet('lock'), cls: 'mi' });
     } else if (st.lockDay != null) {
       out.cls = 'plk-chip'; out.label = 'Locks ' + F.dayAuto(st.lockDay, td);
       out.lines.push('Its key results, stage-gates, statement, dates and owners lock ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + '), ' + PLK.dayWhy(st) + '. Until then, change them freely.');
       if (on) out.lines.push('It runs into ' + F.q(on.q) + ': it re-opens ' + F.dayAuto(on.opens, td) + ' and locks again ' + F.dayAuto(on.locks, td) + '.');
-      if (vs.length) out.items.push({ k: 'h', label: 'Plan history', fn: hist, cls: 'mi' });
-      if (cto) out.items.push({ k: 'l', label: 'Lock now…', fn: sheet('lock'), cls: 'mi' });
+      if (vs.length) out.items.push({ k: 'h', label: 'Plan history', help: 'plk.hist', fn: hist, cls: 'mi' });
+      if (cto) out.items.push({ k: 'l', label: 'Lock now…', help: 'plk.lock', fn: sheet('lock'), cls: 'mi' });
     } else return null;
     out.lines = out.lines.map((t, i) => ({ k: 'l' + i, t: t }));
     out.hasItems = out.items.length > 0;

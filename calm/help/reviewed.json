@@ -1,0 +1,92 @@
+{
+  "apps/exec": {
+    "code": "36560c00a40e14ea",
+    "day": "2026-12-08",
+    "words": "77e672521b173a5a"
+  },
+  "apps/mine": {
+    "code": "3659ab4e233c9efb",
+    "day": "2026-12-08",
+    "words": "8b3c502169fe0e9e"
+  },
+  "mods/etb": {
+    "code": "bd448edd9b90c89d",
+    "day": "2026-12-08",
+    "words": "cbcdf4d88171601c"
+  },
+  "mods/fmea": {
+    "code": "203523b9fcf7f513",
+    "day": "2026-12-08",
+    "words": "735c2182779632c9"
+  },
+  "mods/gates": {
+    "code": "2e5617ed4c030753",
+    "day": "2026-12-08",
+    "words": "078b85f2f72dc7fa"
+  },
+  "mods/help": {
+    "code": "c8912a7fc1ba7b84",
+    "day": "2026-12-08",
+    "words": "e84d37081af69871"
+  },
+  "mods/initm": {
+    "code": "3fe7278cfb799d30",
+    "day": "2026-12-08",
+    "words": "4deefa34e45ef864"
+  },
+  "mods/kb": {
+    "code": "5110b631bec10d34",
+    "day": "2026-12-08",
+    "words": "c20b2a304aadcd75"
+  },
+  "mods/kpi": {
+    "code": "fd094dc30c82810d",
+    "day": "2026-12-08",
+    "words": "090ee3c152f86540"
+  },
+  "mods/kr": {
+    "code": "270f2cc2d2c7dfe5",
+    "day": "2026-12-08",
+    "words": "c267e1d46a03c23b"
+  },
+  "mods/okrl": {
+    "code": "c20aa9151219e82e",
+    "day": "2026-12-08",
+    "words": "dba8b4a48288f341"
+  },
+  "mods/ord": {
+    "code": "f3a56c00f507001b",
+    "day": "2026-12-08",
+    "words": "b21e80478e28146b"
+  },
+  "mods/plk": {
+    "code": "714b064dd8466422",
+    "day": "2026-12-08",
+    "words": "1118645830db06b7"
+  },
+  "mods/pull": {
+    "code": "8e31d036ba663e94",
+    "day": "2026-12-08",
+    "words": "0db13860036f0756"
+  },
+  "mods/raid": {
+    "code": "8fbd0334a490eca7",
+    "day": "2026-12-08",
+    "words": "87dcfd8ea2156425"
+  },
+  "mods/review": {
+    "code": "b7f58b0a61bff03c",
+    "day": "2026-12-08",
+    "words": "71c79ec7e2dbbbbe"
+  },
+  "mods/step": {
+    "code": "f5d64bcf18920838",
+    "day": "2026-12-08",
+    "words": "122b6ee66443926e"
+  },
+  "mods/xokr": {
+    "code": "428a343eddffc3ec",
+    "day": "2026-12-08",
+    "words": "986c4d2792189af0"
+  }
+}

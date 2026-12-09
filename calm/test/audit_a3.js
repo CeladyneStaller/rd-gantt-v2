@@ -2566,8 +2566,11 @@ s.step('Design: no glyph icons, no caps, no dotted meta strings; icon buttons la
   s.eq('tokens, not raw colours (the report\'s print block excepted)', rawColour, []);
   const tpl = files.filter((f) => /\.html$/.test(f));
   const unlabelled = [];
-  tpl.forEach((f) => { const src = fs.readFileSync(path.join(root, f), 'utf8'); const re = /<(button|a)\b([^>]*)>([\s\S]*?)<\/\1>/g; let m; while ((m = re.exec(src))) { const inner = m[3].replace(/<[^>]+>/g, '').replace(/\{\{[^}]+\}\}/g, 'X').trim(); if (!inner && (!/aria-label=/.test(m[2]) || (!/title=/.test(m[2]) && !/scrim/.test(m[2])))) unlabelled.push(f + ': ' + m[2].trim().slice(0, 60)); } });
-  s.eq('every icon-only button has an aria-label and a title', unlabelled, []);
+  /* help (December 8): a keyed folder's icon-only buttons carry aria-label and data-help, and no title (the card is
+     the tooltip); the folders patch 2 keys keep their titles until then */
+  const keyed = (f) => fs.readFileSync(path.join(root, f), 'utf8').indexOf('data-help="') >= 0;
+  tpl.forEach((f) => { const src = fs.readFileSync(path.join(root, f), 'utf8'); const re = /<(button|a)\b([^>]*)>([\s\S]*?)<\/\1>/g; let m; while ((m = re.exec(src))) { const inner = m[3].replace(/<[^>]+>/g, '').replace(/\{\{[^}]+\}\}/g, 'X').trim(); if (!inner && (!/aria-label=/.test(m[2]) || (!/data-help="[^"]+"/.test(m[2]) && (keyed(f) || (!/title=/.test(m[2]) && !/scrim/.test(m[2])))))) unlabelled.push(f + ': ' + m[2].trim().slice(0, 60)); } });
+  s.eq('every icon-only button has an aria-label and a key (a title until help keys its folder)', unlabelled, []);
   fresh();
   const t = s.vals.pov.groups[0].blocks[0].objs.find((x) => x.id === 'OBJ-FC-2026Q4-01');
   s.eq('a passed gate shows an SVG check, not a glyph', t.lanes[0].dots.slice(0, 2).map((d) => [d.done, d.inner]), [[true, ''], [true, '']]);

@@ -858,8 +858,8 @@ s.step('Full screen: the logic tree takes the window and comes back; the graph f
   fresh(); goExp();
   const panel = () => s.find((el) => el.attrs['data-k'] === 'etb');
   const btn = () => s.find((el) => el.attrs['data-k'] === 'etb-full');
-  s.eq('in the header, after Settings: an icon', [btn().attrs.class, btn().attrs['aria-label'], btn().attrs.title, textOf(btn()), panel().attrs.class],
-    ['btn sm q ic', 'Full screen', 'Full screen', '', 'panel etb']);
+  s.eq('in the header, after Settings: an icon', [btn().attrs.class, btn().attrs['aria-label'], btn().attrs['data-help'], textOf(btn()), panel().attrs.class],
+    ['btn sm q ic', 'Full screen', 'etb.fullscreen', '', 'panel etb']);
   const bar = btn().parent;
   s.eq('the last of the header’s buttons', bar.kids.filter((k) => k.tag === 'button').map((k) => k.attrs['aria-label'] || textOf(k)).slice(-2), ['Logic tree settings', 'Full screen']);
   const g0 = EV().g, z0 = g0.zoomText;

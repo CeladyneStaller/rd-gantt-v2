@@ -999,10 +999,10 @@ function kanban() {
     const groups = RD.backlogByLane(board());
     s.eq('backlog groups = every lane then Unassigned', s.vals.kb.bl.groups.map((g) => g.name), groups.map((g) => g.unassigned ? 'Unassigned' : g.name));
     s.eq('parked count', s.vals.kb.bl.count, String(groups.reduce((n, g) => n + g.tiles.length, 0)));
-    s.click('Collapse the backlog', { within: 'kb' });
+    s.click('key:kb.backlog', { within: 'kb' });
     s.eq('collapsed (per-browser)', s.c.state.kb_bl, false);
     s.eq('collapsed note keeps the count', s.vals.kb.bl.note, groups.reduce((n, g) => n + g.tiles.length, 0) + ' parked, no clock running');
-    s.click('Expand the backlog', { within: 'kb' });
+    s.click('key:kb.backlog', { within: 'kb' });
     s.clean('drag');
   });
 
@@ -2013,7 +2013,7 @@ function browserMemory() {
       if (!SALES) pickObj(s, 'Lock Tera');
       tab(s, 'Kanban');
       const b = docOf(s, KEY).boards.find((x) => x.objectiveId === OBJK);
-      s.click('Collapse the backlog', { within: 'kb' });
+      s.click('key:kb.backlog', { within: 'kb' });
       s.eq('rd_kb_backlog', mem.rd_kb_backlog, '0');
       s.click('Add tile to ' + b.swimlanes[0].name, { within: 'kb' });
       s.check('~Division owners only', false, ED);

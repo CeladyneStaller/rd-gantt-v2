@@ -810,8 +810,8 @@ const PULL = (function () {
     r.chip = false; r.partial = false; r.math = ''; r.mathTitle = ''; r.hasHatch = false;
     r.nameBtn = lead; r.open = lead ? () => openEdit(C, ctx, k) : noop; r.openTitle = (T.isGate ? 'Edit target ' : 'Edit KPI ') + name;
     const items = !lead ? [] : [
-      { label: T.isGate ? 'Edit target' : 'Edit KPI', cls: 'mi', fn: () => openEdit(C, ctx, k) },
-      { label: T.isGate ? 'Delete target' : 'Delete KPI', cls: 'mi bad', fn: () => { C.closeMenus(); KPI.del(C, ctx, k.id); } }
+      { label: T.isGate ? 'Edit target' : 'Edit KPI', help: 'pull.miEdit', cls: 'mi', fn: () => openEdit(C, ctx, k) },
+      { label: T.isGate ? 'Delete target' : 'Delete KPI', help: 'pull.miDel', cls: 'mi bad', fn: () => { C.closeMenus(); KPI.del(C, ctx, k.id); } }
     ];
     r.menu = items; r.hasMenu = items.length > 0;
     r.drawer = open && m && res ? drawerVM(C, ctx, k, res, m, edKey, lead) : null;

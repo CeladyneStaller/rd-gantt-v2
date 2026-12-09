@@ -1,8 +1,8 @@
 <sc-if value="{{pull.build}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{pull.build.title}}</h2><span class="sub">{{pull.build.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body pull-bbody" data-k="pull-builder">
     <div class="pull-pv" aria-live="polite" data-k="pull-preview">
@@ -19,7 +19,7 @@
       <span class="sub pull-pline">{{pull.build.pulledLine}}</span>
     </div>
     <sc-if value="{{pull.build.canPosted}}" hint-placeholder-val="{{true}}">
-      <div class="fld pull-rsrc" data-k="readings-source"><span class="lab">Readings</span><div class="seg" role="group" aria-label="Readings"><sc-for list="{{pull.build.srcBtns}}" as="pl_s" hint-placeholder-count="2"><button type="button" aria-pressed="{{pl_s.on}}" onClick="{{pl_s.pick}}">{{pl_s.label}}</button></sc-for></div></div>
+      <div class="fld pull-rsrc" data-k="readings-source"><span class="lab">Readings</span><div class="seg" role="group" aria-label="Readings"><sc-for list="{{pull.build.srcBtns}}" as="pl_s" hint-placeholder-count="2"><button data-help="pull.readings" type="button" aria-pressed="{{pl_s.on}}" onClick="{{pl_s.pick}}">{{pl_s.label}}</button></sc-for></div></div>
     </sc-if>
     <div class="pull-cols">
       <div class="pull-left">
@@ -31,23 +31,23 @@
           <div class="fld">
             <span class="lab">{{pull.build.measLab}}</span>
             <sc-if value="{{pull.build.isOrders}}" hint-placeholder-val="{{false}}">
-              <div class="pull-mss pull-fams" role="radiogroup" aria-label="Track" data-k="pull-tracks"><sc-for list="{{pull.build.trackGroups}}" as="pl_f" hint-placeholder-count="2"><div class="pull-fam" data-k="{{pl_f.k}}"><span class="pull-famh"><span>{{pl_f.name}}</span></span><sc-for list="{{pl_f.items}}" as="pl_m" hint-placeholder-count="2"><button class="{{pl_m.cls}}" type="button" role="radio" aria-checked="{{pl_m.on}}" onClick="{{pl_m.pick}}"><span class="pull-radio"></span><span class="col g2"><span class="strong">{{pl_m.label}}</span><sc-if value="{{pl_m.on}}" hint-placeholder-val="{{false}}"><span class="sub">{{pl_m.desc}}</span></sc-if></span></button></sc-for></div></sc-for></div>
+              <div class="pull-mss pull-fams" role="radiogroup" aria-label="Track" data-k="pull-tracks"><sc-for list="{{pull.build.trackGroups}}" as="pl_f" hint-placeholder-count="2"><div class="pull-fam" data-k="{{pl_f.k}}"><span class="pull-famh"><span>{{pl_f.name}}</span></span><sc-for list="{{pl_f.items}}" as="pl_m" hint-placeholder-count="2"><button data-help="pull.mode" class="{{pl_m.cls}}" type="button" role="radio" aria-checked="{{pl_m.on}}" onClick="{{pl_m.pick}}"><span class="pull-radio"></span><span class="col g2"><span class="strong">{{pl_m.label}}</span><sc-if value="{{pl_m.on}}" hint-placeholder-val="{{false}}"><span class="sub">{{pl_m.desc}}</span></sc-if></span></button></sc-for></div></sc-for></div>
             </sc-if>
             <sc-if value="{{!pull.build.isOrders}}" hint-placeholder-val="{{true}}">
-              <div class="pull-mss" role="radiogroup" aria-label="{{pull.build.measLab}}"><sc-for list="{{pull.build.measures}}" as="pl_m" hint-placeholder-count="4"><button class="{{pl_m.cls}}" type="button" role="radio" aria-checked="{{pl_m.on}}" onClick="{{pl_m.pick}}"><span class="pull-radio"></span><span class="col g2"><span class="strong">{{pl_m.label}}</span><span class="sub">{{pl_m.desc}}</span></span></button></sc-for></div>
+              <div class="pull-mss" role="radiogroup" aria-label="{{pull.build.measLab}}"><sc-for list="{{pull.build.measures}}" as="pl_m" hint-placeholder-count="4"><button data-help="pull.mode" class="{{pl_m.cls}}" type="button" role="radio" aria-checked="{{pl_m.on}}" onClick="{{pl_m.pick}}"><span class="pull-radio"></span><span class="col g2"><span class="strong">{{pl_m.label}}</span><span class="sub">{{pl_m.desc}}</span></span></button></sc-for></div>
             </sc-if>
           </div>
           <sc-if value="{{pull.build.hasAmount}}" hint-placeholder-val="{{false}}">
-            <div class="fld" data-k="pull-amount"><span class="lab">Amount</span><div class="seg pull-seg" role="group" aria-label="Amount"><sc-for list="{{pull.build.amounts}}" as="pl_a" hint-placeholder-count="4"><button type="button" aria-pressed="{{pl_a.on}}" onClick="{{pl_a.pick}}">{{pl_a.label}}</button></sc-for></div></div>
+            <div class="fld" data-k="pull-amount"><span class="lab">Amount</span><div class="seg pull-seg" role="group" aria-label="Amount"><sc-for list="{{pull.build.amounts}}" as="pl_a" hint-placeholder-count="4"><button data-help="pull.amount" type="button" aria-pressed="{{pl_a.on}}" onClick="{{pl_a.pick}}">{{pl_a.label}}</button></sc-for></div></div>
           </sc-if>
           <sc-if value="{{pull.build.hasStage}}" hint-placeholder-val="{{false}}">
-            <div class="fld" data-k="pull-stage"><span class="lab">Stage</span><div class="seg pull-seg" role="group" aria-label="Stage"><sc-for list="{{pull.build.stages}}" as="pl_a" hint-placeholder-count="3"><button type="button" aria-pressed="{{pl_a.on}}" onClick="{{pl_a.pick}}">{{pl_a.label}}</button></sc-for></div></div>
+            <div class="fld" data-k="pull-stage"><span class="lab">Stage</span><div class="seg pull-seg" role="group" aria-label="Stage"><sc-for list="{{pull.build.stages}}" as="pl_a" hint-placeholder-count="3"><button data-help="pull.stage" type="button" aria-pressed="{{pl_a.on}}" onClick="{{pl_a.pick}}">{{pl_a.label}}</button></sc-for></div></div>
           </sc-if>
           <sc-if value="{{pull.build.hasMeasDesc}}" hint-placeholder-val="{{false}}"><span class="hint" data-k="pull-mdesc">{{pull.build.measDesc}}</span></sc-if>
           <sc-if value="{{pull.build.hasMeasList}}" hint-placeholder-val="{{false}}">
             <div class="fld" data-k="pull-mlist">
               <span class="lab">Measure</span>
-              <div class="pull-mss" role="radiogroup" aria-label="Measure"><sc-for list="{{pull.build.measList}}" as="pl_m" hint-placeholder-count="4"><button class="{{pl_m.cls}}" type="button" role="radio" aria-checked="{{pl_m.on}}" onClick="{{pl_m.pick}}"><span class="pull-radio"></span><span class="col g2"><span class="strong">{{pl_m.label}}</span><sc-if value="{{pl_m.on}}" hint-placeholder-val="{{false}}"><span class="sub">{{pl_m.desc}}</span></sc-if></span></button></sc-for></div>
+              <div class="pull-mss" role="radiogroup" aria-label="Measure"><sc-for list="{{pull.build.measList}}" as="pl_m" hint-placeholder-count="4"><button data-help="pull.mode" class="{{pl_m.cls}}" type="button" role="radio" aria-checked="{{pl_m.on}}" onClick="{{pl_m.pick}}"><span class="pull-radio"></span><span class="col g2"><span class="strong">{{pl_m.label}}</span><sc-if value="{{pl_m.on}}" hint-placeholder-val="{{false}}"><span class="sub">{{pl_m.desc}}</span></sc-if></span></button></sc-for></div>
             </div>
           </sc-if>
           <sc-if value="{{pull.build.hasField}}" hint-placeholder-val="{{false}}">
@@ -62,7 +62,7 @@
                   </div>
                 </sc-for>
               </div>
-              <sc-if value="{{pull.build.widen}}" hint-placeholder-val="{{false}}"><div class="row"><button class="btn xs" type="button" data-k="pull-widen" onClick="{{pull.build.widen.go}}">{{pull.build.widen.label}}</button></div></sc-if>
+              <sc-if value="{{pull.build.widen}}" hint-placeholder-val="{{false}}"><div class="row"><button data-help="pull.widen" class="btn xs" type="button" data-k="pull-widen" onClick="{{pull.build.widen.go}}">{{pull.build.widen.label}}</button></div></sc-if>
               <sc-if value="{{pull.build.untyped}}" hint-placeholder-val="{{false}}"><span class="hint tx-warn" data-k="pull-untyped">{{pull.build.untyped}}</span></sc-if>
               <sc-if value="{{pull.build.hasFieldErr}}" hint-placeholder-val="{{false}}"><span class="hint pull-err" role="alert">{{pull.build.fieldErr}}</span></sc-if>
               <span class="hint">{{pull.build.fieldHint}}</span>
@@ -80,7 +80,7 @@
           <sc-if value="{{pull.build.isState}}" hint-placeholder-val="{{false}}">
             <div class="fld">
               <span class="lab">Counting</span>
-              <div class="row wrap" role="group" aria-label="Counting"><sc-for list="{{pull.build.states}}" as="pl_t" hint-placeholder-count="3"><button class="{{pl_t.cls}}" type="button" aria-pressed="{{pl_t.on}}" onClick="{{pl_t.toggle}}">{{pl_t.label}}</button></sc-for></div>
+              <div class="row wrap" role="group" aria-label="Counting"><sc-for list="{{pull.build.states}}" as="pl_t" hint-placeholder-count="3"><button data-help="pull.counting" class="{{pl_t.cls}}" type="button" aria-pressed="{{pl_t.on}}" onClick="{{pl_t.toggle}}">{{pl_t.label}}</button></sc-for></div>
             </div>
           </sc-if>
           <sc-if value="{{pull.build.hasN}}" hint-placeholder-val="{{false}}">
@@ -92,7 +92,7 @@
         </section>
         <section class="pull-part" aria-label="{{pull.build.statHead}}" data-k="pull-stats">
           <h3 class="h3">{{pull.build.statHead}}</h3>
-          <div class="pull-chips" role="group" aria-label="{{pull.build.statHead}}"><sc-for list="{{pull.build.statChips}}" as="pl_c" hint-placeholder-count="8"><button class="{{pl_c.cls}}" type="button" title="{{pl_c.title}}" aria-pressed="{{pl_c.on}}" onClick="{{pl_c.toggle}}">{{pl_c.label}}</button></sc-for></div>
+          <div class="pull-chips" role="group" aria-label="{{pull.build.statHead}}"><sc-for list="{{pull.build.statChips}}" as="pl_c" hint-placeholder-count="8"><button data-help="pull.pick" class="{{pl_c.cls}}" type="button" data-note="{{pl_c.title}}" aria-pressed="{{pl_c.on}}" onClick="{{pl_c.toggle}}">{{pl_c.label}}</button></sc-for></div>
           <sc-if value="{{pull.build.hasThreshold}}" hint-placeholder-val="{{false}}">
             <div class="pull-thr">
               <label class="fld"><span class="lab">Threshold</span><span class="pull-inu"><input class="in num" type="text" inputMode="decimal" value="{{pull.build.threshold}}" onChange="{{pull.build.onThreshold}}" placeholder="e.g. 10"><sc-if value="{{pull.build.hasThresholdUnit}}" hint-placeholder-val="{{true}}"><span class="sub">{{pull.build.thresholdUnit}}</span></sc-if></span></label>
@@ -169,15 +169,15 @@
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err" role="alert">{{ui.sheetErr}}</span></sc-if>
     <span class="push"></span>
-    <button class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>
-    <button class="btn pri" type="button" onClick="{{pull.build.save}}">{{pull.build.saveLabel}}</button>
+    <button data-help="ui.cancel" class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>
+    <button data-help="pull.save" class="btn pri" type="button" onClick="{{pull.build.save}}">{{pull.build.saveLabel}}</button>
   </div>
 </sc-if>
 <sc-if value="{{pull.failed}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
     <div class="sh-title"><h2>{{pull.failed.title}}</h2></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body" data-k="pull-failed"><div class="err" role="alert">{{pull.failed.text}}</div></div>
-  <div class="sh-foot"><span class="push"></span><button class="btn" type="button" onClick="{{ui.closeSheet}}">Close</button></div>
+  <div class="sh-foot"><span class="push"></span><button data-help="ui.close" class="btn" type="button" onClick="{{ui.closeSheet}}">Close</button></div>
 </sc-if>

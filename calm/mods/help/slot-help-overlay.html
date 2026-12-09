@@ -1,0 +1,33 @@
+<sc-if value="{{help.card}}" hint-placeholder-val="{{false}}">
+  <div class="{{help.card.cls}}" role="tooltip" style="{{help.card.style}}" data-k="help-card">
+    <sc-if value="{{help.card.isName}}" hint-placeholder-val="{{false}}"><span class="help-name-t">{{help.card.label}}</span></sc-if>
+    <sc-if value="{{help.card.full}}" hint-placeholder-val="{{true}}">
+      <div class="help-card-h"><b>{{help.card.label}}</b><sc-if value="{{help.card.isNew}}" hint-placeholder-val="{{false}}"><span class="help-new">{{help.card.newText}}</span></sc-if></div>
+      <div>{{help.card.does}}</div>
+      <sc-if value="{{help.card.hasNote}}" hint-placeholder-val="{{false}}"><div class="help-card-note">{{help.card.note}}</div></sc-if>
+      <sc-if value="{{help.card.hasOff}}" hint-placeholder-val="{{false}}"><div class="help-card-off"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>{{help.card.off}}</span></div></sc-if>
+      <sc-if value="{{help.card.hasWho}}" hint-placeholder-val="{{false}}"><div class="help-card-who"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"></path></svg><span>{{help.card.who}}</span></div></sc-if>
+      <div class="help-card-f"><sc-if value="{{help.card.more}}" hint-placeholder-val="{{true}}"><button class="lnk" type="button" data-help="help.more" data-k="help-more" onClick="{{help.card.more}}">{{help.card.moreLabel}}</button></sc-if><button class="lnk help-stop" type="button" data-help="help.stop" data-k="help-stop" onClick="{{help.card.stop}}">Stop describing buttons</button></div>
+    </sc-if>
+    <sc-if value="{{help.card.offNote}}" hint-placeholder-val="{{false}}">
+      <div class="help-card-h"><b>{{help.card.label}}</b></div>
+      <div>{{help.card.does}}</div>
+      <div class="help-card-f"><button class="btn xs" type="button" data-help="help.undo" data-k="help-undo" onClick="{{help.card.undo}}">Undo</button></div>
+    </sc-if>
+  </div>
+</sc-if>
+<sc-if value="{{help.ring}}" hint-placeholder-val="{{false}}"><div class="help-ring" style="{{help.ring.style}}" aria-hidden="true" data-k="help-ring"></div></sc-if>
+<sc-if value="{{help.guide}}" hint-placeholder-val="{{false}}">
+  <sc-if value="{{help.guide.hasRing}}" hint-placeholder-val="{{true}}"><div class="help-ring" style="{{help.guide.ring}}" aria-hidden="true" data-k="help-guide-ring"></div></sc-if>
+  <aside class="{{help.guide.cls}}" aria-label="Guide: {{help.guide.title}}" data-k="help-guide">
+    <div class="help-gh"><span class="help-gk">Guide</span><span class="strong grow ellip">{{help.guide.title}}</span><button class="btn xs ic q" type="button" aria-label="Stop the guide" data-help="help.guideStop" onClick="{{help.guide.stop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <sc-if value="{{help.guide.hasLead}}" hint-placeholder-val="{{false}}"><div class="help-glead">{{help.guide.lead}}</div></sc-if>
+    <ol class="help-steps">
+      <sc-for list="{{help.guide.steps}}" as="s" hint-placeholder-count="4">
+        <li class="{{s.cls}}"><span class="help-num"><sc-if value="{{s.done}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></sc-if><sc-if value="{{!s.done}}" hint-placeholder-val="{{true}}">{{s.n}}</sc-if></span><span>{{s.text}}</span></li>
+      </sc-for>
+    </ol>
+    <sc-if value="{{help.guide.hasOff}}" hint-placeholder-val="{{false}}"><div class="help-card-off"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>{{help.guide.off}}</span></div></sc-if>
+    <div class="help-gf"><span class="sub grow">{{help.guide.count}}</span><sc-if value="{{help.guide.canShow}}" hint-placeholder-val="{{true}}"><button class="btn xs" type="button" data-help="help.guideShow" onClick="{{help.guide.showMe}}">Show me</button></sc-if><button class="btn xs q" type="button" data-help="help.guideAll" onClick="{{help.guide.others}}">All guides</button></div>
+  </aside>
+</sc-if>

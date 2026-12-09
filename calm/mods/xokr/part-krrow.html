@@ -4,7 +4,7 @@
           <sc-for list="{{krw.parts}}" as="pt" hint-placeholder-count="2">
             <li class="xokr-part" data-k="{{pt.k}}">
               <span class="{{pt.tagCls}}">{{pt.tagText}}</span>
-              <span class="col g2 grow"><sc-if value="{{pt.plain}}" hint-placeholder-val="{{true}}"><span class="strong">{{pt.what}}</span></sc-if><sc-if value="{{pt.isObj}}" hint-placeholder-val="{{false}}"><sc-if value="{{pt.here}}" hint-placeholder-val="{{true}}"><button class="lnk ink strong" type="button" title="{{pt.navTitle}}" onClick="{{pt.go}}">{{pt.what}}</button></sc-if><sc-if value="{{pt.away}}" hint-placeholder-val="{{false}}"><a class="lnk ink strong" href="{{pt.href}}" title="{{pt.navTitle}}" onClick="{{pt.go}}">{{pt.what}}</a></sc-if></sc-if><span class="sub">{{pt.sub}}</span></span>
+              <span class="col g2 grow"><sc-if value="{{pt.plain}}" hint-placeholder-val="{{true}}"><span class="strong">{{pt.what}}</span></sc-if><sc-if value="{{pt.isObj}}" hint-placeholder-val="{{false}}"><sc-if value="{{pt.here}}" hint-placeholder-val="{{true}}"><button data-help="xokr.part" class="lnk ink strong" type="button" data-note="{{pt.navTitle}}" onClick="{{pt.go}}">{{pt.what}}</button></sc-if><sc-if value="{{pt.away}}" hint-placeholder-val="{{false}}"><a data-help="xokr.part" class="lnk ink strong" href="{{pt.href}}" data-note="{{pt.navTitle}}" onClick="{{pt.go}}">{{pt.what}}</a></sc-if></sc-if><span class="sub">{{pt.sub}}</span></span>
               <span class="xokr-share" title="Share of {{krw.tag}}">{{pt.share}}</span>
               <span class="row g8 xokr-sc" title="{{pt.scoreTitle}}"><span class="{{pt.dotCls}}"><span class="dot"></span></span><span class="{{pt.scoreCls}}">{{pt.score}}</span></span>
             </li>
@@ -15,7 +15,7 @@
       <sc-if value="{{krw.hasFeedUp}}" hint-placeholder-val="{{false}}">
         <ul class="xokr-up" data-k="xokr-feedup">
           <sc-for list="{{krw.feedUp}}" as="fu" hint-placeholder-count="1">
-            <li class="xokr-upl" data-k="{{fu.k}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg><span class="grow">{{fu.text}}</span><sc-if value="{{fu.can}}" hint-placeholder-val="{{false}}"><button class="btn xs" type="button" onClick="{{fu.go}}">Change link…</button></sc-if></li>
+            <li class="xokr-upl" data-k="{{fu.k}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg><span class="grow">{{fu.text}}</span><sc-if value="{{fu.can}}" hint-placeholder-val="{{false}}"><button data-help="xokr.relink" class="btn xs" type="button" onClick="{{fu.go}}">Change link…</button></sc-if></li>
           </sc-for>
         </ul>
       </sc-if>

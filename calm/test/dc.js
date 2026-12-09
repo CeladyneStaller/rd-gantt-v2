@@ -15,7 +15,9 @@
      s.done();                                // prints pass/fail counts, sets exit code
 
    Queries: an exact string (trimmed visible text, aria-label, title, label or
-   placeholder), '~substring', a RegExp, or a function(el) => bool.
+   placeholder), '~substring', a RegExp, a function(el) => bool, or a help key:
+   'key:gates.mark' (its data-help), 'key:gates.mark@G-12' (and its data-hid), or
+   'key:kpi.name=Cell voltage' (and its words, as a string query: '=~Cell' for a part).
    Options: { nth, tag, within } — within matches an ancestor's aria-label,
    title, data-k or id (exact, or '~sub').
    ========================================================================== */
@@ -64,7 +66,7 @@ function load(file) {
   const parsed = JSON.parse(execFileSync(PY, [path.join(__dirname, 'parse.py'), abs], { maxBuffer: 1 << 28 }).toString());
   installGlobals();
   /* the board's script scope also holds the modules' public namespaces; hand them to tests as s.ns */
-  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'NET', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK'];
+  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'NET', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP'];
   const tail = '\n;return { C: (typeof Component!=="undefined"&&Component)||undefined, ns: {' + NAMES.map((n) => n + ': (typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined)').join(', ') + '} };';
   const got = new Function('DCLogic', 'StreamableLogic', 'React', parsed.script + tail)(DCLogic, DCLogic, {});
   const Component = got.C;
@@ -248,6 +250,12 @@ function labelOf(el) {
 }
 function matches(el, q) {
   if (typeof q === 'function') return !!q(el);
+  if (typeof q === 'string' && q.indexOf('key:') === 0) {
+    const m = /^key:([^@=]+)(?:@([^=]*))?(?:=(.*))?$/.exec(q);
+    if (!m || el.attrs['data-help'] !== m[1]) return false;
+    if (m[2] != null && String(el.attrs['data-hid']) !== m[2]) return false;
+    return m[3] == null || matches(el, m[3]);
+  }
   const cands = [textOf(el)].concat(labelOf(el)).filter((x) => typeof x === 'string');
   if (q instanceof RegExp) return cands.some((c) => q.test(c));
   if (typeof q === 'string' && q[0] === '~') return cands.some((c) => c.includes(q.slice(1)));
@@ -265,6 +273,35 @@ function withinOk(el, w) {
 }
 
 let PASS = 0, FAIL = 0;
+/* help (CONTRACT §10): every button and link a suite renders in a help-on app carries a key with words, and a
+   disabled one says why. Collected on every render; done() adds one assertion per suite run. */
+const HELP_SEEN = { on: false, n: 0, miss: new Map() };
+const HELP_BACKDROPS = ['Close menu', 'Close panel'];
+function helpScan(sim) {
+  const H = sim.ns.HELP;
+  if (!sim.ns.HELP_ON || !H) return;
+  HELP_SEEN.on = true;
+  const app = H.app ? H.app() : undefined;
+  sim.els.forEach((el) => {
+    if (el.tag !== 'button' && el.tag !== 'a') return;
+    HELP_SEEN.n++;
+    const key = el.attrs['data-help'], name = textOf(el) || el.attrs['aria-label'] || el.tag;
+    const say = (why) => { if (!HELP_SEEN.miss.has(why)) HELP_SEEN.miss.set(why, where(sim.parsed, 'line ' + el.line)); };
+    if (!key) return say('“' + name.slice(0, 50) + '” has no data-help');
+    if (key === 'none') { if (HELP_BACKDROPS.indexOf(el.attrs['aria-label']) < 0) say('“' + name.slice(0, 50) + '” has data-help="none" but is not a backdrop'); return; }
+    if (!H.has(key)) return say(key + ' has no words');
+    if ('data-hid' in el.attrs && (el.attrs['data-hid'] == null || el.attrs['data-hid'] === '' || el.attrs['data-hid'] === 'undefined')) say(key + ' has an empty data-hid');
+    const dis = el.attrs.disabled;
+    if (dis && dis !== 'false' && !el.attrs['data-off']) { const w = H.word(key, app); if (!w || !w.off) say(key + ' is disabled with no off words and no data-off'); }
+  });
+}
+function helpDone() {
+  if (!HELP_SEEN.on) return;
+  if (!HELP_SEEN.miss.size) { PASS++; return; }
+  FAIL++;
+  console.log('FAIL help: ' + HELP_SEEN.miss.size + ' of the buttons and links rendered lack a key with words\n   ' +
+    [...HELP_SEEN.miss].slice(0, 12).map((x) => x[0] + ' (' + x[1] + ')').join('\n   ') + (HELP_SEEN.miss.size > 12 ? '\n   and ' + (HELP_SEEN.miss.size - 12) + ' more' : ''));
+}
 class Sim {
   constructor(file, props) {
     const { Component, parsed, ns } = load(file);
@@ -286,6 +323,7 @@ class Sim {
     this.els = ctx.all;
     this.ctx = ctx;
     this.vmErrors = (this.c._vmErrors || []).slice();
+    helpScan(this);
     return this;
   }
   get text() { return textOf(this.root); }
@@ -393,5 +431,7 @@ class Sim {
     return this;
   }
 }
-function done() { console.log(PASS + ' passed, ' + FAIL + ' failed'); if (FAIL) process.exitCode = 1; }
-module.exports = { Sim, load, done, textOf, labelOf, evalExpr, where, jsWhere, PY };
+function done() { helpDone(); console.log(PASS + ' passed, ' + FAIL + ' failed'); if (FAIL) process.exitCode = 1; }
+/* what the help scan saw so far in this process (fuzz.js reports it): { on, n, miss: Map(why -> where) } */
+const helpSeen = () => HELP_SEEN;
+module.exports = { Sim, load, done, textOf, labelOf, evalExpr, where, jsWhere, PY, helpSeen };

@@ -16,7 +16,7 @@
               <td><span class="col g2"><span>{{n.obj}}</span><span class="sub">{{n.obj2}}</span></span></td>
               <td><span class="col g2"><span>{{n.why}}</span><sc-if value="{{n.hasWhy2}}" hint-placeholder-val="{{true}}"><span class="sub">{{n.why2}}</span></sc-if></span></td>
               <td><span class="col g2"><span class="ord-dw">{{n.due}}</span><span class="{{n.dueCls}}"><span class="dot"></span>{{n.dueSub}}</span></span></td>
-              <td class="r"><button class="btn sm pri" type="button" aria-label="{{n.aria}}" onClick="{{n.go}}">{{n.act}}</button></td>
+              <td class="r"><button data-help="ord.nGo" class="btn sm pri" type="button" aria-label="{{n.aria}}" onClick="{{n.go}}">{{n.act}}</button></td>
             </tr>
           </sc-for>
         </tbody>

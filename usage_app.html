@@ -398,6 +398,97 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .us-upd{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .us-upd.stale{color:var(--warn-ink)}
 
+/* ---- mods/help/mod.css */
+/* mods/help: the help card, the Help sheet, the guide card and the switch (December 8). Tokens only, so dark mode keeps working. */
+.help-btn{position:relative}
+.help-dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+
+/* T3: the help card */
+.help-card{position:fixed;z-index:90;display:flex;flex-direction:column;gap:7px;padding:12px 14px 10px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-pop);color:var(--ink-2);font-size:13px;line-height:1.45;text-align:left;animation:helpFade .14s ease}
+.help-card-h{display:flex;align-items:center;gap:8px;min-width:0}
+.help-card-h b{color:var(--ink);font-size:13.5px;font-weight:600}
+.help-card-who{display:flex;gap:7px;align-items:flex-start;color:var(--muted);font-size:12.5px}
+.help-card-who svg{margin-top:2px}
+.help-card-off{display:flex;gap:7px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn-ink);font-size:12.5px}
+.help-card-f{display:flex;align-items:center;gap:8px;padding-top:8px;margin-top:1px;border-top:1px solid var(--line-2);font-size:12.5px}
+.help-card-f .lnk{font-size:12.5px}
+.help-card-f .help-stop{margin-left:auto;color:var(--muted)}
+.help-card-f .help-stop:hover{color:var(--ink)}
+.help-card-note{color:var(--muted);font-size:12.5px;padding-left:9px;border-left:2px solid var(--line)}
+.help-card.help-name{padding:5px 9px;border-radius:7px;gap:0;font-size:12.5px;color:var(--ink);box-shadow:var(--shadow-1, 0 1px 3px rgba(0,0,0,.12));width:auto !important;max-width:260px}
+.help-name-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.help-offrow{display:flex;align-items:center;gap:10px}
+.help-swrow{display:flex;align-items:center;margin-top:10px}
+.help-sw{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 4px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:500;color:var(--ink-2);cursor:pointer}
+.help-sw .knob{width:30px;height:18px;border-radius:999px;background:var(--field);position:relative;flex:none;transition:background .15s}
+.help-sw .knob::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow-1);transition:left .15s}
+.help-sw[aria-checked="true"] .knob{background:var(--accent)}
+.help-sw[aria-checked="true"] .knob::after{left:14px}
+.help-sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.help-new{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent-ink);font-size:11px;font-weight:600;white-space:nowrap}
+@keyframes helpFade{from{opacity:0}}
+
+/* Show me, and the guide's current step */
+.help-ring{position:fixed;z-index:84;border-radius:10px;box-shadow:0 0 0 3px var(--accent),0 0 0 9px var(--accent-ring);pointer-events:none;animation:helpPulse 1.6s ease-in-out infinite}
+@keyframes helpPulse{50%{box-shadow:0 0 0 3px var(--accent),0 0 0 14px rgba(43,87,181,.06)}}
+
+/* W2: the guide card, docked bottom right (bottom left while a sheet is open) */
+.help-guide{position:fixed;z-index:83;right:24px;bottom:24px;width:368px;max-width:calc(100vw - 32px);display:flex;flex-direction:column;gap:12px;padding:14px 16px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-pop);color:var(--ink)}
+.help-guide.left{right:auto;left:24px}
+.help-gh{display:flex;align-items:center;gap:8px;min-width:0}
+.help-gk{flex:none;font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border-radius:6px;padding:2px 7px}
+.help-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.help-step{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.help-num{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--field);background:var(--surface);font-size:12px;font-weight:600;color:var(--muted)}
+.help-step.cur{color:var(--ink)}
+.help-step.cur .help-num{border-color:var(--accent);background:var(--accent);color:#FFFFFF}
+.help-step.done .help-num{border-color:var(--ok);background:var(--ok);color:#FFFFFF}
+.cw[data-theme="dark"] .help-step.cur .help-num,.cw[data-theme="dark"] .help-step.done .help-num{color:#10161D}
+.help-gf{display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--line-2)}
+
+/* the Help sheet */
+.help-head{align-items:center}
+.help-sq{width:250px;height:34px}
+.help-body{gap:16px}
+.help-nav{align-self:flex-start}
+.help-nav button{position:relative}
+.help-ndot{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--accent);vertical-align:1px}
+.help-intro{font-size:14px;line-height:1.55;color:var(--ink-2)}
+.help-grp{font-size:12.5px;font-weight:600;color:var(--muted)}
+.help-rows{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:var(--surface)}
+.help-row{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:10px 14px;border-top:1px solid var(--line-3)}
+.help-row.at{background:var(--accent-wash);box-shadow:inset 3px 0 0 var(--accent)}
+.help-row:first-child{border-top:0}
+.help-row-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600;color:var(--ink);font-size:13.5px}
+.help-row-d{color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.help-row-w{color:var(--muted);font-size:12.5px}
+.help-row .btn{margin-top:-2px}
+.help-gcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.help-gcard{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface)}
+.help-gcard.first{border-color:var(--accent-line);background:var(--accent-wash)}
+.help-gsteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;color:var(--ink-2);font-size:13px;line-height:1.45}
+.help-news{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 16px;padding:14px 2px;border-top:1px solid var(--line-2)}
+.help-news:first-of-type{border-top:0}
+.help-ndate{font-weight:600;color:var(--muted);font-size:13px;padding-top:1px}
+.help-news.fresh .help-ndate{color:var(--accent-ink)}
+.help-ntext{color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.help-cap{display:grid;grid-template-columns:minmax(0,1fr) 186px 76px auto;gap:4px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--line-3)}
+.help-cap:first-child{border-top:0}
+.help-ctext{color:var(--ink);font-size:13.5px;line-height:1.45}
+.help-who{justify-self:start;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;background:var(--surface-2);border:1px solid var(--line-2);color:var(--ink-2);white-space:nowrap}
+.help-who.w-okr,.help-who.w-lead,.help-who.w-admin{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+.help-who.w-all{background:transparent;border-color:transparent;color:var(--muted);padding:0}
+.help-since{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.help-found{display:flex;flex-direction:column;gap:14px}
+@media (prefers-reduced-motion:reduce){.help-ring{animation:none}.help-card{animation:none}}
+@media (max-width:900px){.help-row,.help-cap{grid-template-columns:minmax(0,1fr)}.help-gcards{grid-template-columns:minmax(0,1fr)}.help-sq{width:100%}}
+
+/* answers in search (H2): a help answer gets two lines */
+.cw .shl-res[data-g="Help"] .sub.ellip{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cw .shl-results{width:460px;max-width:calc(100vw - 32px)}
+.help-glead{font-size:12.5px;color:var(--muted);line-height:1.45}
+.help-nlead{padding-bottom:6px}
+
 </style>
 <style>
 html,body{height:100%;margin:0}
@@ -1123,7 +1214,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 CalmRuntime.boot({
   name: "Usage-A",
   storagePrefix: "",
-  template: "\u003cdiv class=\"cw\" data-theme=\"{{theme}}\">\n\u003csc-if value=\"{{ui.anyMenu}}\" hint-placeholder-val=\"{{false}}\">\u003cbutton class=\"scrim\" type=\"button\" aria-label=\"Close menu\" onClick=\"{{ui.closeMenus}}\">\u003c/button>\u003c/sc-if>\n\u003cdiv class=\"app\">\n  \u003caside class=\"side\" aria-label=\"Navigation\">\n    \u003ca class=\"brand\" href=\"https://celadynestaller.github.io/CeladyneHQ/\" target=\"_blank\" rel=\"noopener\" title=\"Back to all apps\" aria-label=\"Back to all apps (the Celadyne hub)\">\n      \u003cspan class=\"brand-mark\">\u003csvg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"M3 12h4l3-8 4 16 3-8h4\">\u003c/path>\u003c/svg>\u003c/span>\n      \u003cspan class=\"brand-name\">\u003cb>Usage\u003c/b>\u003cspan class=\"sub\">Celadyne\u003c/span>\u003c/span>\n    \u003c/a>\n    \u003cnav aria-label=\"Usage pages\" class=\"side-sec\" data-k=\"us-pages\">\n      \u003cbutton class=\"{{sh.nav.overview.cls}}\" type=\"button\" aria-current=\"{{sh.nav.overview.cur}}\" data-k=\"us-nav-overview\" onClick=\"{{sh.nav.overview.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\">\u003crect x=\"3.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003crect x=\"13.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003crect x=\"3.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003crect x=\"13.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003c/svg>Overview\u003c/button>\n      \u003cbutton class=\"{{sh.nav.people.cls}}\" type=\"button\" aria-current=\"{{sh.nav.people.cur}}\" data-k=\"us-nav-people\" onClick=\"{{sh.nav.people.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"9\" cy=\"8\" r=\"3.5\">\u003c/circle>\u003cpath d=\"M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5\">\u003c/path>\u003cpath d=\"M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2\">\u003c/path>\u003c/svg>People\u003c/button>\n      \u003cbutton class=\"{{sh.nav.apps.cls}}\" type=\"button\" aria-current=\"{{sh.nav.apps.cur}}\" data-k=\"us-nav-apps\" onClick=\"{{sh.nav.apps.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\">\u003cpath d=\"M12 3l9 4.5-9 4.5-9-4.5z\">\u003c/path>\u003cpath d=\"M3 12l9 4.5 9-4.5\">\u003c/path>\u003cpath d=\"M3 16.5l9 4.5 9-4.5\">\u003c/path>\u003c/svg>Apps and features\u003c/button>\n    \u003c/nav>\n    \u003cnav aria-label=\"Settings\" class=\"side-sec\">\n      \u003cbutton class=\"{{sh.nav.settings.cls}}\" type=\"button\" aria-current=\"{{sh.nav.settings.cur}}\" data-k=\"us-nav-settings\" onClick=\"{{sh.nav.settings.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"12\" cy=\"12\" r=\"3\">\u003c/circle>\u003cpath d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\">\u003c/path>\u003c/svg>Settings\u003c/button>\n    \u003c/nav>\n    \u003cdiv class=\"me\">\n      \u003cdiv class=\"avatar\">{{sh.me.initials}}\u003c/div>\n      \u003cdiv class=\"col g2\" style=\"line-height: 1.2\">\u003cspan style=\"font-weight: 500\">{{sh.me.name}}\u003c/span>\u003cspan class=\"sub\">{{sh.me.role}}\u003c/span>\u003c/div>\n    \u003c/div>\n  \u003c/aside>\n\n  \u003cdiv class=\"main\" id=\"main\">\n    \u003cheader class=\"top\">\n      \u003cnav aria-label=\"Breadcrumb\" class=\"crumb\">\u003cspan>Usage\u003c/span>\u003cspan class=\"sep\" aria-hidden=\"true\">/\u003c/span>\u003cspan class=\"us-ink\">{{sh.crumb}}\u003c/span>\u003csc-if value=\"{{sh.hasPerson}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sep\" aria-hidden=\"true\">/\u003c/span>\u003cspan class=\"us-ink\">{{sh.crumbPerson}}\u003c/span>\u003c/sc-if>\u003c/nav>\n      \u003cdiv class=\"row g12 wrap push\">\n        \u003csc-if value=\"{{sh.upd}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"row g4\" data-k=\"us-updw\">\u003cspan class=\"{{sh.upd.cls}}\" data-k=\"us-upd\">{{sh.upd.text}}\u003c/span>\u003cbutton class=\"btn sm q ic\" type=\"button\" aria-label=\"Refresh\" title=\"Refresh now\" disabled=\"{{sh.upd.busy}}\" data-k=\"us-refresh\" onClick=\"{{sh.upd.go}}\">\u003csvg aria-hidden=\"true\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"M20 11a8 8 0 1 0-2.3 5.7\">\u003c/path>\u003cpath d=\"M20 4v7h-7\">\u003c/path>\u003c/svg>\u003c/button>\u003c/span>\u003c/sc-if>\n        \u003csc-if value=\"{{sh.per.show}}\" hint-placeholder-val=\"{{true}}\">\u003cdiv class=\"seg\" role=\"group\" aria-label=\"Period\" data-k=\"us-period\">\u003csc-for list=\"{{sh.per.opts}}\" as=\"o\" hint-placeholder-count=\"3\">\u003cbutton type=\"button\" aria-pressed=\"{{o.pressed}}\" data-k=\"{{o.k}}\" onClick=\"{{o.pick}}\">{{o.label}}\u003c/button>\u003c/sc-for>\u003c/div>\u003c/sc-if>\n        \u003csc-if value=\"{{sh.incl.show}}\" hint-placeholder-val=\"{{true}}\">\u003cbutton class=\"us-sw\" type=\"button\" role=\"switch\" aria-checked=\"{{sh.incl.on}}\" data-k=\"us-incl\" onClick=\"{{sh.incl.toggle}}\">\u003cspan class=\"knob\">\u003c/span>Include me\u003c/button>\u003c/sc-if>\n      \u003c/div>\n    \u003c/header>\n    \u003csc-if value=\"{{sh.banner}}\" hint-placeholder-val=\"{{false}}\">\n      \u003cdiv class=\"banner t-warn\" role=\"status\" data-k=\"us-banner\">\u003cspan>{{sh.banner.text}}\u003c/span>\u003cbutton class=\"btn sm q push\" type=\"button\" aria-label=\"Dismiss\" title=\"Dismiss\" onClick=\"{{sh.banner.dismiss}}\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M6 6l12 12M18 6L6 18\">\u003c/path>\u003c/svg>\u003c/button>\u003c/div>\n    \u003c/sc-if>\n\n    \u003cmain class=\"page us-page\">\n      \u003csc-if value=\"{{sh.slots}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"hint\" role=\"status\" data-k=\"us-slots\">{{sh.slots}}\u003c/div>\u003c/sc-if>\n      \u003c!-- ====================================================== the key (board 5) -->\n      \u003csc-if value=\"{{sh.gate}}\" hint-placeholder-val=\"{{false}}\">\n        \u003csection class=\"panel us-key\" aria-label=\"The usage key\" data-k=\"us-gate\">\n          \u003cspan class=\"us-keymark\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"7.5\" cy=\"15.5\" r=\"4.5\">\u003c/circle>\u003cpath d=\"M10.7 12.3L20 3M16 7l3 3M14 9l2 2\">\u003c/path>\u003c/svg>\u003c/span>\n          \u003cdiv class=\"col g4\">\u003ch1 class=\"h2\">Usage needs its key\u003c/h1>\u003cdiv class=\"muted\">{{sh.gate.hint}}\u003c/div>\u003c/div>\n          \u003clabel class=\"fld\">\u003cspan class=\"lab\">Usage key\u003c/span>\u003cinput class=\"in\" type=\"password\" autoComplete=\"off\" placeholder=\"Paste the key\" value=\"{{sh.gate.draft}}\" onChange=\"{{sh.gate.onDraft}}\" onKeyDown=\"{{sh.gate.onKey}}\" autoFocus=\"\">\u003c/label>\n          \u003csc-if value=\"{{sh.gate.hasErr}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"note t-bad\" role=\"alert\" data-k=\"us-gate-err\">{{sh.gate.err}}\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"row g8\">\u003cbutton class=\"btn pri\" type=\"button\" disabled=\"{{sh.gate.busy}}\" data-k=\"us-gate-open\" onClick=\"{{sh.gate.open}}\">Open usage\u003c/button>\u003c/div>\n        \u003c/section>\n      \u003c/sc-if>\n      \u003csc-if value=\"{{sh.loading}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"panel\">\u003cdiv class=\"empty\" role=\"status\">{{sh.loading.text}}\u003csc-if value=\"{{sh.loading.retry}}\" hint-placeholder-val=\"{{false}}\"> \u003cbutton class=\"btn sm\" type=\"button\" data-k=\"us-retry\" onClick=\"{{sh.loading.retry}}\">Try again\u003c/button>\u003c/sc-if>\u003c/div>\u003c/div>\u003c/sc-if>\n\n      \u003c!-- ====================================================== Overview (board 1) -->\n      \u003csc-if value=\"{{sh.isOverview}}\" hint-placeholder-val=\"{{true}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">Overview\u003c/h1>\u003cspan class=\"sub\">{{sh.ov.sub}}\u003c/span>\u003c/div>\u003c/div>\n        \u003csection class=\"panel\" aria-label=\"The period in figures\" data-k=\"us-tiles\">\n          \u003cdiv class=\"us-tiles\">\u003csc-for list=\"{{sh.ov.tiles}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cdiv class=\"us-tile\" data-k=\"{{t.k}}\">\u003cspan class=\"k\">{{t.label}}\u003c/span>\u003cspan class=\"v\">{{t.value}}\u003csc-if value=\"{{t.hasOf}}\" hint-placeholder-val=\"{{false}}\"> \u003csmall>{{t.of}}\u003c/small>\u003c/sc-if>\u003c/span>\u003cspan class=\"sub\">{{t.sub}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n          \u003csc-if value=\"{{sh.ov.anon}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-foot sub\" data-k=\"us-anon\">{{sh.ov.anon}}\u003c/div>\u003c/sc-if>\n        \u003c/section>\n        \u003cdiv class=\"grid2\">\n          \u003csection class=\"panel\" aria-label=\"{{sh.ov.pplTitle}}\" data-k=\"us-ppl\">\n            \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">{{sh.ov.pplTitle}}\u003c/h2>\u003cspan class=\"sub\">{{sh.ov.pplSub}}\u003c/span>\u003c/div>\u003c/div>\n            \u003cdiv class=\"{{sh.ov.pbCls}}\">\u003c!--src:apps/usage/part-bars.html-->\n\u003cdiv class=\"us-chart\" role=\"group\" aria-label=\"{{sh.ov.ppl.aria}}\">\n  \u003cdiv class=\"us-y\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.ppl.ticks}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cspan style=\"{{t.style}}\">{{t.label}}\u003c/span>\u003c/sc-for>\u003c/div>\n  \u003cdiv class=\"us-plot\">\n    \u003csc-for list=\"{{sh.ov.ppl.grid}}\" as=\"g\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-gl\" style=\"{{g.style}}\">\u003c/div>\u003c/sc-for>\n    \u003csc-if value=\"{{sh.ov.ppl.ref}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-ref\" style=\"{{sh.ov.ppl.ref.style}}\">\u003cspan>{{sh.ov.ppl.ref.label}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"us-bars\">\n      \u003csc-for list=\"{{sh.ov.ppl.bars}}\" as=\"b\" hint-placeholder-count=\"12\">\u003cdiv class=\"us-col\" data-k=\"{{b.k}}\">\u003csc-if value=\"{{b.showVal}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"us-bv\">{{b.val}}\u003c/span>\u003c/sc-if>\u003cbutton class=\"{{b.cls}}\" type=\"button\" style=\"{{b.style}}\" aria-label=\"{{b.aria}}\" onMouseEnter=\"{{b.hover}}\" onMouseLeave=\"{{b.leave}}\" onFocus=\"{{b.hover}}\" onBlur=\"{{b.leave}}\">\u003c/button>\u003c/div>\u003c/sc-for>\n    \u003c/div>\n    \u003csc-if value=\"{{sh.ov.ppl.tip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.ov.ppl.tip.style}}\">\u003cb>{{sh.ov.ppl.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.ov.ppl.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n  \u003c/div>\n  \u003cdiv class=\"us-x\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.ppl.labels}}\" as=\"l\" hint-placeholder-count=\"12\">\u003cspan>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\n\u003c/div>\n\n\u003c!--/src-->\u003c/div>\n          \u003c/section>\n          \u003csection class=\"panel\" aria-label=\"{{sh.ov.hrsTitle}}\" data-k=\"us-hrs\">\n            \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">{{sh.ov.hrsTitle}}\u003c/h2>\u003cspan class=\"sub\">{{sh.ov.hrsSub}}\u003c/span>\u003c/div>\u003c/div>\n            \u003cdiv class=\"{{sh.ov.pbCls}}\">\u003c!--src:apps/usage/part-bars.html-->\n\u003cdiv class=\"us-chart\" role=\"group\" aria-label=\"{{sh.ov.hrs.aria}}\">\n  \u003cdiv class=\"us-y\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.hrs.ticks}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cspan style=\"{{t.style}}\">{{t.label}}\u003c/span>\u003c/sc-for>\u003c/div>\n  \u003cdiv class=\"us-plot\">\n    \u003csc-for list=\"{{sh.ov.hrs.grid}}\" as=\"g\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-gl\" style=\"{{g.style}}\">\u003c/div>\u003c/sc-for>\n    \u003csc-if value=\"{{sh.ov.hrs.ref}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-ref\" style=\"{{sh.ov.hrs.ref.style}}\">\u003cspan>{{sh.ov.hrs.ref.label}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"us-bars\">\n      \u003csc-for list=\"{{sh.ov.hrs.bars}}\" as=\"b\" hint-placeholder-count=\"12\">\u003cdiv class=\"us-col\" data-k=\"{{b.k}}\">\u003csc-if value=\"{{b.showVal}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"us-bv\">{{b.val}}\u003c/span>\u003c/sc-if>\u003cbutton class=\"{{b.cls}}\" type=\"button\" style=\"{{b.style}}\" aria-label=\"{{b.aria}}\" onMouseEnter=\"{{b.hover}}\" onMouseLeave=\"{{b.leave}}\" onFocus=\"{{b.hover}}\" onBlur=\"{{b.leave}}\">\u003c/button>\u003c/div>\u003c/sc-for>\n    \u003c/div>\n    \u003csc-if value=\"{{sh.ov.hrs.tip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.ov.hrs.tip.style}}\">\u003cb>{{sh.ov.hrs.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.ov.hrs.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n  \u003c/div>\n  \u003cdiv class=\"us-x\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.hrs.labels}}\" as=\"l\" hint-placeholder-count=\"12\">\u003cspan>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\n\u003c/div>\n\n\u003c!--/src-->\u003c/div>\n          \u003c/section>\n        \u003c/div>\n        \u003csection class=\"panel\" aria-label=\"Apps\" data-k=\"us-apps\">\n          \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Apps\u003c/h2>\u003cspan class=\"sub\">{{sh.ov.appsSub}}\u003c/span>\u003c/div>\u003c/div>\n          \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\n            \u003cthead>\u003ctr>\u003cth scope=\"col\">App\u003c/th>\u003cth scope=\"col\">People\u003c/th>\u003cth scope=\"col\">{{sh.ov.eachCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">Time\u003c/th>\u003cth scope=\"col\" class=\"r\">Changes saved\u003c/th>\u003cth scope=\"col\" class=\"r\">\u003cspan class=\"us-sr\">Open\u003c/span>\u003c/th>\u003c/tr>\u003c/thead>\n            \u003ctbody>\u003csc-for list=\"{{sh.ov.apps}}\" as=\"a\" hint-placeholder-count=\"6\">\u003ctr data-k=\"{{a.k}}\">\n              \u003ctd>\u003cspan class=\"strong\">{{a.name}}\u003c/span>\u003csc-if value=\"{{a.hasSince}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"sub\">{{a.since}}\u003c/div>\u003c/sc-if>\u003c/td>\n              \u003ctd>\u003cdiv class=\"us-mtr\">\u003cspan class=\"track\">\u003cspan class=\"fill\" style=\"{{a.fill}}\">\u003c/span>\u003c/span>\u003cspan class=\"num\">{{a.people}}\u003c/span>\u003c/div>\u003c/td>\n              \u003ctd>\u003csvg class=\"us-spark\" width=\"132\" height=\"30\" viewBox=\"0 0 132 30\" role=\"img\" aria-label=\"{{a.sparkAria}}\">\u003cline x1=\"4\" y1=\"26\" x2=\"128\" y2=\"26\" class=\"us-sbase\">\u003c/line>\u003cpolyline points=\"{{a.pts}}\" class=\"us-sline\">\u003c/polyline>\u003ccircle cx=\"{{a.ex}}\" cy=\"{{a.ey}}\" r=\"4\" class=\"us-sdot\">\u003c/circle>\u003c/svg>\u003c/td>\n              \u003ctd class=\"r num\">{{a.time}}\u003c/td>\u003ctd class=\"r num\">{{a.saves}}\u003c/td>\n              \u003ctd class=\"r\">\u003cbutton class=\"lnk\" type=\"button\" aria-label=\"{{a.openAria}}\" onClick=\"{{a.open}}\">Open\u003c/button>\u003c/td>\n            \u003c/tr>\u003c/sc-for>\u003c/tbody>\n          \u003c/table>\u003c/div>\n        \u003c/section>\n        \u003cdiv class=\"grid2\">\n          \u003csection class=\"panel\" aria-label=\"Gone quiet\" data-k=\"us-quiet\">\n            \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Gone quiet\u003c/h2>\u003cspan class=\"cnt\">{{sh.ov.quietN}}\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{!sh.ov.hasQuiet}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No one has gone 14 days without an active day.\u003c/div>\u003c/sc-if>\n            \u003csc-for list=\"{{sh.ov.quiet}}\" as=\"q\" hint-placeholder-count=\"1\">\u003cdiv class=\"us-row sec\" data-k=\"{{q.k}}\">\n              \u003cspan class=\"avatar\">{{q.initials}}\u003c/span>\u003cdiv class=\"col g2 grow\">\u003cb>{{q.name}}\u003c/b>\u003cspan class=\"sub\">{{q.sub}}\u003c/span>\u003c/div>\n              \u003cspan class=\"pill t-warn\">\u003csvg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M12 4l9 16H3z\">\u003c/path>\u003cpath d=\"M12 10v4M12 17v.5\">\u003c/path>\u003c/svg>{{q.pill}}\u003c/span>\n              \u003cbutton class=\"btn sm\" type=\"button\" onClick=\"{{q.open}}\">{{q.openLabel}}\u003c/button>\n            \u003c/div>\u003c/sc-for>\n          \u003c/section>\n          \u003csection class=\"panel\" aria-label=\"New since it shipped\" data-k=\"us-new\">\n            \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">New since it shipped\u003c/h2>\u003cspan class=\"sub\">The last 30 days\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{!sh.ov.hasRels}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">Nothing has shipped in the last 30 days.\u003c/div>\u003c/sc-if>\n            \u003csc-for list=\"{{sh.ov.rels}}\" as=\"r\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-rel sec\" data-k=\"{{r.k}}\">\n              \u003cdiv class=\"col g2 grow\">\u003cb>{{r.name}}\u003c/b>\u003cspan class=\"sub\">{{r.text}}\u003c/span>\u003c/div>\u003cspan class=\"tag\">{{r.day}}\u003c/span>\n              \u003cbutton class=\"btn sm q\" type=\"button\" aria-label=\"{{r.openAria}}\" onClick=\"{{r.open}}\">Who\u003c/button>\n            \u003c/div>\u003c/sc-for>\n          \u003c/section>\n        \u003c/div>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== People (board 2) -->\n      \u003csc-if value=\"{{sh.isPeople}}\" hint-placeholder-val=\"{{false}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">People\u003c/h1>\u003cspan class=\"sub\">{{sh.pp.sub}}\u003c/span>\u003c/div>\u003c/div>\n        \u003cdiv class=\"row wrap g12\">\n          \u003clabel class=\"search\">\u003csvg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"11\" cy=\"11\" r=\"6.5\">\u003c/circle>\u003cpath d=\"M20 20l-4-4\">\u003c/path>\u003c/svg>\u003cinput type=\"search\" aria-label=\"Find a person\" placeholder=\"Find a person\" value=\"{{sh.pp.q}}\" onChange=\"{{sh.pp.onQ}}\">\u003c/label>\n          \u003cdiv class=\"row wrap g6\" role=\"group\" aria-label=\"Show\">\u003csc-for list=\"{{sh.pp.chips}}\" as=\"c\" hint-placeholder-count=\"4\">\u003cbutton class=\"{{c.cls}}\" type=\"button\" aria-pressed=\"{{c.pressed}}\" data-k=\"{{c.k}}\" onClick=\"{{c.pick}}\">{{c.label}}\u003cspan class=\"cnt\">{{c.n}}\u003c/span>\u003c/button>\u003c/sc-for>\u003c/div>\n        \u003c/div>\n        \u003csection class=\"panel\" aria-label=\"{{sh.pp.aria}}\" data-k=\"us-people\">\n          \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\n            \u003cthead>\u003ctr>\u003cth scope=\"col\">Person\u003c/th>\u003cth scope=\"col\">{{sh.pp.activeCol}}\u003c/th>\u003cth scope=\"col\">{{sh.pp.appsCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">Time\u003c/th>\u003cth scope=\"col\" class=\"r\">Readings posted\u003c/th>\u003c/tr>\u003c/thead>\n            \u003ctbody>\u003csc-for list=\"{{sh.pp.rows}}\" as=\"p\" hint-placeholder-count=\"7\">\u003ctr class=\"hov\" data-k=\"{{p.k}}\">\n              \u003ctd>\u003cdiv class=\"us-who\">\u003cspan class=\"avatar\">{{p.initials}}\u003c/span>\u003cdiv class=\"col g2\">\u003cbutton class=\"lnk ink\" type=\"button\" aria-label=\"{{p.openAria}}\" onClick=\"{{p.open}}\">{{p.name}}\u003c/button>\u003cspan class=\"sub\">{{p.sub}}\u003c/span>\n                \u003csc-if value=\"{{p.quiet}}\" hint-placeholder-val=\"{{false}}\">\u003cspan>\u003cspan class=\"pill t-warn\">{{p.quietText}}\u003c/span>\u003c/span>\u003c/sc-if>\u003csc-if value=\"{{p.left}}\" hint-placeholder-val=\"{{false}}\">\u003cspan>\u003cspan class=\"pill\">Left\u003c/span>\u003c/span>\u003c/sc-if>\u003c/div>\u003c/div>\u003c/td>\n              \u003ctd>\u003cdiv class=\"us-stripwrap\">\u003cspan class=\"us-heat\" role=\"img\" aria-label=\"{{p.stripAria}}\">\u003csc-for list=\"{{p.strip}}\" as=\"c\" hint-placeholder-count=\"28\">\u003cspan class=\"{{c.cls}}\" onMouseEnter=\"{{c.hover}}\" onMouseLeave=\"{{c.leave}}\">\u003c/span>\u003c/sc-for>\u003c/span>\u003cspan class=\"num strong\">{{p.days}}\u003c/span>\n                \u003csc-if value=\"{{p.hasTip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{p.tip.style}}\">\u003cb>{{p.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{p.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\u003c/div>\u003c/td>\n              \u003ctd>\u003cdiv class=\"us-chips\">\u003csc-for list=\"{{p.chips}}\" as=\"a\" hint-placeholder-count=\"2\">\u003cspan class=\"tag\" data-k=\"{{a.k}}\">{{a.name}}\u003cb>{{a.days}}\u003c/b>\u003c/span>\u003c/sc-for>\u003csc-if value=\"{{p.noChips}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sub\">None\u003c/span>\u003c/sc-if>\u003c/div>\u003c/td>\n              \u003ctd class=\"r\">\u003cspan class=\"num strong\">{{p.time}}\u003c/span>\u003cdiv class=\"sub num\">{{p.saves}}\u003c/div>\u003c/td>\n              \u003ctd class=\"r num\">{{p.reads}}\u003c/td>\n            \u003c/tr>\u003c/sc-for>\u003c/tbody>\n          \u003c/table>\u003c/div>\n          \u003csc-if value=\"{{sh.pp.hasEmpty}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">{{sh.pp.empty}}\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"us-foot us-legrow\">\u003cdiv class=\"us-leg\" role=\"group\" aria-label=\"{{sh.pp.legendAria}}\" data-k=\"us-pp-legend\">\u003csc-for list=\"{{sh.pp.legend}}\" as=\"l\" hint-placeholder-count=\"5\">\u003cspan data-k=\"{{l.k}}\">\u003cspan class=\"{{l.cls}}\">\u003c/span>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\u003csc-if value=\"{{sh.pp.anon}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sub push\">{{sh.pp.anon}}\u003c/span>\u003c/sc-if>\u003c/div>\n        \u003c/section>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== one person (board 3) -->\n      \u003csc-if value=\"{{sh.isPerson}}\" hint-placeholder-val=\"{{false}}\">\n        \u003csc-if value=\"{{sh.pr.missing}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"panel\">\u003cdiv class=\"empty\">{{sh.pr.text}}\u003c/div>\u003cdiv class=\"us-foot\">\u003cbutton class=\"btn sm\" type=\"button\" onClick=\"{{sh.pr.back}}\">All people\u003c/button>\u003c/div>\u003c/div>\u003c/sc-if>\n        \u003csc-if value=\"{{!sh.pr.missing}}\" hint-placeholder-val=\"{{true}}\">\n          \u003cdiv class=\"us-ph\">\u003cdiv class=\"row g12\">\u003cspan class=\"avatar us-big\">{{sh.pr.initials}}\u003c/span>\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">{{sh.pr.name}}\u003c/h1>\u003cspan class=\"sub\">{{sh.pr.sub}}\u003c/span>\u003c/div>\u003c/div>\n            \u003cdiv class=\"act\">\u003csc-if value=\"{{sh.pr.left}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"pill\">Left\u003c/span>\u003c/sc-if>\u003cbutton class=\"btn sm\" type=\"button\" data-k=\"us-back\" onClick=\"{{sh.pr.back}}\">All people\u003c/button>\u003c/div>\u003c/div>\n          \u003csection class=\"panel\" aria-label=\"Twelve weeks in figures\" data-k=\"us-ptiles\">\u003cdiv class=\"us-tiles\">\u003csc-for list=\"{{sh.pr.tiles}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cdiv class=\"us-tile\" data-k=\"{{t.k}}\">\u003cspan class=\"k\">{{t.label}}\u003c/span>\u003cspan class=\"v\">{{t.value}}\u003csc-if value=\"{{t.hasOf}}\" hint-placeholder-val=\"{{false}}\"> \u003csmall>{{t.of}}\u003c/small>\u003c/sc-if>\u003c/span>\u003cspan class=\"sub\">{{t.sub}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\u003c/section>\n          \u003cdiv class=\"grid2\">\n            \u003csection class=\"panel\" aria-label=\"Day by day\" data-k=\"us-cal\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Day by day\u003c/h2>\u003cspan class=\"sub\">Active minutes each day, Monday to Sunday\u003c/span>\u003c/div>\n              \u003cdiv class=\"us-pb\">\n                \u003cdiv class=\"us-calwrap\">\n                  \u003cdiv class=\"us-cal\" role=\"img\" aria-label=\"Active minutes each day for twelve weeks\">\n                    \u003cspan>\u003c/span>\u003csc-for list=\"{{sh.pr.heads}}\" as=\"h\" hint-placeholder-count=\"12\">\u003cspan class=\"us-calh\">{{h.t}}\u003c/span>\u003c/sc-for>\n                    \u003csc-for list=\"{{sh.pr.cal}}\" as=\"r\" hint-placeholder-count=\"7\">\u003cspan class=\"us-call\">{{r.label}}\u003c/span>\u003csc-for list=\"{{r.cells}}\" as=\"c\" hint-placeholder-count=\"12\">\u003cspan class=\"{{c.cls}}\" onMouseEnter=\"{{c.hover}}\" onMouseLeave=\"{{c.leave}}\">\u003c/span>\u003c/sc-for>\u003c/sc-for>\n                  \u003c/div>\n                  \u003csc-if value=\"{{sh.pr.hasTip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.pr.tip.style}}\">\u003cb>{{sh.pr.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.pr.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n                \u003c/div>\n                \u003c!--src:apps/usage/part-legend.html-->\n\u003cdiv class=\"us-leg\" role=\"group\" aria-label=\"Active minutes in a day\">\u003cspan>\u003cspan class=\"us-c l0\">\u003c/span>Not active\u003c/span>\u003cspan>\u003cspan class=\"us-c l1\">\u003c/span>Under 15 min\u003c/span>\u003cspan>\u003cspan class=\"us-c l2\">\u003c/span>15 to 44 min\u003c/span>\u003cspan>\u003cspan class=\"us-c l3\">\u003c/span>45 to 89 min\u003c/span>\u003cspan>\u003cspan class=\"us-c l4\">\u003c/span>90 min or more\u003c/span>\u003c/div>\n\n\u003c!--/src-->\n              \u003c/div>\n            \u003c/section>\n            \u003csection class=\"panel\" aria-label=\"Time by app\" data-k=\"us-papps\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Time by app\u003c/h2>\u003cspan class=\"sub\">Twelve weeks\u003c/span>\u003c/div>\n              \u003cdiv class=\"us-pb\">\u003cdiv class=\"us-hb\">\u003csc-for list=\"{{sh.pr.apps}}\" as=\"a\" hint-placeholder-count=\"6\">\u003cspan data-k=\"{{a.k}}\">{{a.name}}\u003c/span>\u003cspan class=\"us-hbt\">\u003cspan class=\"us-hbb\" style=\"{{a.style}}\">\u003c/span>\u003c/span>\u003cspan class=\"r num\">\u003csc-if value=\"{{a.never}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sub\">{{a.value}}\u003c/span>\u003c/sc-if>\u003csc-if value=\"{{!a.never}}\" hint-placeholder-val=\"{{true}}\">{{a.value}}\u003c/sc-if>\u003c/span>\u003c/sc-for>\u003c/div>\u003c/div>\n            \u003c/section>\n          \u003c/div>\n          \u003cdiv class=\"grid3\">\n            \u003csection class=\"panel\" aria-label=\"{{sh.pr.sheetsTitle}}\" data-k=\"us-psheets\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">{{sh.pr.sheetsTitle}}\u003c/h2>\u003cspan class=\"sub\">Uses, twelve weeks\u003c/span>\u003c/div>\n              \u003csc-if value=\"{{sh.pr.noSheets}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No sheets opened.\u003c/div>\u003c/sc-if>\n              \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.pr.sheets}}\" as=\"s\" hint-placeholder-count=\"6\">\u003cdiv class=\"us-li\" data-k=\"{{s.k}}\">\u003cspan class=\"grow\">{{s.name}}\u003c/span>\u003cspan class=\"num strong\">{{s.uses}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003c/section>\n            \u003csection class=\"panel\" aria-label=\"Tabs\" data-k=\"us-ptabs\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">{{sh.pr.tabsTitle}}\u003c/h2>\u003cspan class=\"sub\">Visits, twelve weeks\u003c/span>\u003c/div>\n              \u003csc-if value=\"{{sh.pr.noTabs}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No tabs visited.\u003c/div>\u003c/sc-if>\n              \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.pr.tabs}}\" as=\"t\" hint-placeholder-count=\"6\">\u003cdiv class=\"us-li\" data-k=\"{{t.k}}\">\u003cspan class=\"grow\">{{t.name}}\u003c/span>\u003cspan class=\"num strong\">{{t.visits}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003c/section>\n            \u003csection class=\"panel\" aria-label=\"Work recorded\" data-k=\"us-pwork\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Work recorded\u003c/h2>\u003cspan class=\"sub\">From the documents, twelve weeks\u003c/span>\u003c/div>\n              \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.pr.work}}\" as=\"w\" hint-placeholder-count=\"3\">\u003cdiv class=\"us-li\" data-k=\"{{w.k}}\">\u003cspan class=\"col g2 grow\">\u003cspan>{{w.name}}\u003c/span>\u003cspan class=\"sub\">{{w.sub}}\u003c/span>\u003c/span>\u003cspan class=\"num strong\">{{w.n}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003c/section>\n          \u003c/div>\n          \u003csection class=\"panel\" aria-label=\"Recent days\" data-k=\"us-precent\">\n            \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Recent days\u003c/h2>\u003cspan class=\"sub\">The last eight days with activity\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{sh.pr.noRecent}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No activity in the last twelve weeks.\u003c/div>\u003c/sc-if>\n            \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\u003cthead>\u003ctr>\u003cth scope=\"col\">Day\u003c/th>\u003cth scope=\"col\">Apps, most time first\u003c/th>\u003cth scope=\"col\" class=\"r\">Time\u003c/th>\u003cth scope=\"col\" class=\"r\">Changes saved\u003c/th>\u003cth scope=\"col\">Opened from\u003c/th>\u003c/tr>\u003c/thead>\n              \u003ctbody>\u003csc-for list=\"{{sh.pr.recent}}\" as=\"r\" hint-placeholder-count=\"8\">\u003ctr data-k=\"{{r.k}}\">\u003ctd class=\"num\">{{r.day}}\u003c/td>\u003ctd>{{r.apps}}\u003c/td>\u003ctd class=\"r num\">{{r.time}}\u003c/td>\u003ctd class=\"r num\">{{r.saves}}\u003c/td>\u003ctd>{{r.from}}\u003c/td>\u003c/tr>\u003c/sc-for>\u003c/tbody>\u003c/table>\u003c/div>\n          \u003c/section>\n        \u003c/sc-if>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== Apps and features (board 4) -->\n      \u003csc-if value=\"{{sh.isApps}}\" hint-placeholder-val=\"{{false}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">Apps and features\u003c/h1>\u003cspan class=\"sub\">The last 28 days. Sheets also show twelve weeks.\u003c/span>\u003c/div>\n          \u003cdiv class=\"act\">\n            \u003csc-if value=\"{{sh.ap.isExec}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"execution_app.html\">Open Execution\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isSales}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"sales_app.html\">Open Sales\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isPlan}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"planning_app.html\">Open Planning\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isSpec}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"product_designer.html\">Open Product Designer\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isMine}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"my_projects.html\">Open My Projects\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isOrders}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"orders_app.html\">Open Orders\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isPortal}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"https://analysis-portal-production.up.railway.app/\">Open the Analysis Portal\u003c/a>\u003c/sc-if>\n          \u003c/div>\u003c/div>\n        \u003cdiv class=\"tabs\" role=\"tablist\" aria-label=\"App\" data-k=\"us-apptabs\">\u003csc-for list=\"{{sh.ap.appTabs}}\" as=\"t\" hint-placeholder-count=\"6\">\u003cbutton class=\"{{t.cls}}\" type=\"button\" role=\"tab\" aria-selected=\"{{t.sel}}\" data-k=\"{{t.k}}\" onClick=\"{{t.pick}}\">{{t.label}}\u003cspan class=\"cnt\">{{t.n}}\u003c/span>\u003c/button>\u003c/sc-for>\u003c/div>\n        \u003csection class=\"panel\" aria-label=\"The app in figures\" data-k=\"us-atiles\">\u003cdiv class=\"us-tiles\">\u003csc-for list=\"{{sh.ap.tiles}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cdiv class=\"us-tile\" data-k=\"{{t.k}}\">\u003cspan class=\"k\">{{t.label}}\u003c/span>\u003cspan class=\"v\">{{t.value}}\u003csc-if value=\"{{t.hasOf}}\" hint-placeholder-val=\"{{false}}\"> \u003csmall>{{t.of}}\u003c/small>\u003c/sc-if>\u003c/span>\u003cspan class=\"sub\">{{t.sub}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\u003c/section>\n        \u003csc-if value=\"{{sh.ap.note}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"hint\" data-k=\"us-anote\">{{sh.ap.note}}\u003c/div>\u003c/sc-if>\n        \u003csection class=\"panel\" aria-label=\"Tabs\" data-k=\"us-atabs\">\n          \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Tabs\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.tabsSub}}\u003c/span>\u003c/div>\u003c/div>\n          \u003csc-if value=\"{{sh.ap.noTabs}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">{{sh.ap.noTabsText}}\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"us-pb\">\u003cdiv class=\"us-hb us-hbw\">\u003csc-for list=\"{{sh.ap.tabs}}\" as=\"t\" hint-placeholder-count=\"6\">\u003cspan data-k=\"{{t.k}}\">{{t.name}}\u003c/span>\u003cspan class=\"us-hbt\">\u003cspan class=\"us-hbb\" style=\"{{t.style}}\">\u003c/span>\u003c/span>\u003cspan class=\"r\">\u003cspan class=\"num strong\">{{t.visits}}\u003c/span> \u003cspan class=\"sub num\">{{t.people}}\u003c/span>\u003c/span>\u003c/sc-for>\u003c/div>\u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"{{sh.ap.sheetsTitle}}\" data-k=\"us-asheets\">\n          \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">{{sh.ap.sheetsTitle}}\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.sheetsSub}}\u003c/span>\u003c/div>\u003c/div>\n          \u003csc-if value=\"{{sh.ap.noSheets}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">This app opens no sheets on the list.\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\u003cthead>\u003ctr>\u003cth scope=\"col\">{{sh.ap.sheetCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">{{sh.ap.peopleCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">{{sh.ap.usesCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">Uses, 12 weeks\u003c/th>\u003cth scope=\"col\">Last used\u003c/th>\u003c/tr>\u003c/thead>\n            \u003ctbody>\u003csc-for list=\"{{sh.ap.sheets}}\" as=\"s\" hint-placeholder-count=\"8\">\u003ctr data-k=\"{{s.k}}\">\u003ctd>{{s.name}}\u003csc-if value=\"{{s.never}}\" hint-placeholder-val=\"{{false}}\"> \u003cspan class=\"pill t-warn\">Never\u003c/span>\u003c/sc-if>\u003csc-if value=\"{{s.hasCode}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"sub\">{{s.code}}\u003c/div>\u003c/sc-if>\u003c/td>\u003ctd class=\"r num\">{{s.people}}\u003c/td>\u003ctd class=\"r num\">{{s.uses}}\u003c/td>\u003ctd class=\"r num\">{{s.usesAll}}\u003c/td>\u003ctd class=\"num\">{{s.last}}\u003c/td>\u003c/tr>\u003c/sc-for>\u003c/tbody>\u003c/table>\u003c/div>\n          \u003csc-if value=\"{{sh.ap.sheetsMore}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-more\">\u003cbutton class=\"btn sm q\" type=\"button\" data-k=\"us-sheets-more\" aria-expanded=\"{{sh.ap.sheetsMore.open}}\" onClick=\"{{sh.ap.sheetsMore.toggle}}\">{{sh.ap.sheetsMore.text}}\u003c/button>\u003c/div>\u003c/sc-if>\n        \u003c/section>\n        \u003ch2 class=\"h2 us-h\">Across the apps\u003c/h2>\n        \u003cdiv class=\"grid2\">\n          \u003csection class=\"panel\" aria-label=\"Not used in twelve weeks\" data-k=\"us-never\">\n            \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Not used in twelve weeks\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.neverSub}}\u003c/span>\u003c/div>\u003cspan class=\"cnt\">{{sh.ap.neverN}}\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{!sh.ap.hasNever}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">Every sheet on the list was opened.\u003c/div>\u003c/sc-if>\n            \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.ap.never}}\" as=\"x\" hint-placeholder-count=\"3\">\u003cdiv class=\"us-li\" data-k=\"{{x.k}}\">\u003cspan class=\"grow\">{{x.name}}\u003c/span>\u003cspan class=\"sub\">{{x.apps}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003csc-if value=\"{{sh.ap.neverMore}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-more\">\u003cbutton class=\"btn sm q\" type=\"button\" data-k=\"us-never-more\" aria-expanded=\"{{sh.ap.neverMore.open}}\" onClick=\"{{sh.ap.neverMore.toggle}}\">{{sh.ap.neverMore.text}}\u003c/button>\u003c/div>\u003c/sc-if>\n          \u003c/section>\n          \u003csection class=\"panel\" aria-label=\"Picked up since it shipped\" data-k=\"us-pick\">\n            \u003csc-if value=\"{{sh.ap.hasPick}}\" hint-placeholder-val=\"{{true}}\">\n              \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Picked up since it shipped\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.pick.sub}}\u003c/span>\u003c/div>\n                \u003clabel class=\"fld act\">\u003cspan class=\"us-sr\">Shipped\u003c/span>\u003cselect class=\"sel sm\" aria-label=\"What shipped\" value=\"{{sh.ap.pick.v}}\" onChange=\"{{sh.ap.pick.on}}\">\u003csc-for list=\"{{sh.ap.pick.opts}}\" as=\"o\" hint-placeholder-count=\"4\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\u003c/div>\n              \u003cdiv class=\"us-pb\">\n                \u003csc-if value=\"{{sh.ap.hasChart}}\" hint-placeholder-val=\"{{true}}\">\u003c!--src:apps/usage/part-bars.html-->\n\u003cdiv class=\"us-chart\" role=\"group\" aria-label=\"{{sh.ap.pick.chart.aria}}\">\n  \u003cdiv class=\"us-y\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ap.pick.chart.ticks}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cspan style=\"{{t.style}}\">{{t.label}}\u003c/span>\u003c/sc-for>\u003c/div>\n  \u003cdiv class=\"us-plot\">\n    \u003csc-for list=\"{{sh.ap.pick.chart.grid}}\" as=\"g\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-gl\" style=\"{{g.style}}\">\u003c/div>\u003c/sc-for>\n    \u003csc-if value=\"{{sh.ap.pick.chart.ref}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-ref\" style=\"{{sh.ap.pick.chart.ref.style}}\">\u003cspan>{{sh.ap.pick.chart.ref.label}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"us-bars\">\n      \u003csc-for list=\"{{sh.ap.pick.chart.bars}}\" as=\"b\" hint-placeholder-count=\"12\">\u003cdiv class=\"us-col\" data-k=\"{{b.k}}\">\u003csc-if value=\"{{b.showVal}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"us-bv\">{{b.val}}\u003c/span>\u003c/sc-if>\u003cbutton class=\"{{b.cls}}\" type=\"button\" style=\"{{b.style}}\" aria-label=\"{{b.aria}}\" onMouseEnter=\"{{b.hover}}\" onMouseLeave=\"{{b.leave}}\" onFocus=\"{{b.hover}}\" onBlur=\"{{b.leave}}\">\u003c/button>\u003c/div>\u003c/sc-for>\n    \u003c/div>\n    \u003csc-if value=\"{{sh.ap.pick.chart.tip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.ap.pick.chart.tip.style}}\">\u003cb>{{sh.ap.pick.chart.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.ap.pick.chart.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n  \u003c/div>\n  \u003cdiv class=\"us-x\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ap.pick.chart.labels}}\" as=\"l\" hint-placeholder-count=\"12\">\u003cspan>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\n\u003c/div>\n\n\u003c!--/src-->\u003c/sc-if>\n                \u003cdiv class=\"sub\">{{sh.ap.pick.first}}\u003c/div>\n                \u003csc-if value=\"{{sh.ap.hasOlder}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"hint\">{{sh.ap.pick.older}}\u003c/div>\u003c/sc-if>\n              \u003c/div>\n            \u003c/sc-if>\n            \u003csc-if value=\"{{!sh.ap.hasPick}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">Nothing on the list of what shipped.\u003c/div>\u003c/sc-if>\n          \u003c/section>\n        \u003c/div>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== Settings (board 5) -->\n      \u003csc-if value=\"{{sh.isSettings}}\" hint-placeholder-val=\"{{false}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">Settings\u003c/h1>\u003cspan class=\"sub\">The usage key in this browser, and what the broker keeps\u003c/span>\u003c/div>\u003c/div>\n        \u003csection class=\"panel\" aria-label=\"Your key\" data-k=\"us-skey\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Your key\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-srow\">\u003cspan class=\"pill t-ok\">{{sh.st.keyText}}\u003c/span>\u003cspan class=\"sub grow\">To change it, set a new USAGE_KEY on Railway, then forget this one and paste the new one.\u003c/span>\u003cbutton class=\"btn sm\" type=\"button\" data-k=\"us-forget-key\" onClick=\"{{sh.st.forgetKey}}\">Forget it here\u003c/button>\u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"Time\" data-k=\"us-stime\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Time\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-srow\">\n            \u003clabel class=\"fld\">\u003cspan class=\"lab\">Time resolution\u003c/span>\u003cselect class=\"sel\" aria-label=\"Time resolution\" value=\"{{sh.st.res.v}}\" disabled=\"{{sh.st.res.old}}\" onChange=\"{{sh.st.res.on}}\">\u003csc-for list=\"{{sh.st.res.opts}}\" as=\"o\" hint-placeholder-count=\"5\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\n            \u003cspan class=\"sub grow\">{{sh.st.res.hint}}\u003c/span>\n          \u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"Keeping\" data-k=\"us-skeep\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Keeping\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-sgrid\">\n            \u003clabel class=\"fld\">\u003cspan class=\"lab\">Keep usage for\u003c/span>\u003cselect class=\"sel\" aria-label=\"Keep usage for\" value=\"{{sh.st.keep.v}}\" onChange=\"{{sh.st.keep.on}}\">\u003csc-for list=\"{{sh.st.keep.opts}}\" as=\"o\" hint-placeholder-count=\"3\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\n            \u003cdiv class=\"fld\">\u003cspan class=\"lab\">Include me\u003c/span>\u003cbutton class=\"us-sw\" type=\"button\" role=\"switch\" aria-checked=\"{{sh.st.incl.on}}\" aria-label=\"{{sh.st.incl.aria}}\" data-k=\"us-incl-default\" onClick=\"{{sh.st.incl.toggle}}\">\u003cspan class=\"knob\">\u003c/span>{{sh.st.incl.label}}\u003c/button>\u003c/div>\n            \u003cdiv class=\"fld\">\u003cspan class=\"lab\">The store\u003c/span>\u003cspan class=\"us-ink\" data-k=\"us-store\">{{sh.st.store}}\u003c/span>\u003c/div>\n          \u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"Delete a person’s history\" data-k=\"us-sdel\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Delete a person’s history\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-srow\">\n            \u003clabel class=\"fld\">\u003cspan class=\"lab\">Person\u003c/span>\u003cselect class=\"sel\" aria-label=\"Person\" value=\"{{sh.st.who}}\" onChange=\"{{sh.st.onWho}}\">\u003csc-for list=\"{{sh.st.people}}\" as=\"o\" hint-placeholder-count=\"8\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\n            \u003cbutton class=\"btn danger\" type=\"button\" disabled=\"{{sh.st.noDel}}\" data-k=\"us-del\" onClick=\"{{sh.st.del}}\">{{sh.st.delLabel}}\u003c/button>\n            \u003cspan class=\"sub grow\">Removes every count for that person, for example when someone leaves. Readings and other work in the documents stay.\u003c/span>\n          \u003c/div>\n        \u003c/section>\n      \u003c/sc-if>\n    \u003c/main>\n  \u003c/div>\n\u003c/div>\n\u003csc-if value=\"{{ui.hasDlg}}\" hint-placeholder-val=\"{{false}}\">\n  \u003cbutton class=\"dlg-scrim\" type=\"button\" aria-label=\"Cancel\" onClick=\"{{ui.dlg.cancelFn}}\">\u003c/button>\n  \u003cdiv class=\"dlg\" role=\"alertdialog\" aria-modal=\"true\" aria-label=\"{{ui.dlg.title}}\">\n    \u003ch2>{{ui.dlg.title}}\u003c/h2>\n    \u003csc-if value=\"{{ui.dlg.hasBody}}\" hint-placeholder-val=\"{{true}}\">\u003cdiv class=\"muted\">{{ui.dlg.body}}\u003c/div>\u003c/sc-if>\n    \u003csc-if value=\"{{ui.dlg.isAsk}}\" hint-placeholder-val=\"{{false}}\">\n      \u003clabel class=\"fld\">{{ui.dlg.label}}\u003cinput class=\"in\" value=\"{{ui.dlg.value}}\" placeholder=\"{{ui.dlg.placeholder}}\" onChange=\"{{ui.dlg.onValue}}\" onKeyDown=\"{{ui.dlg.onKey}}\" autoFocus=\"\">\u003c/label>\n      \u003csc-if value=\"{{ui.dlg.hasErr}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"err\">{{ui.dlg.err}}\u003c/div>\u003c/sc-if>\n    \u003c/sc-if>\n    \u003cdiv class=\"acts\">\n      \u003cbutton class=\"btn\" type=\"button\" onClick=\"{{ui.dlg.cancelFn}}\">{{ui.dlg.cancel}}\u003c/button>\n      \u003cbutton class=\"{{ui.dlg.okCls}}\" type=\"button\" onClick=\"{{ui.dlg.okFn}}\">{{ui.dlg.ok}}\u003c/button>\n    \u003c/div>\n  \u003c/div>\n\u003c/sc-if>\n\u003cdiv class=\"toasts\" role=\"status\" aria-live=\"polite\">\n  \u003csc-for list=\"{{ui.toasts}}\" as=\"t\" hint-placeholder-count=\"0\">\n    \u003cdiv class=\"{{t.cls}}\">\u003cspan>{{t.text}}\u003c/span>\u003cbutton class=\"x\" type=\"button\" aria-label=\"Dismiss\" title=\"Dismiss\" onClick=\"{{t.drop}}\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M6 6l12 12M18 6L6 18\">\u003c/path>\u003c/svg>\u003c/button>\u003c/div>\n  \u003c/sc-for>\n\u003c/div>\n\u003c/div>",
+  template: "\u003cdiv class=\"cw\" data-theme=\"{{theme}}\" onPointerMove=\"{{help.root.move}}\" onMouseLeave=\"{{help.root.leave}}\" onPointerDown=\"{{help.root.down}}\" onFocus=\"{{help.root.focus}}\" onBlur=\"{{help.root.blur}}\" onKeyDown=\"{{help.root.key}}\">\n\u003csc-if value=\"{{ui.anyMenu}}\" hint-placeholder-val=\"{{false}}\">\u003cbutton class=\"scrim\" type=\"button\" aria-label=\"Close menu\" onClick=\"{{ui.closeMenus}}\">\u003c/button>\u003c/sc-if>\n\u003cdiv class=\"app\">\n  \u003caside class=\"side\" aria-label=\"Navigation\">\n    \u003ca class=\"brand\" href=\"https://celadynestaller.github.io/CeladyneHQ/\" target=\"_blank\" rel=\"noopener\" title=\"Back to all apps\" aria-label=\"Back to all apps (the Celadyne hub)\">\n      \u003cspan class=\"brand-mark\">\u003csvg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"M3 12h4l3-8 4 16 3-8h4\">\u003c/path>\u003c/svg>\u003c/span>\n      \u003cspan class=\"brand-name\">\u003cb>Usage\u003c/b>\u003cspan class=\"sub\">Celadyne\u003c/span>\u003c/span>\n    \u003c/a>\n    \u003cnav aria-label=\"Usage pages\" class=\"side-sec\" data-k=\"us-pages\">\n      \u003cbutton class=\"{{sh.nav.overview.cls}}\" type=\"button\" aria-current=\"{{sh.nav.overview.cur}}\" data-k=\"us-nav-overview\" onClick=\"{{sh.nav.overview.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\">\u003crect x=\"3.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003crect x=\"13.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003crect x=\"3.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003crect x=\"13.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.5\">\u003c/rect>\u003c/svg>Overview\u003c/button>\n      \u003cbutton class=\"{{sh.nav.people.cls}}\" type=\"button\" aria-current=\"{{sh.nav.people.cur}}\" data-k=\"us-nav-people\" onClick=\"{{sh.nav.people.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"9\" cy=\"8\" r=\"3.5\">\u003c/circle>\u003cpath d=\"M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5\">\u003c/path>\u003cpath d=\"M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2\">\u003c/path>\u003c/svg>People\u003c/button>\n      \u003cbutton class=\"{{sh.nav.apps.cls}}\" type=\"button\" aria-current=\"{{sh.nav.apps.cur}}\" data-k=\"us-nav-apps\" onClick=\"{{sh.nav.apps.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\">\u003cpath d=\"M12 3l9 4.5-9 4.5-9-4.5z\">\u003c/path>\u003cpath d=\"M3 12l9 4.5 9-4.5\">\u003c/path>\u003cpath d=\"M3 16.5l9 4.5 9-4.5\">\u003c/path>\u003c/svg>Apps and features\u003c/button>\n    \u003c/nav>\n    \u003cnav aria-label=\"Settings\" class=\"side-sec\">\n      \u003cbutton class=\"{{sh.nav.settings.cls}}\" type=\"button\" aria-current=\"{{sh.nav.settings.cur}}\" data-k=\"us-nav-settings\" onClick=\"{{sh.nav.settings.go}}\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"12\" cy=\"12\" r=\"3\">\u003c/circle>\u003cpath d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\">\u003c/path>\u003c/svg>Settings\u003c/button>\n    \u003c/nav>\n    \u003cdiv class=\"me\">\n      \u003cdiv class=\"avatar\">{{sh.me.initials}}\u003c/div>\n      \u003cdiv class=\"col g2\" style=\"line-height: 1.2\">\u003cspan style=\"font-weight: 500\">{{sh.me.name}}\u003c/span>\u003cspan class=\"sub\">{{sh.me.role}}\u003c/span>\u003c/div>\n    \u003c/div>\n  \u003c/aside>\n\n  \u003cdiv class=\"main\" id=\"main\">\n    \u003cheader class=\"top\">\n      \u003cnav aria-label=\"Breadcrumb\" class=\"crumb\">\u003cspan>Usage\u003c/span>\u003cspan class=\"sep\" aria-hidden=\"true\">/\u003c/span>\u003cspan class=\"us-ink\">{{sh.crumb}}\u003c/span>\u003csc-if value=\"{{sh.hasPerson}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sep\" aria-hidden=\"true\">/\u003c/span>\u003cspan class=\"us-ink\">{{sh.crumbPerson}}\u003c/span>\u003c/sc-if>\u003c/nav>\n      \u003cdiv class=\"row g12 wrap push\">\n        \u003csc-if value=\"{{sh.upd}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"row g4\" data-k=\"us-updw\">\u003cspan class=\"{{sh.upd.cls}}\" data-k=\"us-upd\">{{sh.upd.text}}\u003c/span>\u003cbutton class=\"btn sm q ic\" type=\"button\" aria-label=\"Refresh\" title=\"Refresh now\" disabled=\"{{sh.upd.busy}}\" data-k=\"us-refresh\" onClick=\"{{sh.upd.go}}\">\u003csvg aria-hidden=\"true\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"M20 11a8 8 0 1 0-2.3 5.7\">\u003c/path>\u003cpath d=\"M20 4v7h-7\">\u003c/path>\u003c/svg>\u003c/button>\u003c/span>\u003c/sc-if>\n        \u003csc-if value=\"{{sh.per.show}}\" hint-placeholder-val=\"{{true}}\">\u003cdiv class=\"seg\" role=\"group\" aria-label=\"Period\" data-k=\"us-period\">\u003csc-for list=\"{{sh.per.opts}}\" as=\"o\" hint-placeholder-count=\"3\">\u003cbutton type=\"button\" aria-pressed=\"{{o.pressed}}\" data-k=\"{{o.k}}\" onClick=\"{{o.pick}}\">{{o.label}}\u003c/button>\u003c/sc-for>\u003c/div>\u003c/sc-if>\n        \u003csc-if value=\"{{sh.incl.show}}\" hint-placeholder-val=\"{{true}}\">\u003cbutton class=\"us-sw\" type=\"button\" role=\"switch\" aria-checked=\"{{sh.incl.on}}\" data-k=\"us-incl\" onClick=\"{{sh.incl.toggle}}\">\u003cspan class=\"knob\">\u003c/span>Include me\u003c/button>\u003c/sc-if>\n      \u003c/div>\n    \u003c/header>\n    \u003csc-if value=\"{{sh.banner}}\" hint-placeholder-val=\"{{false}}\">\n      \u003cdiv class=\"banner t-warn\" role=\"status\" data-k=\"us-banner\">\u003cspan>{{sh.banner.text}}\u003c/span>\u003cbutton class=\"btn sm q push\" type=\"button\" aria-label=\"Dismiss\" title=\"Dismiss\" onClick=\"{{sh.banner.dismiss}}\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M6 6l12 12M18 6L6 18\">\u003c/path>\u003c/svg>\u003c/button>\u003c/div>\n    \u003c/sc-if>\n\n    \u003cmain class=\"page us-page\">\n      \u003csc-if value=\"{{sh.slots}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"hint\" role=\"status\" data-k=\"us-slots\">{{sh.slots}}\u003c/div>\u003c/sc-if>\n      \u003c!-- ====================================================== the key (board 5) -->\n      \u003csc-if value=\"{{sh.gate}}\" hint-placeholder-val=\"{{false}}\">\n        \u003csection class=\"panel us-key\" aria-label=\"The usage key\" data-k=\"us-gate\">\n          \u003cspan class=\"us-keymark\">\u003csvg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"7.5\" cy=\"15.5\" r=\"4.5\">\u003c/circle>\u003cpath d=\"M10.7 12.3L20 3M16 7l3 3M14 9l2 2\">\u003c/path>\u003c/svg>\u003c/span>\n          \u003cdiv class=\"col g4\">\u003ch1 class=\"h2\">Usage needs its key\u003c/h1>\u003cdiv class=\"muted\">{{sh.gate.hint}}\u003c/div>\u003c/div>\n          \u003clabel class=\"fld\">\u003cspan class=\"lab\">Usage key\u003c/span>\u003cinput class=\"in\" type=\"password\" autoComplete=\"off\" placeholder=\"Paste the key\" value=\"{{sh.gate.draft}}\" onChange=\"{{sh.gate.onDraft}}\" onKeyDown=\"{{sh.gate.onKey}}\" autoFocus=\"\">\u003c/label>\n          \u003csc-if value=\"{{sh.gate.hasErr}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"note t-bad\" role=\"alert\" data-k=\"us-gate-err\">{{sh.gate.err}}\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"row g8\">\u003cbutton class=\"btn pri\" type=\"button\" disabled=\"{{sh.gate.busy}}\" data-k=\"us-gate-open\" onClick=\"{{sh.gate.open}}\">Open usage\u003c/button>\u003c/div>\n        \u003c/section>\n      \u003c/sc-if>\n      \u003csc-if value=\"{{sh.loading}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"panel\">\u003cdiv class=\"empty\" role=\"status\">{{sh.loading.text}}\u003csc-if value=\"{{sh.loading.retry}}\" hint-placeholder-val=\"{{false}}\"> \u003cbutton class=\"btn sm\" type=\"button\" data-k=\"us-retry\" onClick=\"{{sh.loading.retry}}\">Try again\u003c/button>\u003c/sc-if>\u003c/div>\u003c/div>\u003c/sc-if>\n\n      \u003c!-- ====================================================== Overview (board 1) -->\n      \u003csc-if value=\"{{sh.isOverview}}\" hint-placeholder-val=\"{{true}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">Overview\u003c/h1>\u003cspan class=\"sub\">{{sh.ov.sub}}\u003c/span>\u003c/div>\u003c/div>\n        \u003csection class=\"panel\" aria-label=\"The period in figures\" data-k=\"us-tiles\">\n          \u003cdiv class=\"us-tiles\">\u003csc-for list=\"{{sh.ov.tiles}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cdiv class=\"us-tile\" data-k=\"{{t.k}}\">\u003cspan class=\"k\">{{t.label}}\u003c/span>\u003cspan class=\"v\">{{t.value}}\u003csc-if value=\"{{t.hasOf}}\" hint-placeholder-val=\"{{false}}\"> \u003csmall>{{t.of}}\u003c/small>\u003c/sc-if>\u003c/span>\u003cspan class=\"sub\">{{t.sub}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n          \u003csc-if value=\"{{sh.ov.anon}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-foot sub\" data-k=\"us-anon\">{{sh.ov.anon}}\u003c/div>\u003c/sc-if>\n        \u003c/section>\n        \u003cdiv class=\"grid2\">\n          \u003csection class=\"panel\" aria-label=\"{{sh.ov.pplTitle}}\" data-k=\"us-ppl\">\n            \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">{{sh.ov.pplTitle}}\u003c/h2>\u003cspan class=\"sub\">{{sh.ov.pplSub}}\u003c/span>\u003c/div>\u003c/div>\n            \u003cdiv class=\"{{sh.ov.pbCls}}\">\u003c!--src:apps/usage/part-bars.html-->\n\u003cdiv class=\"us-chart\" role=\"group\" aria-label=\"{{sh.ov.ppl.aria}}\">\n  \u003cdiv class=\"us-y\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.ppl.ticks}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cspan style=\"{{t.style}}\">{{t.label}}\u003c/span>\u003c/sc-for>\u003c/div>\n  \u003cdiv class=\"us-plot\">\n    \u003csc-for list=\"{{sh.ov.ppl.grid}}\" as=\"g\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-gl\" style=\"{{g.style}}\">\u003c/div>\u003c/sc-for>\n    \u003csc-if value=\"{{sh.ov.ppl.ref}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-ref\" style=\"{{sh.ov.ppl.ref.style}}\">\u003cspan>{{sh.ov.ppl.ref.label}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"us-bars\">\n      \u003csc-for list=\"{{sh.ov.ppl.bars}}\" as=\"b\" hint-placeholder-count=\"12\">\u003cdiv class=\"us-col\" data-k=\"{{b.k}}\">\u003csc-if value=\"{{b.showVal}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"us-bv\">{{b.val}}\u003c/span>\u003c/sc-if>\u003cbutton class=\"{{b.cls}}\" type=\"button\" style=\"{{b.style}}\" aria-label=\"{{b.aria}}\" onMouseEnter=\"{{b.hover}}\" onMouseLeave=\"{{b.leave}}\" onFocus=\"{{b.hover}}\" onBlur=\"{{b.leave}}\">\u003c/button>\u003c/div>\u003c/sc-for>\n    \u003c/div>\n    \u003csc-if value=\"{{sh.ov.ppl.tip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.ov.ppl.tip.style}}\">\u003cb>{{sh.ov.ppl.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.ov.ppl.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n  \u003c/div>\n  \u003cdiv class=\"us-x\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.ppl.labels}}\" as=\"l\" hint-placeholder-count=\"12\">\u003cspan>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\n\u003c/div>\n\n\u003c!--/src-->\u003c/div>\n          \u003c/section>\n          \u003csection class=\"panel\" aria-label=\"{{sh.ov.hrsTitle}}\" data-k=\"us-hrs\">\n            \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">{{sh.ov.hrsTitle}}\u003c/h2>\u003cspan class=\"sub\">{{sh.ov.hrsSub}}\u003c/span>\u003c/div>\u003c/div>\n            \u003cdiv class=\"{{sh.ov.pbCls}}\">\u003c!--src:apps/usage/part-bars.html-->\n\u003cdiv class=\"us-chart\" role=\"group\" aria-label=\"{{sh.ov.hrs.aria}}\">\n  \u003cdiv class=\"us-y\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.hrs.ticks}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cspan style=\"{{t.style}}\">{{t.label}}\u003c/span>\u003c/sc-for>\u003c/div>\n  \u003cdiv class=\"us-plot\">\n    \u003csc-for list=\"{{sh.ov.hrs.grid}}\" as=\"g\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-gl\" style=\"{{g.style}}\">\u003c/div>\u003c/sc-for>\n    \u003csc-if value=\"{{sh.ov.hrs.ref}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-ref\" style=\"{{sh.ov.hrs.ref.style}}\">\u003cspan>{{sh.ov.hrs.ref.label}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"us-bars\">\n      \u003csc-for list=\"{{sh.ov.hrs.bars}}\" as=\"b\" hint-placeholder-count=\"12\">\u003cdiv class=\"us-col\" data-k=\"{{b.k}}\">\u003csc-if value=\"{{b.showVal}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"us-bv\">{{b.val}}\u003c/span>\u003c/sc-if>\u003cbutton class=\"{{b.cls}}\" type=\"button\" style=\"{{b.style}}\" aria-label=\"{{b.aria}}\" onMouseEnter=\"{{b.hover}}\" onMouseLeave=\"{{b.leave}}\" onFocus=\"{{b.hover}}\" onBlur=\"{{b.leave}}\">\u003c/button>\u003c/div>\u003c/sc-for>\n    \u003c/div>\n    \u003csc-if value=\"{{sh.ov.hrs.tip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.ov.hrs.tip.style}}\">\u003cb>{{sh.ov.hrs.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.ov.hrs.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n  \u003c/div>\n  \u003cdiv class=\"us-x\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ov.hrs.labels}}\" as=\"l\" hint-placeholder-count=\"12\">\u003cspan>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\n\u003c/div>\n\n\u003c!--/src-->\u003c/div>\n          \u003c/section>\n        \u003c/div>\n        \u003csection class=\"panel\" aria-label=\"Apps\" data-k=\"us-apps\">\n          \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Apps\u003c/h2>\u003cspan class=\"sub\">{{sh.ov.appsSub}}\u003c/span>\u003c/div>\u003c/div>\n          \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\n            \u003cthead>\u003ctr>\u003cth scope=\"col\">App\u003c/th>\u003cth scope=\"col\">People\u003c/th>\u003cth scope=\"col\">{{sh.ov.eachCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">Time\u003c/th>\u003cth scope=\"col\" class=\"r\">Changes saved\u003c/th>\u003cth scope=\"col\" class=\"r\">\u003cspan class=\"us-sr\">Open\u003c/span>\u003c/th>\u003c/tr>\u003c/thead>\n            \u003ctbody>\u003csc-for list=\"{{sh.ov.apps}}\" as=\"a\" hint-placeholder-count=\"6\">\u003ctr data-k=\"{{a.k}}\">\n              \u003ctd>\u003cspan class=\"strong\">{{a.name}}\u003c/span>\u003csc-if value=\"{{a.hasSince}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"sub\">{{a.since}}\u003c/div>\u003c/sc-if>\u003c/td>\n              \u003ctd>\u003cdiv class=\"us-mtr\">\u003cspan class=\"track\">\u003cspan class=\"fill\" style=\"{{a.fill}}\">\u003c/span>\u003c/span>\u003cspan class=\"num\">{{a.people}}\u003c/span>\u003c/div>\u003c/td>\n              \u003ctd>\u003csvg class=\"us-spark\" width=\"132\" height=\"30\" viewBox=\"0 0 132 30\" role=\"img\" aria-label=\"{{a.sparkAria}}\">\u003cline x1=\"4\" y1=\"26\" x2=\"128\" y2=\"26\" class=\"us-sbase\">\u003c/line>\u003cpolyline points=\"{{a.pts}}\" class=\"us-sline\">\u003c/polyline>\u003ccircle cx=\"{{a.ex}}\" cy=\"{{a.ey}}\" r=\"4\" class=\"us-sdot\">\u003c/circle>\u003c/svg>\u003c/td>\n              \u003ctd class=\"r num\">{{a.time}}\u003c/td>\u003ctd class=\"r num\">{{a.saves}}\u003c/td>\n              \u003ctd class=\"r\">\u003cbutton class=\"lnk\" type=\"button\" aria-label=\"{{a.openAria}}\" onClick=\"{{a.open}}\">Open\u003c/button>\u003c/td>\n            \u003c/tr>\u003c/sc-for>\u003c/tbody>\n          \u003c/table>\u003c/div>\n        \u003c/section>\n        \u003cdiv class=\"grid2\">\n          \u003csection class=\"panel\" aria-label=\"Gone quiet\" data-k=\"us-quiet\">\n            \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Gone quiet\u003c/h2>\u003cspan class=\"cnt\">{{sh.ov.quietN}}\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{!sh.ov.hasQuiet}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No one has gone 14 days without an active day.\u003c/div>\u003c/sc-if>\n            \u003csc-for list=\"{{sh.ov.quiet}}\" as=\"q\" hint-placeholder-count=\"1\">\u003cdiv class=\"us-row sec\" data-k=\"{{q.k}}\">\n              \u003cspan class=\"avatar\">{{q.initials}}\u003c/span>\u003cdiv class=\"col g2 grow\">\u003cb>{{q.name}}\u003c/b>\u003cspan class=\"sub\">{{q.sub}}\u003c/span>\u003c/div>\n              \u003cspan class=\"pill t-warn\">\u003csvg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M12 4l9 16H3z\">\u003c/path>\u003cpath d=\"M12 10v4M12 17v.5\">\u003c/path>\u003c/svg>{{q.pill}}\u003c/span>\n              \u003cbutton class=\"btn sm\" type=\"button\" onClick=\"{{q.open}}\">{{q.openLabel}}\u003c/button>\n            \u003c/div>\u003c/sc-for>\n          \u003c/section>\n          \u003csection class=\"panel\" aria-label=\"New since it shipped\" data-k=\"us-new\">\n            \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">New since it shipped\u003c/h2>\u003cspan class=\"sub\">The last 30 days\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{!sh.ov.hasRels}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">Nothing has shipped in the last 30 days.\u003c/div>\u003c/sc-if>\n            \u003csc-for list=\"{{sh.ov.rels}}\" as=\"r\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-rel sec\" data-k=\"{{r.k}}\">\n              \u003cdiv class=\"col g2 grow\">\u003cb>{{r.name}}\u003c/b>\u003cspan class=\"sub\">{{r.text}}\u003c/span>\u003c/div>\u003cspan class=\"tag\">{{r.day}}\u003c/span>\n              \u003cbutton class=\"btn sm q\" type=\"button\" aria-label=\"{{r.openAria}}\" onClick=\"{{r.open}}\">Who\u003c/button>\n            \u003c/div>\u003c/sc-for>\n          \u003c/section>\n        \u003c/div>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== People (board 2) -->\n      \u003csc-if value=\"{{sh.isPeople}}\" hint-placeholder-val=\"{{false}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">People\u003c/h1>\u003cspan class=\"sub\">{{sh.pp.sub}}\u003c/span>\u003c/div>\u003c/div>\n        \u003cdiv class=\"row wrap g12\">\n          \u003clabel class=\"search\">\u003csvg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\">\u003ccircle cx=\"11\" cy=\"11\" r=\"6.5\">\u003c/circle>\u003cpath d=\"M20 20l-4-4\">\u003c/path>\u003c/svg>\u003cinput type=\"search\" aria-label=\"Find a person\" placeholder=\"Find a person\" value=\"{{sh.pp.q}}\" onChange=\"{{sh.pp.onQ}}\">\u003c/label>\n          \u003cdiv class=\"row wrap g6\" role=\"group\" aria-label=\"Show\">\u003csc-for list=\"{{sh.pp.chips}}\" as=\"c\" hint-placeholder-count=\"4\">\u003cbutton class=\"{{c.cls}}\" type=\"button\" aria-pressed=\"{{c.pressed}}\" data-k=\"{{c.k}}\" onClick=\"{{c.pick}}\">{{c.label}}\u003cspan class=\"cnt\">{{c.n}}\u003c/span>\u003c/button>\u003c/sc-for>\u003c/div>\n        \u003c/div>\n        \u003csection class=\"panel\" aria-label=\"{{sh.pp.aria}}\" data-k=\"us-people\">\n          \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\n            \u003cthead>\u003ctr>\u003cth scope=\"col\">Person\u003c/th>\u003cth scope=\"col\">{{sh.pp.activeCol}}\u003c/th>\u003cth scope=\"col\">{{sh.pp.appsCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">Time\u003c/th>\u003cth scope=\"col\" class=\"r\">Readings posted\u003c/th>\u003c/tr>\u003c/thead>\n            \u003ctbody>\u003csc-for list=\"{{sh.pp.rows}}\" as=\"p\" hint-placeholder-count=\"7\">\u003ctr class=\"hov\" data-k=\"{{p.k}}\">\n              \u003ctd>\u003cdiv class=\"us-who\">\u003cspan class=\"avatar\">{{p.initials}}\u003c/span>\u003cdiv class=\"col g2\">\u003cbutton class=\"lnk ink\" type=\"button\" aria-label=\"{{p.openAria}}\" onClick=\"{{p.open}}\">{{p.name}}\u003c/button>\u003cspan class=\"sub\">{{p.sub}}\u003c/span>\n                \u003csc-if value=\"{{p.quiet}}\" hint-placeholder-val=\"{{false}}\">\u003cspan>\u003cspan class=\"pill t-warn\">{{p.quietText}}\u003c/span>\u003c/span>\u003c/sc-if>\u003csc-if value=\"{{p.left}}\" hint-placeholder-val=\"{{false}}\">\u003cspan>\u003cspan class=\"pill\">Left\u003c/span>\u003c/span>\u003c/sc-if>\u003c/div>\u003c/div>\u003c/td>\n              \u003ctd>\u003cdiv class=\"us-stripwrap\">\u003cspan class=\"us-heat\" role=\"img\" aria-label=\"{{p.stripAria}}\">\u003csc-for list=\"{{p.strip}}\" as=\"c\" hint-placeholder-count=\"28\">\u003cspan class=\"{{c.cls}}\" onMouseEnter=\"{{c.hover}}\" onMouseLeave=\"{{c.leave}}\">\u003c/span>\u003c/sc-for>\u003c/span>\u003cspan class=\"num strong\">{{p.days}}\u003c/span>\n                \u003csc-if value=\"{{p.hasTip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{p.tip.style}}\">\u003cb>{{p.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{p.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\u003c/div>\u003c/td>\n              \u003ctd>\u003cdiv class=\"us-chips\">\u003csc-for list=\"{{p.chips}}\" as=\"a\" hint-placeholder-count=\"2\">\u003cspan class=\"tag\" data-k=\"{{a.k}}\">{{a.name}}\u003cb>{{a.days}}\u003c/b>\u003c/span>\u003c/sc-for>\u003csc-if value=\"{{p.noChips}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sub\">None\u003c/span>\u003c/sc-if>\u003c/div>\u003c/td>\n              \u003ctd class=\"r\">\u003cspan class=\"num strong\">{{p.time}}\u003c/span>\u003cdiv class=\"sub num\">{{p.saves}}\u003c/div>\u003c/td>\n              \u003ctd class=\"r num\">{{p.reads}}\u003c/td>\n            \u003c/tr>\u003c/sc-for>\u003c/tbody>\n          \u003c/table>\u003c/div>\n          \u003csc-if value=\"{{sh.pp.hasEmpty}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">{{sh.pp.empty}}\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"us-foot us-legrow\">\u003cdiv class=\"us-leg\" role=\"group\" aria-label=\"{{sh.pp.legendAria}}\" data-k=\"us-pp-legend\">\u003csc-for list=\"{{sh.pp.legend}}\" as=\"l\" hint-placeholder-count=\"5\">\u003cspan data-k=\"{{l.k}}\">\u003cspan class=\"{{l.cls}}\">\u003c/span>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\u003csc-if value=\"{{sh.pp.anon}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sub push\">{{sh.pp.anon}}\u003c/span>\u003c/sc-if>\u003c/div>\n        \u003c/section>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== one person (board 3) -->\n      \u003csc-if value=\"{{sh.isPerson}}\" hint-placeholder-val=\"{{false}}\">\n        \u003csc-if value=\"{{sh.pr.missing}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"panel\">\u003cdiv class=\"empty\">{{sh.pr.text}}\u003c/div>\u003cdiv class=\"us-foot\">\u003cbutton class=\"btn sm\" type=\"button\" onClick=\"{{sh.pr.back}}\">All people\u003c/button>\u003c/div>\u003c/div>\u003c/sc-if>\n        \u003csc-if value=\"{{!sh.pr.missing}}\" hint-placeholder-val=\"{{true}}\">\n          \u003cdiv class=\"us-ph\">\u003cdiv class=\"row g12\">\u003cspan class=\"avatar us-big\">{{sh.pr.initials}}\u003c/span>\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">{{sh.pr.name}}\u003c/h1>\u003cspan class=\"sub\">{{sh.pr.sub}}\u003c/span>\u003c/div>\u003c/div>\n            \u003cdiv class=\"act\">\u003csc-if value=\"{{sh.pr.left}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"pill\">Left\u003c/span>\u003c/sc-if>\u003cbutton class=\"btn sm\" type=\"button\" data-k=\"us-back\" onClick=\"{{sh.pr.back}}\">All people\u003c/button>\u003c/div>\u003c/div>\n          \u003csection class=\"panel\" aria-label=\"Twelve weeks in figures\" data-k=\"us-ptiles\">\u003cdiv class=\"us-tiles\">\u003csc-for list=\"{{sh.pr.tiles}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cdiv class=\"us-tile\" data-k=\"{{t.k}}\">\u003cspan class=\"k\">{{t.label}}\u003c/span>\u003cspan class=\"v\">{{t.value}}\u003csc-if value=\"{{t.hasOf}}\" hint-placeholder-val=\"{{false}}\"> \u003csmall>{{t.of}}\u003c/small>\u003c/sc-if>\u003c/span>\u003cspan class=\"sub\">{{t.sub}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\u003c/section>\n          \u003cdiv class=\"grid2\">\n            \u003csection class=\"panel\" aria-label=\"Day by day\" data-k=\"us-cal\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Day by day\u003c/h2>\u003cspan class=\"sub\">Active minutes each day, Monday to Sunday\u003c/span>\u003c/div>\n              \u003cdiv class=\"us-pb\">\n                \u003cdiv class=\"us-calwrap\">\n                  \u003cdiv class=\"us-cal\" role=\"img\" aria-label=\"Active minutes each day for twelve weeks\">\n                    \u003cspan>\u003c/span>\u003csc-for list=\"{{sh.pr.heads}}\" as=\"h\" hint-placeholder-count=\"12\">\u003cspan class=\"us-calh\">{{h.t}}\u003c/span>\u003c/sc-for>\n                    \u003csc-for list=\"{{sh.pr.cal}}\" as=\"r\" hint-placeholder-count=\"7\">\u003cspan class=\"us-call\">{{r.label}}\u003c/span>\u003csc-for list=\"{{r.cells}}\" as=\"c\" hint-placeholder-count=\"12\">\u003cspan class=\"{{c.cls}}\" onMouseEnter=\"{{c.hover}}\" onMouseLeave=\"{{c.leave}}\">\u003c/span>\u003c/sc-for>\u003c/sc-for>\n                  \u003c/div>\n                  \u003csc-if value=\"{{sh.pr.hasTip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.pr.tip.style}}\">\u003cb>{{sh.pr.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.pr.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n                \u003c/div>\n                \u003c!--src:apps/usage/part-legend.html-->\n\u003cdiv class=\"us-leg\" role=\"group\" aria-label=\"Active minutes in a day\">\u003cspan>\u003cspan class=\"us-c l0\">\u003c/span>Not active\u003c/span>\u003cspan>\u003cspan class=\"us-c l1\">\u003c/span>Under 15 min\u003c/span>\u003cspan>\u003cspan class=\"us-c l2\">\u003c/span>15 to 44 min\u003c/span>\u003cspan>\u003cspan class=\"us-c l3\">\u003c/span>45 to 89 min\u003c/span>\u003cspan>\u003cspan class=\"us-c l4\">\u003c/span>90 min or more\u003c/span>\u003c/div>\n\n\u003c!--/src-->\n              \u003c/div>\n            \u003c/section>\n            \u003csection class=\"panel\" aria-label=\"Time by app\" data-k=\"us-papps\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Time by app\u003c/h2>\u003cspan class=\"sub\">Twelve weeks\u003c/span>\u003c/div>\n              \u003cdiv class=\"us-pb\">\u003cdiv class=\"us-hb\">\u003csc-for list=\"{{sh.pr.apps}}\" as=\"a\" hint-placeholder-count=\"6\">\u003cspan data-k=\"{{a.k}}\">{{a.name}}\u003c/span>\u003cspan class=\"us-hbt\">\u003cspan class=\"us-hbb\" style=\"{{a.style}}\">\u003c/span>\u003c/span>\u003cspan class=\"r num\">\u003csc-if value=\"{{a.never}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"sub\">{{a.value}}\u003c/span>\u003c/sc-if>\u003csc-if value=\"{{!a.never}}\" hint-placeholder-val=\"{{true}}\">{{a.value}}\u003c/sc-if>\u003c/span>\u003c/sc-for>\u003c/div>\u003c/div>\n            \u003c/section>\n          \u003c/div>\n          \u003cdiv class=\"grid3\">\n            \u003csection class=\"panel\" aria-label=\"{{sh.pr.sheetsTitle}}\" data-k=\"us-psheets\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">{{sh.pr.sheetsTitle}}\u003c/h2>\u003cspan class=\"sub\">Uses, twelve weeks\u003c/span>\u003c/div>\n              \u003csc-if value=\"{{sh.pr.noSheets}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No sheets opened.\u003c/div>\u003c/sc-if>\n              \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.pr.sheets}}\" as=\"s\" hint-placeholder-count=\"6\">\u003cdiv class=\"us-li\" data-k=\"{{s.k}}\">\u003cspan class=\"grow\">{{s.name}}\u003c/span>\u003cspan class=\"num strong\">{{s.uses}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003c/section>\n            \u003csection class=\"panel\" aria-label=\"Tabs\" data-k=\"us-ptabs\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">{{sh.pr.tabsTitle}}\u003c/h2>\u003cspan class=\"sub\">Visits, twelve weeks\u003c/span>\u003c/div>\n              \u003csc-if value=\"{{sh.pr.noTabs}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No tabs visited.\u003c/div>\u003c/sc-if>\n              \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.pr.tabs}}\" as=\"t\" hint-placeholder-count=\"6\">\u003cdiv class=\"us-li\" data-k=\"{{t.k}}\">\u003cspan class=\"grow\">{{t.name}}\u003c/span>\u003cspan class=\"num strong\">{{t.visits}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003c/section>\n            \u003csection class=\"panel\" aria-label=\"Work recorded\" data-k=\"us-pwork\">\n              \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Work recorded\u003c/h2>\u003cspan class=\"sub\">From the documents, twelve weeks\u003c/span>\u003c/div>\n              \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.pr.work}}\" as=\"w\" hint-placeholder-count=\"3\">\u003cdiv class=\"us-li\" data-k=\"{{w.k}}\">\u003cspan class=\"col g2 grow\">\u003cspan>{{w.name}}\u003c/span>\u003cspan class=\"sub\">{{w.sub}}\u003c/span>\u003c/span>\u003cspan class=\"num strong\">{{w.n}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003c/section>\n          \u003c/div>\n          \u003csection class=\"panel\" aria-label=\"Recent days\" data-k=\"us-precent\">\n            \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Recent days\u003c/h2>\u003cspan class=\"sub\">The last eight days with activity\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{sh.pr.noRecent}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">No activity in the last twelve weeks.\u003c/div>\u003c/sc-if>\n            \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\u003cthead>\u003ctr>\u003cth scope=\"col\">Day\u003c/th>\u003cth scope=\"col\">Apps, most time first\u003c/th>\u003cth scope=\"col\" class=\"r\">Time\u003c/th>\u003cth scope=\"col\" class=\"r\">Changes saved\u003c/th>\u003cth scope=\"col\">Opened from\u003c/th>\u003c/tr>\u003c/thead>\n              \u003ctbody>\u003csc-for list=\"{{sh.pr.recent}}\" as=\"r\" hint-placeholder-count=\"8\">\u003ctr data-k=\"{{r.k}}\">\u003ctd class=\"num\">{{r.day}}\u003c/td>\u003ctd>{{r.apps}}\u003c/td>\u003ctd class=\"r num\">{{r.time}}\u003c/td>\u003ctd class=\"r num\">{{r.saves}}\u003c/td>\u003ctd>{{r.from}}\u003c/td>\u003c/tr>\u003c/sc-for>\u003c/tbody>\u003c/table>\u003c/div>\n          \u003c/section>\n        \u003c/sc-if>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== Apps and features (board 4) -->\n      \u003csc-if value=\"{{sh.isApps}}\" hint-placeholder-val=\"{{false}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">Apps and features\u003c/h1>\u003cspan class=\"sub\">The last 28 days. Sheets also show twelve weeks.\u003c/span>\u003c/div>\n          \u003cdiv class=\"act\">\n            \u003csc-if value=\"{{sh.ap.isExec}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"execution_app.html\">Open Execution\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isSales}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"sales_app.html\">Open Sales\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isPlan}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"planning_app.html\">Open Planning\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isSpec}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"product_designer.html\">Open Product Designer\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isMine}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"my_projects.html\">Open My Projects\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isOrders}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"orders_app.html\">Open Orders\u003c/a>\u003c/sc-if>\n            \u003csc-if value=\"{{sh.ap.isPortal}}\" hint-placeholder-val=\"{{false}}\">\u003ca class=\"btn sm\" href=\"https://analysis-portal-production.up.railway.app/\">Open the Analysis Portal\u003c/a>\u003c/sc-if>\n          \u003c/div>\u003c/div>\n        \u003cdiv class=\"tabs\" role=\"tablist\" aria-label=\"App\" data-k=\"us-apptabs\">\u003csc-for list=\"{{sh.ap.appTabs}}\" as=\"t\" hint-placeholder-count=\"6\">\u003cbutton class=\"{{t.cls}}\" type=\"button\" role=\"tab\" aria-selected=\"{{t.sel}}\" data-k=\"{{t.k}}\" onClick=\"{{t.pick}}\">{{t.label}}\u003cspan class=\"cnt\">{{t.n}}\u003c/span>\u003c/button>\u003c/sc-for>\u003c/div>\n        \u003csection class=\"panel\" aria-label=\"The app in figures\" data-k=\"us-atiles\">\u003cdiv class=\"us-tiles\">\u003csc-for list=\"{{sh.ap.tiles}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cdiv class=\"us-tile\" data-k=\"{{t.k}}\">\u003cspan class=\"k\">{{t.label}}\u003c/span>\u003cspan class=\"v\">{{t.value}}\u003csc-if value=\"{{t.hasOf}}\" hint-placeholder-val=\"{{false}}\"> \u003csmall>{{t.of}}\u003c/small>\u003c/sc-if>\u003c/span>\u003cspan class=\"sub\">{{t.sub}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\u003c/section>\n        \u003csc-if value=\"{{sh.ap.note}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"hint\" data-k=\"us-anote\">{{sh.ap.note}}\u003c/div>\u003c/sc-if>\n        \u003csection class=\"panel\" aria-label=\"Tabs\" data-k=\"us-atabs\">\n          \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Tabs\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.tabsSub}}\u003c/span>\u003c/div>\u003c/div>\n          \u003csc-if value=\"{{sh.ap.noTabs}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">{{sh.ap.noTabsText}}\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"us-pb\">\u003cdiv class=\"us-hb us-hbw\">\u003csc-for list=\"{{sh.ap.tabs}}\" as=\"t\" hint-placeholder-count=\"6\">\u003cspan data-k=\"{{t.k}}\">{{t.name}}\u003c/span>\u003cspan class=\"us-hbt\">\u003cspan class=\"us-hbb\" style=\"{{t.style}}\">\u003c/span>\u003c/span>\u003cspan class=\"r\">\u003cspan class=\"num strong\">{{t.visits}}\u003c/span> \u003cspan class=\"sub num\">{{t.people}}\u003c/span>\u003c/span>\u003c/sc-for>\u003c/div>\u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"{{sh.ap.sheetsTitle}}\" data-k=\"us-asheets\">\n          \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">{{sh.ap.sheetsTitle}}\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.sheetsSub}}\u003c/span>\u003c/div>\u003c/div>\n          \u003csc-if value=\"{{sh.ap.noSheets}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">This app opens no sheets on the list.\u003c/div>\u003c/sc-if>\n          \u003cdiv class=\"tbox\">\u003ctable class=\"tbl\">\u003cthead>\u003ctr>\u003cth scope=\"col\">{{sh.ap.sheetCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">{{sh.ap.peopleCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">{{sh.ap.usesCol}}\u003c/th>\u003cth scope=\"col\" class=\"r\">Uses, 12 weeks\u003c/th>\u003cth scope=\"col\">Last used\u003c/th>\u003c/tr>\u003c/thead>\n            \u003ctbody>\u003csc-for list=\"{{sh.ap.sheets}}\" as=\"s\" hint-placeholder-count=\"8\">\u003ctr data-k=\"{{s.k}}\">\u003ctd>{{s.name}}\u003csc-if value=\"{{s.never}}\" hint-placeholder-val=\"{{false}}\"> \u003cspan class=\"pill t-warn\">Never\u003c/span>\u003c/sc-if>\u003csc-if value=\"{{s.hasCode}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"sub\">{{s.code}}\u003c/div>\u003c/sc-if>\u003c/td>\u003ctd class=\"r num\">{{s.people}}\u003c/td>\u003ctd class=\"r num\">{{s.uses}}\u003c/td>\u003ctd class=\"r num\">{{s.usesAll}}\u003c/td>\u003ctd class=\"num\">{{s.last}}\u003c/td>\u003c/tr>\u003c/sc-for>\u003c/tbody>\u003c/table>\u003c/div>\n          \u003csc-if value=\"{{sh.ap.sheetsMore}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-more\">\u003cbutton class=\"btn sm q\" type=\"button\" data-k=\"us-sheets-more\" aria-expanded=\"{{sh.ap.sheetsMore.open}}\" onClick=\"{{sh.ap.sheetsMore.toggle}}\">{{sh.ap.sheetsMore.text}}\u003c/button>\u003c/div>\u003c/sc-if>\n        \u003c/section>\n        \u003ch2 class=\"h2 us-h\">Across the apps\u003c/h2>\n        \u003cdiv class=\"grid2\">\n          \u003csection class=\"panel\" aria-label=\"Not used in twelve weeks\" data-k=\"us-never\">\n            \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Not used in twelve weeks\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.neverSub}}\u003c/span>\u003c/div>\u003cspan class=\"cnt\">{{sh.ap.neverN}}\u003c/span>\u003c/div>\n            \u003csc-if value=\"{{!sh.ap.hasNever}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">Every sheet on the list was opened.\u003c/div>\u003c/sc-if>\n            \u003cdiv class=\"us-list\">\u003csc-for list=\"{{sh.ap.never}}\" as=\"x\" hint-placeholder-count=\"3\">\u003cdiv class=\"us-li\" data-k=\"{{x.k}}\">\u003cspan class=\"grow\">{{x.name}}\u003c/span>\u003cspan class=\"sub\">{{x.apps}}\u003c/span>\u003c/div>\u003c/sc-for>\u003c/div>\n            \u003csc-if value=\"{{sh.ap.neverMore}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-more\">\u003cbutton class=\"btn sm q\" type=\"button\" data-k=\"us-never-more\" aria-expanded=\"{{sh.ap.neverMore.open}}\" onClick=\"{{sh.ap.neverMore.toggle}}\">{{sh.ap.neverMore.text}}\u003c/button>\u003c/div>\u003c/sc-if>\n          \u003c/section>\n          \u003csection class=\"panel\" aria-label=\"Picked up since it shipped\" data-k=\"us-pick\">\n            \u003csc-if value=\"{{sh.ap.hasPick}}\" hint-placeholder-val=\"{{true}}\">\n              \u003cdiv class=\"ph\">\u003cdiv class=\"col g2\">\u003ch2 class=\"h2\">Picked up since it shipped\u003c/h2>\u003cspan class=\"sub\">{{sh.ap.pick.sub}}\u003c/span>\u003c/div>\n                \u003clabel class=\"fld act\">\u003cspan class=\"us-sr\">Shipped\u003c/span>\u003cselect class=\"sel sm\" aria-label=\"What shipped\" value=\"{{sh.ap.pick.v}}\" onChange=\"{{sh.ap.pick.on}}\">\u003csc-for list=\"{{sh.ap.pick.opts}}\" as=\"o\" hint-placeholder-count=\"4\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\u003c/div>\n              \u003cdiv class=\"us-pb\">\n                \u003csc-if value=\"{{sh.ap.hasChart}}\" hint-placeholder-val=\"{{true}}\">\u003c!--src:apps/usage/part-bars.html-->\n\u003cdiv class=\"us-chart\" role=\"group\" aria-label=\"{{sh.ap.pick.chart.aria}}\">\n  \u003cdiv class=\"us-y\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ap.pick.chart.ticks}}\" as=\"t\" hint-placeholder-count=\"5\">\u003cspan style=\"{{t.style}}\">{{t.label}}\u003c/span>\u003c/sc-for>\u003c/div>\n  \u003cdiv class=\"us-plot\">\n    \u003csc-for list=\"{{sh.ap.pick.chart.grid}}\" as=\"g\" hint-placeholder-count=\"4\">\u003cdiv class=\"us-gl\" style=\"{{g.style}}\">\u003c/div>\u003c/sc-for>\n    \u003csc-if value=\"{{sh.ap.pick.chart.ref}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-ref\" style=\"{{sh.ap.pick.chart.ref.style}}\">\u003cspan>{{sh.ap.pick.chart.ref.label}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"us-bars\">\n      \u003csc-for list=\"{{sh.ap.pick.chart.bars}}\" as=\"b\" hint-placeholder-count=\"12\">\u003cdiv class=\"us-col\" data-k=\"{{b.k}}\">\u003csc-if value=\"{{b.showVal}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"us-bv\">{{b.val}}\u003c/span>\u003c/sc-if>\u003cbutton class=\"{{b.cls}}\" type=\"button\" style=\"{{b.style}}\" aria-label=\"{{b.aria}}\" onMouseEnter=\"{{b.hover}}\" onMouseLeave=\"{{b.leave}}\" onFocus=\"{{b.hover}}\" onBlur=\"{{b.leave}}\">\u003c/button>\u003c/div>\u003c/sc-for>\n    \u003c/div>\n    \u003csc-if value=\"{{sh.ap.pick.chart.tip}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"us-tip\" role=\"status\" style=\"{{sh.ap.pick.chart.tip.style}}\">\u003cb>{{sh.ap.pick.chart.tip.title}}\u003c/b>\u003cspan class=\"t2\">{{sh.ap.pick.chart.tip.text}}\u003c/span>\u003c/div>\u003c/sc-if>\n  \u003c/div>\n  \u003cdiv class=\"us-x\" aria-hidden=\"true\">\u003csc-for list=\"{{sh.ap.pick.chart.labels}}\" as=\"l\" hint-placeholder-count=\"12\">\u003cspan>{{l.t}}\u003c/span>\u003c/sc-for>\u003c/div>\n\u003c/div>\n\n\u003c!--/src-->\u003c/sc-if>\n                \u003cdiv class=\"sub\">{{sh.ap.pick.first}}\u003c/div>\n                \u003csc-if value=\"{{sh.ap.hasOlder}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"hint\">{{sh.ap.pick.older}}\u003c/div>\u003c/sc-if>\n              \u003c/div>\n            \u003c/sc-if>\n            \u003csc-if value=\"{{!sh.ap.hasPick}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"empty\">Nothing on the list of what shipped.\u003c/div>\u003c/sc-if>\n          \u003c/section>\n        \u003c/div>\n      \u003c/sc-if>\n\n      \u003c!-- ====================================================== Settings (board 5) -->\n      \u003csc-if value=\"{{sh.isSettings}}\" hint-placeholder-val=\"{{false}}\">\n        \u003cdiv class=\"us-ph\">\u003cdiv class=\"col g2\">\u003ch1 class=\"h1\">Settings\u003c/h1>\u003cspan class=\"sub\">The usage key in this browser, and what the broker keeps\u003c/span>\u003c/div>\u003c/div>\n        \u003csection class=\"panel\" aria-label=\"Your key\" data-k=\"us-skey\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Your key\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-srow\">\u003cspan class=\"pill t-ok\">{{sh.st.keyText}}\u003c/span>\u003cspan class=\"sub grow\">To change it, set a new USAGE_KEY on Railway, then forget this one and paste the new one.\u003c/span>\u003cbutton class=\"btn sm\" type=\"button\" data-k=\"us-forget-key\" onClick=\"{{sh.st.forgetKey}}\">Forget it here\u003c/button>\u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"Time\" data-k=\"us-stime\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Time\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-srow\">\n            \u003clabel class=\"fld\">\u003cspan class=\"lab\">Time resolution\u003c/span>\u003cselect class=\"sel\" aria-label=\"Time resolution\" value=\"{{sh.st.res.v}}\" disabled=\"{{sh.st.res.old}}\" onChange=\"{{sh.st.res.on}}\">\u003csc-for list=\"{{sh.st.res.opts}}\" as=\"o\" hint-placeholder-count=\"5\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\n            \u003cspan class=\"sub grow\">{{sh.st.res.hint}}\u003c/span>\n          \u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"Keeping\" data-k=\"us-skeep\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Keeping\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-sgrid\">\n            \u003clabel class=\"fld\">\u003cspan class=\"lab\">Keep usage for\u003c/span>\u003cselect class=\"sel\" aria-label=\"Keep usage for\" value=\"{{sh.st.keep.v}}\" onChange=\"{{sh.st.keep.on}}\">\u003csc-for list=\"{{sh.st.keep.opts}}\" as=\"o\" hint-placeholder-count=\"3\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\n            \u003cdiv class=\"fld\">\u003cspan class=\"lab\">Include me\u003c/span>\u003cbutton class=\"us-sw\" type=\"button\" role=\"switch\" aria-checked=\"{{sh.st.incl.on}}\" aria-label=\"{{sh.st.incl.aria}}\" data-k=\"us-incl-default\" onClick=\"{{sh.st.incl.toggle}}\">\u003cspan class=\"knob\">\u003c/span>{{sh.st.incl.label}}\u003c/button>\u003c/div>\n            \u003cdiv class=\"fld\">\u003cspan class=\"lab\">The store\u003c/span>\u003cspan class=\"us-ink\" data-k=\"us-store\">{{sh.st.store}}\u003c/span>\u003c/div>\n          \u003c/div>\n        \u003c/section>\n        \u003csection class=\"panel\" aria-label=\"Delete a person’s history\" data-k=\"us-sdel\">\n          \u003cdiv class=\"ph\">\u003ch2 class=\"h2\">Delete a person’s history\u003c/h2>\u003c/div>\n          \u003cdiv class=\"sec us-srow\">\n            \u003clabel class=\"fld\">\u003cspan class=\"lab\">Person\u003c/span>\u003cselect class=\"sel\" aria-label=\"Person\" value=\"{{sh.st.who}}\" onChange=\"{{sh.st.onWho}}\">\u003csc-for list=\"{{sh.st.people}}\" as=\"o\" hint-placeholder-count=\"8\">\u003coption value=\"{{o.v}}\" label=\"{{o.label}}\">\u003c/option>\u003c/sc-for>\u003c/select>\u003c/label>\n            \u003cbutton class=\"btn danger\" type=\"button\" disabled=\"{{sh.st.noDel}}\" data-k=\"us-del\" onClick=\"{{sh.st.del}}\">{{sh.st.delLabel}}\u003c/button>\n            \u003cspan class=\"sub grow\">Removes every count for that person, for example when someone leaves. Readings and other work in the documents stay.\u003c/span>\n          \u003c/div>\n        \u003c/section>\n      \u003c/sc-if>\n    \u003c/main>\n  \u003c/div>\n\u003c/div>\n\u003csc-if value=\"{{ui.hasDlg}}\" hint-placeholder-val=\"{{false}}\">\n  \u003cbutton class=\"dlg-scrim\" type=\"button\" aria-label=\"Cancel\" onClick=\"{{ui.dlg.cancelFn}}\">\u003c/button>\n  \u003cdiv class=\"dlg\" role=\"alertdialog\" aria-modal=\"true\" aria-label=\"{{ui.dlg.title}}\">\n    \u003ch2>{{ui.dlg.title}}\u003c/h2>\n    \u003csc-if value=\"{{ui.dlg.hasBody}}\" hint-placeholder-val=\"{{true}}\">\u003cdiv class=\"muted\">{{ui.dlg.body}}\u003c/div>\u003c/sc-if>\n    \u003csc-if value=\"{{ui.dlg.isAsk}}\" hint-placeholder-val=\"{{false}}\">\n      \u003clabel class=\"fld\">{{ui.dlg.label}}\u003cinput class=\"in\" value=\"{{ui.dlg.value}}\" placeholder=\"{{ui.dlg.placeholder}}\" onChange=\"{{ui.dlg.onValue}}\" onKeyDown=\"{{ui.dlg.onKey}}\" autoFocus=\"\">\u003c/label>\n      \u003csc-if value=\"{{ui.dlg.hasErr}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"err\">{{ui.dlg.err}}\u003c/div>\u003c/sc-if>\n    \u003c/sc-if>\n    \u003cdiv class=\"acts\">\n      \u003cbutton class=\"btn\" type=\"button\" onClick=\"{{ui.dlg.cancelFn}}\">{{ui.dlg.cancel}}\u003c/button>\n      \u003cbutton class=\"{{ui.dlg.okCls}}\" type=\"button\" onClick=\"{{ui.dlg.okFn}}\">{{ui.dlg.ok}}\u003c/button>\n    \u003c/div>\n  \u003c/div>\n\u003c/sc-if>\n\u003c!--src:mods/help/slot-help-overlay.html-->\n\u003csc-if value=\"{{help.card}}\" hint-placeholder-val=\"{{false}}\">\n  \u003cdiv class=\"{{help.card.cls}}\" role=\"tooltip\" style=\"{{help.card.style}}\" data-k=\"help-card\">\n    \u003csc-if value=\"{{help.card.isName}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"help-name-t\">{{help.card.label}}\u003c/span>\u003c/sc-if>\n    \u003csc-if value=\"{{help.card.full}}\" hint-placeholder-val=\"{{true}}\">\n      \u003cdiv class=\"help-card-h\">\u003cb>{{help.card.label}}\u003c/b>\u003csc-if value=\"{{help.card.isNew}}\" hint-placeholder-val=\"{{false}}\">\u003cspan class=\"help-new\">{{help.card.newText}}\u003c/span>\u003c/sc-if>\u003c/div>\n      \u003cdiv>{{help.card.does}}\u003c/div>\n      \u003csc-if value=\"{{help.card.hasNote}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"help-card-note\">{{help.card.note}}\u003c/div>\u003c/sc-if>\n      \u003csc-if value=\"{{help.card.hasOff}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"help-card-off\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003crect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\">\u003c/rect>\u003cpath d=\"M8 11V8a4 4 0 0 1 8 0v3\">\u003c/path>\u003c/svg>\u003cspan>{{help.card.off}}\u003c/span>\u003c/div>\u003c/sc-if>\n      \u003csc-if value=\"{{help.card.hasWho}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"help-card-who\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\u003ccircle cx=\"12\" cy=\"8\" r=\"3.5\">\u003c/circle>\u003cpath d=\"M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5\">\u003c/path>\u003c/svg>\u003cspan>{{help.card.who}}\u003c/span>\u003c/div>\u003c/sc-if>\n      \u003cdiv class=\"help-card-f\">\u003csc-if value=\"{{help.card.more}}\" hint-placeholder-val=\"{{true}}\">\u003cbutton class=\"lnk\" type=\"button\" data-help=\"help.more\" data-k=\"help-more\" onClick=\"{{help.card.more}}\">{{help.card.moreLabel}}\u003c/button>\u003c/sc-if>\u003cbutton class=\"lnk help-stop\" type=\"button\" data-help=\"help.stop\" data-k=\"help-stop\" onClick=\"{{help.card.stop}}\">Stop describing buttons\u003c/button>\u003c/div>\n    \u003c/sc-if>\n    \u003csc-if value=\"{{help.card.offNote}}\" hint-placeholder-val=\"{{false}}\">\n      \u003cdiv class=\"help-card-h\">\u003cb>{{help.card.label}}\u003c/b>\u003c/div>\n      \u003cdiv>{{help.card.does}}\u003c/div>\n      \u003cdiv class=\"help-card-f\">\u003cbutton class=\"btn xs\" type=\"button\" data-help=\"help.undo\" data-k=\"help-undo\" onClick=\"{{help.card.undo}}\">Undo\u003c/button>\u003c/div>\n    \u003c/sc-if>\n  \u003c/div>\n\u003c/sc-if>\n\u003csc-if value=\"{{help.ring}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"help-ring\" style=\"{{help.ring.style}}\" aria-hidden=\"true\" data-k=\"help-ring\">\u003c/div>\u003c/sc-if>\n\u003csc-if value=\"{{help.guide}}\" hint-placeholder-val=\"{{false}}\">\n  \u003csc-if value=\"{{help.guide.hasRing}}\" hint-placeholder-val=\"{{true}}\">\u003cdiv class=\"help-ring\" style=\"{{help.guide.ring}}\" aria-hidden=\"true\" data-k=\"help-guide-ring\">\u003c/div>\u003c/sc-if>\n  \u003caside class=\"{{help.guide.cls}}\" aria-label=\"Guide: {{help.guide.title}}\" data-k=\"help-guide\">\n    \u003cdiv class=\"help-gh\">\u003cspan class=\"help-gk\">Guide\u003c/span>\u003cspan class=\"strong grow ellip\">{{help.guide.title}}\u003c/span>\u003cbutton class=\"btn xs ic q\" type=\"button\" aria-label=\"Stop the guide\" data-help=\"help.guideStop\" onClick=\"{{help.guide.stop}}\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M6 6l12 12M18 6L6 18\">\u003c/path>\u003c/svg>\u003c/button>\u003c/div>\n    \u003csc-if value=\"{{help.guide.hasLead}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"help-glead\">{{help.guide.lead}}\u003c/div>\u003c/sc-if>\n    \u003col class=\"help-steps\">\n      \u003csc-for list=\"{{help.guide.steps}}\" as=\"s\" hint-placeholder-count=\"4\">\n        \u003cli class=\"{{s.cls}}\">\u003cspan class=\"help-num\">\u003csc-if value=\"{{s.done}}\" hint-placeholder-val=\"{{false}}\">\u003csvg aria-hidden=\"true\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"M5 12.5l4.5 4.5L19 7\">\u003c/path>\u003c/svg>\u003c/sc-if>\u003csc-if value=\"{{!s.done}}\" hint-placeholder-val=\"{{true}}\">{{s.n}}\u003c/sc-if>\u003c/span>\u003cspan>{{s.text}}\u003c/span>\u003c/li>\n      \u003c/sc-for>\n    \u003c/ol>\n    \u003csc-if value=\"{{help.guide.hasOff}}\" hint-placeholder-val=\"{{false}}\">\u003cdiv class=\"help-card-off\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003crect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\">\u003c/rect>\u003cpath d=\"M8 11V8a4 4 0 0 1 8 0v3\">\u003c/path>\u003c/svg>\u003cspan>{{help.guide.off}}\u003c/span>\u003c/div>\u003c/sc-if>\n    \u003cdiv class=\"help-gf\">\u003cspan class=\"sub grow\">{{help.guide.count}}\u003c/span>\u003csc-if value=\"{{help.guide.canShow}}\" hint-placeholder-val=\"{{true}}\">\u003cbutton class=\"btn xs\" type=\"button\" data-help=\"help.guideShow\" onClick=\"{{help.guide.showMe}}\">Show me\u003c/button>\u003c/sc-if>\u003cbutton class=\"btn xs q\" type=\"button\" data-help=\"help.guideAll\" onClick=\"{{help.guide.others}}\">All guides\u003c/button>\u003c/div>\n  \u003c/aside>\n\u003c/sc-if>\n\n\u003c!--/src-->\n\u003cdiv class=\"toasts\" role=\"status\" aria-live=\"polite\">\n  \u003csc-for list=\"{{ui.toasts}}\" as=\"t\" hint-placeholder-count=\"0\">\n    \u003cdiv class=\"{{t.cls}}\">\u003cspan>{{t.text}}\u003c/span>\u003cbutton class=\"x\" type=\"button\" aria-label=\"Dismiss\" title=\"Dismiss\" onClick=\"{{t.drop}}\">\u003csvg aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\">\u003cpath d=\"M6 6l12 12M18 6L6 18\">\u003c/path>\u003c/svg>\u003c/button>\u003c/div>\n  \u003c/sc-for>\n\u003c/div>\n\u003c/div>",
   logic: function (DCLogic, StreamableLogic, React, window) {
 const APP = "usage";
 const LIVE = true;
@@ -6262,6 +6353,8 @@ const PLAN_EDITOR_ROLES = ['cto', 'ceo'];
 function liveToday() { const n = new Date(); return Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(2020, 0, 1)) / 86400000); }
 /* inside an iframe (a Confluence embed): the browser keeps the Hub sign-in from the page */
 function inEmbed() { try { return window.self !== window.top; } catch (e) { return true; } }
+/* a clock for how long the page takes to draw (Component.drawMs) */
+function clockNow() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
 
 /* ------------------------------------------------------------------ K: utils */
 const K = {
@@ -6606,7 +6699,19 @@ class Component extends DCLogic {
     };
   }
 
-  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } }
+  /* HELP (kit/help.js, December 8): the help module starts on every page (a guide in progress carries on) */
+  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
+  /* how long this page takes to draw a change, from renderVals to the update that follows (December 8): the fastest
+     of the last nine, as a card's own drawing is one of the light ones. Help asks for a card that much before its
+     delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
+  componentDidUpdate() {
+    if (!this._drawFrom) return;
+    const ms = clockNow() - this._drawFrom;
+    this._drawFrom = 0;
+    const d = this._draws || (this._draws = []);
+    if (ms >= 0 && ms < 1000) { d.push(ms); if (d.length > 9) d.shift(); }
+  }
+  drawMs() { return this._draws && this._draws.length ? Math.min.apply(null, this._draws) : 0; }
   componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
 
   /* ---------------------------------------------------------------- time */
@@ -6694,6 +6799,7 @@ class Component extends DCLogic {
     }
     if (r === false) return false;
     this.D.version = (this.D.version || 0) + 1;
+    if (!opts.quiet && typeof HELP !== 'undefined') HELP.saw(this, 'save');   // a guide's saved rule: a change that saves
     if (opts.quiet) this.bump(); else this.markDirty(opts.msg);
     return true;
   }
@@ -6783,8 +6889,9 @@ class Component extends DCLogic {
   /* -------------------------------------------------------------- sheets */
   sheet() { const s = this.state.sheets || []; return s.length ? s[s.length - 1] : null; }
   sheetOf(prefix) { const s = this.sheet(); return s && s.kind.indexOf(prefix + '.') === 0 ? s : null; }
-  openSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
-  pushSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
+  /* HELP.saw: guides tick on what happens (a sheet opened, with the item it is for; a change saved) */
+  openSheet(kind, data, draft) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
+  pushSheet(kind, data, draft) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
   /* has this sheet's draft changed since it opened? (a module may move the baseline with setSheetData({ d0: JSON.stringify(d) }) after a save) */
   sheetDirty(s) {
     if (!s) return false;
@@ -6941,6 +7048,7 @@ class Component extends DCLogic {
   }
 
   renderVals() {
+    this._drawFrom = clockNow();
     if (LIVE) { const t = liveToday(); if (t !== this.D.today) { this.D.today = t; this.D.todayIso = F.iso(t); } }
     this.pullHook();
     this._memo = {};
@@ -12994,6 +13102,974 @@ const USAGE = (function () {
   };
 })();
 
+/* ================= kit/help.js */
+/* ============================================================================
+   Calm kit: HELP, the help engine (December 8, 2026; claude/help-rollout-plan.md). No DOM: the help module
+   (mods/help) draws the card, the Help sheet, the guide card and the banner from what this works out, and the
+   suites test it headless (test/help.js).
+
+   What it holds, filled at load by the help.js files calm/build.py inlines after this one (the help module's,
+   then the shell's, then each module's in manifest order; HELP.from() names the folder each comes from):
+     HELP.words({ key: { label, does, who, off, page, group, find, open, where, <app>: {…} | 'does' } })
+     HELP.page(id, { title, intro, guides: [ids], groups: [names], same: <page whose buttons it lists>, <app>: {…} })
+     HELP.guide(id, { title, apps: [build names], mins, steps: [{ say, key, done, open }], <app>: {…} })
+     HELP.caps(area, [{ text, where, who, since, key, apps }])
+     HELP.notes(HELP_NOTES)   the app's notes from calm/RELEASES.md, newest first (the build writes them)
+   and answers: a key's words in this app (its line for the app wins), who can use it, the page's rows, guides
+   and their rules, capabilities and who can do them, which notes are unseen and what is New, search, where a
+   card goes, and the browser storage the help settings live in (which does nothing when the browser blocks it).
+   ========================================================================== */
+const HELP = (function () {
+  const APPS = ['plan', 'exec', 'sales', 'mine', 'orders', 'spec', 'usage'];
+  /* the names RELEASES.md uses for the build names */
+  const APP_WORD = { plan: 'planning', exec: 'execution', sales: 'sales', mine: 'my projects', orders: 'orders', spec: 'product spec', usage: 'usage' };
+  const APP_TITLE = { plan: 'Planning', exec: 'Execution', sales: 'Sales', mine: 'My Projects', orders: 'Orders', spec: 'Product spec', usage: 'Usage' };
+  const WHO = ['all', 'edit', 'owner', 'okr', 'lead', 'admin'];
+  const WHO_TEXT = {
+    edit: 'Anyone signed in, unless the view is read-only',
+    owner: 'The objective’s owners, its division’s lead, the CTO and the CEO',
+    okr: 'The CTO and the CEO, and owners and leads when they allow it',
+    lead: 'The division’s leads, the CTO and the CEO',
+    admin: 'The CTO and the CEO'
+  };
+  const WHO_SHORT = { all: 'Everyone', edit: 'Signed in', owner: 'Owners, leads, CTO, CEO', okr: 'CTO, CEO, or when allowed', lead: 'Leads, CTO, CEO', admin: 'CTO, CEO' };
+  const FIELDS = ['label', 'does', 'who', 'off', 'page', 'group', 'find', 'open', 'where'];
+  const NEW_DAYS = 21;
+  const GUIDE_MS = 24 * 3600 * 1000;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DONE = /^(tab|open|saved|seen):([^@\s]+)(?:@(\S+))?$/;
+
+  let W = {}, PAGES = {}, GUIDES = {}, GORDER = [], CAPS = [], NOTES = [], SRC = '', PROBLEMS = [];
+
+  function app() { return typeof APP !== 'undefined' ? APP : ''; }
+  function plain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  /* an entry as one app sees it: its line for the app (an object of fields, or a string for `does`) on top */
+  function lined(base, a) {
+    if (!base) return null;
+    const line = a ? base[a] : null;
+    if (line == null) return base;
+    return Object.assign({}, base, typeof line === 'string' ? { does: line } : line);
+  }
+  function add(list, x) { if (list.indexOf(x) < 0) list.push(x); return list; }
+  /* ISO day -> days since 2020-01-01 (the apps' D.today) */
+  function dayOf(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(2020, 0, 1)) / 86400000) : NaN;
+  }
+  function dateShort(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? MON[+m[2] - 1] + ' ' + (+m[3]) : ''; }
+  function dateLong(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? MONTH[+m[2] - 1] + ' ' + (+m[3]) : ''; }
+  function asList(v) { return v == null || v === '' ? [] : Array.isArray(v) ? v.slice() : [v]; }
+
+  const H = {
+    APPS: APPS, APP_WORD: APP_WORD, APP_TITLE: APP_TITLE, WHO: WHO, NEW_DAYS: NEW_DAYS,
+
+    /* ------------------------------------------------------------------ filling it (help.js files) */
+    /* the folder the next registrations come from ('mods/gates'); the build writes this before each help.js */
+    from(folder) { SRC = String(folder || ''); },
+    words(map) {
+      Object.keys(map || {}).forEach((k) => {
+        const v = map[k];
+        if (!plain(v)) { PROBLEMS.push(SRC + ': ' + k + ' is not an object of words'); return; }
+        if (W[k]) { PROBLEMS.push(SRC + ': ' + k + ' has words already, in ' + W[k].src); return; }
+        W[k] = Object.assign({}, v, { key: k, src: SRC });
+      });
+    },
+    page(id, p) {
+      if (PAGES[id]) { PROBLEMS.push(SRC + ': page ' + id + ' is defined twice'); return; }
+      PAGES[id] = Object.assign({ guides: [], groups: [] }, p, { id: id, src: SRC });
+    },
+    guide(id, g) {
+      if (GUIDES[id]) { PROBLEMS.push(SRC + ': guide ' + id + ' is defined twice'); return; }
+      GUIDES[id] = Object.assign({ apps: [], steps: [], mins: 1 }, g, { id: id, src: SRC });
+      GORDER.push(id);
+    },
+    caps(area, items) {
+      let g = CAPS.find((x) => x.area === area);
+      if (!g) { g = { area: area, items: [] }; CAPS.push(g); }
+      (items || []).forEach((it) => g.items.push(Object.assign({}, it, { src: SRC })));
+    },
+    notes(list) { NOTES = (list || []).slice(); },
+    problems() { return PROBLEMS.slice(); },
+    /* start over (the suites load the engine more than once) */
+    reset() { W = {}; PAGES = {}; GUIDES = {}; GORDER = []; CAPS = []; NOTES = []; SRC = ''; PROBLEMS = []; },
+
+    /* ------------------------------------------------------------------ words */
+    on() { return typeof HELP_ON !== 'undefined' && !!HELP_ON; },
+    has(key) { return !!W[key]; },
+    raw(key) { return W[key] || null; },
+    keys() { return Object.keys(W); },
+    /* a key's words as this app shows them (null when it has none) */
+    word(key, a) {
+      const w = W[key];
+      if (!w) return null;
+      const x = lined(w, a == null ? app() : a);
+      const out = { key: key };
+      FIELDS.forEach((f) => { if (x[f] != null) out[f] = x[f]; });
+      return out;
+    },
+    /* the pages a word is listed on, and its group on one of them */
+    pagesOf(w) { return asList(w && w.page); },
+    groupOf(w, page) { const g = w && w.group; return plain(g) ? g[page] || '' : g || ''; },
+
+    /* ------------------------------------------------------------------ who */
+    whoValid(who) { return typeof who === 'string' && (WHO.indexOf(who) >= 0 || /\s/.test(who.trim())); },
+    /* narrower than anyone signed in: the card says who */
+    narrow(who) { return !!who && who !== 'all' && who !== 'edit'; },
+    whoText(who, a) {
+      if (!who) return '';
+      if (who === 'all') return 'Everyone who can open ' + (APP_TITLE[a == null ? app() : a] || 'this app');
+      return WHO_TEXT[who] || String(who);
+    },
+    whoShort(who) { return WHO_SHORT[who] || 'Some people'; },
+    /* may this person do it? p: { signedIn, ro, role, owns, leads, okrOpen } (role: the Hub's orgRole, lower case) */
+    can(who, p) {
+      p = p || {};
+      const top = p.role === 'cto' || p.role === 'ceo';
+      const writes = !!p.signedIn && !p.ro;
+      switch (who) {
+        case 'all': return true;
+        case 'edit': return writes;
+        case 'owner': return writes && (top || !!p.owns || !!p.leads);
+        case 'okr': return writes && (top || (!!p.okrOpen && (!!p.owns || !!p.leads)));
+        case 'lead': return writes && (top || !!p.leads);
+        case 'admin': return writes && top;
+        default: return writes;
+      }
+    },
+
+    /* ------------------------------------------------------------------ pages */
+    pageIds() { return Object.keys(PAGES); },
+    pageOf(id, a) { return lined(PAGES[id] || null, a == null ? app() : a); },
+    /* a page's buttons: its words in groups, the page's own group order first (a page with `same` lists another's) */
+    rows(id, a) {
+      a = a == null ? app() : a;
+      const p = H.pageOf(id, a);
+      if (p && p.same && p.same !== id) return H.rows(p.same, a);
+      const groups = [];
+      const by = {};
+      Object.keys(W).forEach((k) => {
+        const w = H.word(k, a);
+        if (H.pagesOf(w).indexOf(id) < 0) return;
+        const g = H.groupOf(w, id) || 'More';
+        if (!by[g]) { by[g] = []; groups.push(g); }
+        by[g].push(k);
+      });
+      const order = ((p && p.groups) || []).filter((g) => by[g]).concat(groups.filter((g) => !p || (p.groups || []).indexOf(g) < 0));
+      return order.map((g) => ({ name: g, keys: by[g] }));
+    },
+
+    /* ------------------------------------------------------------------ guides */
+    guideIds() { return GORDER.slice(); },
+    guideOf(id, a) {
+      a = a == null ? app() : a;
+      const g = lined(GUIDES[id] || null, a);
+      return g && g.apps.indexOf(a) >= 0 ? g : null;
+    },
+    guidesFor(a) { a = a == null ? app() : a; return GORDER.map((id) => H.guideOf(id, a)).filter(Boolean); },
+    /* a done rule: tab:<page>, open:<sheet kind>, saved:<sheet kind>, saved, seen:<key>, each with @<id> if need be */
+    rule(s) {
+      s = String(s || '').trim();
+      if (s === 'saved') return { kind: 'saved', arg: '', id: '' };
+      const m = DONE.exec(s);
+      return m ? { kind: m[1], arg: m[2], id: m[3] || '' } : null;
+    },
+    /* what the suite of rules counts from: opened and saved sheets so far, by kind (and by the item they were for) */
+    log(C) { return (C && C._helpLog) || { opened: {}, saved: {}, saves: 0 }; },
+    snapLog(L) {
+      L = L || { opened: {}, saved: {}, saves: 0 };
+      return { opened: Object.assign({}, L.opened), saved: Object.assign({}, L.saved), saves: L.saves || 0 };
+    },
+    /* the item a sheet was opened for, from its data */
+    idOf(data) {
+      if (!data || typeof data !== 'object') return '';
+      const k = ['id', 'gateId', 'krId', 'kpiId', 'orderId', 'objId', 'tileId', 'riskId', 'issueId'].find((x) => data[x] != null && data[x] !== '');
+      return k ? String(data[k]) : '';
+    },
+    /* kit/core.js tells the engine what happened: a sheet opened (with its data) or a change saved */
+    saw(C, what, kind, data) {
+      if (!C) return;
+      const L = C._helpLog || (C._helpLog = { opened: {}, saved: {}, saves: 0 });
+      if (what === 'sheet') {
+        const id = H.idOf(data);
+        L.opened[kind] = (L.opened[kind] || 0) + 1;
+        if (id) L.opened[kind + '@' + id] = (L.opened[kind + '@' + id] || 0) + 1;
+      } else if (what === 'save') {
+        L.saves = (L.saves || 0) + 1;
+        const top = typeof C.sheet === 'function' ? C.sheet() : null;
+        if (top) {
+          L.saved[top.kind] = (L.saved[top.kind] || 0) + 1;
+          const id = H.idOf(top.data);
+          if (id) L.saved[top.kind + '@' + id] = (L.saved[top.kind + '@' + id] || 0) + 1;
+        }
+      }
+      if (typeof MODS !== 'undefined' && MODS.help && typeof MODS.help.saw === 'function') MODS.help.saw(C, what, kind);
+    },
+    /* is a rule met? now: { tab, sheets: [{ kind, id }], log, seen(key) }; base: the log when the step started */
+    met(s, now, base) {
+      const r = typeof s === 'string' ? H.rule(s) : s;
+      if (!r || !now) return false;
+      const L = now.log || { opened: {}, saved: {}, saves: 0 };
+      const B = base || { opened: {}, saved: {}, saves: 0 };
+      const k = r.id ? r.arg + '@' + r.id : r.arg;
+      switch (r.kind) {
+        case 'tab': return now.tab === r.arg;
+        case 'open': return (now.sheets || []).some((x) => x.kind === r.arg && (!r.id || x.id === r.id)) || (L.opened[k] || 0) > (B.opened[k] || 0);
+        case 'saved': return r.arg ? (L.saved[k] || 0) > (B.saved[k] || 0) : (L.saves || 0) > (B.saves || 0);
+        case 'seen': return typeof now.seen === 'function' && !!now.seen(r.arg, r.id);
+        default: return false;
+      }
+    },
+    /* the steps done after this look: once a step is met, every step before it counts as done too */
+    progress(g, done, now, base) {
+      const out = (done || []).slice();
+      (g.steps || []).forEach((st, i) => {
+        if (out[i] || !H.met(st.done, now, base)) return;
+        for (let j = 0; j <= i; j++) out[j] = true;
+      });
+      for (let i = 0; i < (g.steps || []).length; i++) out[i] = !!out[i];
+      return out;
+    },
+    current(done) { const i = (done || []).indexOf(false); return i; },
+
+    /* ------------------------------------------------------------------ capabilities */
+    capsFor(a) {
+      a = a == null ? app() : a;
+      return CAPS.map((g) => ({ area: g.area, items: g.items.filter((it) => !it.apps || it.apps.indexOf(a) >= 0) })).filter((g) => g.items.length);
+    },
+    /* "New" for a capability added in the last 21 days, else its date */
+    sinceText(iso, today) {
+      const d = dayOf(iso);
+      if (!isFinite(d)) return { isNew: false, text: '' };
+      const n = today - d;
+      return n >= 0 && n <= NEW_DAYS ? { isNew: true, text: 'New ' + dateShort(iso) } : { isNew: false, text: dateShort(iso) };
+    },
+
+    /* ------------------------------------------------------------------ notes */
+    allNotes() { return NOTES.slice(); },
+    /* the notes that light the dot and the banner: unseen and not quiet. seen: ids already read in this browser,
+       or null on a first visit (then only the newest counts) */
+    unseen(seen) {
+      const loud = NOTES.filter((n) => !n.quiet);
+      if (!Array.isArray(seen)) return loud.slice(0, 1);
+      return loud.filter((n) => seen.indexOf(n.id) < 0);
+    },
+    /* New for 21 days from the date of a note that shows this key */
+    isNew(key, today) {
+      return NOTES.some((n) => {
+        if (n.quiet || (n.show || []).indexOf(key) < 0) return false;
+        const d = today - dayOf(n.date);
+        return d >= 0 && d <= NEW_DAYS;
+      });
+    },
+    newSince(key, today) {
+      const n = NOTES.find((x) => !x.quiet && (x.show || []).indexOf(key) >= 0 && today - dayOf(x.date) >= 0 && today - dayOf(x.date) <= NEW_DAYS);
+      return n ? n.date : '';
+    },
+    bannerText(unseen) {
+      const n = (unseen || [])[0];
+      if (!n) return '';
+      const c = unseen.length;
+      return 'Updated ' + dateLong(n.date) + ': ' + n.title + '. ' + c + ' change' + (c === 1 ? '' : 's') + ' since your last visit.';
+    },
+    noteId(date, title) { return String(date) + ':' + String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); },
+    dateShort: dateShort, dateLong: dateLong, dayOf: dayOf,
+
+    /* ------------------------------------------------------------------ search */
+    match(q, text) {
+      const stop = { a: 1, an: 1, the: 1, to: 1, how: 1, do: 1, i: 1, my: 1, of: 1, on: 1, in: 1, can: 1, is: 1, it: 1 };
+      const words = String(q || '').toLowerCase().split(/[^a-z0-9₂%]+/).filter((x) => x && !stop[x]);
+      if (!words.length) return false;
+      const t = String(text || '').toLowerCase();
+      return words.every((x) => t.indexOf(x.replace(/s$/, '')) >= 0);
+    },
+    /* the question's words (three letters or more) that are whole words of the text, a plural s aside */
+    wordsIn(q, text) {
+      const st = (x) => x.replace(/s$/, '');
+      const t = String(text || '').toLowerCase().split(/[^a-z0-9₂%]+/).filter(Boolean).map(st);
+      return String(q || '').toLowerCase().split(/[^a-z0-9₂%]+/).filter((x) => x.length > 2 && t.indexOf(st(x)) >= 0).length;
+    },
+    /* a phrase people use wins (typed whole, or a question of several words inside one); else every word of the
+       question in the words, the name counting most */
+    score(q, w) {
+      const ql = String(q || '').trim().toLowerCase();
+      if (!ql || !w) return 0;
+      const several = /\s/.test(ql);
+      if (w.find && String(w.find).toLowerCase().split(/\s*,\s*/).some((f) => f && (ql.indexOf(f) >= 0 || (several && f.indexOf(ql) >= 0)))) return 10 + 3 * H.wordsIn(q, w.label);
+      if (!H.match(q, [w.label, w.does, w.find].join(' '))) return 0;
+      return 1 + 3 * H.wordsIn(q, w.label);
+    },
+    /* every key with words in this app that answers q, best first */
+    find(q, a) {
+      a = a == null ? app() : a;
+      const hits = [];
+      Object.keys(W).forEach((k) => { const s = H.score(q, H.word(k, a)); if (s > 0) hits.push([k, s]); });
+      hits.sort((x, y) => y[1] - x[1]);
+      return hits.map((x) => x[0]);
+    },
+    findGuides(q, a) { return H.guidesFor(a).filter((g) => H.match(q, g.title + ' ' + (g.steps || []).map((s) => s.say).join(' '))); },
+    findCaps(q, a) {
+      const out = [];
+      H.capsFor(a).forEach((g) => g.items.forEach((it) => { if (H.match(q, it.text + ' ' + (it.where || '') + ' ' + g.area)) out.push(Object.assign({ area: g.area }, it)); }));
+      return out;
+    },
+    findNotes(q) { return NOTES.filter((n) => H.match(q, n.title + ' ' + n.text)); },
+
+    /* ------------------------------------------------------------------ where a card goes */
+    /* lines a text takes in a box this wide (13 px type) */
+    lines(text, px) { const cpl = Math.max(10, Math.floor(px / 6.6)); return Math.max(1, Math.ceil(String(text || '').length / cpl)); },
+    /* a box w wide and about h tall for a control at r ({ x, y, w, h, vw, vh }): below it, or above when there's no
+       room, always inside the window. Beside a menu (m: the menu's box), never over its items. */
+    place(r, w, h, m) {
+      const gap = 10, pad = 12;
+      w = Math.min(w, Math.max(120, r.vw - 2 * pad));
+      if (m) {
+        const right = m.x + m.w + gap, left = m.x - gap - w;
+        const x = right + w <= r.vw - pad ? right : left >= pad ? left : Math.max(pad, Math.min(r.x, r.vw - w - pad));
+        const y = Math.max(8, Math.min(r.y, r.vh - h - 8));
+        return { top: y, left: x, width: w, above: false, beside: true };
+      }
+      const left = Math.max(pad, Math.min(Math.round(r.x + r.w / 2 - w / 2), r.vw - w - pad));
+      const below = r.y + r.h + gap;
+      if (below + h <= r.vh - 8 || r.y - gap - h < 8) return { top: Math.max(8, Math.min(below, r.vh - h - 8)), left: left, width: w, above: false, beside: false };
+      return { top: r.y - gap - h, left: left, width: w, above: true, beside: false };
+    },
+    style(p) { return 'top:' + Math.round(p.top) + 'px;left:' + Math.round(p.left) + 'px;width:' + Math.round(p.width) + 'px'; },
+
+    /* ------------------------------------------------------------------ browser storage */
+    /* prefix '' on the live pages, 'calm-practice:' on the practice copies (patch 2) */
+    store(prefix, ls) {
+      prefix = prefix || '';
+      const get = () => { try { return ls !== undefined ? ls : (typeof window !== 'undefined' && window.localStorage) || null; } catch (e) { return null; } };
+      return {
+        get(k) { try { const s = get(); return s ? s.getItem(prefix + k) : null; } catch (e) { return null; } },
+        set(k, v) { try { const s = get(); if (s) s.setItem(prefix + k, String(v)); } catch (e) { /* blocked: this visit only */ } },
+        del(k) { try { const s = get(); if (s) s.removeItem(prefix + k); } catch (e) { /* blocked */ } }
+      };
+    },
+    cardsOn(st) { return st.get('rd_help_cards') !== 'off'; },
+    setCards(st, on) { if (on) st.del('rd_help_cards'); else st.set('rd_help_cards', 'off'); },
+    seenIds(st) {
+      const raw = st.get('rd_help_seen');
+      if (raw == null) return null;
+      try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch (e) { return []; }
+    },
+    markSeen(st, ids) {
+      const now = H.seenIds(st) || [];
+      (ids || []).forEach((id) => add(now, id));
+      st.set('rd_help_seen', JSON.stringify(now));
+      return now;
+    },
+    /* a guide in progress: { id, step, started }, kept for a day */
+    guideSaved(st, nowMs) {
+      const raw = st.get('rd_help_guide');
+      if (raw == null) return null;
+      let g = null;
+      try { g = JSON.parse(raw); } catch (e) { g = null; }
+      if (!g || typeof g.id !== 'string' || !isFinite(g.started) || nowMs - g.started > GUIDE_MS || nowMs < g.started) { st.del('rd_help_guide'); return null; }
+      return { id: g.id, step: Math.max(0, Math.floor(Number(g.step) || 0)), started: g.started };
+    },
+    saveGuide(st, g) { if (g) st.set('rd_help_guide', JSON.stringify({ id: g.id, step: g.step, started: g.started })); else st.del('rd_help_guide'); },
+
+    /* ------------------------------------------------------------------ the page's hooks (kit/core.js) */
+    mount(C) { if (typeof MODS !== 'undefined' && MODS.help && typeof MODS.help.mount === 'function') MODS.help.mount(C); }
+  };
+  return H;
+})();
+
+const HELP_ON = false;
+const HELP_NOTES = [];
+HELP.notes(HELP_NOTES);
+/* ================= help: mods/help/help.js */
+HELP.from("mods/help");
+/* mods/help: the words of the help module's own buttons, and the shared ones every folder may use (ui.*):
+   Close, Cancel, Back, Done, Save, Dismiss, Move up and Move down (CONTRACT.md §10). More actions is each folder's
+   own (raid.more, fmea.more), since what it holds differs. */
+HELP.words({
+  'ui.close': { label: 'Close', does: 'Close this panel. What you saved stays saved; if you changed something without saving, it asks first.' },
+  'ui.cancel': { label: 'Cancel', does: 'Close this without saving what you changed here.' },
+  'ui.back': { label: 'Back', does: 'Go back to the panel underneath, with what you typed there kept.' },
+  'ui.done': { label: 'Done', does: 'Close this panel. What you changed here is already saved.' },
+  'ui.save': { label: 'Save', does: 'Save what you changed here and close the panel.' },
+  'ui.dismiss': { label: 'Dismiss', does: 'Hide this message.' },
+  'ui.up': { label: 'Move up', does: 'Move this one place up the list.', off: 'It’s already at the top.' },
+  'ui.down': { label: 'Move down', does: 'Move this one place down the list.', off: 'It’s already at the bottom.' },
+
+  'help.open': { label: 'Help', does: 'What every button on this page does, step-by-step guides, what’s new and what this app can do. A dot means something changed since your last visit.' },
+  'help.news': { label: 'See what’s new', does: 'Open What’s new in Help: the changes since your last visit, newest first.' },
+  'help.newsDismiss': { label: 'Dismiss', does: 'Hide this until the next update. The notes stay in Help › What’s new, and the dot on Help goes too.' },
+  'help.more': { label: 'Help for this page', does: 'Open Help on this page, at this button: every button here with what it does, and the page’s guides.' },
+  'help.stop': { label: 'Stop describing buttons', does: 'Turn these cards off in this browser. Icon buttons still show their name, and Settings › Appearance turns the cards back on.' },
+  'help.undo': { label: 'Undo', does: 'Turn the cards back on.' },
+  'help.cards': { label: 'Describe buttons on hover', does: 'Turn the cards that describe each button on or off. Kept in this browser, for every app of the R&D suite.' },
+  'help.cardsOn': { label: 'Turn on', does: 'Turn the cards that describe each button back on in this browser.' },
+  'help.sec.page': { label: 'This page', does: 'What this page is for, every button on it with what it does, and its guides.' },
+  'help.sec.guides': { label: 'Guides', does: 'Step-by-step walk-throughs of real jobs, each step ticking as you do it.' },
+  'help.sec.news': { label: 'What’s new', does: 'What changed in this app, newest first. A dot means something changed since your last visit.' },
+  'help.sec.caps': { label: 'Capabilities', does: 'Everything this app can do, by area, with who can do it and since when.' },
+  'help.guideStart': { label: 'Start guide', does: 'Start this guide. A card points at each button in turn and ticks each step as you do it, on your real data.' },
+  'help.showMe': { label: 'Show me', does: 'Close Help, go to the button and ring it for a few seconds.' },
+  'help.capsAll': { label: 'Everything', does: 'List every capability of this app.' },
+  'help.capsMine': { label: 'What I can do', does: 'List only what you can do, as you’re signed in.' },
+  'help.back': { label: 'Back to help', does: 'Clear the search and go back to the section you were on.' },
+  'help.guideStop': { label: 'Stop the guide', does: 'Close the guide. What you already did stays done.' },
+  'help.guideShow': { label: 'Show me', does: 'Go to the button for this step and ring it.' },
+  'help.guideAll': { label: 'All guides', does: 'Close this guide and open the list of guides in Help.' }
+});
+
+/* ================= module: help (mods/help/mod.js) */
+/* ============================================================================
+   mods/help: hover help, the Help sheet, guides and capabilities (December 8, 2026; claude/help-rollout-plan.md,
+   the canvas "R&D suite: help, tooltips and tutorials", boards T3, T3 turning it off, H1, H2, W2, C1, C2 and F).
+   In every app's manifest; the engine is kit/help.js (HELP), and the words are each folder's help.js.
+
+     the card (T3)          rest the pointer on a button or link: after 0.48 s its name (New for 21 days after a note
+                            shows it), what it does, who can (when narrower than anyone signed in), why it's off and
+                            its note; 0.09 s from one card to the next, gone 0.18 s after the pointer leaves; by
+                            keyboard focus after 0.35 s; Escape closes it. 336 px wide, below the button or above it,
+                            beside a menu, inside the window, above sheets. Footer: Help for <page>, Stop describing
+                            buttons (then Descriptions off, with Undo).
+     descriptions off (R-1) icon-only buttons still show their name after 0.7 s; the rest nothing
+     ? and Help (H1)        beside Settings, a dot while a note is unseen; the sheet help.main: This page, Guides,
+                            What's new, Capabilities, and search over them all
+     search (H2, R-3)       two groups in the Execution shell's search: Help, and Do it now (the real button)
+     guides (W2)            the guide card, docked bottom right (left while a sheet is open), ringing each step's
+                            button and ticking each step as it happens; kept in this browser for a day
+     What's new (C2)        the banner once per update, the dot, the notes; seen notes kept by note in this browser
+     the switch             Settings › Appearance › Describe buttons on hover (rd_help_cards, like rd_theme)
+   Root handlers sit on each shell's .cw element (no window listener). Timers run only while a card, a ring or a
+   guide shows. Help writes nothing but browser storage: no document, no /prefs, no broker.
+   ========================================================================== */
+const HP_T = { show: 480, quick: 90, hide: 180, key: 350, name: 700, ring: 3600, tick: 400 };
+const HP_W = 336;
+/* the tabs and views an app reports (APP_USAGE_TAB), and the key of the control that goes there */
+const HP_GO = {
+  exec: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' },
+  sales: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks' },
+  mine: { owned: 'mine.view.owned', team: 'mine.view.team' }
+};
+const HP_SECS = [['page', 'This page'], ['guides', 'Guides'], ['news', 'What’s new'], ['caps', 'Capabilities']];
+const HP_SEC_HKEYS = { page: 'help.sec.page', guides: 'help.sec.guides', news: 'help.sec.news', caps: 'help.sec.caps' };
+const HP_APP_NAME = { planning: 'Planning', execution: 'Execution', sales: 'Sales', 'my projects': 'My Projects', orders: 'Orders', 'product spec': 'Product spec', usage: 'Usage', all: 'Every app' };
+/* closing Help (and nothing under it) */
+function hpNoHelp(S) { return (S.sheets || []).filter((s) => s.kind !== 'help.main'); }
+
+const HP = {
+  /* ------------------------------------------------------------------ where things are */
+  st: null,
+  store() { return HP.st || (HP.st = HELP.store(typeof HELP_PRACTICE !== 'undefined' && HELP_PRACTICE ? 'calm-practice:' : '')); },
+  app() { return typeof APP !== 'undefined' ? APP : ''; },
+  appTitle() { return HELP.APP_TITLE[HP.app()] || 'this app'; },
+  /* the page the app is on: the tab it reports to the Usage page */
+  page(C) { try { return typeof APP_USAGE_TAB === 'function' ? String(APP_USAGE_TAB(C)) : ''; } catch (e) { return ''; } },
+  pageTitle(id) { const p = HELP.pageOf(id); return p ? p.title : ''; },
+  /* the help-on app's page a word is listed on: the one you're on when it's there, else its first in this app */
+  pageFor(C, w) {
+    const ids = HELP.pageIds();
+    const here = HP.page(C);
+    const ps = HELP.pagesOf(w).filter((p) => ids.indexOf(p) >= 0);
+    return ps.indexOf(here) >= 0 ? here : ps[0] || '';
+  },
+  /* a direct-link view of one objective (Execution's and Sales' ?view=); My Projects' ctx.view is its own page choice */
+  view(C) { const a = HP.app(); return (a === 'exec' || a === 'sales') && !!(C.ctx && C.ctx.view); },
+  root(C) {
+    if (C._helpRoot && C._helpRoot.isConnected !== false) return C._helpRoot;
+    try { return (typeof document !== 'undefined' && document.querySelector('.cw')) || null; } catch (e) { return null; }
+  },
+  esc(s) { return String(s).replace(/["\\]/g, '\\$&'); },
+  /* the first control with this key (and item) that can be used: enabled and showing; else the first */
+  find(C, key, id) {
+    const root = HP.root(C);
+    if (!root || !key) return null;
+    try {
+      if (key[0] === '@') return root.querySelector('[data-k="' + HP.esc(key.slice(1)) + '"]');
+      const all = root.querySelectorAll('[data-help="' + HP.esc(key) + '"]' + (id ? '[data-hid="' + HP.esc(id) + '"]' : ''));
+      for (let i = 0; i < all.length; i++) if (!all[i].disabled && all[i].getClientRects().length) return all[i];
+      return all[0] || null;
+    } catch (e) { return null; }
+  },
+  shows(el) { try { return !!el && el.getClientRects().length > 0; } catch (e) { return false; } },
+  rect(el) {
+    if (!el || !el.getBoundingClientRect) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    const vw = typeof window !== 'undefined' ? window.innerWidth || 1440 : 1440, vh = typeof window !== 'undefined' ? window.innerHeight || 1000 : 1000;
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), vw: vw, vh: vh };
+  },
+  same(a, b) { if (!a || !b) return a === b; return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.vw === b.vw && a.vh === b.vh; },
+  box(r, pad) { return 'top:' + (r.y - pad) + 'px;left:' + (r.x - pad) + 'px;width:' + (r.w + 2 * pad) + 'px;height:' + (r.h + 2 * pad) + 'px'; },
+  scrollTo(el) { try { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) { /* an old browser */ } },
+  /* the name a button shows when descriptions are off: only an icon-only one has one */
+  iconName(el) {
+    try {
+      if ((el.textContent || '').replace(/\s+/g, ' ').trim()) return '';
+      return el.getAttribute('aria-label') || ((HELP.word(el.getAttribute('data-help')) || {}).label || '');
+    } catch (e) { return ''; }
+  },
+  /* the card's facts about the control under the pointer, the menu it sits in */
+  tipOf(el, key, r, name) {
+    let m = null;
+    try { const menu = el.closest('.menu, [role="menu"]'); m = menu && menu !== el ? HP.rect(menu) : null; } catch (e) { m = null; }
+    return { key: key, r: r, m: m, off: !!el.disabled, note: el.getAttribute('data-note') || '', why: el.getAttribute('data-off') || '', name: name || '' };
+  },
+  keyOf(el) {
+    if (!el) return '';
+    const k = el.getAttribute('data-help') || '';
+    if (k === 'none') return '';
+    try { if (el.classList && el.classList.contains('dlg-scrim')) return ''; } catch (e) { /* ignore */ }
+    return k;
+  },
+
+  /* ------------------------------------------------------------------ the card */
+  clearShow(C) { if (C._helpShow) { clearTimeout(C._helpShow); C._helpShow = null; } },
+  /* a wait, less the time the page takes to draw the change (kit/core.js drawMs; 40 ms at most), so the card is on
+     the page when the wait ends: 0.48 s after the pointer rests, not 0.48 s and a page's drawing */
+  wait(C, ms) { const d = typeof C.drawMs === 'function' ? Math.min(40, Math.max(0, C.drawMs() || 0)) : 0; return Math.max(0, ms - d); },
+  clearHide(C) { if (C._helpHide) { clearTimeout(C._helpHide); C._helpHide = null; } },
+  close(C) { C._helpKey = ''; HP.clearShow(C); HP.clearHide(C); if (C.state.help_tip || C.state.help_offNote) C.setState({ help_tip: null, help_offNote: false }); },
+  move(C, e) {
+    if (!e || !e.target || !e.target.closest) return;
+    if (e.currentTarget && e.currentTarget.nodeType === 1) C._helpRoot = e.currentTarget;
+    const S = C.state;
+    const inCard = e.target.closest('.help-card');
+    if (inCard) { HP.clearHide(C); C._helpOver = true; return; }
+    C._helpOver = false;
+    if (S.help_offNote) {
+      if (!C._helpHide) C._helpHide = C.later(() => { C._helpHide = null; if (!C._helpOver && C.state.help_offNote) C.setState({ help_tip: null, help_offNote: false }); }, HP.wait(C, HP_T.hide));
+      return;
+    }
+    const t = e.target.closest('[data-help]');
+    const key = HP.keyOf(t);
+    if (key && key === C._helpKey) return;
+    C._helpKey = key;
+    HP.clearShow(C);
+    if (!key) {
+      if (S.help_tip && !C._helpHide) C._helpHide = C.later(() => { C._helpHide = null; if (!C._helpKey && !C._helpOver && C.state.help_tip) C.setState({ help_tip: null }); }, HP.wait(C, HP_T.hide));
+      return;
+    }
+    HP.clearHide(C);
+    const off = S.help_cards === false;
+    const name = off ? HP.iconName(t) : '';
+    if (off && !name) { if (S.help_tip) C.setState({ help_tip: null }); return; }
+    const wait = HP.wait(C, off ? HP_T.name : S.help_tip ? HP_T.quick : HP_T.show);
+    C._helpShow = C.later(() => {
+      C._helpShow = null;
+      if (C._helpKey !== key) return;
+      const r = HP.rect(t);
+      if (r) C.setState({ help_tip: HP.tipOf(t, key, r, name) });
+    }, wait);
+  },
+  leave(C) { C._helpOver = false; HP.close(C); },
+  down(C, e) {
+    if (e && e.target && e.target.closest && e.target.closest('.help-card, .help-guide')) return;
+    C._helpKey = '__down';
+    HP.clearShow(C);
+    if (C.state.help_tip && !C.state.help_offNote) C.setState({ help_tip: null });
+  },
+  focus(C, e) {
+    if (!e || !e.target || !e.target.closest || C.state.help_cards === false) return;
+    const t = e.target.closest('[data-help]');
+    let kb = false;
+    try { kb = !!(t && t.matches && t.matches(':focus-visible')); } catch (x) { kb = false; }
+    const key = HP.keyOf(t);
+    if (!key || !kb || t.closest('.help-card, .help-guide')) return;
+    C._helpKey = key;
+    HP.clearShow(C);
+    C._helpShow = C.later(() => { C._helpShow = null; if (C._helpKey === key) { const r = HP.rect(t); if (r) C.setState({ help_tip: HP.tipOf(t, key, r, '') }); } }, HP.wait(C, HP_T.key));
+  },
+  blur(C, e) {
+    const t = e && e.target && e.target.closest ? e.target.closest('[data-help]') : null;
+    if (t && C.state.help_tip && C.state.help_tip.key === t.getAttribute('data-help') && C._helpKey === C.state.help_tip.key) HP.close(C);
+  },
+  key(C, e) { if (e && e.key === 'Escape' && (C.state.help_tip || C._helpShow)) HP.close(C); },
+  /* Stop describing buttons, and Undo (both kept in this browser, as the theme is) */
+  setCards(C, on, note) {
+    HELP.setCards(HP.store(), on);
+    C.setState({ help_cards: on, help_offNote: !!note });
+  },
+  cardVM(C) {
+    const S = C.state, tip = S.help_tip;
+    if (!tip || !tip.r) return null;
+    const blank = { full: false, isName: false, offNote: false, label: '', does: '', isNew: false, newText: '', hasOff: false, off: '', hasWho: false, who: '', hasNote: false, note: '', more: null, moreLabel: '', stop: null, undo: null };
+    if (S.help_offNote) {
+      /* an app without Help yet (Orders and Planning until patch 2) has no switch of its own: it says where one is */
+      const does = 'Buttons won’t describe themselves in this browser. Settings › Appearance' + (HELP.on() ? '' : ' in Execution, Sales or My Projects') + ' turns it back on.';
+      const h = 22 + 20 + 7 + 19 * Math.max(3, HELP.lines(does, HP_W - 28)) + 38;
+      return Object.assign(blank, { offNote: true, cls: 'help-card', label: 'Descriptions off', does: does, undo: () => HP.setCards(C, true, false), style: HELP.style(HELP.place(tip.r, HP_W, h, tip.m)) });
+    }
+    if (tip.name) {
+      const w = Math.min(260, 28 + Math.round(String(tip.name).length * 6.9));
+      return Object.assign(blank, { isName: true, cls: 'help-card help-name', label: tip.name, style: HELP.style(HELP.place(tip.r, w, 32, tip.m)) });
+    }
+    const w = HELP.word(tip.key);
+    if (!w) return null;
+    const today = C.D.today;
+    const narrow = HELP.narrow(w.who);
+    const who = narrow ? HELP.whoText(w.who) : '';
+    const offText = tip.off ? (tip.why || w.off || '') : '';
+    const pg = HP.pageFor(C, w);
+    const here = pg && pg === HP.page(C);
+    const inner = HP_W - 28;
+    const h = 22 + 20 + 7 + 19 * HELP.lines(w.does, inner) + (narrow ? 7 + 18 * HELP.lines(who, inner - 22) : 0) + (offText ? 21 + 18 * HELP.lines(offText, inner - 32) : 0) + (tip.note ? 7 + 18 * HELP.lines(tip.note, inner - 12) : 0) + 38;
+    const isNew = HELP.isNew(tip.key, today);
+    return Object.assign(blank, {
+      full: true, cls: 'help-card', style: HELP.style(HELP.place(tip.r, HP_W, h, tip.m)),
+      label: w.label, does: w.does, isNew: isNew, newText: 'New',
+      hasWho: narrow, who: who, hasOff: !!offText, off: offText, hasNote: !!tip.note, note: tip.note,
+      moreLabel: here ? 'Help for ' + HP.pageTitle(pg) : 'More in Help',
+      /* no Help sheet in an app without Help yet: no link to it */
+      more: HELP.on() ? () => { const k = tip.key; HP.close(C); HP.open(C, 'page', here ? { at: k } : { q: w.label }); } : null,
+      stop: () => HP.setCards(C, false, true)
+    });
+  },
+
+  /* ------------------------------------------------------------------ the Help sheet */
+  open(C, sec, o) {
+    o = o || {};
+    if (!HELP.on()) return;
+    const patch = { help_sec: sec || 'page', help_q: o.q || '', help_at: o.at || '', help_tip: null, help_offNote: false };
+    C.setState(patch);
+    if (C.sheet() && C.sheet().kind === 'help.main') return;
+    if (C.sheet()) C.pushSheet('help.main', {}, {}); else C.openSheet('help.main', {}, {});
+    if (sec === 'news') HP.markSeen(C);
+    if (o.at) C.later(() => HP.scrollTo(HP.root(C) && HP.root(C).querySelector('[data-k="help-row-' + HP.esc(o.at) + '"]')), 60);
+  },
+  /* every note of this app read: the dot and the banner go, in every app that shows them */
+  markSeen(C) {
+    const ids = HELP.allNotes().map((n) => n.id);
+    const seen = HELP.markSeen(HP.store(), ids);
+    C.setState({ help_seen: seen, help_bannerGone: true });
+  },
+  unseen(C) { return HELP.unseen(C.state.help_seen); },
+  /* what a person is, for who can (the Hub's role, ownership of the objective on screen, the OKR rule) */
+  person(C) {
+    const v = C.viewer();
+    const o = C.ctx && C.ctx.obj;
+    const me = v ? String(v.email).toLowerCase() : '';
+    const owns = !!(v && o && (RD.ownersOf ? RD.ownersOf(o) : []).some((e) => String(e).trim().toLowerCase() === me));
+    const u = v ? F.person(v.email) : null;
+    const leads = !!(u && o && (u.leadDivisions || []).indexOf(o.divisionId) >= 0);
+    const okrOpen = typeof XOKR !== 'undefined' && typeof XOKR.allowed === 'function' ? !!XOKR.allowed(C) : false;
+    return { signedIn: !!v, ro: C.isRo(), role: v ? v.orgRole : '', owns: owns, leads: leads, okrOpen: okrOpen, name: v ? v.name : '', roleWord: v ? v.role : '' };
+  },
+  row(C, key) {
+    const w = HELP.word(key) || { label: key, does: '' };
+    const today = C.D.today;
+    return {
+      k: 'help-row-' + key, label: w.label, does: w.does, who: HELP.narrow(w.who) ? HELP.whoText(w.who) : '', hasWho: HELP.narrow(w.who),
+      isNew: HELP.isNew(key, today), newText: 'New', cls: 'help-row' + (C.state.help_at === key ? ' at' : ''),
+      show: () => HP.show(C, key)
+    };
+  },
+  sheetVM(C) {
+    const S = C.state;
+    const sec = S.help_sec || 'page', q = S.help_q || '';
+    const pageId = HP.page(C);
+    const page = HELP.pageOf(pageId) || { title: HP.appTitle(), intro: '', guides: [] };
+    const unseen = HP.unseen(C);
+    const vm = {
+      crumb: HP.appTitle() + ', ' + page.title,
+      q: q, onQ: (e) => C.setState({ help_q: e && e.target ? e.target.value : '' }),
+      qKey: (e) => { if (e && e.key === 'Escape' && C.state.help_q) { if (e.preventDefault) e.preventDefault(); C.setState({ help_q: '' }); } },
+      clearQ: () => C.setState({ help_q: '' }),
+      nav: HP_SECS.map((x) => ({ label: x[1], on: !q.trim() && sec === x[0] ? 'true' : 'false', dot: x[0] === 'news' && unseen.length > 0, help: HP_SEC_HKEYS[x[0]], pick: () => { C.setState({ help_sec: x[0], help_q: '', help_at: '' }); if (x[0] === 'news') HP.markSeen(C); } })),
+      isPage: !q.trim() && sec === 'page', isGuides: !q.trim() && sec === 'guides', isNews: !q.trim() && sec === 'news', isCaps: !q.trim() && sec === 'caps', isSearch: !!q.trim()
+    };
+    const start = (g) => () => HP.startGuide(C, g.id);
+    const guideItem = (g) => ({ title: g.title, meta: F.plural((g.steps || []).length, 'step'), start: start(g) });
+    if (vm.isPage) {
+      vm.page = {
+        title: page.title, intro: page.intro || '',
+        cardsOff: S.help_cards === false, cardsOn: () => HP.setCards(C, true, false),
+        guides: (page.guides || []).map((id) => HELP.guideOf(id)).filter(Boolean).map(guideItem),
+        groups: HELP.rows(pageId).map((g) => ({ name: g.name, rows: g.keys.map((k) => HP.row(C, k)) }))
+      };
+      vm.page.hasGuides = vm.page.guides.length > 0;
+    }
+    if (vm.isGuides) {
+      vm.guides = HELP.guidesFor().map((g, i) => ({
+        k: 'help-g-' + g.id, title: g.title, meta: F.plural((g.steps || []).length, 'step') + ', about ' + F.plural(g.mins || 1, 'minute'),
+        steps: (g.steps || []).map((st, j) => ({ n: String(j + 1), text: st.say })), start: start(g), cls: 'help-gcard' + (i === 0 ? ' first' : '')
+      }));
+    }
+    if (vm.isNews) {
+      const fresh = new Set(unseen.map((n) => n.id));
+      vm.news = {
+        lead: unseen.length ? F.plural(unseen.length, 'change') + ' since your last visit.' : 'Every patch adds a note here, newest first.',
+        items: HELP.allNotes().map((n) => ({
+          date: HELP.dateShort(n.date), title: n.title, text: n.text, fresh: fresh.has(n.id), cls: 'help-news' + (fresh.has(n.id) ? ' fresh' : ''),
+          apps: n.apps.map((a) => ({ t: HP_APP_NAME[a] || a })),
+          canShow: (n.show || []).some((k) => HELP.has(k)), show: () => { const k = (n.show || []).find((x) => HELP.has(x)); if (k) HP.show(C, k); }
+        }))
+      };
+    }
+    if (vm.isCaps) {
+      const p = HP.person(C);
+      const mine = !!S.help_capsMine;
+      let total = 0, yours = 0;
+      const groups = HELP.capsFor().map((g) => {
+        const items = g.items.filter((it) => { total++; const ok = HELP.can(it.who, p); if (ok) yours++; return !mine || ok; }).map((it) => {
+          const since = HELP.sinceText(it.since, C.D.today);
+          return { text: it.text, where: it.where || '', hasWhere: !!it.where, who: HELP.whoShort(it.who), whoCls: 'help-who w-' + it.who, isNew: since.isNew, since: since.text, show: () => HP.show(C, it.key) };
+        });
+        return { area: g.area, items: items };
+      }).filter((g) => g.items.length);
+      vm.caps = {
+        lead: HP.appTitle() + ' can do ' + total + ' things here.' + (p.signedIn ? ' As ' + p.name + (p.roleWord ? ' (' + p.roleWord + ')' : '') + ' you can do ' + (yours === total ? 'all ' + total : yours) + '.' : ' Sign in to the Hub to see what you can do.'),
+        allOn: mine ? 'false' : 'true', mineOn: mine ? 'true' : 'false',
+        pickAll: () => C.setState({ help_capsMine: false }), pickMine: () => C.setState({ help_capsMine: true }),
+        allLabel: 'Everything (' + total + ')', mineLabel: 'What I can do (' + yours + ')', groups: groups
+      };
+    }
+    if (vm.isSearch) {
+      const words = HELP.find(q).slice(0, 8).map((k) => HP.row(C, k));
+      const guides = HELP.findGuides(q).map(guideItem);
+      const caps = HELP.findCaps(q).slice(0, 6).map((c) => ({ text: c.text, where: c.where || c.area, show: () => HP.show(C, c.key) }));
+      const notes = HELP.findNotes(q).slice(0, 4).map((n) => ({ title: n.title, date: HELP.dateShort(n.date), text: n.text }));
+      vm.found = {
+        words: words, hasWords: words.length > 0, guides: guides, hasGuides: guides.length > 0, caps: caps, hasCaps: caps.length > 0, notes: notes, hasNotes: notes.length > 0,
+        none: !words.length && !guides.length && !caps.length && !notes.length,
+        noneText: 'Nothing in Help matches “' + q.trim() + '”. Try a button’s name, like Mark complete, or what you want to do.'
+      };
+    }
+    return vm;
+  },
+
+  /* ------------------------------------------------------------------ Show me */
+  /* go to the button's page, open what it needs first, then ring the first one you can use for 3.6 s */
+  show(C, target, o) {
+    o = o || {};
+    const at = String(target || '').indexOf('@');
+    const key = at > 0 ? target.slice(0, at) : target;
+    const id = at > 0 ? target.slice(at + 1) : '';
+    const w = HELP.word(key) || {};
+    C.setState({ sheets: hpNoHelp(C.state), menu: '', help_tip: null, help_offNote: false, help_ring: null });
+    const goPage = () => {
+      const pg = HP.pageFor(C, w);
+      if (!pg || pg === HP.page(C)) return false;
+      const go = (HP_GO[HP.app()] || {})[pg];
+      const el = go ? HP.find(C, go) : null;
+      if (el && !el.disabled) { el.click(); return true; }
+      return false;
+    };
+    const ring = (el) => {
+      HP.scrollTo(el);
+      C.later(() => { C.setState({ help_ring: { target: target, key: key, id: id, r: HP.rect(el), until: Date.now() + HP_T.ring } }); HP.tick(C); }, 120);
+    };
+    const missing = () => C.toast(w.where || (w.label ? w.label + ' shows once you open what it belongs to.' : 'That button isn’t on this page right now.'), 'info');
+    C.later(() => {
+      if (!HP.find(C, key, id) || !HP.shows(HP.find(C, key, id))) goPage();
+      C.later(() => {
+        let el = HP.find(C, key, id);
+        if ((!el || !HP.shows(el)) && w.open) {
+          const first = HP.find(C, w.open);
+          if (first && !first.disabled) first.click();
+          C.later(() => { el = HP.find(C, key, id); if (el && HP.shows(el)) ring(el); else missing(); }, 90);
+          return;
+        }
+        if (el && HP.shows(el)) ring(el); else missing();
+      }, 90);
+    }, 0);
+  },
+
+  /* ------------------------------------------------------------------ guides */
+  now(C) {
+    const S = C.state;
+    return {
+      tab: HP.page(C), log: HELP.log(C),
+      sheets: (S.sheets || []).map((s) => ({ kind: s.kind, id: HELP.idOf(s.data) })),
+      seen: (k, id) => { const el = HP.find(C, k, id); return HP.shows(el); }
+    };
+  },
+  startGuide(C, id) {
+    const g = HELP.guideOf(id);
+    if (!g) return;
+    const started = Date.now();
+    HELP.saveGuide(HP.store(), { id: id, step: 0, started: started });
+    C.setState({ sheets: hpNoHelp(C.state), menu: '', help_tip: null, help_ring: null, help_guide: { id: id, done: g.steps.map(() => false), base: HELP.snapLog(HELP.log(C)), started: started, r: null } });
+    HP.tick(C);
+    C.later(() => HP.measure(C), 60);
+  },
+  stopGuide(C) { HELP.saveGuide(HP.store(), null); C.setState({ help_guide: null }); },
+  /* is the objective on screen locked (plan lock)? A guide step that changes a plan says where the change goes */
+  locked(C) { try { return typeof PLK !== 'undefined' && !!PLK.locked(C, C.ctx); } catch (e) { return false; } },
+  stepOf(C, g, i) {
+    const st = (g.steps || [])[i];
+    if (!st) return null;
+    return st.lock && HP.locked(C) ? Object.assign({}, st, st.lock, { isLock: true }) : st;
+  },
+  /* follow what the guide points at, and tick what happened; ring Show me's control */
+  measure(C) {
+    const S = C.state, patch = {};
+    if (S.help_guide) {
+      const G = S.help_guide, g = HELP.guideOf(G.id);
+      if (!g) patch.help_guide = null;
+      else {
+        const done = HELP.progress(g, G.done, HP.now(C), G.base);
+        const cur = HELP.current(done);
+        const st = cur >= 0 ? HP.stepOf(C, g, cur) : null;
+        const el = st && st.key ? HP.find(C, st.key) : null;
+        const r = el && HP.shows(el) ? HP.rect(el) : null;
+        const changed = done.some((x, i) => x !== !!G.done[i]);
+        if (changed) HELP.saveGuide(HP.store(), cur < 0 ? null : { id: G.id, step: cur, started: G.started });
+        if (changed || !HP.same(r, G.r)) patch.help_guide = Object.assign({}, G, { done: done, r: r });
+      }
+    }
+    if (S.help_ring) {
+      if (Date.now() > S.help_ring.until) patch.help_ring = null;
+      else { const r = HP.rect(HP.find(C, S.help_ring.key, S.help_ring.id)); if (!HP.same(r, S.help_ring.r)) patch.help_ring = Object.assign({}, S.help_ring, { r: r }); }
+    }
+    if (Object.keys(patch).length) C.setState(patch);
+  },
+  /* the timer runs only while a guide or a ring shows */
+  tick(C) {
+    if (C._helpTick) return;
+    const loop = () => {
+      C._helpTick = C.later(() => {
+        C._helpTick = null;
+        try { HP.measure(C); } catch (e) { /* keep going */ }
+        if (C.state.help_guide || C.state.help_ring) loop();
+      }, HP_T.tick);
+    };
+    loop();
+  },
+  guideVM(C) {
+    const G = C.state.help_guide;
+    if (!G) return null;
+    const g = HELP.guideOf(G.id);
+    if (!g) return null;
+    const cur = HELP.current(G.done);
+    const st = cur >= 0 ? HP.stepOf(C, g, cur) : null;
+    const el = st && st.key && typeof document !== 'undefined' ? HP.find(C, st.key) : null;
+    const offText = el && el.disabled ? (el.getAttribute('data-off') || (HELP.word(st.key) || {}).off || '') : '';
+    return {
+      cls: 'help-guide' + (C.sheet() ? ' left' : ''), title: g.title,
+      steps: g.steps.map((s0, i) => {
+        const s = i === cur ? st : s0;
+        return { n: String(i + 1), text: s.say, done: !!G.done[i], cls: 'help-step' + (G.done[i] ? ' done' : i === cur ? ' cur' : '') };
+      }),
+      count: cur < 0 ? 'Done. Every step is complete.' : 'Step ' + (cur + 1) + ' of ' + g.steps.length,
+      lead: cur === 0 ? 'This works on your real data: what you change here is saved.' : '', hasLead: cur === 0,
+      hasOff: !!offText, off: offText,
+      hasRing: cur >= 0 && !!G.r, ring: cur >= 0 && G.r ? HP.box(G.r, 5) : '',
+      canShow: cur >= 0 && !!(st && st.key), showMe: () => { if (st && st.key) HP.show(C, st.key); },
+      stop: () => HP.stopGuide(C),
+      others: () => { HP.stopGuide(C); HP.open(C, 'guides'); }
+    };
+  },
+
+  /* ------------------------------------------------------------------ search (the Execution shell's top bar) */
+  searchHelp(C, q) {
+    const out = [];
+    HELP.findGuides(q).slice(0, 1).forEach((g) => {
+      const s = g.steps || [];
+      const lc = (t) => t ? t.charAt(0).toLowerCase() + t.slice(1) : '';
+      out.push({ label: g.title, sub: 'Guide, ' + F.plural(s.length, 'step') + (s[0] ? ': ' + s[0].say + (s[1] ? ' Then ' + lc(s[1].say) : '') : ''), go: () => HP.startGuide(C, g.id) });
+    });
+    HELP.find(q).slice(0, 3).forEach((k) => {
+      const w = HELP.word(k);
+      const pg = HP.pageFor(C, w);
+      /* where it is: its page, or for what's around every page (the tabs, the top bar) that group */
+      const grp = HELP.groupOf(w, pg);
+      const where = /^(Tabs|Around the page)$/.test(grp) ? grp : HP.pageTitle(pg) || HP.appTitle();
+      out.push({ label: w.label, sub: where + ': ' + w.does, go: () => HP.open(C, 'page', pg === HP.page(C) ? { at: k } : { q: w.label }) });
+    });
+    return out;
+  },
+  /* Do it now (R-3): the real button, so rights and disabled states hold; a disabled one shows its card */
+  press(C, tab, key, id, before) {
+    const go = (HP_GO[HP.app()] || {})[tab];
+    if (tab && HP.page(C) !== tab) { const t = go ? HP.find(C, go) : null; if (t) t.click(); }
+    C.later(() => {
+      if (before) before();
+      C.later(() => {
+        const el = HP.find(C, key, id);
+        if (!el || !HP.shows(el)) { const w = HELP.word(key) || {}; C.toast(w.where || 'That button isn’t on this page right now.', 'info'); return; }
+        HP.scrollTo(el);
+        if (el.disabled) { const r = HP.rect(el); if (r) C.setState({ help_tip: HP.tipOf(el, key, r, '') }); return; }
+        el.click();
+      }, 90);
+    }, 120);
+  },
+  searchDo(C, ctx, q) {
+    if (!ctx || !ctx.obj || !ctx.doc || C.isRo()) return [];
+    const ql = String(q || '').toLowerCase();
+    const out = [];
+    const objId = ctx.objId || ctx.obj.id;
+    if (/(pass|mark|complete|finish)/.test(ql) && /(gate|\bsg)/.test(ql)) {
+      (ctx.doc.stageGates || []).filter((g) => g.objectiveId === objId && g.actualDate == null).slice(0, 3).forEach((g) => {
+        const tag = typeof GATES !== 'undefined' && GATES.label ? GATES.label(ctx.doc, g.id) + ' ' : '';
+        out.push({ label: 'Mark ' + tag + (g.name || g.id) + ' complete', sub: 'Opens Mark complete for this gate, on the Stage-gates tab', go: () => HP.press(C, 'gates', 'gates.mark', g.id) });
+      });
+    }
+    if (/(post|record|enter|log|add|type)\b/.test(ql) && /(reading|value|measurement|result)/.test(ql)) {
+      const words = ql.split(/[^a-z0-9₂%]+/).filter((x) => x.length > 2 && ['post', 'record', 'enter', 'reading', 'readings', 'value', 'for', 'the', 'add', 'type', 'measurement', 'result'].indexOf(x) < 0);
+      const kpis = (ctx.doc.kpis || []).filter((k) => k.objectiveId === objId && k.hostType === 'keyResult');
+      const named = kpis.filter((k) => words.length && words.every((x) => String(RD.kpiName ? RD.kpiName(k, ctx.doc.kpis) || k.name || '' : k.name || '').toLowerCase().indexOf(x.replace(/s$/, '')) >= 0));
+      (named.length ? named : kpis).slice(0, 3).forEach((k) => {
+        const name = (RD.kpiName ? RD.kpiName(k, ctx.doc.kpis) : '') || k.name || k.id;
+        out.push({ label: 'Post a reading for ' + name, sub: 'On the Key results tab', go: () => HP.press(C, 'krs', 'kpi.value', k.id, () => { if (!HP.shows(HP.find(C, 'kpi.value', k.id))) { const row = HP.find(C, 'kr.row', k.hostId); if (row) row.click(); } }) });
+      });
+    }
+    if (/(add|new|create)\b/.test(ql) && /(key result|\bkr\b)/.test(ql)) {
+      const name = String(ctx.obj.statement || ctx.obj.id);
+      out.push({ label: 'Add a key result to ' + (name.length > 48 ? name.slice(0, 47) + '…' : name), sub: 'On the Key results tab', go: () => HP.press(C, 'krs', 'kr.add', '') });
+    }
+    if (/(link|share|url)/.test(ql)) out.push({ label: 'Link to this view', sub: 'A link to this objective’s tab, editable or read-only', go: () => HP.press(C, '', 'exec.vlink', '') });
+    return out.slice(0, 4);
+  }
+};
+
+MODS.help = {
+  state(C) {
+    const st = HP.store();
+    return {
+      help_tip: null, help_offNote: false, help_cards: HELP.cardsOn(st), help_seen: HELP.seenIds(st), help_bannerGone: false,
+      help_sec: 'page', help_q: '', help_at: '', help_capsMine: false, help_guide: null, help_ring: null
+    };
+  },
+  wide: ['help.main'],
+  /* the Execution shell's search: Help, and Do it now */
+  searchGroups(C, ctx, q) {
+    if (!HELP.on()) return [];
+    const groups = [{ label: 'Help', items: HP.searchHelp(C, q) }];
+    if (APP === 'exec' || APP === 'sales') groups.push({ label: 'Do it now', items: HP.searchDo(C, ctx, q) });
+    return groups.filter((g) => g.items.length);
+  },
+  /* kit/core.js tells HELP what happened (a sheet opened, a change saved): a guide looks again */
+  saw(C) { if (C.state && C.state.help_guide) C.later(() => HP.measure(C), 0); },
+  /* on load: a guide in progress (kept for a day) carries on */
+  mount(C) {
+    const g = HELP.on() ? HELP.guideSaved(HP.store(), Date.now()) : null;
+    const gd = g ? HELP.guideOf(g.id) : null;
+    if (gd) {
+      C.setState({ help_guide: { id: g.id, done: gd.steps.map((s, i) => i < g.step), base: HELP.snapLog(HELP.log(C)), started: g.started, r: null } });
+      HP.tick(C);
+    }
+  },
+  vm(C, ctx) {
+    const S = C.state;
+    const on = HELP.on();
+    const view = HP.view(C);
+    const unseen = on ? HP.unseen(C) : [];
+    const top = C.sheet();
+    return {
+      root: { move: (e) => HP.move(C, e), leave: () => HP.leave(C), down: (e) => HP.down(C, e), focus: (e) => HP.focus(C, e), blur: (e) => HP.blur(C, e), key: (e) => HP.key(C, e) },
+      top: on && !view ? { open: () => HP.open(C, 'page'), dot: unseen.length > 0 } : null,
+      banner: on && !view && unseen.length && !S.help_bannerGone ? { text: HELP.bannerText(unseen), see: () => HP.open(C, 'news'), dismiss: () => HP.markSeen(C) } : null,
+      card: HP.cardVM(C),
+      ring: S.help_ring && S.help_ring.r ? { style: HP.box(S.help_ring.r, 5) } : null,
+      guide: on ? HP.guideVM(C) : null,
+      sheet: top && top.kind === 'help.main' ? HP.sheetVM(C) : null,
+      appear: on ? {
+        on: S.help_cards === false ? 'false' : 'true',
+        hint: 'A card after half a second with what a button does, who can use it and why it’s off. When it’s off, icon buttons still show their name. Saved in this browser and shared across the R&D suite.',
+        toggle: () => { HP.setCards(C, S.help_cards === false, false); C.setState({ help_tip: null }); }
+      } : null
+    };
+  }
+};
+
 /* ================= app: apps/usage/engine.js */
 /* ============================================================================
    The Usage page's figures (APP = 'usage'), November 30, 2026. Pure functions over the broker's rows
@@ -13028,12 +14104,12 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
-    sales: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
-    plan: ['pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
-    spec: ['sspec', 'scomp', 'ssub', 'ssrc'],
-    mine: ['kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
-    orders: ['gates', 'ord', 'plk'],
+    exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
+    spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
+    mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
+    orders: ['help', 'gates', 'ord', 'plk'],
     portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
@@ -13070,6 +14146,7 @@ const USG = (function () {
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
     'okrl.link': 'Link to the objective above',
     'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
+    'help.main': 'Help',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
     'sspec.override': 'Linked specification metric', 'scomp.comp': 'Component', 'ssub.add': 'Add a sub-product',
     'ssrc.pick': 'Read from objective KPIs', 'ssrc.add': 'Add product KPIs from objective KPIs',
@@ -14308,7 +15385,7 @@ function APP_SHELL(C, ctx) {
   };
 }
 
-const MOD_ORDER = [];
+const MOD_ORDER = ["help"];
 
 ;return (typeof Component !== "undefined" && Component) || undefined;
   }

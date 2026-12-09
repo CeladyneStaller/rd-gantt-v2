@@ -58,6 +58,13 @@ first; this file adds what changes when Calm talks to the real broker.
   Hub's portal tile still adds `#hub=<base64 of {email, expiresAt}>` to the address; the sign-in page fills in the
   email from it, and the portal's page only takes it out of the address. Its batches carry `slots` too (December 1),
   and its server passes them on when they're a list.
+- Help (kit/help.js and mods/help, December 8): writes nothing but this browser's storage, as the theme does:
+  `rd_help_cards` (`off` when cards are off; absent means on), `rd_help_seen` (the ids of the notes read) and
+  `rd_help_guide` (`{id, step, started}`, dropped after 24 h). No save, no PUT and no `/prefs`; a guide's saves are
+  the person's own, made by the module that always makes them. Storage that throws (a blocked browser) is ignored.
+  Its handlers are on each shell's `.cw` (pointer move and leave, pointer down, focus in and out, key down), not on
+  window; its timers run only while a card, the Show me ring or a guide shows. Opening Help counts as a `sheet`
+  (`help.main`), like any sheet.
 - The portal's own sign-in (December 3). Its server (the portal repo's app/signin.py) asks the broker: POST
   /auth/pin {email, pin, addr} -> 200 {ok, email, name, orgRole} | 401 {reason: "wrong", left, lockMinutes} | 429
   {reason: "locked", scope: "email" | "addr", until} | 503 {reason: "unavailable"} (the users bin unreadable; not
@@ -211,6 +218,8 @@ says "Not updated since"; a 401 forgets the key, as on loading; a resolution cha
   reload); "Load from the broker" calls `NET.reload(C)`; show `NET.info(C)` (loaded?, last loaded time,
   offline, unsaved changes count). Never display the token itself.
 - Hub sign-in section: the fixed picker plus its hint (already from C.viewerVM()).
+- Appearance: help's switch (Describe buttons on hover, `mods/help` slot help-appearance) in Execution, Sales and My Projects,
+  kept in `rd_help_cards` (December 8).
 
 ## Rules
 - Do not change module files unless the live flavour needs it, and keep sample behaviour identical.

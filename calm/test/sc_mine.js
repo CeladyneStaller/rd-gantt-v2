@@ -846,15 +846,15 @@ s.step('the panel filters the tree: a dot, a timeline row, Show them below', () 
   s.click('Showing them below');
   s.eq('off again', s.vals.sh.due.on, 'false');
   s.click('Show them below');
-  s.click('Cut stack cost 18%: not started. Show only it below', { tag: 'button' });
+  s.click('key:mine.tlOpen=~Cut stack cost 18%', { tag: 'button' });
   s.eq('a filter from the panel turns Needs a check-in off', s.vals.sh.due.on, 'false');
-  s.click('Cut stack cost 18%: not started. Show only it below', { tag: 'button' });
+  s.click('key:mine.tlOpen=~Cut stack cost 18%', { tag: 'button' });
   s.eq('a timeline row filters to its objective', objIds(), [CUT]);
-  s.click('Show only Tera component lock below', { tag: 'button' });
+  s.click('key:mine.tlOpen=~Tera component lock', { tag: 'button' });
   s.eq('a project’s name to its objectives', objIds().sort(), [QUAL, LOCK].sort());
   s.ok(rows().filter((r) => /k-proj/.test(r.cls)).every((r) => r.name === 'Tera component lock'), 'and only that project');
   s.c.setState({ mine_depth: 'objectives' });
-  s.click('Lock Tera 25-30-R5 components: on track, 52. Show only it below', { tag: 'button' });
+  s.click('key:mine.tlOpen=~Lock Tera 25-30-R5 components', { tag: 'button' });
   s.eq('a filter from the panel undoes Collapse to objectives, to show what is under it', [s.c.state.mine_depth, rows().some((r) => r.k === 'g:' + LOCK + ':kr')], ['', true]);
   s.key('Filter by name', 'Escape');
   s.eq('Escape clears it', objIds().length, 3);
@@ -1364,7 +1364,7 @@ s.step('Group and sort: changes apply at once and it stays open; tinted and name
   s.eq('three changes, still open', [gsPop(), s.c.state.menu], [true, 'mine.gs']);
   s.eq('levels numbered outer first', s.vals.sh.arrange.levels.map((l) => [l.n, l.v, l.aria]), [['1', 'division', 'Group by, level 1'], ['2', 'project', 'Group by, level 2']]);
   s.eq('the arrangement in words', gsWords(), 'Grouped by division, then project, lowest score first.');
-  s.eq('the button: tinted, its name and tooltip say the arrangement, its text stays', [gsBtn().attrs.class, gsBtn().attrs['aria-label'], gsBtn().attrs.title, textOf(gsBtn())],
+  s.eq('the button: tinted, its name and note say the arrangement, its text stays', [gsBtn().attrs.class, gsBtn().attrs['aria-label'], gsBtn().attrs['data-note'], textOf(gsBtn())],
     ['btn mine-gsbtn on', 'Group and sort: Grouped by division, then project, lowest score first.', 'Grouped by division, then project, lowest score first.', 'Group and sort']);
   s.eq('the timeline and the tree follow at once', [treeSeq()[0], tlSeq()], ['p:division:DIV-FC', treeSeq()]);
   s.key(dataK('group-sort-pop'), 'Escape');
@@ -1441,7 +1441,7 @@ s.step('Division, then Project: the timeline and the tree, layer by layer', () =
   s.eq('a division folds: its projects and objectives leave the timeline', [roll().tl.rows.length, fr.count, fr.hasBar, fr.barCls], [n - 6, '4 objectives', true, 'mine-tbar t-' + paceTone(mean)]);
   s.eq('the tree keeps them', objIds().filter((id) => divOf(id) === 'DIV-FC').length, 4);
   s.click('Open Fuel Cell');
-  s.click('Show only Fuel Cell below', { tag: 'button' });
+  s.click('key:mine.tlOpen=~Fuel Cell', { tag: 'button' });
   s.eq('a division’s name filters the tree to it', [s.vals.sh.text.v, [...new Set(objIds().map(divOf))]], ['Fuel Cell', ['DIV-FC']]);
   s.key('Filter by name', 'Escape');
   s.click('Collapse to objectives');

@@ -11,12 +11,18 @@ rdcore.js and writes the single-file pages beside this script (RD_OUT overrides)
 
     python build.py            # build the six apps and the Usage page
     python build.py --check    # run the Node core harness and every Calm suite first, then build
+    python build.py --help-reviewed [folders]   # stamp the help words as reviewed (calm/help/reviewed.json)
+    python build.py --release  # stamp the pages as announced by the newest note in calm/RELEASES.md
 
 The old shell templates (*_app.template.html) are retired; calm/ is the source of truth for the pages.
 """
 
+import datetime
 import filecmp
+import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,7 +83,144 @@ def run_check() -> None:
         sys.exit("Calm suites FAILED — aborting build")
 
 
+# ---- help stamps (December 8, claude/help-rollout-plan.md; CONTRACT.md §10). calm/test/help.js computes the same
+# fingerprints in Node and refuses a folder whose code changed since its words were reviewed, and pages whose
+# sources changed since the newest release note was stamped.
+HELP_DIR = os.path.join(CALM, "help")
+REVIEWED = os.path.join(HELP_DIR, "reviewed.json")
+RELEASED = os.path.join(HELP_DIR, "released.json")
+
+
+def _fp(files):
+    """files: [(rel, abs)] -> a short sha256 over each name and its text (line endings as LF)"""
+    h = hashlib.sha256()
+    for rel, ab in sorted(files):
+        with open(ab, "rb") as f:
+            data = f.read().replace(b"\r\n", b"\n")
+        h.update(rel.encode("utf-8") + b"\n" + data + b"\n")
+    return h.hexdigest()[:16]
+
+
+def _walk(base, rel_root):
+    out = []
+    for d, dirs, files in os.walk(base):
+        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+        for f in sorted(files):
+            if f.startswith("."):
+                continue
+            ab = os.path.join(d, f)
+            out.append((os.path.relpath(ab, rel_root).replace(os.sep, "/"), ab))
+    return out
+
+
+def help_folders():
+    """every shell and module folder with words: calm/apps/<app> and calm/mods/<m> holding a help.js"""
+    out = []
+    for top in ("apps", "mods"):
+        for name in sorted(os.listdir(os.path.join(CALM, top))):
+            if os.path.exists(os.path.join(CALM, top, name, "help.js")):
+                out.append(top + "/" + name)
+    return out
+
+
+def folder_prints(folder):
+    """(code, words): the folder's code without its words and docs, and its words"""
+    files = _walk(os.path.join(CALM, folder), CALM)
+    code = [x for x in files if not x[0].endswith("/help.js") and not x[0].endswith(".md")]
+    words = [x for x in files if x[0].endswith("/help.js")]
+    return _fp(code), _fp(words)
+
+
+def page_sources():
+    """everything that goes into a page but the words, the notes, docs and tests: rdcore.js, calm/kit, calm/apps, calm/mods"""
+    files = [("rdcore.js", CORE)]
+    for top in ("kit", "apps", "mods"):
+        for rel, ab in _walk(os.path.join(CALM, top), CALM):
+            if rel.endswith(".md") or re.match(r"^(apps|mods)/[^/]+/help\.js$", rel):
+                continue
+            files.append(("calm/" + rel, ab))
+    return _fp(files)
+
+
+def _load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(obj, indent=2, sort_keys=True) + "\n")
+
+
+def help_reviewed(names):
+    """stamp the words as reviewed: every folder whose words changed with its code, and every folder named
+    (one whose code changed while nothing a person sees did)"""
+    stamps = _load(REVIEWED)
+    folders = help_folders()
+    named = set()
+    for n in names:
+        hit = [f for f in folders if f == n or f.split("/")[1] == n]
+        if not hit:
+            sys.exit(f"--help-reviewed: no folder with words is called {n!r} (folders: {', '.join(f.split('/')[1] for f in folders)})")
+        named.update(hit)
+    today = datetime.date.today().isoformat()
+    done, left = [], []
+    for f in folders:
+        code, words = folder_prints(f)
+        was = stamps.get(f)
+        if was and was.get("code") == code and was.get("words") == words:
+            continue
+        if f in named or not was or was.get("code") == code or was.get("words") != words:
+            stamps[f] = {"code": code, "words": words, "day": today}
+            done.append(f)
+        else:
+            left.append(f)
+    for f in list(stamps):
+        if f not in folders:
+            del stamps[f]
+    _save(REVIEWED, stamps)
+    print("help words reviewed: " + (", ".join(done) if done else "nothing new"))
+    if left:
+        print("still to review (code changed, words didn't): " + ", ".join(left))
+        print("  update their help.js, or if nothing a person sees changed: python build.py --help-reviewed " + " ".join(x.split("/")[1] for x in left))
+
+
+def help_release():
+    """stamp the pages as announced: refused while the newest note is the one already stamped"""
+    sys.path.insert(0, CALM)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("calm_build", os.path.join(CALM, "build.py"))
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    with open(os.path.join(CALM, "RELEASES.md"), encoding="utf-8") as f:
+        notes = cb.read_notes(f.read())
+    if not notes:
+        sys.exit("--release: calm/RELEASES.md has no notes")
+    top = notes[0]
+    was = _load(RELEASED)
+    src = page_sources()
+    if was.get("sources") == src:
+        print(f"--release: the pages haven't changed since {was.get('note')}; nothing to stamp")
+        return
+    if was.get("note") == top["id"]:
+        sys.exit(f"--release: the pages changed since the last release note ({top['date']}, {top['title']}). Add a note at the top of "
+                 "calm/RELEASES.md, or a quiet one for a fix, then run python build.py --release again.")
+    _save(RELEASED, {"sources": src, "note": top["id"], "day": datetime.date.today().isoformat()})
+    print(f"released: {top['date']} {top['title']}")
+
+
 def main():
+    if "--help-reviewed" in sys.argv:
+        i = sys.argv.index("--help-reviewed")
+        help_reviewed([a for a in sys.argv[i + 1:] if not a.startswith("--")])
+        return
+    if "--release" in sys.argv:
+        help_release()
+        return
     if "--check" in sys.argv:
         run_check()
     if not os.path.isdir(CALM):

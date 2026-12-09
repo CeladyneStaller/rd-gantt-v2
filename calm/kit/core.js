@@ -20,6 +20,8 @@ const PLAN_EDITOR_ROLES = ['cto', 'ceo'];
 function liveToday() { const n = new Date(); return Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(2020, 0, 1)) / 86400000); }
 /* inside an iframe (a Confluence embed): the browser keeps the Hub sign-in from the page */
 function inEmbed() { try { return window.self !== window.top; } catch (e) { return true; } }
+/* a clock for how long the page takes to draw (Component.drawMs) */
+function clockNow() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
 
 /* ------------------------------------------------------------------ K: utils */
 const K = {
@@ -364,7 +366,19 @@ class Component extends DCLogic {
     };
   }
 
-  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } }
+  /* HELP (kit/help.js, December 8): the help module starts on every page (a guide in progress carries on) */
+  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
+  /* how long this page takes to draw a change, from renderVals to the update that follows (December 8): the fastest
+     of the last nine, as a card's own drawing is one of the light ones. Help asks for a card that much before its
+     delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
+  componentDidUpdate() {
+    if (!this._drawFrom) return;
+    const ms = clockNow() - this._drawFrom;
+    this._drawFrom = 0;
+    const d = this._draws || (this._draws = []);
+    if (ms >= 0 && ms < 1000) { d.push(ms); if (d.length > 9) d.shift(); }
+  }
+  drawMs() { return this._draws && this._draws.length ? Math.min.apply(null, this._draws) : 0; }
   componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
 
   /* ---------------------------------------------------------------- time */
@@ -452,6 +466,7 @@ class Component extends DCLogic {
     }
     if (r === false) return false;
     this.D.version = (this.D.version || 0) + 1;
+    if (!opts.quiet && typeof HELP !== 'undefined') HELP.saw(this, 'save');   // a guide's saved rule: a change that saves
     if (opts.quiet) this.bump(); else this.markDirty(opts.msg);
     return true;
   }
@@ -541,8 +556,9 @@ class Component extends DCLogic {
   /* -------------------------------------------------------------- sheets */
   sheet() { const s = this.state.sheets || []; return s.length ? s[s.length - 1] : null; }
   sheetOf(prefix) { const s = this.sheet(); return s && s.kind.indexOf(prefix + '.') === 0 ? s : null; }
-  openSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
-  pushSheet(kind, data, draft) { USAGE.sheet(kind); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
+  /* HELP.saw: guides tick on what happens (a sheet opened, with the item it is for; a change saved) */
+  openSheet(kind, data, draft) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
+  pushSheet(kind, data, draft) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
   /* has this sheet's draft changed since it opened? (a module may move the baseline with setSheetData({ d0: JSON.stringify(d) }) after a save) */
   sheetDirty(s) {
     if (!s) return false;
@@ -699,6 +715,7 @@ class Component extends DCLogic {
   }
 
   renderVals() {
+    this._drawFrom = clockNow();
     if (LIVE) { const t = liveToday(); if (t !== this.D.today) { this.D.today = t; this.D.todayIso = F.iso(t); } }
     this.pullHook();
     this._memo = {};

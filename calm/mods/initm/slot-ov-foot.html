@@ -1,13 +1,13 @@
 <section class="{{initm.panelCls}}" aria-labelledby="initm-h" data-k="initm">
   <div class="ph initm-ph">
-    <h2 id="initm-h" class="h2"><button class="initm-tog" type="button" aria-expanded="{{initm.open}}" onClick="{{initm.toggle}}" title="{{initm.toggleAria}}"><svg class="{{initm.chevCls}}" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>Initiative metrics</button></h2>
+    <h2 id="initm-h" class="h2"><button data-help="initm.toggle" class="initm-tog" type="button" aria-expanded="{{initm.open}}" onClick="{{initm.toggle}}"><svg class="{{initm.chevCls}}" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>Initiative metrics</button></h2>
     <span class="cnt">{{initm.count}}</span>
     <span class="sub">{{initm.divName}}</span>
   </div>
   <div class="sub initm-hint">Defined in Planning. Link to them from a key result or stage-gate.</div>
   <sc-if value="{{initm.open}}" hint-placeholder-val="{{false}}">
     <div class="sec">
-      <sc-if value="{{initm.none}}" hint-placeholder-val="{{false}}"><div class="empty">This division has no initiatives yet. Initiatives are planned in the <a href="Plan-A.dc.html">Planning app</a>.</div></sc-if>
+      <sc-if value="{{initm.none}}" hint-placeholder-val="{{false}}"><div class="empty">This division has no initiatives yet. Initiatives are planned in the <a data-help="initm.plan" href="Plan-A.dc.html">Planning app</a>.</div></sc-if>
       <sc-for list="{{initm.blocks}}" as="b" hint-placeholder-count="2">
         <div class="initm-ini" data-k="{{b.id}}" aria-label="{{b.name}}">
           <div class="row wrap g12">
@@ -36,7 +36,7 @@
               </table>
             </div>
           </sc-if>
-          <sc-if value="{{b.empty}}" hint-placeholder-val="{{false}}"><div class="sub">No targets yet. Add initiative targets in the <a href="Plan-A.dc.html">Planning app</a>.</div></sc-if>
+          <sc-if value="{{b.empty}}" hint-placeholder-val="{{false}}"><div class="sub">No targets yet. Add initiative targets in the <a data-help="initm.plan" href="Plan-A.dc.html">Planning app</a>.</div></sc-if>
         </div>
       </sc-for>
     </div>

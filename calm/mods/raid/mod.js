@@ -256,8 +256,15 @@ const RAID = {
 };
 
 /* ================================================================== the tab */
+/* each menu item's help key, by its words (CONTRACT §10) */
+const RAID_HKEYS = {
+  'Problem (risk, FMEA)': 'raid.addProblem', 'Assumption': 'raid.addAssumption', 'Issue': 'raid.addIssue', 'Dependency': 'raid.addDependency',
+  'Edit': 'raid.miEdit', 'It holds…': 'raid.miHolds', 'Proved wrong…': 'raid.miWrong', 'Check it again': 'raid.miRecheck', 'Delete': 'raid.miDelete',
+  'Mark in progress': 'raid.miProgress', 'Resolve…': 'raid.miResolve', 'Reopen': 'raid.miReopen',
+  'Mark received': 'raid.miReceived', 'Not received yet': 'raid.miNotReceived', 'Raise an issue…': 'raid.miRaise'
+};
 function raidMenu(C, id, items) {
-  const list = items.filter(Boolean).map((x) => ({ label: x[0], go: x[1], cls: 'mi' + (x[2] ? ' ' + x[2] : '') }));
+  const list = items.filter(Boolean).map((x) => ({ label: x[0], help: RAID_HKEYS[x[0]] || '', go: x[1], cls: 'mi' + (x[2] ? ' ' + x[2] : '') }));
   const open = C.isMenu(id);
   return { has: list.length > 0, open: open, cls: 'above raid-mw' + (open ? ' raid-hot' : ''), toggle: () => C.toggleMenu(id), items: list,
     key: (e) => { if (e && e.key === 'Escape' && C.state.menu) C.closeMenus(); } };

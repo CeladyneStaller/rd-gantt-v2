@@ -14,6 +14,7 @@
     "apps/mine/shell.js"
   ],
   "mods": [
+    "help",
     "kpi",
     "pull",
     "kr",
@@ -26,5 +27,6 @@
     "review",
     "plk"
   ],
-  "flags": []
+  "flags": [],
+  "help": true
 }

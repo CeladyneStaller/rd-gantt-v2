@@ -31,7 +31,7 @@ const b = () => s.vals.pull.build;
 /* a measure's radio button, by its label (its description, shown beside it, is unique) */
 const measure = (label) => { const m = b().measures.find((x) => x.label === label); return s.click('~' + m.desc, { tag: 'button', within: 'Read its' }); };
 const signIn = (email) => { s.click('Settings'); s.type('Signed in as', email); s.c.closeAllSheets(); return s.render(); };
-const pickDiv = (name) => { s.click(SALES ? 'Choose a business division' : 'Choose an R&D division'); return s.click('~' + name, { within: 'Divisions' }); };
+const pickDiv = (name) => { s.click('key:exec.side.division'); return s.click('~' + name, { within: 'Divisions' }); };
 const pickObj = (txt) => s.click('~' + txt, { within: 'Objectives' });
 const tab = (name) => { if (!s.has(name, { tag: 'button' })) return s; return s.click(name, { tag: 'button' }); };
 const docKeyOf = (divId) => (s.c.D.docs['EXEC-' + divId] ? 'EXEC-' + divId : 'BIZ-' + divId);
@@ -847,7 +847,7 @@ if (SALES) {
 
   s.step('Sam in All divisions: still a lead of his division’s work', () => {
     signIn(SAM);
-    s.click('Choose a business division'); s.click('All divisions', { within: 'Divisions' });
+    s.click('key:exec.side.division'); s.click('All divisions', { within: 'Divisions' });
     pickObj('Close three utility pilot'); tab('Key results');
     openKR(KRP, 'KR2 Grow qualified pipeline');
     const k = kpisOn('keyResult', KRP).find((x) => x.pull && x.pull.each === 'tile');

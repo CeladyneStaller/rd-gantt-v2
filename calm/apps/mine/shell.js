@@ -2281,7 +2281,7 @@ function APP_SHELL(C, ctx) {
   }
   const filtering = !!String(S.mine_text || '').trim() || !!S.mine_due;
   const noRows = has && !rows.length;
-  const views = ctx.lead ? [['owned', 'Owned Projects'], ['team', 'Team Projects']].map((v) => ({ label: v[1], on: ctx.view === v[0] ? 'true' : 'false', pick: () => minePickView(C, v[0]) })) : [];
+  const views = ctx.lead ? [['owned', 'Owned Projects'], ['team', 'Team Projects']].map((v) => ({ label: v[1], help: v[0] === 'owned' ? 'mine.view.owned' : 'mine.view.team', on: ctx.view === v[0] ? 'true' : 'false', pick: () => minePickView(C, v[0]) })) : [];
   const qOpts = [{ v: '', label: 'This quarter and later' }, { v: '*', label: 'All quarters' }].concat(ctx.quarters.map((q) => ({ v: q, label: mineQLabel(q) })));
   const banner = S.mine_banner ? {
     cls: 'banner ' + F.tone(S.mine_banner.tone === 'bad' ? 'bad' : S.mine_banner.tone === 'warn' ? 'warn' : 'info'),

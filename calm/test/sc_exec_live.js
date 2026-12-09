@@ -215,7 +215,7 @@ const settings = (s) => { s.click('Settings'); return s; };
 const closeSheets = (s) => { s.c.closeAllSheets(); s.render(); return s; };
 const day = (iso) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(2020, 0, 1)) / 86400000);
 const sel = (s) => [s.c.ctx.divId, s.c.ctx.objId];
-const PICKER = SALES ? 'Choose a business division' : 'Choose an R&D division';
+const PICKER = 'key:exec.side.division';   // the division picker (its title went with help, December 8)
 const pickDivision = (s, name) => { s.click(PICKER); s.click('~' + name, { within: 'Divisions' }); return s; };
 const quarterOf = (id) => ((SAMPLE.docs.portfolio.objectives || []).find((o) => o.id === id) || {}).quarter || '';
 /* the quarter the left panel opens on when nothing asks for one (shellAutoQuarter): the current quarter when
@@ -272,7 +272,7 @@ step('constructed with no data: nothing picked, no hand-off taken, "Loading…"'
   s.ok(!!W.sessionStorage.getItem('celadyne-calm-open'), 'the hand-off waits for the load');
   s.expect('Loading…');
   s.ok(s.has('Loading…', { within: 'Objectives' }), 'sidebar says Loading…');
-  s.ok(!s.has('Save', { tag: 'button' }) && !s.has(SALES ? 'Choose a business division' : 'Choose an R&D division'), 'no Save, no picker');
+  s.ok(!s.has('Save', { tag: 'button' }) && !s.has(PICKER), 'no Save, no picker');
   s.clean('before the first load');
   s.eq('no request before componentDidMount', B.log.length, 0);
 });
@@ -456,7 +456,7 @@ step('?owner= and ?product=', async () => {
   const oq = autoQuarter(s, K_.ownerDiv, K_.owner);
   s.eq('their objectives only, in the quarter the page opens on', s.c.ctx.objs.map((o) => o.id), K_.ownerObjs.filter((id) => !oq || quarterOf(id) === oq));
   s.ok(/Only objectives owned by /.test(detail(s)), 'said so');
-  s.click('Clear the owner filter');
+  s.click('key:exec.side.ownerClear');
   s.eq('cleared', s.c.state.fOwner, '');
   if (!SALES) {
     s = await boot({ search: '?division=DIV-FC&product=PRD-FC-1' });
@@ -536,7 +536,7 @@ step('an objective tentative in Planning: a link, a view link and a hand-off ope
 
 step('a reload keeps the selection while it exists', async () => {
   const s = await boot({ hub: 'corey@celadyne.com' });
-  s.click(SALES ? 'Choose a business division' : 'Choose an R&D division');
+  s.click(PICKER);
   s.click('~' + K_.secondName, { within: 'Divisions' });
   const objs = s.c.ctx.objs;   // the objectives the left panel lists (its quarter)
   if (objs.length > 1) s.click('~' + (objs[1].statement || objs[1].id), { within: 'Objectives' });
@@ -1649,6 +1649,30 @@ step('usage: every kind of activity counts; a tablet and a small window aren\'t 
     global.document = before;
     W.matchMedia = keep.matchMedia; W.screen = keep.screen;
   }
+});
+
+/* ------------------------------------------------------------------------ help writes nothing (December 8, CONTRACT.md §10) */
+step('help writes nothing but this browser’s storage: no PUT, no /prefs, whatever is clicked in it', async () => {
+  const s = await boot({ hub: 'corey@celadyne.com', role: 'cto' });
+  await saveNow(s);
+  const n0 = B.log.length;
+  const W0 = W.localStorage;
+  s.click('key:help.open');
+  ['guides', 'news', 'caps', 'page'].forEach((x) => s.click('key:help.sec.' + x));
+  s.click('key:help.sec.caps'); s.click('key:help.capsMine'); s.click('key:help.capsAll');
+  s.click('key:help.sec.guides');
+  s.click('key:help.guideStart', { nth: 0 });
+  s.ok(!!s.vals.help.guide, 'a guide started');
+  s.click('key:help.guideStop');
+  s.click('key:exec.settings');
+  s.click('key:help.cards'); s.click('key:help.cards');
+  closeSheets(s);
+  s.advance(61000); await settle(s); s.flush(3000); await settle(s);
+  const sent = B.log.slice(n0).filter((x) => !(x.method === 'GET') && !(x.method === 'POST' && x.path === '/usage'));
+  s.eq('nothing written to the broker (Help opened is only counted, like any sheet)', sent.map((x) => x.method + ' ' + x.path), []);
+  s.eq('no /prefs asked or written', B.log.slice(n0).filter((x) => /^\/prefs/.test(x.path)).map((x) => x.method + ' ' + x.path), []);
+  s.ok(W0.getItem('rd_help_seen') != null && W0.getItem('rd_help_cards') == null, 'what it keeps is this browser’s: notes read, the cards back on');
+  s.clean('help writes nothing');
 });
 
 step('usage: no broker token, nothing is sent', async () => {

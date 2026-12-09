@@ -18,6 +18,7 @@ const STEPS = Number(process.argv[2]) || 300;
         const acted = await walk(r.p, STEPS, 101 + i * 7 + (who === 'lead' ? 3 : who === 'cto' ? 5 : 0), r.errors);
         ok(acted > STEPS * 0.4, label + ': the walk acted ' + acted + ' times');
         ok(await r.p.locator('.cw').count() === 1, label + ': still on the page');
+        if (/execution|sales/.test(f)) ok(walk.cards > 0, label + ': help’s cards showed on the way (' + walk.cards + ')');
         eq(label + ': no error', r.errors, []);
         console.log('  ' + label + ': ' + acted + ' actions in ' + Math.round((Date.now() - t0) / 1000) + ' s');
         await r.ctx.close();

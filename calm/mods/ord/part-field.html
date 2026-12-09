@@ -9,7 +9,7 @@
   </sc-if>
   <sc-if value="{{f.isChoice}}" hint-placeholder-val="{{false}}">
     <sc-if value="{{f.hasLab}}" hint-placeholder-val="{{true}}"><span class="lab">{{f.label}}</span></sc-if>
-    <div class="seg" role="group" aria-label="{{f.aria}}" style="align-self: flex-start"><sc-for list="{{f.segs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+    <div class="seg" role="group" aria-label="{{f.aria}}" style="align-self: flex-start"><sc-for list="{{f.segs}}" as="x" hint-placeholder-count="2"><button data-help="ord.fieldPick" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
   </sc-if>
   <sc-if value="{{f.isText}}" hint-placeholder-val="{{false}}"><label class="fld">{{f.label}}<input class="in ord-tx" aria-label="{{f.aria}}" placeholder="{{f.ph}}" value="{{f.v}}" onChange="{{f.on}}"></label></sc-if>
   <sc-if value="{{f.isFlag}}" hint-placeholder-val="{{false}}"><label class="check"><input class="cb" type="checkbox" aria-label="{{f.aria}}" checked="{{f.checked}}" onChange="{{f.toggle}}"><span>{{f.label}}</span></label></sc-if>

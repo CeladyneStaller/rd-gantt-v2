@@ -5,19 +5,19 @@
       <span class="sub">{{etb.treeLabel}}</span>
     </div>
     <div class="seg" role="group" aria-label="Logic tree view">
-      <button type="button" aria-pressed="{{etb.vw.outline.on}}" onClick="{{etb.vw.outline.pick}}">Outline</button>
-      <button type="button" aria-pressed="{{etb.vw.graph.on}}" onClick="{{etb.vw.graph.pick}}">Graph</button>
-      <button type="button" aria-pressed="{{etb.vw.waterfall.on}}" onClick="{{etb.vw.waterfall.pick}}">Waterfall</button>
-      <button type="button" aria-pressed="{{etb.vw.json.on}}" onClick="{{etb.vw.json.pick}}">JSON</button>
-      <button type="button" aria-pressed="{{etb.vw.tests.on}}" onClick="{{etb.vw.tests.pick}}">Tests</button>
+      <button data-help="etb.outline" type="button" aria-pressed="{{etb.vw.outline.on}}" onClick="{{etb.vw.outline.pick}}">Outline</button>
+      <button data-help="etb.graph" type="button" aria-pressed="{{etb.vw.graph.on}}" onClick="{{etb.vw.graph.pick}}">Graph</button>
+      <button data-help="etb.waterfall" type="button" aria-pressed="{{etb.vw.waterfall.on}}" onClick="{{etb.vw.waterfall.pick}}">Waterfall</button>
+      <button data-help="etb.json" type="button" aria-pressed="{{etb.vw.json.on}}" onClick="{{etb.vw.json.pick}}">JSON</button>
+      <button data-help="etb.tests" type="button" aria-pressed="{{etb.vw.tests.on}}" onClick="{{etb.vw.tests.pick}}">Tests</button>
     </div>
     <div class="act">
-      <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{etb.addExp}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add experiment</button></sc-if>
-      <button class="btn sm q" type="button" onClick="{{etb.reload}}">Reload</button>
-      <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{etb.save}}">Save</button></sc-if>
-      <button class="btn sm q ic" type="button" aria-label="Logic tree settings" title="Logic tree settings" onClick="{{etb.openSettings}}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
+      <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.add" class="btn sm" type="button" onClick="{{etb.addExp}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add experiment</button></sc-if>
+      <button data-help="etb.reload" class="btn sm q" type="button" onClick="{{etb.reload}}">Reload</button>
+      <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.save" class="btn sm" type="button" onClick="{{etb.save}}">Save</button></sc-if>
+      <button data-help="etb.settings" class="btn sm q ic" type="button" aria-label="Logic tree settings" onClick="{{etb.openSettings}}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
       <!-- full screen (October 22): the tree takes the whole screen; one button, so the focus stays on it -->
-      <button class="{{etb.fs.cls}}" type="button" data-k="etb-full" aria-label="{{etb.fs.label}}" title="{{etb.fs.label}}" onClick="{{etb.fs.toggle}}"><sc-if value="{{!etb.full}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></sc-if><sc-if value="{{etb.full}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"></path></svg>Exit full screen</sc-if></button>
+      <button data-help="etb.fullscreen" class="{{etb.fs.cls}}" type="button" data-k="etb-full" aria-label="{{etb.fs.label}}" onClick="{{etb.fs.toggle}}"><sc-if value="{{!etb.full}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></sc-if><sc-if value="{{etb.full}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"></path></svg>Exit full screen</sc-if></button>
     </div>
   </div>
   <div class="etb-status" aria-label="Logic tree status">
@@ -25,7 +25,7 @@
     <span>{{etb.st.count}}</span>
     <span class="row g4"><span class="dot t-info"></span>{{etb.st.reach}}</span>
     <span>{{etb.st.outcome}}</span>
-    <sc-if value="{{etb.st.hasIssues}}" hint-placeholder-val="{{false}}"><button class="{{etb.st.issuesCls}}" type="button" onClick="{{etb.st.openIssues}}">{{etb.st.issues}}: view</button></sc-if>
+    <sc-if value="{{etb.st.hasIssues}}" hint-placeholder-val="{{false}}"><button data-help="etb.issues" class="{{etb.st.issuesCls}}" type="button" onClick="{{etb.st.openIssues}}">{{etb.st.issues}}: view</button></sc-if>
     <sc-if value="{{!etb.st.hasIssues}}" hint-placeholder-val="{{true}}"><span class="tx-ok">No errors</span></sc-if>
     <span class="faint">{{etb.st.stored}}</span>
   </div>
@@ -45,7 +45,7 @@
               <div class="etb-story">
                 <sc-for list="{{etb.ol.story}}" as="s" hint-placeholder-count="2">
                   <sc-if value="{{s.notFirst}}" hint-placeholder-val="{{false}}"><svg class="etb-arr" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg></sc-if>
-                  <button class="etb-step" type="button" onClick="{{s.open}}"><span class="strong">{{s.code}}</span><span class="sub">{{s.result}}</span></button>
+                  <button data-help="etb.story" class="etb-step" type="button" onClick="{{s.open}}"><span class="strong">{{s.code}}</span><span class="sub">{{s.result}}</span></button>
                   <sc-if value="{{s.hasTerm}}" hint-placeholder-val="{{false}}"><svg class="etb-arr" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg><span class="{{s.termCls}}"><span class="dot"></span>{{s.term}}</span></sc-if>
                 </sc-for>
               </div>
@@ -53,7 +53,7 @@
           </section>
           <sc-if value="{{etb.ol.hasAcc}}" hint-placeholder-val="{{false}}">
             <section class="col g10" aria-label="Stage-gate accomplishments">
-              <button class="etb-disc" type="button" aria-expanded="{{etb.ol.accOpen}}" onClick="{{etb.ol.toggleAcc}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg><span class="h3">Stage-gate accomplishments</span><span class="sub">{{etb.ol.accSum}}</span></button>
+              <button data-help="etb.acc" class="etb-disc" type="button" aria-expanded="{{etb.ol.accOpen}}" onClick="{{etb.ol.toggleAcc}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg><span class="h3">Stage-gate accomplishments</span><span class="sub">{{etb.ol.accSum}}</span></button>
               <sc-if value="{{etb.ol.accOpen}}" hint-placeholder-val="{{false}}">
                 <div class="col g4 etb-acc-list">
                   <sc-for list="{{etb.ol.acc}}" as="a" hint-placeholder-count="2"><div class="row wrap"><span class="{{a.cls}}"><span class="dot"></span>{{a.label}}</span><span class="sub">{{a.meta}}</span></div></sc-for>
@@ -67,7 +67,7 @@
               <div class="etb-oi" style="{{it.indent}}">
                 <sc-if value="{{it.isNode}}" hint-placeholder-val="{{true}}">
                   <div class="{{it.cls}}" data-k="{{it.key}}">
-                    <button class="etb-onh" type="button" title="Open details" onClick="{{it.open}}"><span class="tid">{{it.code}}</span><span class="strong">{{it.name}}</span></button>
+                    <button data-help="etb.item" class="etb-onh" type="button" onClick="{{it.open}}"><span class="tid">{{it.code}}</span><span class="strong">{{it.name}}</span></button>
                     <div class="row wrap g12">
                       <span class="{{it.statusCls}}"><span class="dot"></span>{{it.statusW}}</span>
                       <sc-if value="{{it.hasReach}}" hint-placeholder-val="{{true}}"><span class="sub">{{it.reachW}}</span></sc-if>
@@ -107,10 +107,10 @@
     <sc-if value="{{etb.isGraph}}" hint-placeholder-val="{{true}}">
       <div class="col g10 etb-gview">
         <div class="row wrap">
-          <button class="btn sm" type="button" onClick="{{etb.g.fit}}">Fit</button>
-          <button class="btn sm ic" type="button" aria-label="Zoom in" title="Zoom in" onClick="{{etb.g.zin}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
-          <button class="btn sm ic" type="button" aria-label="Zoom out" title="Zoom out" onClick="{{etb.g.zout}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
-          <button class="btn sm" type="button" onClick="{{etb.g.relayout}}">Re-layout</button>
+          <button data-help="etb.fit" class="btn sm" type="button" onClick="{{etb.g.fit}}">Fit</button>
+          <button data-help="etb.zoomIn" class="btn sm ic" type="button" aria-label="Zoom in" onClick="{{etb.g.zin}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <button data-help="etb.zoomOut" class="btn sm ic" type="button" aria-label="Zoom out" onClick="{{etb.g.zout}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+          <button data-help="etb.relayout" class="btn sm" type="button" onClick="{{etb.g.relayout}}">Re-layout</button>
           <span class="hint">Select an experiment to open its details. Drag one to move it, drag the background to move around, scroll to zoom.</span>
           <span class="sub push">{{etb.g.zoomText}}</span>
         </div>
@@ -128,11 +128,11 @@
               </svg>
               <sc-for list="{{etb.g.nodes}}" as="gn" hint-placeholder-count="4">
                 <sc-if value="{{gn.isExp}}" hint-placeholder-val="{{true}}">
-                  <button class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" title="Open details" onClick="{{gn.open}}" onPointerDown="{{gn.down}}" onPointerMove="{{gn.move}}" onPointerUp="{{gn.up}}"><span class="etb-gcode">{{gn.code}}<sc-if value="{{gn.repeat}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></sc-if></span><span class="etb-gname">{{gn.name}}</span></button>
+                  <button data-help="etb.node" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}" onPointerDown="{{gn.down}}" onPointerMove="{{gn.move}}" onPointerUp="{{gn.up}}"><span class="etb-gcode">{{gn.code}}<sc-if value="{{gn.repeat}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></sc-if></span><span class="etb-gname">{{gn.name}}</span></button>
                 </sc-if>
 <!--@if !sales-->
                 <sc-if value="{{gn.isPillBtn}}" hint-placeholder-val="{{false}}">
-                  <button class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" title="Open this result" onClick="{{gn.open}}"><sc-if value="{{gn.acc}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg></sc-if>{{gn.text}}</button>
+                  <button data-help="etb.node" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}"><sc-if value="{{gn.acc}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg></sc-if>{{gn.text}}</button>
                 </sc-if>
 <!--@endif-->
                 <sc-if value="{{gn.isStatic}}" hint-placeholder-val="{{false}}">
@@ -205,11 +205,11 @@
         <div class="sub">The raw model of this logic tree. Edit it, validate it, then apply it to replace the tree. Applying saves right away.</div>
         <label class="fld">Raw model<textarea class="ta etb-json" spellCheck="false" value="{{etb.js.text}}" onChange="{{etb.js.set}}"></textarea></label>
         <div class="row wrap">
-          <button class="btn sm" type="button" onClick="{{etb.js.format}}">Format</button>
-          <button class="btn sm" type="button" onClick="{{etb.js.validate}}">Validate</button>
-          <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm pri" type="button" onClick="{{etb.js.apply}}">Apply changes</button></sc-if>
-          <button class="btn sm q" type="button" onClick="{{etb.js.revert}}">Revert</button>
-          <button class="btn sm q" type="button" onClick="{{etb.js.copy}}">Copy JSON</button>
+          <button data-help="etb.jsFormat" class="btn sm" type="button" onClick="{{etb.js.format}}">Format</button>
+          <button data-help="etb.jsValidate" class="btn sm" type="button" onClick="{{etb.js.validate}}">Validate</button>
+          <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.jsApply" class="btn sm pri" type="button" onClick="{{etb.js.apply}}">Apply changes</button></sc-if>
+          <button data-help="etb.jsRevert" class="btn sm q" type="button" onClick="{{etb.js.revert}}">Revert</button>
+          <button data-help="etb.jsCopy" class="btn sm q" type="button" onClick="{{etb.js.copy}}">Copy JSON</button>
           <sc-if value="{{etb.js.hasMsg}}" hint-placeholder-val="{{false}}"><span class="{{etb.js.msgCls}}">{{etb.js.msg}}</span></sc-if>
         </div>
         <sc-if value="{{etb.js.hasIssues}}" hint-placeholder-val="{{false}}">
@@ -225,7 +225,7 @@
     <sc-if value="{{etb.isTests}}" hint-placeholder-val="{{false}}">
       <div class="col g10">
         <div class="sub">The suite that guards the logic-tree rules (roots, reachability, validation, repeats, criteria), run here. Useful after editing the model.</div>
-        <div class="row"><button class="btn sm pri" type="button" onClick="{{etb.ts.run}}">Run tests</button><span class="{{etb.ts.sumCls}}">{{etb.ts.summary}}</span></div>
+        <div class="row"><button data-help="etb.runTests" class="btn sm pri" type="button" onClick="{{etb.ts.run}}">Run tests</button><span class="{{etb.ts.sumCls}}">{{etb.ts.summary}}</span></div>
         <sc-if value="{{etb.ts.has}}" hint-placeholder-val="{{false}}">
           <div class="tbox etb-tests">
             <table class="tbl">

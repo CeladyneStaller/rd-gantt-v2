@@ -17,7 +17,7 @@ const DEF_DIV = SALES ? 'DIV-BD' : 'DIV-EL';
 const DEF_DIV_NAME = SALES ? 'Business Development' : 'Electrolyzer';
 const DEF_OBJ = SALES ? 'OBJ-BD-2026Q4-01' : 'OBJ-EL-2026Q4-01';
 const UNIT = SALES ? 'Business' : 'Technical';
-const PICKER = SALES ? 'Choose a business division' : 'Choose an R&D division';
+const PICKER = 'key:exec.side.division';   // the division picker (its title went with help, December 8)
 /* the load toast: Sales opens on All divisions (decided October 16), Execution on its division */
 const LOADED = SALES ? 'Loaded all business divisions.' : 'Loaded ' + DEF_DIV_NAME + '.';
 const today = s.c.D.today;
@@ -295,9 +295,9 @@ if (SALES) {
     s.eq('the hidden objective gives way to the first listed, with its division', [s.c.ctx.objId, s.c.ctx.divId, s.c.state.divId], ['OBJ-BD-2027Q1-01', 'DIV-BD', 'DIV-BD']);
     s.type('Quarter', '');
     pickObjective('Close three utility pilot agreements');
-    s.click('Show only Sam Rivera’s objectives (sam@celadyne.com)');
+    s.click('key:exec.owner@sam@celadyne.com');
     s.eq('one owner across every division', s.vals.sh.objGroups.map((x) => [x.div, x.objs.length, x.emptyText]), [['Business Development', 1, ''], ['', 1, ''], ['Partnerships', 0, 'None owned by Sam Rivera.']]);
-    s.click('Clear the owner filter');
+    s.click('key:exec.side.ownerClear');
     /* nothing listed anywhere: the empty state speaks of every division */
     s.c.setState({ fOwner: 'nobody@celadyne.com' }); s.render();
     const who = s.ns.F.name('nobody@celadyne.com');
@@ -460,15 +460,15 @@ s.step('owner filter from the owners line', () => {
   if (!SALES) pickObjective('Lock Tera 25-30-R5 components');
   const who = SALES ? 'Sam Rivera' : 'Priya Natarajan';
   const email = SALES ? 'sam@celadyne.com' : 'priya@celadyne.com';
-  s.click('Show only ' + who + '\u2019s objectives (' + email + ')');
+  s.click('key:exec.owner@' + email);
   s.eq('owner filter set', s.c.state.fOwner, email);
   s.eq('their objectives', s.c.ctx.objs.map((o) => o.id), SALES ? ['OBJ-BD-2026Q4-01', 'OBJ-BD-2027Q1-01'] : ['OBJ-EL-2026Q4-02']);
   s.expect('Owner: ' + who);
-  s.eq('pressed', s.find('Show everyone\u2019s objectives').attrs['aria-pressed'], true);
-  s.click('Show everyone\u2019s objectives');
+  s.eq('pressed', s.find('key:exec.owner@' + email).attrs['aria-pressed'], true);
+  s.click('key:exec.owner@' + email);
   s.eq('toggled off', s.c.state.fOwner, '');
-  s.click('Show only ' + who + '\u2019s objectives (' + email + ')');
-  s.click('Clear the owner filter');
+  s.click('key:exec.owner@' + email);
+  s.click('key:exec.side.ownerClear');
   s.eq('chip clears it', s.c.state.fOwner, '');
   s.clean('owner filter');
 });
@@ -779,7 +779,7 @@ s.step('link builder and fresh-load rules', () => {
   s.eq('owner filter', s.c.state.fOwner, owner.trim().toLowerCase());
   s.eq('their objectives only', s.c.ctx.objs.map((o) => o.id), SALES ? ['OBJ-BD-2026Q4-01', 'OBJ-BD-2027Q1-01'] : ['OBJ-FC-2026Q4-02', 'OBJ-FC-2026Q4-03']);
   s.expect('Owner: ' + (SALES ? 'Sam Rivera' : 'Maya Okafor'));
-  s.click('Clear the owner filter');
+  s.click('key:exec.side.ownerClear');
   s.eq('owner filter cleared', s.c.state.fOwner, '');
   if (!SALES) {
     openLinkNow({ division: 'DIV-FC', owner: 'maya@celadyne.com', objective: 'OBJ-FC-2026Q4-01' });
@@ -787,7 +787,7 @@ s.step('link builder and fresh-load rules', () => {
     s.ok(/The owner filter hides OBJ-FC-2026Q4-01/.test(s.vals.sh.banner.detail), 'explained');
     openLinkNow({ division: 'DIV-FC', owner: 'sam@celadyne.com' });
     s.expect('No objectives in this division are owned by Sam Rivera.');
-    s.click('Clear the owner filter');
+    s.click('key:exec.side.ownerClear');
     s.eq('cleared from the empty state', s.c.state.fOwner, '');
   }
 

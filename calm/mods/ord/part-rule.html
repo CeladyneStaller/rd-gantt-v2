@@ -2,13 +2,13 @@
   <div class="col g8" role="group" aria-label="Gates" data-k="ord-rgates">
     <span class="lab">Gates</span>
     <div class="ord-lay">
-      <sc-for list="{{$T.layouts}}" as="x" hint-placeholder-count="4"><button class="{{x.cls}}" type="button" aria-pressed="{{x.on}}" aria-label="{{x.label}}" title="{{x.desc}}" data-k="{{x.k}}" onClick="{{x.pick}}"><span class="oh"><span class="rd" aria-hidden="true"></span>{{x.label}}</span><span class="od">{{x.desc}}</span></button></sc-for>
+      <sc-for list="{{$T.layouts}}" as="x" hint-placeholder-count="4"><button data-help="ord.gates" class="{{x.cls}}" type="button" aria-pressed="{{x.on}}" aria-label="{{x.label}}" data-note="{{x.desc}}" data-k="{{x.k}}" onClick="{{x.pick}}"><span class="oh"><span class="rd" aria-hidden="true"></span>{{x.label}}</span><span class="od">{{x.desc}}</span></button></sc-for>
     </div>
     <sc-if value="{{$T.isShared}}" hint-placeholder-val="{{false}}">
       <div class="row wrap g8 ord-tsel" data-k="ord-shared">
         <label class="fld">Workstream<select class="sel sm" value="{{$T.setV}}" onChange="{{$T.onSet}}"><sc-for list="{{$T.setOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
         <sc-if value="{{$T.isNewSet}}" hint-placeholder-val="{{false}}"><label class="fld">Its name<input class="in sm" placeholder="e.g. Customer orders" value="{{$T.setName}}" onChange="{{$T.onSetName}}"></label></sc-if>
-        <div class="fld"><span class="lab">In it</span><div class="seg" role="group" aria-label="In it"><sc-for list="{{$T.perSegs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+        <div class="fld"><span class="lab">In it</span><div class="seg" role="group" aria-label="In it"><sc-for list="{{$T.perSegs}}" as="x" hint-placeholder-count="2"><button data-help="ord.inIt" type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
       </div>
     </sc-if>
     <span class="sub" data-k="ord-effect">{{$T.effect}}</span>
@@ -33,7 +33,7 @@
       <sc-if value="{{$T.tileOn}}" hint-placeholder-val="{{true}}">
         <div class="row wrap g8 ord-tsel">
           <label class="fld">Board<select class="sel sm" value="{{$T.boardV}}" onChange="{{$T.onBoard}}"><sc-for list="{{$T.boardOpts}}" as="o" hint-placeholder-count="1"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
-          <div class="fld"><span class="lab">Swimlanes</span><div class="seg" role="group" aria-label="Swimlanes"><sc-for list="{{$T.laneSegs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+          <div class="fld"><span class="lab">Swimlanes</span><div class="seg" role="group" aria-label="Swimlanes"><sc-for list="{{$T.laneSegs}}" as="x" hint-placeholder-count="2"><button data-help="ord.swimlanes" type="button" aria-pressed="{{x.on}}" data-k="{{x.k}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
           <sc-if value="{{$T.isOneLane}}" hint-placeholder-val="{{true}}"><label class="fld">Swimlane<select class="sel sm" value="{{$T.laneV}}" onChange="{{$T.onLane}}"><sc-for list="{{$T.laneOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></sc-if>
         </div>
         <span class="hint">{{$T.tileHint}}</span>

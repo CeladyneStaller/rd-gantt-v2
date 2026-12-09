@@ -29,7 +29,7 @@
           <sc-if value="{{ov.none}}" hint-placeholder-val="{{false}}"><span class="sub">{{ov.noneText}}</span></sc-if>
           <sc-if value="{{ov.has}}" hint-placeholder-val="{{true}}">
             <div class="ov-list">
-              <sc-for list="{{ov.rows}}" as="iv" hint-placeholder-count="3"><div class="ov-li" data-k="{{iv.k}}"><span class="col g2 grow"><button class="lnk ink ov-on" type="button" aria-label="{{iv.aria}}" onClick="{{iv.open}}">{{iv.name}}</button><span class="sub">{{iv.sub}}</span></span><span class="col g2 ov-lv"><span class="strong num">{{iv.value}}</span><span class="{{iv.stCls}}">{{iv.st}}</span></span></div></sc-for>
+              <sc-for list="{{ov.rows}}" as="iv" hint-placeholder-count="3"><div class="ov-li" data-k="{{iv.k}}"><span class="col g2 grow"><button data-help="ord.ivOpen" class="lnk ink ov-on" type="button" aria-label="{{iv.aria}}" onClick="{{iv.open}}">{{iv.name}}</button><span class="sub">{{iv.sub}}</span></span><span class="col g2 ov-lv"><span class="strong num">{{iv.value}}</span><span class="{{iv.stCls}}">{{iv.st}}</span></span></div></sc-for>
             </div>
           </sc-if>
         </sc-if>
@@ -43,7 +43,7 @@
                 <sc-if value="{{tr.isSep}}" hint-placeholder-val="{{false}}"><div class="ov-tlr sep" data-k="{{tr.k}}">{{tr.text}}</div></sc-if>
                 <sc-if value="{{tr.isRow}}" hint-placeholder-val="{{true}}">
                   <div class="ov-tlr" data-k="{{tr.k}}">
-                    <span class="ov-tln"><button class="lnk ink ov-on" type="button" aria-label="{{tr.aria}}" onClick="{{tr.open}}">{{tr.name}}</button><span class="sub">{{tr.meta}}</span></span>
+                    <span class="ov-tln"><button data-help="ord.trOpen" class="lnk ink ov-on" type="button" aria-label="{{tr.aria}}" onClick="{{tr.open}}">{{tr.name}}</button><span class="sub">{{tr.meta}}</span></span>
                     <span class="ov-tlk"><span class="ov-tli"><span class="ov-tl-now" style="{{tr.nowStyle}}"></span><sc-for list="{{tr.marks}}" as="mk" hint-placeholder-count="3"><span class="{{mk.cls}}" style="{{mk.style}}" title="{{mk.title}}"></span></sc-for></span></span>
                     <span class="ov-tls"><span class="{{tr.stCls}}"><span class="dot"></span>{{tr.st}}</span><span class="sub">{{tr.sub}}</span></span>
                   </div>
@@ -60,7 +60,7 @@
             <div class="tbox">
               <table class="tbl ov-rq">
                 <thead><tr><th>Order</th><sc-for list="{{ov.cols}}" as="hc" hint-placeholder-count="2"><th><span class="col g2"><span>{{hc.name}}</span><span class="sub">{{hc.target}}</span></span></th></sc-for><th>Every requirement</th></tr></thead>
-                <tbody><sc-for list="{{ov.rows}}" as="rq" hint-placeholder-count="2"><tr data-k="{{rq.k}}"><td><button class="lnk ink ov-on" type="button" aria-label="{{rq.aria}}" onClick="{{rq.open}}">{{rq.name}}</button></td><sc-for list="{{rq.cells}}" as="ce" hint-placeholder-count="2"><td class="num"><span class="{{ce.cls}}">{{ce.text}}</span></td></sc-for><td><span class="col g2"><span class="{{rq.everyCls}}">{{rq.every}}</span><sc-if value="{{rq.hasSub}}" hint-placeholder-val="{{false}}"><span class="sub">{{rq.sub}}</span></sc-if></span></td></tr></sc-for></tbody>
+                <tbody><sc-for list="{{ov.rows}}" as="rq" hint-placeholder-count="2"><tr data-k="{{rq.k}}"><td><button data-help="ord.rqOpen" class="lnk ink ov-on" type="button" aria-label="{{rq.aria}}" onClick="{{rq.open}}">{{rq.name}}</button></td><sc-for list="{{rq.cells}}" as="ce" hint-placeholder-count="2"><td class="num"><span class="{{ce.cls}}">{{ce.text}}</span></td></sc-for><td><span class="col g2"><span class="{{rq.everyCls}}">{{rq.every}}</span><sc-if value="{{rq.hasSub}}" hint-placeholder-val="{{false}}"><span class="sub">{{rq.sub}}</span></sc-if></span></td></tr></sc-for></tbody>
               </table>
             </div>
           </sc-if>

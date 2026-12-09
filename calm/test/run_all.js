@@ -33,6 +33,8 @@ SUITES.push(['sources.js', '']);   // product KPIs and model specifications that
 SUITES.push(['sc_ssrc.js', B('Spec-A.dc.html')]);   // and Product spec's screens for them
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_okr.js', B(b + '.dc.html')]); });   // and their screens
 SUITES.push(['sc_raid.js', B('Main.dc.html')], ['sc_raid.js', B('Sales-A.dc.html')]);   // and its screens in Execution and Sales
+SUITES.push(['help.js', DIR]);   // help (December 8): the engine, the check over every board and its sources, a fixture per refusal
+['Main', 'Sales-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_help.js', B(b + '.dc.html')]); });   // and its screens: cards, Help, Show me, guides end to end; Orders: an app without Help yet
 SUITES.push(['usage_engine.js', '']);   // the Usage page's figures (November 30)
 SUITES.push(['sc_usage.js', B('Usage-A.dc.html')]);   // the Usage page's screens (November 30)
 SUITES.push(['sc_usage_tz.js', B('Usage-A.dc.html')]);   // finer than a day half an hour off UTC (December 1)

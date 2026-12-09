@@ -190,11 +190,11 @@ const CS = { within: 'kb-cfg-sheet' };
   });
   s.step('backlog collapse is a view preference', () => {
     const v = s.c.D.version;
-    s.click('Collapse the backlog');
+    s.click('key:kb.backlog');
     s.eq('closed', s.vals.kb.bl.open, false);
     s.ok(!s.has(byK('kb-bl:none')), 'groups hidden');
     s.ok(/parked, no clock running|Empty/.test(s.vals.kb.bl.note), 'count stays visible when closed: ' + s.vals.kb.bl.note);
-    s.click('Expand the backlog');
+    s.click('key:kb.backlog');
     s.eq('open', s.vals.kb.bl.open, true);
     s.eq('no document change', s.c.D.version, v);
   });
@@ -645,9 +645,9 @@ const CS = { within: 'kb-cfg-sheet' };
     s.eq('document untouched', JSON.stringify(env.doc()), before);
   });
   s.step('views still work: board tabs, backlog, older tiles', () => {
-    s.click('Collapse the backlog');
+    s.click('key:kb.backlog');
     s.eq('backlog closed', s.vals.kb.bl.open, false);
-    s.click('Expand the backlog');
+    s.click('key:kb.backlog');
     const stub = s.all((el) => el.tag === 'button' && /^\+\d+ older$/.test(textOf(el)))[0];
     s.ok(!!stub, 'older stub in read-only');
     if (stub) { s.fire(stub, 'onClick'); s.expect('Hide older'); }

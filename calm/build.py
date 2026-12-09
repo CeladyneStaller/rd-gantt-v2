@@ -155,6 +155,67 @@ def check_js(name, js):
         raise BuildError(f'{name}: contains "<!--", which breaks the inline script')
 
 
+# ---- help (December 8, claude/help-rollout-plan.md): the notes in RELEASES.md, read per app. test/help.js reads them
+# too, in Node, and checks the two readers agree.
+NOTE_APPS = {'plan': 'planning', 'exec': 'execution', 'sales': 'sales', 'mine': 'my projects', 'orders': 'orders', 'spec': 'product spec', 'usage': 'usage'}
+NOTE_HEAD = re.compile(r'^## (\d{4}-\d{2}-\d{2}) \u00b7 (.+?)\s*$')
+
+
+def note_id(date, title):
+    return date + ':' + re.sub(r'^-|-$', '', re.sub(r'[^a-z0-9]+', '-', title.lower()))
+
+
+def read_notes(text):
+    """calm/RELEASES.md -> [{ id, date, title, apps, show, quiet, text }], in the file's order (newest first).
+    A note is '## YYYY-MM-DD · Title', then 'apps:', 'show:' and 'quiet:' lines, then its text."""
+    notes, cur = [], None
+    for line in text.replace('\r\n', '\n').split('\n'):
+        m = NOTE_HEAD.match(line)
+        if m:
+            cur = {'id': note_id(m.group(1), m.group(2)), 'date': m.group(1), 'title': m.group(2), 'apps': [], 'show': [], 'quiet': False, 'text': ''}
+            notes.append(cur)
+            continue
+        if cur is None:
+            continue
+        f = re.match(r'^(apps|show|quiet):\s*(.*?)\s*$', line)
+        if f and not cur['text']:
+            k, v = f.group(1), f.group(2)
+            if k == 'quiet':
+                cur['quiet'] = v.lower() == 'yes'
+            else:
+                cur[k] = [x.strip() for x in v.split(',') if x.strip()]
+            continue
+        t = line.strip()
+        if t:
+            cur['text'] = (cur['text'] + ' ' + t).strip()
+    return notes
+
+
+def notes_for(app, notes):
+    word = NOTE_APPS.get(app, app)
+    return [n for n in notes if word in n['apps'] or ('all' in n['apps'] and app != 'usage')]
+
+
+UNKEYED = re.compile(r'<(button|a)\b(?![^>]*\bdata-help=)[^>]*>', re.S)
+
+
+def unkeyed_notes(app, tpl, shell='shell'):
+    """the buttons and links without a data-help key, as file:line from the build's source markers (counted the
+    way test/parse.py maps lines)"""
+    out, stack = [], [[shell, 0]]
+    for ln in tpl.split('\n'):
+        stack[-1][1] += 1
+        for m in re.finditer(r'<!--src:([^>]+?)-->|<!--/src-->|' + UNKEYED.pattern, ln):
+            if m.group(1):
+                stack.append([m.group(1), 0])
+            elif m.group(0) == '<!--/src-->':
+                if len(stack) > 1:
+                    stack.pop()
+            else:
+                out.append(f'{stack[-1][0]}:{stack[-1][1]}')
+    return out
+
+
 def build(app, publish=False):
     man = json.loads(read(f'apps/{app}/app.json'))
     flags = set([man['app']] + man.get('flags', []) + EXTRA_FLAGS)
@@ -178,6 +239,12 @@ def build(app, publish=False):
             mm = re.match(r'slot-([\w-]+)\.html$', fn)
             if mm and mm.group(1) not in ctx['slots_used']:
                 print(f'  note: mods/{mod}/{fn} has no <!--@slot {mm.group(1)}--> in the {app} shell (not included)')
+    if man.get('help'):
+        missing = unkeyed_notes(app, tpl, man['shell'])
+        for at in missing[:12]:
+            print(f'  note: a button or link without a data-help key at {at} ({app})')
+        if len(missing) > 12:
+            print(f'  note: and {len(missing) - 12} more without a key in {app} (node test/help.js names them all)')
 
     # ---- css
     css = [read('kit/kit.css')]
@@ -216,6 +283,25 @@ def build(app, publish=False):
             mod_js.append(f'/* ================= module: {mod} ({rel}) */\n' + read(rel))
     app_js = [f'/* ================= app: {rel} */\n' + read(rel) for rel in man.get('js', [])]
 
+    # ---- help: the engine, the app's notes, then the words (the help module's, the shell's, the modules' in manifest order)
+    help_on = bool(man.get('help'))
+    help_js = []
+    if exists('kit/help.js'):
+        notes = notes_for(man['app'], read_notes(read('RELEASES.md'))) if exists('RELEASES.md') else []
+        help_js.append('/* ================= kit/help.js */\n' + read('kit/help.js'))
+        help_js.append(f'const HELP_ON = {"true" if help_on else "false"};')
+        help_js.append('const HELP_NOTES = ' + json.dumps(notes, ensure_ascii=False) + ';\nHELP.notes(HELP_NOTES);')
+        shell_dir = os.path.dirname(man['shell'])
+        folders = (['mods/help'] if 'help' in mods else []) + [shell_dir] + [f'mods/{m}' for m in mods if m != 'help']
+        for folder in folders:
+            rel = f'{folder}/help.js'
+            if not exists(rel):
+                continue
+            bad = syntax_error(rel)
+            if bad:
+                raise BuildError(f'{rel} has a syntax error: {bad}')
+            help_js.append(f'/* ================= help: {rel} */\nHELP.from({json.dumps(folder)});\n' + read(rel))
+
     engine = read(ENGINE).strip()
     digest = hashlib.sha256(engine.encode('utf-8')).hexdigest()[:16]
     if RDCORE_START in engine or RDCORE_END in engine:
@@ -241,6 +327,7 @@ def build(app, publish=False):
         '/* ================= kit/repair.js */\n' + read('kit/repair.js'),
         '/* ================= kit/net.js */\n' + read('kit/net.js'),
         '/* ================= kit/usage.js */\n' + read('kit/usage.js'),
+        *help_js,
         *mod_js,
         *app_js,
         'const MOD_ORDER = ' + json.dumps(mods) + ';',

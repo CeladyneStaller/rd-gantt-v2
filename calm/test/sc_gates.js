@@ -505,11 +505,11 @@ function execScenarios() {
     s.click('Add gate', { within: wsKey(w.id) });
     s.eq('add sheet into C', top(s).d.setId, w.id);
     s.click('Cancel', ED);
-    s.click('Rename workstream', { within: wsKey(w.id) });
+    s.click('key:gates.ws.name', { within: wsKey(w.id) });
     s.type('Workstream name', 'BOP', { within: wsKey(w.id) });
     s.key('Workstream name', 'Escape', { within: wsKey(w.id) });
     s.eq('escape cancels', w.name, 'Balance of plant');
-    s.click('Rename workstream', { within: wsKey(w.id) });
+    s.click('key:gates.ws.name', { within: wsKey(w.id) });
     s.type('Workstream name', '', { within: wsKey(w.id) });
     s.key('Workstream name', 'Enter', { within: wsKey(w.id) });
     s.expect('Give the workstream a name.');
@@ -517,7 +517,7 @@ function execScenarios() {
     s.key('Workstream name', 'Enter', { within: wsKey(w.id) });
     s.eq('renamed', w.name, 'Balance of plant (BOP)');
     hadToast(s, 'Workstream renamed.');
-    s.click('Rename workstream', { within: wsKey(w.id) });
+    s.click('key:gates.ws.name', { within: wsKey(w.id) });
     s.type('Workstream name', 'BOP', { within: wsKey(w.id) });
     fireOn(s, s.find('Workstream name', { within: wsKey(w.id), handler: 'onBlur' }), 'onBlur');
     s.eq('blur saves', w.name, 'BOP');
@@ -708,7 +708,8 @@ function execScenarios() {
     r.eq('dropped on the workstream: last in it', r.c.state.gates_rp.gates.filter((g) => g.setId === W2).map((g) => g.id).slice(-1), ['SG-EL-2026Q4-01-3']);
     for (let i = 0; i < 6 && setOf('SG-EL-2026Q4-01-3') !== W1; i++) r.click('Move 1,000 h hold up', ED);
     r.eq('back in Durability', setOf('SG-EL-2026Q4-01-3'), W1);
-    r.click('Targets for SEM cross-section review', ED);
+    const gidOf = (name) => r.c.state.gates_rp.gates.find((g) => g.name === name).id;   // the draft's gate by its name
+    r.click('key:gates.revTargets@' + gidOf('SEM cross-section review'), ED);
     r.eq('targets sheet stacked', [r.c.sheet().kind, r.c.state.sheets.length], ['gates.rtgt', 2]);
     r.click('Add target', ED);
     r.eq('KPI target sheet in draft mode', r.c.sheet().kind, 'kpi.target');
@@ -717,10 +718,10 @@ function execScenarios() {
     r.click('Save target', ED);
     r.eq('draft on the new row', r.c.state.gates_rp.gates.find((g) => g.name === 'SEM cross-section review').targets.map((t) => [t.name, t.targetType]), [['Thinning seen on SEM', 'binary']]);
     r.click('Done', ED);
-    r.click('Targets for 1,000 h hold', ED);
+    r.click('key:gates.revTargets@' + gidOf('1,000 h hold'), ED);
     r.ok(r.has('Voltage decay rate, 1,000 h', ED), 'live KPI table for an existing gate');
     r.click('Back', ED);
-    r.click('Targets for 1,000 h hold', ED);
+    r.click('key:gates.revTargets@' + gidOf('1,000 h hold'), ED);
     r.click('Close', ED);
     r.type('Committed finish', '2027-01-08', ED);
     r.expect('This plan ends Dec 18, 2026, inside the committed finish.');
@@ -1106,7 +1107,7 @@ function execScenarios() {
     r.check('Preview the read-only view', true);
     r.c.closeAllSheets(); r.render();
     r.eq('ro on', r.c.state.ro, true);
-    r.ok(!r.has('Add workstream') && !r.has('Mark complete') && !r.has('Actions for SG-A2') && !r.has('Revise plan') && !r.has('Rename workstream'), 'no editing controls');
+    r.ok(!r.has('Add workstream') && !r.has('Mark complete') && !r.has('Actions for SG-A2') && !r.has('Revise plan') && !r.has('key:gates.ws.name'), 'no editing controls');
     r.ok(r.has('Chained', { within: wsKey(W1) }), 'chain shown as text');
     r.click('Durability screen, 500 h', { within: wsKey(W1) });
     r.eq('gate sheet opens read-only', r.vals.gates.shEdit.ro, true);
@@ -1399,7 +1400,7 @@ function commonScenarios() {
     hadToast(s, 'Gate duplicated into ' + setsOf()[0].name + '.');
   });
   s.step('[both] inline rename and the chain toggle', () => {
-    s.click('Rename workstream', { within: wsKey(w.id) });
+    s.click('key:gates.ws.name', { within: wsKey(w.id) });
     s.type('Workstream name', 'Permits', { within: wsKey(w.id) });
     s.key('Workstream name', 'Enter', { within: wsKey(w.id) });
     s.eq('renamed', w.name, 'Permits');
@@ -1466,7 +1467,7 @@ function commonScenarios() {
     s.click('Save', ED);
     s.eq('date edited in the completion sheet', n.actualDate, day('2026-10-09'));
     const first = setsOf()[0];
-    s.click('Rename workstream', { within: wsKey(first.id) });
+    s.click('key:gates.ws.name', { within: wsKey(first.id) });
     s.type('Workstream name', first.name + ' track', { within: wsKey(first.id) });
     fireOn(s, s.find('Workstream name', { within: wsKey(first.id), handler: 'onBlur' }), 'onBlur');
     s.eq('blur saved the rename', first.name.slice(-6), ' track');

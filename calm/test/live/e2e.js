@@ -5,12 +5,13 @@
    external requests are answered locally or blocked (lib.js).
 
      python build.py                                   (repo root: the seven pages)
-     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--steps N] [--portal DIR] [--hub DIR]
+     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--skip WORD] [--steps N] [--portal DIR] [--hub DIR]
 
    --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html,
              orders_app.html and usage_app.html are
              (default: the repo root, where build.py writes them)
    --only    run the sections whose title contains WORD (e.g. --only Sales)
+   --skip    leave out the sections whose title contains WORD (e.g. --skip mapped: all but the real-snapshot rehearsal)
    --steps   random-walk length per page (default 150)
    --portal  the Analysis Portal's analysis-portal-lite folder (or RD_PORTAL_DIR), for the "Analysis Portal" section:
              its real server, run by portal_up.py, passing its page's counts on to this run's broker; skipped
@@ -38,6 +39,7 @@ const arg = (name, dflt) => { const i = ARGS.indexOf(name); return i >= 0 && ARG
 const REPO = path.resolve(__dirname, '..', '..', '..');
 const PAGES = path.resolve(arg('--pages', REPO));
 const ONLY = arg('--only', '');
+const SKIP = arg('--skip', '');
 const STEPS = Number(arg('--steps', 150));
 const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html', usage: 'usage_app.html' };
 /* the broker of this run keeps usage (November 30) in a temporary SQLite file and opens it with this key */
@@ -77,6 +79,7 @@ async function page(file, opts) {
 }
 async function section(title, fn) {
   if (ONLY && title.toLowerCase().indexOf(ONLY.toLowerCase()) < 0) return;
+  if (SKIP && title.toLowerCase().indexOf(SKIP.toLowerCase()) >= 0) return;
   T.section(title);
   try {
     await broker.recover();
@@ -2360,7 +2363,7 @@ add('Orders: a target left blank comes from the orders; the row reads the engine
   T.eq('the same number on the POs: order value received this quarter, for the orders it takes (Corey, November 18)', await engine(k, { each: 'order', measure: 'booked' }), t.target);
   const row = kt.locator('.kpi-row', { hasText: k.name });
   T.ok((await row.innerText()).indexOf('≥ ' + money(t.target) + ', from the orders') >= 0, 'the row reads the engine\'s target, from the orders');
-  await row.getByTitle('Edit KPI ' + k.name).click();
+  await row.locator('[data-help="kpi.name"]', { hasText: k.name }).click();   /* its title went with help (December 8): its key */
   await ed.getByLabel('Total, target').fill('5000');
   await ed.getByLabel('Total, target').press('Tab');
   await ed.getByRole('button', { name: 'Save', exact: true }).click();
@@ -3545,7 +3548,7 @@ add('My Projects: the panel above the tree', async () => {
   T.eq('the panel counts the objectives in the tree', (await p.locator('[data-k="roll-objs"] .mine-fv').innerText()).trim(), String(objs));
   T.eq('a timeline row for each', await p.locator('[data-k="roll-timeline"] .mine-tlrow.is-obj').count(), objs);
   const dot = p.locator('[data-k="roll-spread"] .mine-dot').first();
-  const name = String(await dot.getAttribute('title')).split(': ')[0];
+  const name = String(await dot.getAttribute('aria-label')).split(': ')[0];   /* its title is its aria-label since help (December 8) */
   const treeTop = () => p.evaluate(() => document.querySelector('[data-k="tree"]').getBoundingClientRect().top);
   const top0 = await treeTop();
   await dot.click();
@@ -3626,7 +3629,9 @@ add('My Projects: Group and sort arranges the timeline and the tree; the mark is
   T.eq('after a reload', [await p.getByLabel('Group by, level 1').inputValue(), await p.getByLabel('Group by, level 2').inputValue(), await p.getByLabel('Sort by').inputValue()], ['division', 'project', 'score']);
   /* a click outside it (on a timeline caret) closes it and goes no further; the next click folds */
   const n0 = await p.locator('[data-k="roll-timeline"] .mine-tlrow').count();
-  const car = await p.locator('[data-k="roll-timeline"] .mine-tlrow.is-set').first().locator('button.mine-car').boundingBox();
+  const caret = p.locator('[data-k="roll-timeline"] .mine-tlrow.is-set').first().locator('button.mine-car');
+  await caret.scrollIntoViewIfNeeded();   /* What's new's banner (December 8, until read) can put it just below the fold */
+  const car = await caret.boundingBox();
   await p.mouse.click(car.x + car.width / 2, car.y + car.height / 2);
   T.eq('a click outside closes it, and nothing under it happens', [await pop.count(), await p.locator('[data-k="roll-timeline"] .mine-tlrow').count()], [0, n0]);
   await p.locator('[data-k="roll-timeline"] .mine-tlrow.is-set').first().locator('button.mine-car').click();
@@ -5278,6 +5283,103 @@ add('Hub: the Apps menu lists every app but Usage, each with the broker token', 
     T.eq('Escape closes it', await r.page.evaluate(() => document.getElementById('apps-menu-list').hidden), true);
     T.eq('no errors', clean(r, HUB_NO), []);
   } finally { if (r) await r.close(); await hubSite.close(); }
+});
+
+/* ---------------------------------------------------------------------------------------------- help (December 8) */
+add('Help: a card on a real hover after its delay; Stop, then Sales after a reload; Settings; ? on the tab; a guide that posts a reading; What’s new kept read; Do it now from search', async () => {
+  const URL_EXEC = FILES.execution + '?division=DIV-EL&objective=OBJ-EL-2026Q4-01';
+  const r = await page(URL_EXEC);
+  const p = r.page;
+  try {
+    await waitText(r, 'Loaded Electrolyzer.');
+    T.ok(await has(r, 'Updated December 8: Hover help and the Help button. 1 change since your last visit.'), 'a first visit: the banner names the update');
+    T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
+    /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
+    await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
+    const add = p.locator('[data-help="gates.addWs"]');
+    await add.scrollIntoViewIfNeeded();
+    await p.mouse.move(2, 600);
+    await p.evaluate(() => {
+      window.__hp = {};
+      document.querySelector('[data-help="gates.addWs"]').addEventListener('pointerover', () => { if (!window.__hp.over) window.__hp.over = performance.now(); });
+      new MutationObserver(() => { if (!window.__hp.card && document.querySelector('.help-card')) window.__hp.card = performance.now(); }).observe(document.body, { childList: true, subtree: true });
+    });
+    const box = await add.boundingBox();
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 });
+    await live.waitFor(async () => p.evaluate(() => !!window.__hp.card), { timeout: 3000, what: 'the card' });
+    const late = await p.evaluate(() => window.__hp.card - window.__hp.over);
+    T.ok(late >= 480 - 10 && late <= 480 + 10, 'the card 0.48 s after the pointer landed, within 10 ms: ' + Math.round(late) + ' ms');
+    console.log('   a real hover: the card on the page ' + late.toFixed(1) + ' ms after the pointer landed');
+    T.eq('its words', (await p.locator('.help-card b').first().innerText()).trim(), 'Add workstream');
+    /* Stop describing buttons; then Sales, after a reload, shows none */
+    await p.locator('[data-help="help.stop"]').click();
+    T.eq('kept in this browser', await p.evaluate(() => localStorage.getItem('rd_help_cards')), 'off');
+    await p.goto(site.url(FILES.sales));
+    await waitText(r, 'Saved');
+    const st = p.locator('[data-help="exec.save"]');
+    const sb = await st.boundingBox();
+    await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2, { steps: 2 });
+    await p.waitForTimeout(1200);
+    T.eq('Sales: no card', await p.locator('.help-card').count(), 0);
+    /* Settings › Appearance turns them back on */
+    await p.locator('[data-help="exec.settings"]').click();
+    const sw = p.locator('[data-help="help.cards"]');
+    T.eq('the switch is off', await sw.getAttribute('aria-checked'), 'false');
+    await sw.click();
+    T.eq('on again, nothing kept', [await sw.getAttribute('aria-checked'), await p.evaluate(() => localStorage.getItem('rd_help_cards'))], ['true', null]);
+    await p.keyboard.press('Escape');
+    await p.locator('aside[aria-label="Editor"] [data-help="ui.close"]').first().click().catch(() => {});
+    await p.mouse.move(2, 600);
+    await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2, { steps: 2 });
+    await p.waitForSelector('.help-card', { timeout: 3000 });
+    T.eq('a card again', (await p.locator('.help-card b').first().innerText()).trim(), 'Save');
+    /* ? opens Help on the tab you're on */
+    await p.getByRole('button', { name: 'Key results', exact: true }).click();
+    await p.locator('[data-help="help.open"]').click();
+    const helpSheet = p.locator('[data-k="help-page"]');
+    await helpSheet.waitFor({ timeout: 5000 });
+    T.eq('Help opens on Key results', (await helpSheet.locator('h3').first().innerText()).trim(), 'Key results');
+    T.ok((await r.text()).includes('Sales, Key results'), 'its crumb names the app and the tab');
+    /* What's new: read, then a reload keeps it read */
+    await p.locator('[data-help="help.sec.news"]').click();
+    await p.locator('[data-help="ui.close"]').first().click();
+    await p.reload();
+    await waitText(r, 'Saved');
+    T.ok(!(await has(r, 'since your last visit')), 'after a reload: no banner');
+    T.eq('and no dot', await p.locator('[data-help="help.open"] .help-dot').count(), 0);
+    /* a guide: Post a KPI reading, on the broker, each step ticking */
+    await p.goto(site.url(URL_EXEC));
+    await waitText(r, 'Loaded Electrolyzer.');
+    const w0 = r.log.broker.length;
+    await p.locator('[data-help="help.open"]').click();
+    await p.locator('[data-help="help.sec.guides"]').click();
+    await p.locator('[data-k="help-g-post"] [data-help="help.guideStart"]').click();
+    const g = p.locator('[data-k="help-guide"]');
+    await g.waitFor({ timeout: 5000 });
+    const ticked = () => g.locator('li.done').count();
+    await p.getByRole('button', { name: 'Key results', exact: true }).click();
+    await live.waitFor(async () => (await ticked()) >= 1, { timeout: 3000, what: 'step 1 ticked' });
+    await p.locator('[data-help="kr.row"][data-hid="KR-EL-2026Q4-01-3"]').click();
+    await live.waitFor(async () => (await ticked()) >= 2, { timeout: 3000, what: 'step 2 ticked' });
+    await p.getByRole('button', { name: 'Post a reading for H₂ in O₂' }).first().click();
+    await p.getByLabel('New value for H₂ in O₂').fill('0.55');
+    await p.getByLabel('New value for H₂ in O₂').press('Enter');
+    await live.waitFor(async () => puts(r, w0).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 200), { timeout: 10000, what: 'the reading saved on the broker' });
+    await live.waitFor(async () => (await g.innerText()).includes('Done. Every step is complete.'), { timeout: 3000, what: 'the guide done' });
+    T.ok(true, 'the guide ticked each step as the reading was posted, and is done');
+    T.ok(((await broker.get('EXEC-DIV-EL')).doc.kpiUpdates || []).some((u) => Number(u.value) === 0.55), 'the reading is on the broker');
+    await g.locator('[data-help="help.guideStop"]').click();
+    T.eq('help itself wrote nothing: the one PUT is the reading', puts(r, w0).map((x) => x.path), ['/state/EXEC-DIV-EL']);
+    T.ok(!r.log.broker.slice(w0).some((x) => x.method !== 'GET' && /^\/prefs/.test(x.path)), 'no /prefs written (a page re-reads them when its window gets focus)');
+    /* Do it now from search: Mark … complete opens its sheet */
+    await p.locator('input[type="search"]').first().fill('pass a gate');
+    const doIt = p.locator('[data-help="exec.result"]', { hasText: /^Mark SG-/ }).first();
+    await doIt.waitFor({ timeout: 5000 });
+    await doIt.click();
+    await live.waitFor(async () => (await r.text()).includes('Completed date'), { timeout: 5000, what: 'the Mark complete sheet' });
+    T.ok(await p.getByRole('button', { name: 'Stage-gates', exact: true }).evaluate((b) => b.getAttribute('aria-current') === 'page'), 'Do it now went to Stage-gates');
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
 });
 
 add('Rehearsal on the real snapshot (mapped/)', async () => {

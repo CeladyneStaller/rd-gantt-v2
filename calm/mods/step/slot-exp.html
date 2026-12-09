@@ -7,7 +7,7 @@
       <div class="step-block" data-k="{{bl.key}}">
 <!--@if !sales-->
         <sc-if value="{{bl.head}}" hint-placeholder-val="{{false}}">
-          <div class="step-bhead"><span class="h3">{{bl.name}}</span><span class="sub">{{bl.range}} next steps</span><sc-if value="{{bl.graphOpen}}" hint-placeholder-val="{{false}}"><button class="btn xs q push" type="button" onClick="{{bl.hideGraph}}">Hide graph</button></sc-if></div>
+          <div class="step-bhead"><span class="h3">{{bl.name}}</span><span class="sub">{{bl.range}} next steps</span><sc-if value="{{bl.graphOpen}}" hint-placeholder-val="{{false}}"><button data-help="step.hideGraph" class="btn xs q push" type="button" onClick="{{bl.hideGraph}}">Hide graph</button></sc-if></div>
         </sc-if>
 <!--@endif-->
         <div class="step-wrap">
@@ -16,12 +16,12 @@
             <sc-for list="{{bl.cards}}" as="cd" hint-placeholder-count="1">
               <article class="step-card" data-k="{{cd.key}}" aria-label="{{cd.aria}}">
                 <div class="row top">
-                  <div class="col g2 grow"><span class="tid">{{cd.code}}</span><button class="lnk ink strong step-title" type="button" title="Open in the logic tree" onClick="{{cd.open}}">{{cd.name}}</button></div>
+                  <div class="col g2 grow"><span class="tid">{{cd.code}}</span><button data-help="step.open" class="lnk ink strong step-title" type="button" onClick="{{cd.open}}">{{cd.name}}</button></div>
                   <span class="{{cd.statusCls}}"><span class="dot"></span>{{cd.statusW}}</span>
                 </div>
                 <sc-if value="{{cd.hasHyp}}" hint-placeholder-val="{{true}}"><div class="step-hyp"><span class="faint">Hypothesis</span> {{cd.hyp}}</div></sc-if>
 <!--@if !sales-->
-                <div class="row"><span class="etb-lab">Key reads</span><sc-if value="{{cd.canConnect}}" hint-placeholder-val="{{true}}"><button class="btn xs push" type="button" onClick="{{cd.connect}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Connect data</button></sc-if></div>
+                <div class="row"><span class="etb-lab">Key reads</span><sc-if value="{{cd.canConnect}}" hint-placeholder-val="{{true}}"><button data-help="step.connect" class="btn xs push" type="button" onClick="{{cd.connect}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Connect data</button></sc-if></div>
                 <sc-if value="{{cd.noReads}}" hint-placeholder-val="{{false}}"><div class="hint">No key reads defined.</div></sc-if>
                 <sc-if value="{{cd.hasReads}}" hint-placeholder-val="{{true}}">
                   <div class="tbox step-tbox">
@@ -38,27 +38,27 @@
                               <sc-if value="{{r.showCell}}" hint-placeholder-val="{{true}}">
                                 <div class="above step-anchor">
                                   <sc-if value="{{r.clickStat}}" hint-placeholder-val="{{false}}">
-                                    <button class="step-val" type="button" aria-label="{{r.aria}}" title="Click to see the readings and add one" aria-expanded="{{r.popOpen}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
+                                    <button data-help="step.value" class="step-val" type="button" aria-label="{{r.aria}}" aria-expanded="{{r.popOpen}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
                                   </sc-if>
                                   <sc-if value="{{r.clickOne}}" hint-placeholder-val="{{true}}">
-                                    <button class="step-val" type="button" aria-label="{{r.aria}}" title="Click to add a reading" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
+                                    <button data-help="step.value" class="step-val" type="button" aria-label="{{r.aria}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
                                   </sc-if>
                                   <sc-if value="{{r.plain}}" hint-placeholder-val="{{false}}">
                                     <span class="step-plainval"><!--@include mods/step/part-val.html--></span>
                                   </sc-if>
                                   <sc-if value="{{r.popOpen}}" hint-placeholder-val="{{false}}">
                                     <div class="pop step-pop" role="dialog" aria-label="Readings for {{r.pop.name}}" onKeyDown="{{r.pop.key}}">
-                                      <div class="row"><span class="strong grow">{{r.pop.name}}</span><button class="btn xs q ic" type="button" aria-label="Close readings" title="Close" onClick="{{r.pop.close}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+                                      <div class="row"><span class="strong grow">{{r.pop.name}}</span><button data-help="step.popClose" class="btn xs q ic" type="button" aria-label="Close readings" onClick="{{r.pop.close}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
                                       <div class="row wrap"><span>{{r.pop.statLbl}} <span class="strong">{{r.pop.computed}}</span> {{r.pop.unit}}</span><span class="{{r.pop.cntCls}} push"><span class="dot"></span>{{r.pop.cnt}}</span></div>
                                       <div class="sub">Target {{r.pop.crit}}</div>
                                       <div class="step-plist">
                                         <sc-if value="{{r.pop.empty}}" hint-placeholder-val="{{false}}"><div class="hint">No readings yet. Add the first measurement below.</div></sc-if>
                                         <sc-for list="{{r.pop.rows}}" as="p" hint-placeholder-count="3">
-                                          <div class="{{p.cls}}"><span class="num strong">{{p.v}}</span><span class="{{p.tagCls}}">{{p.tag}}</span><sc-if value="{{p.hasNote}}" hint-placeholder-val="{{false}}"><span class="hint">{{p.note}}</span></sc-if><button class="{{p.rmCls}}" type="button" aria-label="{{p.rmAria}}" title="Remove this reading" onClick="{{p.rm}}">{{p.rmText}}</button></div>
+                                          <div class="{{p.cls}}"><span class="num strong">{{p.v}}</span><span class="{{p.tagCls}}">{{p.tag}}</span><sc-if value="{{p.hasNote}}" hint-placeholder-val="{{false}}"><span class="hint">{{p.note}}</span></sc-if><button data-help="step.readingRm" class="{{p.rmCls}}" type="button" aria-label="{{p.rmAria}}" onClick="{{p.rm}}">{{p.rmText}}</button></div>
                                         </sc-for>
                                       </div>
-                                      <div class="row"><input class="in sm grow" aria-label="Add readings" placeholder="Add reads, e.g. 0.68 0.67" value="{{r.pop.in}}" onChange="{{r.pop.setIn}}" onKeyDown="{{r.pop.inKey}}" autoFocus=""><button class="btn sm" type="button" onClick="{{r.pop.add}}">Add</button></div>
-                                      <div class="row wrap"><button class="btn xs q" type="button" title="Start a fresh sample. Earlier readings are kept but stop counting." onClick="{{r.pop.newBatch}}">New batch</button><sc-if value="{{r.pop.batchPending}}" hint-placeholder-val="{{false}}"><span class="sub">The next reading starts a fresh sample.</span></sc-if></div>
+                                      <div class="row"><input class="in sm grow" aria-label="Add readings" placeholder="Add reads, e.g. 0.68 0.67" value="{{r.pop.in}}" onChange="{{r.pop.setIn}}" onKeyDown="{{r.pop.inKey}}" autoFocus=""><button data-help="step.readingAdd" class="btn sm" type="button" onClick="{{r.pop.add}}">Add</button></div>
+                                      <div class="row wrap"><button data-help="step.newBatch" class="btn xs q" type="button" onClick="{{r.pop.newBatch}}">New batch</button><sc-if value="{{r.pop.batchPending}}" hint-placeholder-val="{{false}}"><span class="sub">The next reading starts a fresh sample.</span></sc-if></div>
                                       <div class="hint">Each entry is one measurement; the {{r.pop.statLbl}} above is computed from them. Imported readings are tagged with their sample.</div>
                                     </div>
                                   </sc-if>
@@ -74,8 +74,8 @@
                 <div class="{{cd.strip.cls}}"><span class="strong">{{cd.strip.head}}</span><sc-if value="{{cd.strip.hasSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{cd.strip.sub}}</span></sc-if></div>
                 <sc-if value="{{cd.canConclude}}" hint-placeholder-val="{{true}}">
                   <div class="row top">
-                    <sc-if value="{{cd.concludeOn}}" hint-placeholder-val="{{false}}"><button class="btn sm pri" type="button" title="Record the outcome of this step" onClick="{{cd.conclude}}">Conclude…</button></sc-if>
-                    <sc-if value="{{cd.concludeOff}}" hint-placeholder-val="{{true}}"><button class="btn sm pri" type="button" disabled="{{cd.concludeOff}}" title="{{cd.concludeWhy}}">Conclude…</button><span class="hint">{{cd.concludeWhy}}</span></sc-if>
+                    <sc-if value="{{cd.concludeOn}}" hint-placeholder-val="{{false}}"><button data-help="step.conclude" class="btn sm pri" type="button" onClick="{{cd.conclude}}">Conclude…</button></sc-if>
+                    <sc-if value="{{cd.concludeOff}}" hint-placeholder-val="{{true}}"><button data-help="step.conclude" class="btn sm pri" type="button" disabled="{{cd.concludeOff}}" data-off="{{cd.concludeWhy}}">Conclude…</button><span class="hint">{{cd.concludeWhy}}</span></sc-if>
                   </div>
                 </sc-if>
 <!--@else-->
@@ -84,7 +84,7 @@
                   <sc-if value="{{cd.noReads}}" hint-placeholder-val="{{false}}"><div class="hint">No key reads defined.</div></sc-if>
                   <sc-for list="{{cd.reads}}" as="r" hint-placeholder-count="2"><div class="row step-read"><span class="grow">{{r.name}}</span><span class="sub num">{{r.crit}}</span></div></sc-for>
                 </div>
-                <sc-if value="{{cd.canRecord}}" hint-placeholder-val="{{true}}"><div class="row"><button class="btn sm pri" type="button" onClick="{{cd.record}}">Record outcome</button></div></sc-if>
+                <sc-if value="{{cd.canRecord}}" hint-placeholder-val="{{true}}"><div class="row"><button data-help="step.recordOutcome" class="btn sm pri" type="button" onClick="{{cd.record}}">Record outcome</button></div></sc-if>
 <!--@endif-->
               </article>
             </sc-for>
@@ -104,7 +104,7 @@
                       <sc-for list="{{bl.graph.edges}}" as="ge" hint-placeholder-count="2"><path class="{{ge.cls}}" d="{{ge.d}}" marker-end="{{ge.mk}}"></path></sc-for>
                     </svg>
                     <sc-for list="{{bl.graph.nodes}}" as="gn" hint-placeholder-count="3">
-                      <sc-if value="{{gn.isExp}}" hint-placeholder-val="{{true}}"><button class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" title="Open details" onClick="{{gn.open}}"><span class="etb-gcode">{{gn.code}}</span><span class="etb-gname">{{gn.name}}</span></button></sc-if>
+                      <sc-if value="{{gn.isExp}}" hint-placeholder-val="{{true}}"><button data-help="step.node" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}"><span class="etb-gcode">{{gn.code}}</span><span class="etb-gname">{{gn.name}}</span></button></sc-if>
                       <sc-if value="{{gn.isStatic}}" hint-placeholder-val="{{false}}"><div class="{{gn.cls}}" style="{{gn.style}}">{{gn.text}}</div></sc-if>
                     </sc-for>
                   </div>
@@ -114,7 +114,7 @@
           </sc-if>
 <!--@if !sales-->
           <sc-if value="{{bl.graphLazy}}" hint-placeholder-val="{{false}}">
-            <div class="step-graph step-lazy"><span class="sub">{{bl.range}} next steps</span><button class="btn xs" type="button" onClick="{{bl.showGraph}}">Show graph</button></div>
+            <div class="step-graph step-lazy"><span class="sub">{{bl.range}} next steps</span><button data-help="step.showGraph" class="btn xs" type="button" onClick="{{bl.showGraph}}">Show graph</button></div>
           </sc-if>
 <!--@endif-->
         </div>
@@ -129,14 +129,14 @@
         <h2 class="h2">Logic trees</h2><span class="cnt">{{step.treeCount}}</span>
         <sc-if value="{{step.canTrees}}" hint-placeholder-val="{{true}}">
           <div class="act">
-            <sc-if value="{{step.hasTrees}}" hint-placeholder-val="{{true}}"><button class="btn sm q" type="button" onClick="{{step.manage}}">Manage trees</button></sc-if>
-            <button class="btn sm" type="button" onClick="{{step.newTree}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>New tree</button>
+            <sc-if value="{{step.hasTrees}}" hint-placeholder-val="{{true}}"><button data-help="step.manage" class="btn sm q" type="button" onClick="{{step.manage}}">Manage trees</button></sc-if>
+            <button data-help="step.newTree" class="btn sm" type="button" onClick="{{step.newTree}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>New tree</button>
           </div>
         </sc-if>
       </div>
       <div class="step-trees">
         <sc-for list="{{step.trees}}" as="t" hint-placeholder-count="2">
-          <button class="{{t.cls}}" type="button" aria-pressed="{{t.on}}" title="{{t.title}}" onClick="{{t.pick}}"><span class="strong">{{t.name}}</span><span class="sub">{{t.range}} next steps</span><sc-if value="{{t.unplanned}}" hint-placeholder-val="{{false}}"><span class="st t-warn small"><span class="dot"></span>Unplanned branch</span></sc-if></button>
+          <button data-help="step.tree" class="{{t.cls}}" type="button" aria-pressed="{{t.on}}" data-note="{{t.title}}" onClick="{{t.pick}}"><span class="strong">{{t.name}}</span><span class="sub">{{t.range}} next steps</span><sc-if value="{{t.unplanned}}" hint-placeholder-val="{{false}}"><span class="st t-warn small"><span class="dot"></span>Unplanned branch</span></sc-if></button>
         </sc-for>
         <sc-if value="{{step.noTrees}}" hint-placeholder-val="{{false}}"><div class="note">No logic trees yet. Create one with New tree, or add an experiment below to start the first.</div></sc-if>
       </div>

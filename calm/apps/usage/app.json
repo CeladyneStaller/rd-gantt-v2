@@ -14,6 +14,6 @@
     "apps/usage/engine.js",
     "apps/usage/shell.js"
   ],
-  "mods": [],
+  "mods": ["help"],
   "flags": []
 }

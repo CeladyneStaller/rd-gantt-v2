@@ -662,6 +662,30 @@ step('usage: My Projects counts its opening and the view, by its code name', asy
   s.eq('Team Projects counts as team', tabs(), ['owned', 'team']);
 });
 
+/* ------------------------------------------------------------------------ help writes nothing (December 8, CONTRACT.md §10) */
+step('help writes nothing but this browser’s storage: no PUT, no /prefs, whatever is clicked in it', async () => {
+  const s = await boot(TORU);
+  await saveNow(s);
+  const n0 = B.log.length;
+  const W0 = W.localStorage;
+  s.click('key:help.open');
+  ['guides', 'news', 'caps', 'page'].forEach((x) => s.click('key:help.sec.' + x));
+  s.click('key:help.sec.caps'); s.click('key:help.capsMine'); s.click('key:help.capsAll');
+  s.click('key:help.sec.guides');
+  s.click('key:help.guideStart', { nth: 0 });
+  s.ok(!!s.vals.help.guide, 'a guide started');
+  s.click('key:help.guideStop');
+  s.click('key:mine.settings');
+  s.click('key:help.cards'); s.click('key:help.cards');
+  closeSheets(s);
+  s.advance(61000); await settle(s); s.flush(3000); await settle(s);
+  const sent = B.log.slice(n0).filter((x) => !(x.method === 'GET') && !(x.method === 'POST' && x.path === '/usage'));
+  s.eq('nothing written to the broker (Help opened is only counted, like any sheet)', sent.map((x) => x.method + ' ' + x.path), []);
+  s.eq('no /prefs asked or written', B.log.slice(n0).filter((x) => /^\/prefs/.test(x.path)).map((x) => x.method + ' ' + x.path), []);
+  s.ok(W0.getItem('rd_help_seen') != null && W0.getItem('rd_help_cards') == null, 'what it keeps is this browser’s: notes read, the cards back on');
+  s.clean('help writes nothing');
+});
+
 if (require.main === module) {
   (async function run() {
     for (const [label, fn] of STEPS) {
