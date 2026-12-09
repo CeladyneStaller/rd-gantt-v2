@@ -67,7 +67,7 @@ function docsOfKind(D, kind) {
 function objOracle(D, kind, o) {
   o = o || {};
   const docs = docsOfKind(D, kind);
-  const em = RD.withPortfolio(D.portfolio, docsOfKind(D, 'all'));
+  const em = RD.withPortfolio(D.portfolio, Object.assign({}, docsOfKind(D, 'all'), D.spec || {}));   // with Product spec's documents, as the pages score (December 8)
   const casc = RD.cascade(D.portfolio, em, D.today);
   const objs = D.portfolio.objectives.filter((x) => docs[x.divisionId] && (o.q == null || x.quarter === o.q) && (!o.div || x.divisionId === o.div) &&
     (o.out || []).indexOf(x.id) < 0);
@@ -105,7 +105,7 @@ const ownersAsStrings = (odd) => {
 /* the objectives one owner has, in every division and quarter (but `out`), and their mean score, read plainly */
 function ownerOracle(D, email, out) {
   const docs = docsOfKind(D, 'all');
-  const em = RD.withPortfolio(D.portfolio, docs);
+  const em = RD.withPortfolio(D.portfolio, Object.assign({}, docs, D.spec || {}));
   const objs = D.portfolio.objectives.filter((o) => docs[o.divisionId] && (out || []).indexOf(o.id) < 0 && RD.ownersOf(o).some((e) => String(e).trim().toLowerCase() === email));
   const scores = objs.map((o) => RD.objectiveScore(o.id, em)).filter((x) => x != null);
   return { objs, scores, avg: scores.length ? scores.reduce((a, x) => a + x, 0) / scores.length : null };
@@ -114,7 +114,7 @@ const engineScore = (fn, id) => {
   const D = s.c.D, m = {};
   D.portfolio.divisions.forEach((d) => { const k = docKeyOf(d.id); if (D.docs[k]) m[d.id] = D.docs[k]; });
   s.render();          // the board's engine reads this page's documents (its pull source)
-  return s.ns.RD[fn](id, s.ns.RD.withPortfolio(D.portfolio, m));
+  return s.ns.RD[fn](id, s.ns.RD.withPortfolio(D.portfolio, Object.assign(m, D.spec || {})));
 };
 
 /* ======================================================================================== Execution */
@@ -698,6 +698,52 @@ if (!SALES) {
     s.ok(n >= 20, n + ' measures walked');
     s.clean('every measure');
     s.click('Cancel', ED);
+  });
+
+  /* Corey, December 9: "My KR that takes a median of all technical objective scores does not see an objective's score
+     that comes solely from KPIs linked to SGs and a product. It reads the objective as having no score." The pulled
+     reading was worked out without Product spec's documents, so a KPI taking its target from a model there looked
+     targetless; the objective's own pages scored it. */
+  s.step('an objective scored only through KPIs linked to a stage-gate and a product counts in the median (December 9)', () => {
+    fresh(); ctoOffice();
+    const NO = 'OBJ-EL-2026Q4-09', NKR = 'KR-EL-2026Q4-09-1', NK = 'KPI-EL-2026Q4-09-1-1', NG = 'SG-EL-2026Q4-09-1', NGK = 'KPI-EL-2026Q4-09-G1';
+    const SPEC_POWER = 'KPI-EL-1-1-1-1';   // the model's Stack power, ≥ 25 kW, in Product spec's SPEC-DIV-EL
+    s.c.mutate((D) => {
+      D.portfolio.objectives.push({ id: NO, divisionId: 'DIV-EL', initiativeId: null, quarter: '2026Q4', statement: 'Prove 25 kW stack power', owner: [TORU],
+        plannedStart: dayOf('2026-10-01'), plannedEnd: dayOf('2026-12-18'), milestoneIds: [], productId: null, modelId: null, order: 9 });
+      const d = D.docs['EXEC-DIV-EL'];
+      d.keyResults.push({ id: NKR, objectiveId: NO, statement: 'Rated stack power', trackingType: 'kpi' });
+      d.stageGateSets.push({ id: 'SGSET-EL-2026Q4-09-1', objectiveId: NO, name: 'Power', order: 0, chained: true });
+      d.stageGates.push({ id: NG, objectiveId: NO, setId: 'SGSET-EL-2026Q4-09-1', name: 'Rated power test', plannedDate: dayOf('2026-11-20'), status: 'pending', order: 0 });
+      /* the key result's only KPI: linked up to the model's Stack power (its name, unit and target come from there);
+         the gate's only target: linked up to that KPI, and the only reading, 26.5 kW, posted on the gate */
+      d.kpis.push({ id: NK, objectiveId: NO, hostType: 'keyResult', hostId: NKR, name: '', targetType: 'demonstration', direction: null, target: null, unit: '', order: 0, linkParent: SPEC_POWER, linkType: 'contribute', linkPriority: 0 });
+      d.kpis.push({ id: NGK, objectiveId: NO, hostType: 'stageGate', hostId: NG, name: '', targetType: 'demonstration', direction: null, target: null, unit: '', order: 0, linkParent: NK, linkType: 'contribute', linkPriority: 0 });
+      d.kpiUpdates.push({ id: 'UPD-T-9', kpiId: NGK, value: 26.5, timestamp: Date.UTC(2026, 9, 12, 15) });
+    }, { quiet: true });
+    s.render();
+    const D = s.c.D, m = {};
+    D.portfolio.divisions.forEach((d) => { const k = docKeyOf(d.id); if (D.docs[k]) m[d.id] = D.docs[k]; });
+    const withSpec = s.ns.RD.withPortfolio(D.portfolio, Object.assign({}, m, D.spec)), without = s.ns.RD.withPortfolio(D.portfolio, m);
+    s.eq('its pages score it 100 (26.5 kW against the model’s 25 kW); without Product spec’s documents it has no score',
+      [s.ns.RD.objectiveScore(NO, withSpec), s.ns.RD.objectiveScore(NO, without)], [100, null]);
+    /* the median and the average of every R&D objective score, as Corey's KR1 pulls them */
+    const pull = { v: 1, each: 'objective', measure: 'score', scope: { div: 'rd', quarter: 'current' }, follow: true, exclude: [], by: COREY, at: Date.UTC(2026, 9, 13) };
+    s.c.mutate((D2) => {
+      const ks = D2.docs['EXEC-DIV-CTO'].kpis;
+      ks.push({ id: 'KPI-CTO-2026Q4-01-1-1', objectiveId: OBJ, hostType: 'keyResult', hostId: KR1, name: MED, targetType: 'statistical', statistic: 'median', direction: 'up', target: 80, unit: '%', order: 0, groupId: null, isDefiner: true, pull: JSON.parse(JSON.stringify(pull)) });
+      ks.push({ id: 'KPI-CTO-2026Q4-01-1-2', objectiveId: OBJ, hostType: 'keyResult', hostId: KR1, name: AVG, targetType: 'statistical', statistic: 'average', direction: 'up', target: 80, unit: '%', order: 1, groupId: null, isDefiner: true, pull: JSON.parse(JSON.stringify(pull)) });
+    }, { quiet: true });
+    s.render();
+    const o = O();
+    s.eq('the oracle: six R&D objectives this quarter, the new one scored', [o.objs.length, o.scores.length, o.objs.some((x) => x.id === NO)], [6, 6, true]);
+    const med = s.c.D.docs['EXEC-DIV-CTO'].kpis[0];
+    const res = s.ns.RD.pulledResult(med, s.c.pullSource(), { fresh: true });
+    const it = res.items.find((x) => x.id === NO);
+    s.eq('the pulled reading counts it, at 100', [it.counts, it.why, it.num, res.n], [true, null, 100, 6]);
+    const mr = rowOf('keyResult', KR1, MED), ar = rowOf('keyResult', KR1, AVG);
+    s.eq('KR1’s median and average take it', [mr.cur, mr.sub, ar.cur, ar.sub], [pc(o.median), 'Median of 6 objective scores', pc(o.avg), 'Average of 6 objective scores']);
+    s.clean('spec-linked objective');
   });
 }
 

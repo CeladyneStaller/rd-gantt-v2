@@ -1149,7 +1149,8 @@ s.step('What’s new: a first visit counts the newest note; the banner and the d
   s.eq('the banner names the update', s.vals.help.banner && s.vals.help.banner.text, 'Updated ' + H.dateLong(top.date).replace(/, \d{4}$/, '') + ': ' + top.title + '. 1 change since your last visit.');
   s.eq('the dot on ?', s.vals.help.top.dot, true);
   s.click('key:help.news');
-  s.eq('See what’s new opens What’s new', [sheetKind(), helpVM().isNews, helpVM().news.items[0].title], ['help.main', true, top.title]);
+  /* the list starts at the newest note, a quiet one (a fix) included; the banner names the newest that isn't quiet */
+  s.eq('See what’s new opens What’s new', [sheetKind(), helpVM().isNews, helpVM().news.items[0].title, helpVM().news.items.some((x) => x.title === top.title)], ['help.main', true, H.allNotes()[0].title, true]);
   s.eq('read: no banner, no dot', [s.vals.help.banner, s.vals.help.top.dot], [null, false]);
   s.ok(JSON.parse(LS.rd_help_seen || '[]').length === H.allNotes().length, 'kept in this browser: every note read');
   fresh({ keepStore: true, seen: false });

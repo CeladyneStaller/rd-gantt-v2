@@ -3393,8 +3393,18 @@
     if (!src.__pullCache) pullHide(src, '__pullCache', { em: null, casc: undefined, vals: {}, tgts: {}, busy: {}, depth: 0, cycle: false });
     return src.__pullCache;
   }
+  // the map a pulled reading is worked out over: the portfolio, every document of the source and the specification
+  // documents (December 9). A key result's or a gate's KPI can take its target from a model's or a product's
+  // specification in Product spec; the page's source carries those apart (Calm: spec), and without them such a KPI
+  // looked targetless, so an objective scored only through KPIs like that read as "no score" to a KPI pulling
+  // objective scores, while its own pages scored it (okrFullMap and the pages' engine maps add them the same way).
   function pullEm(src, c) {
-    if (!c.em) { c.em = withPortfolio(src.portfolio || {}, src.docs || {}); pullHide(c.em, '__pullSrc', src); }
+    if (!c.em) {
+      var m = {}, k, sp = src.spec || {}, ds = src.docs || {};
+      for (k in ds) if (ds.hasOwnProperty(k)) m[k] = ds[k];
+      for (k in sp) if (sp.hasOwnProperty(k) && /^SPEC-/.test(k) && !m.hasOwnProperty(k)) m[k] = sp[k];
+      c.em = withPortfolio(src.portfolio || {}, m); pullHide(c.em, '__pullSrc', src);
+    }
     return c.em;
   }
   function pullCascade(src, c) {

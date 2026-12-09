@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-09 · Pulled scores count Product spec targets
+apps: execution, sales
+quiet: yes
+A KPI that pulls objective, key result or stage-gate scores now counts work whose KPIs take their target from a model or product in Product spec. It read that work as having no score, while the work’s own pages scored it.
+
 ## 2026-12-09 · Writing experiments
 apps: execution
 show: etb.add
