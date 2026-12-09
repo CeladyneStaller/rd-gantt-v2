@@ -241,14 +241,14 @@ HELP.guide('exp', {
     { say: 'Pick the outcome the reads support and record it. The branch it leads to becomes the current step.', key: 'step.recordOutcome', done: 'saved:step.rec' }
   ]
 });
-/* December 9 (after help's patch 2): the experiment saves as you go, so the last step ticks once a result is there */
+/* December 9: the writer (Add experiment…) adds the experiment, linked, in one change at its last step */
 HELP.guide('exp-add', {
   title: 'Add an experiment with key reads and possible results', apps: ['exec'], mins: 4,
   steps: [
     { say: 'Open the Experiments tab.', key: 'exec.tab.exp', done: 'tab:exp' },
-    { say: 'Click Add experiment. The new experiment joins this logic tree and opens.', key: 'etb.add', done: 'open:etb.exp' },
-    { say: 'Name it and write its hypothesis. Then click Add key read for each measurement it needs: its name, unit, pass condition and critical value.', key: 'etb.addKeyRead', done: 'seen:etb.removeKeyRead' },
-    { say: 'Click Add result for each outcome you might see. Name it, mark each key read Hit or Miss, write its conclusion and pick what it leads to: another experiment or an end. Everything saves as you go.', key: 'etb.addResult', done: 'seen:etb.removeResult' }
+    { say: 'Click Add experiment…, then pick the result it follows. A result not decided yet is a good place to start.', key: 'etb.add', done: 'open:etb.write' },
+    { say: 'Name it and say what you expect; a template fills in the rest if one fits. Then add what you’ll measure, each with its pass value: from the experiment before, a KPI, or your own.', key: 'etb.wNext', done: 'seen:etb.wCell' },
+    { say: 'Name each outcome you could see, or make it the same as another. Then say what happens after each and click Create experiment.', key: 'etb.wNext', done: 'saved:etb.write' }
   ]
 });
 
@@ -301,6 +301,7 @@ HELP.caps('Experiments', [
   { text: 'Plan logic trees of experiments, each with its own root question', where: 'Experiments › New tree', who: 'edit', since: '2026-11-03', key: 'step.newTree', apps: ['exec'] },
   { text: 'Record key reads and conclude a step, which picks the next branch', where: 'The current step › Conclude…', who: 'edit', since: '2026-11-03', key: 'step.conclude', apps: ['exec'] },
   { text: 'See a logic tree as an outline, a graph, a timeline or its JSON', where: 'The logic tree', who: 'all', since: '2026-11-03', key: 'etb.graph', apps: ['exec'] },
+  { text: 'Write an experiment step by step, from a template, and see the outcomes no result takes', where: 'The logic tree › Add experiment…', who: 'edit', since: '2026-12-09', key: 'etb.add', apps: ['exec'] },
   { text: 'Bring key reads in from an Analysis Portal run', where: 'The current step › Connect data', who: 'edit', since: '2026-11-03', key: 'step.connect', apps: ['exec'] }
 ]);
 HELP.caps('Sharing and finding', [
@@ -322,7 +323,7 @@ HELP.exercise('x-a3', { text: 'Mark SG-A3 complete, with a reason.', key: 'gates
 HELP.exercise('x-kb', { text: 'Move a tile on the Short-stack build board to its next stage.', key: 'kb.tileSave', open: 'kb.tile', done: 'saved', apps: ['exec'] });
 HELP.exercise('x-answer', { text: 'Answer PO-1043 for Ridgeline Power.', key: 'ord.open@ord-1043', done: 'saved:ord.answer@ord-1043', apps: ['exec'] });
 HELP.exercise('x-issue', { text: 'Log an issue in the RAID log.', key: 'raid.addIssue', open: 'raid.add', done: 'saved:raid.item', apps: ['exec'] });
-HELP.exercise('x-exp', { text: 'Add an experiment to the logic tree.', key: 'etb.add', done: 'saved:etb.exp', apps: ['exec'] });
+HELP.exercise('x-exp', { text: 'Add an experiment to the logic tree.', key: 'etb.add', done: 'saved:etb.write', apps: ['exec'] });
 HELP.exercise('x-link', { text: 'Make a read-only link to this view.', key: 'exec.vlRo', open: 'exec.vlink', done: 'seen:exec.vlCopy@ro', apps: ['exec', 'sales'] });
 HELP.exercise('s-order', { text: 'Add an order.', key: 'ord.add', done: 'saved:ord.add', apps: ['sales'] });
 HELP.exercise('s-deliver', { text: 'Record PO-1038’s delivery to Ridgeline Power as accepted.', key: 'ord.open@ord-1038', done: 'saved:ord.mark@ord-1038', apps: ['sales'] });

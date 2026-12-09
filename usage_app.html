@@ -261,6 +261,8 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .sheet-scrim{position:fixed;inset:0;z-index:40;border:0;margin:0;padding:0;background:var(--scrim);cursor:default}
 .sheet{position:fixed;z-index:41;top:0;right:0;bottom:0;width:min(600px,100%);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow-sheet)}
 .sheet.wide{width:min(860px,100%)}
+/* a sheet drawn as a dialog (a module's dialog list): centred, as tall as it needs up to the window */
+.sheet.dlgsheet{top:max(24px,4vh);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(980px,calc(100% - 32px));max-height:calc(100vh - max(48px,8vh));border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .sh-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--line-2)}
 .sh-title{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .sh-title h2{font-size:18px;font-weight:600;line-height:1.3}
@@ -7135,7 +7137,7 @@ class Component extends DCLogic {
       sheetBack: (S.sheets || []).length > 1,
       sheetErr: top ? top.err || '' : '',
       hasSheetErr: !!(top && top.err),
-      sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : ''),
+      sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : '') + (top && ((MODS[top.kind.split('.')[0]] || {}).dialog || []).indexOf(top.kind) >= 0 ? ' dlgsheet' : ''),
       closeSheet: () => this.closeSheet(),
       closeAllSheets: () => this.closeAllSheets(),
       dismissSheet: (e) => this.dismissSheet(e),
@@ -15167,7 +15169,7 @@ const USG = (function () {
     'kb.tile': 'Kanban tile', 'kb.config': 'Board settings',
     'fmea.edit': 'Add or edit a problem (FMEA)', 'fmea.exp': 'Evidence experiment (FMEA)', 'step.trees': 'Logic trees', 'step.rec': 'Record the outcome',
     'raid.item': 'Add or edit an assumption, issue or dependency', 'raid.wrong': 'An assumption proved wrong',
-    'etb.exp': 'Experiment', 'etb.detail': 'Experiment result', 'etb.issues': 'Validation issues', 'etb.settings': 'Logic tree settings',
+    'etb.exp': 'Experiment', 'etb.write': 'Write an experiment', 'etb.detail': 'Experiment result', 'etb.issues': 'Validation issues', 'etb.settings': 'Logic tree settings',
     'ord.add': 'Add order', 'ord.order': 'Open an order', 'ord.procs': 'Order processes', 'ord.renum': 'Renumber by customer', 'ord.snolder': 'Name older orders’ units', 'ord.delete': 'Delete orders',
     'ord.answer': 'Answer technical agreement', 'ord.approve': 'Approve technical agreement', 'ord.update': 'Technical update',
     'ord.mark': 'Mark a step', 'ord.ship': 'Record shipment', 'ord.po': 'PO numbers', 'ord.usekr': 'Use in a key result',
@@ -15202,7 +15204,8 @@ const USG = (function () {
     { id: 'raid-log', name: 'RAID log', day: '2026-12-05', kind: 'sheet', key: 'raid.item' },
     { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' },
     { id: 'plan-lock', name: 'Plan lock', day: '2026-12-08', kind: 'sheet', key: 'plk.hist' },
-    { id: 'product-reads-objectives', name: 'Product KPIs read objective KPIs', day: '2026-12-08', kind: 'sheet', key: 'ssrc.pick' }
+    { id: 'product-reads-objectives', name: 'Product KPIs read objective KPIs', day: '2026-12-08', kind: 'sheet', key: 'ssrc.pick' },
+    { id: 'experiment-writer', name: 'Writing experiments', day: '2026-12-09', kind: 'sheet', key: 'etb.write' }
   ];
 
   /* ---------------------------------------------------------------- days */

@@ -5293,7 +5293,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 9: Summaries when resting on an item. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 9: the item cards)');
+    T.ok(await has(r, 'Updated December 9: Writing experiments. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 9: writing experiments)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();

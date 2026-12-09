@@ -1,0 +1,9 @@
+<!-- the notes under a results table (the sheet's and the writer's): results that never match, the outcomes no result
+     takes, the ones two can take, and what was left as it is. $N is the view model that has them. -->
+<sc-for list="{{$N.notes}}" as="nt" hint-placeholder-count="1">
+  <div class="{{nt.cls}} etb-wnote" data-k="{{nt.key}}"><sc-if value="{{nt.warn}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg></sc-if><sc-if value="{{nt.ok}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+    <div class="grow"><b>{{nt.b}}</b><sc-if value="{{nt.hasT}}" hint-placeholder-val="{{true}}"> {{nt.t}}</sc-if></div>
+    <sc-for list="{{nt.acts}}" as="na" hint-placeholder-count="2"><button data-help="{{na.help}}" class="{{na.cls}}" type="button" onClick="{{na.click}}">{{na.label}}</button></sc-for>
+  </div>
+</sc-for>
+<sc-if value="{{$N.hasLeft}}" hint-placeholder-val="{{false}}"><sc-for list="{{$N.left}}" as="lf" hint-placeholder-count="1"><div class="etb-wleft"><span>{{lf.t}}</span><sc-if value="{{lf.canUndo}}" hint-placeholder-val="{{true}}"><button data-help="etb.leftUndo" class="lnk etb-wsmall" type="button" onClick="{{lf.undo}}">Undo</button></sc-if></div></sc-for></sc-if>

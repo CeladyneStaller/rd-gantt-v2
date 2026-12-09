@@ -34,6 +34,15 @@ const toasts = (s) => (s.c.state.toasts || []).map((t) => t.text);
 const hadToast = (s, t) => s.ok(toasts(s).some((x) => (t instanceof RegExp ? t.test(x) : x === t)), 'toast ' + t + ' (got ' + JSON.stringify(toasts(s)) + ')');
 const top = (s) => s.c.sheet();
 const ED = { within: 'Editor' };
+/* write an experiment with the writer (December 9): after a result (or none: the first of a tree), one key read, two results */
+function writeOne(s, name, pick) {
+  if (pick) { pick.pick(); s.render(); s.click('key:etb.wNext'); }
+  s.type('Name', name); s.click('key:etb.wNext');
+  s.click('key:etb.wAddRead'); s.type('~Key read 1, its name', 'Spread'); s.type('Pass value', '20');
+  s.click('key:etb.wNext');
+  s.type(/^Result name/, 'Even', { nth: 0 }); s.type(/^Result name/, 'Uneven', { nth: 1 });
+  s.click('key:etb.wNext'); s.click('key:etb.wNext');
+}
 const tab = (s, name) => s.click(name, { within: 'Objective sections' });
 /* switching division or objective returns the shell to its Overview tab, so go back to the tab we were on */
 const pickDiv = (s, name) => { const t = s.c.state.tab; s.click('~Division', { within: 'context' }); s.click('~' + name, { within: 'Divisions' }); if (t && s.c.state.tab !== t) s.c.setState({ tab: t }), s.render(); };
@@ -1578,9 +1587,8 @@ function logicTree() {
     if (!SALES) {
       const pill = E().g.nodes.find((n) => n.isPillBtn);
       pill.open(); s.render();
-      s.eq('a result label opens just that result (today\'s single-result modal)', [top(s).kind, !!top(s).data.only], ['etb.exp', true]);
-      s.click('Open the whole experiment', ED);
-      s.eq('and widens to the whole experiment', top(s).data.only, null);
+      /* December 9: a result label opens the whole sheet with that result's row picked out (today's single-result modal is gone) */
+      s.eq('a result label opens the sheet at that result', [top(s).kind, !!top(s).d.hl, s.vals.etb.exp.rows.filter((r) => / hl/.test(r.cls)).length], ['etb.exp', true, 1]);
       s.c.closeAllSheets(); s.render();
     } else s.eq('Sales: result labels are not buttons', E().g.nodes.some((n) => n.isPillBtn), false);
     const z0 = E().g.zoomText;
@@ -1629,16 +1637,19 @@ function logicTree() {
     s.clean('json');
   });
 
-  s.step('E83 toolbar: add experiment (code, opens editor), reload, save with the error count, settings', () => {
+  s.step('E83 toolbar: add experiment (the writer; today\'s id and code), reload, save with the error count, settings', () => {
     s.click('Graph', { within: 'etb' });
     const ids0 = Object.keys(active().experiments);
-    s.click('Add experiment', { within: 'etb' });
+    s.click('Add experiment…', { within: 'etb' });
+    s.eq('opens the writer (December 9)', [top(s).kind, s.vals.etb.wr.s0], ['etb.write', true]);
+    const pick = s.vals.etb.wr.picks[0];
+    writeOne(s, 'Audit step', pick.res[0]);
     const nid = Object.keys(active().experiments).find((id) => ids0.indexOf(id) < 0);
     const t = JSON.parse(JSON.stringify(treeOf(s, KEY, OBJ))); delete t.experiments[nid];
+    Object.values(t.experiments).forEach((e) => (e.possible_results || []).forEach((r) => { if ((r.next_experiment_ids || [])[0] === nid) r.next_experiment_ids = []; }));
     const want = R.addExperiment(t, {});
-    s.eq('today\'s id and code', [nid, active().experiments[nid].code, active().experiments[nid].name, active().experiments[nid].status], [want, t.experiments[want].code, 'New experiment', 'planned']);
-    s.eq('opens its editor', [top(s).kind, top(s).data.expId], ['etb.exp', nid]);
-    s.c.closeAllSheets(); s.render();
+    s.eq('today\'s id and code', [nid, active().experiments[nid].code, active().experiments[nid].name, active().experiments[nid].status], [want, t.experiments[want].code, 'Audit step', 'planned']);
+    s.eq('linked from the result it follows, the writer closed', [Object.values(active().experiments).some((e) => (e.possible_results || []).some((r) => (r.next_experiment_ids || [])[0] === nid)), top(s)], [true, null]);
     s.click('Reload', { within: 'etb' });
     hadToast(s, /^Loaded at \d+:\d\d [AP]M for OBJ-/);
     s.click('Save', { within: 'etb' });
@@ -1652,14 +1663,12 @@ function logicTree() {
     s.clean('toolbar');
   });
 
-  s.step('E91-E99 E103 editor: fields, key reads and KPI picker, criteria, conclusion amend with reason, gate flags, leads-to, sentinels, clear, notes, audit, raw JSON, delete', () => {
+  s.step('E91-E99 E103 sheet: fields, key reads and KPI picker, cells, conclusion amend with reason, gate flags, leads-to, unanticipated outcome, clear, notes, audit, raw JSON, delete', () => {
     const v = view();
     const eid = Object.keys(v.experiments).find((id) => v.experiments[id].status === 'in_progress' && !v.experiments[id].actual_outcome);
-    s.c.MODS.etb && null;
-    E().ol;   /* keep */
     s.click('Outline', { within: 'etb' });
     s.click(v.experiments[eid].code + ' ' + v.experiments[eid].name, { within: 'etb' });
-    s.eq('editor', [top(s).kind, top(s).data.expId], ['etb.exp', eid]);
+    s.eq('sheet', [top(s).kind, top(s).data.expId], ['etb.exp', eid]);
     const X = () => s.vals.etb.exp;
     s.type('Name', 'Renamed step', ED); s.key('Name', 'Enter', ED);
     s.eq('name commits on Enter', active().experiments[eid].name, 'Renamed step');
@@ -1667,26 +1676,20 @@ function logicTree() {
     s.eq('not saved until you leave the field', active().experiments[eid].hypothesis !== 'A sharper hypothesis.', true);
     X().hyp.commit(); s.render();
     s.eq('saved on blur', active().experiments[eid].hypothesis, 'A sharper hypothesis.');
-    s.type('Status', 'complete', ED);
-    s.eq('status select', active().experiments[eid].status, 'complete');
-    s.type('Status', 'in_progress', ED);
+    s.eq('status follows the data, not a field (December 9)', [X().statusW, s.has('Status', { tag: 'select', within: 'Editor' })], ['In progress', false]);
     /* key reads */
     const nk0 = active().experiments[eid].key_reads.length;
     s.click('Add key read', ED);
     const kr = active().experiments[eid].key_reads[nk0];
     s.eq('new key read in today\'s shape', [kr.name, kr.unit, kr.critical_value, kr.direction, /^kr_/.test(kr.id)], ['', '', '', '>=', true]);
-    if (!SALES) {
-      s.type('Pass condition', 'range', { within: 'kr-' + kr.id });
-      s.type('Critical value', '1', { within: 'kr-' + kr.id }); s.key('Critical value', 'Enter', { within: 'kr-' + kr.id });
-      s.type('High bound', '3', { within: 'kr-' + kr.id }); s.key('High bound', 'Enter', { within: 'kr-' + kr.id });
-      s.eq('between stored as range lo..hi', [active().experiments[eid].key_reads[nk0].direction, active().experiments[eid].key_reads[nk0].critical_value, active().experiments[eid].key_reads[nk0].critical_value_hi], ['range', '1', '3']);
-      s.type('Statistic', 'median', { within: 'kr-' + kr.id });
-      s.type('Expected reads', '4', { within: 'kr-' + kr.id }); s.key('Expected reads', 'Enter', { within: 'kr-' + kr.id });
-      s.eq('statistic config on an unlinked key read', [active().experiments[eid].key_reads[nk0].statistic, active().experiments[eid].key_reads[nk0].readCount], ['median', 4]);
-    } else {
-      s.eq('Sales: no "between", no statistic row', [X().krs[nk0].dir.opts.some((o) => o.v === 'range'), s.has('Statistic', { within: 'kr-' + kr.id })], [false, false]);
-    }
-    s.click('Remove key read', { within: 'kr-' + kr.id });
+    s.type('Pass when', 'range', { within: 'kr-' + kr.id });
+    s.type('Pass value', '1', { within: 'kr-' + kr.id }); s.key('Pass value', 'Enter', { within: 'kr-' + kr.id });
+    s.type('Upper pass value', '3', { within: 'kr-' + kr.id }); s.key('Upper pass value', 'Enter', { within: 'kr-' + kr.id });
+    s.eq('between stored as range lo..hi', [active().experiments[eid].key_reads[nk0].direction, active().experiments[eid].key_reads[nk0].critical_value, active().experiments[eid].key_reads[nk0].critical_value_hi], ['range', '1', '3']);
+    s.type('Statistic', 'median', { within: 'kr-' + kr.id });
+    s.type('Expected reads', '4', { within: 'kr-' + kr.id }); s.key('Expected reads', 'Enter', { within: 'kr-' + kr.id });
+    s.eq('statistic config on an unlinked key read', [active().experiments[eid].key_reads[nk0].statistic, active().experiments[eid].key_reads[nk0].readCount], ['median', 4]);
+    s.click('Remove the key read without a name', { within: 'kr-' + kr.id });
     confirmDlg(s);
     s.eq('removed after a confirm', active().experiments[eid].key_reads.length, nk0);
     /* KPI picker */
@@ -1697,59 +1700,65 @@ function logicTree() {
     first.pick(); s.render();
     const lk = active().experiments[eid].key_reads.slice(-1)[0];
     s.eq('linked key read takes the KPI', [lk.source_kpi_gid, lk.name], [first.key.replace(/^pk-/, ''), first.name]);
-    /* results: criteria, leads-to, flags */
+    /* results: a cell, flags, leads-to */
     const res = active().experiments[eid].possible_results[0];
     const rk = 'res-' + res.id;
-    s.click('Add criterion', { within: rk });
-    const cr = active().experiments[eid].possible_results[0].criteria.slice(-1)[0];
-    s.eq('a manual criterion starts as today\'s {key_read_id:null, op:">", value:""}', cr, { key_read_id: null, op: '>', value: '' });
-    s.type('Criterion key read', active().experiments[eid].key_reads[0].id, { within: rk, nth: 0 });
-    s.type('Comparison', '<=', { within: rk, nth: 0 });
-    s.click('Add stage-gate', { within: rk });
-    const gopts = X().results[0].acc.slice(-1)[0].sel.opts;
+    const k0 = active().experiments[eid].key_reads[0].id;
+    const c0 = R.normalizeTree && (active().experiments[eid].possible_results[0].criteria || []).find((c) => c.key_read_id === k0);
+    s.fire(s.all((el) => el.attrs['data-help'] === 'etb.cell', { within: rk })[0], 'onClick');
+    const c1 = (active().experiments[eid].possible_results[0].criteria || []).find((c) => c.key_read_id === k0);
+    s.eq('a cell steps Hit, Miss, Any (today\'s {key_read_id, status} criteria)', c1 ? c1.status : 'any', !c0 ? 'hit' : c0.status === 'hit' ? 'miss' : 'any');
+    s.click('Clears a stage-gate…', { within: rk });
+    const gopts = X().rows[0].acc.slice(-1)[0].sel.opts;
     const gates = docOf(s, KEY).stageGates.filter((g) => g.objectiveId === OBJ);
     s.eq('gate picker numbers gates SG-A1 (§24 numbering made consistent)', gopts.slice(1).map((o) => o.label.split(' ')[0]).sort(), gates.map((g) => realLabel(docOf(s, KEY), g.id)).sort());
-    s.type('Stage-gate this result clears', gates[0].id, { within: rk, nth: X().results[0].acc.length - 1 });
+    s.type('The stage-gate it clears', gates[0].id, { within: rk, nth: 0 });
     const acc = active().experiments[eid].possible_results[0].accomplishments.slice(-1)[0];
     s.eq('flag stores gate_id and the gate name as label', [acc.gate_id, acc.label, acc.type], [gates[0].id, gates[0].name, 'stage_gate']);
-    s.type('Leads to', 'term:conduct_fmea', { within: rk });
+    const lead = () => s.fire(s.find((el) => el.attrs['data-help'] === 'etb.lead', { within: rk }), 'onClick');
+    lead(); s.click('Conduct FMEA', { tag: 'button', within: 'Leads to' });
     const r2 = active().experiments[eid].possible_results[0];
     s.eq('terminal lead (today\'s setResultLink)', [r2.terminal && r2.terminal.type, r2.terminal && r2.terminal.label, r2.next_experiment_ids], ['conduct_fmea', 'Conduct FMEA', []]);
     const ids0 = Object.keys(active().experiments);
-    s.type('Leads to', 'new', { within: rk });
-    const nid = Object.keys(active().experiments).find((id) => ids0.indexOf(id) < 0);
-    s.eq('new experiment as next', [active().experiments[eid].possible_results[0].next_experiment_ids, active().experiments[eid].possible_results[0].terminal], [[nid], null]);
-    s.type('Leads to', 'repeat', { within: rk });
-    const rid = Object.keys(active().experiments).find((id) => ids0.indexOf(id) < 0 && id !== nid);
+    lead(); s.click('~New experiment…', { tag: 'button', within: 'Leads to' });
+    s.eq('New experiment… writes the next one after this result', [top(s).kind, JSON.stringify(s.vals.etb.wr && s.c.sheet().d.w.after)], ['etb.write', JSON.stringify({ exp: eid, res: res.id })]);
+    s.c.closeSheet(); s.render();
+    lead(); s.click('~Repeat ', { tag: 'button', within: 'Leads to' });
+    const rid = Object.keys(active().experiments).find((id) => ids0.indexOf(id) < 0);
     const rep = active().experiments[rid];
     s.eq('repeat: linked copy (today\'s makeRepeat)', [rep.repeat_of, rep.code, rep.name, active().experiments[eid].possible_results[0].next_experiment_ids], [eid, active().experiments[eid].code + '·R1', 'Renamed step (repeat)', [rid]]);
-    /* sentinel outcome, then clear */
-    if (!SALES) {
-      s.check('Other (unanticipated)', true, ED);
-      s.eq('sentinel outcome', active().experiments[eid].actual_outcome.result_id, 'other');
-      s.type('What happened (note)', 'Rig tripped at 30 min', ED); X().sentinels[0].note.commit(); s.render();
-      s.eq('note stored', active().experiments[eid].actual_outcome.note, 'Rig tripped at 30 min');
-      s.click('Clear the recorded outcome', ED);
-      confirmDlg(s);
-      s.eq('cleared', active().experiments[eid].actual_outcome, null);
-    }
-    /* observed radio + amend on a complete experiment */
-    s.check('Mark as the observed result', true, { within: rk });
-    s.eq('observed radio records the outcome (status unchanged)', [active().experiments[eid].actual_outcome.result_id, active().experiments[eid].status], [res.id, 'in_progress']);
-    s.type('Status', 'complete', ED);
+    /* an unanticipated outcome, recorded with Conclude…, then cleared */
+    s.click('Conclude…', ED);
+    s.check('~Unanticipated: no defined result fits', true);
+    s.click('Record outcome');
+    s.eq('sentinel outcome', active().experiments[eid].actual_outcome.result_id, 'other');
+    s.c.openSheet('etb.exp', { tid: active().tid || 't_main', expId: eid }, { f: {} }); s.render();
+    s.type('What happened (note)', 'Rig tripped at 30 min', ED); X().sent.note.commit(); s.render();
+    s.eq('note stored', active().experiments[eid].actual_outcome.note, 'Rig tripped at 30 min');
+    s.click('More for this experiment', ED);
+    s.click('Clear the recorded outcome', ED);
+    confirmDlg(s);
+    s.eq('cleared', active().experiments[eid].actual_outcome, null);
+    /* the result recorded, then its conclusion amended */
+    s.click('Conclude…', ED);
+    s.check('~' + res.label, true, { within: 'rp-' + res.id });
+    s.click('Record outcome');
+    s.eq('Conclude records the outcome and makes it complete', [active().experiments[eid].actual_outcome.result_id, active().experiments[eid].status], [res.id, 'complete']);
+    s.c.openSheet('etb.exp', { tid: active().tid || 't_main', expId: eid }, { f: {} }); s.render();
     s.click('Amend', { within: rk });
     s.click('Save amendment', { within: rk });
-    s.eq('a reason is required', X().results[0].amendErr, 'A reason is required.');
-    s.type('Conclusion (amending)', 'Amended conclusion.', { within: rk });
-    s.type('~Reason for the amendment', 'Reviewed with the team.', { within: rk });
+    s.eq('a reason is required', X().rows[0].amendErr, 'A reason is required.');
+    s.type('Conclusion', 'Amended conclusion.', { within: rk });
+    s.type('Reason for the change', 'Reviewed with the team.', { within: rk });
     s.click('Save amendment', { within: rk });
     const al = active().experiments[eid].audit_log.slice(-1)[0];
     s.eq('amendment logged with the editor and reason', [active().experiments[eid].possible_results[0].conclusion, al.field, al.action, al.reason, al.to], ['Amended conclusion.', 'possible_results.' + res.id + '.conclusion', 'amend', 'Reviewed with the team.', 'Amended conclusion.']);
     s.ok(X().hasAudit && X().audit.some((a) => a.reason === 'Reason: Reviewed with the team.'), 'audit log shows it');
     /* notes, raw JSON */
-    s.type('Notes', 'Note text', ED); X().notes.commit(); s.render();
+    s.type('Notes', 'Note text', ED); X().notesField.commit(); s.render();
     s.eq('notes', active().experiments[eid].notes, 'Note text');
-    s.click('Advanced: edit raw JSON', ED);
+    s.click('More for this experiment', ED);
+    s.click('Edit raw JSON', ED);
     X().raw.set({ target: { value: '{"bad"' } }); s.render();
     s.click('Apply', ED);
     s.ok(/^Parse error: /.test(X().raw.msg), 'raw JSON parse error: ' + X().raw.msg);
@@ -1757,20 +1766,21 @@ function logicTree() {
     X().raw.set({ target: { value: JSON.stringify(raw) } }); s.render();
     s.click('Apply', ED);
     s.eq('raw JSON applied', [active().experiments[eid].owner, X().raw.msg], ['QA', 'Applied.']);
-    /* delete the new experiment: inbound links cleared */
+    /* delete the repeat: inbound links cleared */
     s.c.closeAllSheets(); s.render();
-    s.c.openSheet('etb.exp', { tid: active().tid || 't_main', expId: nid }, { f: {} }); s.render();
+    s.c.openSheet('etb.exp', { tid: active().tid || 't_main', expId: rid }, { f: {} }); s.render();
+    s.click('More for this experiment', ED);
     s.click('Delete experiment', ED);
     confirmDlg(s);
-    s.eq('deleted', !!active().experiments[nid], false);
-    s.eq('no result points at it any more', Object.values(active().experiments).some((e) => (e.possible_results || []).some((r) => (r.next_experiment_ids || []).indexOf(nid) >= 0)), false);
+    s.eq('deleted', !!active().experiments[rid], false);
+    s.eq('no result points at it any more', Object.values(active().experiments).some((e) => (e.possible_results || []).some((r) => (r.next_experiment_ids || []).indexOf(rid) >= 0)), false);
     if (!SALES) s.eq('the other tree is kept through every edit', RD.etbTreesOf(docOf(s, KEY).etbTrees[OBJ]).trees.length, 2);
     s.clean('editor');
   });
 
   s.step('E100 repeats: linked fields follow the source until overridden; re-link one, re-link all', () => {
     /* the Toggle label also carries the hint and a Linked/Overridden tag, so find the input by its placeholder */
-    const TOGGLE = 'The variable being altered in this experiment';
+    const TOGGLE = 'The one thing you change';
     const v = view();
     const rid = Object.keys(v.experiments).find((id) => v.experiments[id].repeat_of && v.experiments[v.experiments[id].repeat_of]);
     const src = v.experiments[rid].repeat_of;
@@ -1780,7 +1790,7 @@ function logicTree() {
     s.c.openSheet('etb.exp', { tid: active().tid || 't_main', expId: rid }, { f: {} }); s.render();
     s.type(TOGGLE, 'Own toggle', ED); s.vals.etb.exp.toggle.commit(); s.render();
     s.eq('editing a repeat field overrides it', [active().experiments[rid].toggle, active().experiments[rid].overrides.toggle], ['Own toggle', true]);
-    s.click('Link Toggle again', ED);
+    s.click('Link What you vary again', ED);
     s.eq('re-link one field', [active().experiments[rid].toggle, !!active().experiments[rid].overrides.toggle], ['Source toggle changed', false]);
     s.type(TOGGLE, 'Own again', ED); s.vals.etb.exp.toggle.commit(); s.render();
     s.click('Link every field again', ED);
@@ -1796,7 +1806,9 @@ function logicTree() {
     s.eq('blank tree in the same slot', [Object.keys(active().experiments).length, active().tid, active().root_experiment_id], [0, tid, null]);
     if (!SALES) s.eq('other trees kept', RD.etbTreesOf(docOf(s, KEY).etbTrees[OBJ]).trees.length, 2);
     hadToast(s, 'Cleared. A blank tree is ready.');
-    s.click('Add experiment', { within: 'etb' });
+    s.click('Add experiment…', { within: 'etb' });
+    s.eq('an empty tree: the writer starts at the plan', s.vals.etb.wr.s1, true);
+    writeOne(s, 'First step', null);
     s.eq('the first experiment becomes the root', active().root_experiment_id, Object.keys(active().experiments)[0]);
     s.c.closeAllSheets(); s.render();
   });

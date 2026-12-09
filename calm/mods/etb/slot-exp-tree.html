@@ -12,7 +12,7 @@
       <button data-help="etb.tests" type="button" aria-pressed="{{etb.vw.tests.on}}" onClick="{{etb.vw.tests.pick}}">Tests</button>
     </div>
     <div class="act">
-      <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.add" class="btn sm" type="button" onClick="{{etb.addExp}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add experiment</button></sc-if>
+      <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.add" class="btn sm" type="button" onClick="{{etb.addExp}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add experiment…</button></sc-if>
       <button data-help="etb.reload" class="btn sm q" type="button" onClick="{{etb.reload}}">Reload</button>
       <sc-if value="{{etb.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.save" class="btn sm" type="button" onClick="{{etb.save}}">Save</button></sc-if>
       <button data-help="etb.settings" class="btn sm q ic" type="button" aria-label="Logic tree settings" onClick="{{etb.openSettings}}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
@@ -73,6 +73,8 @@
                       <sc-if value="{{it.hasReach}}" hint-placeholder-val="{{true}}"><span class="sub">{{it.reachW}}</span></sc-if>
                       <sc-if value="{{it.isRepeat}}" hint-placeholder-val="{{false}}"><span class="tag">{{it.repeatOf}}</span></sc-if>
                       <sc-if value="{{it.hasVerdict}}" hint-placeholder-val="{{false}}"><span class="tag">{{it.verdict}}</span></sc-if>
+                      <sc-if value="{{it.toWrite}}" hint-placeholder-val="{{false}}"><span class="etb-wtag">to write</span></sc-if>
+                      <sc-if value="{{it.hasCheck}}" hint-placeholder-val="{{false}}"><span class="etb-gbadge etb-gbadge-lg">{{it.checkText}}</span></sc-if>
                     </div>
                     <sc-if value="{{it.hasHyp}}" hint-placeholder-val="{{true}}"><div class="etb-meta"><span class="faint">Hypothesis</span> {{it.hyp}}</div></sc-if>
                     <sc-if value="{{it.hasTest}}" hint-placeholder-val="{{false}}"><div class="etb-meta"><span class="faint">Test</span> {{it.test}}</div></sc-if>
@@ -90,7 +92,7 @@
                       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>
                       <sc-if value="{{it.next.isTerm}}" hint-placeholder-val="{{false}}"><span class="{{it.next.termCls}}"><span class="dot"></span>{{it.next.termText}}</span></sc-if>
                       <sc-if value="{{it.next.isExp}}" hint-placeholder-val="{{true}}"><span>Next: <span class="strong">{{it.next.code}}</span></span></sc-if>
-                      <sc-if value="{{it.next.isNone}}" hint-placeholder-val="{{false}}"><span class="tx-bad">No next step defined</span></sc-if>
+                      <sc-if value="{{it.next.isNone}}" hint-placeholder-val="{{false}}"><span class="muted">Not decided yet</span></sc-if>
                     </div>
                   </div>
                 </sc-if>
@@ -128,11 +130,14 @@
               </svg>
               <sc-for list="{{etb.g.nodes}}" as="gn" hint-placeholder-count="4">
                 <sc-if value="{{gn.isExp}}" hint-placeholder-val="{{true}}">
-                  <button data-help="etb.node" data-item="{{gn.item}}" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}" onPointerDown="{{gn.down}}" onPointerMove="{{gn.move}}" onPointerUp="{{gn.up}}"><span class="etb-gcode">{{gn.code}}<sc-if value="{{gn.repeat}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></sc-if></span><span class="etb-gname">{{gn.name}}</span></button>
+                  <button data-help="etb.node" data-item="{{gn.item}}" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}" onPointerDown="{{gn.down}}" onPointerMove="{{gn.move}}" onPointerUp="{{gn.up}}"><span class="etb-gcode">{{gn.code}}<sc-if value="{{gn.repeat}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></sc-if><sc-if value="{{gn.toWrite}}" hint-placeholder-val="{{false}}"><span class="etb-wtag">to write</span></sc-if></span><span class="etb-gname">{{gn.name}}</span><sc-if value="{{gn.hasCheck}}" hint-placeholder-val="{{false}}"><span class="etb-gbadge">{{gn.checkText}}</span></sc-if></button>
                 </sc-if>
 <!--@if !sales-->
                 <sc-if value="{{gn.isPillBtn}}" hint-placeholder-val="{{false}}">
                   <button data-help="etb.node" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}"><sc-if value="{{gn.acc}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg></sc-if>{{gn.text}}</button>
+                </sc-if>
+                <sc-if value="{{gn.isOpenBtn}}" hint-placeholder-val="{{false}}">
+                  <button data-help="etb.notDecided" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}">{{gn.text}}</button>
                 </sc-if>
 <!--@endif-->
                 <sc-if value="{{gn.isStatic}}" hint-placeholder-val="{{false}}">
@@ -151,7 +156,8 @@
             <span class="row g4"><span class="etb-sw t-target_achieved"></span>Target achieved</span>
             <span class="row g4"><span class="etb-sw t-conduct_fmea"></span>Conduct FMEA</span>
             <span class="row g4"><span class="etb-sw t-halt"></span>Halt</span>
-            <span class="row g4"><span class="etb-sw k-nonext"></span>No next step</span>
+            <span class="row g4"><span class="etb-sw k-nonext"></span>Not decided</span>
+            <span class="row g4"><span class="etb-gbadge etb-gbadge-lg">1 to check</span>A gap or an overlap in its results</span>
           </div>
         </sc-if>
       </div>

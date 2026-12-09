@@ -27,6 +27,7 @@ SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens
 ['Main', 'Sales-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptg_apps.js', B(b + '.dc.html')]); });   // and in Execution, Sales, My Projects and Orders
 SUITES.push(['raid.js', '']);   // the RAID log's engine (December 5)
+SUITES.push(['etb_writer.js', B('Main.dc.html')]);   // the experiment writer's engine: cells, coverage, templates, applyWriter (December 9)
 SUITES.push(['gantt_years.js', '']);   // the years the Gantt's timeframe grid offers (December 7)
 SUITES.push(['okr_layers.js', '']);   // layered OKRs: what a key result scores with objectives under it (December 7)
 SUITES.push(['sources.js', '']);   // product KPIs and model specifications that read objective KPIs: the engine (December 8)

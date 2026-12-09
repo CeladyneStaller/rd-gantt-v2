@@ -32,7 +32,7 @@ cards); `test/audit_a3.js` (icon-only buttons: aria-label and a key).
 Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 
 ## The card (T3, HT-1)
-- [x] Every button and link in Execution, Sales and My Projects has a key with words: 728 template sites keyed by `help/keys.py` (none left), plus the keys the view model writes out (`help:`, `…Help:`, `*_HKEYS`). Backdrops (Close menu, Close panel) carry `none` and show nothing.
+- [x] Every button and link in Execution, Sales and My Projects has a key with words: 756 template sites keyed by `help/keys.py` (none left; 728 before the experiment sheet and writer of December 9), plus the keys the view model writes out (`help:`, `…Help:`, `*_HKEYS`). Backdrops (Close menu, Close panel) carry `none` and show nothing.
 - [x] A card 0.48 s after the pointer rests on a button, 0.09 s from one button to the next, gone 0.18 s after it leaves; by keyboard focus (focus-visible) after 0.35 s; Escape closes it. Placed below the button, or above it when there's no room, and beside an open menu for its items; always inside the window; in sheets too.
 - [x] Its label and what it does; who can use it when that's narrower than anyone signed in; why it's off on a disabled button (its `off` words, or `data-off` where the reason varies); what a title used to add (`data-note`); New for 21 days from the note that shows it.
 - [x] More in Help (Help for <page> when the button's page is the one you're on) and Stop describing buttons.

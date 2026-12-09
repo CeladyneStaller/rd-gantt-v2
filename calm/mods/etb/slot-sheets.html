@@ -1,16 +1,37 @@
-<!-- ======================= experiment editor (today's side drawer) ======================= -->
+<!-- ======================= an experiment's sheet (December 9: A's one screen) =======================
+     The plan, the key reads as rows, and the results as a table: a cell per key read (Hit, Miss, Any or a condition)
+     and where each result leads. Under the table, the outcomes no result takes and the ones two can take. -->
 <sc-if value="{{etb.exp}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
     <div class="sh-title"><h2>{{etb.exp.title}}</h2>
-      <sc-if value="{{etb.exp.ok}}" hint-placeholder-val="{{true}}"><div class="row wrap g12"><span class="sub">{{etb.exp.sub}}</span><span class="{{etb.exp.statusCls}}"><span class="dot"></span>{{etb.exp.statusW}}</span><sc-if value="{{etb.exp.hasReach}}" hint-placeholder-val="{{true}}"><span class="sub">{{etb.exp.reachW}}</span></sc-if></div></sc-if>
+      <sc-if value="{{etb.exp.ok}}" hint-placeholder-val="{{true}}"><div class="row wrap etb-whead">
+        <span class="{{etb.exp.statusCls}}"><span class="dot"></span>{{etb.exp.statusW}}</span>
+        <sc-if value="{{etb.exp.hasReach}}" hint-placeholder-val="{{true}}"><span class="sub">{{etb.exp.reachW}}</span></sc-if>
+        <sc-if value="{{etb.exp.hasAfter}}" hint-placeholder-val="{{true}}"><span class="sub">After <button data-help="etb.goAfter" class="lnk" type="button" onClick="{{etb.exp.goAfter}}">{{etb.exp.afterText}}</button></span></sc-if>
+        <sc-if value="{{etb.exp.isRoot}}" hint-placeholder-val="{{false}}"><span class="sub">First in the tree</span></sc-if>
+        <sc-if value="{{etb.exp.notLinked}}" hint-placeholder-val="{{false}}"><span class="sub">Not linked from a result</span></sc-if>
+        <span class="sub">{{etb.exp.savedText}}</span>
+      </div></sc-if>
     </div>
+<!--@if !sales-->
+    <sc-if value="{{etb.exp.canConclude}}" hint-placeholder-val="{{false}}"><button data-help="etb.conclude" class="btn sm" type="button" onClick="{{etb.exp.conclude}}">Conclude…</button></sc-if>
+<!--@endif-->
+    <sc-if value="{{etb.exp.canGuide}}" hint-placeholder-val="{{true}}"><button data-help="etb.guide" class="btn sm" type="button" onClick="{{etb.exp.guide}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4M4 12h8M4 18h12"></path><circle cx="18" cy="6" r="2"></circle></svg>Step by step</button></sc-if>
+    <sc-if value="{{etb.exp.ok}}" hint-placeholder-val="{{true}}"><div class="anchor">
+      <button data-help="etb.more" class="btn sm q ic" type="button" aria-label="More for this experiment" aria-haspopup="menu" aria-expanded="{{etb.exp.more.open}}" onClick="{{etb.exp.more.toggle}}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg></button>
+      <sc-if value="{{etb.exp.more.open}}" hint-placeholder-val="{{false}}"><div class="menu r etb-wmore" role="menu" aria-label="More for this experiment">
+        <sc-if value="{{etb.exp.more.canClear}}" hint-placeholder-val="{{false}}"><button data-help="etb.clearRecordedOutcome" class="mi" type="button" role="menuitem" onClick="{{etb.exp.more.clear}}">Clear the recorded outcome</button></sc-if>
+        <button data-help="etb.rawToggle" class="mi" type="button" role="menuitem" onClick="{{etb.exp.more.raw}}">{{etb.exp.more.rawLabel}}</button>
+        <sc-if value="{{etb.exp.more.canDelete}}" hint-placeholder-val="{{true}}"><div class="msep"></div><button data-help="etb.deleteExperiment" class="mi bad" type="button" role="menuitem" onClick="{{etb.exp.more.del}}">Delete experiment</button></sc-if>
+      </div></sc-if>
+    </div></sc-if>
     <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
+  <sc-if value="{{etb.exp.menuOpen}}" hint-placeholder-val="{{false}}"><button data-help="none" class="etb-mscrim" type="button" aria-label="Close menu" onClick="{{etb.exp.closeMenu}}"></button></sc-if>
   <sc-if value="{{etb.exp.missing}}" hint-placeholder-val="{{false}}"><div class="sh-body"><div class="note">This experiment no longer exists in the logic tree.</div></div></sc-if>
   <sc-if value="{{etb.exp.ok}}" hint-placeholder-val="{{true}}">
     <div class="sh-body">
       <sc-if value="{{etb.exp.ro}}" hint-placeholder-val="{{false}}"><div class="note t-info">Read-only view. Nothing here can be changed.</div></sc-if>
-      <sc-if value="{{etb.exp.full}}" hint-placeholder-val="{{true}}">
       <sc-if value="{{etb.exp.isRepeat}}" hint-placeholder-val="{{false}}">
         <div class="note etb-repeat">
           <div class="col g10 grow">
@@ -23,59 +44,27 @@
           </div>
         </div>
       </sc-if>
-      <section class="sh-sec">
-        <div class="grid2">
-          <label class="fld"><span class="lab">Code</span><input class="in" value="{{etb.exp.code.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.code.set}}" onBlur="{{etb.exp.code.commit}}" onKeyDown="{{etb.exp.code.key}}"></label>
-          <label class="fld"><span class="lab">Status</span><select class="sel" value="{{etb.exp.status.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.status.on}}"><sc-for list="{{etb.exp.status.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+
+      <section class="sh-sec" aria-label="Plan">
+        <h3 class="h3">Plan</h3>
+        <div class="etb-wgrid">
+          <label class="fld etb-wspan"><span class="lab">Name</span><input class="in" value="{{etb.exp.name.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.name.set}}" onBlur="{{etb.exp.name.commit}}" onKeyDown="{{etb.exp.name.key}}"></label>
+          <label class="fld etb-wspan"><span class="lab">Hypothesis<sc-if value="{{etb.exp.mk.hypothesis.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.hypothesis.cls}}">{{etb.exp.mk.hypothesis.text}}</span></sc-if></span><textarea class="ta etb-ta" placeholder="What you expect, and why" value="{{etb.exp.hyp.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.hyp.set}}" onBlur="{{etb.exp.hyp.commit}}" onKeyDown="{{etb.exp.hyp.key}}"></textarea></label>
+          <label class="fld"><span class="lab">What you vary<sc-if value="{{etb.exp.mk.toggle.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.toggle.cls}}">{{etb.exp.mk.toggle.text}}</span></sc-if></span><input class="in" placeholder="The one thing you change" value="{{etb.exp.toggle.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.toggle.set}}" onBlur="{{etb.exp.toggle.commit}}" onKeyDown="{{etb.exp.toggle.key}}"></label>
+          <label class="fld"><span class="lab">How you test<sc-if value="{{etb.exp.mk.test.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.test.cls}}">{{etb.exp.mk.test.text}}</span></sc-if></span><textarea class="ta etb-ta etb-ta1" placeholder="The test, in a line or two" value="{{etb.exp.test.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.test.set}}" onBlur="{{etb.exp.test.commit}}" onKeyDown="{{etb.exp.test.key}}"></textarea></label>
         </div>
-        <label class="fld"><span class="lab">Name</span><input class="in" value="{{etb.exp.name.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.name.set}}" onBlur="{{etb.exp.name.commit}}" onKeyDown="{{etb.exp.name.key}}"></label>
-        <label class="fld"><span class="lab">Hypothesis<sc-if value="{{etb.exp.mk.hypothesis.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.hypothesis.cls}}">{{etb.exp.mk.hypothesis.text}}</span></sc-if></span><textarea class="ta etb-ta" value="{{etb.exp.hyp.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.hyp.set}}" onBlur="{{etb.exp.hyp.commit}}" onKeyDown="{{etb.exp.hyp.key}}"></textarea></label>
-        <label class="fld"><span class="lab">Toggle<sc-if value="{{etb.exp.mk.toggle.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.toggle.cls}}">{{etb.exp.mk.toggle.text}}</span></sc-if></span><input class="in" value="{{etb.exp.toggle.v}}" placeholder="The variable being altered in this experiment" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.toggle.set}}" onBlur="{{etb.exp.toggle.commit}}" onKeyDown="{{etb.exp.toggle.key}}"><span class="hint">What you're varying. A thinking aid, not a control.</span></label>
-        <label class="fld"><span class="lab">Experiment<sc-if value="{{etb.exp.mk.test.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.test.cls}}">{{etb.exp.mk.test.text}}</span></sc-if></span><textarea class="ta etb-ta" value="{{etb.exp.test.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.test.set}}" onBlur="{{etb.exp.test.commit}}" onKeyDown="{{etb.exp.test.key}}"></textarea></label>
       </section>
 
       <section class="sh-sec" aria-label="Key reads">
-        <div class="row"><h3 class="h3">Key reads</h3><sc-if value="{{etb.exp.mk.key_reads.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.key_reads.cls}}">{{etb.exp.mk.key_reads.text}}</span></sc-if></div>
-        <sc-if value="{{etb.exp.noKrs}}" hint-placeholder-val="{{false}}"><div class="hint">The readouts this experiment measures. Set each one's pass target; result criteria point at these.</div></sc-if>
-        <sc-for list="{{etb.exp.krs}}" as="k" hint-placeholder-count="2">
-          <div class="etb-kr" data-k="{{k.key}}" aria-label="{{k.aria}}">
-            <div class="row top">
-              <sc-if value="{{k.custom}}" hint-placeholder-val="{{true}}">
-                <label class="fld grow"><span class="lab">Key read</span><input class="in sm" value="{{k.name.v}}" placeholder="e.g. Cell voltage at 2 A/cm²" disabled="{{etb.exp.ro}}" onChange="{{k.name.set}}" onBlur="{{k.name.commit}}" onKeyDown="{{k.name.key}}"></label>
-                <label class="fld etb-unit"><span class="lab">Unit</span><input class="in sm" value="{{k.unit.v}}" placeholder="unit" disabled="{{etb.exp.ro}}" onChange="{{k.unit.set}}" onBlur="{{k.unit.commit}}" onKeyDown="{{k.unit.key}}"></label>
-              </sc-if>
-              <sc-if value="{{k.linked}}" hint-placeholder-val="{{false}}">
-                <div class="col g4 grow"><span class="strong">{{k.nameText}}</span><div class="row wrap g4"><span class="{{k.tagCls}}" title="{{k.tagTitle}}">{{k.tag}}</span><sc-if value="{{k.hasBadge}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{k.badgeTitle}}">{{k.badge}}</span></sc-if><span class="sub">{{k.unitText}}</span></div></div>
-              </sc-if>
-              <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.removeKeyRead" class="btn xs q ic etb-rm" type="button" aria-label="Remove key read" onClick="{{k.remove}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if>
-            </div>
-            <div class="row wrap etb-pass">
-              <span class="sub">Pass when</span>
-              <select class="sel sm etb-op" aria-label="Pass condition" value="{{k.dir.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.dir.on}}"><sc-for list="{{k.dir.opts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
-              <input class="in sm etb-critin" aria-label="Critical value" placeholder="{{k.critPh}}" value="{{k.crit.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.crit.set}}" onBlur="{{k.crit.commit}}" onKeyDown="{{k.crit.key}}">
-<!--@if !sales-->
-              <sc-if value="{{k.isRange}}" hint-placeholder-val="{{false}}"><span class="sub">to</span><input class="in sm etb-critin" aria-label="High bound" placeholder="{{k.hiPh}}" value="{{k.hi.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.hi.set}}" onBlur="{{k.hi.commit}}" onKeyDown="{{k.hi.key}}"></sc-if>
-<!--@endif-->
-            </div>
-<!--@if !sales-->
-            <div class="row wrap etb-statrow">
-              <span class="sub">Statistic</span>
-              <sc-if value="{{k.statRo}}" hint-placeholder-val="{{false}}"><span class="tag">{{k.statText}}</span><span class="hint">{{k.statNote}}</span></sc-if>
-              <sc-if value="{{!k.statRo}}" hint-placeholder-val="{{true}}">
-                <select class="sel sm" aria-label="Statistic" value="{{k.statSel.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.statSel.on}}"><sc-for list="{{k.statSel.opts}}" as="o" hint-placeholder-count="8"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
-                <sc-if value="{{k.hasCount}}" hint-placeholder-val="{{false}}"><span class="sub">over</span><input class="in sm etb-count" aria-label="Expected reads" placeholder="reads" value="{{k.count.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.count.set}}" onBlur="{{k.count.commit}}" onKeyDown="{{k.count.key}}"><span class="sub">reads</span></sc-if>
-              </sc-if>
-            </div>
-            <sc-if value="{{k.hasObs}}" hint-placeholder-val="{{false}}">
-              <div class="row wrap {{k.obsCls}}"><span>{{k.obsText}}</span><sc-if value="{{k.hasChip}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{k.chipTitle}}">{{k.chip}}</span></sc-if><sc-if value="{{k.hasVerdict}}" hint-placeholder-val="{{false}}"><span class="{{k.verdictCls}}"><span class="dot"></span>{{k.verdict}}</span></sc-if></div>
-            </sc-if>
-<!--@endif-->
-          </div>
-        </sc-for>
-        <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><div class="row"><button data-help="etb.addKeyRead" class="btn xs" type="button" onClick="{{etb.exp.addKr}}">Add key read</button><button data-help="etb.linkKPI" class="btn xs" type="button" aria-expanded="{{etb.exp.pickOpen}}" onClick="{{etb.exp.linkKpi}}">Link a KPI</button></div></sc-if>
-        <sc-if value="{{etb.exp.pickOpen}}" hint-placeholder-val="{{false}}">
+        <div class="row etb-whd"><h3 class="h3">Key reads</h3><span class="cnt">{{etb.exp.nReads}}</span><sc-if value="{{etb.exp.mk.key_reads.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.key_reads.cls}}">{{etb.exp.mk.key_reads.text}}</span></sc-if>
+          <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><div class="row push etb-wacts">
+            <button data-help="etb.addKeyRead" class="btn xs" type="button" onClick="{{etb.exp.addKr}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add key read</button>
+            <button data-help="etb.linkKPI" class="btn xs" type="button" aria-expanded="{{etb.exp.kpiOpen}}" onClick="{{etb.exp.linkKpi}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Link a KPI</button>
+          </div></sc-if>
+        </div>
+        <sc-if value="{{etb.exp.kpiOpen}}" hint-placeholder-val="{{false}}">
           <div class="etb-pick" role="group" aria-label="Link a key read to a KPI">
-            <div class="row top"><div class="col g2 grow"><span class="strong">Link a key read to a KPI</span><span class="hint">The key read takes the KPI's name and unit, and readings you enter for it post to that KPI.</span></div><button data-help="ui.cancel" class="btn xs q" type="button" onClick="{{etb.exp.pick.close}}">Cancel</button></div>
+            <div class="row top"><div class="col g2 grow"><span class="strong">Link a key read to a KPI</span><span class="hint">The key read takes the KPI’s name, unit and target, and readings you enter for it post to that KPI.</span></div><button data-help="ui.cancel" class="btn xs q" type="button" onClick="{{etb.exp.pick.close}}">Cancel</button></div>
             <sc-if value="{{etb.exp.pick.empty}}" hint-placeholder-val="{{false}}"><div class="note">No KPIs on this objective yet. Add KPIs to a key result or stage-gate first, then link them here.</div></sc-if>
             <sc-for list="{{etb.exp.pick.groups}}" as="g" hint-placeholder-count="2">
               <div class="col g4" data-k="{{g.key}}">
@@ -87,39 +76,128 @@
             </sc-for>
           </div>
         </sc-if>
+        <div class="etb-wbox">
+          <table class="etb-wkt">
+            <thead><tr><th class="etb-wc-name">Key read</th><th>Pass when</th>
+<!--@if !sales-->
+              <th class="etb-wc-stat">Statistic</th>
+<!--@endif-->
+              <th class="etb-wc-rm"><span class="etb-sr">Remove</span></th></tr></thead>
+            <tbody>
+              <sc-for list="{{etb.exp.reads}}" as="k" hint-placeholder-count="2">
+                <tr data-k="{{k.key}}" aria-label="{{k.aria}}">
+                  <td>
+                    <sc-if value="{{k.custom}}" hint-placeholder-val="{{true}}"><div class="row etb-wkname"><input class="in sm grow" aria-label="Key read name" placeholder="What you’ll measure" value="{{k.name.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.name.set}}" onBlur="{{k.name.commit}}" onKeyDown="{{k.name.key}}"><input class="in sm etb-wunit" aria-label="Unit" placeholder="Unit" value="{{k.unit.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.unit.set}}" onBlur="{{k.unit.commit}}" onKeyDown="{{k.unit.key}}"></div></sc-if>
+                    <sc-if value="{{k.linked}}" hint-placeholder-val="{{false}}"><div class="col g2"><span class="strong">{{k.nameText}}</span><div class="row wrap g4"><span class="{{k.tagCls}}" title="{{k.tagTitle}}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg> {{k.tag}}</span><span class="sub">{{k.unitText}}</span><sc-if value="{{k.canUnlink}}" hint-placeholder-val="{{false}}"><button data-help="etb.unlink" class="lnk etb-wsmall" type="button" onClick="{{k.unlink}}">Unlink</button></sc-if></div></div></sc-if>
+<!--@if !sales-->
+                    <sc-if value="{{k.hasObs}}" hint-placeholder-val="{{false}}"><div class="row wrap etb-wobs {{k.obsCls}}"><span>{{k.obsText}}</span><sc-if value="{{k.hasChip}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{k.chipTitle}}">{{k.chip}}</span></sc-if><sc-if value="{{k.hasVerdict}}" hint-placeholder-val="{{false}}"><span class="{{k.verdictCls}}"><span class="dot"></span>{{k.verdict}}</span></sc-if></div></sc-if>
+<!--@endif-->
+                  </td>
+                  <td><div class="row etb-wcrit">
+                    <select class="sel sm etb-op" aria-label="Pass when" value="{{k.dir.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.dir.on}}"><sc-for list="{{k.dir.opts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
+                    <input class="in sm etb-critin" aria-label="Pass value" placeholder="{{k.critPh}}" value="{{k.crit.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.crit.set}}" onBlur="{{k.crit.commit}}" onKeyDown="{{k.crit.key}}">
+<!--@if !sales-->
+                    <sc-if value="{{k.isRange}}" hint-placeholder-val="{{false}}"><span class="sub">to</span><input class="in sm etb-critin" aria-label="Upper pass value" placeholder="{{k.hiPh}}" value="{{k.hi.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.hi.set}}" onBlur="{{k.hi.commit}}" onKeyDown="{{k.hi.key}}"></sc-if>
+<!--@endif-->
+                  </div></td>
+<!--@if !sales-->
+                  <td>
+                    <sc-if value="{{k.statRo}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{k.badgeTitle}}">{{k.statText}}</span><div class="sub">{{k.statNote}}</div></sc-if>
+                    <sc-if value="{{!k.statRo}}" hint-placeholder-val="{{true}}"><div class="row etb-wcrit">
+                      <select class="sel sm" aria-label="Statistic" value="{{k.statSel.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.statSel.on}}"><sc-for list="{{k.statSel.opts}}" as="o" hint-placeholder-count="8"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
+                      <sc-if value="{{k.hasCount}}" hint-placeholder-val="{{false}}"><span class="sub">of</span><input class="in sm etb-count" aria-label="Expected reads" placeholder="reads" value="{{k.count.v}}" disabled="{{etb.exp.ro}}" onChange="{{k.count.set}}" onBlur="{{k.count.commit}}" onKeyDown="{{k.count.key}}"></sc-if>
+                    </div></sc-if>
+                  </td>
+<!--@endif-->
+                  <td class="etb-wc-rm"><sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.removeKeyRead" class="btn xs q ic" type="button" aria-label="{{k.removeAria}}" onClick="{{k.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+          <sc-if value="{{etb.exp.noReads}}" hint-placeholder-val="{{false}}"><div class="etb-wnone">No key reads yet. Add what you’ll measure, with the value that makes it a hit, or link a KPI.</div></sc-if>
+        </div>
       </section>
 
-      </sc-if>
       <section class="sh-sec" aria-label="Possible results">
-        <sc-if value="{{etb.exp.full}}" hint-placeholder-val="{{true}}"><div class="row"><h3 class="h3">Possible results</h3><sc-if value="{{etb.exp.mk.possible_results.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.possible_results.cls}}">{{etb.exp.mk.possible_results.text}}</span></sc-if></div></sc-if>
-        <sc-if value="{{etb.exp.noResults}}" hint-placeholder-val="{{false}}"><div class="hint">No possible results yet. Add the outcomes you expect, each with its criteria and next step.</div></sc-if>
-        <sc-for list="{{etb.exp.results}}" as="res" hint-placeholder-count="2"><!--@include mods/etb/part-result.html RO=etb.exp.ro--></sc-for>
-        <sc-if value="{{etb.exp.full}}" hint-placeholder-val="{{true}}"><sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><div class="row"><button data-help="etb.addResult" class="btn xs" type="button" onClick="{{etb.exp.addResult}}">Add result</button></div></sc-if></sc-if>
-      </section>
-
-      <sc-if value="{{etb.exp.full}}" hint-placeholder-val="{{true}}">
-      <section class="sh-sec" aria-label="Unanticipated outcome">
-        <h3 class="h3">Or an unanticipated outcome</h3>
-        <sc-for list="{{etb.exp.sentinels}}" as="s" hint-placeholder-count="2">
-          <div class="{{s.cls}}" data-k="{{s.key}}">
-            <label class="check"><input class="etb-radio" type="radio" name="{{s.radioName}}" checked="{{s.on}}" disabled="{{etb.exp.ro}}" onChange="{{s.pick}}">{{s.label}}</label>
-            <sc-if value="{{s.on}}" hint-placeholder-val="{{false}}">
-              <label class="fld"><span class="lab">What happened (note)</span><textarea class="ta etb-ta" value="{{s.note.v}}" disabled="{{etb.exp.ro}}" onChange="{{s.note.set}}" onBlur="{{s.note.commit}}" onKeyDown="{{s.note.key}}"></textarea></label>
-              <label class="fld"><span class="lab">Conclusion</span><textarea class="ta etb-ta" value="{{s.concl.v}}" disabled="{{etb.exp.ro}}" onChange="{{s.concl.set}}" onBlur="{{s.concl.commit}}" onKeyDown="{{s.concl.key}}"></textarea></label>
-              <label class="fld"><span class="lab">Leads to</span><select class="sel sm" value="{{s.lead.v}}" disabled="{{etb.exp.ro}}" onChange="{{s.lead.on}}"><sc-for list="{{s.lead.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
-            </sc-if>
-          </div>
-        </sc-for>
-        <sc-if value="{{etb.exp.canClear}}" hint-placeholder-val="{{false}}"><div class="row"><button data-help="etb.clearRecordedOutcome" class="btn xs" type="button" onClick="{{etb.exp.clearObserved}}">Clear the recorded outcome</button></div></sc-if>
+        <div class="row etb-whd"><h3 class="h3">Possible results</h3><span class="cnt">{{etb.exp.nRows}}</span><sc-if value="{{etb.exp.mk.possible_results.show}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.mk.possible_results.cls}}">{{etb.exp.mk.possible_results.text}}</span></sc-if>
+          <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><span class="sub">Click a cell: Hit, Miss or Any.</span><div class="row push"><button data-help="etb.addResult" class="btn xs" type="button" onClick="{{etb.exp.addResult}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add result</button></div></sc-if>
+        </div>
+        <sc-if value="{{etb.exp.hasResults}}" hint-placeholder-val="{{true}}">
+        <div class="{{etb.exp.tboxCls}}">
+          <table class="etb-wdt">
+            <thead><tr><th class="etb-wc-res">Result</th>
+              <sc-for list="{{etb.exp.heads}}" as="hd" hint-placeholder-count="2"><th class="c" title="{{hd.title}}"><span class="k">{{hd.name}}</span>{{hd.crit}}</th></sc-for>
+              <th class="etb-wc-lead">Leads to</th><th class="etb-wc-rm"><span class="etb-sr">Remove</span></th></tr></thead>
+            <tbody>
+              <sc-for list="{{etb.exp.rows}}" as="rr" hint-placeholder-count="3">
+                <tr class="{{rr.cls}}" data-k="{{rr.key}}">
+                  <td>
+                    <input class="in sm etb-wrn" aria-label="{{rr.labelAria}}" placeholder="Name it" value="{{rr.label.v}}" disabled="{{etb.exp.ro}}" onChange="{{rr.label.set}}" onBlur="{{rr.label.commit}}" onKeyDown="{{rr.label.key}}">
+                    <sc-if value="{{rr.conclEdit}}" hint-placeholder-val="{{true}}"><input class="in sm etb-wrs" aria-label="What it would mean" placeholder="What it would mean" value="{{rr.concl.v}}" onChange="{{rr.concl.set}}" onBlur="{{rr.concl.commit}}" onKeyDown="{{rr.concl.key}}"></sc-if>
+                    <sc-if value="{{rr.conclRo}}" hint-placeholder-val="{{false}}"><div class="row wrap g4"><span class="{{rr.conclCls}}">{{rr.conclText}}</span><sc-if value="{{rr.canAmend}}" hint-placeholder-val="{{false}}"><button data-help="etb.amend" class="lnk etb-wsmall" type="button" onClick="{{rr.amend}}">Amend</button></sc-if></div></sc-if>
+                    <sc-if value="{{rr.amending}}" hint-placeholder-val="{{false}}"><div class="col g4 etb-wamend">
+                      <label class="fld"><span class="lab">Conclusion</span><textarea class="ta etb-ta" value="{{rr.amendText}}" onChange="{{rr.setAmendText}}"></textarea></label>
+                      <label class="fld"><span class="lab">Reason for the change</span><input class="in sm" value="{{rr.amendReason}}" onChange="{{rr.setAmendReason}}"></label>
+                      <sc-if value="{{rr.hasAmendErr}}" hint-placeholder-val="{{false}}"><span class="tx-bad">{{rr.amendErr}}</span></sc-if>
+                      <div class="row"><button data-help="etb.saveAmendment" class="btn xs pri" type="button" onClick="{{rr.saveAmend}}">Save amendment</button><button data-help="ui.cancel" class="btn xs q" type="button" onClick="{{rr.cancelAmend}}">Cancel</button></div>
+                    </div></sc-if>
+                    <div class="row wrap g4 etb-wtags">
+                      <sc-if value="{{rr.observed}}" hint-placeholder-val="{{false}}"><span class="st t-info"><span class="dot"></span>Observed</span></sc-if>
+                      <sc-for list="{{rr.acc}}" as="a" hint-placeholder-count="0">
+                        <sc-if value="{{a.set}}" hint-placeholder-val="{{true}}"><span class="{{a.cls}}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg> {{a.text}}<sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.removeStageGateFlag" class="etb-wx" type="button" aria-label="{{a.rmAria}}" onClick="{{a.rm}}">×</button></sc-if></span></sc-if>
+                        <sc-if value="{{a.unset}}" hint-placeholder-val="{{false}}"><span class="row g4"><select class="sel sm etb-wgate" aria-label="The stage-gate it clears" value="{{a.sel.v}}" disabled="{{etb.exp.ro}}" onChange="{{a.sel.on}}"><sc-for list="{{a.sel.opts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select><sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.removeStageGateFlag" class="btn xs q ic" type="button" aria-label="{{a.rmAria}}" onClick="{{a.rm}}">×</button></sc-if></span></sc-if>
+                        <sc-if value="{{a.legacy}}" hint-placeholder-val="{{false}}"><span class="sub" title="{{a.legacyTitle}}">{{a.legacyTitle}}</span></sc-if>
+                      </sc-for>
+                      <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.addStageGate" class="lnk etb-wsmall" type="button" onClick="{{rr.addAcc}}">Clears a stage-gate…</button></sc-if>
+                    </div>
+                    <sc-if value="{{rr.hasOrphans}}" hint-placeholder-val="{{false}}"><div class="tx-warn etb-wsmall">{{rr.orphanText}}</div></sc-if>
+                  </td>
+                  <sc-for list="{{rr.cells}}" as="cc" hint-placeholder-count="2"><td class="c"><button data-help="etb.cell" class="{{cc.cls}}" type="button" aria-label="{{cc.aria}}" disabled="{{cc.off}}" onClick="{{cc.click}}"><sc-if value="{{cc.isHit}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if><sc-if value="{{cc.isMiss}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></sc-if>{{cc.text}}</button></td></sc-for>
+                  <td><div class="anchor">
+                    <button data-help="etb.lead" class="etb-wlead" type="button" aria-label="{{rr.lead.aria}}" aria-haspopup="menu" aria-expanded="{{rr.lead.open}}" disabled="{{etb.exp.ro}}" onClick="{{rr.lead.toggle}}">
+                      <sc-if value="{{rr.lead.isExp}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span class="tid">{{rr.lead.code}}</span><span class="ellip grow">{{rr.lead.name}}</span><sc-if value="{{rr.lead.toWrite}}" hint-placeholder-val="{{false}}"><span class="etb-wtag">to write</span></sc-if></sc-if>
+                      <sc-if value="{{rr.lead.isEnd}}" hint-placeholder-val="{{false}}"><span class="{{rr.lead.endCls}}"><span class="dot"></span>{{rr.lead.endText}}</span><span class="grow"></span></sc-if>
+                      <sc-if value="{{rr.lead.isNone}}" hint-placeholder-val="{{false}}"><span class="muted grow">Not decided yet</span></sc-if>
+                      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+                    </button>
+                    <sc-if value="{{rr.lead.open}}" hint-placeholder-val="{{false}}"><div class="menu r etb-wmenu" role="menu" aria-label="Leads to">
+                      <sc-for list="{{rr.lead.items}}" as="it" hint-placeholder-count="6">
+                        <sc-if value="{{it.head}}" hint-placeholder-val="{{false}}"><div class="mh">{{it.label}}</div></sc-if>
+                        <sc-if value="{{it.sep}}" hint-placeholder-val="{{false}}"><div class="msep"></div></sc-if>
+                        <sc-if value="{{it.item}}" hint-placeholder-val="{{true}}"><button data-help="{{it.help}}" class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.click}}">
+                          <sc-if value="{{it.isNew}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></sc-if>
+                          <sc-if value="{{it.hasCode}}" hint-placeholder-val="{{false}}"><span class="tid">{{it.code}}</span></sc-if>
+                          <sc-if value="{{it.hasDot}}" hint-placeholder-val="{{false}}"><span class="{{it.dot}}"></span></sc-if>
+                          <span class="{{it.lcls}}">{{it.label}}</span>
+                          <sc-if value="{{it.hasSub}}" hint-placeholder-val="{{false}}"><span class="sub">{{it.sub}}</span></sc-if>
+                        </button></sc-if>
+                      </sc-for>
+                    </div></sc-if>
+                  </div>
+                  <sc-if value="{{rr.lead.isExp}}" hint-placeholder-val="{{true}}"><button data-help="etb.resOpenNext" class="lnk etb-wsmall" type="button" onClick="{{rr.lead.openNext}}">Open {{rr.lead.code}}</button></sc-if></td>
+                  <td class="etb-wc-rm"><sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.removeResult" class="btn xs q ic" type="button" aria-label="{{rr.removeAria}}" onClick="{{rr.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        </sc-if>
+        <sc-if value="{{etb.exp.noResults}}" hint-placeholder-val="{{false}}"><div class="etb-wnone etb-wbox">No possible results yet. Add one for each outcome you could see<sc-if value="{{etb.exp.canGuide}}" hint-placeholder-val="{{true}}">, or write them step by step</sc-if>.</div></sc-if>
+        <!--@include mods/etb/part-notes.html N=etb.exp-->
+        <sc-if value="{{etb.exp.hasSent}}" hint-placeholder-val="{{false}}"><div class="etb-wsent" data-k="{{etb.exp.sent.key}}">
+          <div class="row wrap g8"><span class="st t-info"><span class="dot"></span>{{etb.exp.sent.word}}</span><span class="sub">{{etb.exp.sent.when}}</span></div>
+          <label class="fld"><span class="lab">What happened (note)</span><textarea class="ta etb-ta" value="{{etb.exp.sent.note.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.sent.note.set}}" onBlur="{{etb.exp.sent.note.commit}}" onKeyDown="{{etb.exp.sent.note.key}}"></textarea></label>
+          <label class="fld"><span class="lab">Conclusion</span><textarea class="ta etb-ta" value="{{etb.exp.sent.concl.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.sent.concl.set}}" onBlur="{{etb.exp.sent.concl.commit}}" onKeyDown="{{etb.exp.sent.concl.key}}"></textarea></label>
+          <label class="fld"><span class="lab">Leads to</span><select class="sel sm" value="{{etb.exp.sent.lead.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.sent.lead.on}}"><sc-for list="{{etb.exp.sent.lead.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
+        </div></sc-if>
       </section>
 
       <section class="sh-sec">
-        <label class="fld"><span class="lab">Notes</span><textarea class="ta etb-ta" value="{{etb.exp.notes.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.notes.set}}" onBlur="{{etb.exp.notes.commit}}" onKeyDown="{{etb.exp.notes.key}}"></textarea></label>
+        <label class="fld"><span class="lab">Notes</span><textarea class="ta etb-ta" value="{{etb.exp.notesField.v}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.notesField.set}}" onBlur="{{etb.exp.notesField.commit}}" onKeyDown="{{etb.exp.notesField.key}}"></textarea></label>
       </section>
-
       <sc-if value="{{etb.exp.hasAudit}}" hint-placeholder-val="{{false}}">
-        <section class="sh-sec" aria-label="Audit log">
-          <h3 class="h3">Audit log</h3>
+        <section class="sh-sec" aria-label="History">
+          <h3 class="h3">History</h3>
           <div class="col g4">
             <sc-for list="{{etb.exp.audit}}" as="a" hint-placeholder-count="1">
               <div class="etb-audit"><div class="row wrap g12"><span class="sub">{{a.when}}</span><span class="strong">{{a.user}}</span><span>{{a.action}}</span><span class="tid">{{a.field}}</span></div><sc-if value="{{a.hasReason}}" hint-placeholder-val="{{false}}"><div class="sub">{{a.reason}}</div></sc-if></div>
@@ -127,26 +205,175 @@
           </div>
         </section>
       </sc-if>
-
-      <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}">
-        <section class="sh-sec"><div class="row"><button data-help="etb.deleteExperiment" class="btn sm danger" type="button" onClick="{{etb.exp.del}}">Delete experiment</button></div></section>
-      </sc-if>
-
-      <section class="sh-sec">
-        <div class="row"><button data-help="etb.rawToggle" class="etb-disc" type="button" aria-expanded="{{etb.exp.raw.open}}" onClick="{{etb.exp.raw.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>{{etb.exp.raw.label}}</button></div>
-        <sc-if value="{{etb.exp.raw.open}}" hint-placeholder-val="{{false}}">
+      <sc-if value="{{etb.exp.raw.open}}" hint-placeholder-val="{{false}}">
+        <section class="sh-sec" aria-label="Raw JSON">
           <label class="fld"><span class="lab">This experiment as JSON</span><textarea class="ta etb-json" spellCheck="false" value="{{etb.exp.raw.text}}" disabled="{{etb.exp.ro}}" onChange="{{etb.exp.raw.set}}"></textarea></label>
           <div class="row">
             <sc-if value="{{etb.exp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="etb.apply" class="btn sm pri" type="button" onClick="{{etb.exp.raw.apply}}">Apply</button></sc-if>
+            <button data-help="etb.rawToggle" class="btn sm q" type="button" onClick="{{etb.exp.more.raw}}">Hide raw JSON</button>
             <sc-if value="{{etb.exp.raw.hasMsg}}" hint-placeholder-val="{{false}}"><span class="{{etb.exp.raw.msgCls}}">{{etb.exp.raw.msg}}</span></sc-if>
           </div>
-        </sc-if>
-      </section>
+        </section>
       </sc-if>
     </div>
+  </sc-if>
+</sc-if>
+
+<!-- ======================= the writer (December 9: C's guided steps, a dialog) ======================= -->
+<sc-if value="{{etb.wr}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <div class="sh-title"><h2>{{etb.wr.title}}</h2><span class="sub">{{etb.wr.sub}}</span></div>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.dismissSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <sc-if value="{{etb.wr.missing}}" hint-placeholder-val="{{false}}"><div class="sh-body"><div class="note">{{etb.wr.text}}</div></div></sc-if>
+  <sc-if value="{{etb.wr.ok}}" hint-placeholder-val="{{true}}">
+    <div class="sh-body etb-wbody">
+      <div class="row etb-wsteps" role="group" aria-label="Steps">
+        <sc-for list="{{etb.wr.steps}}" as="st" hint-placeholder-count="4">
+          <button data-help="etb.wStep" class="{{st.cls}}" type="button" disabled="{{st.off}}" aria-label="{{st.aria}}" onClick="{{st.go}}"><span class="d"><sc-if value="{{st.done}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if><sc-if value="{{st.notDone}}" hint-placeholder-val="{{true}}">{{st.n}}</sc-if></span>{{st.name}}</button>
+          <sc-if value="{{st.line}}" hint-placeholder-val="{{true}}"><span class="etb-wstepl"></span></sc-if>
+        </sc-for>
+      </div>
+      <sc-if value="{{etb.wr.hasSums}}" hint-placeholder-val="{{false}}"><div class="etb-wsum">
+        <sc-for list="{{etb.wr.sums}}" as="su" hint-placeholder-count="2"><div class="etb-wsline"><span class="etb-wsl">{{su.label}}</span><span class="etb-wst">{{su.text}}</span><button data-help="etb.wChange" class="lnk etb-wsmall" type="button" aria-label="{{su.aria}}" onClick="{{su.go}}">Change</button></div></sc-for>
+      </div></sc-if>
+
+      <sc-if value="{{etb.wr.s0}}" hint-placeholder-val="{{false}}">
+        <div class="etb-wq"><h3>Which result does it follow?</h3><div class="etb-wqp">A new experiment starts linked: it’s what happens after one result.</div></div>
+        <div class="col g10">
+          <sc-for list="{{etb.wr.picks}}" as="pg" hint-placeholder-count="2"><div class="col g4" data-k="{{pg.key}}">
+            <div class="row g4 etb-wph"><span class="tid">{{pg.code}}</span><span class="strong">{{pg.name}}</span></div>
+            <div class="row wrap etb-wprow"><sc-for list="{{pg.res}}" as="pr" hint-placeholder-count="3"><button data-help="etb.wPick" class="{{pr.cls}}" type="button" aria-pressed="{{pr.on}}" onClick="{{pr.pick}}">{{pr.label}}<span class="sub">{{pr.now}}</span></button></sc-for></div>
+          </div></sc-for>
+        </div>
+        <sc-if value="{{etb.wr.noPicks}}" hint-placeholder-val="{{false}}"><div class="note">No experiment has a result yet, so there’s nothing to follow. It starts unlinked: link it later from a result’s Leads to.</div></sc-if>
+        <sc-if value="{{!etb.wr.noPicks}}" hint-placeholder-val="{{true}}"><span class="sub">{{etb.wr.pickNote}}</span></sc-if>
+      </sc-if>
+
+      <sc-if value="{{etb.wr.s1}}" hint-placeholder-val="{{true}}">
+        <div class="etb-wq"><h3>What will you try?</h3><div class="etb-wqp">Name it and say what you expect. A template fills in the next three steps; everything stays yours to change.</div></div>
+        <sc-if value="{{etb.wr.showTpls}}" hint-placeholder-val="{{true}}"><div class="row wrap etb-wtpls"><span class="sub">Start from</span>
+          <div class="seg" role="group" aria-label="Start from"><sc-for list="{{etb.wr.tpls}}" as="tp" hint-placeholder-count="5"><button data-help="etb.wTemplate" type="button" aria-pressed="{{tp.on}}" disabled="{{tp.off}}" onClick="{{tp.pick}}">{{tp.label}}</button></sc-for></div>
+          <span class="sub">{{etb.wr.tplWhat}}</span></div></sc-if>
+        <sc-if value="{{etb.wr.isRepeat}}" hint-placeholder-val="{{false}}"><div class="note t-info">{{etb.wr.repeatText}}</div></sc-if>
+        <div class="etb-wgrid">
+          <label class="fld etb-wspan"><span class="lab">Name</span><input class="in" placeholder="e.g. Split cell 7’s loss with impedance" value="{{etb.wr.name}}" onChange="{{etb.wr.setName}}"></label>
+          <label class="fld etb-wspan"><span class="lab">Hypothesis</span><textarea class="ta etb-ta" placeholder="What you expect, and why" value="{{etb.wr.hyp}}" onChange="{{etb.wr.setHyp}}"></textarea></label>
+          <label class="fld"><span class="lab">What you vary</span><input class="in" placeholder="The one thing you change" value="{{etb.wr.toggle}}" onChange="{{etb.wr.setToggle}}"></label>
+          <label class="fld"><span class="lab">How you test</span><textarea class="ta etb-ta etb-ta1" placeholder="The test, in a line or two" value="{{etb.wr.test}}" onChange="{{etb.wr.setTest}}"></textarea></label>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{etb.wr.s2}}" hint-placeholder-val="{{false}}">
+        <div class="etb-wq"><h3>What will you measure?</h3><div class="etb-wqp">Each key read is a hit or a miss against its pass value. Take one from the experiment before, or a KPI it should move.</div></div>
+        <div class="etb-wbox">
+          <table class="etb-wkt">
+            <thead><tr><th class="etb-wc-name">Key read</th><th>Pass when</th>
 <!--@if !sales-->
-    <sc-if value="{{etb.exp.only}}" hint-placeholder-val="{{false}}"><div class="sh-foot"><button data-help="etb.openWholeExperiment" class="btn" type="button" onClick="{{etb.exp.showAll}}">Open the whole experiment</button><button data-help="ui.done" class="btn pri push" type="button" onClick="{{ui.closeSheet}}">Done</button></div></sc-if>
+              <th class="etb-wc-stat">Statistic</th>
 <!--@endif-->
+              <th class="etb-wc-rm"><span class="etb-sr">Remove</span></th></tr></thead>
+            <tbody>
+              <sc-for list="{{etb.wr.reads}}" as="kr" hint-placeholder-count="2">
+                <tr data-k="{{kr.key}}">
+                  <td>
+                    <sc-if value="{{kr.custom}}" hint-placeholder-val="{{true}}"><div class="row etb-wkname"><input class="in sm grow" aria-label="{{kr.nameAria}}" placeholder="What you’ll measure" value="{{kr.name}}" onChange="{{kr.setName}}"><input class="in sm etb-wunit" aria-label="Unit" placeholder="Unit" value="{{kr.unit}}" onChange="{{kr.setUnit}}"></div></sc-if>
+                    <sc-if value="{{kr.linked}}" hint-placeholder-val="{{false}}"><div class="col g2"><span class="strong">{{kr.nameText}}</span><div class="row wrap g4"><span class="{{kr.tagCls}}" title="{{kr.tagTitle}}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg> {{kr.tag}}</span><span class="sub">{{kr.unitText}}</span><button data-help="etb.unlink" class="lnk etb-wsmall" type="button" onClick="{{kr.unlink}}">Unlink</button></div></div></sc-if>
+                  </td>
+                  <td><div class="row etb-wcrit">
+                    <select class="sel sm etb-op" aria-label="Pass when" value="{{kr.dir.v}}" onChange="{{kr.dir.on}}"><sc-for list="{{kr.dir.opts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
+                    <input class="in sm etb-critin" aria-label="Pass value" placeholder="{{kr.vPh}}" value="{{kr.v}}" onChange="{{kr.setV}}">
+<!--@if !sales-->
+                    <sc-if value="{{kr.isRange}}" hint-placeholder-val="{{false}}"><span class="sub">to</span><input class="in sm etb-critin" aria-label="Upper pass value" placeholder="high" value="{{kr.hi}}" onChange="{{kr.setHi}}"></sc-if>
+<!--@endif-->
+                  </div></td>
+<!--@if !sales-->
+                  <td>
+                    <sc-if value="{{kr.statRo}}" hint-placeholder-val="{{false}}"><span class="tag">{{kr.statText}}</span><div class="sub">from the KPI</div></sc-if>
+                    <sc-if value="{{!kr.statRo}}" hint-placeholder-val="{{true}}"><div class="row etb-wcrit"><select class="sel sm" aria-label="Statistic" value="{{kr.stat.v}}" onChange="{{kr.stat.on}}"><sc-for list="{{kr.stat.opts}}" as="o" hint-placeholder-count="8"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
+                      <sc-if value="{{kr.hasCount}}" hint-placeholder-val="{{false}}"><span class="sub">of</span><input class="in sm etb-count" aria-label="Expected reads" placeholder="reads" value="{{kr.count}}" onChange="{{kr.setCount}}"></sc-if></div></sc-if>
+                  </td>
+<!--@endif-->
+                  <td class="etb-wc-rm"><button data-help="etb.wRemoveRead" class="btn xs q ic" type="button" aria-label="{{kr.removeAria}}" onClick="{{kr.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+          <sc-if value="{{etb.wr.noReads}}" hint-placeholder-val="{{false}}"><div class="etb-wnone">No key reads yet. Add what you’ll measure, with the value that makes it a hit.</div></sc-if>
+        </div>
+        <div class="row wrap etb-wsugs">
+          <sc-if value="{{etb.wr.hasSugs}}" hint-placeholder-val="{{true}}"><span class="sub">Add from</span></sc-if>
+          <sc-for list="{{etb.wr.sugs}}" as="sg" hint-placeholder-count="3"><button data-help="etb.wSuggest" class="etb-wsug" type="button" onClick="{{sg.add}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{sg.label}}<span class="sub">{{sg.from}}</span></button></sc-for>
+          <sc-if value="{{etb.wr.hasMore}}" hint-placeholder-val="{{false}}"><select data-help="etb.wSuggest" class="sel sm etb-wmoresel" aria-label="Another KPI" value="{{etb.wr.more.v}}" onChange="{{etb.wr.more.on}}"><sc-for list="{{etb.wr.more.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></sc-if>
+          <button data-help="etb.wAddRead" class="btn xs" type="button" onClick="{{etb.wr.addRead}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add key read</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{etb.wr.s3}}" hint-placeholder-val="{{false}}">
+        <div class="etb-wq"><h3>What could you see?</h3><div class="etb-wqp">{{etb.wr.outcomesLine}}</div></div>
+        <div class="etb-wbox etb-wscroll">
+          <table class="etb-wdt">
+            <thead><tr><th class="etb-wc-res">Result</th>
+              <sc-for list="{{etb.wr.heads}}" as="hd" hint-placeholder-count="2"><th class="c" title="{{hd.title}}"><span class="k">{{hd.name}}</span>{{hd.crit}}</th></sc-for>
+              <th class="etb-wc-same">Same as</th><th class="etb-wc-rm"><span class="etb-sr">Remove</span></th></tr></thead>
+            <tbody>
+              <sc-for list="{{etb.wr.rows}}" as="rr" hint-placeholder-count="3">
+                <tr class="{{rr.cls}}" data-k="{{rr.key}}">
+                  <td><sc-if value="{{rr.own}}" hint-placeholder-val="{{true}}"><input class="in sm etb-wrn" aria-label="{{rr.labelAria}}" placeholder="Name it" value="{{rr.label}}" onChange="{{rr.setLabel}}"><input class="in sm etb-wrs" aria-label="{{rr.conclAria}}" placeholder="What it would mean" value="{{rr.concl}}" onChange="{{rr.setConcl}}"></sc-if><sc-if value="{{rr.merged}}" hint-placeholder-val="{{false}}"><span class="etb-wmtext">{{rr.sameText}}</span></sc-if><sc-if value="{{rr.hasExtra}}" hint-placeholder-val="{{false}}"><div class="sub etb-wsmall">{{rr.extraText}}</div></sc-if></td>
+                  <sc-for list="{{rr.cells}}" as="cc" hint-placeholder-count="2"><td class="c"><button data-help="etb.wCell" class="{{cc.cls}}" type="button" aria-label="{{cc.aria}}" disabled="{{cc.off}}" onClick="{{cc.click}}"><sc-if value="{{cc.isHit}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if><sc-if value="{{cc.isMiss}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></sc-if>{{cc.text}}</button></td></sc-for>
+                  <td><sc-if value="{{rr.canSame}}" hint-placeholder-val="{{true}}"><select data-help="etb.wSame" class="sel sm etb-wsamesel" aria-label="{{rr.sameAria}}" value="{{rr.same.v}}" onChange="{{rr.same.on}}"><sc-for list="{{rr.same.opts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></sc-if><sc-if value="{{rr.noSame}}" hint-placeholder-val="{{false}}"><span class="sub">{{rr.noSameText}}</span></sc-if></td>
+                  <td class="etb-wc-rm"><button data-help="etb.wRemoveRow" class="btn xs q ic" type="button" aria-label="{{rr.removeAria}}" onClick="{{rr.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div class="row"><button data-help="etb.wAddRow" class="btn xs" type="button" onClick="{{etb.wr.addResult}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add result</button></div>
+        <!--@include mods/etb/part-notes.html N=etb.wr-->
+      </sc-if>
+
+      <sc-if value="{{etb.wr.s4}}" hint-placeholder-val="{{false}}">
+        <div class="etb-ws4">
+          <div class="col g10">
+            <div class="etb-wq"><h3>What happens next?</h3><div class="etb-wqp">For each result: a new experiment, one already in the tree, or an end. Not decided leaves the branch open.</div></div>
+            <sc-for list="{{etb.wr.nexts}}" as="nx" hint-placeholder-count="3"><div class="etb-wnx" data-k="{{nx.key}}">
+              <div class="row wrap g10"><span class="strong grow">{{nx.label}}</span>
+                <div class="seg etb-wseg" role="group" aria-label="What happens after {{nx.label}}"><sc-for list="{{nx.segs}}" as="sg" hint-placeholder-count="4"><button data-help="etb.wNextKind" type="button" aria-pressed="{{sg.on}}" disabled="{{sg.off}}" onClick="{{sg.pick}}">{{sg.label}}</button></sc-for></div></div>
+              <sc-if value="{{nx.isNew}}" hint-placeholder-val="{{true}}"><input class="in sm" aria-label="{{nx.newAria}}" placeholder="Name the new experiment" value="{{nx.newName}}" onChange="{{nx.setNewName}}"></sc-if>
+              <sc-if value="{{nx.isExp}}" hint-placeholder-val="{{false}}"><select class="sel sm" aria-label="{{nx.expAria}}" value="{{nx.exp.v}}" onChange="{{nx.exp.on}}"><sc-for list="{{nx.exp.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></sc-if>
+              <sc-if value="{{nx.isEnd}}" hint-placeholder-val="{{false}}"><select class="sel sm" aria-label="{{nx.endAria}}" value="{{nx.end.v}}" onChange="{{nx.end.on}}"><sc-for list="{{nx.end.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></sc-if>
+              <sc-if value="{{nx.isOpen}}" hint-placeholder-val="{{false}}"><span class="sub">Left open: the tree shows it as not decided.</span></sc-if>
+            </div></sc-for>
+          </div>
+          <sc-if value="{{etb.wr.hasPrev}}" hint-placeholder-val="{{true}}"><div class="etb-wprev" aria-label="Preview of the branch">
+            <div class="row"><span class="h3">Preview</span><span class="sub push">{{etb.wr.prevTitle}}</span></div>
+            <div class="etb-wpsizer" style="{{etb.wr.prev.sizer}}">
+              <div class="etb-gcanvas" style="{{etb.wr.prev.canvas}}">
+                <svg class="etb-gedges" width="{{etb.wr.prev.W}}" height="{{etb.wr.prev.H}}" aria-hidden="true">
+                  <defs>
+                    <marker id="etbw-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="etb-mk-active" d="M1 1L9 5L1 9z"></path></marker>
+                    <marker id="etbw-pending" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="etb-mk-pending" d="M1 1L9 5L1 9z"></path></marker>
+                    <marker id="etbw-not_pursued" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="etb-mk-not_pursued" d="M1 1L9 5L1 9z"></path></marker>
+                  </defs>
+                  <sc-for list="{{etb.wr.prev.edges}}" as="ge" hint-placeholder-count="2"><path class="{{ge.cls}}" d="{{ge.d}}" marker-end="{{ge.mk}}"></path></sc-for>
+                </svg>
+                <sc-for list="{{etb.wr.prev.nodes}}" as="gn" hint-placeholder-count="3">
+                  <sc-if value="{{gn.isExp}}" hint-placeholder-val="{{true}}"><div class="{{gn.cls}}" style="{{gn.style}}"><span class="etb-gcode">{{gn.code}}</span><span class="etb-gname">{{gn.name}}</span></div></sc-if>
+                  <sc-if value="{{!gn.isExp}}" hint-placeholder-val="{{false}}"><div class="{{gn.cls}}" style="{{gn.style}}">{{gn.text}}</div></sc-if>
+                </sc-for>
+              </div>
+            </div>
+            <span class="sub">{{etb.wr.prev.foot}}</span>
+          </div></sc-if>
+        </div>
+      </sc-if>
+    </div>
+    <div class="sh-foot">
+      <sc-if value="{{etb.wr.hasBack}}" hint-placeholder-val="{{true}}"><button data-help="etb.wBack" class="btn" type="button" onClick="{{etb.wr.back}}">Back</button></sc-if>
+      <span class="{{etb.wr.hintCls}}" role="status">{{etb.wr.hint}}</span>
+      <sc-if value="{{etb.wr.canNow}}" hint-placeholder-val="{{true}}"><button data-help="etb.wNow" class="btn" type="button" onClick="{{etb.wr.now}}">{{etb.wr.nowLabel}}</button></sc-if>
+      <button data-help="etb.wNext" class="btn pri" type="button" onClick="{{etb.wr.next}}">{{etb.wr.nextLabel}}</button>
+    </div>
   </sc-if>
 </sc-if>
 
@@ -180,7 +407,7 @@
           <div class="row wrap g4"><span class="sub">Next step</span>
             <sc-if value="{{etb.det.next.isTerm}}" hint-placeholder-val="{{false}}"><span class="{{etb.det.next.termCls}}"><span class="dot"></span>{{etb.det.next.termText}}</span></sc-if>
             <sc-if value="{{etb.det.next.isExp}}" hint-placeholder-val="{{true}}"><span><span class="strong">{{etb.det.next.code}}</span> {{etb.det.next.name}}</span></sc-if>
-            <sc-if value="{{etb.det.next.isNone}}" hint-placeholder-val="{{false}}"><span class="st t-bad"><span class="dot"></span>No next step</span></sc-if>
+            <sc-if value="{{etb.det.next.isNone}}" hint-placeholder-val="{{false}}"><span class="st t-none"><span class="dot"></span>Not decided yet</span></sc-if>
           </div>
         </section>
       </sc-if>
@@ -195,7 +422,7 @@
               <div class="row wrap g4 sub">
                 <sc-if value="{{r.next.isTerm}}" hint-placeholder-val="{{false}}"><span class="{{r.next.termCls}}"><span class="dot"></span>{{r.next.termText}}</span></sc-if>
                 <sc-if value="{{r.next.isExp}}" hint-placeholder-val="{{true}}"><span>Next: <span class="strong">{{r.next.code}}</span></span></sc-if>
-                <sc-if value="{{r.next.isNone}}" hint-placeholder-val="{{false}}"><span class="tx-bad">No next step</span></sc-if>
+                <sc-if value="{{r.next.isNone}}" hint-placeholder-val="{{false}}"><span class="muted">Not decided yet</span></sc-if>
               </div>
             </div>
           </sc-for>

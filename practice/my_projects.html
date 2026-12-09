@@ -262,6 +262,8 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .sheet-scrim{position:fixed;inset:0;z-index:40;border:0;margin:0;padding:0;background:var(--scrim);cursor:default}
 .sheet{position:fixed;z-index:41;top:0;right:0;bottom:0;width:min(600px,100%);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow-sheet)}
 .sheet.wide{width:min(860px,100%)}
+/* a sheet drawn as a dialog (a module's dialog list): centred, as tall as it needs up to the window */
+.sheet.dlgsheet{top:max(24px,4vh);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(980px,calc(100% - 32px));max-height:calc(100vh - max(48px,8vh));border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .sh-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--line-2)}
 .sh-title{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .sh-title h2{font-size:18px;font-weight:600;line-height:1.3}
@@ -1740,7 +1742,8 @@ button.etb-gn:hover{box-shadow:var(--shadow-1);border-color:var(--field-hover)}
 .etb-gn.t-target_achieved{background:var(--ok-soft);color:var(--ok-ink);border-color:var(--ok)}
 .etb-gn.t-conduct_fmea{background:var(--warn-soft);color:var(--warn-ink);border-color:var(--warn)}
 .etb-gn.t-halt{background:var(--bad-soft);color:var(--bad-ink);border-color:var(--bad)}
-.etb-gn.k-nonext{font-size:11px;border:1.5px solid var(--bad);color:var(--bad-ink);background:var(--surface)}
+.etb-gn.k-nonext{font-size:11px;border:1.5px dashed var(--ghost);border-radius:999px;color:var(--muted);background:var(--surface);font-weight:500}
+button.etb-gn.k-nonext:hover{border-color:var(--accent-line);color:var(--accent-ink);box-shadow:none}
 .etb-gn.b-not_pursued.k-term,.etb-gn.b-not_pursued.k-nonext{opacity:.5;border-style:dashed}
 .etb-gn.k-pill{flex-direction:row;gap:4px;font-size:11px;border-radius:999px;background:var(--surface);color:var(--ink-2);border-color:var(--line)}
 .etb-gn.k-pill.b-active{border-color:var(--accent);color:var(--ink);font-weight:600}
@@ -1753,7 +1756,7 @@ button.etb-gn:hover{box-shadow:var(--shadow-1);border-color:var(--field-hover)}
 .etb-sw.st-in_progress{background:var(--accent-soft);border-color:var(--accent)}
 .etb-sw.t-conduct_fmea{background:var(--warn-soft);border-color:var(--warn)}
 .etb-sw.t-halt{background:var(--bad-soft);border-color:var(--bad)}
-.etb-sw.k-nonext{background:var(--surface);border:1.5px solid var(--bad)}
+.etb-sw.k-nonext{background:var(--surface);border:1.5px dashed var(--ghost);border-radius:999px}
 .etb-ln{display:inline-block;width:18px;height:0;border-top:2px solid var(--muted)}
 .etb-ln.b-active{border-top:2.5px solid var(--accent)}
 .etb-ln.b-not_pursued{border-top:1.5px dashed var(--ghost)}
@@ -1806,12 +1809,9 @@ html:has(.etb.etb-full),html:has(.etb.etb-full) body{overflow:hidden}
 .etb-iss.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-ink)}
 .etb-tests{max-height:520px;overflow:auto}
 
-/* editor sheet */
+/* the experiment's sheet (A) and the writer (C), December 9 */
 .etb-ta{min-height:64px}
 .etb-repeat{align-items:flex-start}
-.etb-kr{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-3)}
-.etb-unit{flex:0 0 110px}
-.etb-pass,.etb-statrow{gap:8px}
 .etb-op{width:96px}
 .etb-critin{width:130px}
 .etb-count{width:70px}
@@ -1820,19 +1820,6 @@ html:has(.etb.etb-full),html:has(.etb.etb-full) body{overflow:hidden}
 .etb-res{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
 .etb-res.obs{border-color:var(--accent-line);box-shadow:0 0 0 2px var(--accent-ring)}
 .etb-res.sent{border-style:dashed}
-.etb-res-top{gap:10px}
-.etb-radio{width:16px;height:16px;margin:26px 0 0;accent-color:var(--accent);flex:none;cursor:pointer}
-.etb-res.sent .etb-radio{margin:0}
-.etb-obsmark{margin-top:26px}
-.etb-rm{margin-top:22px}
-.etb-part{display:flex;flex-direction:column;gap:6px}
-.etb-hm{gap:10px;font-size:13px}
-.etb-hmsel{width:120px}
-.etb-crit{gap:6px}
-.etb-val{width:120px}
-.etb-accrow{gap:8px}
-.etb-open{align-self:flex-end}
-.etb-amend{padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2)}
 .etb-audit{padding:4px 0 4px 10px;border-left:2px solid var(--line);font-size:13px}
 .etb-pick{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-3)}
 .etb-pickrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:9px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -1840,6 +1827,128 @@ html:has(.etb.etb-full),html:has(.etb.etb-full) body{overflow:hidden}
 .etb-irow{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface-2);font-size:13px}
 .etb-irow.error{border-left:3px solid var(--bad)}
 .etb-irow.warning{border-left:3px solid var(--warn)}
+
+/* the graph: an experiment with only a name, gaps or overlaps to check, the ones just added */
+.etb-gn.k-exp{overflow:visible}   /* its badge sits on the corner; the name clamps itself */
+.etb-gn.to-write{border-style:dashed;border-color:var(--accent-line)}
+.etb-gn.fresh{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.etb-gbadge{position:absolute;z-index:2;top:-9px;right:-8px;display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:999px;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn-ink);font-size:10px;font-weight:600;white-space:nowrap;pointer-events:none}
+.etb-gbadge.etb-gbadge-lg{position:static;height:19px;font-size:11px}
+.etb-wtag{display:inline-flex;align-items:center;height:16px;padding:0 5px;margin-left:4px;border-radius:4px;border:1px solid var(--accent-line);background:var(--surface);color:var(--accent-ink);font-size:10px;font-weight:600;white-space:nowrap}
+
+/* the sheet */
+.etb-whead{gap:6px 14px;font-size:12.5px}
+.etb-whead .lnk{font-size:12.5px}
+.etb-wmore{top:calc(100% + 4px);width:240px}
+.etb-mscrim{position:fixed;inset:0;z-index:30;border:0;margin:0;padding:0;background:transparent;cursor:default}
+.etb-wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.etb-wgrid .etb-wspan{grid-column:1 / -1}
+.etb-ta1{min-height:40px}
+.etb-whd{gap:8px}
+.etb-whd .h3{margin:0}
+.etb-whd .sub{margin-left:6px}
+.etb-wacts{gap:6px}
+.etb-wbox{border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.etb-wscroll{overflow-x:auto}
+.etb-wscroll.menu-open{overflow:visible}
+.etb-wkt,.etb-wdt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.etb-wkt th,.etb-wdt th{text-align:left;vertical-align:bottom;font-weight:500;font-size:12px;color:var(--muted);background:var(--surface-2);padding:7px 10px;border-bottom:1px solid var(--line-2)}
+.etb-wkt th:first-child,.etb-wdt th:first-child{border-top-left-radius:10px}
+.etb-wkt th:last-child,.etb-wdt th:last-child{border-top-right-radius:10px}
+.etb-wkt td,.etb-wdt td{padding:7px 10px;border-top:1px solid var(--line-3);vertical-align:top}
+.etb-wkt tr:first-child td,.etb-wdt tr:first-child td{border-top:0}
+.etb-wdt th,.etb-wdt td{padding-left:8px;padding-right:8px}
+.etb-wdt .etb-wc-rm{width:32px}
+.etb-wdt th.c,.etb-wdt td.c{text-align:center;vertical-align:middle}
+.etb-wdt th .k{display:block;color:var(--ink-2);font-weight:600;font-size:12.5px}
+.etb-wc-name{width:40%}
+.etb-wc-stat{width:170px}
+.etb-wc-rm{width:40px;text-align:right}
+.etb-wc-res{min-width:160px}
+.etb-wc-lead{width:200px}
+.etb-wc-same{width:190px}
+.etb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.etb-wkname{gap:6px}
+.etb-wunit{width:76px;flex:none}
+.etb-wcrit{gap:6px;flex-wrap:nowrap}
+.etb-wcrit .etb-op{width:84px}
+.etb-wcrit .etb-critin{width:84px;text-align:right}
+.etb-wobs{margin-top:6px;gap:8px;font-size:12px}
+.etb-wsmall{font-size:12px}
+.etb-wnone{padding:14px;font-size:13px;color:var(--muted)}
+.etb-wrow.hl td{background:var(--accent-wash)}
+.etb-wrow.obs td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.etb-wrow.merged td{background:var(--surface-2)}
+.etb-wrn{width:100%;height:28px;border-color:transparent;background:transparent;font-weight:600;color:var(--ink)}
+.etb-wrs{width:100%;height:24px;margin-top:2px;border-color:transparent;background:transparent;font-size:12px;color:var(--muted)}
+.etb-wrn:hover,.etb-wrs:hover{border-color:var(--line)}
+.etb-wrn:focus,.etb-wrs:focus{border-color:var(--accent);background:var(--surface);outline:0;box-shadow:0 0 0 3px var(--accent-ring)}
+.etb-wconcl{display:block;padding:2px 8px;font-size:12px;line-height:1.4;color:var(--ink-2)}
+.etb-wconcl.muted{color:var(--muted)}
+.etb-wamend{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2)}
+.etb-wtags{margin-top:4px;padding-left:8px}
+.etb-wtags .tag{gap:4px}
+.etb-wx{margin-left:2px;padding:0 2px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;opacity:.7}
+.etb-wx:hover{opacity:1}
+.etb-wgate{max-width:220px}
+.etb-wcell{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.etb-wcell.hit{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-ink)}
+.etb-wcell.miss{background:var(--bad-soft);border-color:var(--bad-line);color:var(--bad-ink)}
+.etb-wcell.any{background:transparent;border-style:dashed;color:var(--muted);font-weight:500}
+.etb-wcell.cond{background:var(--accent-wash);border-color:var(--accent-line);color:var(--accent-ink)}
+.etb-wcell:disabled{cursor:default}
+.etb-wcell.muted{opacity:.5}
+.etb-wcell:focus-visible,.etb-wlead:focus-visible,.etb-wpick:focus-visible,.etb-wsug:focus-visible,.etb-wstep:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.etb-wlead{display:flex;align-items:center;gap:6px;width:200px;max-width:100%;height:30px;padding:0 9px;border:1px solid var(--field);border-radius:7px;background:var(--surface);font:inherit;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;cursor:pointer;text-align:left}
+.etb-wlead:hover{border-color:var(--field-hover)}
+.etb-wlead:disabled{cursor:default}
+.etb-wlead .tid{font-size:11.5px}
+.etb-wlead .grow{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.etb-wlead .st{padding:0 7px;font-size:12px}
+.etb-wmenu{top:calc(100% + 4px);width:300px}
+.etb-wnote{align-items:center}
+.etb-wleft{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.etb-wsent{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px dashed var(--accent-line);border-radius:10px;background:var(--surface-3)}
+
+/* the writer: a dialog */
+.etb-wbody{gap:16px}
+.etb-wsteps{gap:10px;flex-wrap:nowrap}
+.etb-wstep{display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;font:inherit;font-size:13px;color:var(--muted);font-weight:500;white-space:nowrap;cursor:pointer}
+.etb-wstep:disabled{cursor:default}
+.etb-wstep .d{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--field);font-size:12px;font-weight:700;color:var(--muted)}
+.etb-wstep.done .d{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-ink)}
+.etb-wstep.on{color:var(--ink)}
+.etb-wstep.on .d{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+.etb-wstepl{flex:1;min-width:16px;height:0;border-top:1.5px solid var(--line)}
+.etb-wsum{border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
+.etb-wsline{display:flex;align-items:flex-start;gap:12px;padding:9px 12px;border-top:1px solid var(--line-3)}
+.etb-wsline:first-child{border-top:0}
+.etb-wsl{width:140px;flex:none;font-size:12.5px;color:var(--muted)}
+.etb-wst{flex:1;min-width:0;font-size:13px;line-height:1.45}
+.etb-wq{display:flex;flex-direction:column;gap:4px}
+.etb-wq h3{margin:0;font-size:15px;font-weight:600}
+.etb-wq .etb-wqp{font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.etb-wph{align-items:baseline;font-size:13px}
+.etb-wprow{gap:8px}
+.etb-wpick{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:190px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left}
+.etb-wpick .sub{font-weight:500;font-size:11.5px}
+.etb-wpick.open{border-style:dashed;border-color:var(--accent-line)}
+.etb-wpick.on{border:1.5px solid var(--accent);background:var(--accent-wash);box-shadow:0 0 0 3px var(--accent-ring)}
+.etb-wtpls{gap:10px;align-items:center}
+.etb-wsugs{gap:8px;align-items:center}
+.etb-wsug{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px dashed var(--accent-line);border-radius:999px;background:var(--accent-wash);color:var(--accent-ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
+.etb-wsug .sub{font-size:11.5px}
+.etb-wmoresel{width:auto;max-width:240px}
+.etb-wsamesel{width:100%}
+.etb-wmtext{display:block;padding:6px 8px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.etb-ws4{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:20px;align-items:start}
+.etb-wnx{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface)}
+.etb-wseg button{height:26px;padding:0 9px;font-size:12.5px}
+.etb-wprev{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface-2)}
+.etb-wpsizer{position:relative;overflow:hidden;margin:0 auto}
+.etb-wprev .etb-gn{cursor:default}
+.etb-werr{color:var(--bad-ink);font-size:12.5px;font-weight:600}
+@media (max-width:760px){.etb-ws4{grid-template-columns:minmax(0,1fr)}.etb-wgrid{grid-template-columns:minmax(0,1fr)}.etb-wsteps{flex-wrap:wrap}.etb-wstepl{display:none}}
 
 /* ---- mods/review/mod.css */
 /* Review table on the Overview (mods/review). Tokens only; classes use the review- prefix. */
@@ -10438,7 +10547,7 @@ class Component extends DCLogic {
       sheetBack: (S.sheets || []).length > 1,
       sheetErr: top ? top.err || '' : '',
       hasSheetErr: !!(top && top.err),
-      sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : ''),
+      sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : '') + (top && ((MODS[top.kind.split('.')[0]] || {}).dialog || []).indexOf(top.kind) >= 0 ? ' dlgsheet' : ''),
       closeSheet: () => this.closeSheet(),
       closeAllSheets: () => this.closeAllSheets(),
       dismissSheet: (e) => this.dismissSheet(e),
@@ -18123,7 +18232,7 @@ HELP.words({
   'etb.waterfall': { label: 'Waterfall', does: 'The experiments on a timeline, so you can see what runs when.', page: 'exp', group: 'The logic tree' },
   'etb.json': { label: 'JSON', does: 'The tree’s raw model, to read or edit by hand. Applying changes saves right away.', page: 'exp', group: 'The logic tree' },
   'etb.tests': { label: 'Tests', does: 'The checks that guard the tree’s rules: one root, every experiment reachable, valid criteria.', page: 'exp', group: 'The logic tree' },
-  'etb.add': { label: 'Add experiment', does: 'Add an experiment to this tree and open it: its hypothesis, key reads with pass criteria, and where each outcome leads.', who: 'edit', find: 'new experiment, plan an experiment', page: 'exp', group: 'The logic tree' },
+  'etb.add': { label: 'Add experiment…', does: 'Write a new experiment step by step and add it after one of the tree’s results: what you’ll try, what you’ll measure, what you could see and what happens after each.', who: 'edit', find: 'new experiment, plan an experiment, write an experiment', page: 'exp', group: 'The logic tree' },
   'etb.reload': { label: 'Reload', does: 'Read the tree again as saved, dropping a JSON edit you haven’t applied.', page: 'exp', group: 'The logic tree' },
   'etb.save': { label: 'Save', does: 'Save the tree now and say how many validation errors are left. Edits also save on their own.', who: 'edit', page: 'exp', group: 'The logic tree' },
   'etb.settings': { label: 'Logic tree settings', does: 'The name your entries are recorded under, for “recorded by” and the audit log.', page: 'exp', group: 'The logic tree' },
@@ -18131,12 +18240,13 @@ HELP.words({
   'etb.issues': { label: 'Issues: view', does: 'See what’s wrong with the tree’s structure: experiments that can’t be reached, missing criteria, outcomes that lead nowhere.', page: 'exp', group: 'The logic tree' },
   'etb.story': { act: 'Click to open', label: 'A step on the path', does: 'Open this experiment on the path the tree has taken so far, with its result.', page: 'exp', group: 'In the outline and the graph' },
   'etb.acc': { label: 'Stage-gate accomplishments', does: 'Show or hide the stage-gate targets this tree’s results clear, and the ones they would clear.', page: 'exp', group: 'In the outline and the graph' },
-  'etb.item': { act: 'Click to open', label: 'An experiment', does: 'Open this experiment’s details: hypothesis, key reads, values and conclusion.', page: 'exp', group: 'In the outline and the graph' },
+  'etb.item': { act: 'Click to open', label: 'An experiment', does: 'Open this experiment’s details: hypothesis, key reads, values and conclusion. One with only a name opens in the writer.', page: 'exp', group: 'In the outline and the graph' },
   'etb.fit': { label: 'Fit', does: 'Zoom the graph so the whole tree fits.', page: 'exp', group: 'In the outline and the graph' },
   'etb.zoomIn': { label: 'Zoom in', does: 'Zoom the graph in.', page: 'exp', group: 'In the outline and the graph' },
   'etb.zoomOut': { label: 'Zoom out', does: 'Zoom the graph out.', page: 'exp', group: 'In the outline and the graph' },
   'etb.relayout': { label: 'Re-layout', does: 'Lay the graph out again from scratch.', page: 'exp', group: 'In the outline and the graph' },
-  'etb.node': { act: 'Click to open', drag: 'drag to move', label: 'An experiment', does: 'Open this experiment, or the result it leads to.', page: 'exp', group: 'In the outline and the graph' },
+  'etb.node': { act: 'Click to open', drag: 'drag to move', label: 'An experiment', does: 'Open this experiment, or its sheet at the result it leads from. A “to write” experiment has only a name: it opens in the writer. “To check” counts the outcomes no result takes and the ones two can take.', page: 'exp', group: 'In the outline and the graph' },
+  'etb.notDecided': { act: 'Click to choose', label: 'Not decided', does: 'Nothing follows this result yet. Choose what does: a new experiment, one in the tree, a repeat, or an end.', who: 'edit', page: 'exp', group: 'In the outline and the graph' },
   'etb.jsFormat': { label: 'Format', does: 'Indent the JSON so it’s easier to read. Nothing is saved.' },
   'etb.jsValidate': { label: 'Validate', does: 'Check the JSON against the tree’s rules without saving it.' },
   'etb.jsApply': { label: 'Apply changes', does: 'Replace the tree with this JSON. It saves right away.', who: 'edit' },
@@ -18146,13 +18256,29 @@ HELP.words({
 
   /* an experiment's results (in its sheet) */
   'etb.removeResult': { label: 'Remove result', does: 'Take this possible result off the experiment.', who: 'edit' },
-  'etb.removeCriterion': { label: 'Remove criterion', does: 'Take this criterion off the result.', who: 'edit' },
-  'etb.addCriterion': { label: 'Add criterion', does: 'Add a criterion to this result: a key read, a comparison and a value. The result is a hit when its criteria hold.', who: 'edit' },
+  'etb.cell': { act: 'Click for the next', label: 'A result’s cell', does: 'What this key read must do for the result to match: Hit, Miss or Any. A click goes to the next; a condition on the value (like 15 to 80 mV) comes back after Any.', who: 'edit', off: 'Read-only view: the cells can’t be changed here.' },
+  'etb.lead': { act: 'Click to change', label: 'Leads to', does: 'What happens after this result: the next experiment, a repeat, an end, or not decided yet.', who: 'edit', off: 'Read-only view: what follows can’t be changed here.' },
+  'etb.leadNew': { label: 'New experiment…', does: 'Write the next experiment step by step. It’s made and linked to this result.', who: 'edit' },
+  'etb.leadExp': { label: 'An experiment in the tree', does: 'Make this experiment the one after this result. One already after another result moves here.', who: 'edit' },
+  'etb.leadRepeat': { label: 'Repeat', does: 'Add a linked copy of this experiment, to run again, after this result. Its results start not decided.', who: 'edit' },
+  'etb.leadEnd': { label: 'An end', does: 'End the branch here: target achieved, conduct an FMEA, or halt.', who: 'edit' },
+  'etb.leadOpen': { label: 'Not decided yet', does: 'Leave the branch open. The tree shows it as not decided.', who: 'edit' },
+  'etb.gapAdd': { label: 'Add a result for it', does: 'Add a result for this outcome, its cells filled in. Name it and say where it leads.', who: 'edit' },
+  'etb.gapLeave': { label: 'Leave it', does: 'Leave this outcome without a result. If it happens, the step is recorded as unanticipated.', who: 'edit' },
+  'etb.ovFix': { label: 'Fix the overlap', does: 'Narrow one result’s condition, or make the two results one, so only one result matches.', who: 'edit' },
+  'etb.ovLeave': { label: 'Leave it', does: 'Keep both results. If both match, you pick one at Conclude.', who: 'edit' },
+  'etb.clearOrphans': { label: 'Remove the condition', does: 'Take off a condition whose key read was removed, so the result can match again.', who: 'edit' },
+  'etb.leftUndo': { label: 'Undo', does: 'Put this outcome back on the list to check.', who: 'edit' },
   'etb.amend': { label: 'Amend', does: 'Change the recorded conclusion, with the reason. The audit log keeps both.', who: 'edit' },
   'etb.saveAmendment': { label: 'Save amendment', does: 'Save the amended conclusion and its reason in the audit log.', who: 'edit' },
   'etb.removeStageGateFlag': { label: 'Remove stage-gate flag', does: 'Stop this result clearing that stage-gate target.', who: 'edit' },
   'etb.addStageGate': { label: 'Add stage-gate', does: 'Flag a stage-gate target this result clears when it’s observed.', who: 'edit' },
   'etb.resOpenNext': { label: 'Open the next experiment', does: 'Open the experiment this result leads to.' },
+  'etb.goAfter': { label: 'The result it follows', does: 'Open the experiment this one follows, at that result.' },
+  'etb.conclude': { label: 'Conclude…', does: 'Record the outcome: the values measured and the result they support. The experiment is then complete.', who: 'edit' },
+  'etb.guide': { label: 'Step by step', does: 'Write this experiment in the writer, a step at a time: what you’ll try, measure, could see and what happens next.', who: 'edit' },
+  'etb.more': { label: 'More', does: 'Clear the recorded outcome, edit the raw JSON, or delete the experiment.' },
+  'etb.unlink': { label: 'Unlink', does: 'Stop this key read following its KPI. It keeps the name and unit; its readings no longer come from the KPI.', who: 'edit' },
 
   /* the experiment's sheet */
   'etb.oRelink': { label: 'Link again', does: 'Make this overridden field follow the source experiment again.', who: 'edit' },
@@ -18160,17 +18286,32 @@ HELP.words({
   'etb.linkEveryFieldAgain': { label: 'Link every field again', does: 'Drop every override, so the whole experiment follows its source again.', who: 'edit' },
   'etb.removeKeyRead': { label: 'Remove key read', does: 'Take this key read off the experiment.', who: 'edit' },
   'etb.addKeyRead': { label: 'Add key read', does: 'Add a measurement this experiment needs, with its unit.', who: 'edit' },
-  'etb.linkKPI': { label: 'Link a KPI', does: 'Link a key read to a KPI, so its readings come from there.', who: 'edit' },
+  'etb.linkKPI': { label: 'Link a KPI', does: 'Add a key read linked to a KPI: it takes the KPI’s name, unit and target, and its readings come from there.', who: 'edit' },
   'etb.linkKeyReadKPI': { label: 'A KPI', does: 'Link the key read to this KPI.', who: 'edit' },
-  'etb.addResult': { label: 'Add result', does: 'Add a possible result: its criteria, its conclusion and where it leads.', who: 'edit' },
+  'etb.addResult': { label: 'Add result', does: 'Add a possible result: a row with a cell for each key read, its conclusion and where it leads. It starts with the first outcome no result takes.', who: 'edit' },
   'etb.clearRecordedOutcome': { label: 'Clear the recorded outcome', does: 'Take back the outcome recorded for this experiment. The tree goes back to it as the current step.', who: 'edit' },
   'etb.deleteExperiment': { label: 'Delete experiment', does: 'Delete this experiment from the tree. You’re asked first, with what leads to it.', who: 'edit' },
-  'etb.rawToggle': { label: 'Edit raw JSON', does: 'Show or hide this experiment as JSON, to edit by hand.', who: 'edit' },
+  'etb.rawToggle': { label: 'Edit raw JSON', does: 'Show or hide this experiment as JSON, to edit by hand.' },
   'etb.apply': { label: 'Apply', does: 'Replace the experiment with this JSON. It saves right away.', who: 'edit' },
-  'etb.openWholeExperiment': { label: 'Open the whole experiment', does: 'Show every part of the experiment, not just its results.' },
   'etb.detEdit': { label: 'Edit results', does: 'Open the experiment in its editor, to record or change its results.' },
   'etb.rOpen': { label: 'Open', does: 'Open the experiment this issue is about.' },
   'etb.saveName': { label: 'Save name', does: 'Record your entries under this name, in “recorded by” and the audit log. Kept in this browser.' },
+  /* the writer (a dialog) */
+  'etb.wStep': { act: 'Click to go back to it', label: 'A step', does: 'A step of the writer. A step done can be opened again to change it.', off: 'A step not reached yet. Next takes you there.' },
+  'etb.wChange': { label: 'Change', does: 'Go back to this step to change it.' },
+  'etb.wPick': { act: 'Click to choose', label: 'A result to follow', does: 'The new experiment is what happens after this result. One that leads somewhere now will lead to the new experiment instead.' },
+  'etb.wTemplate': { label: 'Start from', does: 'A template fills in the key reads, the results and what each leads to. Everything stays yours to change.', off: 'Repeat a run copies the experiment it follows, so it needs a result to follow, and an experiment that exists can’t become a repeat.' },
+  'etb.wSuggest': { label: 'Add from', does: 'Add a key read from the experiment it follows, or one linked to an objective KPI with its target.' },
+  'etb.wAddRead': { label: 'Add key read', does: 'Add a key read of your own: what you’ll measure and its pass value.' },
+  'etb.wRemoveRead': { label: 'Remove key read', does: 'Take this key read out. Its cells go from the outcomes.' },
+  'etb.wCell': { act: 'Click for the next', label: 'An outcome’s cell', does: 'What this key read does in this outcome: Hit, Miss or Any. A click goes to the next.', off: 'Another result counts as this one, or this one counts as another: change Same as to change its cells.' },
+  'etb.wSame': { label: 'Same as', does: 'Count this outcome as another result: its mix widens that result, and it isn’t a result of its own.' },
+  'etb.wAddRow': { label: 'Add result', does: 'Add a result, starting with an outcome no result takes yet.' },
+  'etb.wRemoveRow': { label: 'Remove result', does: 'Take this result out of the experiment.' },
+  'etb.wNextKind': { label: 'What happens next', does: 'After this result: a new experiment, made and linked; one already in the tree; an end; or not decided yet.', off: 'There’s no other experiment in the tree to go to yet, or the tree has no ends in its settings.' },
+  'etb.wBack': { label: 'Back', does: 'Go back a step. Nothing is lost.' },
+  'etb.wNext': { label: 'Next', does: 'Go to the next step. The last step creates or saves the experiment, linked, in one change; anything it’s missing is named first.', who: 'edit' },
+  'etb.wNow': { label: 'Create now', does: 'Add the experiment with what’s written so far, to finish later: a next step can be logged with just a name. What it’s missing is named first, and you can add it anyway.', who: 'edit', find: 'just a name, unfinished, log a next step' },
   'etb.clearAllData': { label: 'Clear all data', does: 'Delete every experiment in this logic tree and leave a blank tree. Saved at once; the objective’s other trees aren’t touched.', who: 'edit' }
 });
 
@@ -33071,6 +33212,8 @@ const STEP = (function () {
   /* one key read's controls (value button, inline editor, readings popover) for a page that draws its own rows:
      My Projects' experiment rows (apps/mine). The same function and state as the cards above. */
   S.keyReadRow = (C, ctx, entry, exp, k) => rowVM(C, ctx, entry, exp, k);
+  /* the recorder from elsewhere: the logic tree's experiment sheet has Conclude… in its header */
+  S.openRecorder = openRecorder;
 })(STEP);
 
 /* ---------------------------------------------------------- the item card (December 9; kit/items.js)
@@ -33256,7 +33399,7 @@ const ETB = (function () {
           edges.push({ data: { id: 'edge_' + eid + '_' + r.id + '_' + nextId, source: eid, target: nextId, label: lbl, viaKind: 'result', expId: eid, resultId: r.id, branchState: bs, observed: !!observed, acc: accN > 0, accRealized: accR } });
         } else {
           const nn = 'nonext_' + eid + '_' + r.id;
-          nodes.push({ data: { id: nn, kind: 'nonext', label: 'No next step', branchState: bs } });
+          nodes.push({ data: { id: nn, kind: 'nonext', label: 'Not decided', branchState: bs, expId: eid, resultId: r.id } });
           edges.push({ data: { id: 'edge_' + eid + '_' + r.id + '_' + nn, source: eid, target: nn, label: r.label || '', viaKind: 'result', expId: eid, resultId: r.id, branchState: bs, observed: !!observed, acc: accN > 0, accRealized: accR } });
         }
       }
@@ -33271,7 +33414,7 @@ const ETB = (function () {
           edges.push({ data: { id: 'edge_' + eid + '_' + ao.result_id + '_' + nextId, source: eid, target: nextId, label: ao.result_id, viaKind: 'sentinel', branchState: bs, observed: true } });
         } else {
           const nn = 'nonext_' + eid + '_' + ao.result_id;
-          nodes.push({ data: { id: nn, kind: 'nonext', label: 'No next step', branchState: bs } });
+          nodes.push({ data: { id: nn, kind: 'nonext', label: 'Not decided', branchState: bs, expId: eid, resultId: ao.result_id, sentinel: true } });
           edges.push({ data: { id: 'edge_' + eid + '_' + ao.result_id + '_' + nn, source: eid, target: nn, label: ao.result_id, viaKind: 'sentinel', branchState: bs, observed: true } });
         }
       }
@@ -33736,6 +33879,452 @@ const ETB = (function () {
     return TESTS.map((t) => { try { t.fn(); return { name: t.name, pass: true, error: '' }; } catch (e) { return { name: t.name, pass: false, error: String(e && e.message ? e.message : e) }; } });
   }
 
+  /* ================================================================
+     WRITING (December 9, the A + C build; claude/experiment-writing-proposals.md)
+     An experiment's results as a table: a cell per key read, Hit, Miss, Any (no criterion on that read: today's
+     Not used) or conditions on the value (today's Add criterion; "15 to 80" is two of them, > 15 and ≤ 80, since
+     the engine reads a result's criteria as all-must-hold). Coverage: the outcomes no result takes (gaps) and the
+     ones two results take (overlaps), worked out as etbMatchResults would match them. The writer's apply makes or
+     rewrites an experiment from the guided steps in one edit.
+     ================================================================ */
+  const isNum = (v) => v !== '' && v != null && String(v).trim() !== '' && isFinite(Number(v));
+  const fnum = (x) => String(+(+x).toFixed(6));
+  const krReady = (k) => !!k && isNum(k.critical_value) && ((k.direction || '>=') !== 'range' || isNum(k.critical_value_hi));
+  const krPasses = (k, x) => etbApplyOp(k.direction || '>=', x, k.critical_value, k.critical_value_hi);
+  const critsOf = (r) => (r && Array.isArray(r.criteria) ? r.criteria : []);
+  /* a result's cell on a key read: 'hit' | 'miss' | 'any' | { status, conds: [{ op, value }] } */
+  function cellOf(res, krId) {
+    const cs = critsOf(res).filter((c) => c && c.key_read_id === krId);
+    if (!cs.length) return 'any';
+    const st = cs.find((c) => typeof c.status === 'string');
+    const conds = cs.filter((c) => typeof c.status !== 'string').map((c) => ({ op: c.op || '>', value: c.value == null ? '' : String(c.value) }));
+    if (st && !conds.length) return st.status === 'miss' ? 'miss' : 'hit';
+    return { status: st ? (st.status === 'miss' ? 'miss' : 'hit') : null, conds: conds };
+  }
+  const cellKey = (c) => (c && typeof c === 'object' ? JSON.stringify(c) : String(c || 'any'));
+  function condsText(conds, unit) {
+    const u = unit ? ' ' + unit : '';
+    const lo = conds.find((c) => c.op === '>' || c.op === '>='), hi = conds.find((c) => c.op === '<' || c.op === '<=');
+    if (conds.length === 2 && lo && hi) return lo.value + ' to ' + hi.value + u;
+    return conds.map((c) => opLabel(c.op) + ' ' + c.value + u).join(', ');
+  }
+  function cellText(cell, unit) {
+    if (cell === 'hit') return 'Hit';
+    if (cell === 'miss') return 'Miss';
+    if (!cell || cell === 'any') return 'Any';
+    const t = condsText(cell.conds || [], unit);
+    return cell.status ? (cell.status === 'hit' ? 'Hit, ' : 'Miss, ') + t : t;
+  }
+  /* the criteria a cell stands for */
+  function cellCriteria(krId, cell) {
+    const out = [];
+    if (cell === 'hit' || cell === 'miss') out.push({ key_read_id: krId, status: cell });
+    else if (cell && typeof cell === 'object') {
+      if (cell.status === 'hit' || cell.status === 'miss') out.push({ key_read_id: krId, status: cell.status });
+      (cell.conds || []).forEach((c) => out.push({ key_read_id: krId, op: c.op || '>', value: String(c.value) }));
+    }
+    return out;
+  }
+  /* rewrite one read's criteria on a result, in the place its first one had (the rest keep their order) */
+  function putCell(r, krId, cell) {
+    const cs = critsOf(r);
+    const at = cs.findIndex((c) => c && c.key_read_id === krId);
+    const keep = cs.filter((c) => !c || c.key_read_id !== krId);
+    const add = cellCriteria(krId, cell);
+    const pos = at < 0 ? keep.length : cs.slice(0, at).filter((c) => !c || c.key_read_id !== krId).length;
+    r.criteria = keep.slice(0, pos).concat(add, keep.slice(pos));
+  }
+  function setCell(tree, expId, resultId, krId, cell, opts) {
+    const exp = tree.experiments[expId]; if (!exp) return;
+    const r = (exp.possible_results || []).find((x) => x.id === resultId); if (!r) return;
+    const before = cellKey(cellOf(r, krId));
+    putCell(r, krId, cell);
+    markOverride(exp, 'possible_results');
+    const after = cellKey(cellOf(r, krId));
+    if (exp.status === 'complete' && before !== after) pushAudit(exp, 'possible_results.' + resultId + '.criteria', before, after, 'amend', (opts && opts.reason) || null, (opts && opts.user) || '');
+  }
+  /* why a result can never match by itself: no criteria at all (the engine's no-criteria), or a criterion with no key read */
+  function neverMatches(exp, r) {
+    const cs = critsOf(r);
+    if (!cs.length) return 'none';
+    const ids = new Set((exp.key_reads || []).map((k) => k.id));
+    if (cs.some((c) => !c || !c.key_read_id || !ids.has(c.key_read_id))) return 'orphan';
+    return '';
+  }
+  /* does a result's criteria on one read take a point (every criterion on it holds) */
+  function readTakes(r, k, p) {
+    return critsOf(r).filter((c) => c && c.key_read_id === k.id).every((c) => {
+      if (typeof c.status === 'string') return p.x == null ? (p.hit === (c.status === 'hit')) : (krPasses(k, p.x) === (c.status === 'hit'));
+      if (p.x == null || !isNum(c.value)) return false;
+      return etbApplyOp(c.op || '>', p.x, c.value);
+    });
+  }
+  /* a read's values in intervals no result can tell apart: its pass condition and the values its conditions use */
+  function coverIntervals(k, rows) {
+    if (!krReady(k)) return [{ hit: true, abs: true, lo: null, hi: null, pts: [{ x: null, hit: true }] }, { hit: false, abs: true, lo: null, hi: null, pts: [{ x: null, hit: false }] }];
+    const ts = [Number(k.critical_value)];
+    if ((k.direction || '') === 'range') ts.push(Number(k.critical_value_hi));
+    rows.forEach((r) => critsOf(r).forEach((c) => { if (c && c.key_read_id === k.id && typeof c.status !== 'string' && isNum(c.value)) ts.push(Number(c.value)); }));
+    const t = Array.from(new Set(ts)).sort((a, b) => a - b);
+    const span = Math.max(1e-6, (t[t.length - 1] - t[0]) || Math.abs(t[0]) || 1);
+    const pts = [{ x: t[0] - span, lo: -Infinity, hi: t[0], loIn: false, hiIn: false }];
+    t.forEach((ti, i) => {
+      pts.push({ x: ti, lo: ti, hi: ti, loIn: true, hiIn: true });
+      if (i < t.length - 1) pts.push({ x: (ti + t[i + 1]) / 2, lo: ti, hi: t[i + 1], loIn: false, hiIn: false });
+    });
+    pts.push({ x: t[t.length - 1] + span, lo: t[t.length - 1], hi: Infinity, loIn: false, hiIn: false });
+    const sig = (p) => [krPasses(k, p.x)].concat(rows.map((r) => readTakes(r, k, p))).join(',');
+    const runs = [];
+    pts.forEach((p) => {
+      const s = sig(p), last = runs[runs.length - 1];
+      if (last && last.sig === s) { last.hi = p.hi; last.hiIn = p.hiIn; last.pts.push(p); }
+      else runs.push({ sig: s, hit: krPasses(k, p.x), lo: p.lo, hi: p.hi, loIn: p.loIn, hiIn: p.hiIn, pts: [p] });
+    });
+    /* runs no result tells apart are one outcome (a range's under and over are both its miss) */
+    const out = [];
+    runs.forEach((r) => { const c = out.find((x) => x.sig === r.sig); if (c) { c.parts.push(r); c.pts = c.pts.concat(r.pts); } else out.push(Object.assign({}, r, { parts: [r] })); });
+    return out;
+  }
+  function shortRead(k) {
+    const s = String((k && k.name) || '').trim();
+    if (!s) return 'A key read';
+    if (s.length <= 20) return s;
+    const w = s.split(/\s+/).slice(0, 3);
+    while (w.length > 1 && /^(at|from|of|in|on|for|to|with|after|per|by|and|the)$/i.test(w[w.length - 1])) w.pop();
+    return w.join(' ');
+  }
+  const lowerFirst = (s) => (/^[A-Z]{2}|^[A-Z][\d-]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+  function sideText(k, hit) {
+    const u = k.unit ? ' ' + k.unit : '', v = k.critical_value, v2 = k.critical_value_hi, d = k.direction || '>=';
+    if (!krReady(k)) return hit ? 'hits' : 'misses';
+    if (d === '<=') return hit ? 'within ' + v + u : 'over ' + v + u;
+    if (d === '<') return hit ? 'under ' + v + u : v + u + ' or more';
+    if (d === '>=') return hit ? v + u + ' or more' : 'under ' + v + u;
+    if (d === '>') return hit ? 'over ' + v + u : v + u + ' or less';
+    if (d === 'range') return (hit ? 'within ' : 'outside ') + v + ' to ' + v2 + u;
+    return (hit ? 'at ' : 'not ') + v + u;
+  }
+  function partText(k, it) {
+    const u = k.unit ? ' ' + k.unit : '';
+    if (it.lo === -Infinity) return 'under ' + fnum(it.hi) + u;
+    if (it.hi === Infinity) return 'over ' + fnum(it.lo) + u;
+    if (it.lo === it.hi) return 'at ' + fnum(it.lo) + u;
+    return fnum(it.lo) + ' to ' + fnum(it.hi) + u;
+  }
+  function ivText(k, it, ivs) {
+    if (it.abs) return it.hit ? 'hits' : 'misses';
+    if (ivs.filter((x) => x.hit === it.hit).length === 1) return sideText(k, it.hit);
+    return it.parts.map((x) => partText(k, x)).join(' or ');
+  }
+  function ivConds(it) {
+    if (it.parts && it.parts.length > 1) it = it.parts[0];
+    if (it.lo === it.hi) return [{ op: '=', value: fnum(it.lo) }];
+    const out = [];
+    if (it.lo !== -Infinity) out.push({ op: it.loIn ? '>=' : '>', value: fnum(it.lo) });
+    if (it.hi !== Infinity) out.push({ op: it.hiIn ? '<=' : '<', value: fnum(it.hi) });
+    return out;
+  }
+  /* a pattern is one index per read: an interval, '*' (every one), or 'H' / 'M' (that side, split by conditions) */
+  function mergeCombos(list, iv) {
+    let pats = list.map((c) => c.slice());
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < iv.length; j++) {
+        const groups = {};
+        pats.forEach((p) => { if (typeof p[j] !== 'number') return; const key = p.map((x, i) => (i === j ? '_' : x)).join(','); (groups[key] = groups[key] || []).push(p); });
+        Object.keys(groups).forEach((key) => {
+          const g = groups[key], have = new Set(g.map((p) => p[j]));
+          let into = null, from = null;
+          if (have.size === iv[j].length) { into = '*'; from = g; }
+          else [false, true].forEach((hit) => {
+            const ks = iv[j].map((x, i) => (x.hit === hit ? i : -1)).filter((i) => i >= 0);
+            if (into || ks.length < 2 || !ks.every((i) => have.has(i))) return;
+            into = hit ? 'H' : 'M';
+            from = g.filter((p) => ks.indexOf(p[j]) >= 0);
+          });
+          if (!into) return;
+          pats = pats.filter((p) => from.indexOf(p) < 0);
+          const q = from[0].slice();
+          q[j] = into;
+          pats.push(q);
+        });
+      }
+    }
+    const seen = {};
+    pats.forEach((p) => { seen[p.join(',')] = p; });
+    return Object.keys(seen).sort().map((k) => seen[k]);
+  }
+  function patText(pat, rr, iv) {
+    const parts = [];
+    pat.forEach((x, j) => {
+      if (x === '*') return;
+      const t = x === 'H' || x === 'M' ? sideText(rr[j], x === 'H') : ivText(rr[j], iv[j][x], iv[j]);
+      parts.push((parts.length ? lowerFirst(shortRead(rr[j])) : shortRead(rr[j])) + ' ' + t);
+    });
+    if (!parts.length) return 'Any outcome';
+    if (parts.length === 2) return parts[0] + ' with ' + parts[1];
+    return parts.length < 2 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  }
+  function patCells(pat, reads, rr, iv) {
+    const cells = {};
+    reads.forEach((k) => { cells[k.id] = 'any'; });
+    pat.forEach((x, j) => {
+      if (x === '*') return;
+      if (x === 'H' || x === 'M') { cells[rr[j].id] = x === 'H' ? 'hit' : 'miss'; return; }
+      const it = iv[j][x];
+      cells[rr[j].id] = it.abs || iv[j].filter((y) => y.hit === it.hit).length === 1 ? (it.hit ? 'hit' : 'miss') : { status: null, conds: ivConds(it) };
+    });
+    return cells;
+  }
+  /* two results one result can say: one takes all the other does, or they differ on one read, a Hit against a Miss */
+  function unionCells(a, b, reads) {
+    const covers = (x, y) => x === 'any' || x === y;
+    const ka = {}, kb = {};
+    reads.forEach((k) => { ka[k.id] = cellKey(a[k.id]); kb[k.id] = cellKey(b[k.id]); });
+    if (reads.every((k) => covers(ka[k.id], kb[k.id]))) return Object.assign({}, a);
+    if (reads.every((k) => covers(kb[k.id], ka[k.id]))) return Object.assign({}, b);
+    let diff = null;
+    for (const k of reads) {
+      const x = ka[k.id], y = kb[k.id];
+      if (x === y) continue;
+      if (diff || !((x === 'hit' && y === 'miss') || (x === 'miss' && y === 'hit'))) return null;
+      diff = k.id;
+    }
+    const out = Object.assign({}, a);
+    if (diff) out[diff] = 'any';
+    return out;
+  }
+  const cellsOf = (exp, r) => { const o = {}; (exp.key_reads || []).forEach((k) => { o[k.id] = cellOf(r, k.id); }); return o; };
+  /* an overlap's fix, where one exists: a whole side on one result against a condition inside it on the other
+     narrows the side to what's left (EXP-1: Miss against "over 80" becomes 15 to 80); two rows one row can say
+     become one */
+  function overlapFix(exp, a, b, rr, iv) {
+    for (let j = 0; j < rr.length; j++) {
+      const k = rr[j], ca = cellOf(a, k.id), cb = cellOf(b, k.id);
+      const narrow = (side, other) => {
+        const rest = iv[j].filter((x) => !x.abs && x.hit === (side === 'hit') && !readTakes(other, k, x.pts[0]));
+        return rest.length === 1 ? { status: null, conds: ivConds(rest[0]) } : null;
+      };
+      if ((ca === 'hit' || ca === 'miss') && cb && typeof cb === 'object' && !cb.status) { const c = narrow(ca, b); if (c) return { kind: 'narrow', resultId: a.id, krId: k.id, cell: c, label: 'Make it ' + condsText(c.conds, k.unit) }; }
+      if ((cb === 'hit' || cb === 'miss') && ca && typeof ca === 'object' && !ca.status) { const c = narrow(cb, a); if (c) return { kind: 'narrow', resultId: b.id, krId: k.id, cell: c, label: 'Make it ' + condsText(c.conds, k.unit) }; }
+    }
+    const u = unionCells(cellsOf(exp, a), cellsOf(exp, b), exp.key_reads || []);
+    if (u) return { kind: 'merge', keep: a.id, drop: b.id, cells: u, label: 'Make them one result' };
+    return null;
+  }
+  /* what the results cover: { total, covered, gaps: [{ key, text, cells }], overlaps: [{ key, a, b, text, fix }],
+     never: [{ id, label, why }] } */
+  function coverage(exp) {
+    const reads = exp.key_reads || [];
+    const all = exp.possible_results || [];
+    const never = all.map((r) => ({ r: r, why: neverMatches(exp, r) })).filter((x) => x.why).map((x) => ({ id: x.r.id, label: x.r.label || '', why: x.why }));
+    const rows = all.filter((r) => !neverMatches(exp, r));
+    if (!rows.length) return { total: 0, covered: 0, gaps: [], overlaps: [], never: never, empty: !all.length };
+    const rr = reads.filter((k) => rows.some((r) => cellOf(r, k.id) !== 'any'));
+    const iv = rr.map((k) => coverIntervals(k, rows));
+    let combos = [[]];
+    iv.forEach((list) => { const nx = []; combos.forEach((c) => list.forEach((_, i) => nx.push(c.concat(i)))); combos = nx; });
+    if (combos.length > 4096) return { total: combos.length, covered: combos.length, gaps: [], overlaps: [], never: never, big: true };
+    const takes = (r, c) => rr.every((k, j) => readTakes(r, k, iv[j][c[j]].pts[0]));
+    const open = [], both = {};
+    combos.forEach((c) => {
+      const hit = rows.filter((r) => takes(r, c));
+      if (!hit.length) { open.push(c); return; }
+      for (let i = 0; i < hit.length; i++) for (let m = i + 1; m < hit.length; m++) {
+        const key = hit[i].id + '|' + hit[m].id;
+        (both[key] = both[key] || { a: hit[i], b: hit[m], combos: [] }).combos.push(c);
+      }
+    });
+    const rkey = rr.map((k) => k.id).join(',');
+    const gaps = mergeCombos(open, iv).map((p) => ({ key: 'g:' + rkey + ':' + p.join(','), text: patText(p, rr, iv), cells: patCells(p, reads, rr, iv) }));
+    const overlaps = Object.keys(both).map((key) => {
+      const o = both[key];
+      return { key: 'o:' + key, a: o.a.id, b: o.b.id, aLabel: o.a.label || '', bLabel: o.b.label || '', text: mergeCombos(o.combos, iv).map((p) => patText(p, rr, iv)).join('; '), fix: overlapFix(exp, o.a, o.b, rr, iv) };
+    });
+    return { total: combos.length, covered: combos.length - open.length, gaps: gaps, overlaps: overlaps, never: never };
+  }
+  /* every mix of hits and misses on up to four reads, the all-hit one first, then by misses */
+  function mixes(reads) {
+    if (!reads.length || reads.length > 4) return [];
+    const out = [];
+    for (let b = 0; b < (1 << reads.length); b++) {
+      const cells = {};
+      reads.forEach((k, i) => { cells[k.id] = (b >> (reads.length - 1 - i)) & 1 ? 'miss' : 'hit'; });
+      out.push({ cells: cells, n: reads.filter((k) => cells[k.id] === 'miss').length, b: b });
+    }
+    return out.sort((x, y) => x.n - y.n || x.b - y.b).map((x) => x.cells);
+  }
+  /* the writer's rows as results: a row made the same as another widens that one */
+  function effectiveRows(rows, reads) {
+    const out = rows.filter((r) => !r.same).map((r) => Object.assign({}, r, { cells: Object.assign({}, r.cells), members: [r.id] }));
+    rows.forEach((r) => {
+      if (!r.same) return;
+      const t = out.find((x) => x.id === r.same);
+      if (!t) return;
+      const u = unionCells(t.cells, r.cells, reads);
+      if (u) t.cells = u;
+      t.members.push(r.id);
+    });
+    return out;
+  }
+  /* rows as results, for coverage while writing */
+  function rowsAsExp(reads, rows) {
+    return { key_reads: reads, possible_results: rows.map((r) => {
+      const criteria = [];
+      reads.forEach((k) => { cellCriteria(k.id, r.cells[k.id] == null ? 'any' : r.cells[k.id]).forEach((c) => criteria.push(c)); });
+      (r.extra || []).forEach((c) => criteria.push(c));
+      return { id: r.id, label: r.label || '', criteria: criteria };
+    }) };
+  }
+  /* a fresh writer id */
+  let WSEQ = 0;
+  const wid = (p) => 'w_' + p + '_' + (++WSEQ);
+  /* templates: they fill in the plan's shape, the key reads, the results and what each leads to */
+  function templateFill(kind, tree, after) {
+    const exps = (tree && tree.experiments) || {};
+    const pe = after && exps[after.exp];
+    const base = pe && (pe.key_reads || []).length ? pe.key_reads[0] : null;
+    const copyRead = (k, name) => Object.assign(JSON.parse(JSON.stringify(k)), { id: wid('kr'), name: name == null ? k.name : name });
+    const blank = (name) => ({ id: wid('kr'), name: name || '', unit: '', critical_value: '', critical_value_hi: '', direction: '<=' });
+    const row = (label, concl, cells) => ({ id: wid('x'), label: label, concl: concl, cells: cells, same: null, extra: [] });
+    if (kind === 'gonogo') {
+      const k = base ? copyRead(base) : blank('');
+      const go = row('Go', 'It passes. Carry on.', { [k.id]: 'hit' }), no = row('No-go', 'It fails. Stop here and say why.', { [k.id]: 'miss' });
+      return { reads: [k], rows: [go, no], next: { [go.id]: { k: 'new', name: '' }, [no.id]: { k: 'end', t: 'halt' } } };
+    }
+    if (kind === 'cause') {
+      const c = blank(''), s = base ? copyRead(base) : blank('');
+      const gone = row('Symptom gone', 'The symptom is gone. The earlier result didn’t hold.', { [c.id]: 'any', [s.id]: 'hit' });
+      const found = row('Cause found', 'This is the cause. Fix it next.', { [c.id]: 'miss', [s.id]: 'miss' });
+      const not = row('Not this cause', 'Rule it out and look for the next cause.', { [c.id]: 'hit', [s.id]: 'miss' });
+      return {
+        reads: [c, s], rows: [gone, found, not], causeId: c.id,
+        next: { [gone.id]: { k: 'end', t: 'target_achieved' }, [found.id]: { k: 'new', name: 'Fix the cause' }, [not.id]: { k: 'new', name: 'Look for the next cause' } }
+      };
+    }
+    if (kind === 'compare') {
+      const a = base ? copyRead(base, (base.name || 'Measure') + ', build A') : blank('Build A'), b = base ? copyRead(base, (base.name || 'Measure') + ', build B') : blank('Build B');
+      delete a.source_kpi_gid; delete b.source_kpi_gid;
+      const both = row('Both pass', 'Either build will do. Keep A, the one in use.', { [a.id]: 'hit', [b.id]: 'hit' });
+      const onlyB = row('Only B passes', 'Build B fixes it. Move to B.', { [a.id]: 'miss', [b.id]: 'hit' });
+      const onlyA = row('Only A passes', 'B is worse. Keep A.', { [a.id]: 'hit', [b.id]: 'miss' });
+      const neither = row('Neither passes', 'Neither build is good enough.', { [a.id]: 'miss', [b.id]: 'miss' });
+      return {
+        reads: [a, b], rows: [both, onlyB, onlyA, neither], toggle: 'Build: A (as built) vs B',
+        next: { [both.id]: { k: 'end', t: 'target_achieved' }, [onlyB.id]: { k: 'new', name: 'Move to build B' }, [onlyA.id]: { k: 'end', t: 'target_achieved' }, [neither.id]: { k: 'end', t: 'conduct_fmea' } }
+      };
+    }
+    if (kind === 'repeat' && pe) {
+      /* a linked copy (makeRepeat): the source's own key-read ids, so the repeat follows it until changed */
+      const reads = JSON.parse(JSON.stringify(pe.key_reads || []));
+      const rows = (pe.possible_results || []).map((r) => {
+        const cells = {}; reads.forEach((k) => { cells[k.id] = cellOf(r, k.id); });
+        const extra = critsOf(r).filter((c) => !c || !c.key_read_id || !reads.some((k) => k.id === c.key_read_id));
+        return { id: wid('x'), src: r.id, label: r.label || '', concl: r.conclusion || '', cells: cells, same: null, extra: JSON.parse(JSON.stringify(extra)) };
+      });
+      const next = {}; rows.forEach((r) => { next[r.id] = { k: 'open' }; });
+      return { reads: reads, rows: rows, next: next, name: (pe.name || 'Experiment').replace(/ \(repeat\)$/, '') + ' (repeat)', hypothesis: pe.hypothesis || '', toggle: pe.toggle || '', test: pe.test || '', repeatOf: pe.id };
+    }
+    return { reads: [], rows: [], next: {} };
+  }
+  /* the writer's rows from an experiment that exists (Step by step, or one with only a name) */
+  function rowsFrom(exp) {
+    const ids = new Set((exp.key_reads || []).map((k) => k.id));
+    return (exp.possible_results || []).map((r) => {
+      const cells = {}; (exp.key_reads || []).forEach((k) => { cells[k.id] = cellOf(r, k.id); });
+      return { id: r.id, label: r.label || '', concl: r.conclusion || '', cells: cells, same: null, extra: JSON.parse(JSON.stringify(critsOf(r).filter((c) => !c || !c.key_read_id || !ids.has(c.key_read_id)))) };
+    });
+  }
+  function nextFrom(r) {
+    if (r.terminal) return { k: 'end', t: r.terminal.type };
+    const n = (r.next_experiment_ids || [])[0];
+    return n ? { k: 'exp', id: n } : { k: 'open' };
+  }
+  /* apply the writer in one edit: w = { mode: 'new' | 'edit', expId, after: { exp, res } | null, repeatOf, name,
+     hypothesis, toggle, test, reads, rows, next: { rowId: { k: 'new', name } | { k: 'exp', id } | { k: 'end', t } |
+     { k: 'open' } } }. Returns { id, code, made: [{ id, code }] }. */
+  function applyWriter(tree, w, opts) {
+    opts = opts || {};
+    const exps = tree.experiments || (tree.experiments = {});
+    const first = !Object.keys(exps).length;
+    let id;
+    if (w.mode === 'edit') { id = w.expId; if (!exps[id]) return null; }
+    else if (w.repeatOf && exps[w.repeatOf]) id = makeRepeat(tree, w.repeatOf);
+    else id = addExperiment(tree, { name: String(w.name || '').trim() || 'New experiment' });
+    const exp = exps[id];
+    const rep = !!(exp.repeat_of && exps[exp.repeat_of]);
+    const src = rep ? exps[exp.repeat_of] : null;
+    exp.name = String(w.name || '').trim() || exp.name;
+    ['hypothesis', 'toggle', 'test'].forEach((f) => {
+      const v = String(w[f] == null ? '' : w[f]);
+      if ((exp[f] || '') !== v) { exp[f] = v; markOverride(exp, f); }
+    });
+    /* key reads: a writer id becomes the experiment's own */
+    const idMap = {}, have = new Set();
+    const stem = String(id).replace(/^exp_/, '') || 'x';
+    w.reads.forEach((k) => { if (!/^w_/.test(k.id)) have.add(k.id); });
+    let n = 1;
+    const reads = w.reads.map((k) => {
+      let rid = k.id;
+      if (/^w_/.test(rid)) { do { rid = 'kr_' + stem + '_' + (n++); } while (have.has(rid)); have.add(rid); }
+      idMap[k.id] = rid;
+      const out = Object.assign({}, k, { id: rid });
+      ['unit', 'critical_value', 'critical_value_hi'].forEach((f) => { if (out[f] == null) out[f] = ''; });
+      if (!out.direction) out.direction = '>=';
+      return out;
+    });
+    const readsKey = (ks) => JSON.stringify(ks.map((k) => [k.id, k.name, k.unit, k.direction, String(k.critical_value), String(k.critical_value_hi || ''), k.statistic || null, k.readCount || null, k.source_kpi_gid || null]));
+    if (!rep || readsKey(reads) !== readsKey(src.key_reads || [])) { exp.key_reads = reads; markOverride(exp, 'key_reads'); }
+    /* results: a writer row keeps its result's id when it has one */
+    const eff = effectiveRows(w.rows, w.reads);
+    const old = {}; (exp.possible_results || []).forEach((r) => { old[r.id] = r; });
+    const bySrc = {}; (exp.possible_results || []).forEach((r) => { if (r.source_result_id) bySrc[r.source_result_id] = r; });
+    const crit = (row) => { const cs = []; w.reads.forEach((k) => { cellCriteria(idMap[k.id], row.cells[k.id] == null ? 'any' : row.cells[k.id]).forEach((c) => cs.push(c)); }); (row.extra || []).forEach((c) => cs.push(c)); return cs; };
+    const results = [];
+    eff.forEach((row) => {
+      const was = old[row.id] || (row.src ? bySrc[row.src] : null);
+      const r = was ? Object.assign({}, was) : { id: null, label: '', criteria: [], conclusion: '', accomplishments: [], next_experiment_ids: [], terminal: null };
+      r.label = String(row.label || '').trim();
+      r.conclusion = String(row.concl || '');
+      r.criteria = crit(row);
+      r.rowId = row.id;
+      results.push(r);
+    });
+    const resKey = (rs) => JSON.stringify(rs.map((r) => [r.source_result_id || r.id, r.label, r.conclusion, r.criteria]));
+    const srcRes = rep ? (src.possible_results || []).map((r) => ({ source_result_id: r.id, label: r.label || '', conclusion: r.conclusion || '', criteria: r.criteria || [] })) : null;
+    if (rep && resKey(results) !== resKey(srcRes)) markOverride(exp, 'possible_results');
+    if (!rep) markOverride(exp, 'possible_results');
+    const ao = exp.actual_outcome;
+    exp.possible_results = [];
+    results.forEach((r) => {
+      if (!r.id) r.id = newResultId(tree, id);
+      const rowId = r.rowId; delete r.rowId;
+      exp.possible_results.push(r);
+      r._row = rowId;
+    });
+    if (ao && !isSentinel(ao.result_id) && !exp.possible_results.some((r) => r.id === ao.result_id)) exp.actual_outcome = null;
+    /* what each result leads to; a new experiment named in the step is made and linked */
+    const made = [], rowMap = {};
+    exp.possible_results.forEach((r) => {
+      const nx = w.next[r._row] || { k: 'open' };
+      const er = eff.find((x) => x.id === r._row);
+      (er ? er.members : [r._row]).forEach((m) => { rowMap[m] = r.id; });
+      delete r._row;
+      if (nx.k === 'new' && String(nx.name || '').trim()) {
+        const nid = addExperiment(tree, { name: String(nx.name).trim() });
+        made.push({ id: nid, code: exps[nid].code });
+        setResultLink(tree, id, r.id, { kind: 'next', expId: nid });
+      } else if (nx.k === 'exp' && exps[nx.id] && nx.id !== id) setResultLink(tree, id, r.id, { kind: 'next', expId: nx.id });
+      else if (nx.k === 'end') setResultLink(tree, id, r.id, { kind: 'terminal', type: nx.t || 'target_achieved' });
+      else setResultLink(tree, id, r.id, { kind: 'none' });
+    });
+    /* where it starts: the result it follows leads to it now */
+    if (w.mode !== 'edit' && w.after && exps[w.after.exp]) setResultLink(tree, w.after.exp, w.after.res, { kind: 'next', expId: id });
+    if (first || !tree.root_experiment_id || !exps[tree.root_experiment_id]) { if (!w.after) tree.root_experiment_id = tree.root_experiment_id && exps[tree.root_experiment_id] ? tree.root_experiment_id : id; }
+    return { id: id, code: exp.code, made: made, reads: idMap, rows: rowMap };
+  }
+  /* a key the writer made with its own ids (a gap or an overlap left as it is), in the saved experiment's ids */
+  const remapKey = (key, map) => String(key).split(/([:,|])/).map((t) => (Object.prototype.hasOwnProperty.call(map, t) ? map[t] : t)).join('');
+
   const core = {
     SCHEMA_VERSION, SENTINELS, isSentinel, enumerateEdges, childrenByParent, resolveParents, findRoots, effectiveRoot, selectedVia,
     computeReachability, resolveOutcome, traversedPath, terminalReached, branchState, buildGraphElements, toRenderElements,
@@ -33745,7 +34334,9 @@ const ETB = (function () {
     markOverride, OPS, opLabel, DIRS, critText, criteriaText, newKeyReadId, addKeyRead, removeKeyRead, setKeyReadField,
     addCriterion, removeCriterion, setCriterionField, setKeyReadStatus, validateTree, sampleTree, emptyTree, terminalTypes,
     lastAuditTs, currentExperiments, focusedSubgraph, buildFocusedTree, buildWaterfallModel, wfFitLabel, wfLabelLayout,
-    etbApplyOp, etbEvalCriterion, etbMatchResults, etbCritText, fmt, STAT_SHORT, runTests, TESTS, todayISO, nowIso
+    etbApplyOp, etbEvalCriterion, etbMatchResults, etbCritText, fmt, STAT_SHORT, runTests, TESTS, todayISO, nowIso,
+    cellOf, cellKey, cellText, condsText, cellCriteria, setCell, neverMatches, coverage, shortRead, unionCells, mixes, effectiveRows,
+    rowsAsExp, templateFill, rowsFrom, nextFrom, applyWriter, krReady, remapKey
   };
   return { core: core, setClock: setClock };
 })();
@@ -33841,10 +34432,21 @@ const ETB = (function () {
         if (k.objectiveId !== ctx.objId || k.hostType === 'task' || k.pull || (Array.isArray(k.calc) && k.calc.length) || seen[k.id]) return; seen[k.id] = 1;   // a pulled KPI takes no readings (mods/pull), nor an order's area or volume (worked out)
         const dir = RD.kpiDirection(k, AK);
         const lab = E.kpiHostLabel(ctx, k);
-        out.push({ gid: k.id, name: (RD.kpiName(k, AK) || k.id), unit: (RD.kpiUnit(k, AK) || ''), direction: ((dir === 'down' || dir === 'decrease') ? '<=' : '>='), label: lab.long, short: lab.short, group: GROUP[linkRank(k)] || 'Other' });
+        out.push({ gid: k.id, name: (RD.kpiName(k, AK) || k.id), unit: (RD.kpiUnit(k, AK) || ''), direction: ((dir === 'down' || dir === 'decrease') ? '<=' : '>='), label: lab.long, short: lab.short, group: GROUP[linkRank(k)] || 'Other', target: typeof RD.effTarget === 'function' ? RD.effTarget(k, AK) : (k.target == null ? null : k.target) });
       });
       return out;
     });
+  };
+  /* a key read linked to a KPI starts from the KPI's target: its direction and pass value (or the band, for a range) */
+  E.kpiRead = function (p, id) {
+    const t = p.target, num = (v) => (v == null || v === '' ? '' : String(v));
+    const k = { id: id, source_kpi_gid: p.gid, name: p.name || '', unit: p.unit || '', direction: p.direction || '>=', critical_value: '', critical_value_hi: '' };
+    if (t && typeof t === 'object') {
+      if (t.lo != null && t.hi != null && EXEC) Object.assign(k, { direction: 'range', critical_value: num(t.lo), critical_value_hi: num(t.hi) });
+      else if (t.lo != null) Object.assign(k, { direction: '>=', critical_value: num(t.lo) });
+      else if (t.hi != null) Object.assign(k, { direction: '<=', critical_value: num(t.hi) });
+    } else k.critical_value = num(t);
+    return k;
   };
   /* linked key reads show the KPI's name and unit (today's refreshLinkedKeyRead) */
   E.linkInfo = function (C, ctx, k) {
@@ -33982,12 +34584,21 @@ const ETB = (function () {
     opts = opts || {};
     const entry = E.entry(C, ctx, tid); const exp = entry && entry.view.experiments[expId];
     if (!exp) return;
+    /* an experiment with only a name opens in the writer (December 9) */
+    if (!opts.edit && !exp.actual_outcome && !C.isRo() && typeof E.written === 'function' && !E.written(exp)) { E.openWriterOn(C, ctx, entry.tid, expId, { push: !!opts.push }); return; }
     const kind = (exp.actual_outcome && !opts.edit) ? 'etb.detail' : 'etb.exp';
     const fn = opts.push ? 'pushSheet' : 'openSheet';
     C[fn](kind, { tid: entry.tid, expId: expId }, { f: {} });
   };
-  /* a result label in the graph opens the editor focused on that one result (today's single-result modal) */
-  E.openResult = function (C, ctx, tid, expId, resultId) { C.openSheet('etb.exp', { tid: tid, expId: expId, only: resultId }, { f: {} }); };
+  /* a Not decided in the graph opens the experiment's sheet at that result, its Leads to open; after an
+     unanticipated outcome, the sheet, where that outcome's Leads to is */
+  E.openLead = function (C, ctx, tid, expId, resultId, sentinel) {
+    if (sentinel) { E.open(C, ctx, tid, expId, { edit: true }); return; }
+    C.openSheet('etb.exp', { tid: tid, expId: expId }, { f: {}, hl: resultId });
+    if (!C.isRo()) C.setState({ menu: 'etb.lead:' + expId + ':' + resultId });
+  };
+  /* a result pill in the graph opens the experiment's sheet with that result's row picked out */
+  E.openResult = function (C, ctx, tid, expId, resultId) { C.openSheet('etb.exp', { tid: tid, expId: expId }, { f: {}, hl: resultId }); };
 
   /* ---------------------------------------------------------- inline fields (commit on blur / Enter) */
   E.fkey = (k) => String(k).replace(/[^A-Za-z0-9_-]/g, '_');
@@ -34009,6 +34620,17 @@ const ETB = (function () {
         else if (e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); drop(); if (opts.escClose !== false) C.dismissSheet(e); }
       }
     };
+  };
+  /* a change to how a sheet looks (a row picked out, a picker or a menu opened, a message): it moves the sheet's
+     baseline with it, so closing doesn't ask to discard what is already saved. Typing stays a change. */
+  E.viewDraft = function (C, patch) {
+    const st = (C.state.sheets || []).slice(); if (!st.length) return;
+    const top = st[st.length - 1];
+    const nd = Object.assign({}, top.d, patch);
+    let base = {}; try { base = JSON.parse(top.d0 || '{}') || {}; } catch (e) { base = {}; }
+    const b = {}; Object.keys(nd).forEach((k) => { if (hasOwn(patch, k)) b[k] = patch[k]; else if (hasOwn(base, k)) b[k] = base[k]; });
+    st[st.length - 1] = Object.assign({}, top, { d: nd, d0: JSON.stringify(b), err: '' });
+    C.setState({ sheets: st });
   };
   E.sel = function (value, options, onPick) {
     return { v: value == null ? '' : String(value), opts: options.map((o) => ({ v: String(o.value), label: String(o.label) })), on: (e) => onPick(e && e.target ? e.target.value : e) };
@@ -34095,7 +34717,8 @@ const ETB = (function () {
       o.text = n.label; o.cls = 'etb-gn k-term t-' + (n.termType || 'halt') + ' b-' + (n.branchState || 'pending');
       o.aria = 'Terminal: ' + n.label;
     } else if (n.kind === 'nonext') {
-      o.text = 'No next step'; o.cls = 'etb-gn k-nonext b-' + (n.branchState || 'pending');
+      o.text = 'Not decided'; o.cls = 'etb-gn k-nonext b-' + (n.branchState || 'pending');
+      o.aria = 'Not decided: what happens after this result';
     } else {
       o.text = n.text || n.label; o.acc = !!n.acc; o.cls = 'etb-gn k-pill b-' + (n.branchState || 'pending') + (n.accRealized ? ' acc-done' : '') + (n.observed ? ' obs' : '');
       o.aria = 'Result ' + o.text + (n.acc ? ', clears a stage-gate' : '');
@@ -34127,7 +34750,7 @@ const ETB = (function () {
   }
   function leadOptions(view, expId, withNew) {
     const types = view.terminal_types || {};
-    const o = [{ value: 'none', label: 'No next step' }];
+    const o = [{ value: 'none', label: 'Not decided yet' }];
     Object.keys(types).forEach((tk) => o.push({ value: 'term:' + tk, label: 'Terminal: ' + (types[tk].label || tk) }));
     Object.keys(view.experiments).filter((id) => id !== expId).forEach((id) => o.push({ value: 'exp:' + id, label: 'Go to ' + (view.experiments[id].code || id) }));
     if (withNew) { o.push({ value: 'new', label: 'Create a new experiment as the next step' }); o.push({ value: 'repeat', label: 'Run a repeat (linked copy)' }); }
@@ -34213,6 +34836,7 @@ const ETB = (function () {
         hasReach: !!r, reachW: r ? E.REACH[r] : '',
         isRepeat: !!exp.repeat_of, repeatOf: 'Repeat of ' + ((src && src.code) || exp.repeat_of || ''),
         hasVerdict: !!exp.hypothesis_verdict, verdict: 'Hypothesis ' + (exp.hypothesis_verdict || ''),
+        toWrite: !E.written(exp), hasCheck: E.written(exp) && E.toCheck(exp) > 0, checkText: E.toCheck(exp) + ' to check',
         hasHyp: !!exp.hypothesis, hyp: exp.hypothesis || '', hasTest: !!exp.test, test: exp.test || '',
         hasOutcome: !!ao, outcome: outcome, hasNotes: !!exp.notes, notes: exp.notes || '',
         open: () => E.open(C, ctx, entry.tid, eid)
@@ -34422,11 +35046,22 @@ const ETB = (function () {
       if (alsoOffsets) { patch.etb_off = Object.assign({}, C.state.etb_off || {}); delete patch.etb_off[key]; }
       C.setState(patch);
     };
+    const fr = C.state.etb_fresh;
+    const freshIds = fr && fr.key === key && C.now() - (fr.at || 0) < 15000 ? fr.ids || [] : [];
     const nodes = L.nodes.map((n) => {
       const b = E.nodeBox(n, L, types);
       b.isPillBtn = EXEC && b.isPill && !!(n.expId && n.resultId);
-      b.isStatic = !b.isExp && !b.isPillBtn;
+      b.isOpenBtn = EXEC && b.isNonext && !!(n.expId && n.resultId);
+      b.isStatic = !b.isExp && !b.isPillBtn && !b.isOpenBtn;
+      b.toWrite = false; b.hasCheck = false; b.checkText = '';
       if (b.isExp) {
+        const ex = view.experiments[n.id];
+        b.toWrite = !E.written(ex);
+        const nc = b.toWrite ? 0 : E.toCheck(ex);
+        b.hasCheck = nc > 0; b.checkText = nc + ' to check';
+        if (b.toWrite) b.cls += ' to-write';
+        if (freshIds.indexOf(n.id) >= 0) b.cls += ' fresh';
+        b.aria += (b.toWrite ? ', to write' : '') + (nc ? ', ' + nc + ' to check' : '');
         b.item = 'exp:' + ctx.objId + '|' + entry.tid + '|' + n.id;   /* the item card (mods/help) */
         b.open = () => { if (C._etbMoved) { C._etbMoved = false; return; } E.open(C, ctx, entry.tid, n.id); };
         b.down = (e) => { if (e && e.button) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* not capturable */ } const o = offs[n.id] || {}; C._etbDrag = { key: key, id: n.id, x0: e.clientX, y0: e.clientY, ox: o.dx || 0, oy: o.dy || 0, z: z, moved: false }; C._etbMoved = false; };
@@ -34442,6 +35077,8 @@ const ETB = (function () {
         b.up = () => { const dg = C._etbDrag; C._etbDrag = null; C._etbMoved = !!(dg && dg.moved); };
       } else if (b.isPillBtn) {
         b.open = () => E.openResult(C, ctx, entry.tid, n.expId, n.resultId);
+      } else if (b.isOpenBtn) {
+        b.open = () => E.openLead(C, ctx, entry.tid, n.expId, n.resultId, !!n.sentinel);
       }
       return b;
     });
@@ -34605,195 +35242,675 @@ const ETB = (function () {
     };
   }
 
-  /* ---------------------------------------------------------- one result card (editor + single-result sheet) */
-  function resultVM(C, ctx, entry, exp, res, complete, edit) {
-    const view = entry.view, types = view.terminal_types || {}, expId = exp.id, rid = res.id;
-    const ao = exp.actual_outcome;
-    const observed = !!(ao && !X.isSentinel(ao.result_id) && ao.result_id === rid);
-    const user = E.editor(C);
-    const fld = (k, cur, commit, o) => E.field(C, 'r_' + k + '_' + rid, cur, commit, o);
-    const krs = exp.key_reads || [];
-    const crits = Array.isArray(res.criteria) ? res.criteria : [];
-    const sh = C.sheet(); const dd = (sh && sh.d) || {};
-    const amending = dd.amend === rid;
-    const gates = (ctx.doc && ctx.doc.stageGates) || [];
-    const gopts = gateOptions(ctx);
-    const realized = X.isResultObserved(exp, rid);
-    const linkVal = res.terminal ? ('term:' + res.terminal.type) : ((res.next_experiment_ids || [])[0] ? ('exp:' + res.next_experiment_ids[0]) : 'none');
-    const nextId = (res.next_experiment_ids || [])[0];
-    const manual = [];
-    crits.forEach((c, idx) => {
-      if (typeof c.status === 'string') return;
-      const k = krs.find((x) => x.id === c.key_read_id); const unit = k ? E.krUnit(C, ctx, k) : '';
-      manual.push({
-        key: rid + '-c' + idx,
-        kr: E.sel(c.key_read_id || '', [{ value: '', label: 'Choose a key read' }].concat(krs.map((x) => ({ value: x.id, label: E.krName(C, ctx, x) }))), (v) => edit((t) => X.setCriterionField(t, expId, rid, idx, 'key_read_id', v || null))),
-        op: E.sel(c.op || '>', X.OPS, (v) => edit((t) => X.setCriterionField(t, expId, rid, idx, 'op', v))),
-        val: fld('cv' + idx, c.value, (v) => edit((t) => X.setCriterionField(t, expId, rid, idx, 'value', v))),
-        ph: unit ? 'value (' + unit + ')' : 'value',
-        rm: () => edit((t) => X.removeCriterion(t, expId, rid, idx), { msg: 'Criterion removed.' })
-      });
+  /* ---------------------------------------------------------- the experiment's sheet (December 9: A's one screen)
+     The plan in four fields; the key reads as rows; the results as a table with a cell per key read (Hit, Miss, Any
+     or a condition on the value, a click for the next) and each result's Leads to as a short menu; under the table
+     the outcomes no result takes and the ones two can take, with a fix where there is one. Recording leaves the
+     form: Conclude… (the Current step's recorder) records the outcome and makes it complete; a first reading
+     already makes it in progress. C's writer (etb.write) writes the same experiment in steps. */
+  const leftOf = (exp) => { const l = {}; (Array.isArray(exp && exp.left_outcomes) ? exp.left_outcomes : []).forEach((k) => { l[k] = 1; }); return l; };
+  /* the gaps and overlaps an experiment has now: a key left from before that no longer applies is dropped when one is saved */
+  const liveKeys = (exp) => { const cv = X.coverage(exp), o = {}; cv.gaps.forEach((g) => { o[g.key] = 1; }); cv.overlaps.forEach((v) => { o[v.key] = 1; }); return o; };
+  E.leftOf = leftOf;
+  const written = (exp) => !!exp && ((exp.key_reads || []).length > 0 || (exp.possible_results || []).length > 0);
+  E.written = written;
+  /* what's left to check on an experiment: gaps and overlaps not left as they are, and results that never match */
+  E.toCheck = function (exp) {
+    if (!written(exp)) return 0;
+    if (!(exp.possible_results || []).length) return 1;   // key reads, no result yet: nothing it could show has a result
+    const cv = X.coverage(exp), l = leftOf(exp);
+    return cv.gaps.filter((g) => !l[g.key]).length + cv.overlaps.filter((o) => !l[o.key]).length + cv.never.length;
+  };
+  /* a result's cells: a click goes Hit, Miss, Any, then back to a condition the cell had (remembered this visit) */
+  function cellsVM(C, memoKey, reads, cells, onSet, o) {
+    o = o || {};
+    const memo = C._etbCellMemo || (C._etbCellMemo = {});
+    return reads.map((k) => {
+      const cell = cells[k.id] == null ? 'any' : cells[k.id];
+      const kind = typeof cell === 'object' ? 'cond' : cell;
+      const text = X.cellText(cell, o.unitOf ? o.unitOf(k) : (k.unit || ''));
+      const can = !o.ro && !o.muted && !o.lock && typeof onSet === 'function';
+      const mk = memoKey + '|' + k.id;
+      const name = o.nameOf ? o.nameOf(k) : X.shortRead(k);
+      return {
+        key: 'c-' + k.id, text: text, isHit: kind === 'hit', isMiss: kind === 'miss', off: !can,
+        cls: 'etb-wcell ' + kind + (o.muted ? ' muted' : '') + (o.lock ? ' lock' : ''),
+        aria: name + ': ' + text + (can ? '. Click for the next: Hit, Miss, Any' + (memo[mk] || kind === 'cond' ? ', or its condition' : '') : o.lock ? '. Others count as this result: make them their own to change it' : ''),
+        click: can ? () => {
+          if (kind === 'cond') memo[mk] = cell;
+          onSet(k.id, kind === 'hit' ? 'miss' : kind === 'miss' ? 'any' : kind === 'cond' ? 'hit' : (memo[mk] || 'hit'));
+        } : null
+      };
     });
+  }
+  /* the notes under a results table: results that never match, gaps, overlaps, and what was left as it is */
+  function notesVM(cv, left, h) {
+    const out = [], gone = [];
+    cv.never.forEach((n) => out.push({
+      key: 'nv-' + n.id, cls: 'note t-warn', warn: true, ok: false,
+      b: (n.label || 'An unnamed result') + (n.why === 'none' ? ' never matches by itself.' : ' has a condition with no key read.'),
+      t: n.why === 'none' ? 'It has no Hit, Miss or condition yet: click one of its cells.' : 'Its key read was removed, so the result can’t match until that condition goes.',
+      acts: n.why === 'orphan' && !h.ro && h.clearOrphans ? [{ key: 'co', help: 'etb.clearOrphans', label: 'Remove the condition', cls: 'btn xs', click: () => h.clearOrphans(n.id) }] : []
+    }));
+    cv.gaps.filter((g) => !left[g.key]).slice(0, 3).forEach((g) => out.push({
+      key: g.key, cls: 'note t-warn', warn: true, ok: false,
+      b: cv.covered + ' of ' + F.plural(cv.total, 'outcome') + ' have a result.', t: g.text + ' has none, so if it happens the step can only be recorded as unanticipated.',
+      acts: h.ro ? [] : [{ key: 'ga', help: 'etb.gapAdd', label: 'Add a result for it', cls: 'btn xs', click: () => h.addRow(g.cells) }, { key: 'gl', help: 'etb.gapLeave', label: 'Leave it', cls: 'btn xs q', click: () => h.leave(g.key, true) }]
+    }));
+    cv.overlaps.filter((o) => !left[o.key]).slice(0, 3).forEach((o) => {
+      const acts = [];
+      if (!h.ro && o.fix) acts.push({ key: 'of', help: 'etb.ovFix', label: o.fix.label, cls: 'btn xs', click: () => h.fix(o) });
+      if (!h.ro) acts.push({ key: 'ol', help: 'etb.ovLeave', label: 'Leave it', cls: 'btn xs q', click: () => h.leave(o.key, true) });
+      out.push({ key: o.key, cls: 'note t-warn', warn: true, ok: false, b: 'Two results can both match.', t: o.text + ' fits ' + (o.aLabel || 'an unnamed result') + ' and ' + (o.bLabel || 'an unnamed result') + '. At Conclude you’d pick one.', acts: acts });
+    });
+    cv.gaps.filter((g) => left[g.key]).forEach((g) => gone.push({ key: 'lg-' + g.key, t: 'Left as unanticipated: ' + g.text + '.', canUndo: !h.ro, undo: () => h.leave(g.key, false) }));
+    cv.overlaps.filter((o) => left[o.key]).forEach((o) => gone.push({ key: 'lo-' + o.key, t: 'Left as it is: ' + (o.aLabel || 'a result') + ' and ' + (o.bLabel || 'a result') + ' can both match.', canUndo: !h.ro, undo: () => h.leave(o.key, false) }));
+    if (!out.length && !gone.length && cv.total) out.push({ key: 'ok', cls: 'note t-ok', warn: false, ok: true, b: cv.total === 1 ? 'The outcome has its result.' : 'All ' + cv.total + ' outcomes have one result each.', t: '', acts: [] });
+    out.forEach((n) => { n.hasT = !!n.t; n.acts.forEach((a) => { a.q = /\bq\b/.test(a.cls); }); });
+    return { notes: out, left: gone, hasLeft: gone.length > 0 };
+  }
+  /* A's Leads to: the next experiment (a new one, made and linked, first), a repeat, an end, or not decided yet */
+  function leadVM(C, ctx, entry, exp, r, edit, canEdit) {
+    const view = entry.view, types = view.terminal_types || {};
+    const menuId = 'etb.lead:' + exp.id + ':' + r.id;
+    const open = canEdit && C.state.menu === menuId;
+    const nextId = (r.next_experiment_ids || [])[0], to = nextId ? view.experiments[nextId] : null;
+    const close = () => C.setState({ menu: '' });
+    const pick = (link, msg) => () => { close(); edit((t) => X.setResultLink(t, exp.id, r.id, link), msg ? { msg: msg } : undefined); };
+    const items = [];
+    if (open) {
+      const par = X.resolveParents(view).parent;
+      items.push({ key: 'h1', head: true, label: 'Next' });
+      items.push({ key: 'new', item: true, help: 'etb.leadNew', isNew: true, label: 'New experiment…', sub: 'made and linked', cls: 'mi', click: () => { close(); E.openWriter(C, ctx, entry.tid, { exp: exp.id, res: r.id }, { push: true }); } });
+      Object.keys(view.experiments || {}).filter((id) => id !== exp.id).forEach((id) => {
+        const e = view.experiments[id], p = par[id];
+        const elsewhere = p && !(p.experiment_id === exp.id && p.result_id === r.id) ? view.experiments[p.experiment_id] : null;
+        items.push({ key: 'x-' + id, item: true, help: 'etb.leadExp', code: e.code || id, label: e.name || 'Unnamed', sub: elsewhere ? 'after ' + (elsewhere.code || elsewhere.id) : '', cls: 'mi' + (to && to.id === id ? ' on' : ''), click: pick({ kind: 'next', expId: id }) });
+      });
+      items.push({
+        key: 'rep', item: true, help: 'etb.leadRepeat', label: 'Repeat ' + (exp.code || exp.id) + ' (a linked copy)', cls: 'mi',
+        click: () => { close(); let code = ''; const ok = edit((t) => { const nid = X.makeRepeat(t, exp.id); if (!nid) return false; X.setResultLink(t, exp.id, r.id, { kind: 'next', expId: nid }); code = t.experiments[nid].code; }); if (ok) C.toast(code + ' added after ' + (exp.code || exp.id) + ' › ' + (r.label || r.id) + ': a linked copy, its results not decided yet.', 'ok'); }
+      });
+      items.push({ key: 's1', sep: true });
+      items.push({ key: 'h2', head: true, label: 'Or it ends' });
+      Object.keys(types).forEach((tk) => items.push({ key: 't-' + tk, item: true, help: 'etb.leadEnd', dot: 'dot t-' + E.termTone({ type: tk }, types), label: types[tk].label || tk, cls: 'mi' + (r.terminal && r.terminal.type === tk ? ' on' : ''), click: pick({ kind: 'terminal', type: tk }) }));
+      items.push({ key: 's2', sep: true });
+      items.push({ key: 'none', item: true, help: 'etb.leadOpen', label: 'Not decided yet', muted: true, cls: 'mi' + (!to && !r.terminal ? ' on' : ''), click: pick({ kind: 'none' }) });
+      items.forEach((it) => { it.head = !!it.head; it.sep = !!it.sep; it.item = !!it.item; it.isNew = !!it.isNew; it.hasCode = !!it.code; it.hasDot = !!it.dot; it.hasSub = !!it.sub; it.label = it.label || ''; it.lcls = 'ellip grow' + (it.muted ? ' muted' : ''); });
+    }
+    const tp = r.terminal ? termPill(r.terminal, types) : null;
     return {
-      key: 'res-' + rid, id: rid, cls: 'etb-res' + (observed ? ' obs' : ''), observed: observed,
-      radioName: 'obs-' + expId,
-      pick: (e) => { if (e && e.target && e.target.checked === false) return; edit((t) => X.recordOutcome(t, expId, { result_id: rid, recorded_by: user }, { user: user }), { msg: 'Observed result recorded.' }); },
-      label: fld('lbl', res.label, (v) => edit((t) => X.setResultField(t, expId, rid, 'label', v, { user: user }))),
-      remove: () => C.confirm({ title: 'Remove the result “' + (res.label || rid) + '”?', body: (observed ? 'It is the recorded outcome, so that outcome is cleared too. ' : '') + 'Its criteria, conclusion and next step go with it.', ok: 'Remove result', danger: true, onOk: () => edit((t) => X.removeResult(t, expId, rid), { msg: 'Result removed.' }) }),
-      hm: krs.map((k) => {
-        const pf = crits.find((c) => c.key_read_id === k.id && typeof c.status === 'string');
-        return { key: rid + '-hm-' + k.id, name: E.krName(C, ctx, k), tgt: E.krCrit(C, ctx, k), sel: E.sel(pf ? pf.status : '', [{ value: '', label: 'Not used' }, { value: 'hit', label: 'Hit' }, { value: 'miss', label: 'Miss' }], (v) => edit((t) => X.setKeyReadStatus(t, expId, rid, k.id, v))) };
-      }),
-      noKrs: !krs.length, manual: manual,
-      addCrit: () => edit((t) => X.addCriterion(t, expId, rid)),
-      conclEdit: !complete, conclRo: complete && !amending, amending: complete && amending,
-      concl: fld('concl', res.conclusion, (v) => edit((t) => X.setResultField(t, expId, rid, 'conclusion', v, { user: user })), { multi: true }),
-      conclText: res.conclusion || '—',
-      amend: () => C.setDraft({ amend: rid, amendText: res.conclusion || '', amendReason: '', amendErr: '' }),
-      amendText: dd.amendText == null ? '' : String(dd.amendText), setAmendText: (e) => C.setDraft({ amendText: e && e.target ? e.target.value : '' }),
-      amendReason: dd.amendReason == null ? '' : String(dd.amendReason), setAmendReason: (e) => C.setDraft({ amendReason: e && e.target ? e.target.value : '' }),
-      amendErr: dd.amendErr || '', hasAmendErr: !!dd.amendErr,
-      saveAmend: () => {
-        const s = C.sheet(); const d2 = (s && s.d) || {}; const reason = String(d2.amendReason || '').trim();
-        if (!reason) { C.setDraft({ amendErr: 'A reason is required.' }); return; }
-        const txt = String(d2.amendText == null ? '' : d2.amendText);
-        if (edit((t) => X.setResultField(t, expId, rid, 'conclusion', txt, { user: user, reason: reason }), { msg: 'Conclusion amended.' })) C.setDraft({ amend: null, amendText: '', amendReason: '', amendErr: '' });
-      },
-      cancelAmend: () => C.setDraft({ amend: null, amendText: '', amendReason: '', amendErr: '' }),
-      acc: (res.accomplishments || []).map((a) => ({
-        key: rid + '-a-' + a.id, realized: realized, flag: realized ? 'Cleared' : 'Would clear', flagCls: 'st ' + (realized ? 't-ok' : 't-none'),
-        sel: E.sel(a.gate_id || '', gopts, (gid) => edit((t) => { const g = gates.find((x) => x.id === gid); X.setAccomplishmentField(t, expId, rid, a.id, 'gate_id', gid || null); X.setAccomplishmentField(t, expId, rid, a.id, 'label', g ? (g.name || g.id) : ''); })),
-        rm: () => edit((t) => X.removeAccomplishment(t, expId, rid, a.id), { msg: 'Stage-gate flag removed.' }),
-        legacy: !a.gate_id && !!a.label, legacyText: 'Was “' + (a.label || '') + '”. Pick the matching stage-gate to link it.'
-      })),
-      noAcc: !(res.accomplishments || []).length,
-      addAcc: () => edit((t) => X.addAccomplishment(t, expId, rid)),
-      lead: E.sel(linkVal, leadOptions(view, expId, true), (v) => {
-        if (v === 'repeat') { let code = ''; const ok = edit((t) => { const nid = X.makeRepeat(t, expId); if (!nid) return false; X.setResultLink(t, expId, rid, { kind: 'next', expId: nid }); code = t.experiments[nid].code; }); if (ok) C.toast('Created repeat ' + code + ' and linked it.', 'ok'); return; }
-        if (v === 'new') { let code = ''; const ok = edit((t) => { const nid = X.addExperiment(t, {}); X.setResultLink(t, expId, rid, { kind: 'next', expId: nid }); code = t.experiments[nid].code; }); if (ok) C.toast('Created ' + code + ' and linked it.', 'ok'); return; }
-        edit((t) => {
-          if (v.indexOf('term:') === 0) X.setResultLink(t, expId, rid, { kind: 'terminal', type: v.slice(5) });
-          else if (v.indexOf('exp:') === 0) X.setResultLink(t, expId, rid, { kind: 'next', expId: v.slice(4) });
-          else X.setResultLink(t, expId, rid, { kind: 'none' });
-        });
-      }),
-      hasNext: !!(nextId && view.experiments[nextId]), nextCode: nextId && view.experiments[nextId] ? (view.experiments[nextId].code || nextId) : '',
-      openNext: () => { if (nextId) E.open(C, ctx, entry.tid, nextId, { edit: true }); }
+      open: open, toggle: () => C.setState({ menu: open ? '' : menuId }), items: items,
+      isExp: !!to, code: to ? (to.code || to.id) : '', name: to ? (to.name || 'Unnamed') : '', toWrite: !!to && !written(to),
+      isEnd: !!tp, endText: tp ? tp.text : '', endCls: tp ? tp.cls.replace(/^st /, 'pill ') : '', isNone: !to && !tp,
+      openNext: () => { if (to) E.open(C, ctx, entry.tid, to.id, { push: true }); },
+      aria: 'Leads to: ' + (to ? (to.code || to.id) + ' ' + (to.name || '') : tp ? tp.text : 'not decided yet') + (canEdit ? '. Click to change it' : '')
     };
   }
-
-  /* ---------------------------------------------------------- editor sheet ("drawer") */
   function editorVM(C, ctx, sh) {
     const entry = E.entry(C, ctx, sh.data.tid);
     const exp = entry && entry.view.experiments[sh.data.expId];
     if (!exp) return { missing: true, ok: false, title: 'Experiment not found', close: () => C.closeSheet() };
     const view = entry.view, tid = entry.tid, expId = exp.id;
-    const ro = C.isRo(), user = E.editor(C), types = view.terminal_types || {};
-    const reach = X.computeReachability(view); const rr = reach[expId];
-    const onlyRes = sh.data.only ? (exp.possible_results || []).find((x) => x.id === sh.data.only) : null;
-    const only = !!onlyRes;
-    const complete = only ? (exp.status === 'complete' || !!exp.actual_outcome) : exp.status === 'complete';
+    const ro = C.isRo(), canEdit = !ro, user = E.editor(C), types = view.terminal_types || {};
+    const dd = sh.d || {};
+    const complete = exp.status === 'complete';
+    const ao = exp.actual_outcome;
     const ov = exp.overrides || {};
     const edit = (fn, opts) => E.edit(C, ctx, tid, (t) => { if (!t.experiments || !t.experiments[expId]) return false; return fn(t); }, opts);
     const fld = (k, cur, commit, o) => E.field(C, 'e_' + k + '_' + expId, cur, commit, o);
-    const LINKED = [['hypothesis', 'Hypothesis'], ['toggle', 'Toggle'], ['test', 'Experiment'], ['key_reads', 'Key reads'], ['possible_results', 'Possible results']];
+    const LINKED = [['hypothesis', 'Hypothesis'], ['toggle', 'What you vary'], ['test', 'How you test'], ['key_reads', 'Key reads'], ['possible_results', 'Possible results']];
     const mk = {};
     LINKED.forEach((p) => { mk[p[0]] = { show: !!exp.repeat_of, cls: ov[p[0]] ? 'tag etb-tag-warn' : 'tag', text: ov[p[0]] ? 'Overridden' : 'Linked' }; });
     const overrides = exp.repeat_of ? LINKED.filter((p) => ov[p[0]]).map((p) => ({ key: 'ov-' + p[0], label: p[1], relink: () => edit((t) => { X.relinkField(t, expId, p[0]); X.syncRepeats(t); }, { msg: p[1] + ' follows the source again.' }) })) : [];
     const src = exp.repeat_of ? view.experiments[exp.repeat_of] : null;
-    const dd = sh.d || {};
-    const krs = (exp.key_reads || []).map((k) => {
+    const par = X.resolveParents(view).parent[expId];
+    const pe = par ? view.experiments[par.experiment_id] : null;
+    const pr = pe && par.viaKind === 'result' ? (pe.possible_results || []).find((x) => x.id === par.result_id) : null;
+    const afterText = pe ? (pe.code || pe.id) + ' › ' + (pr ? (pr.label || pr.id) : par.result_id === 'other' ? 'Other' : par.result_id === 'inconclusive' ? 'Inconclusive' : par.result_id) : '';
+    const isRoot = !pe && X.effectiveRoot(view) === expId;
+    const st = E.derivedStatus(C, ctx, exp);
+    const reach = X.computeReachability(view)[expId];
+    const krs = exp.key_reads || [];
+    const unitOf = (k) => E.krUnit(C, ctx, k), nameOf = (k) => X.shortRead({ name: E.krName(C, ctx, k) });
+    const menuMore = 'etb.more:' + expId, menuKpi = 'etb.kpi:' + expId;
+    /* key reads, a row each */
+    const reads = krs.map((k) => {
       const li = E.linkInfo(C, ctx, k);
       const linked = !!k.source_kpi_gid;
-      const st = E.krStat(C, ctx, k);
+      const ks = E.krStat(C, ctx, k);
       const unit = li.unit || '';
       const isRange = (k.direction || '') === 'range';
-      const card = {
-        key: 'kr-' + k.id, linked: linked, custom: !linked,
-        nameText: li.name || 'KPI', unitText: unit || 'No unit',
+      const row = {
+        key: 'kr-' + k.id, id: k.id, linked: linked, custom: !linked, nameText: li.name || 'KPI', unitText: unit || 'no unit',
         tag: li.linked ? 'Linked to ' + li.short : 'Unlinked: the KPI was removed', tagCls: li.linked ? 'tag' : 'tag etb-tag-bad', tagTitle: li.linked ? 'Linked to ' + li.label + '. The name and unit follow the KPI.' : 'The linked KPI was removed',
-        hasBadge: EXEC && st.statistical, badge: (st.statistic || '') + (st.readCount ? ' of ' + st.readCount : ''), badgeTitle: st.source === 'kpi' ? 'The statistic and sample size come from the linked KPI' + (st.overriddenLocal ? '; this key read’s own setting is ignored' : '') : 'Statistic set on this key read',
         name: fld('krn' + k.id, k.name, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'name', v))),
         unit: fld('kru' + k.id, k.unit, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'unit', v))),
-        aria: 'Key read ' + (li.name || k.id),
-        remove: () => C.confirm({ title: 'Remove the key read “' + (li.name || k.id) + '”?', body: 'Criteria that test it lose their key read and are flagged until you pick another.', ok: 'Remove key read', danger: true, onOk: () => edit((t) => X.removeKeyRead(t, expId, k.id), { msg: 'Key read removed.' }) }),
+        aria: 'Key read ' + (li.name || k.id), removeAria: 'Remove the key read ' + (li.name || 'without a name'),
+        remove: () => C.confirm({ title: 'Remove the key read “' + (li.name || k.id) + '”?', body: 'Results that test it lose that cell and are checked again.', ok: 'Remove key read', danger: true,
+          onOk: () => edit((t) => { const e = t.experiments[expId]; (e.possible_results || []).forEach((r) => { if (Array.isArray(r.criteria)) r.criteria = r.criteria.filter((c) => !c || c.key_read_id !== k.id); }); X.removeKeyRead(t, expId, k.id); X.markOverride(e, 'possible_results'); }, { msg: 'Key read removed.' }) }),
+        canUnlink: linked && canEdit,
+        unlink: () => edit((t) => { const e = t.experiments[expId]; const kk = (e.key_reads || []).find((x) => x.id === k.id); if (!kk) return false; kk.name = li.name || kk.name || ''; kk.unit = li.unit || kk.unit || ''; delete kk.source_kpi_gid; X.markOverride(e, 'key_reads'); }, { msg: 'Key read unlinked. It keeps its name and unit; its readings no longer come from the KPI.' }),
         dir: E.sel(k.direction || '>=', DIRS_APP, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'direction', v))),
         isRange: EXEC && isRange,
         crit: fld('krc' + k.id, k.critical_value, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'critical_value', v))),
-        critPh: isRange ? (unit ? 'low (' + unit + ')' : 'low') : (unit ? 'critical (' + unit + ')' : 'critical value'),
+        critPh: isRange ? (unit ? 'low (' + unit + ')' : 'low') : (unit ? 'value (' + unit + ')' : 'value'),
         hi: fld('krh' + k.id, k.critical_value_hi, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'critical_value_hi', v))),
-        hiPh: unit ? 'high (' + unit + ')' : 'high'
+        hasBadge: ks.statistical, badge: (ks.statistic || '') + (ks.readCount ? ' of ' + ks.readCount : ''), badgeTitle: ks.source === 'kpi' ? 'The statistic and sample size come from the linked KPI' + (ks.overriddenLocal ? '; this key read’s own setting is ignored' : '') : 'Statistic set on this key read',
+        hiPh: unit ? 'high (' + unit + ')' : 'high',
+        statRo: linked, statText: ks.statistical ? (ks.statistic + (ks.readCount ? ' of ' + ks.readCount : '')) : 'Single value', statNote: 'from the KPI',
+        statSel: E.sel(k.statistic || '', STAT_OPTS, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'statistic', v || null))),
+        hasCount: !linked && !!k.statistic,
+        count: fld('krn_c' + k.id, k.readCount == null ? '' : String(k.readCount), (v) => { const num = String(v).trim() === '' ? null : Number(v); edit((t) => X.setKeyReadField(t, expId, k.id, 'readCount', (num != null && isFinite(num) && num > 0) ? num : null)); })
       };
-      if (EXEC) {
-        card.statRo = linked;
-        card.statText = st.statistical ? (st.statistic + (st.readCount ? ' of ' + st.readCount : '')) : 'Single value';
-        card.statNote = 'Inherited from the KPI' + (st.overriddenLocal ? '; this key read’s own setting is ignored while linked' : '');
-        card.statSel = E.sel(k.statistic || '', STAT_OPTS, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'statistic', v || null)));
-        card.hasCount = !linked && !!k.statistic;
-        card.count = fld('krn_c' + k.id, k.readCount == null ? '' : String(k.readCount), (v) => { const num = String(v).trim() === '' ? null : Number(v); edit((t) => X.setKeyReadField(t, expId, k.id, 'readCount', (num != null && isFinite(num) && num > 0) ? num : null)); });
-        Object.assign(card, observedRow(C, ctx, exp, k, st, unit));
-      }
-      return card;
+      Object.assign(row, observedRow(C, ctx, exp, k, ks, unit));
+      return row;
     });
-    const sentinels = [['other', 'Other (unanticipated)'], ['inconclusive', 'Inconclusive']].map((pair) => {
-      const sid = pair[0], label = pair[1];
-      const ao = exp.actual_outcome; const on = !!(ao && ao.result_id === sid);
-      const lv = on ? (ao.terminal ? ('term:' + ao.terminal.type) : ((ao.next_experiment_ids || [])[0] ? ('exp:' + ao.next_experiment_ids[0]) : 'none')) : 'none';
+    /* the results table */
+    const cv = X.coverage(exp), left = leftOf(exp);
+    const hl = dd.hl || sh.data.only || null;
+    const gates = (ctx.doc && ctx.doc.stageGates) || [];
+    const gopts = gateOptions(ctx);
+    const rows = (exp.possible_results || []).map((r) => {
+      const rid = r.id;
+      const observed = !!(ao && !X.isSentinel(ao.result_id) && ao.result_id === rid);
+      const realized = X.isResultObserved(exp, rid);
+      const amending = complete && dd.amend === rid;
+      const cells = {}; krs.forEach((k) => { cells[k.id] = X.cellOf(r, k.id); });
+      const orphans = (r.criteria || []).filter((c) => !c || !c.key_read_id || !krs.some((k) => k.id === c.key_read_id)).length;
+      const lead = leadVM(C, ctx, entry, exp, r, edit, canEdit);
       return {
-        key: 'sent-' + sid, sid: sid, label: label, on: on, cls: 'etb-res sent' + (on ? ' obs' : ''), radioName: 'obs-' + expId,
-        pick: (e) => { if (e && e.target && e.target.checked === false) return; edit((t) => X.recordOutcome(t, expId, { result_id: sid, recorded_by: user }, { user: user }), { msg: 'Outcome recorded as ' + label.toLowerCase() + '.' }); },
-        note: on ? fld('sn' + sid, ao.note, (v) => edit((t) => X.recordOutcomePatch(t, expId, { note: v || null })), { multi: true }) : null,
-        concl: on ? fld('sc' + sid, ao.conclusion, (v) => edit((t) => X.recordOutcomePatch(t, expId, { conclusion: v || null })), { multi: true }) : null,
-        lead: on ? E.sel(lv, leadOptions(view, expId, false), (v) => {
-          let patch;
-          if (v.indexOf('term:') === 0) { const tt = types[v.slice(5)]; patch = { terminal: { type: v.slice(5), label: (tt && tt.label) || v.slice(5), note: null }, next_experiment_ids: [] }; }
-          else if (v.indexOf('exp:') === 0) patch = { next_experiment_ids: [v.slice(4)], terminal: null };
-          else patch = { next_experiment_ids: [], terminal: null };
-          edit((t) => X.recordOutcomePatch(t, expId, patch));
-        }) : null
+        key: 'res-' + rid, id: rid, cls: 'etb-wrow' + (hl === rid ? ' hl' : '') + (observed ? ' obs' : ''), observed: observed,
+        label: fld('rl' + rid, r.label, (v) => edit((t) => X.setResultField(t, expId, rid, 'label', v, { user: user }))),
+        labelAria: 'Result name' + (r.label ? ': ' + r.label : ''),
+        cells: cellsVM(C, tid + '|' + expId + '|' + rid, krs, cells, (krId, cell) => edit((t) => X.setCell(t, expId, rid, krId, cell, { user: user })), { ro: ro, unitOf: unitOf, nameOf: nameOf }),
+        hasOrphans: orphans > 0, orphanText: F.plural(orphans, 'condition') + ' with no key read',
+        conclEdit: !complete && canEdit, conclRo: (complete && !amending) || ro, amending: complete && amending && canEdit,
+        concl: fld('rc' + rid, r.conclusion, (v) => edit((t) => X.setResultField(t, expId, rid, 'conclusion', v, { user: user }))),
+        conclText: r.conclusion || 'No conclusion yet', conclCls: r.conclusion ? 'etb-wconcl' : 'etb-wconcl muted',
+        canAmend: complete && canEdit && !amending,
+        amend: () => E.viewDraft(C, { amend: rid, amendText: r.conclusion || '', amendReason: '', amendErr: '' }),
+        amendText: dd.amendText == null ? '' : String(dd.amendText), setAmendText: (e) => C.setDraft({ amendText: e && e.target ? e.target.value : '' }),
+        amendReason: dd.amendReason == null ? '' : String(dd.amendReason), setAmendReason: (e) => C.setDraft({ amendReason: e && e.target ? e.target.value : '' }),
+        amendErr: dd.amendErr || '', hasAmendErr: !!dd.amendErr,
+        saveAmend: () => {
+          const s = C.sheet(); const d2 = (s && s.d) || {}; const reason = String(d2.amendReason || '').trim();
+          if (!reason) { C.setDraft({ amendErr: 'A reason is required.' }); return; }
+          const txt = String(d2.amendText == null ? '' : d2.amendText);
+          if (edit((t) => X.setResultField(t, expId, rid, 'conclusion', txt, { user: user, reason: reason }), { msg: 'Conclusion amended.' })) E.viewDraft(C, { amend: null, amendText: '', amendReason: '', amendErr: '' });
+        },
+        cancelAmend: () => E.viewDraft(C, { amend: null, amendText: '', amendReason: '', amendErr: '' }),
+        acc: (r.accomplishments || []).map((a) => {
+          const g = a.gate_id ? gates.find((x) => x.id === a.gate_id) : null;
+          const gl = g ? (gopts.find((o) => o.value === g.id) || { label: g.name || g.id }).label : (a.label || '');
+          return {
+            key: rid + '-a-' + a.id, set: !!a.gate_id || !!a.label, unset: !a.gate_id && !a.label,
+            text: (realized ? 'Cleared ' : 'Clears ') + (gl || 'a stage-gate'), cls: 'tag etb-wacc' + (realized ? ' etb-tag-ok' : ''),
+            legacy: !a.gate_id && !!a.label, legacyTitle: 'Was “' + (a.label || '') + '”: pick the matching stage-gate to link it.',
+            sel: E.sel(a.gate_id || '', gopts, (gid) => edit((t) => { const gg = gates.find((x) => x.id === gid); X.setAccomplishmentField(t, expId, rid, a.id, 'gate_id', gid || null); X.setAccomplishmentField(t, expId, rid, a.id, 'label', gg ? (gg.name || gg.id) : ''); })),
+            rm: () => edit((t) => X.removeAccomplishment(t, expId, rid, a.id), { msg: 'Stage-gate flag removed.' }), rmAria: 'Stop ' + (r.label || 'this result') + ' clearing ' + (gl || 'this stage-gate')
+          };
+        }),
+        addAcc: () => edit((t) => X.addAccomplishment(t, expId, rid)),
+        lead: lead,
+        remove: () => C.confirm({ title: 'Remove the result “' + (r.label || rid) + '”?', body: (observed ? 'It is the recorded outcome, so that outcome is cleared too. ' : '') + 'Its cells, conclusion and next step go with it.', ok: 'Remove result', danger: true, onOk: () => edit((t) => X.removeResult(t, expId, rid), { msg: 'Result removed.' }) }),
+        removeAria: 'Remove the result ' + (r.label || 'without a name')
       };
     });
+    const addRow = (cells) => {
+      let nid = null;
+      const ok = edit((t) => {
+        nid = X.addResult(t, expId); if (!nid) return false;
+        const rr = t.experiments[expId].possible_results.find((x) => x.id === nid);
+        rr.label = ''; rr.criteria = [];
+        Object.keys(cells || {}).forEach((krId) => X.setCell(t, expId, nid, krId, cells[krId], { user: user }));
+      }, { msg: 'Result added.' });
+      if (ok && nid) E.viewDraft(C, { hl: nid });
+    };
+    const notes = notesVM(cv, left, {
+      ro: ro,
+      addRow: addRow,
+      leave: (key, on) => edit((t) => { const e = t.experiments[expId]; const now = liveKeys(e); const l = (Array.isArray(e.left_outcomes) ? e.left_outcomes : []).filter((k) => k !== key && now[k]); if (on) l.push(key); if (l.length) e.left_outcomes = l; else delete e.left_outcomes; }, { msg: on ? 'Left as it is.' : 'Back on the list to check.' }),
+      fix: (o) => {
+        if (o.fix.kind === 'narrow') { edit((t) => X.setCell(t, expId, o.fix.resultId, o.fix.krId, o.fix.cell, { user: user }), { msg: 'Narrowed, so only one result matches.' }); return; }
+        const drop = (exp.possible_results || []).find((x) => x.id === o.fix.drop), keep = (exp.possible_results || []).find((x) => x.id === o.fix.keep);
+        C.confirm({ title: 'Make ' + (keep && keep.label ? '“' + keep.label + '”' : 'one result') + ' take both?', body: '“' + ((drop && drop.label) || o.fix.drop) + '” goes, with its conclusion and next step.', ok: 'Make them one', danger: true,
+          onOk: () => edit((t) => { Object.keys(o.fix.cells).forEach((krId) => X.setCell(t, expId, o.fix.keep, krId, o.fix.cells[krId], { user: user })); X.removeResult(t, expId, o.fix.drop); }, { msg: 'Made one result.' }) });
+      },
+      clearOrphans: (rid) => edit((t) => { const e = t.experiments[expId]; const rr = (e.possible_results || []).find((x) => x.id === rid); if (!rr) return false; const ids = new Set((e.key_reads || []).map((k) => k.id)); rr.criteria = (rr.criteria || []).filter((c) => c && c.key_read_id && ids.has(c.key_read_id)); X.markOverride(e, 'possible_results'); }, { msg: 'Condition removed.' })
+    });
+    /* an unanticipated or inconclusive outcome (recorded with Conclude…): its note, conclusion and what follows */
+    const sent = ao && X.isSentinel(ao.result_id) ? ao : null;
+    const sentLv = sent ? (sent.terminal ? 'term:' + sent.terminal.type : (sent.next_experiment_ids || [])[0] ? 'exp:' + sent.next_experiment_ids[0] : 'none') : 'none';
+    const sentVM = sent ? {
+      key: 'sent-' + sent.result_id,
+      word: sent.result_id === 'other' ? 'Recorded as unanticipated' : 'Recorded as inconclusive',
+      when: (sent.recorded_date ? 'on ' + F.day(F.fromIso(sent.recorded_date)) : '') + (sent.recorded_by ? (sent.recorded_date ? ' ' : '') + 'by ' + sent.recorded_by : ''),
+      note: fld('sn' + sent.result_id, sent.note, (v) => edit((t) => X.recordOutcomePatch(t, expId, { note: v || null })), { multi: true }),
+      concl: fld('sc' + sent.result_id, sent.conclusion, (v) => edit((t) => X.recordOutcomePatch(t, expId, { conclusion: v || null })), { multi: true }),
+      lead: E.sel(sentLv, leadOptions(view, expId, false), (v) => {
+        let patch;
+        if (v.indexOf('term:') === 0) { const tt = types[v.slice(5)]; patch = { terminal: { type: v.slice(5), label: (tt && tt.label) || v.slice(5), note: null }, next_experiment_ids: [] }; }
+        else if (v.indexOf('exp:') === 0) patch = { next_experiment_ids: [v.slice(4)], terminal: null };
+        else patch = { next_experiment_ids: [], terminal: null };
+        edit((t) => X.recordOutcomePatch(t, expId, patch));
+      })
+    } : null;
+    const canConclude = EXEC && canEdit && !ao && written(exp) && typeof STEP !== 'undefined' && !!STEP.openRecorder;
     const rawText = dd.json != null ? String(dd.json) : JSON.stringify(exp, null, 2);
+    const moreOpen = C.state.menu === menuMore;
     return {
-      missing: false, ok: true, ro: ro, canEdit: !ro, full: !only, only: only,
-      title: only ? 'Result: ' + (onlyRes.label || onlyRes.id) : (exp.code || expId) + ' ' + (exp.name || ''), sub: only ? (exp.code || expId) + ' ' + (exp.name || '') : 'Editing',
-      showAll: () => C.setSheetData({ only: null }),
-      statusW: E.statusWord(exp.status || 'planned'), statusCls: E.statusCls(exp.status || 'planned'), hasReach: !!rr, reachW: rr ? E.REACH[rr] : '',
-      isRepeat: !!exp.repeat_of, repeatText: 'Repeat of ' + ((src && src.code) || exp.repeat_of || '') + '. Linked fields follow the source until you change them here.', hasSrc: !!src,
-      openSrc: () => { if (src) E.open(C, ctx, tid, exp.repeat_of, { edit: true }); },
+      missing: false, ok: true, ro: ro, canEdit: canEdit,
+      title: (exp.code || expId) + ' ' + (exp.name || 'Unnamed experiment'),
+      statusW: E.statusWord(st), statusCls: E.statusCls(st), hasReach: !!reach, reachW: reach ? E.REACH[reach] : '',
+      hasAfter: !!pe, afterText: afterText, goAfter: () => { if (pe) C.pushSheet('etb.exp', { tid: tid, expId: pe.id }, { f: {}, hl: pr ? pr.id : null }); },
+      isRoot: isRoot, notLinked: !pe && !isRoot,
+      isRepeat: !!exp.repeat_of, repeatText: 'A repeat of ' + ((src && src.code) || exp.repeat_of || '') + '. Linked fields follow it until you change them here.', hasSrc: !!src,
+      openSrc: () => { if (src) E.open(C, ctx, tid, exp.repeat_of, { edit: true, push: true }); },
       relinkAll: () => edit((t) => { X.relinkField(t, expId, 'all'); X.syncRepeats(t); }, { msg: 'Every field follows the source again.' }),
-      mk: mk, overrides: overrides, canRelinkAll: !ro && overrides.length > 0,
-      code: fld('code', exp.code, (v) => edit((t) => X.setExperimentField(t, expId, 'code', v))),
+      mk: mk, overrides: overrides, canRelinkAll: canEdit && overrides.length > 0,
+      savedText: ro ? 'Read-only' : 'Saved as you go',
+      menuOpen: /^etb\.(lead|more):/.test(String(C.state.menu || '')), closeMenu: () => C.setState({ menu: '' }),
+      tboxCls: 'etb-wbox etb-wscroll' + (String(C.state.menu || '').indexOf('etb.lead:' + expId + ':') === 0 ? ' menu-open' : ''),
+      canConclude: canConclude, conclude: () => { if (canConclude) STEP.openRecorder(C, ctx, tid, expId, true); },
+      canGuide: canEdit && !complete, guide: () => E.openWriterOn(C, ctx, tid, expId, { push: true }),
+      more: {
+        open: moreOpen, toggle: () => C.setState({ menu: moreOpen ? '' : menuMore }),
+        canClear: canEdit && !!ao,
+        clear: () => { C.setState({ menu: '' }); C.confirm({ title: 'Clear the recorded outcome?', body: 'The observed result, its recorded date and the measured values stored on ' + (exp.code || expId) + ' are removed. KPI readings already posted stay on their KPIs.', ok: 'Clear outcome', danger: true, onOk: () => edit((t) => { X.clearOutcome(t, expId); const e = t.experiments[expId]; if (e.status === 'complete') e.status = 'in_progress'; }, { msg: 'Recorded outcome cleared.' }) }); },
+        rawLabel: dd.jsonOpen ? 'Hide raw JSON' : (canEdit ? 'Edit raw JSON' : 'Show raw JSON'),
+        raw: () => { C.setState({ menu: '' }); E.viewDraft(C, { jsonOpen: !dd.jsonOpen, json: null, jsonMsg: '' }); },
+        canDelete: canEdit,
+        del: () => { C.setState({ menu: '' }); C.confirm({ title: 'Delete ' + (exp.code || expId) + '?', body: (pe ? 'It follows ' + afterText + ', which is left not decided. ' : '') + 'Links to it from other results are cleared. This can’t be undone.', ok: 'Delete experiment', danger: true, onOk: () => { if (edit((t) => X.deleteExperiment(t, expId), { msg: 'Experiment deleted.' })) C.closeSheet(); } }); }
+      },
       name: fld('name', exp.name, (v) => edit((t) => X.setExperimentField(t, expId, 'name', v))),
-      status: E.sel(exp.status || 'planned', [{ value: 'planned', label: 'Planned' }, { value: 'in_progress', label: 'In progress' }, { value: 'complete', label: 'Complete' }], (v) => edit((t) => X.setExperimentField(t, expId, 'status', v))),
       hyp: fld('hyp', exp.hypothesis, (v) => edit((t) => X.setExperimentField(t, expId, 'hypothesis', v)), { multi: true }),
       toggle: fld('tog', exp.toggle, (v) => edit((t) => X.setExperimentField(t, expId, 'toggle', v))),
       test: fld('test', exp.test, (v) => edit((t) => X.setExperimentField(t, expId, 'test', v)), { multi: true }),
-      krs: krs, noKrs: !krs.length,
+      reads: reads, nReads: String(reads.length), noReads: !reads.length,
       addKr: () => edit((t) => X.addKeyRead(t, expId), { msg: 'Key read added.' }),
-      pickOpen: !ro && !!dd.pick, linkKpi: () => C.setDraft({ pick: !dd.pick }),
-      pick: (!ro && dd.pick) ? pickVM(C, ctx, tid, expId) : null,
-      results: (exp.possible_results || []).filter((res) => !only || res.id === onlyRes.id).map((res) => resultVM(C, ctx, entry, exp, res, complete, edit)),
-      noResults: !(exp.possible_results || []).length,
-      addResult: () => edit((t) => X.addResult(t, expId), { msg: 'Result added.' }),
-      sentinels: sentinels,
-      hasOutcome: !!exp.actual_outcome, canClear: !ro && !!exp.actual_outcome,
-      clearObserved: () => C.confirm({ title: 'Clear the recorded outcome?', body: 'The observed result, its recorded date and the measured values stored on ' + (exp.code || expId) + ' are removed. KPI readings already posted stay on their KPIs.', ok: 'Clear outcome', danger: true, onOk: () => edit((t) => X.clearOutcome(t, expId), { msg: 'Recorded outcome cleared.' }) }),
-      notes: fld('notes', exp.notes, (v) => edit((t) => X.setExperimentField(t, expId, 'notes', v)), { multi: true }),
+      kpiOpen: canEdit && !!dd.pick, linkKpi: () => E.viewDraft(C, { pick: !dd.pick }),
+      pick: (canEdit && dd.pick) ? pickVM(C, ctx, tid, expId) : null,
+      heads: krs.map((k) => ({ key: 'hd-' + k.id, name: nameOf(k), crit: E.krCrit(C, ctx, k), title: E.krName(C, ctx, k) })),
+      rows: rows, nRows: String(rows.length), noResults: !rows.length, hasResults: rows.length > 0,
+      addResult: () => { const g = cv.gaps.find((x) => !left[x.key]); const any = {}; krs.forEach((k) => { any[k.id] = 'any'; }); addRow(g ? g.cells : any); },
+      notes: notes.notes, left: notes.left, hasLeft: notes.hasLeft,
+      hasSent: !!sent, sent: sentVM,
+      notesField: fld('notes', exp.notes, (v) => edit((t) => X.setExperimentField(t, expId, 'notes', v)), { multi: true }),
       audit: (exp.audit_log || []).map((a, i) => ({ key: 'au' + i, when: E.isoTime(a.timestamp), user: a.user || 'Unknown', action: a.action || '', field: a.field || '', hasReason: !!a.reason, reason: a.reason ? 'Reason: ' + a.reason : '' })),
       hasAudit: !!(exp.audit_log || []).length,
-      del: () => C.confirm({ title: 'Delete ' + (exp.code || expId) + '?', body: 'Links to it from other results are cleared. This cannot be undone.', ok: 'Delete experiment', danger: true, onOk: () => { if (edit((t) => X.deleteExperiment(t, expId), { msg: 'Experiment deleted.' })) C.closeSheet(); } }),
       raw: {
-        open: !!dd.jsonOpen, label: dd.jsonOpen ? 'Hide raw JSON' : 'Advanced: edit raw JSON',
-        toggle: () => C.setDraft({ jsonOpen: !dd.jsonOpen, json: null, jsonMsg: '' }),
+        open: !!dd.jsonOpen,
         text: rawText, set: (e) => C.setDraft({ json: e && e.target ? e.target.value : '', jsonMsg: '' }),
         apply: () => {
           let p; try { p = JSON.parse(rawText); } catch (e) { C.setDraft({ jsonMsg: 'Parse error: ' + (e && e.message ? e.message : e), jsonErr: true }); return; }
           if (!p || typeof p !== 'object' || Array.isArray(p)) { C.setDraft({ jsonMsg: 'Parse error: the experiment must be a JSON object.', jsonErr: true }); return; }
-          if (edit((t) => { p.id = expId; t.experiments[expId] = p; }, { msg: 'Experiment JSON applied.' })) C.setDraft({ json: null, jsonMsg: 'Applied.', jsonErr: false });
+          if (edit((t) => { p.id = expId; t.experiments[expId] = p; }, { msg: 'Experiment JSON applied.' })) E.viewDraft(C, { json: null, jsonMsg: 'Applied.', jsonErr: false });
         },
         msg: dd.jsonMsg || '', hasMsg: !!dd.jsonMsg, msgCls: dd.jsonErr ? 'err' : 'okn'
       }
+    };
+  }
+  /* ---------------------------------------------------------- the writer (December 9: C's guided steps)
+     A dialog in four steps, with one before them when it starts from the toolbar: which result it follows. The
+     experiment is written in the dialog's draft and added, linked, in one change at the end (Create or Save). The
+     tables are the sheet's: the same cells, the same notes. */
+  const W_STEPS = ['What you’ll try', 'What you’ll measure', 'What you could see', 'What happens next'];
+  const W_TPLS = [['blank', 'Blank'], ['gonogo', 'Go/no-go'], ['cause', 'Find the cause'], ['compare', 'Compare two builds'], ['repeat', 'Repeat a run']];
+  const W_WHAT = {
+    blank: 'Nothing filled in. Every mix of hits and misses comes up to name in step 3.',
+    gonogo: 'One key read. A hit goes on to the next experiment; a miss stops here.',
+    cause: 'A suspected cause and the symptom it should explain: the cause found, ruled out, or the symptom gone.',
+    compare: 'One measure taken on two builds. Which of them passes decides what comes next.',
+    repeat: 'A linked copy of the experiment it follows, to run again. Its results start undecided.'
+  };
+  const jclone = (x) => JSON.parse(JSON.stringify(x == null ? null : x));
+  let WRSEQ = 0;
+  const wrid = (p) => 'w_' + p + '_v' + (++WRSEQ);
+  const byCode = (exps) => Object.keys(exps || {}).sort((a, b) => String(exps[a].code || a).localeCompare(String(exps[b].code || b), undefined, { numeric: true }));
+  E.openWriter = function (C, ctx, tid, after, opts) {
+    opts = opts || {};
+    const entry = E.entry(C, ctx, tid); if (!entry) return;
+    const first = !Object.keys(entry.view.experiments || {}).length;
+    const start = after ? 1 : first ? 1 : 0;
+    const w = { mode: 'new', expId: null, step: start, pick: start === 0, after: after || null, tpl: 'blank', name: '', hypothesis: '', toggle: '', test: '', reads: [], rows: [], next: {}, left: {}, sig: '', err: '', repeatOf: null, filled: {}, written: false };
+    C[opts.push ? 'pushSheet' : 'openSheet']('etb.write', { tid: entry.tid }, { w: w });
+  };
+  E.openWriterOn = function (C, ctx, tid, expId, opts) {
+    opts = opts || {};
+    const entry = E.entry(C, ctx, tid); const exp = entry && entry.view.experiments[expId]; if (!exp) return;
+    const par = X.resolveParents(entry.view).parent[expId];
+    const rows = X.rowsFrom(exp), next = {};
+    rows.forEach((row, i) => { next[row.id] = X.nextFrom(exp.possible_results[i]); });
+    const left = {}; Object.keys(leftOf(exp)).forEach((k) => { left[k] = true; });
+    const w = {
+      mode: 'edit', expId: expId, step: 1, pick: false, after: par && par.viaKind === 'result' ? { exp: par.experiment_id, res: par.result_id } : null,
+      tpl: written(exp) ? null : 'blank', name: exp.name || '', hypothesis: exp.hypothesis || '', toggle: exp.toggle || '', test: exp.test || '',
+      reads: jclone(exp.key_reads || []), rows: rows, next: next, left: left, sig: (exp.key_reads || []).map((k) => k.id).join(','), err: '',
+      repeatOf: exp.repeat_of || null, filled: {}, written: written(exp)
+    };
+    C[opts.push ? 'pushSheet' : 'openSheet']('etb.write', { tid: entry.tid, expId: expId }, { w: w });
+  };
+  const wPayload = (w) => ({ mode: w.mode, expId: w.expId, after: w.after, repeatOf: w.mode === 'new' ? w.repeatOf : null, name: w.name, hypothesis: w.hypothesis, toggle: w.toggle, test: w.test, reads: w.reads, rows: w.rows, next: w.next });
+  /* the branch as it will be added, drawn by the graph's own layout: the result it follows, the experiment, and
+     where each of its results goes */
+  function writerPreview(C, ctx, entry, w) {
+    const t = jclone(entry.view);
+    let res = null;
+    try { res = X.applyWriter(t, wPayload(w)); X.normalizeTree(t); } catch (e) { res = null; }
+    if (!res || !t.experiments[res.id]) return null;
+    const me = t.experiments[res.id], exps = {};
+    const pe = w.after && t.experiments[w.after.exp] && w.after.exp !== res.id ? t.experiments[w.after.exp] : null;
+    if (pe) exps[pe.id] = Object.assign({}, pe, { possible_results: (pe.possible_results || []).filter((r) => r.id === w.after.res), actual_outcome: null });
+    exps[me.id] = Object.assign({}, me, { actual_outcome: null });
+    (me.possible_results || []).forEach((r) => (r.next_experiment_ids || []).forEach((x) => { if (!exps[x] && t.experiments[x]) exps[x] = Object.assign({}, t.experiments[x], { possible_results: [], actual_outcome: null }); }));
+    const ft = Object.assign({}, t, { experiments: exps, root_experiment_id: pe ? pe.id : me.id });
+    const R = E.graphParts(ft);
+    const L = E.layout(R, { nodeSep: 14, rankSep: 22, pad: 10 });
+    const z = E.fitZoom(L.W, L.H, 330, 320, 1);
+    const fresh = {}; fresh[me.id] = 1; res.made.forEach((m) => { fresh[m.id] = 1; });
+    const types = t.terminal_types || {};
+    const eff = X.effectiveRows(w.rows, w.reads);
+    const nOpen = eff.filter((r) => { const n = w.next[r.id]; return !n || n.k === 'open' || (n.k === 'new' && !String(n.name || '').trim()); }).length;
+    return {
+      sizer: 'width:' + Math.round(L.W * z) + 'px;height:' + Math.round(L.H * z) + 'px',
+      canvas: 'width:' + L.W + 'px;height:' + L.H + 'px;transform:scale(' + z.toFixed(3) + ')',
+      W: L.W, H: L.H,
+      edges: L.paths.map((p) => ({ d: p.d, cls: 'etb-e b-' + p.bs, mk: p.arrow ? 'url(#etbw-' + p.bs + ')' : 'none' })),
+      nodes: L.nodes.map((n) => { const b = E.nodeBox(n, L, types); if (b.isExp && fresh[n.id]) b.cls += ' fresh'; return b; }),
+      code: res.code, made: res.made.map((m) => m.code),
+      foot: (res.made.length ? 'Adds ' + F.plural(1 + res.made.length, 'experiment') + ', all linked.' : w.mode === 'edit' ? 'Its results and where each goes.' : 'Adds ' + res.code + ', linked.') + (nOpen ? ' ' + F.plural(nOpen, 'result') + ' not decided yet.' : ' No branch left open.')
+    };
+  }
+  function writerVM(C, ctx, sh) {
+    const entry = E.entry(C, ctx, sh.data.tid);
+    const w = sh.d && sh.d.w;
+    if (!entry || !w) return { ok: false, missing: true, title: 'New experiment', text: 'This logic tree is no longer here.' };
+    const view = entry.view, tid = entry.tid, exps = view.experiments || {}, types = view.terminal_types || {};
+    if (w.mode === 'edit' && !exps[w.expId]) return { ok: false, missing: true, title: 'Experiment not found', text: 'This experiment no longer exists in the logic tree.' };
+    const put = (fn) => { const s = C.sheet(); if (!s || !s.d || !s.d.w) return; const x = jclone(s.d.w); x.err = ''; fn(x); C.setDraft({ w: x }); };   // a change clears the step's error; Next checks again
+    const val = (e) => (e && e.target ? e.target.value : e);
+    const ids = byCode(exps);
+    const pe = w.after ? exps[w.after.exp] : null;
+    const pr = pe ? (pe.possible_results || []).find((r) => r.id === w.after.res) : null;
+    const afterText = pe ? (pe.code || pe.id) + ' › ' + (pr ? (pr.label || 'an unnamed result') : w.after.res) : '';
+    const code = w.mode === 'edit' ? (exps[w.expId].code || w.expId)
+      : (w.repeatOf && exps[w.repeatOf]) ? (exps[w.repeatOf].code || 'EXP') + '·R' + (Object.keys(exps).filter((id) => exps[id].repeat_of === w.repeatOf).length + 1)
+      : X.suggestCode(view);
+    const endOk = (t) => (types[t] ? t : Object.keys(types)[0] || t);
+    const termLabel = (t) => (types[t] && types[t].label) || t;
+    const readName = (k) => String((k.source_kpi_gid ? E.linkInfo(C, ctx, k).name : k.name) || '').trim();
+    const unitOf = (k) => E.krUnit(C, ctx, k), nameOf = (k) => X.shortRead({ name: readName(k) || 'Key read' });
+    const anyResults = ids.some((id) => (exps[id].possible_results || []).length);
+    const eff = X.effectiveRows(w.rows, w.reads);
+    /* what a step needs before the next one */
+    const stepErr = (x) => {
+      const ef = X.effectiveRows(x.rows, x.reads);
+      if (x.step === 0) return x.after || !anyResults ? '' : 'Choose the result it follows.';
+      if (x.step === 1) return String(x.name || '').trim() ? '' : 'Give it a name.';
+      if (x.step === 2) {
+        if (!x.reads.length) return 'Add a key read: what you’ll measure.';
+        if (x.reads.some((k) => !readName(k))) return 'Name every key read.';
+        if (x.reads.some((k) => !X.krReady(k))) return 'Give every key read its pass value.';
+        return '';
+      }
+      if (x.step === 3) {
+        if (!ef.length) return 'Add at least one result.';
+        if (ef.some((r) => !String(r.label || '').trim())) return 'Name every result, or make it the same as another.';
+        return '';
+      }
+      return '';
+    };
+    /* December 9 (Corey, during the build): a next step can be logged with just a name. Create now, or Create with
+       something left out, first says what the experiment is missing; once that's accepted it's added as it is, to finish
+       later from the tree. A key read with nothing in it is dropped, and so is an outcome without a name (the sheet then
+       shows it as an outcome no result takes). */
+    const blankRead = (k) => !k.source_kpi_gid && !String(k.name || '').trim() && String(k.critical_value == null ? '' : k.critical_value).trim() === '';
+    const missingOf = (x) => {
+      const out = [];
+      const rs = x.reads.filter((k) => !blankRead(k));
+      if (!rs.length) out.push('It has no key reads: what you’ll measure, and the value that makes each a hit.');
+      else {
+        const noName = rs.filter((k) => !readName(k)).length, noVal = rs.filter((k) => readName(k) && !X.krReady(k)).length;
+        if (noName) out.push(F.plural(noName, 'key read') + (noName === 1 ? ' has' : ' have') + ' no name.');
+        if (noVal) out.push(F.plural(noVal, 'key read') + (noVal === 1 ? ' has' : ' have') + ' no pass value.');
+      }
+      const ef = X.effectiveRows(x.rows, x.reads);
+      const named = ef.filter((r) => String(r.label || '').trim());
+      if (!named.length) out.push('It has no possible results: what you could see, and what each would mean.');
+      else if (named.length < ef.length) out.push(F.plural(ef.length - named.length, 'outcome') + ' without a name ' + (ef.length - named.length === 1 ? 'is' : 'are') + ' left out.');
+      named.forEach((r) => { const n = x.next[r.id]; if (n && n.k === 'new' && !String(n.name || '').trim()) out.push('The new experiment after ' + r.label + ' has no name, so it isn’t made: what follows ' + r.label + ' stays not decided.'); });
+      return out;
+    };
+    const nowPayload = (x) => {
+      const ef = X.effectiveRows(x.rows, x.reads), named = {};
+      ef.forEach((r) => { if (String(r.label || '').trim()) named[r.id] = 1; });
+      return Object.assign(wPayload(x), { reads: x.reads.filter((k) => !blankRead(k)), rows: x.rows.filter((r) => named[r.same || r.id]) });
+    };
+    /* entering step 3: the outcomes. Unnamed rows follow the key reads; named ones keep their cells. */
+    const seedRows = (x) => {
+      const sig = x.reads.map((k) => k.id).join(',');
+      if (!x.rows.length || (x.sig !== sig && x.rows.every((r) => !String(r.label || '').trim()))) {
+        x.rows = X.mixes(x.reads).map((cells) => ({ id: wrid('x'), label: '', concl: '', cells: cells, same: null, extra: [] }));
+        x.next = {};
+      } else if (x.sig !== sig) {
+        const keep = x.reads.map((k) => k.id);
+        x.rows.forEach((row) => {
+          Object.keys(row.cells).forEach((k) => { if (keep.indexOf(k) < 0) delete row.cells[k]; });
+          keep.forEach((k) => { if (!(k in row.cells)) row.cells[k] = 'any'; });
+        });
+      }
+      x.sig = sig;
+    };
+    const finish = (x) => {
+      let res = null;
+      const ok = E.edit(C, ctx, tid, (t) => {
+        res = X.applyWriter(t, nowPayload(x)); if (!res) return false;
+        const e = t.experiments[res.id];
+        const map = Object.assign({}, res.reads, res.rows);
+        const now = liveKeys(e);
+        const keys = Object.keys(x.left || {}).filter((k) => x.left[k]).map((k) => X.remapKey(k, map)).filter((k) => now[k]);
+        if (keys.length) e.left_outcomes = keys; else delete e.left_outcomes;
+      });
+      if (!ok || !res) return;
+      C.closeSheet();
+      C.setState({ etb_fresh: { key: ctx.objId + '|' + tid, ids: [res.id].concat(res.made.map((m) => m.id)), at: C.now() } });
+      const made = res.made.map((m) => m.code);
+      const withMade = made.length ? ', with ' + F.list(made) + ' to write' : '';
+      C.toast(x.mode === 'edit' ? res.code + ' saved' + withMade + '.' : res.code + ' added' + (afterText ? ' after ' + afterText : '') + withMade + '.', 'ok');
+    };
+    const create = () => {
+      const s0 = C.sheet(); const x = s0 && s0.d && s0.d.w; if (!x) return;
+      if (!String(x.name || '').trim()) { put((y) => { y.err = 'Give it a name.'; }); return; }
+      const miss = missingOf(x);
+      if (!miss.length) { finish(x); return; }
+      const edit = x.mode === 'edit';
+      C.confirm({
+        title: (edit ? 'Save ' : 'Create ') + code + ' unfinished?', body: miss.join(' ') + ' You can finish it later: open it from the tree.',
+        ok: edit ? 'Save anyway' : 'Create anyway', cancel: 'Keep writing', onOk: () => finish(x)
+      });
+    };
+    const goNext = () => {
+      const s = C.sheet(); const x0 = s && s.d && s.d.w; if (!x0) return;
+      const err = stepErr(x0);
+      if (err) { put((x) => { x.err = err; }); return; }
+      if (x0.step >= 4) { create(); return; }
+      put((x) => {
+        x.err = ''; x.step += 1;
+        if (x.step === 3) seedRows(x);
+        if (x.step === 4) X.effectiveRows(x.rows, x.reads).forEach((r) => { if (!x.next[r.id]) x.next[r.id] = { k: 'open' }; });
+      });
+    };
+    const steps = W_STEPS.map((name, i) => {
+      const n = i + 1, done = n < w.step, on = n === w.step;
+      return {
+        key: 'ws' + n, name: name, n: String(n), done: done, notDone: !done, cls: 'etb-wstep' + (done ? ' done' : on ? ' on' : ''), line: n < W_STEPS.length, off: !done,
+        go: () => { if (done) put((x) => { x.step = n; x.err = ''; }); }, aria: 'Step ' + n + ', ' + name + (done ? ': done, click to change it' : on ? ': now' : '')
+      };
+    });
+    /* the answered steps, one line each */
+    const sums = [];
+    const sumGo = (n) => () => put((x) => { x.step = n; x.err = ''; });
+    if (w.step > 1) sums.push({ key: 'su1', label: W_STEPS[0], text: code + ' ' + (w.name || 'Unnamed') + '.' + (w.hypothesis ? ' ' + w.hypothesis : ''), go: sumGo(1), aria: 'Change ' + W_STEPS[0] });
+    if (w.step > 2) sums.push({ key: 'su2', label: W_STEPS[1], text: w.reads.map((k) => (readName(k) || 'Key read') + ' ' + X.critText(Object.assign({}, k, { unit: unitOf(k) }))).join('; '), go: sumGo(2), aria: 'Change ' + W_STEPS[1] });
+    if (w.step > 3) sums.push({ key: 'su3', label: W_STEPS[2], text: F.plural(eff.length, 'result') + ': ' + eff.map((r) => r.label || 'Unnamed').join(', '), go: sumGo(3), aria: 'Change ' + W_STEPS[2] });
+    /* step 0: which result it follows (results not decided yet first) */
+    const picks = [];
+    if (w.step === 0) {
+      const open = ids.filter((id) => (exps[id].possible_results || []).some((r) => X.nextFrom(r).k === 'open'));
+      const rest = ids.filter((id) => open.indexOf(id) < 0 && (exps[id].possible_results || []).length);
+      open.concat(rest).forEach((id) => {
+        const e = exps[id];
+        picks.push({
+          key: 'pk-' + id, code: e.code || id, name: e.name || 'Unnamed',
+          res: (e.possible_results || []).map((r) => {
+            const n = X.nextFrom(r), isOpen = n.k === 'open';
+            const on = !!(w.after && w.after.exp === id && w.after.res === r.id);
+            return {
+              key: 'pr-' + r.id, label: r.label || 'Unnamed result', on: on ? 'true' : 'false', cls: 'etb-wpick' + (on ? ' on' : '') + (isOpen ? ' open' : ''),
+              now: isOpen ? 'Not decided yet' : n.k === 'end' ? 'Now: ' + termLabel(n.t) : 'Now: ' + ((exps[n.id] || {}).code || n.id),
+              pick: () => put((x) => { x.after = { exp: id, res: r.id }; x.err = ''; })
+            };
+          })
+        });
+      });
+    }
+    /* step 1: templates, then the plan */
+    const applyTpl = (x, kind) => {
+      const f = X.templateFill(kind, view, x.after);
+      x.tpl = kind;
+      ['name', 'hypothesis', 'toggle', 'test'].forEach((k) => { if (!x[k] || x.filled[k] === x[k]) { x[k] = f[k] || ''; x.filled[k] = x[k]; } });
+      x.reads = f.reads; x.rows = f.rows; x.repeatOf = f.repeatOf || null;
+      x.next = {}; Object.keys(f.next || {}).forEach((rid) => { const n = f.next[rid]; x.next[rid] = n.k === 'end' ? { k: 'end', t: endOk(n.t) } : n; });
+      x.sig = f.rows.length ? f.reads.map((k) => k.id).join(',') : '';
+      x.left = {}; x.err = '';
+    };
+    const tpls = W_TPLS.map((t) => ({
+      key: 'tp-' + t[0], label: t[1], on: w.tpl === t[0] ? 'true' : 'false', off: t[0] === 'repeat' && (!pe || w.mode === 'edit'),
+      pick: () => put((x) => applyTpl(x, t[0]))
+    }));
+    const setW = (f) => (e) => { const v = val(e); put((x) => { x[f] = v == null ? '' : String(v); }); };
+    /* step 2: the key reads, and what one can be taken from: the experiment it follows, and the objective's KPIs */
+    const readSet = (id, f) => (e) => { const v = val(e); put((x) => { const t = x.reads.find((q) => q.id === id); if (t) t[f] = v == null ? '' : String(v); }); };
+    const reads = w.reads.map((k, i) => {
+      const li = E.linkInfo(C, ctx, k), linked = !!k.source_kpi_gid, ks = E.krStat(C, ctx, k), isRange = (k.direction || '') === 'range';
+      const unit = unitOf(k);
+      return {
+        key: 'wr-' + k.id, linked: linked, custom: !linked,
+        name: k.name || '', setName: readSet(k.id, 'name'), nameText: li.name || 'KPI', nameAria: 'Key read ' + (i + 1) + ', its name',
+        tag: li.linked ? 'Linked to ' + li.short : 'Unlinked: the KPI was removed', tagCls: li.linked ? 'tag' : 'tag etb-tag-bad', tagTitle: li.linked ? 'Linked to ' + li.label + '. The name and unit follow the KPI.' : 'The linked KPI was removed',
+        unlink: () => put((x) => { const t = x.reads.find((q) => q.id === k.id); if (t) { t.name = li.name || t.name || ''; t.unit = li.unit || t.unit || ''; delete t.source_kpi_gid; } }),
+        dir: E.sel(k.direction || '>=', DIRS_APP, (v) => put((x) => { const t = x.reads.find((q) => q.id === k.id); if (t) t.direction = v; })),
+        v: k.critical_value == null ? '' : String(k.critical_value), setV: readSet(k.id, 'critical_value'), vPh: isRange ? 'low' : 'value',
+        isRange: EXEC && isRange, hi: k.critical_value_hi == null ? '' : String(k.critical_value_hi), setHi: readSet(k.id, 'critical_value_hi'),
+        unit: k.unit || '', setUnit: readSet(k.id, 'unit'), unitText: unit || 'no unit',
+        statRo: linked, statText: ks.statistical ? (ks.statistic + (ks.readCount ? ' of ' + ks.readCount : '')) : 'Single value',
+        stat: E.sel(k.statistic || '', STAT_OPTS, (v) => put((x) => { const t = x.reads.find((q) => q.id === k.id); if (t) { t.statistic = v || null; if (!v) t.readCount = null; } })),
+        hasCount: !linked && !!k.statistic, count: k.readCount == null ? '' : String(k.readCount),
+        setCount: (e) => { const s = String(val(e) == null ? '' : val(e)).trim(), num = s === '' ? null : Number(s); put((x) => { const t = x.reads.find((q) => q.id === k.id); if (t) t.readCount = (num != null && isFinite(num) && num > 0) ? num : null; }); },
+        remove: () => put((x) => { x.reads = x.reads.filter((q) => q.id !== k.id); x.rows.forEach((row) => { delete row.cells[k.id]; }); }),
+        removeAria: 'Remove the key read ' + (readName(k) || (i + 1))
+      };
+    });
+    const addRead = (k) => put((x) => { x.reads.push(k); x.rows.forEach((row) => { row.cells[k.id] = 'any'; }); });
+    const keyOf = (k) => (k.source_kpi_gid ? 'k:' + k.source_kpi_gid : 'n:' + readName(k).toLowerCase());
+    const have = new Set(w.reads.map(keyOf));
+    const sugs = [], more = [];
+    if (pe && w.step === 2) (pe.key_reads || []).forEach((k) => {
+      const kk = keyOf(k); if (have.has(kk) || !readName(k)) return; have.add(kk);
+      sugs.push({ key: 'sg-p-' + k.id, label: readName(k) + (X.krReady(k) ? ' ' + E.krCrit(C, ctx, k) : ''), from: 'from ' + (pe.code || pe.id), add: () => addRead(Object.assign(jclone(k), { id: wrid('kr') })) });
+    });
+    if (w.step === 2) E.projectKpis(C, ctx).forEach((p) => {
+      const kk = 'k:' + p.gid; if (have.has(kk)) return; have.add(kk);
+      const kr = E.kpiRead(p, '');
+      const item = { key: 'sg-k-' + p.gid, label: p.name + (X.krReady(kr) ? ' ' + X.critText(kr) : ''), from: p.short, add: () => addRead(E.kpiRead(p, wrid('kr'))) };
+      if (sugs.length < 6) sugs.push(item); else more.push({ value: p.gid, label: p.name + ' (' + p.short + ')', item: item });
+    });
+    const moreSel = E.sel('', [{ value: '', label: 'Another KPI…' }].concat(more.map((m) => ({ value: m.value, label: m.label }))), (v) => { const m = more.find((x) => x.value === v); if (m) m.item.add(); });
+    /* step 3: the outcomes, with Same as */
+    const cov = X.coverage(X.rowsAsExp(w.reads, eff));
+    const left = w.left || {};
+    const addRow = (cells) => put((x) => { x.rows.push({ id: wrid('x'), label: '', concl: '', cells: jclone(cells), same: null, extra: [] }); });
+    const notes = w.step === 3 ? notesVM(cov, left, {
+      ro: false, addRow: addRow,
+      leave: (key, on) => put((x) => { x.left = x.left || {}; if (on) x.left[key] = true; else delete x.left[key]; }),
+      fix: (o) => put((x) => {
+        if (o.fix.kind === 'narrow') { const t = x.rows.find((q) => q.id === o.fix.resultId); if (t) t.cells[o.fix.krId] = jclone(o.fix.cell); return; }
+        const d = x.rows.find((q) => q.id === o.fix.drop); if (d) d.same = o.fix.keep;
+      })
+    }) : { notes: [], left: [], hasLeft: false };
+    if (w.step === 3 && !w.rows.length) notes.notes = [{ key: 'none', cls: 'note t-warn', warn: true, ok: false, b: 'No results yet.', t: 'Add one for each outcome you could see.', hasT: true, acts: [] }];
+    const rowsV = w.rows.map((r) => {
+      const isTarget = w.rows.some((x) => x.same === r.id);
+      const same = r.same ? w.rows.find((x) => x.id === r.same) : null;
+      const cands = w.rows.filter((t) => t.id !== r.id && !t.same).filter((t) => { const te = eff.find((x) => x.id === t.id); return te && X.unionCells(te.cells, r.cells, w.reads); });
+      const opts = [{ value: '', label: 'Its own result' }].concat(cands.map((t) => ({ value: t.id, label: 'Same as: ' + (t.label || 'an unnamed result') })));
+      if (same && !cands.some((c) => c.id === same.id)) opts.splice(1, 0, { value: same.id, label: 'Same as: ' + (same.label || 'an unnamed result') });
+      const shown = isTarget ? ((eff.find((x) => x.id === r.id) || r).cells) : r.cells;
+      const rowSet = (f) => (e) => { const v = val(e); put((x) => { const t = x.rows.find((q) => q.id === r.id); if (t) t[f] = v == null ? '' : String(v); }); };
+      return {
+        key: 'wrow-' + r.id, own: !r.same, merged: !!r.same, cls: 'etb-wrow' + (r.same ? ' merged' : ''),
+        label: r.label || '', setLabel: rowSet('label'), concl: r.concl || '', setConcl: rowSet('concl'),
+        labelAria: 'Result name' + (r.label ? ': ' + r.label : ''), conclAria: 'What ' + (r.label || 'this result') + ' would mean',
+        sameText: same ? 'Counted as ' + (same.label || 'the unnamed result') + '. Its mix widens that result.' : '',
+        cells: cellsVM(C, 'w|' + r.id, w.reads, shown || {}, (krId, cell) => put((x) => { const t = x.rows.find((q) => q.id === r.id); if (t) t.cells[krId] = cell; }), { muted: !!r.same, lock: isTarget, unitOf: unitOf, nameOf: nameOf }),
+        same: E.sel(r.same || '', opts, (v) => put((x) => { const t = x.rows.find((q) => q.id === r.id); if (t) t.same = v || null; })),
+        canSame: !isTarget && opts.length > 1, noSame: isTarget, noSameText: 'Others count as this one', sameAria: 'Same as another result',
+        hasExtra: (r.extra || []).length > 0, extraText: F.plural((r.extra || []).length, 'condition') + ' with no key read, kept as they are',
+        remove: () => put((x) => { x.rows = x.rows.filter((q) => q.id !== r.id); x.rows.forEach((q) => { if (q.same === r.id) q.same = null; }); delete x.next[r.id]; }),
+        removeAria: 'Remove ' + (r.label || 'this result')
+      };
+    });
+    /* step 4: what happens next, and the preview */
+    const par = X.resolveParents(view).parent;
+    const others = ids.filter((id) => !(w.mode === 'edit' && id === w.expId));
+    const nexts = w.step === 4 ? eff.map((r) => {
+      const n = w.next[r.id] || { k: 'open' };
+      const setN = (v) => put((x) => { const cur = x.next[r.id] || {}; x.next[r.id] = Object.assign({ name: cur.name || '' }, v); x.err = ''; });
+      const elsewhere = (id) => { const p = par[id]; if (!p || (w.mode === 'edit' && p.experiment_id === w.expId && p.result_id === r.id)) return ''; const e = exps[p.experiment_id]; return e ? ' (after ' + (e.code || e.id) + ')' : ''; };
+      return {
+        key: 'wn-' + r.id, label: r.label || 'Unnamed result',
+        segs: [['new', 'New experiment'], ['exp', 'One in the tree'], ['end', 'It ends'], ['open', 'Not decided']].map((sg) => ({
+          key: 'sg-' + sg[0], label: sg[1], on: n.k === sg[0] ? 'true' : 'false', off: (sg[0] === 'exp' && !others.length) || (sg[0] === 'end' && !Object.keys(types).length),
+          pick: () => setN(sg[0] === 'exp' ? { k: 'exp', id: (n.k === 'exp' && n.id) || others[0] } : sg[0] === 'end' ? { k: 'end', t: n.t || endOk('target_achieved') } : { k: sg[0] })
+        })),
+        isNew: n.k === 'new', isExp: n.k === 'exp', isEnd: n.k === 'end', isOpen: n.k === 'open',
+        newName: n.name || '', setNewName: (e) => { const v = val(e); put((x) => { x.next[r.id] = { k: 'new', name: v == null ? '' : String(v) }; }); },
+        newAria: 'The new experiment’s name, after ' + (r.label || 'this result'),
+        exp: E.sel(n.id || '', others.map((id) => ({ value: id, label: (exps[id].code || id) + ' ' + (exps[id].name || 'Unnamed') + elsewhere(id) })), (v) => setN({ k: 'exp', id: v })),
+        expAria: 'The experiment after ' + (r.label || 'this result'),
+        end: E.sel(n.t || '', Object.keys(types).map((tk) => ({ value: tk, label: types[tk].label || tk })), (v) => setN({ k: 'end', t: v })),
+        endAria: 'How it ends after ' + (r.label || 'this result')
+      };
+    }) : [];
+    const prev = w.step === 4 ? writerPreview(C, ctx, entry, w) : null;
+    const err = w.err || '';
+    const doneText = w.step === 4 ? (w.mode === 'edit' ? 'Saves ' + code + (prev && prev.made.length ? ' and adds ' + F.list(prev.made) : '') : 'Creates ' + F.list([prev ? prev.code : code].concat(prev ? prev.made : []))) + (missingOf(w).length ? '. Something’s missing: you’ll see what first.' : '') : '';
+    return {
+      ok: true, missing: false,
+      title: w.mode === 'edit' ? (w.written ? 'Write ' + code + ' step by step' : 'Write ' + code) : 'New experiment',
+      sub: w.after ? 'After ' + afterText + (w.tpl && w.tpl !== 'blank' ? '. From ' + (W_TPLS.find((t) => t[0] === w.tpl) || ['', ''])[1] : '') : w.mode === 'edit' ? (code + ' ' + (exps[w.expId].name || '')) : (anyResults ? 'Choose where it starts' : 'It starts the tree'),
+      steps: steps, sums: sums, hasSums: sums.length > 0,
+      s0: w.step === 0, s1: w.step === 1, s2: w.step === 2, s3: w.step === 3, s4: w.step === 4,
+      picks: picks, noPicks: w.step === 0 && !picks.length,
+      pickNote: 'Results not decided yet come first. A result that already leads somewhere will lead to the new experiment instead.',
+      tpls: tpls, tplWhat: W_WHAT[w.tpl || 'blank'] || '', showTpls: w.mode === 'new' || !w.written,
+      name: w.name || '', setName: setW('name'), hyp: w.hypothesis || '', setHyp: setW('hypothesis'),
+      toggle: w.toggle || '', setToggle: setW('toggle'), test: w.test || '', setTest: setW('test'), code: code,
+      isRepeat: !!w.repeatOf, repeatText: w.repeatOf && exps[w.repeatOf] ? 'A linked copy of ' + (exps[w.repeatOf].code || w.repeatOf) + ': its fields follow the source until you change them.' : '',
+      reads: reads, nReads: String(reads.length), noReads: !reads.length,
+      addRead: () => addRead({ id: wrid('kr'), name: '', unit: '', critical_value: '', critical_value_hi: '', direction: '<=' }),
+      sugs: sugs, hasSugs: sugs.length > 0 || more.length > 0, more: moreSel, hasMore: more.length > 0,
+      heads: w.reads.map((k) => ({ key: 'wh-' + k.id, name: nameOf(k), crit: X.critText(Object.assign({}, k, { unit: unitOf(k) })), title: readName(k) })),
+      rows: rowsV, nRows: String(eff.length),
+      outcomesLine: w.reads.length > 4 ? 'More than four key reads: add the results you expect, and any mix left out is named below.' : F.plural(w.reads.length, 'key read') + ' give ' + F.plural(Math.pow(2, w.reads.length), 'outcome') + '. Name each one, or make it the same as another: each named one becomes a possible result.',
+      addResult: () => { const g = cov.gaps.find((x) => !left[x.key]); const any = {}; w.reads.forEach((k) => { any[k.id] = 'any'; }); addRow(g ? g.cells : any); },
+      notes: notes.notes, left: notes.left, hasLeft: notes.hasLeft,
+      nexts: nexts, prev: prev, hasPrev: !!prev, prevTitle: view.title || entry.name || 'Logic tree',
+      back: () => put((x) => { x.step = Math.max(x.pick ? 0 : 1, x.step - 1); x.err = ''; }), hasBack: w.step > (w.pick ? 0 : 1),
+      next: goNext, nextLabel: w.step === 4 ? (w.mode === 'edit' ? 'Save' : 'Create experiment') : 'Next: ' + W_STEPS[w.step],
+      canNow: w.step >= 1 && w.step <= 3, now: create, nowLabel: w.mode === 'edit' ? 'Save now' : 'Create now',
+      hint: err || doneText, hintCls: err ? 'etb-werr push' : 'sub push', hasErr: !!err
     };
   }
   /* measured evidence under a key read once an outcome is recorded (today's __erObservedRow) */
@@ -34880,13 +35997,13 @@ const ETB = (function () {
           const ok = E.edit(C, ctx, tid, (t) => {
             const exp = t.experiments && t.experiments[expId]; if (!exp) return false;
             const id = X.newKeyReadId(t, expId);
-            (exp.key_reads || (exp.key_reads = [])).push({ id: id, source_kpi_gid: k.gid, name: k.name || '', unit: k.unit || '', critical_value: '', direction: k.direction || '>=' });
+            (exp.key_reads || (exp.key_reads = [])).push(E.kpiRead(k, id));
             X.markOverride(exp, 'key_reads');
           }, { msg: 'Key read linked to ' + k.name + '.' });
-          if (ok) C.setDraft({ pick: false });
+          if (ok) E.viewDraft(C, { pick: false });
         }
       })) })),
-      close: () => C.setDraft({ pick: false })
+      close: () => E.viewDraft(C, { pick: false })
     };
   }
 
@@ -34921,8 +36038,9 @@ const ETB = (function () {
 
   /* ---------------------------------------------------------- the module */
   MODS.etb = {
-    state: () => ({ etb_view: 'graph', etb_zoom: {}, etb_off: {}, etb_json: null, etb_jsonMsg: null, etb_jsonIssues: null, etb_tests: null, etb_editor: E.editorStored(), etb_io: {}, etb_accOpen: false, etb_full: false, etb_fsAt: 0, etb_pan: {} }),
+    state: () => ({ etb_view: 'graph', etb_zoom: {}, etb_off: {}, etb_json: null, etb_jsonMsg: null, etb_jsonIssues: null, etb_tests: null, etb_editor: E.editorStored(), etb_io: {}, etb_accOpen: false, etb_full: false, etb_fsAt: 0, etb_pan: {}, etb_fresh: null }),
     wide: ['etb.exp', 'etb.detail'],
+    dialog: ['etb.write'],   /* the writer: a centred dialog over the page (kit/core.js sheetCls) */
     vm(C, ctx) {
       E.setClock(C);
       const T = E.trees(C, ctx);
@@ -34936,7 +36054,7 @@ const ETB = (function () {
         treeLabel: T.list.length > 1 ? entry.name + (entry.title && entry.title !== entry.name ? ', ' + entry.title : '') : (entry.title || entry.name || 'Untitled logic tree'),
         vw: VIEWS.reduce((o, v) => { o[v[0]] = { label: v[1], on: view === v[0] ? 'true' : 'false', pick: () => C.setState({ etb_view: v[0] }) }; return o; }, {}),
         isOutline: view === 'outline', isGraph: view === 'graph', isWaterfall: view === 'waterfall', isJson: view === 'json', isTests: view === 'tests',
-        addExp: () => { let id = ''; const ok = E.edit(C, ctx, T.virtual ? null : entry.tid, (t) => { id = X.addExperiment(t, {}); }, { msg: 'Experiment added.' }); if (ok && id) C.openSheet('etb.exp', { tid: entry.tid, expId: id }, { f: {} }); },
+        addExp: () => E.openWriter(C, ctx, entry.tid, null),
         reload: () => { E.touch(C, ctx, 'loadedAt'); C.setState({ etb_json: null, etb_jsonMsg: null, etb_jsonIssues: null }); C.toast('Loaded at ' + F.time(C.now()) + ' for ' + ctx.objId + '.', 'ok'); },
         save: () => {
           if (!C.guard()) return;
@@ -34966,6 +36084,7 @@ const ETB = (function () {
         get js() { return C.memo('etb.js', () => jsonVM(C, ctx, entry)); },
         get ts() { return C.memo('etb.ts', () => testsVM(C)); },
         get exp() { return kind === 'etb.exp' ? C.memo('etb.exp', () => editorVM(C, ctx, sheet)) : null; },
+        get wr() { return kind === 'etb.write' ? C.memo('etb.wr', () => writerVM(C, ctx, sheet)) : null; },
         get det() { return kind === 'etb.detail' ? C.memo('etb.det', () => detailVM(C, ctx, sheet)) : null; },
         get iss() { return kind === 'etb.issues' ? C.memo('etb.iss', () => issuesVM(C, ctx, sheet)) : null; },
         get set() { return kind === 'etb.settings' ? C.memo('etb.set', () => settingsVM(C, ctx, sheet)) : null; }

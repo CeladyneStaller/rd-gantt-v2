@@ -1027,41 +1027,30 @@ const FLOWS = {
     s.eq('exp: the recorder', [sheetKind(), stepsDone()[2]], ['step.rec', true]);
     s.click('key:step.recordOutcome', { within: 'Editor' });
   },
-  /* Add an experiment with key reads and possible results (December 9): a new experiment in the first logic tree,
-     filled in field by field; each field saves on blur, as a person's would */
+  /* Add an experiment with key reads and possible results (December 9): the writer, step by step, after a result
+     not decided yet; it's added, linked, in one change at the end */
   'exp-add': () => {
-    const fill = (q, v, nth) => {
-      s.type(q, v, { within: 'Editor', nth: nth || 0 });
-      const el = s.all(q, { within: 'Editor' }).filter((e) => (e.tag === 'input' || e.tag === 'textarea') && e.on.onBlur)[nth || 0];
-      s.fire(el, 'onBlur');
-    };
-    const exp = () => s.vals.etb.exp;
+    const W = () => s.vals.etb.wr;
     s.click('key:exec.tab.exp'); tick();
     s.eq('exp-add: the Experiments tab', stepsDone(), [true, false, false, false]);
     s.click('key:etb.add'); tick();
-    s.eq('exp-add: the new experiment opens', [sheetKind(), exp().name.v, exp().krs.length, exp().results.length, stepsDone()],
-      ['etb.exp', 'New experiment', 0, 0, [true, true, false, false]]);
-    fill('Name', 'Ionomer ratio screen');
-    fill('~Hypothesis', 'An ionomer-to-carbon ratio of 0.9 holds cell voltage at 2 A/cm² with less loading.');
-    tick();
-    s.eq('exp-add: named, and no key read yet', [exp().name.v, stepsDone()[2]], ['Ionomer ratio screen', false]);
-    s.click('key:etb.addKeyRead'); tick();
-    s.eq('exp-add: a key read', [exp().krs.length, stepsDone()], [1, [true, true, true, false]]);
-    fill('Key read', 'Cell voltage at 2 A/cm²');
-    fill('Unit', 'V');
-    s.type('Pass condition', '>=', { within: 'Editor' });
-    fill('Critical value', '0.6');
-    s.click('key:etb.addResult'); tick();
-    s.eq('exp-add: a possible result', [exp().results.length, stepsDone().every(Boolean)], [1, true]);
-    fill('Result', 'Holds 0.6 V');
-    s.type('Hit or miss', 'hit', { within: 'Editor' });
-    fill('Conclusion', 'Run the lower loading at this ratio.');
-    s.type('Leads to', 'term:target_achieved', { within: 'Editor' });
-    const t = exp();
-    s.eq('exp-add: the experiment as written, saved', [t.name.v, t.krs.length, t.results.length, t.results[0].label.v, t.results[0].hm[0].sel.v, t.results[0].lead.v],
-      ['Ionomer ratio screen', 1, 1, 'Holds 0.6 V', 'hit', 'term:target_achieved']);
-    s.click('key:ui.close', { within: 'Editor' });
-    s.eq('exp-add: closed, it’s in the logic tree', [sheetKind(), s.see('Ionomer ratio screen')], ['', true]);
+    s.eq('exp-add: the writer opens at the result it follows', [sheetKind(), W().s0, stepsDone()], ['etb.write', true, [true, true, false, false]]);
+    s.click('key:etb.wPick'); s.click('key:etb.wNext'); tick();
+    s.type('Name', 'Ionomer ratio screen');
+    s.type('~Hypothesis', 'An ionomer-to-carbon ratio of 0.9 holds cell voltage at 2 A/cm² with less loading.');
+    s.click('key:etb.wNext'); tick();
+    s.eq('exp-add: named, measuring next', [W().s2, stepsDone()[2]], [true, false]);
+    s.click('key:etb.wAddRead');
+    s.type('~Key read 1, its name', 'Cell voltage at 2 A/cm²'); s.type('Unit', 'V');
+    s.type('Pass when', '<='); s.type('Pass value', '1.85');
+    s.click('key:etb.wNext'); tick();
+    s.eq('exp-add: what you could see', [W().s3, W().rows.length, stepsDone()], [true, 2, [true, true, true, false]]);
+    s.type(/^Result name/, 'Holds 1.85 V', { nth: 0 }); s.type(/^Result name/, 'Above 1.85 V', { nth: 1 });
+    s.click('key:etb.wNext'); tick();
+    s.click('It ends', { within: 'wn-' + s.c.sheet().d.w.rows[0].id });
+    s.eq('exp-add: what happens next, not saved yet', [W().s4, stepsDone()[3]], [true, false]);
+    s.click('key:etb.wNext'); tick();
+    s.eq('exp-add: created, linked, the writer closed', [sheetKind(), s.see('Ionomer ratio screen'), stepsDone().every(Boolean)], ['', true, true]);
   }
 };
 /* what a guide needs before it starts: a tentative goal to commit (the sample has none) */

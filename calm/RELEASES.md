@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-09 · Writing experiments
+apps: execution
+show: etb.add
+An experiment’s sheet is one screen: its plan, its key reads, and its results as a table with a cell for each key read (Hit, Miss or Any) and where each result leads. Under the table it names the outcomes no result takes and the ones two results can both take, with a fix. Add experiment… writes a new one step by step after the result it follows, from a template if one fits, and Step by step does the same for one that exists. Create now adds one with just a name, to log a next step and finish it later, once you’ve seen what it’s missing. In the graph, Not decided marks a result with nothing after it: click it to choose.
+
 ## 2026-12-09 · Summaries when resting on an item
 apps: execution, sales, my projects, planning, orders, product spec
 Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card.

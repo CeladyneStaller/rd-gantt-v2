@@ -181,6 +181,9 @@ class Component extends DCLogic {
     this._timers = [];
     this.APP = APP;
     this._hub = this.hubSession();   // the real Hub sign-in, when this page shares the Hub's origin (deployed copies)
+    /* a practice copy (help's patch 2, R-2) reads the Hub's role to pick who you practice as, but signs nobody in */
+    this._practiceRole = PRACTICE && this._hub ? this._hub.orgRole : '';
+    if (PRACTICE) this._hub = null;
     this.D = this.freshData();
     this.pullHook();
     const st = {
@@ -203,7 +206,7 @@ class Component extends DCLogic {
     if (typeof APP_INIT === 'function') APP_INIT(this, st);
     /* who is viewing: the Hub's own sign-in when there is one; otherwise the simulated sign-in, shared by all
        four boards like the real Hub session (the canvas, a file opened locally, a Confluence embed) */
-    const vp = this._hub ? { email: this._hub.email, signedIn: true } : LIVE ? { email: '', signedIn: false } : this.storedViewer();
+    const vp = this._hub ? { email: this._hub.email, signedIn: true } : LIVE ? { email: '', signedIn: false } : PRACTICE ? this.practiceViewer() : this.storedViewer();
     st.viewer = vp.email;
     st.sim = Object.assign({}, st.sim || {}, { hub: vp.signedIn });
     this.state = st;
@@ -285,6 +288,17 @@ class Component extends DCLogic {
       if (!u || u.disabled) return dflt;
       return { email: u.email, signedIn: v.signedIn !== false };
     } catch (e) { return dflt; }
+  }
+  /* a practice copy: the person picked with Practice as… (kept in the practice copies' own storage), else the sample
+     person for your Hub role (R-2: the CTO and CEO as Corey, a lead as Toru, or Sam in Sales and Orders, an engineer
+     and anyone signed out as Maya) */
+  practiceViewer() {
+    const kept = this.storedViewer();
+    let raw = null;
+    try { raw = window.localStorage && window.localStorage.getItem('calm_viewer'); } catch (e) { raw = null; }
+    if (raw && kept.email && kept.signedIn) return kept;
+    const email = typeof HELP !== 'undefined' && HELP.practiceAs ? HELP.practiceAs(this._practiceRole, APP) : 'maya@celadyne.com';
+    return F.person(email) ? { email: email, signedIn: true } : kept;
   }
   /* make the data's "me" (sidebar, posted-by, prefs) the given roster person */
   applyViewer(email) {
@@ -689,7 +703,7 @@ class Component extends DCLogic {
       sheetBack: (S.sheets || []).length > 1,
       sheetErr: top ? top.err || '' : '',
       hasSheetErr: !!(top && top.err),
-      sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : ''),
+      sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : '') + (top && ((MODS[top.kind.split('.')[0]] || {}).dialog || []).indexOf(top.kind) >= 0 ? ' dlgsheet' : ''),
       closeSheet: () => this.closeSheet(),
       closeAllSheets: () => this.closeAllSheets(),
       dismissSheet: (e) => this.dismissSheet(e),

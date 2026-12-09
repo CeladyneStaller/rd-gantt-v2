@@ -618,6 +618,8 @@ const STEP = (function () {
   /* one key read's controls (value button, inline editor, readings popover) for a page that draws its own rows:
      My Projects' experiment rows (apps/mine). The same function and state as the cards above. */
   S.keyReadRow = (C, ctx, entry, exp, k) => rowVM(C, ctx, entry, exp, k);
+  /* the recorder from elsewhere: the logic tree's experiment sheet has Conclude… in its header */
+  S.openRecorder = openRecorder;
 })(STEP);
 
 /* ---------------------------------------------------------- the item card (December 9; kit/items.js)
