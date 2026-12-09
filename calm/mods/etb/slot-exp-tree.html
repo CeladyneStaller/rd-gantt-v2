@@ -45,7 +45,7 @@
               <div class="etb-story">
                 <sc-for list="{{etb.ol.story}}" as="s" hint-placeholder-count="2">
                   <sc-if value="{{s.notFirst}}" hint-placeholder-val="{{false}}"><svg class="etb-arr" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg></sc-if>
-                  <button data-help="etb.story" class="etb-step" type="button" onClick="{{s.open}}"><span class="strong">{{s.code}}</span><span class="sub">{{s.result}}</span></button>
+                  <button data-help="etb.story" data-item="{{s.item}}" class="etb-step" type="button" onClick="{{s.open}}"><span class="strong">{{s.code}}</span><span class="sub">{{s.result}}</span></button>
                   <sc-if value="{{s.hasTerm}}" hint-placeholder-val="{{false}}"><svg class="etb-arr" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg><span class="{{s.termCls}}"><span class="dot"></span>{{s.term}}</span></sc-if>
                 </sc-for>
               </div>
@@ -67,7 +67,7 @@
               <div class="etb-oi" style="{{it.indent}}">
                 <sc-if value="{{it.isNode}}" hint-placeholder-val="{{true}}">
                   <div class="{{it.cls}}" data-k="{{it.key}}">
-                    <button data-help="etb.item" class="etb-onh" type="button" onClick="{{it.open}}"><span class="tid">{{it.code}}</span><span class="strong">{{it.name}}</span></button>
+                    <button data-help="etb.item" data-item="{{it.item}}" class="etb-onh" type="button" onClick="{{it.open}}"><span class="tid">{{it.code}}</span><span class="strong">{{it.name}}</span></button>
                     <div class="row wrap g12">
                       <span class="{{it.statusCls}}"><span class="dot"></span>{{it.statusW}}</span>
                       <sc-if value="{{it.hasReach}}" hint-placeholder-val="{{true}}"><span class="sub">{{it.reachW}}</span></sc-if>
@@ -128,7 +128,7 @@
               </svg>
               <sc-for list="{{etb.g.nodes}}" as="gn" hint-placeholder-count="4">
                 <sc-if value="{{gn.isExp}}" hint-placeholder-val="{{true}}">
-                  <button data-help="etb.node" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}" onPointerDown="{{gn.down}}" onPointerMove="{{gn.move}}" onPointerUp="{{gn.up}}"><span class="etb-gcode">{{gn.code}}<sc-if value="{{gn.repeat}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></sc-if></span><span class="etb-gname">{{gn.name}}</span></button>
+                  <button data-help="etb.node" data-item="{{gn.item}}" class="{{gn.cls}}" style="{{gn.style}}" type="button" aria-label="{{gn.aria}}" onClick="{{gn.open}}" onPointerDown="{{gn.down}}" onPointerMove="{{gn.move}}" onPointerUp="{{gn.up}}"><span class="etb-gcode">{{gn.code}}<sc-if value="{{gn.repeat}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></sc-if></span><span class="etb-gname">{{gn.name}}</span></button>
                 </sc-if>
 <!--@if !sales-->
                 <sc-if value="{{gn.isPillBtn}}" hint-placeholder-val="{{false}}">

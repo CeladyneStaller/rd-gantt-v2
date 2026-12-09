@@ -7,8 +7,12 @@
    then the shell's, then each module's in manifest order; HELP.from() names the folder each comes from):
      HELP.words({ key: { label, does, who, off, page, group, find, open, where, <app>: {…} | 'does' } })
      HELP.page(id, { title, intro, guides: [ids], groups: [names], same: <page whose buttons it lists>, <app>: {…} })
-     HELP.guide(id, { title, apps: [build names], mins, steps: [{ say, key, done, open }], <app>: {…} })
+     HELP.guide(id, { title, apps: [build names], mins, who, steps: [{ say, key, done, open, lock }], <app>: {…} })
      HELP.caps(area, [{ text, where, who, since, key, apps }])
+     HELP.exercise(id, { text, key, done, apps, open, who })   a practice copy's exercise (patch 2): it ticks itself by its
+                     rule; one that saves in place (done: 'saved') by a change saved after pressing its key's button
+                     (or open's). who, on a guide or an exercise: shown only to those who can (Planning's for the CTO and
+                     CEO, R-5)
      HELP.notes(HELP_NOTES)   the app's notes from calm/RELEASES.md, newest first (the build writes them)
    and answers: a key's words in this app (its line for the app wins), who can use it, the page's rows, guides
    and their rules, capabilities and who can do them, which notes are unseen and what is New, search, where a
@@ -28,14 +32,23 @@ const HELP = (function () {
     admin: 'The CTO and the CEO'
   };
   const WHO_SHORT = { all: 'Everyone', edit: 'Signed in', owner: 'Owners, leads, CTO, CEO', okr: 'CTO, CEO, or when allowed', lead: 'Leads, CTO, CEO', admin: 'CTO, CEO' };
-  const FIELDS = ['label', 'does', 'who', 'off', 'page', 'group', 'find', 'open', 'where'];
+  /* act and drag (December 9): an item's first line, what a click does there ('Click to open') and what a drag does
+     ('drag to move'); mods/help's item card reads them (kit/items.js) */
+  const FIELDS = ['label', 'does', 'who', 'off', 'page', 'group', 'find', 'open', 'where', 'act', 'drag'];
   const NEW_DAYS = 21;
   const GUIDE_MS = 24 * 3600 * 1000;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DONE = /^(tab|open|saved|seen):([^@\s]+)(?:@(\S+))?$/;
+  /* the live pages; their practice copies have the same names in practice/ beside them (patch 2). The Usage page
+     has none. */
+  const PAGE = { plan: 'planning_app.html', exec: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html', usage: 'usage_app.html' };
+  const PRACTICE = ['plan', 'exec', 'sales', 'spec', 'mine', 'orders'];
+  /* R-2: who you practice as, from the role your Hub sign-in carries: the CTO and CEO as Corey, a lead as Toru (Sam in
+     Sales and Orders), an engineer as Maya, and Maya when you're signed out */
+  const AS = { top: 'corey@celadyne.com', lead: 'toru@celadyne.com', bizLead: 'sam@celadyne.com', rest: 'maya@celadyne.com' };
 
-  let W = {}, PAGES = {}, GUIDES = {}, GORDER = [], CAPS = [], NOTES = [], SRC = '', PROBLEMS = [];
+  let W = {}, PAGES = {}, GUIDES = {}, GORDER = [], CAPS = [], EXS = [], NOTES = [], SRC = '', PROBLEMS = [];
 
   function app() { return typeof APP !== 'undefined' ? APP : ''; }
   function plain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -84,10 +97,14 @@ const HELP = (function () {
       if (!g) { g = { area: area, items: [] }; CAPS.push(g); }
       (items || []).forEach((it) => g.items.push(Object.assign({}, it, { src: SRC })));
     },
+    exercise(id, x) {
+      if (EXS.some((e) => e.id === id)) { PROBLEMS.push(SRC + ': exercise ' + id + ' is defined twice'); return; }
+      EXS.push(Object.assign({ apps: [] }, x, { id: id, src: SRC }));
+    },
     notes(list) { NOTES = (list || []).slice(); },
     problems() { return PROBLEMS.slice(); },
     /* start over (the suites load the engine more than once) */
-    reset() { W = {}; PAGES = {}; GUIDES = {}; GORDER = []; CAPS = []; NOTES = []; SRC = ''; PROBLEMS = []; },
+    reset() { W = {}; PAGES = {}; GUIDES = {}; GORDER = []; CAPS = []; EXS = []; NOTES = []; SRC = ''; PROBLEMS = []; },
 
     /* ------------------------------------------------------------------ words */
     on() { return typeof HELP_ON !== 'undefined' && !!HELP_ON; },
@@ -178,7 +195,7 @@ const HELP = (function () {
     /* the item a sheet was opened for, from its data */
     idOf(data) {
       if (!data || typeof data !== 'object') return '';
-      const k = ['id', 'gateId', 'krId', 'kpiId', 'orderId', 'objId', 'tileId', 'riskId', 'issueId'].find((x) => data[x] != null && data[x] !== '');
+      const k = ['id', 'gateId', 'krId', 'kpiId', 'orderId', 'objId', 'tileId', 'riskId', 'issueId', 'msId'].find((x) => data[x] != null && data[x] !== '');
       return k ? String(data[k]) : '';
     },
     /* kit/core.js tells the engine what happened: a sheet opened (with its data) or a change saved */
@@ -331,6 +348,37 @@ const HELP = (function () {
     },
     style(p) { return 'top:' + Math.round(p.top) + 'px;left:' + Math.round(p.left) + 'px;width:' + Math.round(p.width) + 'px'; },
 
+    /* ------------------------------------------------------------------ the practice copies (patch 2) */
+    PAGE: PAGE, PRACTICE: PRACTICE,
+    exerciseIds() { return EXS.map((x) => x.id); },
+    exerciseOf(id) { return EXS.find((x) => x.id === id) || null; },
+    /* an app's exercises, in the order they came */
+    exercisesFor(a) { a = a == null ? app() : a; return EXS.filter((x) => (x.apps || []).indexOf(a) >= 0); },
+    /* the sample person you practice as, from your Hub role (R-2) */
+    practiceAs(role, a) {
+      const r = String(role || '').trim().toLowerCase();
+      a = a == null ? app() : a;
+      if (r === 'cto' || r === 'ceo') return AS.top;
+      if (r === 'lead') return a === 'sales' || a === 'orders' ? AS.bizLead : AS.lead;
+      return AS.rest;
+    },
+    /* a live page's link to its practice copy, with a guide to start there; '' for the Usage page */
+    practiceHref(a, guide) {
+      a = a == null ? app() : a;
+      if (PRACTICE.indexOf(a) < 0) return '';
+      return 'practice/' + PAGE[a] + (guide ? '?guide=' + encodeURIComponent(guide) : '');
+    },
+    /* a practice copy's link back to the real app */
+    realHref(a) { a = a == null ? app() : a; return PAGE[a] ? '../' + PAGE[a] : ''; },
+    /* ?guide=<id> on a page's address: a guide this app has, or '' */
+    guideParam(search, a) {
+      const m = /[?&]guide=([^&#]*)/.exec(String(search || ''));
+      if (!m) return '';
+      let id = '';
+      try { id = decodeURIComponent(m[1]); } catch (e) { return ''; }
+      return H.guideOf(id, a) ? id : '';
+    },
+
     /* ------------------------------------------------------------------ browser storage */
     /* prefix '' on the live pages, 'calm-practice:' on the practice copies (patch 2) */
     store(prefix, ls) {
@@ -344,6 +392,9 @@ const HELP = (function () {
     },
     cardsOn(st) { return st.get('rd_help_cards') !== 'off'; },
     setCards(st, on) { if (on) st.del('rd_help_cards'); else st.set('rd_help_cards', 'off'); },
+    /* the item cards' own switch (December 9, H-7): Settings › Appearance › Show a summary when resting on an item */
+    itemsOn(st) { return st.get('rd_item_cards') !== 'off'; },
+    setItems(st, on) { if (on) st.del('rd_item_cards'); else st.set('rd_item_cards', 'off'); },
     seenIds(st) {
       const raw = st.get('rd_help_seen');
       if (raw == null) return null;
@@ -365,6 +416,22 @@ const HELP = (function () {
       return { id: g.id, step: Math.max(0, Math.floor(Number(g.step) || 0)), started: g.started };
     },
     saveGuide(st, g) { if (g) st.set('rd_help_guide', JSON.stringify({ id: g.id, step: g.step, started: g.started })); else st.del('rd_help_guide'); },
+    /* the exercises done on a practice copy, per app: rd_help_practice { <app>: [ids] } (the practice store) */
+    exDone(st, a) {
+      a = a == null ? app() : a;
+      let v = null;
+      try { v = JSON.parse(st.get('rd_help_practice') || 'null'); } catch (e) { v = null; }
+      const ids = plain(v) && Array.isArray(v[a]) ? v[a] : [];
+      return ids.filter((id) => typeof id === 'string' && !!H.exerciseOf(id));
+    },
+    saveEx(st, a, ids) {
+      a = a == null ? app() : a;
+      let v = null;
+      try { v = JSON.parse(st.get('rd_help_practice') || 'null'); } catch (e) { v = null; }
+      if (!plain(v)) v = {};
+      if (ids && ids.length) v[a] = ids.slice(); else delete v[a];
+      if (Object.keys(v).length) st.set('rd_help_practice', JSON.stringify(v)); else st.del('rd_help_practice');
+    },
 
     /* ------------------------------------------------------------------ the page's hooks (kit/core.js) */
     mount(C) { if (typeof MODS !== 'undefined' && MODS.help && typeof MODS.help.mount === 'function') MODS.help.mount(C); }

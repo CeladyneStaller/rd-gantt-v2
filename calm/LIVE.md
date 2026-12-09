@@ -59,8 +59,9 @@ first; this file adds what changes when Calm talks to the real broker.
   email from it, and the portal's page only takes it out of the address. Its batches carry `slots` too (December 1),
   and its server passes them on when they're a list.
 - Help (kit/help.js and mods/help, December 8): writes nothing but this browser's storage, as the theme does:
-  `rd_help_cards` (`off` when cards are off; absent means on), `rd_help_seen` (the ids of the notes read) and
-  `rd_help_guide` (`{id, step, started}`, dropped after 24 h). No save, no PUT and no `/prefs`; a guide's saves are
+  `rd_help_cards` (`off` when cards are off; absent means on), `rd_item_cards` (`off` when item summaries are off,
+  December 9), `rd_help_seen` (the ids of the notes read) and `rd_help_guide` (`{id, step, started}`, dropped after
+  24 h). No save, no PUT and no `/prefs`; a guide's saves are
   the person's own, made by the module that always makes them. Storage that throws (a blocked browser) is ignored.
   Its handlers are on each shell's `.cw` (pointer move and leave, pointer down, focus in and out, key down), not on
   window; its timers run only while a card, the Show me ring or a guide shows. Opening Help counts as a `sheet`
@@ -225,7 +226,8 @@ says "Not updated since"; a 401 forgets the key, as on loading; a resolution cha
   offline, unsaved changes count). Never display the token itself.
 - Hub sign-in section: the fixed picker plus its hint (already from C.viewerVM()).
 - Appearance: help's switch (Describe buttons on hover, `mods/help` slot help-appearance) in every app's Settings,
-  kept in `rd_help_cards` (December 8; Planning, Orders, Product spec and the Usage page December 9).
+  kept in `rd_help_cards` (December 8; Planning, Orders, Product spec and the Usage page December 9), and beside it
+  the item cards' own (Show a summary when resting on an item, December 9), kept in `rd_item_cards`.
 
 ## Rules
 - Do not change module files unless the live flavour needs it, and keep sample behaviour identical.

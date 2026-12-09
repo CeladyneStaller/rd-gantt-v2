@@ -51,7 +51,7 @@
             <sc-if value="{{ws.renErr}}" hint-placeholder-val="{{false}}"><span class="err">{{ws.renErr}}</span></sc-if>
           </sc-if>
           <sc-if value="{{ws.notRenaming}}" hint-placeholder-val="{{true}}">
-            <sc-if value="{{ws.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="gates.ws.name" data-hid="{{ws.id}}" class="lnk ink gates-wsname" type="button" onClick="{{ws.startRen}}">{{ws.name}}</button></sc-if>
+            <sc-if value="{{ws.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="gates.ws.name" data-hid="{{ws.id}}" data-item="ws:{{ws.id}}" data-item-first="1" class="lnk ink gates-wsname" type="button" onClick="{{ws.startRen}}">{{ws.name}}</button></sc-if>
             <sc-if value="{{!ws.canEdit}}" hint-placeholder-val="{{false}}"><span class="gates-wsname">{{ws.name}}</span></sc-if>
           </sc-if>
         </div>
@@ -98,7 +98,7 @@
               <div class="gates-main">
                 <div class="row wrap g4 gates-title">
                   <span class="tid">{{g.label}}</span>
-                  <button data-help="gates.name" data-hid="{{g.id}}" class="lnk ink gates-name" type="button" autoFocus="{{g.focus}}" onClick="{{g.open}}">{{g.name}}</button>
+                  <button data-help="gates.name" data-hid="{{g.id}}" data-item="gate:{{g.id}}" class="lnk ink gates-name" type="button" autoFocus="{{g.focus}}" onClick="{{g.open}}">{{g.name}}</button>
                   <sc-if value="{{g.hasMark}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{g.vmarkTitle}}">{{g.vmark}}</span></sc-if>
                   <sc-if value="{{g.committed}}" hint-placeholder-val="{{false}}"><span class="tag" title="{{g.committedTitle}}">Committed</span></sc-if>
                   <sc-if value="{{g.recommitted}}" hint-placeholder-val="{{false}}"><span class="tag" title="Re-committed by the revised plan">Re-committed</span></sc-if>

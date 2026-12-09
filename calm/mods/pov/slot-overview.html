@@ -22,7 +22,7 @@
     </div>
     <div class="pov-cards">
       <sc-for list="{{u.divs}}" as="d" hint-placeholder-count="2">
-        <div class="panel pov-card" role="button" tabIndex="0" aria-label="{{d.aria}}" data-k="{{d.id}}" onClick="{{d.open}}" onKeyDown="{{d.key}}">
+        <div class="panel pov-card" role="button" tabIndex="0" aria-label="{{d.aria}}" data-k="{{d.id}}" data-item="div:{{d.id}}" data-item-first="1" data-item-at="pov.divCard" onClick="{{d.open}}" onKeyDown="{{d.key}}">
           <div class="row top">
             <div class="col g2 grow"><span class="h3">{{d.name}}</span><span class="row g12"><span class="tid">{{d.id}}</span><span class="sub">{{d.kind}}</span></span></div>
             <div class="col g2 pov-card-score"><span class="{{d.scoreCls}}">{{d.score}}</span><span class="sub">overall</span></div>
@@ -51,11 +51,11 @@
       <tbody>
         <sc-for list="{{ptg.ov.rows}}" as="g" hint-placeholder-count="2">
           <tr class="hov" data-k="{{g.id}}">
-            <td><div class="ptg-goal"><div class="row wrap g12"><button class="lnk ink strong" type="button" title="Edit" onClick="{{g.open}}">{{g.name}}</button><span class="tag tent">{{g.kindWord}}</span></div><span class="sub">{{g.where}}</span></div></td>
+            <td><div class="ptg-goal"><div class="row wrap g12"><button data-help="pov.goalOpen" data-hid="{{g.id}}" data-item="{{g.item}}" class="lnk ink strong" type="button" onClick="{{g.open}}">{{g.name}}</button><span class="tag tent">{{g.kindWord}}</span></div><span class="sub">{{g.where}}</span></div></td>
             <td><div class="col g2"><span>{{g.basis}}</span><sc-if value="{{g.hasDecides}}" hint-placeholder-val="{{true}}"><span class="sub">{{g.decides}}</span></sc-if></div></td>
             <td><div class="col g2"><span class="num">{{g.decDay}}</span><span class="{{g.decCls}}">{{g.decRel}}</span></div></td>
             <td><div class="col g2"><span>{{g.adds}}</span><span class="sub">{{g.addsSub}}</span></div></td>
-            <td class="r"><sc-if value="{{g.canAct}}" hint-placeholder-val="{{true}}"><div class="ptg-acts"><button class="btn sm" type="button" aria-label="{{g.commitLabel}}" onClick="{{g.commit}}">Commit</button><button class="btn sm q" type="button" aria-label="{{g.dropLabel}}" onClick="{{g.drop}}">Drop</button></div></sc-if></td>
+            <td class="r"><sc-if value="{{g.canAct}}" hint-placeholder-val="{{true}}"><div class="ptg-acts"><button data-help="pov.commit" data-hid="{{g.id}}" class="btn sm" type="button" aria-label="{{g.commitLabel}}" onClick="{{g.commit}}">Commit</button><button data-help="pov.drop" data-hid="{{g.id}}" class="btn sm q" type="button" aria-label="{{g.dropLabel}}" onClick="{{g.drop}}">Drop</button></div></sc-if></td>
           </tr>
         </sc-for>
       </tbody>
@@ -78,7 +78,7 @@
             <div class="pov-kid">Models</div>
             <div class="pov-tiles">
               <sc-for list="{{b.models}}" as="m" hint-placeholder-count="1">
-                <div class="pov-tile" role="button" tabIndex="0" aria-label="{{m.aria}}" onClick="{{m.open}}" onKeyDown="{{m.key}}">
+                <div class="pov-tile" role="button" tabIndex="0" aria-label="{{m.aria}}" data-item="model:{{m.id}}" data-item-first="1" data-item-at="pov.modelTile" onClick="{{m.open}}" onKeyDown="{{m.key}}">
                   <span class="{{m.barCls}}"></span>
                   <div class="row top">
                     <div class="col g2 grow"><span class="sub">{{m.prod}}</span><span class="strong">{{m.name}}</span><sc-if value="{{m.hasMaturity}}" hint-placeholder-val="{{false}}"><span class="tag pov-mat">{{m.maturity}}</span></sc-if></div>
@@ -99,7 +99,7 @@
             <div class="pov-kid">Objectives</div>
             <div class="pov-tiles">
               <sc-for list="{{b.objs}}" as="o" hint-placeholder-count="2">
-                <div class="pov-tile" role="button" tabIndex="0" aria-label="{{o.aria}}" data-k="{{o.id}}" onClick="{{o.open}}" onKeyDown="{{o.key}}">
+                <div class="pov-tile" role="button" tabIndex="0" aria-label="{{o.aria}}" data-k="{{o.id}}" data-item="obj:{{o.id}}" data-item-first="1" data-item-at="pov.objTile" onClick="{{o.open}}" onKeyDown="{{o.key}}">
                   <span class="{{o.barCls}}"></span>
                   <div class="row top">
                     <div class="col g2 grow"><span class="strong clamp2" title="{{o.name}}">{{o.name}}</span>
@@ -130,7 +130,7 @@
             <div class="pov-kid">Milestones</div>
             <div class="pov-tiles">
               <sc-for list="{{b.mss}}" as="m" hint-placeholder-count="1">
-                <div class="pov-tile pov-mtile" role="button" tabIndex="0" aria-label="{{m.aria}}" data-k="{{m.id}}" onClick="{{m.open}}" onKeyDown="{{m.key}}">
+                <div class="pov-tile pov-mtile" role="button" tabIndex="0" aria-label="{{m.aria}}" data-k="{{m.id}}" data-item="ms:{{m.id}}" data-item-first="1" data-item-at="pov.msTile" onClick="{{m.open}}" onKeyDown="{{m.key}}">
                   <span class="{{m.barCls}}"></span>
                   <div class="row top">
                     <div class="col g2 grow"><span class="strong clamp2" title="{{m.name}}">{{m.name}}</span>

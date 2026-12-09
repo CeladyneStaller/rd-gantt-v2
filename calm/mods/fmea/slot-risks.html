@@ -17,7 +17,7 @@
         <div class="col g4 grow">
           <div class="fmea-ptl">
             <sc-if value="{{fp.hasGate}}" hint-placeholder-val="{{true}}"><span class="tag" title="{{fp.gateTitle}}">{{fp.gateTag}}</span></sc-if>
-            <sc-if value="{{fp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="fmea.problem" class="lnk ink fmea-pt" type="button" autoFocus="{{fp.focus}}" onClick="{{fp.edit}}">{{fp.text}}</button></sc-if>
+            <sc-if value="{{fp.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="fmea.problem" data-item="{{fp.item}}" class="lnk ink fmea-pt" type="button" autoFocus="{{fp.focus}}" onClick="{{fp.edit}}">{{fp.text}}</button></sc-if>
             <sc-if value="{{!fp.canEdit}}" hint-placeholder-val="{{false}}"><span class="fmea-pt">{{fp.text}}</span></sc-if>
           </div>
           <div class="row wrap sub fmea-meta">
@@ -84,7 +84,7 @@
                       <div class="col g4">
                         <span class="{{fr.cause.tCls}}">{{fr.cause.text}}</span>
                         <sc-if value="{{fr.cause.hasMit}}" hint-placeholder-val="{{true}}"><span class="fmea-mit">{{fr.cause.mit}}</span></sc-if>
-                        <sc-if value="{{fr.cause.hap.has}}" hint-placeholder-val="{{false}}"><button data-help="fmea.happened" class="{{fr.cause.hap.cls}}" type="button" data-note="{{fr.cause.hap.title}}" onClick="{{fr.cause.hap.open}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>{{fr.cause.hap.label}}</button></sc-if>
+                        <sc-if value="{{fr.cause.hap.has}}" hint-placeholder-val="{{false}}"><button data-help="fmea.happened" data-item="{{fr.cause.hap.item}}" class="{{fr.cause.hap.cls}}" type="button" data-note="{{fr.cause.hap.title}}" onClick="{{fr.cause.hap.open}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>{{fr.cause.hap.label}}</button></sc-if>
 <!--@if exec-->
                         <!--@include mods/fmea/part-chips.html XS=fr.cause-->
 <!--@endif-->

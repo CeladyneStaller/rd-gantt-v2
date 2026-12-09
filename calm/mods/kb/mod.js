@@ -364,7 +364,7 @@ const KB = (function () {
     const out = {
       noBoards: !boards.length,
       hasBoard: !!board,
-      boards: boards.map((b) => ({ name: boardName(b), on: !!board && b.id === board.id, pick: () => C.setState({ kb_sel: b.id, menu: '' }) }))
+      boards: boards.map((b) => ({ name: boardName(b), on: !!board && b.id === board.id, item: board && b.id === board.id ? '' : 'board:' + b.id, pick: () => C.setState({ kb_sel: b.id, menu: '' }) }))
     };
     if (!board) return out;
     const cols = board.columns || [], lanes = board.swimlanes || [], tiles = board.tiles || [];
@@ -906,6 +906,70 @@ const KB = (function () {
     const b = activeBoard(C, bs);
     return b ? (b.tiles || []).length : 0;
   }
+
+  /* ----------------------------------------- the item card (December 9; kit/items.js)
+     A tile's card: its health in the board's words, its stage clock against the swimlane's limit, the stages it has
+     cleared, who has it and its swimlane's rule. Every app with the kanban (Execution, Sales, My Projects) reads it
+     the same way. A board's switch button is its first line only. */
+  function tileFind(C, id) {
+    const docs = C.D.docs || {};
+    for (const key of Object.keys(docs)) {
+      for (const b of ((docs[key] || {}).boards || [])) { const t = ((b && b.tiles) || []).find((x) => x && x.id === id); if (t) return { doc: docs[key], b: b, t: t }; }
+    }
+    return null;
+  }
+  function tileItem(C, id) {
+    const f = tileFind(C, id);
+    if (!f) return null;
+    const b = f.b, t = f.t, td = C.D.today, ctx = { today: td }, tIso = F.iso(td);
+    const cols = b.columns || [], lanes = b.swimlanes || [];
+    const lane = lanes.find((l) => l.id === t.lane) || null;
+    const ci = cols.findIndex((c) => c.id === t.col);
+    const lastI = cols.length - 1;
+    const e = t.assignee ? String(t.assignee) : '';
+    const T = ITEMS.part, parts = [];
+    const o = ((C.D.portfolio && C.D.portfolio.objectives) || []).find((x) => x.id === b.objectiveId);
+    const sub = boardName(b) + ' › ' + (lane ? laneName(lane) : 'No swimlane yet');
+    const steps = cols.map((c, i) => ({ s: ci >= 0 && i < ci ? 'done' : i === ci ? (i === lastI ? 'done' : 'on') : '', n: String(i + 1), label: stageName(c) }));
+    const max = lane ? Number(lane.maxDaysPerCol) || 0 : 0;
+    const rule = lane ? (max ? plural(max, 'day') + ' per stage' : 'No stage limit') + (lane.deadline ? ', due ' + dayText(lane.deadline, ctx) : '') : '';
+    const facts = [{ k: 'Assigned to', v: e ? personName(e) : 'Nobody yet', av: e ? initials(e) : '' }];
+    const oi = t.orderId && typeof ORDERS !== 'undefined' ? ORDERS.tileInfo(C, t) : null;
+    if (RD.tileInBacklog(t)) {
+      parts.push(T.status([{ tone: 'none', word: !lane ? 'No swimlane yet' : 'Awaiting start' }], ['In the backlog, no clock running']));
+    } else if (ci === lastI) {
+      const age = RD.doneTileAge(t, tIso), late = lateCount(b, t, ci, tIso);
+      parts.push(T.status([{ tone: 'info', word: doneWords(age, true) }], late ? [plural(late, 'gate') + ' passed late'] : []));
+      parts.push(T.steps(steps, { labels: cols.length <= 6 }));
+    } else {
+      const h = RD.tileHealth(t, lane, tIso);
+      const tone = HEALTH[h.status] || HEALTH['on-track'];
+      const dueIso = ci < 0 ? '' : (RD.gateDueDates(cols, lane, t).due[ci] || '');
+      const gst = ci < 0 ? 'pending' : RD.gateTileState(b, t, ci, tIso);
+      /* the stage clock's notes, less the days used (the bar says them) */
+      const tags = (max && h.daysInCol === max ? ['At the stage limit'] : []).concat(noteWords(h.note).split('. ').filter((x) => x && !/ days used$/.test(x) && !(max && h.daysInCol === max && /stage limit/.test(x))));
+      const late = lateCount(b, t, ci, tIso);
+      if (late) tags.push(plural(late, 'gate') + ' passed late');
+      parts.push(T.status([{ tone: tone[0], word: tone[1] }], tags));
+      const stage = ci >= 0 ? stageName(cols[ci]) : 'No stage';
+      parts.push(T.bar(max ? Math.min(100, h.daysInCol / max * 100) : 0, tone[0], {
+        left: [{ t: stage, b: true }, { t: ': ' + (max ? h.daysInCol + ' of ' + plural(max, 'day') + ' used' : plural(h.daysInCol, 'day') + ' in this stage') }],
+        right: dueIso ? (gst === 'overdue' ? 'Was due ' + dueText(dueIso, ctx) : 'Stage due ' + dueText(dueIso, ctx)) : ''
+      }));
+      parts.push(T.steps(steps, { labels: cols.length <= 6 }));
+      const ent = F.fromIso(t.enteredCol);
+      if (ent != null) facts.push({ k: 'In this stage', v: 'Since ' + F.dayAuto(ent, td) });
+    }
+    if (rule) facts.push({ k: 'Swimlane', v: rule });
+    if (oi) facts.push({ k: 'Order', v: oi.text });
+    parts.push(T.facts(facts));
+    /* read-only: a click opens it, and nothing drags */
+    return { kindLabel: 'Kanban tile', drag: C.isRo() ? '' : null, name: t.name || '(tile)', sub: sub + (o && APP !== 'exec' ? ' · ' + (o.statement || o.id) : ''), parts: parts };
+  }
+  ITEMS.kind('tile', { label: 'Kanban tile', build: tileItem });
+  /* a board in the switcher and a swimlane's heading on the Overview: their first line only (H-5) */
+  ITEMS.kind('board', { label: 'Board' });
+  ITEMS.kind('lane', { label: 'Swimlane' });
 
   return { boardsFor: boardsFor, count: count, _vm: vm, _search: search, _initialView: initialView, liveSettle: flush };
 })();

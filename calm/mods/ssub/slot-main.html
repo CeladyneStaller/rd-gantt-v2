@@ -1,28 +1,28 @@
 <sc-if value="{{ssub.show}}" hint-placeholder-val="{{true}}">
 <section class="panel" aria-labelledby="ssub-h" data-k="sub-products">
   <div class="ph">
-    <h2 id="ssub-h" class="h2 ssub-h"><button class="ssub-tgl" type="button" aria-expanded="{{ssub.open}}" onClick="{{ssub.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Sub-products<span class="cnt">{{ssub.count}}</span></button></h2>
+    <h2 id="ssub-h" class="h2 ssub-h"><button data-help="ssub.sectionToggle" class="ssub-tgl" type="button" aria-expanded="{{ssub.open}}" onClick="{{ssub.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Sub-products<span class="cnt">{{ssub.count}}</span></button></h2>
     <span class="sub">{{ssub.sum}}</span>
-    <sc-if value="{{ssub.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{ssub.openAdd}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add sub-product</button></div></sc-if>
+    <sc-if value="{{ssub.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button data-help="ssub.add" class="btn sm" type="button" onClick="{{ssub.openAdd}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add sub-product</button></div></sc-if>
   </div>
   <sc-if value="{{ssub.open}}" hint-placeholder-val="{{true}}">
     <sc-if value="{{ssub.empty}}" hint-placeholder-val="{{false}}"><div class="empty">{{ssub.emptyText}}</div></sc-if>
     <sc-for list="{{ssub.hosts}}" as="h" hint-placeholder-count="1">
       <article class="ssub-card" aria-label="{{h.aria}}" data-k="{{h.id}}">
         <div class="ssub-top">
-          <sc-if value="{{h.canEdit}}" hint-placeholder-val="{{true}}"><button class="lnk ink ssub-name" type="button" title="Edit sub-product" onClick="{{h.edit}}">{{h.name}}</button></sc-if>
+          <sc-if value="{{h.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="ssub.edit" data-hid="{{h.id}}" data-item="{{h.item}}" class="lnk ink ssub-name" type="button" onClick="{{h.edit}}">{{h.name}}</button></sc-if>
           <sc-if value="{{!h.canEdit}}" hint-placeholder-val="{{false}}"><span class="ssub-name">{{h.name}}</span></sc-if>
           <span class="tid" title="{{h.childName}}">{{h.child}}</span>
           <sc-if value="{{h.loading}}" hint-placeholder-val="{{false}}"><span class="st t-info"><span class="spin" aria-hidden="true"></span>Loading specifications</span></sc-if>
           <sc-if value="{{h.unreachable}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="Couldn’t reach that product’s SPEC bin"><span class="dot"></span>Unreachable</span></sc-if>
           <sc-if value="{{h.canEdit}}" hint-placeholder-val="{{true}}">
             <div class="above ssub-more">
-              <button class="btn q xs ic" type="button" aria-label="{{h.moreAria}}" title="More actions" aria-haspopup="menu" aria-expanded="{{h.menuOpen}}" onClick="{{h.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+              <button data-help="ssub.menu" data-hid="{{h.id}}" class="btn q xs ic" type="button" aria-label="{{h.moreAria}}" aria-haspopup="menu" aria-expanded="{{h.menuOpen}}" onClick="{{h.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
               <sc-if value="{{h.menuOpen}}" hint-placeholder-val="{{false}}">
                 <div class="menu r ssub-menu" role="menu" aria-label="Sub-product actions">
-                  <button class="mi" type="button" role="menuitem" onClick="{{h.edit}}">Edit sub-product</button>
+                  <button data-help="ssub.edit" data-hid="{{h.id}}" class="mi" type="button" role="menuitem" onClick="{{h.edit}}">Edit sub-product</button>
                   <div class="msep"></div>
-                  <button class="mi bad" type="button" role="menuitem" onClick="{{h.remove}}">Remove sub-product</button>
+                  <button data-help="ssub.remove" data-hid="{{h.id}}" class="mi bad" type="button" role="menuitem" onClick="{{h.remove}}">Remove sub-product</button>
                 </div>
               </sc-if>
             </div>
@@ -47,15 +47,15 @@
                       <div class="row wrap g4">
                         <sc-if value="{{r.notRange}}" hint-placeholder-val="{{true}}"><input class="in sm ssub-oin" inputMode="decimal" autoComplete="off" value="{{r.ev}}" placeholder="{{r.eph}}" aria-label="{{r.earia}}" onChange="{{r.onV}}" onKeyDown="{{r.onKey}}" autoFocus=""></sc-if>
                         <sc-if value="{{r.isRange}}" hint-placeholder-val="{{false}}"><input class="in sm ssub-oin" inputMode="decimal" autoComplete="off" value="{{r.elo}}" placeholder="{{r.loPh}}" aria-label="Range low" onChange="{{r.onLo}}" onKeyDown="{{r.onKey}}" autoFocus=""><span class="sub">to</span><input class="in sm ssub-oin" inputMode="decimal" autoComplete="off" value="{{r.ehi}}" placeholder="{{r.hiPh}}" aria-label="Range high" onChange="{{r.onHi}}" onKeyDown="{{r.onKey}}"></sc-if>
-                        <button class="btn pri xs" type="button" onClick="{{r.setT}}">Set target</button>
-                        <sc-if value="{{r.canClear}}" hint-placeholder-val="{{false}}"><button class="btn xs" type="button" onClick="{{r.clear}}">Clear override</button></sc-if>
-                        <button class="btn q xs" type="button" onClick="{{r.cancel}}">Cancel</button>
+                        <button data-help="ssub.setTarget" class="btn pri xs" type="button" onClick="{{r.setT}}">Set target</button>
+                        <sc-if value="{{r.canClear}}" hint-placeholder-val="{{false}}"><button data-help="ssub.clearOverride" class="btn xs" type="button" onClick="{{r.clear}}">Clear override</button></sc-if>
+                        <button data-help="ui.cancel" class="btn q xs" type="button" onClick="{{r.cancel}}">Cancel</button>
                       </div>
                       <sc-if value="{{r.hasErr}}" hint-placeholder-val="{{false}}"><div class="err" role="alert">{{r.err}}</div></sc-if>
                     </sc-if>
                     <sc-if value="{{!r.editing}}" hint-placeholder-val="{{true}}">
                       <div class="row wrap g4">
-                        <sc-if value="{{r.canEdit}}" hint-placeholder-val="{{true}}"><button class="ssub-mv {{r.yCls}}" type="button" title="Set your own target" onClick="{{r.startEdit}}">{{r.yours}}</button></sc-if>
+                        <sc-if value="{{r.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="ssub.yourTarget" class="ssub-mv {{r.yCls}}" type="button" onClick="{{r.startEdit}}">{{r.yours}}</button></sc-if>
                         <sc-if value="{{!r.canEdit}}" hint-placeholder-val="{{false}}"><span class="{{r.yCls}}">{{r.yours}}</span></sc-if>
                         <sc-if value="{{r.overridden}}" hint-placeholder-val="{{false}}"><span class="tag">Override</span></sc-if>
                       </div>
@@ -74,7 +74,7 @@
         </div>
         <sc-if value="{{h.hasNotes}}" hint-placeholder-val="{{false}}">
           <div class="ssub-notes">
-            <button class="lnk muted ssub-ntgl" type="button" aria-expanded="{{h.notesOpen}}" onClick="{{h.toggleNotes}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>Notes</button>
+            <button data-help="ssub.notes" data-hid="{{h.id}}" class="lnk muted ssub-ntgl" type="button" aria-expanded="{{h.notesOpen}}" onClick="{{h.toggleNotes}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>Notes</button>
             <sc-if value="{{h.notesOpen}}" hint-placeholder-val="{{false}}"><div class="ssub-nbody">{{h.notes}}</div></sc-if>
           </div>
         </sc-if>
@@ -86,15 +86,15 @@
 <sc-if value="{{ssub.prod.show}}" hint-placeholder-val="{{true}}">
 <section class="panel" aria-labelledby="ssub-pk-h" data-k="product-kpis">
   <div class="ph">
-    <h2 id="ssub-pk-h" class="h2 ssub-h"><button class="ssub-tgl" type="button" aria-expanded="{{ssub.prod.open}}" onClick="{{ssub.prod.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Product KPIs<span class="cnt">{{ssub.prod.count}}</span></button></h2>
+    <h2 id="ssub-pk-h" class="h2 ssub-h"><button data-help="ssub.prodToggle" class="ssub-tgl" type="button" aria-expanded="{{ssub.prod.open}}" onClick="{{ssub.prod.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Product KPIs<span class="cnt">{{ssub.prod.count}}</span></button></h2>
     <span class="sub">{{ssub.prod.sub}}</span>
-    <sc-if value="{{ssub.prod.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><sc-if value="{{ssub.prod.hasSrc}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{ssub.prod.addFrom}}">Add from objectives…</button></sc-if><button class="btn sm" type="button" onClick="{{ssub.prod.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add product KPI</button></div></sc-if>
+    <sc-if value="{{ssub.prod.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><sc-if value="{{ssub.prod.hasSrc}}" hint-placeholder-val="{{true}}"><button data-help="ssub.prodAddFrom" class="btn sm" type="button" onClick="{{ssub.prod.addFrom}}">Add from objectives…</button></sc-if><button data-help="ssub.prodAdd" class="btn sm" type="button" onClick="{{ssub.prod.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add product KPI</button></div></sc-if>
   </div>
   <sc-if value="{{ssub.prod.hasSugg}}" hint-placeholder-val="{{false}}">
     <div class="ssub-sugg" data-k="ssub-sugg">
-      <div class="row g8"><span class="strong grow">{{ssub.prod.suggHead}}</span><sc-if value="{{ssub.prod.suggMany}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" aria-label="{{ssub.prod.readAllAria}}" onClick="{{ssub.prod.readAll}}">{{ssub.prod.readAllLabel}}</button></sc-if></div>
+      <div class="row g8"><span class="strong grow">{{ssub.prod.suggHead}}</span><sc-if value="{{ssub.prod.suggMany}}" hint-placeholder-val="{{false}}"><button data-help="ssub.prodReadAll" class="btn sm" type="button" aria-label="{{ssub.prod.readAllAria}}" onClick="{{ssub.prod.readAll}}">{{ssub.prod.readAllLabel}}</button></sc-if></div>
       <sc-for list="{{ssub.prod.sugg}}" as="sg" hint-placeholder-count="2">
-        <div class="row g8" data-k="{{sg.key}}"><span class="col g2 grow"><span>{{sg.name}}</span><span class="sub">{{sg.from}}</span></span><button class="btn xs" type="button" aria-label="{{sg.readLabel}}" onClick="{{sg.read}}">Read it</button></div>
+        <div class="row g8" data-k="{{sg.key}}"><span class="col g2 grow"><span>{{sg.name}}</span><span class="sub">{{sg.from}}</span></span><button data-help="ssub.prodRead" class="btn xs" type="button" aria-label="{{sg.readLabel}}" onClick="{{sg.read}}">Read it</button></div>
       </sc-for>
     </div>
   </sc-if>
@@ -107,7 +107,7 @@
           <sc-for list="{{ssub.prod.rows}}" as="pk" hint-placeholder-count="1">
             <tr class="hov" data-k="{{pk.id}}">
               <td>
-                <sc-if value="{{pk.canOpen}}" hint-placeholder-val="{{true}}"><button class="lnk ink ssub-spec" type="button" title="{{pk.openTitle}}" onClick="{{pk.open}}">{{pk.name}}</button></sc-if>
+                <sc-if value="{{pk.canOpen}}" hint-placeholder-val="{{true}}"><button data-help="ssub.pkOpen" data-hid="{{pk.id}}" data-item="pkpi:{{pk.id}}" class="lnk ink ssub-spec" type="button" data-note="{{pk.openTitle}}" onClick="{{pk.open}}">{{pk.name}}</button></sc-if>
                 <sc-if value="{{!pk.canOpen}}" hint-placeholder-val="{{false}}"><span class="ssub-spec">{{pk.name}}</span></sc-if>
                 <sc-if value="{{pk.hasBadges}}" hint-placeholder-val="{{false}}"><div class="row wrap g4 ssub-badges"><sc-for list="{{pk.badges}}" as="pb" hint-placeholder-count="1"><span class="tag" title="{{pb.title}}">{{pb.text}}</span></sc-for></div></sc-if>
               </td>
@@ -116,19 +116,19 @@
               <td class="r"><span class="{{pk.scoreCls}}" title="{{pk.scoreTitle}}"><span class="dot"></span>{{pk.score}}</span></td>
               <sc-if value="{{ssub.prod.canEdit}}" hint-placeholder-val="{{true}}">
                 <td>
-                  <sc-if value="{{pk.notBinary}}" hint-placeholder-val="{{true}}"><div class="row g4"><input class="in sm num ssub-oin" inputMode="decimal" autoComplete="off" aria-label="{{pk.readLabel}}" placeholder="Value" value="{{pk.read}}" onChange="{{pk.onRead}}" onKeyDown="{{pk.onReadKey}}"><button class="btn xs" type="button" onClick="{{pk.post}}">Post</button></div></sc-if>
-                  <sc-if value="{{pk.isBinary}}" hint-placeholder-val="{{false}}"><div class="row g4"><button class="btn xs" type="button" aria-label="{{pk.metLabel}}" onClick="{{pk.postMet}}">Met</button><button class="btn xs" type="button" aria-label="{{pk.notMetLabel}}" onClick="{{pk.postNotMet}}">Not met</button></div></sc-if>
+                  <sc-if value="{{pk.notBinary}}" hint-placeholder-val="{{true}}"><div class="row g4"><input class="in sm num ssub-oin" inputMode="decimal" autoComplete="off" aria-label="{{pk.readLabel}}" placeholder="Value" value="{{pk.read}}" onChange="{{pk.onRead}}" onKeyDown="{{pk.onReadKey}}"><button data-help="ssub.post" data-hid="{{pk.id}}" class="btn xs" type="button" onClick="{{pk.post}}">Post</button></div></sc-if>
+                  <sc-if value="{{pk.isBinary}}" hint-placeholder-val="{{false}}"><div class="row g4"><button data-help="ssub.met" data-hid="{{pk.id}}" class="btn xs" type="button" aria-label="{{pk.metLabel}}" onClick="{{pk.postMet}}">Met</button><button data-help="ssub.notMet" data-hid="{{pk.id}}" class="btn xs" type="button" aria-label="{{pk.notMetLabel}}" onClick="{{pk.postNotMet}}">Not met</button></div></sc-if>
                 </td>
                 <td class="r">
                   <div class="above ssub-pkmenu">
-                    <button class="btn xs ic q" type="button" aria-label="{{pk.menuLabel}}" title="More actions" aria-haspopup="menu" aria-expanded="{{pk.menuOpen}}" onClick="{{pk.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                    <button data-help="ssub.pkMenu" data-hid="{{pk.id}}" class="btn xs ic q" type="button" aria-label="{{pk.menuLabel}}" aria-haspopup="menu" aria-expanded="{{pk.menuOpen}}" onClick="{{pk.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                     <sc-if value="{{pk.menuOpen}}" hint-placeholder-val="{{false}}">
                       <div class="menu r ssub-menu" role="menu" aria-label="{{pk.menuLabel}}">
-                        <button class="mi" type="button" role="menuitem" onClick="{{pk.open}}">{{pk.editLabel}}</button>
-                        <sc-if value="{{pk.isMember}}" hint-placeholder-val="{{false}}"><button class="mi" type="button" role="menuitem" onClick="{{pk.unlink}}">Unlink</button></sc-if>
-                        <sc-if value="{{pk.canSrc}}" hint-placeholder-val="{{true}}"><button class="mi" type="button" role="menuitem" onClick="{{pk.src}}">{{pk.srcLabel}}</button></sc-if>
+                        <button data-help="ssub.pkEdit" data-hid="{{pk.id}}" class="mi" type="button" role="menuitem" onClick="{{pk.open}}">{{pk.editLabel}}</button>
+                        <sc-if value="{{pk.isMember}}" hint-placeholder-val="{{false}}"><button data-help="ssub.unlink" data-hid="{{pk.id}}" class="mi" type="button" role="menuitem" onClick="{{pk.unlink}}">Unlink</button></sc-if>
+                        <sc-if value="{{pk.canSrc}}" hint-placeholder-val="{{true}}"><button data-help="ssub.pkSource" data-hid="{{pk.id}}" class="mi" type="button" role="menuitem" onClick="{{pk.src}}">{{pk.srcLabel}}</button></sc-if>
                         <div class="msep"></div>
-                        <button class="mi bad" type="button" role="menuitem" onClick="{{pk.del}}">{{pk.delLabel}}</button>
+                        <button data-help="ssub.pkDel" data-hid="{{pk.id}}" class="mi bad" type="button" role="menuitem" onClick="{{pk.del}}">{{pk.delLabel}}</button>
                       </div>
                     </sc-if>
                   </div>
@@ -145,17 +145,17 @@
 
 <section class="panel" aria-labelledby="ssub-ow-h" data-k="component-owners">
   <div class="ph">
-    <h2 id="ssub-ow-h" class="h2 ssub-h"><button class="ssub-tgl" type="button" aria-expanded="{{ssub.ow.open}}" onClick="{{ssub.ow.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Component owners<span class="cnt">{{ssub.ow.count}}</span></button></h2>
+    <h2 id="ssub-ow-h" class="h2 ssub-h"><button data-help="ssub.owToggle" class="ssub-tgl" type="button" aria-expanded="{{ssub.ow.open}}" onClick="{{ssub.ow.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Component owners<span class="cnt">{{ssub.ow.count}}</span></button></h2>
     <span class="sub">Products this model is a component in</span>
   </div>
   <sc-if value="{{ssub.ow.open}}" hint-placeholder-val="{{false}}">
     <sc-if value="{{ssub.ow.empty}}" hint-placeholder-val="{{false}}"><div class="empty">{{ssub.ow.emptyText}}</div></sc-if>
     <sc-for list="{{ssub.ow.prods}}" as="p" hint-placeholder-count="1">
       <div class="ssub-og" data-k="{{p.key}}">
-        <button class="ssub-gh" type="button" aria-expanded="{{p.open}}" onClick="{{p.toggle}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span class="strong">{{p.name}}</span><sc-if value="{{p.hasDiv}}" hint-placeholder-val="{{true}}"><span class="tag">{{p.div}}</span></sc-if></button>
+        <button data-help="ssub.owProduct" class="ssub-gh" type="button" aria-expanded="{{p.open}}" onClick="{{p.toggle}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span class="strong">{{p.name}}</span><sc-if value="{{p.hasDiv}}" hint-placeholder-val="{{true}}"><span class="tag">{{p.div}}</span></sc-if></button>
         <sc-for list="{{p.models}}" as="m" hint-placeholder-count="1">
           <div class="ssub-om" data-k="{{m.key}}">
-            <button class="ssub-gh ssub-gh2" type="button" aria-expanded="{{m.open}}" onClick="{{m.toggle}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>{{m.name}}</button>
+            <button data-help="ssub.owModel" class="ssub-gh ssub-gh2" type="button" aria-expanded="{{m.open}}" onClick="{{m.toggle}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>{{m.name}}</button>
             <sc-if value="{{m.loading}}" hint-placeholder-val="{{false}}"><div class="ssub-onote"><span class="st t-info"><span class="spin" aria-hidden="true"></span>Loading specifications</span></div></sc-if>
             <sc-if value="{{m.unreachable}}" hint-placeholder-val="{{false}}"><div class="ssub-onote"><span class="st t-warn" title="Couldn’t reach that product’s SPEC bin"><span class="dot"></span>Unreachable</span></div></sc-if>
             <sc-if value="{{m.none}}" hint-placeholder-val="{{false}}"><div class="ssub-onote sub">No specifications yet</div></sc-if>
@@ -172,7 +172,7 @@
 <sc-if value="{{ssub.dep.show}}" hint-placeholder-val="{{false}}">
 <section class="panel" aria-labelledby="ssub-dep-h" data-k="cross-product-dependencies">
   <div class="ph">
-    <h2 id="ssub-dep-h" class="h2 ssub-h"><button class="ssub-tgl" type="button" aria-expanded="{{ssub.dep.open}}" onClick="{{ssub.dep.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Cross-product dependencies<span class="cnt">{{ssub.dep.count}}</span></button></h2>
+    <h2 id="ssub-dep-h" class="h2 ssub-h"><button data-help="ssub.depToggle" class="ssub-tgl" type="button" aria-expanded="{{ssub.dep.open}}" onClick="{{ssub.dep.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>Cross-product dependencies<span class="cnt">{{ssub.dep.count}}</span></button></h2>
     <span class="sub">{{ssub.dep.sub}}</span>
   </div>
   <sc-for list="{{ssub.dep.groups}}" as="g" hint-placeholder-count="1">

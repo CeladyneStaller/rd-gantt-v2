@@ -16,7 +16,7 @@
             <sc-for list="{{bl.cards}}" as="cd" hint-placeholder-count="1">
               <article class="step-card" data-k="{{cd.key}}" aria-label="{{cd.aria}}">
                 <div class="row top">
-                  <div class="col g2 grow"><span class="tid">{{cd.code}}</span><button data-help="step.open" class="lnk ink strong step-title" type="button" onClick="{{cd.open}}">{{cd.name}}</button></div>
+                  <div class="col g2 grow"><span class="tid">{{cd.code}}</span><button data-help="step.open" data-item="{{cd.item}}" class="lnk ink strong step-title" type="button" onClick="{{cd.open}}">{{cd.name}}</button></div>
                   <span class="{{cd.statusCls}}"><span class="dot"></span>{{cd.statusW}}</span>
                 </div>
                 <sc-if value="{{cd.hasHyp}}" hint-placeholder-val="{{true}}"><div class="step-hyp"><span class="faint">Hypothesis</span> {{cd.hyp}}</div></sc-if>
@@ -38,10 +38,10 @@
                               <sc-if value="{{r.showCell}}" hint-placeholder-val="{{true}}">
                                 <div class="above step-anchor">
                                   <sc-if value="{{r.clickStat}}" hint-placeholder-val="{{false}}">
-                                    <button data-help="step.value" class="step-val" type="button" aria-label="{{r.aria}}" aria-expanded="{{r.popOpen}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
+                                    <button data-help="step.value" data-item="{{r.item}}" class="step-val" type="button" aria-label="{{r.aria}}" aria-expanded="{{r.popOpen}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
                                   </sc-if>
                                   <sc-if value="{{r.clickOne}}" hint-placeholder-val="{{true}}">
-                                    <button data-help="step.value" class="step-val" type="button" aria-label="{{r.aria}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
+                                    <button data-help="step.value" data-item="{{r.item}}" class="step-val" type="button" aria-label="{{r.aria}}" onClick="{{r.click}}"><!--@include mods/step/part-val.html--></button>
                                   </sc-if>
                                   <sc-if value="{{r.plain}}" hint-placeholder-val="{{false}}">
                                     <span class="step-plainval"><!--@include mods/step/part-val.html--></span>
@@ -136,7 +136,7 @@
       </div>
       <div class="step-trees">
         <sc-for list="{{step.trees}}" as="t" hint-placeholder-count="2">
-          <button data-help="step.tree" class="{{t.cls}}" type="button" aria-pressed="{{t.on}}" data-note="{{t.title}}" onClick="{{t.pick}}"><span class="strong">{{t.name}}</span><span class="sub">{{t.range}} next steps</span><sc-if value="{{t.unplanned}}" hint-placeholder-val="{{false}}"><span class="st t-warn small"><span class="dot"></span>Unplanned branch</span></sc-if></button>
+          <button data-help="step.tree" data-item="{{t.item}}" class="{{t.cls}}" type="button" aria-pressed="{{t.on}}" data-note="{{t.title}}" onClick="{{t.pick}}"><span class="strong">{{t.name}}</span><span class="sub">{{t.range}} next steps</span><sc-if value="{{t.unplanned}}" hint-placeholder-val="{{false}}"><span class="st t-warn small"><span class="dot"></span>Unplanned branch</span></sc-if></button>
         </sc-for>
         <sc-if value="{{step.noTrees}}" hint-placeholder-val="{{false}}"><div class="note">No logic trees yet. Create one with New tree, or add an experiment below to start the first.</div></sc-if>
       </div>

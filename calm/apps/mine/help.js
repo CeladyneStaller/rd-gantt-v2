@@ -24,23 +24,23 @@ HELP.words({
   'mine.arrangeReset': { label: 'Back to the default', does: 'Group and sort the tree the way it starts.' },
 
   /* every project in view */
-  'mine.rollGo': { label: 'A project', does: 'Jump to this project in the tree below.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
+  'mine.rollGo': { act: 'Click to show it below', label: 'A project', does: 'Jump to this project in the tree below.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
   'mine.rollDue': { label: 'Readings due', does: 'Show only the readings that are due in the tree below, or every row again.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
   'mine.alarmShow': { label: 'Show it', does: 'Show what needs attention in the tree below.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
   'mine.tlToggle': { label: 'Expand or collapse', does: 'Open or fold this group in the timeline.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
-  'mine.tlOpen': { label: 'A row of the timeline', does: 'Show only this project, or this group, in the tree below.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
+  'mine.tlOpen': { act: 'Click to show only it below', label: 'A row of the timeline', does: 'Show only this project, or this group, in the tree below.', page: ['mine', 'owned', 'team'], group: 'Scorecard and timeline' },
 
   /* the tree */
   'mine.needsCheckin': { label: 'Needs a check-in', does: 'Show only the KPIs with a reading due, or every row again.', find: 'readings due, check in, what do I need to post', page: ['mine', 'owned', 'team'], group: 'The tree' },
   'mine.expandAll': { label: 'Expand all', does: 'Open every row of the tree.', page: ['mine', 'owned', 'team'], group: 'The tree' },
   'mine.collapse': { label: 'Collapse to objectives', does: 'Fold the tree back to its objectives.', page: ['mine', 'owned', 'team'], group: 'The tree' },
   'mine.rowToggle': { label: 'Expand or collapse', does: 'Open or fold this row: an objective’s key results and gates, a key result’s KPIs.', page: ['mine', 'owned', 'team'], group: 'A row' },
-  'mine.rowGroup': { label: 'A group', does: 'Open this division, initiative or project where it lives.', page: ['mine', 'owned', 'team'], group: 'A row' },
-  'mine.rowOpen': { label: 'An item’s name', does: 'Open it where it lives, in Execution or Sales, at its tab.', page: ['mine', 'owned', 'team'], group: 'A row' },
-  'mine.rowValue': { label: 'A KPI’s value', does: 'Post a reading: click, type the value, press Enter. The key result and the objective rescore at once. A KPI that takes a sample opens its readings.',
+  'mine.rowGroup': { act: 'Click to open it', label: 'A group', does: 'Open this division, initiative or project where it lives.', page: ['mine', 'owned', 'team'], group: 'A row' },
+  'mine.rowOpen': { act: 'Click to open', label: 'An item’s name', does: 'Open it where it lives, in Execution or Sales, at its tab.', page: ['mine', 'owned', 'team'], group: 'A row' },
+  'mine.rowValue': { act: 'Click to post a reading', label: 'A KPI’s value', does: 'Post a reading: click, type the value, press Enter. The key result and the objective rescore at once. A KPI that takes a sample opens its readings.',
     who: 'edit', find: 'post a reading, check in, update a kpi', page: ['mine', 'owned', 'team'], group: 'A row' },
   'mine.rowAct': { label: 'Plan it', does: 'Open the objective in the app it belongs to, to give it key results or stage-gates.', page: ['mine', 'owned', 'team'], group: 'A row' },
-  'mine.value': { label: 'A reading', does: 'See this KPI’s readings and add one.', who: 'edit', page: ['mine', 'owned', 'team'], group: 'A row' },
+  'mine.value': { act: 'Click to see its readings', label: 'A reading', does: 'See this KPI’s readings and add one.', who: 'edit', page: ['mine', 'owned', 'team'], group: 'A row' },
   'mine.popClose': { label: 'Close readings', does: 'Close the readings.' },
   'mine.readingRm': { label: 'Remove reading', does: 'Take this reading out of the sample. The score is worked out again from the rest.', who: 'edit' },
   'mine.readingAdd': { label: 'Add', does: 'Add the values typed in the box, one reading each.', who: 'edit' },
@@ -93,3 +93,10 @@ HELP.caps('My Projects', [
   { text: 'Group the tree by division, project, quarter or owner, and sort it', where: 'Group and sort', who: 'all', since: '2026-11-03', key: 'mine.arrange', apps: ['mine'] },
   { text: 'See every project in the divisions you lead, or only the ones you own', where: 'Owned Projects and Team Projects', who: 'lead', since: '2026-11-03', key: 'mine.view.team', apps: ['mine'] }
 ]);
+
+/* ------------------------------------------------------------------ the practice copy's exercises (help's patch 2). A
+   key result's progress and a milestone step's completion change with the same button; opening an objective in
+   Execution leaves the page, so nothing here could tick it. */
+HELP.exercise('m-read', { text: 'Post a reading on a key read in your tree.', key: 'mine.readingAdd', open: 'mine.value', done: 'saved', apps: ['mine'] });
+HELP.exercise('m-progress', { text: 'Update a key result’s progress, or mark a milestone step done, from the tree.', key: 'mine.rowValue', done: 'saved', apps: ['mine'] });
+HELP.exercise('m-check', { text: 'Show only what needs a check-in.', key: 'mine.needsCheckin', done: 'seen:mine.clearFilters', apps: ['mine'] });

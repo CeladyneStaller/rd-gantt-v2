@@ -365,7 +365,7 @@ const SSUB = {
     const notesOpen = !!(C.state.ssub_notes || {})[h.id];
     const label = h.name || h.refModel;
     return {
-      id: h.id, name: label, aria: 'Sub-product ' + label,
+      id: h.id, item: h.refModel ? 'model:' + h.refModel : '', name: label, aria: 'Sub-product ' + label,
       child: h.refModel, childName: SSUB.modelName(P, h.refModel),
       loading: !rd && !!dv && dv !== ctx.divId, unreachable: !!(rd && rd.failed),
       canEdit: !ro,

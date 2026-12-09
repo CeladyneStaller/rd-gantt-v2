@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* ============================================================================
-   e2e.js: the seven built pages (the six apps and the Usage page) against the REAL broker on this machine (JSONBin
+   e2e.js: the seven built pages (the six apps and the Usage page), and the six apps' practice copies (practice/, help's
+   patch 2), against the REAL broker on this machine (JSONBin
    faked by fakebin.py; usage kept in a temporary SQLite file), in headless Chromium. Nothing leaves the machine: the broker refuses non-loopback hosts and the pages'
    external requests are answered locally or blocked (lib.js).
 
@@ -8,7 +9,7 @@
      node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--skip WORD] [--steps N] [--portal DIR] [--hub DIR]
 
    --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html,
-             orders_app.html and usage_app.html are
+             orders_app.html and usage_app.html are, with practice/ beside them
              (default: the repo root, where build.py writes them)
    --only    run the sections whose title contains WORD (e.g. --only Sales)
    --skip    leave out the sections whose title contains WORD (e.g. --skip mapped: all but the real-snapshot rehearsal)
@@ -5292,7 +5293,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 8: Hover help and the Help button. 1 change since your last visit.'), 'a first visit: the banner names the update');
+    T.ok(await has(r, 'Updated December 9: Summaries when resting on an item. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 9: the item cards)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
@@ -5379,6 +5380,233 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
     await live.waitFor(async () => (await r.text()).includes('Completed date'), { timeout: 5000, what: 'the Mark complete sheet' });
     T.ok(await p.getByRole('button', { name: 'Stage-gates', exact: true }).evaluate((b) => b.getAttribute('aria-current') === 'page'), 'Do it now went to Stage-gates');
     T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+
+/* the item cards (December 9; kit/items.js, the canvas "R&D suite: hover cards for items"): rest the pointer on an item
+   for real and wait for its card */
+async function hoverItem(p, sel) {
+  const b = p.locator(sel).first();
+  await b.scrollIntoViewIfNeeded();
+  await p.mouse.move(1, 1);
+  await p.waitForTimeout(400);
+  const box = await b.boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 });
+  const card = p.locator('[data-k="item-card"]');
+  await card.waitFor({ timeout: 3000 });
+  return card;
+}
+add('Item summaries: a card on a real hover over an item in each app, saying what a click does; Stop showing summaries, then its own switch in Settings; help writes nothing', async () => {
+  const SIX = [
+    { app: 'execution', url: FILES.execution + '?division=DIV-EL&objective=OBJ-EL-2026Q4-01', sel: '[data-help="exec.side.objective"][data-item^="obj:"]', first: 'Click to open', kind: 'Objective', settings: 'exec.settings' },
+    { app: 'sales', url: FILES.sales, sel: '[data-help="exec.side.objective"][data-item^="obj:"]', first: 'Click to open', kind: 'Objective', settings: 'exec.settings' },
+    { app: 'mine', url: FILES.mine + '?quarter=all', opts: { hubSession: LEAD }, sel: '[data-help="mine.rowOpen"][data-item^="obj:"]', first: 'Click to open in Execution, in a new tab', kind: 'Objective', settings: 'mine.settings' },
+    { app: 'planning', url: FILES.planning, sel: '[data-item-at="pov.objTile"]', first: 'Click to open details', kind: 'Objective', one: true, settings: 'plan.settings' },
+    { app: 'orders', url: FILES.orders, sel: '[data-help="orders.ovOpen"][data-item^="order:"]', first: 'Click to open', kind: 'Order', settings: 'orders.nav.settings' },
+    { app: 'spec', url: FILES.spec + '?division=DIV-EL', sel: '[data-help="spec.modelPick"][data-item^="model:"]', first: 'Click to open its specification', kind: 'Model', settings: 'spec.settings' }
+  ];
+  for (const x of SIX) {
+    const r = await page(x.url, x.opts);
+    const p = r.page;
+    try {
+      await p.waitForLoadState('networkidle');
+      await p.locator('[data-help="help.open"]').waitFor({ timeout: 20000 });
+      await p.locator(x.sel).first().waitFor({ timeout: 20000 });
+      await p.waitForTimeout(800);
+      const w0 = r.log.broker.length;
+      const card = await hoverItem(p, x.sel);
+      T.eq(x.app + ': its first line says what a click does, and the kind of item', [(await card.locator('.itc-act > span').first().innerText()).trim(), (await card.locator('.itc-kind').innerText()).trim()], [x.first, x.kind]);
+      const box = await card.boundingBox();
+      const vp = p.viewportSize();
+      T.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1, x.app + ': inside the window (' + (box && [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)].join(', ')) + ')');
+      if (x.one) {
+        T.eq(x.app + ': already its summary, so the first line only', [await card.locator('.itc-hd').count(), await card.locator('[data-help="help.itemStop"]').count()], [0, 0]);
+      } else {
+        T.ok(Math.round(box.width) === 336, x.app + ': 336 px wide, like the help card');
+        T.ok((await card.locator('.itc-ttl').innerText()).trim().length > 0, x.app + ': its name');
+        /* Stop showing summaries: off in this browser, then on again from Settings › Appearance */
+        await card.locator('[data-help="help.itemStop"]').click();
+        T.eq(x.app + ': off, kept in this browser apart from the help cards', await p.evaluate(() => [localStorage.getItem('rd_item_cards'), localStorage.getItem('rd_help_cards')]), ['off', null]);
+        await p.mouse.move(1, 1);
+        await p.waitForTimeout(600);
+        const b = p.locator(x.sel).first();
+        const bb = await b.boundingBox();
+        await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 2 });
+        await p.waitForTimeout(1000);
+        T.eq(x.app + ': off: no item card, its help card instead', [await p.locator('[data-k="item-card"]').count(), await p.locator('.help-card').count()], [0, 1]);
+        await p.mouse.move(1, 1);
+        await p.locator('[data-help="' + x.settings + '"]').first().click();
+        const sw = p.locator('[data-help="help.items"]');
+        await sw.waitFor({ timeout: 5000 });
+        T.eq(x.app + ': Settings has its own switch, off', await sw.getAttribute('aria-checked'), 'false');
+        await sw.click();
+        T.eq(x.app + ': on again, nothing kept', [await sw.getAttribute('aria-checked'), await p.evaluate(() => localStorage.getItem('rd_item_cards'))], ['true', null]);
+      }
+      await p.waitForTimeout(600);
+      T.eq(x.app + ': help wrote nothing: no PUT', puts(r, w0).map((y) => y.path), []);
+      T.eq(x.app + ': no errors', clean(r), []);
+    } finally { await r.close(); }
+  }
+});
+
+/* help's patch 2 (December 9): Help in the other four pages, and the practice copies (practice/, beside the pages) */
+const PRACTICE_OF = { planning: 'plan', execution: 'exec', sales: 'sales', spec: 'spec', mine: 'mine', orders: 'orders' };
+/* rest the pointer on a keyed button for real and wait for the card with its label (the words in its help.js) */
+async function hoverCard(p, key, want) {
+  const b = p.locator('[data-help="' + key + '"]').first();
+  await b.scrollIntoViewIfNeeded();
+  await p.mouse.move(1, 1);
+  await p.waitForTimeout(400);
+  const box = await b.boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 });
+  await live.waitFor(async () => (await p.locator('.help-card b').first().innerText().catch(() => '')).trim() === want, { timeout: 3000, what: 'the card for ' + key });
+  return want;
+}
+
+add('Help in Planning, Orders, Product spec and the Usage page: a card on a real hover; ? on the page; the switch in Settings; the practice copy linked; a viewer’s guide; help writes nothing', async () => {
+  const FOUR = [
+    { app: 'planning', url: FILES.planning, page: 'Overview', hover: ['plan.settings', 'Settings'], settings: 'plan.settings' },
+    { app: 'orders', url: FILES.orders, page: 'Overview', hover: ['orders.add', 'Add order'], settings: 'orders.nav.settings' },
+    { app: 'spec', url: FILES.spec + '?division=DIV-EL', page: 'Products and models', hover: ['spec.settings', 'Settings'], settings: 'spec.settings' },
+    { app: 'usage', url: FILES.usage, opts: { storage: { rd_usage_key: USAGE_KEY } }, page: 'Overview', hover: ['usage.nav.people', 'People'], settings: 'usage.nav.settings' }
+  ];
+  for (const x of FOUR) {
+    const r = await page(x.url, x.opts);
+    const p = r.page;
+    try {
+      await p.waitForLoadState('networkidle');
+      await p.locator('[data-help="help.open"]').waitFor({ timeout: 20000 });
+      await p.waitForTimeout(800);
+      const w0 = r.log.broker.length;
+      await hoverCard(p, x.hover[0], x.hover[1]);
+      T.ok(true, x.app + ': a card on a real hover, with its words (' + x.hover[1] + ')');
+      /* ? opens Help on the page you're on */
+      await p.mouse.move(1, 1);
+      await p.locator('[data-help="help.open"]').click();
+      const sheet = p.locator('[data-k="help-page"]');
+      await sheet.waitFor({ timeout: 5000 });
+      T.eq(x.app + ': ? opens Help on ' + x.page, (await sheet.locator('h3').first().innerText()).trim(), x.page);
+      const secs = await p.locator('[data-help^="help.sec."]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-help')));
+      if (x.app === 'usage') {
+        T.eq('usage: This page and What’s new only', secs, ['help.sec.page', 'help.sec.news']);
+        T.eq('usage: no practice copy', await p.locator('[data-help="help.practiceCopy"], [data-help="help.practiceThis"]').count(), 0);
+      } else {
+        T.eq(x.app + ': This page, Guides, What’s new and Capabilities', secs, ['help.sec.page', 'help.sec.guides', 'help.sec.news', 'help.sec.caps']);
+        await p.locator('[data-help="help.sec.guides"]').click();
+        const copy = p.locator('[data-help="help.practiceCopy"]');
+        await copy.waitFor({ timeout: 5000 });
+        T.eq(x.app + ': Guides links the practice copy', await copy.evaluate((a) => a.href), site.url('practice/' + FILES[x.app]));
+        const each = await p.locator('[data-k="help-guides"] [data-help="help.practiceThis"]').evaluateAll((as) => as.map((a) => a.href));
+        T.ok(each.length > 0 && each.every((h) => h.indexOf(site.url('practice/' + FILES[x.app]) + '?guide=') === 0), x.app + ': each guide has Practice this (' + each.length + ')');
+      }
+      /* its Close (a sheet doesn't take focus when it opens, so Escape right away goes to ?, in every sheet: not help's) */
+      await p.locator('.help-head [data-help="ui.close"]').click();
+      await p.locator('.help-head').waitFor({ state: 'detached', timeout: 5000 });
+      /* the switch in Settings */
+      await p.locator('[data-help="' + x.settings + '"]').first().click();
+      const sw = p.locator('[data-help="help.cards"]');
+      await sw.waitFor({ timeout: 5000 });
+      T.eq(x.app + ': Settings has the switch, on', await sw.getAttribute('aria-checked'), 'true');
+      await sw.click();
+      T.eq(x.app + ': off, kept in this browser', [await sw.getAttribute('aria-checked'), await p.evaluate(() => localStorage.getItem('rd_help_cards'))], ['false', 'off']);
+      await sw.click();
+      T.eq(x.app + ': on again, nothing kept', [await sw.getAttribute('aria-checked'), await p.evaluate(() => localStorage.getItem('rd_help_cards'))], ['true', null]);
+      await p.waitForTimeout(600);
+      T.eq(x.app + ': help wrote nothing: no PUT', puts(r, w0).map((y) => y.path), []);
+      T.ok(!r.log.broker.slice(w0).some((y) => y.method !== 'GET' && /^\/prefs/.test(y.path)), x.app + ': and no /prefs');
+      T.eq(x.app + ': no errors', clean(r), []);
+    } finally { await r.close(); }
+  }
+  /* an engineer in Planning: the three guides that only look (R-5), and one done by real clicks */
+  const r = await page(FILES.planning, { hubSession: IC });
+  const p = r.page;
+  try {
+    await p.waitForLoadState('networkidle');
+    await p.locator('[data-help="help.open"]').waitFor({ timeout: 20000 });
+    const w0 = r.log.broker.length;
+    await p.locator('[data-help="help.open"]').click();
+    await p.locator('[data-help="help.sec.guides"]').click();
+    await p.locator('[data-k="help-guides"]').waitFor({ timeout: 5000 });
+    const ids = await p.locator('[data-k="help-guides"] [data-k^="help-g-"]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-k').slice(7)));
+    T.eq('Planning, an engineer: the three guides that only look', ids, ['plan-lineage', 'plan-quarter', 'plan-report']);
+    await p.locator('[data-k="help-g-plan-quarter"] [data-help="help.guideStart"]').click();
+    const g = p.locator('[data-k="help-guide"]');
+    await g.waitFor({ timeout: 5000 });
+    const ticked = () => g.locator('li.done').count();
+    await p.locator('[data-help="plan.tab.gantt"]').click();
+    await live.waitFor(async () => (await ticked()) >= 1, { timeout: 3000, what: 'step 1 ticked' });
+    await p.locator('[data-help="pgt.timeframe"]').click();
+    await live.waitFor(async () => (await ticked()) >= 2, { timeout: 3000, what: 'step 2 ticked' });
+    await p.locator('[data-help="pgt.tfQuarter"][data-hid="2027Q1"]').click();
+    await live.waitFor(async () => (await g.innerText()).includes('Done. Every step is complete.'), { timeout: 3000, what: 'the guide done' });
+    T.ok(true, 'Show one quarter on the Gantt: each step ticked as it was done, then done');
+    await g.locator('[data-help="help.guideStop"]').click();
+    T.eq('the guide wrote nothing', r.log.broker.slice(w0).filter((y) => y.method !== 'GET').map((y) => y.method + ' ' + y.path).filter((y) => !/^POST \/usage/.test(y)), []);
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+
+add('Practice copies: the six apps on the sample data; no request beyond the page (no broker, no /usage); storage prefixed calm-practice:; Practice as; a link back; ?guide=; an exercise and Start over by real clicks', async () => {
+  const SIX = [['planning', 'plan-quarter', 'Show one quarter on the Gantt'], ['execution', 'post', 'Post a KPI reading'], ['sales', 'order', 'Add an order'],
+    ['spec', 'spec-add', 'Add a specification to a model'], ['mine', 'post', 'Post a KPI reading'], ['orders', 'orders-late', 'Find what’s late or due soon']];
+  for (const [app, guide, title] of SIX) {
+    const file = FILES[app], here = site.url('practice/' + file);
+    const r = await page('practice/' + file, { goto: false });
+    const p = r.page;
+    const reqs = [];
+    p.on('request', (q) => reqs.push(q.url()));
+    try {
+      await p.goto(here + '?guide=' + guide, { waitUntil: 'load' });
+      const banner = p.locator('[data-k="practice-banner"]');
+      await banner.waitFor({ timeout: 20000 });
+      await p.waitForLoadState('networkidle');
+      await p.waitForTimeout(1000);
+      T.ok((await banner.innerText()).includes('on the sample data. Nothing here is saved, so try anything.'), app + ': the banner says it’s practice');
+      const g = p.locator('[data-k="help-guide"]');
+      await g.waitFor({ timeout: 5000 });
+      T.ok((await g.innerText()).includes(title), app + ': ?guide=' + guide + ' starts ' + title);
+      T.eq(app + ': the CTO’s sign-in practices as Corey', await banner.locator('select').inputValue(), 'corey@celadyne.com');
+      T.eq(app + ': the exercise card gives way to the guide (they share the corner)', await p.locator('[data-k="practice-card"]').count(), 0);
+      await g.locator('[data-help="help.guideStop"]').click();
+      await p.locator('[data-k="practice-card"]').waitFor({ timeout: 3000 });
+      T.ok(true, app + ': Stop the guide: the exercise card');
+      T.eq(app + ': a link back to the real app', await banner.locator('[data-help="help.openReal"]').evaluate((a) => a.href), site.url(file));
+      const keys = await p.evaluate(() => Object.keys(localStorage));
+      T.eq(app + ': its storage is calm-practice: (beside the sign-in and token this harness put there)', keys.filter((k) => !/^calm-practice:/.test(k) && k !== 'hub_session_v1' && k !== 'rd_broker_token'), []);
+      const beyond = reqs.filter((u) => u.split('?')[0] !== here && !/^(data|blob):/.test(u) && !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u));
+      T.eq(app + ': no request beyond the page', beyond, []);
+      T.eq(app + ': nothing to the broker, no /usage', r.log.broker.concat(r.log.blocked), []);
+      const fonts = reqs.filter((u) => /fonts\.(googleapis|gstatic)\.com/.test(u)).length;
+      console.log('   ' + app + ': ' + reqs.length + ' requests: the page' + (fonts ? ' and ' + fonts + ' for its fonts (as the live page)' : ''));
+      T.eq(app + ': no errors', clean(r), []);
+    } finally { await r.close(); }
+  }
+  /* Planning: an exercise by real clicks, kept in calm-practice: storage; Start over; then the link back to the real app */
+  const file = FILES.planning;
+  const r = await page('practice/' + file);
+  const p = r.page;
+  try {
+    const card = p.locator('[data-k="practice-card"]');
+    await card.waitFor({ timeout: 20000 });
+    await p.waitForLoadState('networkidle');
+    T.ok((await card.innerText()).includes('0 of 6 done'), 'Planning practice: six exercises for the CTO, none done');
+    await p.locator('[data-help="plan.tab.gantt"]').click();
+    await p.locator('[data-help="pgt.timeframe"]').click();
+    await p.locator('[data-help="pgt.tfQuarter"][data-hid="2027Q1"]').click();
+    await live.waitFor(async () => (await card.innerText()).includes('1 of 6 done'), { timeout: 3000, what: 'the exercise ticked' });
+    T.ok(await card.locator('[data-k="help-x-p-quarter"].done').count() === 1, 'Show only Q1 2027 on the Gantt: ticked by its rule');
+    T.eq('kept in the practice store', await p.evaluate(() => localStorage.getItem('calm-practice:rd_help_practice')), JSON.stringify({ plan: ['p-quarter'] }));
+    T.eq('and nothing unprefixed', await p.evaluate(() => localStorage.getItem('rd_help_practice')), null);
+    await p.locator('[data-k="practice-banner"] [data-help="help.startOver"]').click();
+    await live.waitFor(async () => (await card.innerText()).includes('0 of 6 done'), { timeout: 3000, what: 'Start over' });
+    T.eq('Start over: every exercise to do again', await p.evaluate(() => localStorage.getItem('calm-practice:rd_help_practice')), null);
+    T.eq('nothing to the broker', r.log.broker, []);
+    T.eq('no errors', clean(r), []);
+    await p.locator('[data-k="practice-banner"] [data-help="help.openReal"]').click();
+    await p.waitForURL(site.url(file), { timeout: 10000 });
+    await p.waitForLoadState('networkidle');
+    T.ok(r.log.broker.some((x) => x.path === '/state/portfolio' && x.status === 200), 'Open the real Planning: the real app, on the broker');
+    T.eq('the real app has no practice banner', await p.locator('[data-k="practice-banner"]').count(), 0);
   } finally { await r.close(); }
 });
 
@@ -5566,12 +5794,13 @@ add('Pages first: the new pages work with the broker from before the patch', asy
 });
 
 (async () => {
-  for (const f of Object.values(FILES)) {
+  for (const f of Object.values(FILES).concat(Object.keys(PRACTICE_OF).map((a) => 'practice/' + FILES[a]))) {
     if (!fs.existsSync(path.join(PAGES, f))) { console.log('FAIL missing ' + path.join(PAGES, f) + ' (run python build.py first)'); process.exit(1); }
   }
   broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST,
     SIGNIN_TOKEN: SIGNIN_TOKEN, HUB_SESSION_SECRET: HUB_SECRET, HUB_CONFIG_BIN: HUB_SETTINGS_BIN } });
-  site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])) });
+  site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])
+    .concat(Object.keys(PRACTICE_OF).map((a) => ['practice/' + FILES[a], path.join(PAGES, 'practice', FILES[a])]))) });
   browser = await live.chromium.launch();
   const t0 = Date.now();
   try {

@@ -42,7 +42,7 @@
           <sc-for list="{{ord.tab.rows}}" as="r" hint-placeholder-count="3">
             <tr class="{{r.cls}}" data-k="{{r.k}}">
               <sc-if value="{{ord.tab.canPick}}" hint-placeholder-val="{{false}}"><td class="ord-pk"><sc-if value="{{r.pickable}}" hint-placeholder-val="{{true}}"><input class="cb" type="checkbox" checked="{{r.picked}}" onChange="{{r.onPick}}" aria-label="{{r.pickAria}}"></sc-if></td></sc-if>
-              <td class="ord-oc"><button data-help="ord.open" data-hid="{{r.id}}" class="lnk ink ord-ol" type="button" aria-label="{{r.aria}}" onClick="{{r.open}}">{{r.title}}</button><span class="sub">{{r.sub}}</span><sc-if value="{{r.hasKind}}" hint-placeholder-val="{{false}}"><span class="tag ord-kt">{{r.kind}}</span></sc-if></td>
+              <td class="ord-oc"><button data-help="ord.open" data-hid="{{r.id}}" data-item="order:{{r.id}}" class="lnk ink ord-ol" type="button" aria-label="{{r.aria}}" onClick="{{r.open}}">{{r.title}}</button><span class="sub">{{r.sub}}</span><sc-if value="{{r.hasKind}}" hint-placeholder-val="{{false}}"><span class="tag ord-kt">{{r.kind}}</span></sc-if></td>
               <sc-if value="{{ord.tab.sales}}" hint-placeholder-val="{{true}}"><td class="r num ord-val">{{r.value}}</td></sc-if>
               <td><span class="col g2"><span class="{{r.stCls}}" title="{{r.stTitle}}"><span class="dot"></span>{{r.step}}</span><span class="sub ord-ind">{{r.stepSub}}</span></span></td>
               <td><span class="col g2"><span>{{r.next}}</span><sc-if value="{{r.hasNextSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{r.nextSub}}</span></sc-if></span></td>

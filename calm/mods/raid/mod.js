@@ -160,7 +160,7 @@ const RAID = {
   causeBits(C, ctx, rid, c, canEdit) {
     const i = RD.raidItems(ctx.doc, 'i', ctx.objId).filter((x) => x.from && x.from.kind === 'risk' && x.from.cid === c.cid).pop() || null;
     return {
-      has: !!i, can: canEdit && !i && c.status !== 'resolved',
+      has: !!i, can: canEdit && !i && c.status !== 'resolved', item: i ? 'iss:' + i.iid : '',
       label: i ? RAID.tag('i', i) + ' · happened ' + F.day(i.raised) + (i.status === 'resolved' ? ', resolved' : '') : '',
       title: i ? 'Issue ' + RAID.tag('i', i) + ': ' + i.title : '',
       cls: 'raid-hap ' + (i && i.status === 'resolved' ? 't-ok' : 't-bad'),
@@ -306,16 +306,16 @@ function raidAssumptionsVM(C, ctx, s) {
   const rows = s.as.slice().sort((a, b) => (order[a.status || 'check'] - order[b.status || 'check']) || ((a.checkBy == null ? Infinity : a.checkBy) - (b.checkBy == null ? Infinity : b.checkBy)) || (a.no - b.no)).map((a) => {
     const stKey = a.status || 'check', st = RAID_A[stKey];
     const att = RD.raidAssumptionAttention(ctx.doc, a, today);
-    let followText = '', followGo = null;
+    let followText = '', followGo = null, followItem = '';
     if (stKey === 'wrong' && att !== 'loose') {
       const fol = a.follow;
-      if (fol.kind === 'issue') { const i = RD.raidFind(ctx.doc, 'i', fol.id); followText = 'Raised ' + RAID.tag('i', i) + ': ' + i.title; followGo = () => RAID.open(C, ctx, 'i', i.iid); }
-      else if (fol.kind === 'risk') { const p = ctx.doc.risks.find((x) => x.rid === fol.id); followText = 'Added a risk: ' + p.problem; followGo = () => FMEA.open(C, ctx, p.rid); }
+      if (fol.kind === 'issue') { const i = RD.raidFind(ctx.doc, 'i', fol.id); followText = 'Raised ' + RAID.tag('i', i) + ': ' + i.title; followGo = () => RAID.open(C, ctx, 'i', i.iid); followItem = 'iss:' + i.iid; }
+      else if (fol.kind === 'risk') { const p = ctx.doc.risks.find((x) => x.rid === fol.id); followText = 'Added a risk: ' + p.problem; followGo = () => FMEA.open(C, ctx, p.rid); followItem = 'risk:' + p.rid; }
       else followText = 'Nothing more: ' + fol.why;
     } else if (stKey === 'wrong') followText = 'Nothing yet';
     const on = focus === 'a:' + a.aid;
     return {
-      k: 'raid-a-' + a.aid, tag: RAID.tag('a', a), text: a.text, rides: a.rides || '', hasRides: !!a.rides,
+      k: 'raid-a-' + a.aid, item: 'asm:' + a.aid, followItem: followItem, tag: RAID.tag('a', a), text: a.text, rides: a.rides || '', hasRides: !!a.rides,
       how: a.how || '', hasHow: !!a.how, focus: on,
       outcome: a.outcome || '', hasOutcome: !!a.outcome,
       hasFollow: !!followText, followText: followText, followGo: followGo, followLink: !!followGo, followCls: att === 'loose' ? 'tx-bad strong' : '',
@@ -347,20 +347,20 @@ function raidIssuesVM(C, ctx, s) {
     const stKey = i.status || 'open', st = RAID_I[stKey], pri = RAID_P[i.priority || 'med'];
     const done = stKey === 'resolved', att = RD.raidIssueAttention(i, today);
     const late = !done && i.target != null && i.target < today;
-    let from = '', fromGo = null;
+    let from = '', fromGo = null, fromItem = '';
     const fr = i.from || {};
     if (fr.kind === 'risk') {
       const p = (ctx.doc.risks || []).find((x) => x.rid === fr.rid);
       from = p ? 'From a risk that happened: “' + p.problem + '”' : 'From a risk that happened';
-      if (p) fromGo = () => C.setState({ raid_sec: 'r', fmea_focus: p.rid });
+      if (p) { fromGo = () => C.setState({ raid_sec: 'r', fmea_focus: p.rid }); fromItem = 'risk:' + p.rid; }
     } else if (fr.kind === 'assumption') {
       const a = RD.raidFind(ctx.doc, 'a', fr.aid);
       from = a ? 'From ' + RAID.tag('a', a) + ', proved wrong' + (a.decided != null ? ' ' + F.day(a.decided) : '') : 'From an assumption proved wrong';
-      if (a) fromGo = () => RAID.open(C, ctx, 'a', a.aid);
+      if (a) { fromGo = () => RAID.open(C, ctx, 'a', a.aid); fromItem = 'asm:' + a.aid; }
     } else if (fr.kind === 'dependency') {
       const d = RD.raidFind(ctx.doc, 'd', fr.did);
       from = d ? 'From ' + RAID.tag('d', d) + ', ' + d.what : 'From a dependency';
-      if (d) fromGo = () => RAID.open(C, ctx, 'd', d.did);
+      if (d) { fromGo = () => RAID.open(C, ctx, 'd', d.did); fromItem = 'dep:' + d.did; }
     }
     const blocks = (i.blocks || []).map((id) => {
       const g = RAID.gate(C.D, id);
@@ -370,7 +370,7 @@ function raidIssuesVM(C, ctx, s) {
     }).filter(Boolean);
     const on = focus === 'i:' + i.iid;
     return {
-      k: 'raid-i-' + i.iid, tag: RAID.tag('i', i), title: i.title, detail: i.detail || '', hasDetail: !!i.detail, focus: on,
+      k: 'raid-i-' + i.iid, item: 'iss:' + i.iid, fromItem: fromItem, tag: RAID.tag('i', i), title: i.title, detail: i.detail || '', hasDetail: !!i.detail, focus: on,
       next: done ? 'Resolved: ' + (i.resolution || '') : 'Next: ' + (i.next || ''), hasNext: done ? !!i.resolution : !!i.next,
       hasFrom: !!from, from: from, fromGo: fromGo, fromLink: !!fromGo,
       hasBlocks: blocks.length > 0, blocks: blocks,
@@ -412,7 +412,7 @@ function raidDepsVM(C, ctx, s) {
     const st = RAID.depState(C, ctx, d), outside = !d.src || d.src.kind !== 'gate', on = focus === 'd:' + d.did;
     return {
       sortKey: [rank[st.key], d.neededBy == null ? Infinity : d.neededBy, 0, d.no],
-      k: 'raid-d-' + d.did, tag: RAID.tag('d', d), what: d.what, note: d.note || '', hasNote: !!d.note, focus: on,
+      k: 'raid-d-' + d.did, item: 'dep:' + d.did, tag: RAID.tag('d', d), what: d.what, note: d.note || '', hasNote: !!d.note, focus: on,
       srcTag: st.srcTag, hasSrcTag: !!st.srcTag, srcName: st.srcName, srcSub: st.srcSub,
       need: F.dayAuto(d.neededBy, today), exp: st.exp, expSub: '',
       stCls: 'st ' + F.tone(st.tone), stWord: st.word, why: st.why,
@@ -663,3 +663,82 @@ MODS.raid = {
     return out.slice(0, 8);
   }
 };
+
+/* ================================================================== the item cards (December 9; kit/items.js)
+   An assumption's, an issue's and a dependency's card: what it is, where it stands in the RAID log's words, the
+   facts its row shows, and what needs attention (a check overdue, the next step, a dependency arriving late). */
+function raidItemOf(C, k, id) {
+  const docs = C.D.docs || {};
+  for (const key of Object.keys(docs)) {
+    const x = RD.raidFind(docs[key], k, id);
+    if (x) {
+      const o = ITEMS.octx(C, x.objectiveId);
+      if (o) return { x: x, o: o, ctx: { doc: o.doc, docKey: o.docKey, objId: o.objId, obj: o.o, today: o.today, P: o.P, em: o.em } };
+    }
+  }
+  return null;
+}
+function raidWho(email, none) { return email ? { v: F.name(email), av: F.initials(email) } : { v: none || 'Nobody yet', av: '' }; }
+function raidItemAsm(C, id) {
+  const f = raidItemOf(C, 'a', id);
+  if (!f) return null;
+  const a = f.x, td = f.ctx.today, stKey = a.status || 'check', st = RAID_A[stKey];
+  const att = RD.raidAssumptionAttention(f.ctx.doc, a, td);
+  const T = ITEMS.part, who = raidWho(a.owner);
+  const facts = [{ k: 'Rides on it', v: a.rides || '' }, { k: 'How we’ll check', v: a.how || '' }];
+  if (stKey === 'check') facts.push({ k: 'Check by', v: a.checkBy != null ? ITEMS.when(a.checkBy, td) : 'No date yet' });
+  else facts.push({ k: 'Checked', v: F.dayAuto(a.decided, td) + (a.outcome ? ': ' + a.outcome : '') });
+  const parts = [T.status([{ tone: st.tone, word: st.label }]), T.facts(facts)];
+  if (att === 'overdue') parts.push(T.att('bad', [{ t: 'Its check is ' }, { t: F.plural(td - a.checkBy, 'day') + ' overdue', b: true }], 'clock'));
+  else if (att === 'loose') parts.push(T.att('bad', [{ t: 'Proved wrong, ', b: true }, { t: 'and nothing done about it yet' }]));
+  return { kindLabel: 'Assumption', code: RAID.tag('a', a), name: a.text || 'Unnamed assumption', av: who.av, sub: a.owner ? who.v + ' checks it' : 'Nobody checks it yet', parts: parts };
+}
+function raidItemIss(C, id) {
+  const f = raidItemOf(C, 'i', id);
+  if (!f) return null;
+  const i = f.x, ctx = f.ctx, td = ctx.today, stKey = i.status || 'open', st = RAID_I[stKey], pri = RAID_P[i.priority || 'med'];
+  const done = stKey === 'resolved', late = !done && i.target != null && i.target < td;
+  const fr = i.from || {};
+  let from = '';
+  if (fr.kind === 'risk') { const p = (ctx.doc.risks || []).find((x) => x.rid === fr.rid); from = p ? 'From a risk that happened: “' + p.problem + '”' : 'From a risk that happened'; }
+  else if (fr.kind === 'assumption') { const a = RD.raidFind(ctx.doc, 'a', fr.aid); from = a ? 'From ' + RAID.tag('a', a) + ', proved wrong' : 'From an assumption proved wrong'; }
+  else if (fr.kind === 'dependency') { const d = RD.raidFind(ctx.doc, 'd', fr.did); from = d ? 'From ' + RAID.tag('d', d) + ', ' + d.what : 'From a dependency'; }
+  const blocks = [];
+  (i.blocks || []).forEach((bid) => {
+    const g = RAID.gate(C.D, bid);
+    if (g) { blocks.push({ t: FMEA.gateLabel(g.doc, bid), tag: true }); return; }
+    const kr = (ctx.doc.keyResults || []).find((x) => x.id === bid);
+    if (kr) blocks.push({ t: RAID.krTag(ctx.doc, kr), tag: true });
+  });
+  const who = raidWho(i.owner);
+  const T = ITEMS.part;
+  const facts = [
+    { k: 'Owner', v: who.v, av: who.av },
+    { k: 'Raised', v: F.dayAuto(i.raised, td) + (done ? '' : i.raised != null ? ', open ' + F.plural(td - i.raised, 'day') : '') },
+    done ? { k: 'Resolved', v: i.resolvedOn != null ? F.dayAuto(i.resolvedOn, td) : 'Yes' }
+      : { k: 'Fix by', v: i.target == null ? 'No date yet' : late ? F.dayAuto(i.target, td) + ', ' + F.plural(td - i.target, 'day') + ' overdue' : ITEMS.when(i.target, td), tone: late ? 'bad' : '' },
+    { k: 'Blocks', v: blocks }
+  ];
+  const parts = [T.status([{ tone: st.tone, word: st.label }], [], { tone: pri.tone, text: pri.label }), T.facts(facts)];
+  if (done && i.resolution) parts.push(T.att('ok', [{ t: 'Resolved: ', b: true }, { t: i.resolution }], 'check'));
+  else if (!done && i.next) parts.push(T.att('info', [{ t: 'Next: ', b: true }, { t: i.next }], 'arrow'));
+  return { kindLabel: 'Issue', code: RAID.tag('i', i), name: i.title || 'Unnamed issue', sub: from || i.detail || '', parts: parts };
+}
+function raidItemDep(C, id) {
+  const f = raidItemOf(C, 'd', id);
+  if (!f) return null;
+  const d = f.x, td = f.ctx.today;
+  const st = RAID.depState(C, f.ctx, d);
+  const who = raidWho(d.owner);
+  const T = ITEMS.part;
+  const src = (st.srcTag ? [{ t: st.srcTag, code: true }] : []).concat([{ t: st.srcName + (st.srcSub ? ', in ' + st.srcSub.split(' · ')[0] : '') }]);
+  const parts = [
+    T.status([{ tone: st.tone, word: st.word }]),
+    T.facts([{ k: 'From', v: src }, { k: 'Needed by', v: F.dayAuto(d.neededBy, td) + (st.exp && st.exp !== '—' ? ' · ' + st.exp.charAt(0).toLowerCase() + st.exp.slice(1) : '') }, { k: 'Owner', v: who.v, av: who.av }])
+  ];
+  if (st.key === 'late' || st.key === 'risk') parts.push(T.att(st.key === 'late' ? 'bad' : 'warn', / after you need it$/.test(st.why) ? [{ t: 'Arrives ' }, { t: st.why, b: true }] : st.why, 'clock'));
+  return { kindLabel: 'Dependency', code: RAID.tag('d', d), name: d.what || 'Unnamed dependency', sub: d.note || '', parts: parts };
+}
+ITEMS.kind('asm', { label: 'Assumption', build: raidItemAsm });
+ITEMS.kind('iss', { label: 'Issue', build: raidItemIss });
+ITEMS.kind('dep', { label: 'Dependency', build: raidItemDep });

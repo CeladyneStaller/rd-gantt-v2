@@ -17,17 +17,48 @@
                             button and ticking each step as it happens; kept in this browser for a day
      What's new (C2)        the banner once per update, the dot, the notes; seen notes kept by note in this browser
      the switch             Settings › Appearance › Describe buttons on hover (rd_help_cards, like rd_theme)
+     practice copies (W3)   patch 2: a build with the practice flag (PRACTICE) shows the practice banner (Start over,
+                            Open the real <app>, Practice as…, R-2) and the exercise card, docked as a guide is; each
+                            exercise ticks itself by its rule. The live Help › Guides links them (Practice this).
+                            Their storage is the runtime's, prefixed calm-practice: (standalone.py --practice).
+     the item card          (December 9; claude/item-hover-cards.md, the canvas "R&D suite: hover cards for items",
+                            H-1 to H-8) rest the pointer on an item, where its site has data-item="kind:id": after
+                            the same 0.48 s, a card says what a click does there (its key's act words; drag words
+                            beside), the kind of item, then a summary of it (kit/items.js: its kind's builder).
+                            data-item-first="1": the first line only (an item drawn as its summary, a heading).
+                            data-item-at="key": the words' key on a site with no data-help (a tile's body).
+                            data-item-act="Click to …": the first line where the site knows it best (the
+                            Overview's rows: which tab a click opens). data-item-kind="Project": the kind's
+                            name where the site knows it better (a heading drawn as its first line only).
+                            data-item-drag="false": no drag words where this item can't be dragged (a
+                            viewer's Gantt bar).
+                            Not inside a sheet, a dialog or a menu, nor while a menu is open, a drag, or a touch.
+                            Beside the sidebar (data-item-side on it); under the pointer on a wide item. Footer: Stop
+                            showing summaries (then Summaries off, with Undo); its own switch, Settings › Appearance
+                            › Show a summary when resting on an item (rd_item_cards). With it off, an item that is a
+                            button shows its help card.
    Root handlers sit on each shell's .cw element (no window listener). Timers run only while a card, a ring or a
    guide shows. Help writes nothing but browser storage: no document, no /prefs, no broker.
    ========================================================================== */
 const HP_T = { show: 480, quick: 90, hide: 180, key: 350, name: 700, ring: 3600, tick: 400 };
 const HP_W = 336;
+const HP_WIDE = 360;   /* an item wider than this (a Gantt bar, a table row): its card goes under the pointer */
 /* the tabs and views an app reports (APP_USAGE_TAB), and the key of the control that goes there */
 const HP_GO = {
   exec: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' },
   sales: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks' },
-  mine: { owned: 'mine.view.owned', team: 'mine.view.team' }
+  mine: { owned: 'mine.view.owned', team: 'mine.view.team' },
+  plan: { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones' },
+  orders: { overview: 'orders.nav.overview', table: 'orders.nav.table', ship: 'orders.nav.ship', membrane: 'orders.nav.type@membrane', ccm: 'orders.nav.type@ccm',
+    uccm: 'orders.nav.type@uccm', mea: 'orders.nav.type@mea', stack: 'orders.nav.type@stack', system: 'orders.nav.type@system', none: 'orders.nav.type@none' },
+  usage: { overview: 'usage.nav.overview', people: 'usage.nav.people', apps: 'usage.nav.apps', settings: 'usage.nav.settings' }
 };
+/* a practice copy (help's patch 2): built with the practice flag */
+function hpPractice() { return typeof PRACTICE !== 'undefined' && !!PRACTICE; }
+/* a live page (help's practice links go beside it) */
+function hpLive() { return typeof LIVE !== 'undefined' && !!LIVE; }
+/* 'key@id' -> [key, id] */
+function hpAt(t) { const s = String(t || ''), i = s.indexOf('@'); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : [s, '']; }
 const HP_SECS = [['page', 'This page'], ['guides', 'Guides'], ['news', 'What’s new'], ['caps', 'Capabilities']];
 const HP_SEC_HKEYS = { page: 'help.sec.page', guides: 'help.sec.guides', news: 'help.sec.news', caps: 'help.sec.caps' };
 const HP_APP_NAME = { planning: 'Planning', execution: 'Execution', sales: 'Sales', 'my projects': 'My Projects', orders: 'Orders', 'product spec': 'Product spec', usage: 'Usage', all: 'Every app' };
@@ -37,11 +68,17 @@ function hpNoHelp(S) { return (S.sheets || []).filter((s) => s.kind !== 'help.ma
 const HP = {
   /* ------------------------------------------------------------------ where things are */
   st: null,
-  store() { return HP.st || (HP.st = HELP.store(typeof HELP_PRACTICE !== 'undefined' && HELP_PRACTICE ? 'calm-practice:' : '')); },
+  /* the page's own storage: on a practice copy the runtime prefixes every key with calm-practice: (standalone.py) */
+  store() { return HP.st || (HP.st = HELP.store('')); },
   app() { return typeof APP !== 'undefined' ? APP : ''; },
   appTitle() { return HELP.APP_TITLE[HP.app()] || 'this app'; },
   /* the page the app is on: the tab it reports to the Usage page */
-  page(C) { try { return typeof APP_USAGE_TAB === 'function' ? String(APP_USAGE_TAB(C)) : ''; } catch (e) { return ''; } },
+  page(C) {
+    try {
+      if (typeof APP_HELP_PAGE === 'function') return String(APP_HELP_PAGE(C));   /* the Usage page, which counts no tab */
+      return typeof APP_USAGE_TAB === 'function' ? String(APP_USAGE_TAB(C)) : '';
+    } catch (e) { return ''; }
+  },
   pageTitle(id) { const p = HELP.pageOf(id); return p ? p.title : ''; },
   /* the help-on app's page a word is listed on: the one you're on when it's there, else its first in this app */
   pageFor(C, w) {
@@ -50,8 +87,9 @@ const HP = {
     const ps = HELP.pagesOf(w).filter((p) => ids.indexOf(p) >= 0);
     return ps.indexOf(here) >= 0 ? here : ps[0] || '';
   },
-  /* a direct-link view of one objective (Execution's and Sales' ?view=); My Projects' ctx.view is its own page choice */
-  view(C) { const a = HP.app(); return (a === 'exec' || a === 'sales') && !!(C.ctx && C.ctx.view); },
+  /* a direct-link view of one objective (Execution's and Sales' ?view=; My Projects' ctx.view is its own page choice),
+     or Planning's present mode (the plan on a screen, nothing to act on but Exit present mode): no ?, no banner */
+  view(C) { const a = HP.app(); return ((a === 'exec' || a === 'sales') && !!(C.ctx && C.ctx.view)) || (a === 'plan' && !!C.state.present); },
   root(C) {
     if (C._helpRoot && C._helpRoot.isConnected !== false) return C._helpRoot;
     try { return (typeof document !== 'undefined' && document.querySelector('.cw')) || null; } catch (e) { return null; }
@@ -111,15 +149,19 @@ const HP = {
     if (!e || !e.target || !e.target.closest) return;
     if (e.currentTarget && e.currentTarget.nodeType === 1) C._helpRoot = e.currentTarget;
     const S = C.state;
-    const inCard = e.target.closest('.help-card');
+    const inCard = e.target.closest('.help-card, .itc');
     if (inCard) { HP.clearHide(C); C._helpOver = true; return; }
     C._helpOver = false;
     if (S.help_offNote) {
       if (!C._helpHide) C._helpHide = C.later(() => { C._helpHide = null; if (!C._helpOver && C.state.help_offNote) C.setState({ help_tip: null, help_offNote: false }); }, HP.wait(C, HP_T.hide));
       return;
     }
-    const t = e.target.closest('[data-help]');
-    const key = HP.keyOf(t);
+    /* a touch shows no card (a tap is a click); a drag (a tile being moved) shows no item card */
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest('[data-help],[data-item]');
+    let site = HP.siteOf(C, t);
+    if (site && site.item && e.buttons) site = null;
+    const key = site ? site.key : '';
     if (key && key === C._helpKey) return;
     C._helpKey = key;
     HP.clearShow(C);
@@ -128,6 +170,16 @@ const HP = {
       return;
     }
     HP.clearHide(C);
+    if (site.item) {
+      const px = e.clientX;
+      C._helpShow = C.later(() => {
+        C._helpShow = null;
+        if (C._helpKey !== key) return;
+        const r = HP.rect(t);
+        if (r) C.setState({ help_tip: HP.itemTip(t, site, r, px, false) });
+      }, HP.wait(C, S.help_tip ? HP_T.quick : HP_T.show));
+      return;
+    }
     const off = S.help_cards === false;
     const name = off ? HP.iconName(t) : '';
     if (off && !name) { if (S.help_tip) C.setState({ help_tip: null }); return; }
@@ -141,27 +193,47 @@ const HP = {
   },
   leave(C) { C._helpOver = false; HP.close(C); },
   down(C, e) {
-    if (e && e.target && e.target.closest && e.target.closest('.help-card, .help-guide')) return;
+    if (e && e.target) HP.pressed(C, e.target);
+    if (e && e.target && e.target.closest && e.target.closest('.help-card, .itc, .help-guide')) return;
     C._helpKey = '__down';
     HP.clearShow(C);
     if (C.state.help_tip && !C.state.help_offNote) C.setState({ help_tip: null });
   },
   focus(C, e) {
-    if (!e || !e.target || !e.target.closest || C.state.help_cards === false) return;
-    const t = e.target.closest('[data-help]');
+    if (!e || !e.target || !e.target.closest) return;
+    const t = e.target.closest('[data-help],[data-item]');
     let kb = false;
     try { kb = !!(t && t.matches && t.matches(':focus-visible')); } catch (x) { kb = false; }
-    const key = HP.keyOf(t);
-    if (!key || !kb || t.closest('.help-card, .help-guide')) return;
+    if (!t || !kb || t.closest('.help-card, .itc, .help-guide')) return;
+    const site = HP.siteOf(C, t);
+    if (!site || (!site.item && C.state.help_cards === false)) return;
+    const key = site.key;
     C._helpKey = key;
     HP.clearShow(C);
-    C._helpShow = C.later(() => { C._helpShow = null; if (C._helpKey === key) { const r = HP.rect(t); if (r) C.setState({ help_tip: HP.tipOf(t, key, r, '') }); } }, HP.wait(C, HP_T.key));
+    C._helpShow = C.later(() => {
+      C._helpShow = null;
+      if (C._helpKey !== key) return;
+      const r = HP.rect(t);
+      if (r) C.setState({ help_tip: site.item ? HP.itemTip(t, site, r, null, true) : HP.tipOf(t, key, r, '') });
+    }, HP.wait(C, HP_T.key));
   },
   blur(C, e) {
-    const t = e && e.target && e.target.closest ? e.target.closest('[data-help]') : null;
-    if (t && C.state.help_tip && C.state.help_tip.key === t.getAttribute('data-help') && C._helpKey === C.state.help_tip.key) HP.close(C);
+    const t = e && e.target && e.target.closest ? e.target.closest('[data-help],[data-item]') : null;
+    const site = t ? HP.siteOf(C, t) : null;
+    if (site && C.state.help_tip && C.state.help_tip.key === site.key && C._helpKey === site.key) HP.close(C);
   },
-  key(C, e) { if (e && e.key === 'Escape' && (C.state.help_tip || C._helpShow)) HP.close(C); },
+  key(C, e) {
+    if (e && (e.key === 'Enter' || e.key === ' ') && e.target) HP.pressed(C, e.target);
+    if (e && e.key === 'Escape' && (C.state.help_tip || C._helpShow)) HP.close(C);
+  },
+  /* the control pressed last, by pointer or by Enter or Space (help's patch 2): a practice exercise whose change saves
+     in place, with no sheet to name, ticks on a change saved after pressing its button. A press on nothing keyed (the
+     editor's own field) leaves it as it was */
+  pressed(C, t) {
+    const b = t && t.closest ? t.closest('[data-help]') : null;
+    const k = HP.keyOf(b);
+    if (k && !b.closest('.help-card, .help-guide, .help-pbanner')) C._helpPress = { key: k, id: b.getAttribute('data-hid') || '' };
+  },
   /* Stop describing buttons, and Undo (both kept in this browser, as the theme is) */
   setCards(C, on, note) {
     HELP.setCards(HP.store(), on);
@@ -169,7 +241,7 @@ const HP = {
   },
   cardVM(C) {
     const S = C.state, tip = S.help_tip;
-    if (!tip || !tip.r) return null;
+    if (!tip || !tip.r || S.help_offNote === 'items' || tip.item) return null;
     const blank = { full: false, isName: false, offNote: false, label: '', does: '', isNew: false, newText: '', hasOff: false, off: '', hasWho: false, who: '', hasNote: false, note: '', more: null, moreLabel: '', stop: null, undo: null };
     if (S.help_offNote) {
       /* an app without Help yet (Orders and Planning until patch 2) has no switch of its own: it says where one is */
@@ -203,6 +275,83 @@ const HP = {
     });
   },
 
+  /* ------------------------------------------------------------------ the item card (December 9) */
+  /* what a pointer or focus on el shows: its item's card ({ key, help, item, first }), else its button's help card
+     ({ key, help }), else nothing */
+  siteOf(C, el) {
+    if (!el || !el.getAttribute) return null;
+    const help = HP.keyOf(el);
+    const item = el.getAttribute('data-item') || '';
+    if (item && C.state.help_items !== false && HP.itemsHere(C, el)) {
+      const wk = help || el.getAttribute('data-item-at') || '';
+      return { key: 'item ' + item + ' ' + wk, help: wk, item: item, first: el.getAttribute('data-item-first') === '1', act: el.getAttribute('data-item-act') || '', kind: el.getAttribute('data-item-kind') || '', noDrag: el.getAttribute('data-item-drag') === 'false' };
+    }
+    return help ? { key: help, help: help } : null;
+  },
+  /* no item card inside a sheet, a dialog or a menu, nor while a menu is open: they sit above the items */
+  itemsHere(C, el) {
+    if (C.state.menu) return false;
+    try { if (el.closest('[role="dialog"], .menu, [role="menu"], .help-card, .itc')) return false; } catch (e) { return false; }
+    const p = ITEMS.parse(el.getAttribute('data-item'));
+    return !!p && !!ITEMS.kindOf(p.kind);
+  },
+  /* the facts the card is drawn from: the item, its words' key, its box, the sidebar beside it, the pointer's x */
+  itemTip(el, site, r, px, kb) {
+    let m = null;
+    try { const side = el.closest('[data-item-side]'); m = side ? HP.rect(side) : null; } catch (e) { m = null; }
+    return { key: site.key, help: site.help, item: site.item, first: !!site.first, act: site.act || '', kind: site.kind || '', noDrag: !!site.noDrag, r: r, m: m, px: px == null || !isFinite(px) ? null : Math.round(px), kb: !!kb };
+  },
+  /* the first line (H-2): what a click does there: the builder's own for this item, else the site's (data-item-act),
+     else its key's words (act; drag beside it); by keyboard, Enter for Click and no drag */
+  firstLine(w, c, kb, label, siteAct, noDrag) {
+    let act = String((c && c.act) || siteAct || (w && w.act) || 'Click to open');
+    let also = noDrag ? '' : String((c && c.drag != null ? c.drag : w && w.drag) || '');
+    if (kb) { if (/^Click\b/.test(act)) act = 'Enter' + act.slice(5); also = ''; }
+    return { act: also ? act + ',' : act, also: also, kb: !!kb, kind: (c && c.kindLabel) || label || '' };
+  },
+  /* below the item or above it; beside the sidebar it sits in; under the pointer on a wide item */
+  itemPlace(tip, w, h) {
+    if (tip.m) return HELP.style(HELP.place(tip.r, w, h, tip.m));
+    const r = tip.r.w > HP_WIDE && tip.px != null ? Object.assign({}, tip.r, { x: tip.px - 1, w: 2 }) : tip.r;
+    return HELP.style(HELP.place(r, w, h));
+  },
+  itemErr(C, item, e) {
+    try { console.error('[calm] help: item ' + item, e); } catch (x) { /* no console */ }
+    (C._vmErrors || (C._vmErrors = [])).push('help: item ' + item + ': ' + (e && e.message ? e.message : e));
+  },
+  /* Stop showing summaries, and Undo (kept in this browser, as the help cards' switch is) */
+  setItems(C, on, note) {
+    HELP.setItems(HP.store(), on);
+    C.setState({ help_items: on, help_offNote: note ? 'items' : false });
+  },
+  itemVM(C) {
+    const S = C.state, tip = S.help_tip;
+    if (!tip || !tip.r) return null;
+    const blank = { one: false, full: false, offNote: false, cls: 'itc', style: '', label: '', does: '', act: '', also: '', hasAlso: false, kb: false, kind: '',
+      code: '', hasCode: false, name: '', sub: '', hasSub: false, av: '', hasAv: false, parts: [], stop: null, undo: null };
+    if (S.help_offNote === 'items') {
+      const does = 'Items won’t show a summary in this browser. Settings › Appearance turns them back on.';
+      const h = 22 + 20 + 7 + 19 * Math.max(2, HELP.lines(does, HP_W - 28)) + 38;
+      return Object.assign(blank, { offNote: true, label: 'Summaries off', does: does, undo: () => HP.setItems(C, true, false), style: HP.itemPlace(tip, HP_W, h) });
+    }
+    if (!tip.item || S.help_items === false) return null;
+    const p = ITEMS.parse(tip.item);
+    const kd = p ? ITEMS.kindOf(p.kind) : null;
+    if (!kd) return null;
+    let c = null;
+    if (!tip.first && typeof kd.build === 'function') {
+      try { c = ITEMS.card(C, p.kind, p.id, { page: HP.page(C), key: tip.help, app: HP.app() }); } catch (e) { HP.itemErr(C, tip.item, e); c = null; }
+    }
+    const first = HP.firstLine(HELP.word(tip.help), c, tip.kb, tip.kind || kd.label, tip.act, tip.noDrag);
+    if (!c) {
+      /* the first line only: an item drawn as its summary (H-5), a heading, or one gone since */
+      const w = Math.min(320, 48 + Math.round((first.act.length + first.also.length + first.kind.length) * 6.7));
+      return Object.assign(blank, { one: true, cls: 'itc one', act: first.act, also: first.also, hasAlso: !!first.also, kb: first.kb, kind: first.kind, style: HP.itemPlace(tip, w, 32) });
+    }
+    const sh = ITEMS.shape(c, first);
+    return Object.assign(blank, sh, { full: true, cls: 'itc', style: HP.itemPlace(tip, HP_W, ITEMS.height(sh)), stop: () => HP.setItems(C, false, true) });
+  },
+
   /* ------------------------------------------------------------------ the Help sheet */
   open(C, sec, o) {
     o = o || {};
@@ -221,6 +370,8 @@ const HP = {
     C.setState({ help_seen: seen, help_bannerGone: true });
   },
   unseen(C) { return HELP.unseen(C.state.help_seen); },
+  /* Help's sections: the Usage page has This page and What's new only (no guides, practice copy or capabilities) */
+  secs() { return HP.app() === 'usage' ? HP_SECS.filter((x) => x[0] === 'page' || x[0] === 'news') : HP_SECS; },
   /* what a person is, for who can (the Hub's role, ownership of the objective on screen, the OKR rule) */
   person(C) {
     const v = C.viewer();
@@ -228,7 +379,8 @@ const HP = {
     const me = v ? String(v.email).toLowerCase() : '';
     const owns = !!(v && o && (RD.ownersOf ? RD.ownersOf(o) : []).some((e) => String(e).trim().toLowerCase() === me));
     const u = v ? F.person(v.email) : null;
-    const leads = !!(u && o && (u.leadDivisions || []).indexOf(o.divisionId) >= 0);
+    /* a lead of the objective's division; with no objective on screen (Orders, Planning, Product spec), a lead of any */
+    const leads = !!(u && (o ? (u.leadDivisions || []).indexOf(o.divisionId) >= 0 : (u.leadDivisions || []).length > 0 || String(u.orgRole || '').toLowerCase() === 'lead'));
     const okrOpen = typeof XOKR !== 'undefined' && typeof XOKR.allowed === 'function' ? !!XOKR.allowed(C) : false;
     return { signedIn: !!v, ro: C.isRo(), role: v ? v.orgRole : '', owns: owns, leads: leads, okrOpen: okrOpen, name: v ? v.name : '', roleWord: v ? v.role : '' };
   },
@@ -252,25 +404,32 @@ const HP = {
       q: q, onQ: (e) => C.setState({ help_q: e && e.target ? e.target.value : '' }),
       qKey: (e) => { if (e && e.key === 'Escape' && C.state.help_q) { if (e.preventDefault) e.preventDefault(); C.setState({ help_q: '' }); } },
       clearQ: () => C.setState({ help_q: '' }),
-      nav: HP_SECS.map((x) => ({ label: x[1], on: !q.trim() && sec === x[0] ? 'true' : 'false', dot: x[0] === 'news' && unseen.length > 0, help: HP_SEC_HKEYS[x[0]], pick: () => { C.setState({ help_sec: x[0], help_q: '', help_at: '' }); if (x[0] === 'news') HP.markSeen(C); } })),
+      nav: HP.secs().map((x) => ({ label: x[1], on: !q.trim() && sec === x[0] ? 'true' : 'false', dot: x[0] === 'news' && unseen.length > 0, help: HP_SEC_HKEYS[x[0]], pick: () => { C.setState({ help_sec: x[0], help_q: '', help_at: '' }); if (x[0] === 'news') HP.markSeen(C); } })),
       isPage: !q.trim() && sec === 'page', isGuides: !q.trim() && sec === 'guides', isNews: !q.trim() && sec === 'news', isCaps: !q.trim() && sec === 'caps', isSearch: !!q.trim()
     };
     const start = (g) => () => HP.startGuide(C, g.id);
     const guideItem = (g) => ({ title: g.title, meta: F.plural((g.steps || []).length, 'step'), start: start(g) });
+    /* the live pages link their practice copies (help's patch 2): beside them in practice/, opened in a new tab */
+    const practice = hpLive() ? HELP.practiceHref(HP.app()) : '';
     if (vm.isPage) {
       vm.page = {
         title: page.title, intro: page.intro || '',
         cardsOff: S.help_cards === false, cardsOn: () => HP.setCards(C, true, false),
-        guides: (page.guides || []).map((id) => HELP.guideOf(id)).filter(Boolean).map(guideItem),
+        guides: (page.guides || []).map((id) => HELP.guideOf(id)).filter((g) => g && HP.may(C, g)).map(guideItem),
         groups: HELP.rows(pageId).map((g) => ({ name: g.name, rows: g.keys.map((k) => HP.row(C, k)) }))
       };
       vm.page.hasGuides = vm.page.guides.length > 0;
     }
     if (vm.isGuides) {
-      vm.guides = HELP.guidesFor().map((g, i) => ({
+      vm.guides = HP.guides(C).map((g, i) => ({
         k: 'help-g-' + g.id, title: g.title, meta: F.plural((g.steps || []).length, 'step') + ', about ' + F.plural(g.mins || 1, 'minute'),
-        steps: (g.steps || []).map((st, j) => ({ n: String(j + 1), text: st.say })), start: start(g), cls: 'help-gcard' + (i === 0 ? ' first' : '')
+        steps: (g.steps || []).map((st, j) => ({ n: String(j + 1), text: st.say })), start: start(g), cls: 'help-gcard' + (i === 0 ? ' first' : ''),
+        hasPractice: !!practice, practice: practice ? HELP.practiceHref(HP.app(), g.id) : ''
       }));
+      vm.practice = practice ? { href: practice, text: 'Want to try things without touching real data? The practice copy of ' + HP.appTitle() + ' runs on the sample data and saves nothing.' } : null;
+      vm.intro = hpPractice()
+        ? 'Short walk-throughs of real jobs. Start one and it points at each button in turn, and ticks each step as you do it. This is the practice copy, so nothing you change is saved.'
+        : 'Short walk-throughs of real jobs. Start one and it points at each button in turn, and ticks each step as you do it. Guides work on your real data, so what you change is saved.';
     }
     if (vm.isNews) {
       const fresh = new Set(unseen.map((n) => n.id));
@@ -303,7 +462,7 @@ const HP = {
     }
     if (vm.isSearch) {
       const words = HELP.find(q).slice(0, 8).map((k) => HP.row(C, k));
-      const guides = HELP.findGuides(q).map(guideItem);
+      const guides = HELP.findGuides(q).filter((g) => HP.may(C, g)).map(guideItem);
       const caps = HELP.findCaps(q).slice(0, 6).map((c) => ({ text: c.text, where: c.where || c.area, show: () => HP.show(C, c.key) }));
       const notes = HELP.findNotes(q).slice(0, 4).map((n) => ({ title: n.title, date: HELP.dateShort(n.date), text: n.text }));
       vm.found = {
@@ -323,12 +482,14 @@ const HP = {
     const key = at > 0 ? target.slice(0, at) : target;
     const id = at > 0 ? target.slice(at + 1) : '';
     const w = HELP.word(key) || {};
-    C.setState({ sheets: hpNoHelp(C.state), menu: '', help_tip: null, help_offNote: false, help_ring: null });
+    /* a button already on screen keeps the menu or popover it's in (a guide's step in a bar's details) */
+    const here = HP.find(C, key, id);
+    C.setState({ sheets: hpNoHelp(C.state), menu: here && HP.shows(here) ? C.state.menu : '', help_tip: null, help_offNote: false, help_ring: null });
     const goPage = () => {
       const pg = HP.pageFor(C, w);
       if (!pg || pg === HP.page(C)) return false;
-      const go = (HP_GO[HP.app()] || {})[pg];
-      const el = go ? HP.find(C, go) : null;
+      const go = hpAt((HP_GO[HP.app()] || {})[pg]);
+      const el = go[0] ? HP.find(C, go[0], go[1]) : null;
       if (el && !el.disabled) { el.click(); return true; }
       return false;
     };
@@ -341,8 +502,9 @@ const HP = {
       if (!HP.find(C, key, id) || !HP.shows(HP.find(C, key, id))) goPage();
       C.later(() => {
         let el = HP.find(C, key, id);
-        if ((!el || !HP.shows(el)) && w.open) {
-          const first = HP.find(C, w.open);
+        const op = hpAt(o.open || w.open);
+        if ((!el || !HP.shows(el)) && op[0]) {
+          const first = HP.find(C, op[0], op[1]);
           if (first && !first.disabled) first.click();
           C.later(() => { el = HP.find(C, key, id); if (el && HP.shows(el)) ring(el); else missing(); }, 90);
           return;
@@ -363,7 +525,7 @@ const HP = {
   },
   startGuide(C, id) {
     const g = HELP.guideOf(id);
-    if (!g) return;
+    if (!g || !HP.may(C, g)) return;
     const started = Date.now();
     HELP.saveGuide(HP.store(), { id: id, step: 0, started: started });
     C.setState({ sheets: hpNoHelp(C.state), menu: '', help_tip: null, help_ring: null, help_guide: { id: id, done: g.steps.map(() => false), base: HELP.snapLog(HELP.log(C)), started: started, r: null } });
@@ -371,8 +533,76 @@ const HP = {
     C.later(() => HP.measure(C), 60);
   },
   stopGuide(C) { HELP.saveGuide(HP.store(), null); C.setState({ help_guide: null }); },
+
+  /* ------------------------------------------------------------------ who a guide or an exercise is for (R-5): in
+     Planning, those that change the plan are the CTO's and CEO's */
+  may(C, x) { return !x || !x.who || HELP.can(x.who, HP.person(C)); },
+  guides(C) { return HELP.guidesFor().filter((g) => HP.may(C, g)); },
+  exercises(C) { return HELP.exercisesFor().filter((x) => HP.may(C, x)); },
+
+  /* ------------------------------------------------------------------ the practice copy (W3, help's patch 2) */
+  /* an exercise is done by its rule; one whose change saves in place (done: 'saved') by a change saved after pressing its
+     button, or the one its Show me opens first (open) */
+  exMet(C, x, now) {
+    if (x.done !== 'saved') return HELP.met(x.done, now, C._helpExBase);
+    const hit = (p, t) => { if (!t) return false; const a = hpAt(t); return p.key === a[0] && (!a[1] || p.id === a[1]); };
+    return (C._helpSavedBy || []).some((p) => hit(p, x.key) || hit(p, x.open));
+  },
+  /* a practice copy watches its exercises while some are left to do, folded or not */
+  exWatch(C) {
+    const X = C.state.help_ex;
+    return hpPractice() && !!X && !!C._helpExBase && HP.exercises(C).some((x) => (X.done || []).indexOf(x.id) < 0);
+  },
+  /* Start over: the sample data as it was, every exercise to do again, and the page as it opened (each module's view:
+     a filter left on, a popover left open, would tick its exercise again) */
+  startOver(C) {
+    if (C.state.help_guide) HP.stopGuide(C);
+    HELP.saveEx(HP.store(), null, []);
+    C.resetData();
+    const st = {};
+    MOD_ORDER.forEach((n) => { const m = MODS[n]; if (n !== 'help' && m && m.state) Object.assign(st, typeof m.state === 'function' ? m.state(C) : K.clone(m.state)); });
+    C.setState(st);
+    C._helpExBase = HELP.snapLog(HELP.log(C));
+    C._helpSavedBy = [];
+    C.setState({ help_ex: { done: [], folded: false }, help_tip: null, help_ring: null });
+    HP.tick(C);
+  },
+  practiceVM(C) {
+    const a = HP.app(), title = HP.appTitle(), v = C.viewer();
+    const people = ((C.D.roster && C.D.roster.users) || []).filter((u) => u.email && !u.disabled);
+    return {
+      lead: 'Practice copy of ' + title + ',', text: 'on the sample data. Nothing here is saved, so try anything.',
+      real: HELP.realHref(a), realLabel: 'Open the real ' + title,
+      startOver: () => HP.startOver(C),
+      as: v ? v.email : '', asOpts: people.map((u) => ({ v: u.email, label: u.name + (u.orgRole ? ', ' + F.roleLabel(u.orgRole) : '') })),
+      pickAs: (e) => { const em = e && e.target ? e.target.value : e; if (em) C.setViewer(em); }
+    };
+  },
+  exVM(C) {
+    const X = C.state.help_ex;
+    const xs = X ? HP.exercises(C) : [];
+    if (!xs.length) return null;
+    const done = X.done || [];
+    const n = xs.filter((x) => done.indexOf(x.id) >= 0).length;
+    return {
+      cls: 'help-guide help-ex' + (C.sheet() ? ' left' : ''), count: n + ' of ' + xs.length + ' done',
+      pct: 'width:' + Math.round(100 * n / xs.length) + '%',
+      open: !X.folded, foldLabel: X.folded ? 'Show the list' : 'Fold',
+      fold: () => C.setState({ help_ex: Object.assign({}, C.state.help_ex, { folded: !C.state.help_ex.folded }) }),
+      allDone: n === xs.length, doneText: 'All done. Start over to try them again, or open the real ' + HP.appTitle() + '.',
+      items: xs.map((x) => {
+        const d = done.indexOf(x.id) >= 0;
+        return { k: 'help-x-' + x.id, text: x.text, done: d, cls: 'help-xi' + (d ? ' done' : ''), canShow: !d && !!x.key, show: () => HP.show(C, x.key, { open: x.open }) };
+      })
+    };
+  },
   /* is the objective on screen locked (plan lock)? A guide step that changes a plan says where the change goes */
-  locked(C) { try { return typeof PLK !== 'undefined' && !!PLK.locked(C, C.ctx); } catch (e) { return false; } },
+  locked(C) {
+    try {
+      if (typeof APP_HELP_LOCKED === 'function') return !!APP_HELP_LOCKED(C);   // Planning: the objective whose bar is picked on the Gantt
+      return typeof PLK !== 'undefined' && !!PLK.locked(C, C.ctx);
+    } catch (e) { return false; }
+  },
   stepOf(C, g, i) {
     const st = (g.steps || [])[i];
     if (!st) return null;
@@ -395,6 +625,12 @@ const HP = {
         if (changed || !HP.same(r, G.r)) patch.help_guide = Object.assign({}, G, { done: done, r: r });
       }
     }
+    if (S.help_ex && C._helpExBase) {
+      const now = HP.now(C), done = (S.help_ex.done || []).slice();
+      let more = false;
+      HP.exercises(C).forEach((x) => { if (done.indexOf(x.id) < 0 && HP.exMet(C, x, now)) { done.push(x.id); more = true; } });
+      if (more) { HELP.saveEx(HP.store(), null, done); patch.help_ex = Object.assign({}, S.help_ex, { done: done }); }
+    }
     if (S.help_ring) {
       if (Date.now() > S.help_ring.until) patch.help_ring = null;
       else { const r = HP.rect(HP.find(C, S.help_ring.key, S.help_ring.id)); if (!HP.same(r, S.help_ring.r)) patch.help_ring = Object.assign({}, S.help_ring, { r: r }); }
@@ -408,7 +644,7 @@ const HP = {
       C._helpTick = C.later(() => {
         C._helpTick = null;
         try { HP.measure(C); } catch (e) { /* keep going */ }
-        if (C.state.help_guide || C.state.help_ring) loop();
+        if (C.state.help_guide || C.state.help_ring || HP.exWatch(C)) loop();
       }, HP_T.tick);
     };
     loop();
@@ -429,7 +665,7 @@ const HP = {
         return { n: String(i + 1), text: s.say, done: !!G.done[i], cls: 'help-step' + (G.done[i] ? ' done' : i === cur ? ' cur' : '') };
       }),
       count: cur < 0 ? 'Done. Every step is complete.' : 'Step ' + (cur + 1) + ' of ' + g.steps.length,
-      lead: cur === 0 ? 'This works on your real data: what you change here is saved.' : '', hasLead: cur === 0,
+      lead: cur !== 0 ? '' : hpPractice() ? 'This is the practice copy: try anything, nothing here is saved.' : 'This works on your real data: what you change here is saved.', hasLead: cur === 0,
       hasOff: !!offText, off: offText,
       hasRing: cur >= 0 && !!G.r, ring: cur >= 0 && G.r ? HP.box(G.r, 5) : '',
       canShow: cur >= 0 && !!(st && st.key), showMe: () => { if (st && st.key) HP.show(C, st.key); },
@@ -441,7 +677,7 @@ const HP = {
   /* ------------------------------------------------------------------ search (the Execution shell's top bar) */
   searchHelp(C, q) {
     const out = [];
-    HELP.findGuides(q).slice(0, 1).forEach((g) => {
+    HELP.findGuides(q).filter((g) => HP.may(C, g)).slice(0, 1).forEach((g) => {
       const s = g.steps || [];
       const lc = (t) => t ? t.charAt(0).toLowerCase() + t.slice(1) : '';
       out.push({ label: g.title, sub: 'Guide, ' + F.plural(s.length, 'step') + (s[0] ? ': ' + s[0].say + (s[1] ? ' Then ' + lc(s[1].say) : '') : ''), go: () => HP.startGuide(C, g.id) });
@@ -504,8 +740,9 @@ MODS.help = {
   state(C) {
     const st = HP.store();
     return {
-      help_tip: null, help_offNote: false, help_cards: HELP.cardsOn(st), help_seen: HELP.seenIds(st), help_bannerGone: false,
-      help_sec: 'page', help_q: '', help_at: '', help_capsMine: false, help_guide: null, help_ring: null
+      help_tip: null, help_offNote: false, help_cards: HELP.cardsOn(st), help_items: HELP.itemsOn(st), help_seen: HELP.seenIds(st), help_bannerGone: false,
+      help_sec: 'page', help_q: '', help_at: '', help_capsMine: false, help_guide: null, help_ring: null,
+      help_ex: hpPractice() ? { done: HELP.exDone(st), folded: false } : null
     };
   },
   wide: ['help.main'],
@@ -516,14 +753,29 @@ MODS.help = {
     if (APP === 'exec' || APP === 'sales') groups.push({ label: 'Do it now', items: HP.searchDo(C, ctx, q) });
     return groups.filter((g) => g.items.length);
   },
-  /* kit/core.js tells HELP what happened (a sheet opened, a change saved): a guide looks again */
-  saw(C) { if (C.state && C.state.help_guide) C.later(() => HP.measure(C), 0); },
-  /* on load: a guide in progress (kept for a day) carries on */
+  /* kit/core.js tells HELP what happened (a sheet opened, a change saved): a guide or the exercises look again */
+  saw(C, what) {
+    /* a change saved in a practice copy: what was pressed for it (the exercises that save in place tick by it) */
+    if (what === 'save' && hpPractice() && C._helpPress) { const L = C._helpSavedBy || (C._helpSavedBy = []); L.push(C._helpPress); if (L.length > 50) L.shift(); }
+    if (C.state && (C.state.help_guide || C.state.help_ex)) C.later(() => HP.measure(C), 0);
+  },
+  /* on load: a guide in progress (kept for a day) carries on, or ?guide=<id> starts one (Practice this); a practice
+     copy starts watching its exercises */
   mount(C) {
     const g = HELP.on() ? HELP.guideSaved(HP.store(), Date.now()) : null;
     const gd = g ? HELP.guideOf(g.id) : null;
     if (gd) {
       C.setState({ help_guide: { id: g.id, done: gd.steps.map((s, i) => i < g.step), base: HELP.snapLog(HELP.log(C)), started: g.started, r: null } });
+      HP.tick(C);
+    } else if (HELP.on()) {
+      let q = '';
+      try { q = typeof window !== 'undefined' && window.location ? String(window.location.search || '') : ''; } catch (e) { q = ''; }
+      const id = HELP.guideParam(q);
+      if (id) HP.startGuide(C, id);
+    }
+    if (hpPractice()) {
+      C._helpExBase = HELP.snapLog(HELP.log(C));
+      C._helpSavedBy = [];
       HP.tick(C);
     }
   },
@@ -538,13 +790,20 @@ MODS.help = {
       top: on && !view ? { open: () => HP.open(C, 'page'), dot: unseen.length > 0 } : null,
       banner: on && !view && unseen.length && !S.help_bannerGone ? { text: HELP.bannerText(unseen), see: () => HP.open(C, 'news'), dismiss: () => HP.markSeen(C) } : null,
       card: HP.cardVM(C),
+      item: HP.itemVM(C),
       ring: S.help_ring && S.help_ring.r ? { style: HP.box(S.help_ring.r, 5) } : null,
       guide: on ? HP.guideVM(C) : null,
+      /* the practice copy: its banner, and the exercise card (out of the way while a guide runs) */
+      practice: hpPractice() ? HP.practiceVM(C) : null,
+      ex: hpPractice() && !S.help_guide ? HP.exVM(C) : null,
       sheet: top && top.kind === 'help.main' ? HP.sheetVM(C) : null,
       appear: on ? {
         on: S.help_cards === false ? 'false' : 'true',
         hint: 'A card after half a second with what a button does, who can use it and why it’s off. When it’s off, icon buttons still show their name. Saved in this browser and shared across the R&D suite.',
-        toggle: () => { HP.setCards(C, S.help_cards === false, false); C.setState({ help_tip: null }); }
+        toggle: () => { HP.setCards(C, S.help_cards === false, false); C.setState({ help_tip: null }); },
+        items: S.help_items === false ? 'false' : 'true',
+        itemsHint: 'A card after half a second with what a click on an item does and a short summary of it: an objective’s score and key results, a gate’s readiness, a tile’s stage. Saved in this browser and shared across the R&D suite.',
+        itemsToggle: () => { HP.setItems(C, S.help_items === false, false); C.setState({ help_tip: null }); }
       } : null
     };
   }

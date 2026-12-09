@@ -80,5 +80,7 @@ const hs = helpSeen();
 if (hs.on) {
   console.log('help: ' + hs.n + ' buttons and links rendered, ' + hs.miss.size + ' without a key with words');
   for (const [why, at] of hs.miss) add('HELP ' + why, at);
+  console.log('items: ' + hs.items + ' item sites rendered, ' + hs.itemMiss.size + ' with a problem');
+  for (const [why, at] of hs.itemMiss) add('HELP item ' + why, at);
 }
 if (problems.size) { console.log('PROBLEMS (' + problems.size + '):'); for (const [k, v] of problems) console.log('- ' + k + (v ? '\n    ' + v : '')); process.exitCode = 1; } else console.log('no problems');

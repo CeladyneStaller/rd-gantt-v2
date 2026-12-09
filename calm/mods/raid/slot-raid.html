@@ -19,14 +19,14 @@
               <td class="raid-c-no"><span class="raid-no">{{ra.tag}}</span></td>
               <td class="raid-c-main">
                 <div class="col g4">
-                  <sc-if value="{{ra.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="raid.assumption" class="lnk ink raid-t" type="button" autoFocus="{{ra.focus}}" onClick="{{ra.edit}}">{{ra.text}}</button></sc-if>
+                  <sc-if value="{{ra.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="raid.assumption" data-item="{{ra.item}}" class="lnk ink raid-t" type="button" autoFocus="{{ra.focus}}" onClick="{{ra.edit}}">{{ra.text}}</button></sc-if>
                   <sc-if value="{{!ra.canEdit}}" hint-placeholder-val="{{false}}"><span class="raid-t">{{ra.text}}</span></sc-if>
                   <sc-if value="{{ra.hasRides}}" hint-placeholder-val="{{true}}"><span class="raid-kv"><span class="raid-k">Rides on it</span><span>{{ra.rides}}</span></span></sc-if>
                   <sc-if value="{{ra.hasHow}}" hint-placeholder-val="{{true}}"><span class="raid-kv"><span class="raid-k">How we’ll check</span><span>{{ra.how}}</span></span></sc-if>
                   <sc-if value="{{ra.hasOutcome}}" hint-placeholder-val="{{false}}"><span class="raid-kv"><span class="raid-k">What we found</span><span>{{ra.outcome}}</span></span></sc-if>
                   <sc-if value="{{ra.hasFollow}}" hint-placeholder-val="{{false}}">
                     <span class="raid-kv"><span class="raid-k">What followed</span>
-                      <sc-if value="{{ra.followLink}}" hint-placeholder-val="{{true}}"><button data-help="raid.follow" class="lnk raid-fol" type="button" onClick="{{ra.followGo}}">{{ra.followText}}</button></sc-if>
+                      <sc-if value="{{ra.followLink}}" hint-placeholder-val="{{true}}"><button data-help="raid.follow" data-item="{{ra.followItem}}" class="lnk raid-fol" type="button" onClick="{{ra.followGo}}">{{ra.followText}}</button></sc-if>
                       <sc-if value="{{!ra.followLink}}" hint-placeholder-val="{{false}}"><span class="{{ra.followCls}}">{{ra.followText}}</span></sc-if>
                     </span>
                   </sc-if>
@@ -108,7 +108,7 @@
               <td class="raid-c-no"><span class="raid-no">{{rd.tag}}</span></td>
               <td class="raid-c-main">
                 <div class="col g4">
-                  <sc-if value="{{rd.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="raid.dependency" class="lnk ink raid-t" type="button" autoFocus="{{rd.focus}}" onClick="{{rd.edit}}">{{rd.what}}</button></sc-if>
+                  <sc-if value="{{rd.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="raid.dependency" data-item="{{rd.item}}" class="lnk ink raid-t" type="button" autoFocus="{{rd.focus}}" onClick="{{rd.edit}}">{{rd.what}}</button></sc-if>
                   <sc-if value="{{!rd.canEdit}}" hint-placeholder-val="{{false}}"><span class="raid-t">{{rd.what}}</span></sc-if>
                   <sc-if value="{{rd.hasNote}}" hint-placeholder-val="{{false}}"><span class="sub">{{rd.note}}</span></sc-if>
                 </div>

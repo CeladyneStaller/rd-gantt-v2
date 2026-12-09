@@ -356,6 +356,24 @@ HELP.words({
   guide rules above. A bare `saved` is for a change saved in place: it ticks when a save follows a press of the
   exercise's `key` button (or its `open` one). `who` as on a guide. Every exercise is done end to end by real clicks
   in test/practice.js.
-- **Help writes nothing but this browser's storage** (`rd_help_cards`, `rd_help_seen`, `rd_help_guide`, and on a
-  practice copy `rd_help_practice`, the exercises done; LIVE.md): no save, no `/prefs`. A guide's steps are the
-  person's own clicks and saves.
+- **Help writes nothing but this browser's storage** (`rd_help_cards`, `rd_item_cards`, `rd_help_seen`,
+  `rd_help_guide`, and on a practice copy `rd_help_practice`, the exercises done; LIVE.md): no save, no `/prefs`. A
+  guide's steps are the person's own clicks and saves.
+- **Item cards** (December 9; `kit/items.js`, claude/item-hover-cards.md, decisions H-1 to H-8): the element a click
+  acts on for an item (an objective's row, a key result, a KPI's name and value, a gate, a tile, a risk, an order, a
+  milestone, a specification…) carries `data-item="<kind>:<id>"` beside its `data-help`. Resting on it shows the item
+  card instead of the help card: its first line is what a click does there, from its key's `act` words (`act:
+  'Click to open'`, and `drag: 'drag to move'` where it drags), then a summary. A kind is registered once, by the
+  module that owns it: `ITEMS.kind('tile', { label, build(C, id, at) })`; `build` returns `{ code, name, sub, av,
+  act, drag, kindLabel, parts }` from `ITEMS.part` (status, score, value, bar, rows, gates, steps, facts, quote,
+  att), in the words its page already uses, and reads through `ITEMS.octx(C, objId)` so an item reads the same in
+  every app (H-1). A key result's status follows the page (`at.key`): by pace on Key results, by score elsewhere
+  (H-6). `data-item-first="1"` draws the first line only, for an item already drawn as its summary or a heading
+  (H-5; a kind with no `build`). `data-item-at="<key>"` names the words where a site has no `data-help` (a tile's
+  body); `data-item-act` the first line where the site knows it best (the Overview's rows); `data-item-kind` the
+  kind's name on a first-line site; `data-item-drag="false"` drops the drag words; `data-item-side` on a sidebar
+  puts the card beside it. A value filled in by the view model (`data-item="{{r.item}}"`, empty for none) is checked
+  where it renders: test/dc.js builds every item rendered once a board, and the help check wants `act` words on
+  every item site's key. No item card inside a sheet, a dialog or a menu, while a menu is open, a drag or a touch;
+  its own switch, Settings › Appearance › Show a summary when resting on an item, and Stop showing summaries in the
+  card (H-7).

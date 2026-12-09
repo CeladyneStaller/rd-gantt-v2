@@ -395,7 +395,7 @@ function APP_SHELL(C, ctx) {
             const sc = RD.objectiveScore(m.id, em2);
             const on = ctx.model && ctx.model.id === m.id;
             return {
-              name: m.name,
+              name: m.name, id: m.id,
               cls: 'obj spc-model' + (on ? ' on' : ''),
               cur: on ? 'page' : undefined,
               dotCls: 'dot ' + F.tone(F.band(sc)),
@@ -911,3 +911,129 @@ function APP_LIVE_NOTICE(C, tone, text) {
   if (tone === 'ok') { C.toast(text, 'ok'); return; }
   specBanner(C, text, tone === 'bad' ? 'err' : 'info');
 }
+
+/* ---- the item cards (December 9; kit/items.js): a product, a model, a specification and its sub-specifications,
+   a component, a metric and a product KPI, scored as this page scores them (conformance and the legend's words:
+   Meets, Marginal, Off target). A model in another division reads its own division's document, as the sidebar
+   scores it. */
+function specItemDoc(C, divId) {
+  const ctx = C.ctx;
+  if (divId && divId === ctx.divId) return { doc: ctx.doc, em: ctx.em, AK: ctx.AK };
+  const doc = (C.D.spec || {})['SPEC-' + divId] || specBlankDoc();
+  const pk = (ctx.P && ctx.P.kpis) || [];
+  return { doc: doc, em: C.memo('spec.itemEm:' + divId, () => RD.withPortfolio(ctx.P, { DOC: doc })), AK: pk.length ? (doc.kpis || []).concat(pk) : (doc.kpis || []) };
+}
+function specItemModelOf(C, modelId) {
+  const P = C.ctx.P, m = (P.models || []).find((x) => x.id === modelId);
+  const p = m ? (P.products || []).find((x) => x.id === m.productId) : null;
+  return m ? Object.assign({ m: m, p: p }, specItemDoc(C, p ? p.divisionId : '')) : null;
+}
+function specItemWord(s) { return SCOMP.word(F.band(s)); }
+function specItemObjectives(C, axis, id) { return ITEMS.slices(C.ctx.P, C.ctx.em, axis, id); }
+function specItemModel(C, id) {
+  const x = specItemModelOf(C, id);
+  if (!x) return null;
+  const T = ITEMS.part, m = x.m, doc = x.doc, em = x.em;
+  const specs = (doc.keyResults || []).filter((r) => r.objectiveId === m.id);
+  const sc = RD.objectiveScore(m.id, em);
+  const meta = (doc.modelSpec && doc.modelSpec[m.id]) || {};
+  const comps = (doc.stageGates || []).filter((g) => g.objectiveId === m.id && !g.refModel);
+  const parts = [T.score(F.score(sc), F.band(sc), F.bandWord(F.band(sc)), [specs.length ? 'Spec conformance, the mean of ' + F.plural(specs.length, 'specification') : 'No specifications yet'], true)];
+  if (specs.length) parts.push(T.rows('Specifications', specs.map((r, i) => { const s = RD.keyResultScore(r.id, em); return { tone: F.band(s), code: 'S' + (i + 1), name: r.statement || r.id, value: F.score(s), vtone: s == null ? 'mut' : F.band(s) }; }), 'Score'));
+  const conf = comps.filter((g) => { const s = RD.hostScore('component', g.id, em); return s != null && s >= 80; }).length;
+  parts.push(T.facts([{ k: 'Components', v: comps.length ? comps.length + ', ' + conf + ' conformant' : '' }, { k: 'Objectives', v: specItemObjectives(C, 'model', m.id) }]));
+  return { kindLabel: 'Model', code: m.id, name: m.name || m.id, sub: ['Model of ' + (x.p ? x.p.name : 'no product'), meta.maturity || '', meta.application || ''].filter(Boolean).join(' · '), parts: parts };
+}
+function specItemProduct(C, id) {
+  const P = C.ctx.P, p = (P.products || []).find((x) => x.id === id);
+  if (!p) return null;
+  const T = ITEMS.part;
+  const d = specItemDoc(C, p.divisionId);
+  const dv = (P.divisions || []).find((x) => x.id === p.divisionId);
+  const models = (P.models || []).filter((m) => m.productId === p.id).slice().sort(K.byOrder);
+  const scores = models.map((m) => RD.objectiveScore(m.id, d.em));
+  const got = scores.filter((s) => s != null);
+  const parts = [];
+  if (models.length) parts.push(T.rows('Models', models.map((m, i) => { const s = scores[i], meta = (d.doc.modelSpec && d.doc.modelSpec[m.id]) || {}; return { tone: F.band(s), name: (m.name || m.id) + (meta.maturity ? ' · ' + meta.maturity : ''), value: s == null ? '—' : Math.round(s) + '%', vtone: s == null ? 'mut' : F.band(s), small: 'conformance' }; })));
+  parts.push(T.facts([{ k: 'Objectives', v: specItemObjectives(C, 'product', p.id) }, { k: 'Spec conformance', v: got.length ? Math.round(K.mean(got)) + '%, the mean of its models' : 'No model scored yet' }]));
+  return { kindLabel: 'Product', code: p.id, name: p.name || p.id, sub: 'Product in ' + (dv ? dv.name || dv.id : 'no division') + ' · ' + F.plural(models.length, 'model'), parts: parts };
+}
+/* a specification of the model on the page: 'spec:<id>'; one of its sub-specifications: 'subspec:<id>|<n>' */
+function specItemSpecOf(C, id) {
+  const ctx = C.ctx, doc = ctx.doc;
+  const kr = (doc.keyResults || []).find((r) => r.id === id);
+  if (!kr) return null;
+  const list = (doc.keyResults || []).filter((r) => r.objectiveId === kr.objectiveId);
+  const m = ctx.modelById(kr.objectiveId);
+  return { kr: kr, tag: 'S' + (list.indexOf(kr) + 1), m: m, ctx: ctx };
+}
+function specItemSpec(C, id) {
+  const f = specItemSpecOf(C, id);
+  if (!f) return null;
+  const T = ITEMS.part, kr = f.kr, ctx = f.ctx, em = ctx.em, AK = ctx.AK;
+  const s = RD.keyResultScore(kr.id, em), tt = kr.trackingType || 'kpi';
+  const ms = RD.objectiveScore(kr.objectiveId, em);
+  const subs = tt === 'subkr' ? (kr.subKrs || []) : [];
+  const mets = AK.filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id && k.objectiveId === kr.objectiveId);
+  const kind = tt === 'percentage' ? '% completion' : tt === 'subkr' ? F.plural(subs.length, 'sub-specification') : mets.length === 1 ? 'single metric' : F.plural(mets.length, 'metric');
+  const parts = [T.score(F.score(s), F.band(s), specItemWord(s), ['Counts toward the model’s ' + F.score(ms)], true)];
+  if (tt === 'subkr' && subs.length) parts.push(T.rows('Sub-specifications', subs.map((x, j) => { const sc = specItemSubScore(x); return { tone: F.band(sc), name: x.name || 'Sub-spec ' + (j + 1), value: F.score(sc), vtone: sc == null ? 'mut' : F.band(sc), small: 'weight ' + F.n(Number(x.weight) || 1) }; })));
+  else if (mets.length) parts.push(T.rows(mets.length === 1 ? 'Metric' : 'Metrics', mets.map((k) => ITEMS.kpiRow(k, AK, em))));
+  if (tt === 'percentage') parts.push(T.facts([{ k: 'Progress', v: (kr.progress == null ? 0 : Math.round(Number(kr.progress) || 0)) + '% complete' }]));
+  return { kindLabel: 'Specification', code: f.tag, name: kr.statement || kr.id, sub: 'Specification of ' + (f.m ? f.m.name : 'this model') + ' · ' + kind, parts: parts };
+}
+function specItemSubScore(x) {
+  if ((x.trackingType || 'percentage') === 'kpi') { const v = (x.kpis || []).map((k) => RD.scoreEmbeddedKpi(k)).filter((v2) => v2 != null); return v.length ? K.mean(v) : null; }
+  return x.progress == null ? null : Math.max(0, Math.min(100, Number(x.progress) || 0));
+}
+function specItemSub(C, id) {
+  const i = String(id).lastIndexOf('|');
+  const f = i > 0 ? specItemSpecOf(C, id.slice(0, i)) : null;
+  const x = f ? (f.kr.subKrs || [])[Number(id.slice(i + 1))] : null;
+  if (!x) return null;
+  const T = ITEMS.part, sc = specItemSubScore(x), whole = RD.keyResultScore(f.kr.id, f.ctx.em);
+  const n = (f.kr.subKrs || []).length;
+  const parts = [T.score(F.score(sc), F.band(sc), specItemWord(sc), ['Weight ' + F.n(Number(x.weight) || 1) + ' · ' + f.tag + ' scores ' + F.score(whole) + ' from its ' + F.plural(n, 'sub-specification')], true)];
+  if ((x.trackingType || 'percentage') === 'kpi') parts.push(T.rows('Measure', (x.kpis || []).map((k) => { const s2 = RD.scoreEmbeddedKpi(k); return { tone: F.band(s2), name: (k.targetType === 'statistical' ? 'Statistical, target ' : 'Target ') + ITEMS.critText(k.direction, k.target, k.unit || '', k.targetType === 'binary'), value: k.value != null ? ITEMS.withUnit(ITEMS.fmtNum(k.value), k.unit || '') : 'No reading', vtone: s2 == null ? 'mut' : F.band(s2) }; })));
+  else parts.push(T.facts([{ k: 'Progress', v: F.n(Number(x.progress) || 0) + '% complete' }]));
+  return { kindLabel: 'Sub-specification', name: x.name || 'Sub-specification', sub: 'Sub-specification of ' + f.tag + ' · ' + (f.kr.statement || f.kr.id) + (f.m ? ', ' + f.m.name : ''), parts: parts };
+}
+function specItemComp(C, id) {
+  const ctx = C.ctx, doc = ctx.doc, em = ctx.em, AK = ctx.AK;
+  const g = (doc.stageGates || []).find((x) => x.id === id && !x.refModel);
+  if (!g) return null;
+  const T = ITEMS.part;
+  const comps = (doc.stageGates || []).filter((x) => x.objectiveId === g.objectiveId && !x.refModel);
+  const m = ctx.modelById(g.objectiveId);
+  const s = RD.hostScore('component', g.id, em);
+  const mets = AK.filter((k) => k.hostType === 'component' && k.hostId === g.id && !k.refKr);
+  const parts = [T.score(F.score(s), F.band(s), specItemWord(s), ['Scored on its own specifications'], true)];
+  if (mets.length) parts.push(T.rows('Specifications', mets.map((k) => { const r = ITEMS.kpiRow(k, AK, em), b = ITEMS.kpiBrief(k, AK, em); return Object.assign(r, { small: r.small + (b.expected ? ', ' + Math.min(b.n, b.expected) + ' of ' + b.expected + ' readings' : '') }); })));
+  parts.push(T.facts([{ k: 'Type', v: g.ctype || '' }, { k: 'Notes', v: String(g.notes || '').trim() ? 'Has notes' : '' }]));
+  return { kindLabel: 'Component', code: 'C' + (comps.indexOf(g) + 1), name: g.name || g.id, sub: 'Component of ' + (m ? m.name : 'this model'), parts: parts };
+}
+/* a metric (a specification's or a component's) and a product KPI, by KPI id */
+function specItemMetric(C, id) {
+  const ctx = C.ctx, AK = ctx.AK, em = ctx.em, doc = ctx.doc;
+  const k = AK.find((x) => x && x.id === id);
+  if (!k) return null;
+  const T = ITEMS.part, b = ITEMS.kpiBrief(k, AK, em);
+  let sub = '';
+  if (k.hostType === 'component') { const g = (doc.stageGates || []).find((x) => x.id === k.hostId); const cs = (doc.stageGates || []).filter((x) => g && x.objectiveId === g.objectiveId && !x.refModel); sub = 'Metric of ' + (g ? 'C' + (cs.indexOf(g) + 1) + ' · ' + (g.name || g.id) : 'a component'); }
+  else if (k.hostType === 'keyResult') { const f = specItemSpecOf(C, k.hostId); sub = 'Metric of ' + (f ? f.tag + ' · ' + (f.kr.statement || f.kr.id) : 'a specification'); }
+  else if (k.hostType === 'product') { const p = ctx.productById(k.hostId); sub = 'Product KPI of ' + (p ? p.name : 'a product'); }
+  const facts = [];
+  if (k.gates) { const f = specItemSpecOf(C, k.gates); if (f) facts.push({ k: 'Gates', v: [{ t: f.tag, code: true }, { t: (f.kr.statement || f.kr.id) + ' on the model' }] }); }
+  if (k.hostType === 'product') { const n = AK.filter((x) => x && x.id !== k.id && RD.linkOf(x, AK).parent === k.id).length; facts.push({ k: 'Links', v: n ? 'Defines ' + F.plural(n, 'link') + ': specifications and components that measure against it' : 'Nothing measures against it yet' }); }
+  if (String(k.notes || '').trim()) facts.push({ k: 'Notes', v: 'Has notes' });
+  const parts = [T.value(b.value, b.isBin ? 'Passes when a reading passes' : 'Target ' + b.target, b.score == null ? 'No score yet' : 'Scores ' + F.score(b.score))];
+  if (facts.length) parts.push(T.facts(facts));
+  return { kindLabel: k.hostType === 'product' ? 'Product KPI' : 'Metric', name: b.name, sub: sub, parts: parts };
+}
+ITEMS.kind('model', { label: 'Model', build: specItemModel });
+ITEMS.kind('prod', { label: 'Product', build: specItemProduct });
+ITEMS.kind('spec', { label: 'Specification', build: specItemSpec });
+ITEMS.kind('subspec', { label: 'Sub-specification', build: specItemSub });
+ITEMS.kind('comp', { label: 'Component', build: specItemComp });
+ITEMS.kind('metric', { label: 'Metric', build: specItemMetric });
+ITEMS.kind('pkpi', { label: 'Product KPI', build: specItemMetric });

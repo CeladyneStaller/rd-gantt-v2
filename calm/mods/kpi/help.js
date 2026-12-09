@@ -1,11 +1,11 @@
 /* mods/kpi: the words of the KPI tables, their readings and the KPI sheets (CONTRACT.md §10). */
 HELP.words({
   /* a KPI's row */
-  'kpi.name': { label: 'A KPI', does: 'Open the KPI to change its name, target, unit or sample size. On a stage-gate it’s a target the gate has to meet.', who: 'edit',
+  'kpi.name': { act: 'Click to open', label: 'A KPI', does: 'Open the KPI to change its name, target, unit or sample size. On a stage-gate it’s a target the gate has to meet.', who: 'edit',
     page: ['krs', 'gates'], group: { krs: 'Its KPIs', gates: 'A gate' }, open: 'kr.row' },
-  'kpi.override': { label: 'A linked KPI', does: 'Open its override: the name and target this objective uses in place of the ones it inherits from the KPI it links to.', who: 'edit',
+  'kpi.override': { act: 'Click to open its override', label: 'A linked KPI', does: 'Open its override: the name and target this objective uses in place of the ones it inherits from the KPI it links to.', who: 'edit',
     page: ['krs', 'gates'], group: { krs: 'Its KPIs', gates: 'A gate' }, open: 'kr.row' },
-  'kpi.value': { label: 'A KPI’s value', does: 'Post a reading: click, type the value, press Enter. The key result and the objective rescore at once. A KPI that takes a sample opens its readings instead.', who: 'edit',
+  'kpi.value': { act: 'Click to post a reading', label: 'A KPI’s value', does: 'Post a reading: click, type the value, press Enter. The key result and the objective rescore at once. A KPI that takes a sample opens its readings instead.', who: 'edit',
     find: 'post a reading, check in, update a kpi, enter a value, add a reading', page: ['gates', 'krs'], group: { gates: 'A gate', krs: 'Its KPIs' }, open: 'kr.row' },
   'kpi.prov': { label: 'Analysis', does: 'See which Analysis Portal run these readings came from: the sample, the test conditions and the date.', page: 'krs', group: 'Its KPIs', open: 'kr.row' },
   'kpi.menu': { label: 'More for this KPI', does: 'Edit the KPI, see all its readings, or delete it.', who: 'edit', page: 'krs', group: 'Its KPIs', open: 'kr.row' },
@@ -35,7 +35,7 @@ HELP.words({
   /* beside the Overview's table */
   'kpi.recordAll': { label: 'Record readings', does: 'Post readings for this objective’s KPIs and gate targets in one sheet, each with its target beside it.', who: 'edit',
     page: 'overview', group: 'Beside the table' },
-  'kpi.latestRow': { label: 'A latest reading', does: 'Open this KPI’s readings: the sample so far, and the next one to post.', page: 'overview', group: 'Beside the table' },
+  'kpi.latestRow': { act: 'Click to see its readings', label: 'A latest reading', does: 'Open this KPI’s readings: the sample so far, and the next one to post.', page: 'overview', group: 'Beside the table' },
 
   /* the KPI sheet */
   'kpi.tgPosted': { label: 'Posted here', does: 'Readings for this KPI are posted on it, typed or brought in from the Analysis Portal.' },

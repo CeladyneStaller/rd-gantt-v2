@@ -15,7 +15,7 @@
   <sc-if value="{{kb.hasBoard}}" hint-placeholder-val="{{true}}">
     <div class="kb-bar">
       <div class="seg" role="group" aria-label="Boards">
-        <sc-for list="{{kb.boards}}" as="b" hint-placeholder-count="2"><button data-help="kb.board" type="button" aria-pressed="{{b.on}}" onClick="{{b.pick}}">{{b.name}}</button></sc-for>
+        <sc-for list="{{kb.boards}}" as="b" hint-placeholder-count="2"><button data-help="kb.board" data-item="{{b.item}}" data-item-first="1" type="button" aria-pressed="{{b.on}}" onClick="{{b.pick}}">{{b.name}}</button></sc-for>
       </div>
       <sc-if value="{{kb.edit}}" hint-placeholder-val="{{true}}"><button data-help="kb.addBoard" class="btn sm q" type="button" onClick="{{kb.addBoard}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add board</button></sc-if>
       <div class="kb-acts">
@@ -62,15 +62,15 @@
               <div class="{{c.cls}}" data-k="{{c.k}}" onDragOver="{{c.over}}" onDrop="{{c.drop}}">
                 <sc-for list="{{c.tiles}}" as="t" hint-placeholder-count="1">
                   <sc-if value="{{t.row}}" hint-placeholder-val="{{false}}">
-                    <div class="{{t.cls}}" data-k="{{t.k}}" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
+                    <div class="{{t.cls}}" data-k="{{t.k}}" data-item="tile:{{t.id}}" data-item-at="kb.tile" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
                       <svg class="kb-ckok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>
-                      <button data-help="kb.tile" data-hid="{{t.k}}" class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button>
+                      <button data-help="kb.tile" data-hid="{{t.k}}" data-item="tile:{{t.id}}" class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button>
                       <span class="sub kb-when">{{t.when}}</span>
                     </div>
                   </sc-if>
                   <sc-if value="{{t.card}}" hint-placeholder-val="{{true}}">
-                    <div class="{{t.cls}}" data-k="{{t.k}}" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
-                      <div class="kb-th"><button data-help="kb.tile" data-hid="{{t.k}}" class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button><span class="{{t.avCls}}" role="img" aria-label="{{t.avTitle}}" title="{{t.avTitle}}">{{t.av}}</span></div>
+                    <div class="{{t.cls}}" data-k="{{t.k}}" data-item="tile:{{t.id}}" data-item-at="kb.tile" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
+                      <div class="kb-th"><button data-help="kb.tile" data-hid="{{t.k}}" data-item="tile:{{t.id}}" class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button><span class="{{t.avCls}}" role="img" aria-label="{{t.avTitle}}" title="{{t.avTitle}}">{{t.av}}</span></div>
                       <sc-if value="{{t.hasOrd}}" hint-placeholder-val="{{false}}"><span class="sub kb-ord" title="{{t.ordTitle}}" data-k="kb-ord">{{t.ord}}</span></sc-if>
                       <div class="kb-tm"><span class="{{t.stCls}}"><span class="dot"></span>{{t.st}}</span><sc-if value="{{t.hasDays}}" hint-placeholder-val="{{true}}"><span class="sub">{{t.days}}</span></sc-if></div>
                       <sc-if value="{{t.hasNote}}" hint-placeholder-val="{{false}}"><span class="{{t.noteCls}}">{{t.note}}</span></sc-if>
@@ -117,8 +117,8 @@
             </div>
             <div class="{{g.cls}}" data-k="{{g.k}}" onDragOver="{{g.over}}" onDrop="{{g.drop}}">
               <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="1">
-                <div class="{{t.cls}}" data-k="{{t.k}}" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
-                  <div class="kb-th"><button data-help="kb.tile" data-hid="{{t.k}}" class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button><span class="{{t.avCls}}" role="img" aria-label="{{t.avTitle}}" title="{{t.avTitle}}">{{t.av}}</span></div>
+                <div class="{{t.cls}}" data-k="{{t.k}}" data-item="tile:{{t.id}}" data-item-at="kb.tile" draggable="{{t.drag}}" onDragStart="{{t.start}}" onDragEnd="{{kb.dragEnd}}">
+                  <div class="kb-th"><button data-help="kb.tile" data-hid="{{t.k}}" data-item="tile:{{t.id}}" class="kb-tn" type="button" autoFocus="{{t.focus}}" onClick="{{t.open}}">{{t.name}}</button><span class="{{t.avCls}}" role="img" aria-label="{{t.avTitle}}" title="{{t.avTitle}}">{{t.av}}</span></div>
                   <span class="{{t.stCls}}"><span class="dot"></span>{{t.st}}</span>
                 </div>
               </sc-for>

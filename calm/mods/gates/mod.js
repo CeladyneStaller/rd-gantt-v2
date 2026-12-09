@@ -1680,3 +1680,7 @@ MODS.gates = {
       }));
   }
 };
+
+/* the item cards (December 9; kit/items.js): a stage-gate's card is the kit's (ITEMS 'gate'); a workstream's heading
+   is already its summary, so its card is the first line only (H-5) */
+ITEMS.kind('ws', { label: 'Workstream' });

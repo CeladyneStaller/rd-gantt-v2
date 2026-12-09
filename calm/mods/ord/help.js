@@ -6,7 +6,7 @@ HELP.words({
   'ord.filter': { label: 'Open, Waiting on us, All', does: 'Show the open orders, only those waiting on technical, or every order this objective delivers.', page: 'orders', group: 'The list',
     sales: { does: 'Show the open orders, only those waiting on Sales, or every order this objective takes.' } },
   'ord.kind': { label: 'A product type', does: 'Show only the orders for this kind of product: membrane, CCM, unitized CCM or MEA, stack or system.', page: 'orders', group: 'The list' },
-  'ord.open': { label: 'An order', does: 'Open the order: its lines, requirements, steps and their dates, files and history, and what it’s waiting on.', page: 'orders', group: 'The list' },
+  'ord.open': { act: 'Click to open', label: 'An order', does: 'Open the order: its lines, requirements, steps and their dates, files and history, and what it’s waiting on.', page: 'orders', group: 'The list' },
   'ord.rule': { label: 'Set a rule', does: 'Say how this objective’s orders are tracked here: when tracking starts, which gates each order gets, which gate carries the requirements, and where its tile sits.', who: 'owner', find: 'how orders are tracked, tracking rule, gates for orders', page: 'orders', group: 'Tracking', sales: { page: [] } },
   'ord.seeRule': { label: 'See the rule', does: 'Read how this objective’s orders are tracked. Its owners and its division’s lead can change it.', page: 'orders', group: 'Tracking', sales: { page: [] } },
   'ord.align': { label: 'Review', does: 'List the open orders not tracked as the rule now says, each with what bringing it in line would do, and move the ones you tick.', who: 'owner', page: 'orders', group: 'Tracking', sales: { page: [] } },
@@ -14,13 +14,13 @@ HELP.words({
   'ord.useInKr': { label: 'Use in a key result', does: 'Make the ticked orders count in a key result: as milestone steps, one per order, or as a KPI on just these orders.', who: 'owner', find: 'key result from orders, milestones from orders', page: 'orders', group: 'Orders in a key result' },
 
   /* orders a key result reads (Key results tab) */
-  'ord.ivOpen': { label: 'An order', does: 'Open this order: what it’s worth to the key result, and how far it has got.', page: 'krs', group: 'A key result', where: 'In a key result that reads orders: open its row.' },
-  'ord.trOpen': { label: 'An order', does: 'Open this order, to see where it is in its steps and what it’s waiting on.', page: 'krs', group: 'A key result', where: 'In a key result that reads orders: open its row.' },
-  'ord.rqOpen': { label: 'An order', does: 'Open this order, to see each requirement and whether it was met.', page: 'krs', group: 'A key result', where: 'In a key result that reads orders: open its row.' },
+  'ord.ivOpen': { act: 'Click to open its order', label: 'An order', does: 'Open this order: what it’s worth to the key result, and how far it has got.', page: 'krs', group: 'A key result', where: 'In a key result that reads orders: open its row.' },
+  'ord.trOpen': { act: 'Click to open its order', label: 'An order', does: 'Open this order, to see where it is in its steps and what it’s waiting on.', page: 'krs', group: 'A key result', where: 'In a key result that reads orders: open its row.' },
+  'ord.rqOpen': { act: 'Click to open its order', label: 'An order', does: 'Open this order, to see each requirement and whether it was met.', page: 'krs', group: 'A key result', where: 'In a key result that reads orders: open its row.' },
 
   /* an order */
   'ord.answer': { label: 'Answer', does: 'Answer Sales: agree, agree with deviations, or push back, with the ship date you commit to. Each requirement is checked against Product spec first.', who: 'edit', find: 'technical agreement, answer an order, agree to an order, push back on an order', page: 'orders', group: 'An order',
-    mine: { page: [] }, sales: { page: [] }, where: 'In an order waiting on technical: open it from the list.' },
+    mine: { page: [] }, sales: { page: [] }, orders: { page: [] }, where: 'In an order waiting on technical: open it from the list.' },
   'ord.reviewApprove': { label: 'Review and approve', does: 'Review technical’s answer to this order, then approve it or send it back.', who: 'edit' },
   'ord.customerAccepted': { label: 'Customer accepted', does: 'Record that the customer accepted the deviations technical asked for, with their email or a link.', who: 'edit' },
   'ord.customerDeclined': { label: 'Customer declined', does: 'Record that the customer declined the deviations: the order goes back to technical.', who: 'edit' },
@@ -82,7 +82,7 @@ HELP.words({
   /* answering and approving */
   'ord.answerPick': { label: 'Answer', does: 'Agree, agree with deviations, or push back.' },
   'ord.answerSave': { label: 'Record agreement', does: 'Send your answer. Sales sees it at once; an approver the process names is asked next, and the order’s gates and tile are made as the rule says.', who: 'edit', page: 'orders', group: 'An order',
-    mine: { page: [] }, sales: { page: [] }, where: 'In the answer sheet: open an order waiting on technical, then Answer.' },
+    mine: { page: [] }, sales: { page: [] }, orders: { page: [] }, where: 'In the answer sheet: open an order waiting on technical, then Answer.' },
   'ord.yourAnswer': { label: 'Your answer', does: 'Approve technical’s answer, or send it back with why.' },
   'ord.approveSave': { label: 'Approve', does: 'Record your answer. Sales and technical see it at once.', who: 'edit' },
 
@@ -148,4 +148,21 @@ HELP.words({
 
   /* My Projects: what needs you */
   'ord.nGo': { label: 'Do it', does: 'Open the order at the step that needs you.', page: ['mine', 'owned', 'team'], group: 'A row' }
+});
+
+/* ------------------------------------------------------------------ Record a shipment (help's patch 2): in the Orders
+   app's Ordered and shipped, and in Execution's Orders tab (an `exec` line) */
+HELP.guide('ship', {
+  title: 'Record a shipment', apps: ['orders', 'exec'], mins: 2,
+  steps: [
+    { say: 'Open Ordered and shipped.', key: 'orders.nav.table', done: 'tab:table' },
+    { say: 'Open the actions (…) of an order whose next step is shipping, and click Record shipment.', key: 'orders.rowMenu', done: 'open:ord.ship' },
+    { say: 'Enter what shipped and when, with the carrier and tracking number, then Record shipment. A part shipment leaves the rest to ship.', key: 'ord.recordShipment', done: 'saved:ord.ship' }
+  ],
+  exec: { steps: [
+    { say: 'Open the Orders tab.', key: 'exec.tab.orders', done: 'tab:orders' },
+    { say: 'Open an order whose next step is shipping.', key: 'ord.open', done: 'open:ord.order' },
+    { say: 'On its Shipped step, click Record shipment.', key: 'ord.stepAct', done: 'open:ord.ship' },
+    { say: 'Enter what shipped and when, with the carrier and tracking number, then Record shipment. A part shipment leaves the rest to ship.', key: 'ord.recordShipment', done: 'saved:ord.ship' }
+  ] }
 });

@@ -1,14 +1,14 @@
 /* mods/fmea: the words of the risk register (the RAID log’s R) and the problem and experiment sheets (CONTRACT.md §10). */
 HELP.words({
-  'fmea.exp': { label: 'An experiment', does: 'Open the experiment testing this: its key reads, the values so far, and whether it confirmed, refuted or was inconclusive.', page: 'risks', group: 'Risks (the FMEA)' },
+  'fmea.exp': { act: 'Click to open', label: 'An experiment', does: 'Open the experiment testing this: its key reads, the values so far, and whether it confirmed, refuted or was inconclusive.', page: 'risks', group: 'Risks (the FMEA)' },
   'fmea.status': { label: 'Status', does: 'Change where this stands: open, mitigating or resolved. A resolved failure mode or effect takes its causes’ RPN out of the count.', who: 'edit', page: 'risks', group: 'Risks (the FMEA)' },
   'fmea.statusOpt': { label: 'Open, Mitigating or Resolved', does: 'Set this status. The register’s order and the RAID log’s counts follow.', who: 'edit' },
   'fmea.add': { label: 'Add problem', does: 'Add a problem to the risk register: what could go wrong, its failure modes, their effects and causes, and the stage-gate it belongs to.', who: 'edit', page: 'risks', group: 'Risks (the FMEA)' },
-  'fmea.problem': { label: 'A problem', does: 'Open the problem to change it, its failure modes, effects and causes, or its stage-gate.', who: 'edit', page: 'risks', group: 'Risks (the FMEA)' },
+  'fmea.problem': { act: 'Click to open', label: 'A problem', does: 'Open the problem to change it, its failure modes, effects and causes, or its stage-gate.', who: 'edit', page: 'risks', group: 'Risks (the FMEA)' },
   'fmea.more': { label: 'More actions', does: 'Edit or delete this problem.', who: 'edit', page: 'risks', group: 'Risks (the FMEA)' },
   'fmea.edit': { label: 'Edit problem', does: 'Open the problem to change it, its failure modes, effects and causes.', who: 'edit' },
   'fmea.del': { label: 'Delete problem', does: 'Delete the problem with its failure modes, effects and causes. You’re asked first.', who: 'edit' },
-  'fmea.happened': { label: 'It happened', does: 'Open the issue raised when this cause happened.', page: 'risks', group: 'Risks (the FMEA)' },
+  'fmea.happened': { act: 'Click to open its issue', label: 'It happened', does: 'Open the issue raised when this cause happened.', page: 'risks', group: 'Risks (the FMEA)' },
   'fmea.sod': { label: 'S, O, D', does: 'Rescore this cause: severity, occurrence and detection, each 1 to 10. Its RPN is their product; 200 or more is high.', who: 'edit', find: 'rescore a risk, rpn, severity, occurrence, detection', page: 'risks', group: 'Risks (the FMEA)' },
   'fmea.sodDone': { label: 'Done', does: 'Close the scores. Each one saved as you picked it.', who: 'edit' },
   'fmea.raise': { label: 'It happened: raise an issue', does: 'This cause happened: raise an issue from it, so the RAID log tracks what’s being done.', who: 'edit', page: 'risks', group: 'Risks (the FMEA)' },

@@ -510,6 +510,7 @@ const PTG = {
   ovVM(C, ctx) {
     const P = ctx.P, today = ctx.today;
     const WORD = { initiative: 'Initiative', objective: 'Objective', milestone: 'Milestone' };
+    const ITEM_KIND = { initiative: 'init', objective: 'obj', milestone: 'ms' };
     const rows = PTG.goals(P).map((g) => {
       const r = g.rec, kind = g.kind, dec = PTG.decision(g.c, today);
       const divId = PTG.divOf(P, kind, r.id);
@@ -527,7 +528,7 @@ const PTG = {
         addsSub = r.plannedDate != null ? F.dayAuto(r.plannedDate, today) : 'No date';
       }
       return {
-        id: r.id, name: PLAN.nameOf(r), kindWord: WORD[kind],
+        id: r.id, name: PLAN.nameOf(r), kindWord: WORD[kind], item: ctx.ro ? '' : ITEM_KIND[kind] + ':' + r.id,
         where: PTG.divName(P, divId),
         basis: PTG.basisWord(g.c.basis), decides: g.c.decides || '', hasDecides: !!g.c.decides,
         decDay: dec.has ? F.dayAuto(g.c.decideBy, today) : 'No date set',

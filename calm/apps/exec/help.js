@@ -17,7 +17,7 @@ HELP.words({
   'exec.side.all': { label: 'All divisions', does: 'List every division’s objectives in the sidebar, grouped by division.' },
   'exec.side.div': { label: 'A division', does: 'List only this division’s objectives. The app remembers your pick.' },
   'exec.side.ownerClear': { label: 'Owner filter', does: 'Stop filtering the sidebar by this owner and list everyone’s objectives again.', page: 'overview', group: 'Around the page' },
-  'exec.side.objective': { label: 'An objective', does: 'Open this objective. The dot is its status and the number its score.', page: 'overview', group: 'Around the page' },
+  'exec.side.objective': { act: 'Click to open', label: 'An objective', does: 'Open this objective. The dot is its status and the number its score.', page: 'overview', group: 'Around the page' },
   'exec.result': { label: 'A search result', does: 'Open it where it lives. A Help answer starts its guide or opens Help there.' },
   'exec.save': { label: 'Save', does: 'Save now. Your changes already save on their own a moment after you make them; this just doesn’t wait.', who: 'edit', page: 'overview', group: 'Around the page' },
   'exec.settings': { label: 'Settings', does: 'Light or dark theme, the read-only preview, links that open the app at a division or objective, and who you’re signed in as.', page: 'overview', group: 'Around the page' },

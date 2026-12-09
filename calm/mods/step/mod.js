@@ -118,7 +118,7 @@ const STEP = (function () {
     const popOpen = !ro && statistical && C.isMenu(menuId);
     const name = ETB.krName(C, ctx, k);
     const row = {
-      key: 'kr-' + expId + '-' + k.id, name: name, crit: ETB.krCrit(C, ctx, k), unit: ETB.krUnit(C, ctx, k) || '—',
+      key: 'kr-' + expId + '-' + k.id, item: 'kread:' + ctx.objId + '|' + tid + '|' + expId + '|' + k.id, name: name, crit: ETB.krCrit(C, ctx, k), unit: ETB.krUnit(C, ctx, k) || '—',
       noRead: c.value == null, val: c.value == null ? 'No read' : fmt(c.value),
       hasSub: statistical, sub: (c.stat.statistic || 'average') + ', ' + c.n + (want ? ' of ' + want : '') + (c.complete ? '' : ''), subCls: 'st ' + (c.complete ? 't-ok' : 't-warn'),
       hasChip: samps.length > 0, chip: samps.length === 1 ? 'From ' + samps[0] : 'From ' + samps.length + ' samples', chipTitle: samps.join(', '),
@@ -227,7 +227,7 @@ const STEP = (function () {
     const st = ETB.derivedStatus(C, ctx, exp);
     const krs = exp.key_reads || [];
     const card = {
-      key: 'card-' + entry.tid + '-' + exp.id, aria: (exp.code || exp.id) + ' ' + (exp.name || ''),
+      key: 'card-' + entry.tid + '-' + exp.id, item: 'exp:' + ctx.objId + '|' + entry.tid + '|' + exp.id, aria: (exp.code || exp.id) + ' ' + (exp.name || ''),
       code: exp.code || exp.id, name: exp.name || 'Untitled experiment',
       statusW: ETB.statusWord(st), statusCls: ETB.statusCls(st),
       hasHyp: !!exp.hypothesis, hyp: exp.hypothesis || '',
@@ -561,7 +561,7 @@ const STEP = (function () {
         /* the Logic trees panel, between the current step and the editor (November 3): its trees, Manage trees and
            New tree; read-only with no tree, there is nothing to show */
         showTrees: EXEC && (T.list.length > 0 || !ro), noTrees: EXEC && !ro && !T.list.length, treeCount: String(T.list.length),
-        trees: EXEC ? T.list.map((t) => { const r = ETB.range(t); const on = t.tid === T.activeTid; return { key: 'tb-' + t.tid, name: t.name || 'Tree', range: r.text, unplanned: r.unplanned, on: on ? 'true' : 'false', cls: 'step-tree' + (on ? ' on' : ''), title: (t.name || 'Tree') + ', ' + r.text + ' next steps' + (r.unplanned ? ', a branch has neither a next step nor a terminal outcome' : ''), pick: () => ETB.setActive(C, ctx, t.tid) }; }) : [],
+        trees: EXEC ? T.list.map((t) => { const r = ETB.range(t); const on = t.tid === T.activeTid; return { key: 'tb-' + t.tid, item: 'tree:' + ctx.objId + '|' + t.tid, name: t.name || 'Tree', range: r.text, unplanned: r.unplanned, on: on ? 'true' : 'false', cls: 'step-tree' + (on ? ' on' : ''), title: (t.name || 'Tree') + ', ' + r.text + ' next steps' + (r.unplanned ? ', a branch has neither a next step nor a terminal outcome' : ''), pick: () => ETB.setActive(C, ctx, t.tid) }; }) : [],
         manage: () => C.openSheet('step.trees', {}, {}),
         newTree: () => newTree(C, ctx),
         get ov() { return C.memo('step.ov', () => ovVM(C, ctx, T)); },
@@ -595,7 +595,7 @@ const STEP = (function () {
       const krs = e.key_reads || [];
       const measured = EXEC ? krs.filter((k) => ETB.krCurrent(C, ctx, e, k).n > 0).length : 0;
       items.push({
-        key: 'ov-' + entry.tid + '-' + e.id, code: e.code || e.id, name: e.name || '', tree: entries.length > 1 ? entry.name : '', hasTree: entries.length > 1,
+        key: 'ov-' + entry.tid + '-' + e.id, item: 'exp:' + ctx.objId + '|' + entry.tid + '|' + e.id, code: e.code || e.id, name: e.name || '', tree: entries.length > 1 ? entry.name : '', hasTree: entries.length > 1,
         statusW: ETB.statusWord(st), statusCls: ETB.statusCls(st),
         hasStrip: !!s, strip: s ? s.head : '', stripCls: s ? 'small ' + (s.tone === 'ok' ? 'tx-ok' : s.tone === 'warn' ? 'tx-warn' : 'muted') : '',
         hasReads: EXEC && krs.length > 0, reads: measured + ' of ' + krs.length + ' key reads measured',
@@ -618,4 +618,37 @@ const STEP = (function () {
   /* one key read's controls (value button, inline editor, readings popover) for a page that draws its own rows:
      My Projects' experiment rows (apps/mine). The same function and state as the cards above. */
   S.keyReadRow = (C, ctx, entry, exp, k) => rowVM(C, ctx, entry, exp, k);
+})(STEP);
+
+/* ---------------------------------------------------------- the item card (December 9; kit/items.js)
+   A key read's card: how many reads it has of the ones it needs, its value against what passes, and its readings.
+   On its value (step.value) the first line says what a click does there: a statistical key read opens its readings
+   (H-4: 'Click to see its readings'), a single one takes its value in place. Id: 'kread:<objective>|<tree>|<experiment>|<key read>'. */
+(function (S) {
+  const STAT_LBL = { average: 'Average', median: 'Median', stddev: 'Std dev', cv: 'CV', range: 'Range', max: 'Max', min: 'Min' };
+  function kreadItem(C, id) {
+    const f = ETB.itemOf(C, id);
+    if (!f || !f.exp) return null;
+    const exp = f.exp, ctx = f.ctx, k = S.keyReadOf(exp, f.p[3]);
+    if (!k) return null;
+    const c = ETB.krCurrent(C, ctx, exp, k);
+    const statistical = !!(c.stat && c.stat.statistical), want = c.sample && c.sample.expected;
+    const unit = ETB.krUnit(C, ctx, k);
+    const fmt = (v) => ETB.core.fmt(v) + (unit ? (/^(%|°)/.test(unit) ? '' : ' ') + unit : '');
+    const T = ITEMS.part;
+    const st = want ? { tone: c.complete ? 'ok' : 'warn', word: c.n + ' of ' + want + ' reads' } : c.value == null ? { tone: 'none', word: 'No read yet' } : { tone: 'ok', word: F.plural(c.n || 1, 'read') };
+    const parts = [
+      T.status([st]),
+      T.value(c.value == null ? 'No read' : fmt(c.value), 'Passes at ' + ETB.krCrit(C, ctx, k), statistical ? (STAT_LBL[c.stat.statistic || 'average'] || 'Average') + ' of the reads so far' : 'One read')
+    ];
+    let rows = [];
+    try { rows = RD.keyReadReadingRows(k, ETB.krCtx(C, ctx, exp)); } catch (e) { rows = []; }
+    if (rows.length) parts.push(T.rows('Readings', rows.slice(-ITEMS.ROWS).reverse().map((r) => ({ name: r.imported ? (r.sample || 'Analysis') : r.kind === 'linked' ? 'From its KPI' : 'Entered by hand', value: fmt(r.value) })), want && !c.complete ? 'Conclude opens at ' + want + ' of ' + want : ''));
+    const ro = C.isRo();
+    return {
+      kindLabel: 'Key read', act: statistical ? (ro ? 'Click to see its readings' : 'Click to see its readings and add one') : ro ? 'Click to see it' : 'Click to type its value',
+      name: ETB.krName(C, ctx, k), sub: 'Key read of ' + (exp.code || exp.id) + ' · ' + (exp.name || 'Untitled experiment'), parts: parts
+    };
+  }
+  ITEMS.kind('kread', { label: 'Key read', build: kreadItem });
 })(STEP);

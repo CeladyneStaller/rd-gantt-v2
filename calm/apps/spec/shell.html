@@ -1,30 +1,30 @@
 <div class="cw" data-theme="{{theme}}" onPointerMove="{{help.root.move}}" onMouseLeave="{{help.root.leave}}" onPointerDown="{{help.root.down}}" onFocus="{{help.root.focus}}" onBlur="{{help.root.blur}}" onKeyDown="{{help.root.key}}">
-<sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
+<sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button data-help="none" class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
 <div class="app">
-  <aside class="side" aria-label="Navigation">
-    <a class="brand spc-brand" href="{{sh.hub}}" title="Back to all apps" aria-label="Back to all apps">
+  <aside class="side" aria-label="Navigation" data-item-side="1">
+    <a data-help="spec.home" class="brand spc-brand" href="{{sh.hub}}" aria-label="Back to all apps">
       <span class="brand-mark"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"></path></svg></span>
       <span class="brand-name"><b>Celadyne</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->R&amp;D suite<!--@endif--></span></span>
     </a>
     <nav aria-label="Apps" class="side-sec" style="gap: 2px">
-      <a class="nav" href="Mine-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l1.5 3h5l1.5-3h4"></path><path d="M6 5h12l2 8v6H4v-6z"></path></svg>My Projects</a>
-      <a class="nav" href="Plan-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M8 12h11M6 18h7"></path></svg>Planning</a>
-      <a class="nav" href="Main.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle></svg>Execution</a>
-      <a class="nav" href="Sales-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 2v-8z"></path></svg>Sales</a>
-      <a class="nav" href="Orders-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"></path><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"></path></svg>Orders</a>
-      <a class="nav on" href="#main" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4z"></path><path d="M4 12l8 4 8-4"></path><path d="M4 16l8 4 8-4"></path></svg>Product spec</a>
+      <a data-help="spec.nav.mine" class="nav" href="Mine-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l1.5 3h5l1.5-3h4"></path><path d="M6 5h12l2 8v6H4v-6z"></path></svg>My Projects</a>
+      <a data-help="spec.nav.plan" class="nav" href="Plan-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M8 12h11M6 18h7"></path></svg>Planning</a>
+      <a data-help="spec.nav.exec" class="nav" href="Main.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle></svg>Execution</a>
+      <a data-help="spec.nav.sales" class="nav" href="Sales-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16l-6 7v6l-4 2v-8z"></path></svg>Sales</a>
+      <a data-help="spec.nav.orders" class="nav" href="Orders-A.dc.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"></path><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"></path></svg>Orders</a>
+      <a data-help="spec.nav.here" class="nav on" href="#main" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4z"></path><path d="M4 12l8 4 8-4"></path><path d="M4 16l8 4 8-4"></path></svg>Product spec</a>
     </nav>
     <nav aria-label="Products" class="side-sec spc-tree">
       <sc-for list="{{sh.tree}}" as="g" hint-placeholder-count="2">
         <div class="{{g.cls}}">{{g.name}}</div>
         <sc-for list="{{g.products}}" as="p" hint-placeholder-count="2">
           <div class="spc-prow">
-            <button class="btn xs ic q spc-chev" type="button" aria-expanded="{{p.open}}" aria-label="{{p.toggleLabel}}" title="{{p.toggleLabel}}" onClick="{{p.toggle}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="{{p.chev}}"><path d="M6 9l6 6 6-6"></path></svg></button>
-            <button class="{{p.cls}}" type="button" onClick="{{p.pick}}"><span class="ellip">{{p.name}}</span></button>
+            <button data-help="spec.prodToggle" data-hid="{{p.id}}" class="btn xs ic q spc-chev" type="button" aria-expanded="{{p.open}}" aria-label="{{p.toggleLabel}}" onClick="{{p.toggle}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="{{p.chev}}"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <button data-help="spec.prodPick" data-hid="{{p.id}}" data-item="prod:{{p.id}}" class="{{p.cls}}" type="button" onClick="{{p.pick}}"><span class="ellip">{{p.name}}</span></button>
           </div>
           <sc-if value="{{p.open}}" hint-placeholder-val="{{true}}">
             <sc-for list="{{p.models}}" as="m" hint-placeholder-count="1">
-              <button class="{{m.cls}}" type="button" aria-current="{{m.cur}}" title="{{m.title}}" onClick="{{m.pick}}"><span class="{{m.dotCls}}"></span><span class="ellip">{{m.name}}</span><span class="s">{{m.meta}}</span></button>
+              <button data-help="spec.modelPick" data-hid="{{m.id}}" data-item="model:{{m.id}}" class="{{m.cls}}" type="button" aria-current="{{m.cur}}" data-note="{{m.title}}" onClick="{{m.pick}}"><span class="{{m.dotCls}}"></span><span class="ellip">{{m.name}}</span><span class="s">{{m.meta}}</span></button>
             </sc-for>
             <sc-if value="{{p.noModels}}" hint-placeholder-val="{{false}}"><div class="sub spc-nomodels">No models yet</div></sc-if>
           </sc-if>
@@ -51,14 +51,16 @@
         <!--@slot top-->
         <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="st tx-warn"><span class="dot t-warn"></span>Read-only</span></sc-if>
         <!--@if live--><sc-if value="{{sh.loaded}}" hint-placeholder-val="{{true}}"><!--@endif--><span class="saveind {{ui.saveTone}}"><sc-if value="{{ui.saving}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{!ui.saving}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{ui.saveText}}</span>
-        <sc-if value="{{sh.canSave}}" hint-placeholder-val="{{true}}"><button class="btn sm q" type="button" title="Save now" onClick="{{ui.saveNow}}">Save</button></sc-if><!--@if live--></sc-if><!--@endif-->
-        <button class="btn ic q" type="button" aria-label="Settings" title="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+        <sc-if value="{{sh.canSave}}" hint-placeholder-val="{{true}}"><button data-help="spec.save" class="btn sm q" type="button" onClick="{{ui.saveNow}}">Save</button></sc-if><!--@if live--></sc-if><!--@endif-->
+        <!--@slot help-top-->
+        <button data-help="spec.settings" class="btn ic q" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
       </div>
     </header>
     <sc-if value="{{sh.banner}}" hint-placeholder-val="{{false}}">
-      <div class="{{sh.banner.cls}}" role="status"><span class="grow">{{sh.banner.text}}</span><button class="btn xs ic q" type="button" aria-label="Dismiss message" title="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="{{sh.banner.cls}}" role="status"><span class="grow">{{sh.banner.text}}</span><button data-help="ui.dismiss" class="btn xs ic q" type="button" aria-label="Dismiss message" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
     </sc-if>
     <!--@slot banner-->
+    <!--@slot help-banner-->
     <main class="page">
       <sc-if value="{{sh.hasModel}}" hint-placeholder-val="{{true}}">
         <section aria-label="Model" class="col g16">
@@ -73,7 +75,7 @@
               </div>
               <sc-if value="{{sh.head.hasNotes}}" hint-placeholder-val="{{false}}"><div class="muted spc-notes">{{sh.head.notes}}</div></sc-if>
             </div>
-            <sc-if value="{{sh.head.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{sh.head.editDetails}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit spec details</button></sc-if>
+            <sc-if value="{{sh.head.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="spec.editDetails" class="btn sm" type="button" onClick="{{sh.head.editDetails}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit spec details</button></sc-if>
           </div>
           <section class="panel" aria-label="Conformance">
             <div class="spc-conf">
@@ -109,21 +111,22 @@
         <!--@slot main-->
       </sc-if>
       <sc-if value="{{sh.noModel}}" hint-placeholder-val="{{false}}">
-        <div class="panel"><div class="empty spc-empty"><span>{{sh.emptyText}}</span><sc-if value="{{sh.hasEmptyAct}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{sh.emptyAct}}">{{sh.emptyActLabel}}</button></sc-if><a class="btn sm q" href="Plan-A.dc.html">Open Planning</a></div></div>
+        <div class="panel"><div class="empty spc-empty"><span>{{sh.emptyText}}</span><sc-if value="{{sh.hasEmptyAct}}" hint-placeholder-val="{{false}}"><button data-help="spec.emptyAct" class="btn sm" type="button" onClick="{{sh.emptyAct}}">{{sh.emptyActLabel}}</button></sc-if><a data-help="spec.openPlanning" class="btn sm q" href="Plan-A.dc.html">Open Planning</a></div></div>
       </sc-if>
     </main>
   </div>
 </div>
 
 <sc-if value="{{ui.sheetOpen}}" hint-placeholder-val="{{false}}">
-  <button class="sheet-scrim" type="button" aria-label="Close panel" onClick="{{ui.dismissAll}}"></button>
+  <button data-help="none" class="sheet-scrim" type="button" aria-label="Close panel" onClick="{{ui.dismissAll}}"></button>
   <aside class="{{ui.sheetCls}}" role="dialog" aria-modal="true" aria-label="Editor" onKeyDown="{{ui.sheetKey}}">
     <sc-if value="{{sh.settings}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
-        <div class="sh-title"><h2>Settings</h2><span class="sub">Sync, appearance and this division’s document.<!--@if !live--> The broker is simulated in this prototype.<!--@endif--></span></div>
-        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <div class="sh-title"><h2>Settings</h2><span class="sub"><!--@if practice-->Appearance, and starting over. These settings apply to this practice copy only.<!--@else-->Sync, appearance and this division’s document.<!--@if !live--> The broker is simulated in this prototype.<!--@endif--><!--@endif--></span></div>
+        <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
       <div class="sh-body">
+<!--@if !practice-->
 <!--@if live-->
         <section class="sh-sec" aria-label="Broker">
           <h3>Broker</h3>
@@ -131,10 +134,10 @@
           <span class="{{sh.settings.brokerTone}}"><span class="dot"></span>{{sh.settings.brokerState}}</span>
           <div class="row wrap g12">
             <label class="fld grow">Broker token<input class="in" type="password" autoComplete="off" placeholder="{{sh.settings.tokenPh}}" value="{{sh.settings.tokenDraft}}" onChange="{{sh.settings.onToken}}" onKeyDown="{{sh.settings.onTokenKey}}"></label>
-            <div class="row g4 spc-endrow"><button class="btn" type="button" onClick="{{sh.settings.saveToken}}">Save token</button></div>
+            <div class="row g4 spc-endrow"><button data-help="spec.set.saveToken" class="btn" type="button" onClick="{{sh.settings.saveToken}}">Save token</button></div>
           </div>
           <div class="hint">{{sh.settings.tokenHint}}</div>
-          <div class="row wrap g12"><button class="btn sm" type="button" onClick="{{sh.settings.reload}}">Load from the broker</button><span class="sub">Reloads the portfolio and every product division’s specification document. Other editors’ changes also arrive on their own within 25 s.</span></div>
+          <div class="row wrap g12"><button data-help="spec.set.reload" class="btn sm" type="button" onClick="{{sh.settings.reload}}">Load from the broker</button><span class="sub">Reloads the portfolio and every product division’s specification document. Other editors’ changes also arrive on their own within 25 s.</span></div>
           <div class="hint">Changes save automatically 0.7 s after you stop editing, at most 2.5 s after the first change, one write at a time.</div>
         </section>
 <!--@else-->
@@ -144,16 +147,20 @@
           <span class="{{sh.settings.tokenTone}}"><span class="dot"></span>{{sh.settings.tokenState}}</span>
           <div class="row wrap g12">
             <label class="fld grow">Broker token<input class="in" type="password" autoComplete="off" placeholder="Paste token" value="{{sh.settings.tokenDraft}}" onChange="{{sh.settings.onToken}}" onKeyDown="{{sh.settings.onTokenKey}}"></label>
-            <div class="row g4 spc-endrow"><button class="btn" type="button" onClick="{{sh.settings.saveToken}}">Save token</button></div>
+            <div class="row g4 spc-endrow"><button data-help="spec.set.saveToken" class="btn" type="button" onClick="{{sh.settings.saveToken}}">Save token</button></div>
           </div>
           <div class="hint">Saving reloads the portfolio and this division’s document. An empty token means working locally.</div>
         </section>
 <!--@endif-->
+<!--@endif-->
         <section class="sh-sec">
           <h3>Appearance</h3>
-          <div class="seg" role="group" aria-label="Theme"><sc-for list="{{sh.settings.themes}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Theme"><sc-for list="{{sh.settings.themes}}" as="x" hint-placeholder-count="3"><button data-help="spec.set.theme" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
           <div class="hint">Theme is saved in this browser only, and shared across the R&amp;D suite. Match system follows your computer’s light or dark setting.</div>
+          <!--@slot help-appearance-->
         </section>
+        <!--@slot help-settings-->
+        <!--@if !practice-->
         <section class="sh-sec">
           <h3>Product families</h3>
           <div class="hint">Products and models are authored in the Planning app; this list is read-only. Product-level KPIs are shared across a product’s models and can be linked from any specification or component.</div>
@@ -165,7 +172,7 @@
         <section class="sh-sec">
           <h3>Document</h3>
           <div class="hint">Specifications are stored on the broker per division<!--@if !live--> (locally in this browser when no token is set)<!--@endif-->. Export to back up; import to load a saved specification document.</div>
-          <div class="row g12"><button class="btn sm" type="button" onClick="{{sh.settings.exportJson}}">Export JSON</button><sc-if value="{{!sh.settings.roOn}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{sh.settings.importJson}}">Import JSON</button></sc-if></div>
+          <div class="row g12"><button data-help="spec.set.exportJson" class="btn sm" type="button" onClick="{{sh.settings.exportJson}}">Export JSON</button><sc-if value="{{!sh.settings.roOn}}" hint-placeholder-val="{{true}}"><button data-help="spec.set.importJson" class="btn sm" type="button" onClick="{{sh.settings.importJson}}">Import JSON</button></sc-if></div>
         </section>
         <section class="sh-sec" aria-label="Hub sign-in">
           <h3>Hub sign-in</h3>
@@ -186,31 +193,32 @@
             <label class="check spc-endrow"><input class="cb" type="checkbox" checked="{{sh.settings.linkRo}}" onChange="{{sh.settings.onLinkRo}}">Read-only</label>
           </div>
           <div class="note spc-url"><span class="grow spc-code">{{sh.settings.url}}</span></div>
-          <div class="row wrap g12"><button class="btn sm" type="button" onClick="{{sh.settings.openLink}}">Open with these parameters</button><button class="btn sm q" type="button" onClick="{{sh.settings.copyUrl}}">Copy link</button></div>
+          <div class="row wrap g12"><button data-help="spec.link.open" class="btn sm" type="button" onClick="{{sh.settings.openLink}}">Open with these parameters</button><button data-help="spec.link.copy" class="btn sm q" type="button" onClick="{{sh.settings.copyUrl}}">Copy link</button></div>
           <div class="hint">A business division redirects to the first product division. A product outside the division is ignored. A token is stored and removed from the address. There is no model parameter.</div>
         </section>
         <!--@if !live--><section class="sh-sec">
           <h3>Simulate the broker</h3>
-          <div class="row wrap g12"><button class="btn sm" type="button" onClick="{{sh.settings.poll}}">Check for changes now</button><span class="sub">The app checks every 25 s. {{sh.settings.lastPoll}}</span></div>
-          <sc-if value="{{sh.settings.canConflict}}" hint-placeholder-val="{{true}}"><div class="row wrap g12"><button class="btn sm" type="button" onClick="{{sh.settings.conflict}}">Simulate a save conflict</button><span class="sub">A teammate saved this division first (412): your last change is lost.</span></div></sc-if>
+          <div class="row wrap g12"><button data-help="spec.set.poll" class="btn sm" type="button" onClick="{{sh.settings.poll}}">Check for changes now</button><span class="sub">The app checks every 25 s. {{sh.settings.lastPoll}}</span></div>
+          <sc-if value="{{sh.settings.canConflict}}" hint-placeholder-val="{{true}}"><div class="row wrap g12"><button data-help="spec.set.conflict" class="btn sm" type="button" onClick="{{sh.settings.conflict}}">Simulate a save conflict</button><span class="sub">A teammate saved this division first (412): your last change is lost.</span></div></sc-if>
           <label class="check"><input class="cb" type="checkbox" checked="{{sh.settings.offline}}" onChange="{{sh.settings.toggleOffline}}">Lose the connection (saves fail until it returns)</label>
           <label class="check"><input class="cb" type="checkbox" checked="{{sh.settings.refDown}}" onChange="{{sh.settings.toggleRefDown}}">Other divisions’ SPEC bins can’t be reached</label>
           <label class="check"><input class="cb" type="checkbox" checked="{{sh.settings.portConflict}}" onChange="{{sh.settings.togglePortConflict}}">Next portfolio write meets a concurrent change (412, merged)</label>
-          <div class="row wrap g12"><button class="btn sm" type="button" onClick="{{sh.settings.slowLoad}}">Load other divisions slowly</button><sc-if value="{{sh.settings.loading}}" hint-placeholder-val="{{false}}"><span class="st t-info"><span class="spin"></span>Loading other divisions’ documents…</span></sc-if></div>
+          <div class="row wrap g12"><button data-help="spec.set.slowLoad" class="btn sm" type="button" onClick="{{sh.settings.slowLoad}}">Load other divisions slowly</button><sc-if value="{{sh.settings.loading}}" hint-placeholder-val="{{false}}"><span class="st t-info"><span class="spin"></span>Loading other divisions’ documents…</span></sc-if></div>
           <div class="hint">Changes save automatically 0.7 s after you stop editing, at most 2.5 s after the first change, one write at a time.</div>
         </section><!--@endif-->
         <!--@slot settings-->
         <!--@if !live--><section class="sh-sec">
           <h3>Sample data</h3>
-          <div class="row"><button class="btn sm" type="button" onClick="{{sh.settings.reset}}">Restore the sample data</button></div>
+          <div class="row"><button data-help="spec.set.reset" class="btn sm" type="button" onClick="{{sh.settings.reset}}">Restore the sample data</button></div>
         </section><!--@endif-->
+        <!--@endif-->
       </div>
     </sc-if>
 
     <sc-if value="{{sh.modelSheet}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
         <div class="sh-title"><h2>Model spec details</h2><span class="sub">{{sh.modelSheet.name}}</span></div>
-        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{sh.modelSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{sh.modelSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
       <div class="sh-body">
         <section class="sh-sec">
@@ -220,50 +228,51 @@
         <section class="sh-sec">
           <label class="fld">Target application<input class="in" placeholder="e.g. Heavy-duty truck range extender" value="{{sh.modelSheet.application}}" onChange="{{sh.modelSheet.onApplication}}" onKeyDown="{{sh.modelSheet.onKey}}" autoFocus=""></label>
           <label class="fld">Maturity<input class="in" placeholder="e.g. Concept, Prototype, Pilot, Production" value="{{sh.modelSheet.maturity}}" onChange="{{sh.modelSheet.onMaturity}}" onKeyDown="{{sh.modelSheet.onKey}}"></label>
-          <div class="row wrap g4" role="group" aria-label="Maturity suggestions"><span class="sub">Suggestions</span><sc-for list="{{sh.modelSheet.suggestions}}" as="x" hint-placeholder-count="5"><button class="chip" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <div class="row wrap g4" role="group" aria-label="Maturity suggestions"><span class="sub">Suggestions</span><sc-for list="{{sh.modelSheet.suggestions}}" as="x" hint-placeholder-count="5"><button data-help="spec.maturity" class="chip" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
           <label class="fld">Notes<textarea class="ta" rows="2" placeholder="Optional" value="{{sh.modelSheet.notes}}" onChange="{{sh.modelSheet.onNotes}}"></textarea></label>
         </section>
       </div>
       <div class="sh-foot">
-        <button class="btn pri" type="button" onClick="{{sh.modelSheet.save}}">Save spec details</button>
-        <button class="btn q" type="button" onClick="{{sh.modelSheet.cancel}}">Cancel</button>
+        <button data-help="spec.saveDetails" class="btn pri" type="button" onClick="{{sh.modelSheet.save}}">Save spec details</button>
+        <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sh.modelSheet.cancel}}">Cancel</button>
       </div>
     </sc-if>
 
     <sc-if value="{{sh.exportSheet}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
-        <button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+        <button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
         <div class="sh-title"><h2>{{sh.exportSheet.title}}</h2><span class="sub">{{sh.exportSheet.sub}}</span></div>
-        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
       <div class="sh-body">
         <div class="hint">{{sh.exportSheet.counts}} The file holds no portfolio data: products, models, product KPIs and composition live in the portfolio.</div>
         <label class="fld">product-spec.json<textarea class="ta spc-json" rows="18" readOnly value="{{sh.exportSheet.json}}"></textarea></label>
       </div>
       <div class="sh-foot">
-        <button class="btn pri" type="button" onClick="{{sh.exportSheet.copy}}">Copy JSON</button>
-        <button class="btn q" type="button" onClick="{{sh.exportSheet.close}}">Done</button>
+        <button data-help="spec.copyJson" class="btn pri" type="button" onClick="{{sh.exportSheet.copy}}">Copy JSON</button>
+        <button data-help="ui.done" class="btn q" type="button" onClick="{{sh.exportSheet.close}}">Done</button>
       </div>
     </sc-if>
 
     <sc-if value="{{sh.importSheet}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
-        <button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+        <button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
         <div class="sh-title"><h2>{{sh.importSheet.title}}</h2><span class="sub">{{sh.importSheet.sub}}</span></div>
-        <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
       <div class="sh-body">
         <div class="hint">Paste a product-spec.json export. Importing replaces the whole division document, then saves it to the broker. Links in older formats are converted and colliding ids repaired, as on load.</div>
         <label class="fld">Document JSON<textarea class="ta spc-json" rows="16" placeholder="{ &quot;keyResults&quot;: [], &quot;stageGates&quot;: [], &quot;kpis&quot;: [], &quot;kpiUpdates&quot;: [], &quot;modelSpec&quot;: {} }" value="{{sh.importSheet.text}}" onChange="{{sh.importSheet.onText}}"></textarea></label>
-        <div class="row"><button class="btn sm q" type="button" onClick="{{sh.importSheet.loadCurrent}}">Start from the current document</button></div>
+        <div class="row"><button data-help="spec.importCurrent" class="btn sm q" type="button" onClick="{{sh.importSheet.loadCurrent}}">Start from the current document</button></div>
       </div>
       <div class="sh-foot">
         <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err" role="alert" style="flex-basis: 100%">{{ui.sheetErr}}</div></sc-if>
-        <button class="btn pri" type="button" onClick="{{sh.importSheet.run}}">Import</button>
-        <button class="btn q" type="button" onClick="{{sh.importSheet.close}}">Cancel</button>
+        <button data-help="spec.importRun" class="btn pri" type="button" onClick="{{sh.importSheet.run}}">Import</button>
+        <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sh.importSheet.close}}">Cancel</button>
       </div>
     </sc-if>
     <!--@slot sheets-->
+    <!--@slot help-sheets-->
   </aside>
 </sc-if>
 
@@ -277,8 +286,8 @@
       <sc-if value="{{ui.dlg.hasErr}}" hint-placeholder-val="{{false}}"><div class="err">{{ui.dlg.err}}</div></sc-if>
     </sc-if>
     <div class="acts">
-      <button class="btn" type="button" onClick="{{ui.dlg.cancelFn}}">{{ui.dlg.cancel}}</button>
-      <button class="{{ui.dlg.okCls}}" type="button" onClick="{{ui.dlg.okFn}}">{{ui.dlg.ok}}</button>
+      <button data-help="ui.cancel" class="btn" type="button" onClick="{{ui.dlg.cancelFn}}">{{ui.dlg.cancel}}</button>
+      <button data-help="spec.dlgOk" class="{{ui.dlg.okCls}}" type="button" onClick="{{ui.dlg.okFn}}">{{ui.dlg.ok}}</button>
     </div>
   </div>
 </sc-if>
@@ -286,7 +295,7 @@
 <!--@slot help-overlay-->
 <div class="toasts" role="status" aria-live="polite">
   <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
-    <div class="{{t.cls}}"><span>{{t.text}}</span><button class="x" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
   </sc-for>
 </div>
 </div>

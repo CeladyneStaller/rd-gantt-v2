@@ -191,9 +191,14 @@ s.step('the card says who can use it, why it’s off and what a title used to: w
   /* the patch-2 apps: who on a narrow button, off on a disabled one, a note where a title was */
   const offCard = (k) => { const el = s.find((x) => x.attrs['data-help'] === k); s.eq(k + ' is disabled', D(el).disabled, true); hover(el); s.advance(T.show);
     s.eq(k + ' off: its words say why', card() && [card().hasOff, card().off], [true, H.word(k).off]); hover(null); s.advance(T.hide); };
-  const noteCard = (k) => { const el = s.find((x) => x.attrs['data-help'] === k && x.attrs['data-note']); hover(el); s.advance(T.show);
+  /* an item's site shows its item card while the summaries are on (December 9): its help card, note and all, shows
+     with them off */
+  const noteCard = (k) => { const el = s.find((x) => x.attrs['data-help'] === k && x.attrs['data-note']); const it = !!el.attrs['data-item'];
+    if (it) HP.setItems(s.c, false, false);
+    hover(el); s.advance(T.show);
     s.eq(k + ': a note carries what its title said', card() && [card().hasNote, card().note], [true, el.attrs['data-note']]);
-    s.ok(!('title' in el.attrs), k + ': no title left on it'); hover(null); s.advance(T.hide); };
+    s.ok(!('title' in el.attrs), k + ': no title left on it'); hover(null); s.advance(T.hide);
+    if (it) HP.setItems(s.c, true, false); };
   const whoCard = (k, who) => { hover(atKey(k)); s.advance(T.show); s.eq(k + ' who: ' + who, card() && [card().hasWho, card().who], [true, H.whoText(who)]); hover(null); s.advance(T.hide); };
   if (PLAN) {
     goPage('structure'); whoCard('pst.addUnit', 'admin');
@@ -235,8 +240,13 @@ s.step('the card says who can use it, why it’s off and what a title used to: w
   /* a note: an objective's full statement in the sidebar */
   const o = s.find((el) => el.attrs['data-help'] === 'exec.side.objective');
   hover(o); s.advance(T.show);
+  s.eq('an objective is an item: its item card, not its help card', [card(), !!s.vals.help.item], [null, true]);
+  hover(null); s.advance(T.hide);
+  HP.setItems(s.c, false, false);   /* summaries off: an item that is a button describes itself */
+  hover(o); s.advance(T.show);
   s.eq('a note carries what its title said', card() && [card().hasNote, card().note], [true, o.attrs['data-note']]);
   s.ok(!!o.attrs['data-note'] && !('title' in o.attrs), 'no title left on it');
+  HP.setItems(s.c, true, false);
   s.clean('who, off, note');
 });
 
@@ -360,6 +370,298 @@ s.step('Stop describing buttons, then Undo; the switch in Settings; off mode nam
   s.click('key:help.cards');
   s.eq('and on again', [s.c.state.help_cards, LS.rd_help_cards], [true, undefined]);
   s.clean('stop and undo');
+});
+
+/* ===================================================================== 3b. the item cards (December 9; kit/items.js, H-1 to H-8) */
+const item = () => s.vals.help.item;
+const ITEMS = s.ns.ITEMS;
+/* where each app's first steps rest: the page to go to, and a site whose card has a summary */
+const ITEM_CFG = { exec: { site: 'exec.side.objective' }, sales: { site: 'exec.side.objective' }, mine: { site: 'mine.rowOpen' },
+  plan: { page: 'structure', site: 'pst.lineage' }, orders: { site: 'orders.ovOpen' }, spec: { site: 'spec.modelPick' } }[APP];
+const itemSite = (k) => s.find((el) => el.attrs['data-help'] === k && el.attrs['data-item'] && el.attrs['data-item-first'] !== '1');
+/* what the help module should draw for a site, from the kit and the words */
+function expectFirst(el, kb) {
+  const p = ITEMS.parse(el.attrs['data-item']), w = H.word(el.attrs['data-help'] || el.attrs['data-item-at']) || {};
+  const c = ITEMS.card(s.c, p.kind, p.id, { key: el.attrs['data-help'] || el.attrs['data-item-at'], page: String(HP.page(s.c)), app: APP });
+  let act = (c && c.act) || el.attrs['data-item-act'] || w.act || 'Click to open';
+  let also = el.attrs['data-item-drag'] === 'false' ? '' : String((c && c.drag != null ? c.drag : w.drag) || '');
+  if (kb) { act = act.replace(/^Click\b/, 'Enter'); also = ''; }
+  return { act: also ? act + ',' : act, also: also, kind: (c && c.kindLabel) || el.attrs['data-item-kind'] || ITEMS.kindOf(p.kind).label, c: c };
+}
+if (ITEM_CFG) s.step('an item’s card after 0.48 s: what a click does there, then its summary (H-2, H-8)', () => {
+  fresh();
+  if (ITEM_CFG.page) goPage(ITEM_CFG.page);
+  const el = itemSite(ITEM_CFG.site);
+  const x = expectFirst(el, false);
+  s.ok(!!x.c, 'the kit builds ' + el.attrs['data-item']);
+  hover(el);
+  s.advance(T.show - 1);
+  s.eq('nothing yet at 0.47 s', [item(), card()], [null, null]);
+  s.advance(1);
+  const v = item();
+  s.eq('at 0.48 s: the item card, not the help card', [!!v, card()], [true, null]);
+  s.eq('the first line: what a click does here, and the kind of item', v && [v.act, v.also, v.kind, v.kb], [x.act, x.also, x.kind, false]);
+  s.eq('then the item: its code, its name and where it sits', v && [v.code, v.name, v.sub], [x.c.code || '', x.c.name, x.c.sub || '']);
+  s.eq('its parts, five rows at most (H-8)', v && [v.parts.length, v.parts.every((p) => !p.isRows || p.items.length <= 5)], [(x.c.parts || []).length, true]);
+  const seven = ITEMS.shape({ name: 'n', parts: [ITEMS.part.rows('Rows', [1, 2, 3, 4, 5, 6, 7].map((i) => ({ name: 'r' + i, value: String(i) })))] }, {});
+  s.eq('a list of seven: five shown, and the rest counted', [seven.parts[0].items.length, seven.parts[0].more], [5, 'and 2 more']);
+  s.ok(v && /width:336px/.test(v.style) && inWindow(v.style, 336), '336 px wide, inside the window: ' + (v && v.style));
+  s.eq('Stop showing summaries in its footer', !!s.has('key:help.itemStop'), true);
+  /* the pointer onto the card keeps it; off it, gone after 0.18 s */
+  const ic = s.find((e2) => e2.attrs['data-k'] === 'item-card');
+  hover(ic); s.advance(T.hide * 3);
+  s.ok(!!item(), 'still there while the pointer is on it');
+  hover(null); s.advance(T.hide - 1);
+  s.ok(!!item(), 'off it: still there at 0.179 s');
+  s.advance(1);
+  s.eq('gone at 0.18 s', item(), null);
+  /* Escape, and a press, close it */
+  hover(el); s.advance(T.show);
+  keyOnPage('Escape');
+  s.eq('Escape closes it', item(), null);
+  hover(null); hover(el); s.advance(T.show);
+  pressDown(el);
+  s.eq('a press closes it', item(), null);
+  s.clean('item card');
+});
+if (ITEM_CFG) s.step('by keyboard focus after 0.35 s: Enter, and no drag words', () => {
+  fresh();
+  if (ITEM_CFG.page) goPage(ITEM_CFG.page);
+  const el = itemSite(ITEM_CFG.site);
+  focusOn(el, true);
+  s.advance(T.key - 1);
+  s.eq('nothing yet at 0.349 s', item(), null);
+  s.advance(1);
+  const v = item(), x = expectFirst(el, true);
+  s.eq('its first line, by keyboard', v && [v.kb, v.act, v.also], [true, x.act, '']);
+  s.ok(/^Enter\b/.test(v && v.act) || !/^Click\b/.test(x.act), 'Enter for Click: ' + (v && v.act));
+  focusOn(el, false); s.advance(T.key * 2);
+  blurOff(el);
+  s.eq('focus by the mouse shows nothing new, and leaving closes it', item(), null);
+  s.clean('keyboard');
+});
+if (ITEM_CFG) s.step('Stop showing summaries, then Undo; its own switch in Settings › Appearance; buttons keep describing themselves (H-7)', () => {
+  fresh();
+  if (ITEM_CFG.page) goPage(ITEM_CFG.page);
+  const el = itemSite(ITEM_CFG.site);
+  hover(el); s.advance(T.show);
+  s.click('key:help.itemStop');
+  s.eq('the card says they’re off, with Undo', item() && [item().offNote, item().label], [true, 'Summaries off']);
+  s.eq('kept in this browser, apart from the help cards', [LS.rd_item_cards, LS.rd_help_cards, s.c.state.help_cards], ['off', undefined, true]);
+  s.click('key:help.itemUndo');
+  s.eq('Undo: on again, and nothing stored', [s.c.state.help_items, LS.rd_item_cards], [true, undefined]);
+  s.ok(!!item() && !item().offNote, 'its card again');
+  s.click('key:help.itemStop');
+  hover(null); s.advance(T.hide);
+  s.eq('off it the note goes', item(), null);
+  /* off: an item that is a button shows its help card instead */
+  hover(el); s.advance(T.show);
+  s.eq('summaries off: its button’s help card', [item(), card() && card().label], [null, H.word(el.attrs['data-help']).label]);
+  hover(null); s.advance(T.hide);
+  /* the switch, both ways, kept across a reload; the help cards' switch beside it stays as it was */
+  s.click('key:' + CFG.settings);
+  const sw = atKey('help.items');
+  s.eq('a switch of its own, off', [sw.attrs.role, String(sw.attrs['aria-checked']), String(atKey('help.cards').attrs['aria-checked'])], ['switch', 'false', 'true']);
+  s.click('key:help.items');
+  s.eq('on from Settings', [s.c.state.help_items, LS.rd_item_cards], [true, undefined]);
+  s.click('key:help.items');
+  fresh({ keepStore: true });
+  s.eq('a reload keeps them off', s.c.state.help_items, false);
+  s.click('key:' + CFG.settings);
+  s.click('key:help.items');
+  s.eq('and on again', [s.c.state.help_items, LS.rd_item_cards], [true, undefined]);
+  s.c.closeAllSheets(); s.render();
+  /* with the help cards off, items still summarize themselves */
+  HP.setCards(s.c, false, false);
+  if (ITEM_CFG.page) goPage(ITEM_CFG.page);
+  hover(itemSite(ITEM_CFG.site)); s.advance(T.show);
+  s.ok(!!item() && item().full, 'help cards off: the item card still shows');
+  HP.setCards(s.c, true, false);
+  s.clean('summaries off');
+});
+if (ITEM_CFG) s.step('none while a menu is open, while dragging, or on a touch', () => {
+  fresh();
+  if (ITEM_CFG.page) goPage(ITEM_CFG.page);
+  const el = itemSite(ITEM_CFG.site);
+  s.c.setState({ menu: 'a-menu' }); s.render();
+  hover(el); s.advance(T.show);
+  s.eq('a menu open: no item card, its help card', [item(), !!card()], [null, true]);
+  hover(null); s.advance(T.hide);
+  s.c.setState({ menu: '' }); s.render();
+  const r = rootEl();
+  s.fire(r, 'onPointerMove', { target: D(el), currentTarget: D(r), buttons: 1 });
+  s.advance(T.show);
+  s.eq('a drag: nothing', [item(), card()], [null, null]);
+  s.fire(r, 'onPointerMove', { target: D(el), currentTarget: D(r), pointerType: 'touch' });
+  s.advance(T.show);
+  s.eq('a touch: nothing', [item(), card()], [null, null]);
+  s.clean('not shown');
+});
+/* every item site on this page draws a card that fits the window, and a first-line-only site its first line only */
+if (ITEM_CFG) s.step('every item here draws its card: a summary, or its first line only where it is its summary (H-1, H-5)', () => {
+  fresh();
+  const pages = PLAN ? ['overview', 'structure', 'gantt', 'milestones'] : XS ? ['overview', 'krs', 'gates', 'kanban', 'orders', 'risks'].concat(EXEC ? ['exp'] : []) : [null];
+  let n = 0, one = 0;
+  const bad = [];
+  pages.forEach((pg) => {
+    if (pg) goPage(pg);
+    const sites = s.all((e2) => !!e2.attrs['data-item'] && (e2.on.onClick || e2.attrs['data-item-at']));
+    const seen = {};
+    sites.forEach((e2) => {
+      const k = e2.attrs['data-item'] + '|' + (e2.attrs['data-help'] || e2.attrs['data-item-at']);
+      if (seen[k] || n > 60) return;
+      seen[k] = 1;
+      hover(null); s.advance(T.hide);
+      hover(e2); s.advance(T.show);
+      const v = item(), first = e2.attrs['data-item-first'] === '1';
+      n++;
+      if (!v) { bad.push(k + ': no card'); return; }
+      if (first) { one++; if (!v.one || v.parts.length) bad.push(k + ': more than its first line'); }
+      else if (!v.full || !v.name) bad.push(k + ': no summary');
+      if (!inWindow(v.style, first ? 0 : 336)) bad.push(k + ': outside the window ' + v.style);
+    });
+  });
+  s.ok(n > 0, n + ' item sites hovered, ' + one + ' first line only');
+  s.eq('each one its card', bad.slice(0, 8), []);
+  s.clean('every item');
+});
+if (EXEC || SALES) s.step('a key result’s status follows its page: by pace on Key results, by score on the Overview (H-3, H-6)', () => {
+  fresh();
+  const ov = s.find((e2) => e2.attrs['data-help'] === 'review.open' && /^kr:/.test(String(e2.attrs['data-item'])));
+  const id = String(ov.attrs['data-item']).slice(3);
+  hover(ov); s.advance(T.show);
+  const onOv = item();
+  s.eq('on the Overview: open it on Key results', onOv && onOv.act, 'Click to open on Key results');
+  const sc = s.ns.RD.keyResultScore(id, s.c.ctx.em);
+  s.eq('by score', onOv && onOv.parts[0].word, sc == null ? 'No score yet' : s.ns.F.bandWord(s.ns.F.band(sc)));
+  hover(null); s.advance(T.hide);
+  goPage('krs');
+  const row = s.find((e2) => e2.attrs['data-help'] === 'kr.row' && e2.attrs['data-item'] === 'kr:' + id);
+  hover(row); s.advance(T.show);
+  const onKr = item();
+  s.ok(/^Click to show its /.test(onKr && onKr.act), 'on Key results the row folds open: ' + (onKr && onKr.act));
+  const pace = s.ns.RD.keyResultPace(id, s.c.ctx.obj, s.c.ctx.em, s.c.ctx.today);
+  const BANDS = { 'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Behind', 'no-band': 'No data' };
+  s.eq('by pace', onKr && onKr.parts[0].word, BANDS[pace.band] || 'No data');
+  s.clean('key result status');
+});
+if (EXEC) s.step('a value you click to post: the KPI’s card under what that click does (H-4)', () => {
+  fresh();
+  goPage('krs');
+  const k1 = s.find((e2) => e2.attrs['data-help'] === 'kr.row');
+  s.fire(k1, 'onClick');
+  const vals = s.all((e2) => e2.attrs['data-help'] === 'kpi.value' && e2.attrs['data-item']);
+  s.ok(vals.length > 0, vals.length + ' values to post on');
+  const RD = s.ns.RD;
+  vals.forEach((e2) => {
+    hover(null); s.advance(T.hide);
+    hover(e2); s.advance(T.show);
+    const id = String(e2.attrs['data-item']).slice(4);
+    const k = (s.c.ctx.doc.kpis || []).find((x) => x.id === id);
+    const def = RD.definerOf(k, s.ns.KPI.pool(s.c, s.c.ctx)) || k;
+    const want = def.targetType === 'statistical' ? 'Click to see its readings and add one' : 'Click to post a reading';
+    s.eq(id + ': ' + want, item() && [item().act, item().kind], [want, 'KPI']);
+  });
+  s.clean('values');
+});
+if (XS) s.step('a heading that is its summary shows its first line only; a tile says Click to open, drag to move', () => {
+  fresh();
+  goPage('gates');
+  const ws = s.find((e2) => e2.attrs['data-help'] === 'gates.ws.name');
+  hover(ws); s.advance(T.show);
+  s.eq('a workstream’s name: its first line only', item() && [item().one, item().act, item().kind, item().parts.length], [true, 'Click to rename it', 'Workstream', 0]);
+  hover(null); s.advance(T.hide);
+  const objs = s.all((e2) => e2.attrs['data-help'] === 'exec.side.objective').map((e2) => String(e2.attrs['data-hid']));
+  for (let i = 0; i < objs.length && !s.has('key:kb.tile'); i++) { s.click('key:exec.side.objective@' + objs[i]); goPage('kanban'); }
+  const tile = s.find((e2) => e2.attrs['data-help'] === 'kb.tile');
+  hover(tile); s.advance(T.show);
+  s.eq('a tile: click to open, drag to move', item() && [item().act, item().also, item().kind], ['Click to open,', 'drag to move', 'Kanban tile']);
+  hover(null); s.advance(T.hide);
+  const body = s.find((e2) => e2.attrs['data-item-at'] === 'kb.tile');
+  hover(body); s.advance(T.show);
+  s.eq('anywhere on the tile, the same card', item() && [item().name, item().act], [tile.attrs['data-item'] && ITEMS.card(s.c, 'tile', String(tile.attrs['data-item']).slice(5), {}).name, 'Click to open,']);
+  s.clean('first line only');
+});
+/* the canvas' table: "Workstream, swimlane, board: first line only: Click to rename it, Click to fold it, Click to switch to it" */
+if (XS) s.step('the Overview’s workstream and swimlane headings: Click to fold it, then to unfold it; a board to switch to', () => {
+  fresh();
+  const OBJ_BOARD = EXEC ? 'OBJ-EL-2026Q4-02' : 'OBJ-BD-2026Q4-01';   /* the sample's objective with a board */
+  s.click('key:exec.side.objective@' + OBJ_BOARD);
+  goPage('overview');
+  const heads = () => s.all((e2) => e2.attrs['data-help'] === 'review.sub');
+  const lane = heads().find((e2) => /^lane:/.test(String(e2.attrs['data-item'])));
+  s.ok(!!lane, 'a swimlane heading on the Overview: ' + heads().map((e2) => e2.attrs['data-item']).join(', '));
+  hover(lane); s.advance(T.show);
+  s.eq('a swimlane: its first line only', item() && [item().one, item().act, item().kind, item().parts.length], [true, 'Click to fold it', 'Swimlane', 0]);
+  const k = String(lane.attrs['data-item']);
+  hover(null); s.advance(T.hide);
+  s.fire(lane, 'onClick');
+  const again = heads().find((e2) => String(e2.attrs['data-item']) === k);
+  hover(again); s.advance(T.show);
+  s.eq('folded: the click unfolds it', item() && [item().act, item().kind], ['Click to unfold it', 'Swimlane']);
+  hover(null); s.advance(T.hide);
+  const none = heads().filter((e2) => /No (workstream|swimlane)/.test(textOf(e2)));
+  s.eq('“No workstream” and “No swimlane” are not items', none.map((e2) => e2.attrs['data-item'] || ''), none.map(() => ''));
+  if (EXEC) {
+    fresh();
+    goPage('overview');
+    const ws = heads().find((e2) => /^ws:/.test(String(e2.attrs['data-item'])));
+    hover(ws); s.advance(T.show);
+    s.eq('a workstream on the Overview: its first line only', item() && [item().one, item().act, item().kind], [true, 'Click to fold it', 'Workstream']);
+    hover(null); s.advance(T.hide);
+  }
+  /* a second board, then the switcher: the board shown keeps its help card, the other says what a click does */
+  fresh();
+  s.click('key:exec.side.objective@' + OBJ_BOARD);
+  const doc = s.c.ctx.doc, b0 = doc.boards.find((b) => b.objectiveId === OBJ_BOARD);
+  doc.boards.push(Object.assign(JSON.parse(JSON.stringify(b0)), { id: b0.id + '-2', name: 'Second board', tiles: [] }));
+  s.c.bump(); s.render();
+  goPage('kanban');
+  const bs = s.all((e2) => e2.attrs['data-help'] === 'kb.board');
+  s.eq('two boards in the switcher; the one shown is no item', bs.map((e2) => [textOf(e2), e2.attrs['data-item'] || '']), [[textOf(bs[0]), ''], ['Second board', 'board:' + b0.id + '-2']]);
+  hover(bs[1]); s.advance(T.show);
+  s.eq('a board to switch to: its first line only', item() && [item().one, item().act, item().kind], [true, 'Click to switch to it', 'Board']);
+  hover(null); s.advance(T.hide);
+  hover(bs[0]); s.advance(T.show);
+  s.eq('the board shown: its help card', [item(), card() && card().label], [null, 'A board']);
+  s.clean('headings and boards');
+});
+if (PLAN) s.step('a tentative goal: its own card under Click to edit it, for the CTO and CEO; a viewer gets the help card', () => {
+  fresh();
+  const TD = s.c.ctx.today;
+  s.c.mutate((D) => { s.ns.PTG.add(D, [{ kind: 'initiative', itemId: 'INIT-FC-01', status: 'tentative', act: 'made', day: TD, by: 'corey@celadyne.com', basis: 'budget', decideBy: TD + 60, decides: 'Board approves the coating line capex', note: 'Capex approval moved' }]); }, { msg: 'made tentative' });
+  goPage('overview');
+  const g = s.find((e2) => e2.attrs['data-help'] === 'pov.goalOpen');
+  s.eq('its site is the initiative', g.attrs['data-item'], 'init:INIT-FC-01');
+  hover(g); s.advance(T.show);
+  const want = ITEMS.card(s.c, 'init', 'INIT-FC-01', {});
+  s.eq('the initiative’s own card, marked Tentative, under Click to edit it', item() && [item().full, item().act, item().kind, item().name, item().parts[0].isStatus && item().parts[0].tags.map((t) => t.t)],
+    [true, 'Click to edit it', 'Initiative', want.name, ['Tentative']]);
+  hover(null); s.advance(T.hide);
+  s.c.setState({ ro: true }); s.render();
+  const g2 = s.find((e2) => e2.attrs['data-help'] === 'pov.goalOpen');
+  s.eq('a viewer: no item there', g2.attrs['data-item'] || '', '');
+  hover(g2); s.advance(T.show);
+  s.eq('a viewer: its help card', [item(), card() && card().label], [null, 'A tentative goal']);
+  s.clean('tentative goal');
+});
+if (PLAN) s.step('Planning: a tile is its summary (H-5); a bar wider than 360 px puts its card under the pointer', () => {
+  fresh();
+  goPage('overview');
+  const tile = s.find((e2) => e2.attrs['data-item-at'] === 'pov.objTile');
+  hover(tile); s.advance(T.show);
+  s.eq('an objective’s tile: its first line only', item() && [item().one, item().act, item().kind], [true, 'Click to open details', 'Objective']);
+  hover(null); s.advance(T.hide);
+  goPage('gantt');
+  BOX.set('pgt.bar', { left: 300, top: 300, width: 900, height: 18 });
+  const bar = s.find((e2) => e2.attrs['data-help'] === 'pgt.bar' && /^obj:/.test(String(e2.attrs['data-item'])));
+  const r = rootEl();
+  s.fire(r, 'onPointerMove', { target: D(bar), currentTarget: D(r), clientX: 1000 });
+  s.advance(T.show);
+  const p = parseStyle(item() && item().style);
+  s.ok(p.left > 800 && p.left < 1000, 'centred under the pointer at x 1000, not the bar’s middle: left ' + p.left);
+  s.eq('a Gantt bar: click for details, and the CTO drags it', item() && [item().act, item().also], ['Click for details,', 'or drag to move its dates']);
+  s.clean('planning');
 });
 
 /* time passing, with the timers it sets running in turn (Show me's 0, 90 and 120 ms steps; a guide's 0.4 s ticks) */

@@ -56,6 +56,11 @@ function engineSuite() {
     eq(H.word('gates.mark', 'mine').does, 'Mark it passed from My Projects.', 'a line that is a string is its does');
     eq(H.word('gates.mark', 'orders').does, 'Record that this gate passed.', 'an app with no line sees the words as written');
     eq(H.word('nope.x'), null, 'no words: null');
+    /* an item site's first line (December 9): act and drag are words too, with an app's line where it says it differently */
+    const H2 = engine('exec', true);
+    H2.from('mods/kb');
+    H2.words({ 'kb.tile': { act: 'Click to open', drag: 'drag to move', label: 'A tile', does: 'Open the tile.', sales: { act: 'Click to open the deal' } } });
+    eq([H2.word('kb.tile').act, H2.word('kb.tile').drag, H2.word('kb.tile', 'sales').act, H2.word('kb.tile', 'sales').drag], ['Click to open', 'drag to move', 'Click to open the deal', 'drag to move'], 'act and drag, as each app says them');
     eq([H.has('gates.mark'), H.has('gates.bad'), H.has('nope')], [true, false, false], 'has');
     eq(H.keys(), ['gates.mark', 'gates.addWs'], 'keys, in the order they came');
     eq(H.raw('gates.mark').src, 'mods/gates', 'each word remembers its folder (the first one to give it)');
@@ -150,7 +155,7 @@ function engineSuite() {
     H.saw(null, 'save');
     eq(seen, ['sheet:gates.complete', 'sheet:kr.edit', 'save:', 'save:'], 'the help module hears each one');
     eq(H.log(null), { opened: {}, saved: {}, saves: 0 }, 'nothing heard yet');
-    eq([H.idOf({ id: 'A', gateId: 'B' }), H.idOf({ krId: 'K', kpiId: 'P' }), H.idOf({ tileId: 'T' }), H.idOf({ issueId: 'I' }), H.idOf({ id: '' , objId: 'O' }), H.idOf(null), H.idOf('x')], ['A', 'K', 'T', 'I', 'O', '', ''], 'the item a sheet is for');
+    eq([H.idOf({ id: 'A', gateId: 'B' }), H.idOf({ krId: 'K', kpiId: 'P' }), H.idOf({ tileId: 'T' }), H.idOf({ issueId: 'I' }), H.idOf({ msId: 'M' }), H.idOf({ id: '' , objId: 'O' }), H.idOf(null), H.idOf('x')], ['A', 'K', 'T', 'I', 'M', 'O', '', ''], 'the item a sheet is for');
     const base = H.snapLog(H.log(C));
     base.opened.x = 9;
     eq(H.log(C).opened.x, undefined, 'a step’s base is a copy');
@@ -277,6 +282,15 @@ function engineSuite() {
     st.set('rd_help_cards', 'on');
     eq(H.cardsOn(st), true, 'only "off" turns them off');
     st.del('rd_help_cards');
+    /* the item cards' own switch (December 9, H-7), apart from the help cards' */
+    eq(H.itemsOn(st), true, 'item summaries are on until turned off');
+    H.setItems(st, false);
+    eq([ls._m.rd_item_cards, H.itemsOn(st), H.itemsOn(pr), H.cardsOn(st)], ['off', false, true, true], 'off is kept as "off" under its own key; the help cards stay on');
+    H.setItems(st, true);
+    eq([('rd_item_cards' in ls._m), H.itemsOn(st)], [false, true], 'on again: the value goes');
+    st.set('rd_item_cards', 'on');
+    eq(H.itemsOn(st), true, 'only "off" turns them off');
+    st.del('rd_item_cards');
     pr.set('x', 1);
     eq([ls._m['calm-practice:x'], pr.get('x'), st.get('x')], ['1', '1', null], 'a prefix keeps a page’s keys apart');
     pr.del('x');
@@ -329,6 +343,63 @@ function engineSuite() {
     global.window = g;
   }
 
+  /* ---- the practice copies (patch 2): exercises, who you practice as, the links, what's done */
+  {
+    const H = engine('exec', true);
+    H.from('apps/exec');
+    H.guide('pass', { title: 'Pass a stage-gate', apps: ['exec', 'sales'], steps: [{ say: 'a', key: 'gates.mark', done: 'saved' }] });
+    H.exercise('x-need', { text: 'Show only what needs attention on the Overview.', key: 'review.need', done: 'seen:review.clear', apps: ['exec', 'sales'] });
+    H.exercise('x-post', { text: 'Post a reading.', key: 'kpi.value@KPI-1', done: 'saved', apps: ['exec'] });
+    H.from('apps/mine');
+    H.exercise('x-need', { text: 'Again', key: 'x', done: 'saved', apps: ['mine'] });
+    H.exercise('m-post', { text: 'Post from Needs you.', key: 'mine.rowValue', done: 'saved', apps: ['mine'] });
+    eq(H.exerciseIds(), ['x-need', 'x-post', 'm-post'], 'exercises, in the order they came');
+    eq(H.problems(), ['apps/mine: exercise x-need is defined twice'], 'an exercise defined twice is a problem for the check, and the first stands');
+    eq([H.exerciseOf('x-need').src, H.exerciseOf('x-need').text, H.exerciseOf('nope')], ['apps/exec', 'Show only what needs attention on the Overview.', null], 'an exercise remembers its folder');
+    eq([H.exercisesFor().map((x) => x.id), H.exercisesFor('sales').map((x) => x.id), H.exercisesFor('mine').map((x) => x.id), H.exercisesFor('usage')], [['x-need', 'x-post'], ['x-need'], ['m-post'], []], 'each app’s exercises: this app’s by default');
+    eq(H.exerciseOf('x-post').apps, ['exec'], 'its apps');
+    H.from('x');
+    H.exercise('no-apps', { text: 't', key: 'k', done: 'saved' });
+    eq([H.exerciseOf('no-apps').apps, H.exercisesFor('exec').some((x) => x.id === 'no-apps')], [[], false], 'an exercise naming no app is in none');
+    /* R-2: who you practice as */
+    const as = (role, a) => H.practiceAs(role, a);
+    eq([as('cto', 'exec'), as('CEO', 'plan'), as(' Cto ', 'sales')], ['corey@celadyne.com', 'corey@celadyne.com', 'corey@celadyne.com'], 'the CTO and the CEO practice as Corey, in any app');
+    eq([as('lead', 'exec'), as('lead', 'plan'), as('lead', 'mine'), as('lead', 'spec')], ['toru@celadyne.com', 'toru@celadyne.com', 'toru@celadyne.com', 'toru@celadyne.com'], 'a lead as Toru');
+    eq([as('lead', 'sales'), as('Lead', 'orders')], ['sam@celadyne.com', 'sam@celadyne.com'], 'but as Sam in Sales and Orders');
+    eq([as('ic', 'exec'), as('engineer', 'sales'), as('viewer', 'orders'), as('', 'plan'), as(null, 'mine'), as(undefined)], ['maya@celadyne.com', 'maya@celadyne.com', 'maya@celadyne.com', 'maya@celadyne.com', 'maya@celadyne.com', 'maya@celadyne.com'], 'an engineer as Maya, and Maya signed out');
+    eq(as('lead'), 'toru@celadyne.com', 'this app (Execution) by default');
+    eq(engine('orders', true).practiceAs('lead'), 'sam@celadyne.com', 'and Orders’ own default is its own');
+    /* the links */
+    eq(['plan', 'exec', 'sales', 'spec', 'mine', 'orders'].map((a) => H.practiceHref(a)), ['practice/planning_app.html', 'practice/execution_app.html', 'practice/sales_app.html', 'practice/product_designer.html', 'practice/my_projects.html', 'practice/orders_app.html'], 'each app’s practice copy, by the live page’s name in practice/');
+    eq([H.practiceHref('usage'), H.practiceHref('usage', 'pass'), H.practiceHref('nope')], ['', '', ''], 'the Usage page has none');
+    eq([H.practiceHref('exec', 'pass'), H.practiceHref(undefined, 'a b&c')], ['practice/execution_app.html?guide=pass', 'practice/execution_app.html?guide=a%20b%26c'], 'Practice this: the guide in the address');
+    eq([H.realHref('exec'), H.realHref('orders'), H.realHref(), H.realHref('nope')], ['../execution_app.html', '../orders_app.html', '../execution_app.html', ''], 'and back to the real app');
+    eq([H.guideParam('?guide=pass'), H.guideParam('?x=1&guide=pass#h'), H.guideParam('?guide=pass', 'sales'), H.guideParam('?guide=pass', 'mine')], ['pass', 'pass', 'pass', ''], '?guide=<id>: a guide this app has');
+    eq([H.guideParam(''), H.guideParam('?guide='), H.guideParam('?guide=nope'), H.guideParam('?guide=%E0%A4%A'), H.guideParam(null), H.guideParam('?guides=pass')], ['', '', '', '', '', ''], 'or nothing');
+    eq([H.guideParam('?guide=pa%73s'), H.guideParam('?myguide=pass'), H.guideParam('?x=1&myguide=pass')], ['pass', '', ''], 'the id is decoded, and only the guide parameter counts');
+    /* what's done, per app, in the practice store */
+    const ls = memStore();
+    const st = H.store('calm-practice:', ls);
+    eq(H.exDone(st), [], 'nothing done yet');
+    H.saveEx(st, 'exec', ['x-need', 'x-post']);
+    H.saveEx(st, 'mine', ['m-post']);
+    eq(JSON.parse(ls._m['calm-practice:rd_help_practice']), { exec: ['x-need', 'x-post'], mine: ['m-post'] }, 'kept per app, under the practice prefix');
+    eq([H.exDone(st), H.exDone(st, 'mine'), H.exDone(st, 'sales')], [['x-need', 'x-post'], ['m-post'], []], 'read back per app');
+    H.saveEx(st, 'exec', []);
+    eq(JSON.parse(ls._m['calm-practice:rd_help_practice']), { mine: ['m-post'] }, 'Start over forgets one app’s, not the others’');
+    H.saveEx(st, 'mine', null);
+    eq('calm-practice:rd_help_practice' in ls._m, false, 'and nothing left: no key');
+    st.set('rd_help_practice', JSON.stringify({ exec: ['x-need', 'gone', 3, null], mine: 'x' }));
+    eq([H.exDone(st, 'exec'), H.exDone(st, 'mine')], [['x-need'], []], 'only ids of exercises there are');
+    st.set('rd_help_practice', '{bad');
+    eq(H.exDone(st, 'exec'), [], 'unreadable: nothing done');
+    H.saveEx(st, 'exec', ['x-post']);
+    eq(JSON.parse(ls._m['calm-practice:rd_help_practice']), { exec: ['x-post'] }, 'and saving over it starts clean');
+    st.set('rd_help_practice', JSON.stringify(['x-need']));
+    eq(H.exDone(st, 'exec'), [], 'not a map: nothing done');
+    H.reset();
+    eq([H.exerciseIds(), H.exercisesFor('exec')], [[], []], 'reset empties the exercises too');
+  }
   /* ---- the page's hooks */
   {
     let mounted = null;
@@ -410,6 +481,14 @@ function readNotes(text) {
 function notesFor(app, notes) { const w = NOTE_APPS[app] || app; return notes.filter((n) => n.apps.indexOf(w) >= 0 || (n.apps.indexOf('all') >= 0 && app !== 'usage')); }
 const NOTE_WORDS = new Set(Object.values(NOTE_APPS).concat(['all']));
 const USAGE_WORDS = /\busage\b/i;
+/* the pages This page describes, by app: the usage engine's tabs, but Orders' Settings (a sheet over the page there, not
+   a page) and with Orders' page of orders with no product type; the Usage page's own (the engine counts nothing on it,
+   so it lists none) */
+const HELP_PAGES = {
+  orders: (tabs) => tabs.filter((t) => t !== 'settings').concat(['none']),
+  usage: () => ['overview', 'people', 'apps', 'settings']
+};
+const pagesOfApp = (USG, app) => { const tabs = (USG.TABS[app] || []).map((t) => t[0]); return HELP_PAGES[app] ? HELP_PAGES[app](tabs) : tabs; };
 const isoOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d + 'T00:00:00Z'));
 const folderName = (folder) => String(folder).split('/')[1] || folder;
 const textOfNode = (n) => (n.tag === '#text' ? n.text || '' : (n.kids || []).map(textOfNode).join(' '));
@@ -424,6 +503,9 @@ function check(I) {
   const named = new Set();
   (I.apps || []).forEach((A) => A.sites.forEach((x) => { const k = x.attrs['data-help']; if (k && k.indexOf('{{') < 0) named.add(k); }));
   const inJs = (k) => allJs.indexOf("'" + k + "'") >= 0 || allJs.indexOf('"' + k + '"') >= 0;
+  /* a template names it, built or not (a button inside <!--@if live--> is on no prototype board) */
+  const allTpl = Object.keys(I.folders || {}).map((f) => I.folders[f].tpl || '').join('\n');
+  const inTpl = (k) => allTpl.indexOf('data-help="' + k + '"') >= 0 || allTpl.indexOf('data-item-at="' + k + '"') >= 0;   /* or an item's words (December 9) */
   const seenWord = new Set();
   (I.apps || []).forEach((A) => {
     const H = A.H, app = A.app, title = A.title || app;
@@ -449,6 +531,20 @@ function check(I) {
       if (!w) { P(x.at + ' ' + key + ' has no words in ' + title); return; }
       if ('disabled' in x.attrs && !w.off && !('data-off' in x.attrs)) P(x.at + ' ' + key + ' can be disabled: give it off words or a data-off reason');
     });
+    /* the item cards' sites (December 9, kit/items.js): a kind this app has, words for the first line (act) on the key
+       it names, and a first-line-only kind marked so; what the view model fills in is checked where it renders */
+    (A.items || []).forEach((x) => {
+      const v = String(x.attrs['data-item'] || ''), wk = x.attrs['data-help'] || x.attrs['data-item-at'];
+      if (!wk) { P(x.at + ' an item site (' + v + ') needs data-help or data-item-at for its first line'); return; }
+      const lit = /^([a-z]+):/.exec(v);
+      if (lit && (A.kinds || []).indexOf(lit[1]) < 0) P(x.at + ' item kind "' + lit[1] + '" has no ITEMS.kind in ' + title);
+      if (lit && (A.kindsFirst || []).indexOf(lit[1]) >= 0 && x.attrs['data-item-first'] !== '1') P(x.at + ' ' + v + ': its kind has no summary, so the site needs data-item-first="1"');
+      if (wk.indexOf('{{') >= 0) return;
+      if (x.attrs['data-item-at']) used.add(wk);
+      const w = H.word(wk, app);
+      if (!w) P(x.at + ' ' + wk + ' (an item site) has no words in ' + title);
+      else if (!w.act && !x.attrs['data-item-act']) P(x.at + ' ' + wk + ' (an item site) has no act words for its first line');
+    });
     (A.jsKeys || []).forEach((jk) => {
       used.add(jk.key);
       if (jk.key.split('.')[0] !== folderName(jk.folder) && !UI_OK.has(jk.key.split('.')[0])) P(jk.folder + ': ' + jk.key + ' should start with ' + folderName(jk.folder) + '.');
@@ -463,7 +559,7 @@ function check(I) {
         const pre = k.split('.')[0];
         const ok = src === 'mods/help' ? UI_OK.has(pre) : pre === folderName(src);
         if (!ok) P(src + ': ' + k + ' should start with ' + folderName(src) + '.');
-        if (!named.has(k) && !inJs(k)) P(src + ': ' + k + ' has words but no template or script names it');
+        if (!named.has(k) && !inJs(k) && !inTpl(k)) P(src + ': ' + k + ' has words but no template or script names it');
       }
       if (!w.label) P(src + ': ' + k + ' has no label');
       if (!w.does) P(src + ': ' + k + ' has no does');
@@ -486,6 +582,7 @@ function check(I) {
     });
     (strict ? H.guidesFor(app) : []).forEach((g) => {
       if (!g.title || !(g.steps || []).length) P(app + ': guide ' + g.id + ' needs a title and steps');
+      if (g.who != null && !H.whoValid(g.who)) P(app + ': guide ' + g.id + '’s who "' + g.who + '" is not one of ' + WHO_LIST + ', or a sentence');
       (g.steps || []).forEach((st, i) => {
         const n = app + ': guide ' + g.id + ' step ' + (i + 1);
         if (!st.say) P(n + ' says nothing');
@@ -509,6 +606,37 @@ function check(I) {
       else if (!H.word(it.key, app)) P(n + ': ' + it.key + ' has no words in ' + title);
       if (it.src !== 'apps/usage' && USAGE_WORDS.test([it.text, it.where, grp.area].join(' '))) P(n + ' names the Usage page or counting');
     }));
+    /* the Usage page: This page and What's new only (help's patch 2) */
+    if (strict && app === 'usage') {
+      if (H.guidesFor(app).length) P('usage: the Usage page has no guides (' + H.guidesFor(app).map((g) => g.id).join(', ') + ')');
+      if (H.capsFor(app).length) P('usage: the Usage page lists no capabilities (' + H.capsFor(app).map((g) => g.area).join(', ') + ')');
+      if (H.exercisesFor(app).length) P('usage: the Usage page has no practice copy, so no exercises');
+    }
+    /* the practice copy's exercises (patch 2): each ticks itself by a done rule, and Show me finds a button this app has */
+    if (strict && (H.PRACTICE || []).indexOf(app) >= 0) {
+      const xs = H.exercisesFor(app);
+      if (xs.length < 3) P(app + ': its practice copy has ' + xs.length + ' exercise' + (xs.length === 1 ? '' : 's') + ' (three at least)');
+      xs.forEach((x) => {
+        const n = app + ': exercise ' + x.id;
+        if (!x.text) P(n + ' says nothing');
+        if (x.who != null && !H.whoValid(x.who)) P(n + '’s who "' + x.who + '" is not one of ' + WHO_LIST + ', or a sentence');
+        if (x.open) { const ok2 = String(x.open).split('@')[0]; if (ok2[0] !== '@' && !H.word(ok2, app)) P(n + ': open ' + ok2 + ' has no words in ' + title); }
+        const at = String(x.key || '').indexOf('@');
+        const key = at > 0 ? x.key.slice(0, at) : String(x.key || '');
+        /* one that saves in place ticks by the button pressed for it: its key is a button */
+        if (x.done === 'saved' && key[0] === '@') P(n + ' saves in place, so its key is the button pressed for it, not a part of the page');
+        if (!key) P(n + ' has no key for Show me');
+        else if (key[0] !== '@' && !H.word(key, app)) P(n + ': ' + key + ' has no words in ' + title);
+        const r = H.rule(x.done);
+        if (!r) P(n + ': "' + x.done + '" is not a done rule (tab:, open:, saved:, saved or seen:)');
+        else {
+          if (r.kind === 'tab' && !pages.has(r.arg)) P(n + ': tab:' + r.arg + ' is not one of ' + title + '’s pages');
+          if ((r.kind === 'open' || (r.kind === 'saved' && r.arg)) && (I.sheets || []).indexOf(r.arg) < 0) P(n + ': ' + r.kind + ':' + r.arg + ' is not a sheet the usage engine lists');
+          if (r.kind === 'seen' && !H.word(r.arg, app)) P(n + ': seen:' + r.arg + ' has no words in ' + title);
+        }
+        if (USAGE_WORDS.test(x.text || '')) P(n + ' names the Usage page or counting');
+      });
+    }
     /* the notes the build gave this board, as this check reads RELEASES.md */
     if (I.releases != null) {
       const mine = notesFor(app, readNotes(I.releases).notes);
@@ -568,6 +696,10 @@ function fixture(o) {
     'gates.menuEdit': { label: 'Edit gate', does: 'Change its name and date.', page: 'gates' } });
   H.guide('pass', { title: 'Pass a stage-gate', apps: ['exec'], steps: [{ say: 'Open Stage-gates.', key: 'exec.save', done: 'tab:gates' }, { say: 'Mark it.', key: 'gates.mark', done: 'saved:gates.done' }] });
   H.caps('Stage-gates', [{ text: 'Pass a gate by hand', who: 'edit', since: '2026-11-03', key: 'gates.mark' }, { text: 'See the plan', who: 'all', since: '2026-11-03', key: '@score-panel' }]);
+  H.from('apps/exec');
+  H.exercise('x-tab', { text: 'Open the Stage-gates tab.', key: 'exec.save', done: 'tab:gates', apps: ['exec'] });
+  H.exercise('x-mark', { text: 'Mark SG-A3 complete, with a reason.', key: 'gates.mark@SG-3', done: 'saved:gates.done@SG-3', apps: ['exec'] });
+  H.exercise('x-seen', { text: 'Find Mark complete.', key: 'gates.mark', done: 'seen:gates.mark', apps: ['exec'] });
   if (o.engine) o.engine(H);
   const releases = '# What’s new\n\n## 2026-12-08 · Hover help\napps: execution, sales\nshow: gates.mark\nRest the pointer on a button.\n\n## 2026-12-01 · A fix\napps: orders\nquiet: yes\nFixed.\n';
   const I = {
@@ -631,6 +763,33 @@ function fixtureSuite() {
   refuses({ engine: (H) => { H.from('apps/exec'); H.page('krs', { title: 'Key results', guides: ['pass'] }); }, input: (I) => { I.apps[0].pages.push('krs'); } }, 'exec: page krs needs a title and an intro', 'a page with no intro');
   refuses({ engine: (H) => { H.from('apps/exec'); H.page('krs', { title: 'Key results', intro: 'KRs.' }); }, input: (I) => { I.apps[0].pages.push('krs'); } }, 'exec: page krs has no guide', 'a page with no guide');
   eq(check(fixture({ engine: (H) => { H.from('apps/exec'); H.page('krs', { title: 'Usage', intro: 'u' }); }, input: (I) => { I.apps[0].app = 'usage'; I.apps[0].pages = ['krs']; I.releases = null; } })).filter((x) => /has no guide/.test(x)), [], 'the Usage page needs no guide');
+  /* the Usage page and the practice copies (patch 2) */
+  const asUsage = (f) => ({ engine: (H) => { H.from('apps/exec'); H.page('krs', { title: 'Its page', intro: 'u' }); if (f) f(H); }, input: (I) => { I.apps[0].app = 'usage'; I.apps[0].title = 'Usage'; I.apps[0].pages = ['krs']; I.releases = null; } });
+  refuses(asUsage((H) => { H.guide('u-g', { title: 'A guide', apps: ['usage'], steps: [{ say: 'x', key: 'exec.save', done: 'saved' }] }); }), 'usage: the Usage page has no guides (u-g)', 'a guide on the Usage page');
+  refuses(asUsage(), 'usage: the Usage page lists no capabilities (Stage-gates)', 'capabilities on the Usage page');
+  refuses(asUsage((H) => { H.exercise('u-x', { text: 'x', key: 'exec.save', done: 'saved', apps: ['usage'] }); }), 'usage: the Usage page has no practice copy, so no exercises', 'an exercise on the Usage page');
+  const ex = (id, f) => ({ engine: (H) => f(H.exerciseOf(id)) });
+  refuses({ engine: (H) => { H.exerciseOf('x-seen').apps = ['sales']; } }, 'exec: its practice copy has 2 exercises (three at least)', 'a practice copy with too few exercises');
+  refuses({ engine: (H) => { ['x-tab', 'x-mark', 'x-seen'].forEach((id) => { H.exerciseOf(id).apps = []; }); H.exerciseOf('x-tab').apps = ['exec']; } }, 'exec: its practice copy has 1 exercise (three at least)', 'one exercise');
+  refuses(ex('x-tab', (x) => { x.text = ''; }), 'exec: exercise x-tab says nothing', 'an exercise with no words');
+  refuses(ex('x-tab', (x) => { x.key = ''; }), 'exec: exercise x-tab has no key for Show me', 'an exercise with no key');
+  refuses(ex('x-mark', (x) => { x.key = 'gates.nope@SG-3'; }), 'exec: exercise x-mark: gates.nope has no words in Execution', 'an exercise whose key has no words');
+  refuses(ex('x-tab', (x) => { x.done = 'clicked:exec.save'; }), 'exec: exercise x-tab: "clicked:exec.save" is not a done rule', 'an exercise with no done rule');
+  refuses(ex('x-tab', (x) => { x.done = 'tab:krs'; }), 'exec: exercise x-tab: tab:krs is not one of Execution’s pages', 'an exercise on a tab the app hasn’t');
+  refuses(ex('x-mark', (x) => { x.done = 'open:gates.nope'; }), 'exec: exercise x-mark: open:gates.nope is not a sheet the usage engine lists', 'an exercise opening a sheet the usage engine doesn’t list');
+  refuses(ex('x-mark', (x) => { x.done = 'saved:gates.nope@SG-3'; }), 'exec: exercise x-mark: saved:gates.nope is not a sheet the usage engine lists', 'an exercise saving a sheet the usage engine doesn’t list');
+  refuses(ex('x-seen', (x) => { x.done = 'seen:gates.nope'; }), 'exec: exercise x-seen: seen:gates.nope has no words in Execution', 'an exercise seeing a key with no words');
+  refuses(ex('x-tab', (x) => { x.text = 'See it counted on the usage page.'; }), 'exec: exercise x-tab names the Usage page or counting', 'an exercise naming the Usage page');
+  eq(check(fixture({ engine: (H) => { H.exerciseOf('x-mark').key = '@score-panel'; } })), [], 'Show me may point at a part of the page (@data-k)');
+  /* patch 2: who sees an exercise or a guide (R-5), what opens first, and the pressed rule */
+  refuses(ex('x-mark', (x) => { x.who = 'owners'; }), 'exec: exercise x-mark’s who "owners" is not one of all, edit, owner, okr, lead, admin, or a sentence', 'an exercise’s who that is not one');
+  eq(check(fixture({ engine: (H) => { H.exerciseOf('x-mark').who = 'admin'; } })), [], 'an exercise for the CTO and CEO will do');
+  refuses(ex('x-mark', (x) => { x.open = 'gates.nope'; }), 'exec: exercise x-mark: open gates.nope has no words in Execution', 'an exercise opening first a button with no words');
+  eq(check(fixture({ engine: (H) => { H.exerciseOf('x-mark').open = 'gates.mark@SG-3'; } })), [], 'an exercise’s open, with its item, will do');
+  refuses(ex('x-mark', (x) => { x.done = 'saved'; x.key = '@score-panel'; }), 'exec: exercise x-mark saves in place, so its key is the button pressed for it, not a part of the page', 'an exercise saved in place keyed to a part of the page');
+  eq(check(fixture({ engine: (H) => { H.exerciseOf('x-mark').done = 'saved'; } })), [], 'an exercise saved in place, keyed to its button, will do');
+  refuses({ engine: (H) => { H.guideOf('pass').who = 'owners'; } }, 'exec: guide pass’s who "owners" is not one of all, edit, owner, okr, lead, admin, or a sentence', 'a guide’s who that is not one');
+  eq(check(fixture({ engine: (H) => { H.guideOf('pass').who = 'admin'; } })), [], 'a guide for the CTO and CEO will do');
   refuses({ engine: (H) => { H.from('apps/exec'); H.page('krs', { title: 'Key results', intro: 'KRs.', guides: ['nope'] }); }, input: (I) => { I.apps[0].pages.push('krs'); } }, 'exec: page krs’s guide nope isn’t one of Execution’s guides', 'a page naming a guide the app hasn’t');
   refuses({ engine: (H) => { H.from('apps/exec'); H.page('krs', { title: 'Key results', intro: 'The usage of KRs.', guides: ['pass'] }); }, input: (I) => { I.apps[0].pages.push('krs'); } }, 'exec: page krs names the Usage page or counting', 'a page naming the Usage page');
   const step = (i, f) => ({ engine: (H) => f(H.raw ? H.guideOf('pass').steps[i] : null) });
@@ -711,6 +870,11 @@ function scriptKeys(src) {
   }
   return out;
 }
+function templatesOf(folder) {
+  const dir = path.join(ROOT, folder);
+  if (!fs.existsSync(dir)) return '';
+  return fs.readdirSync(dir).sort().filter((f) => /\.html$/.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+}
 function scriptsOf(folder) {
   const dir = path.join(ROOT, folder);
   if (!fs.existsSync(dir)) return '';
@@ -718,10 +882,15 @@ function scriptsOf(folder) {
 }
 /* every <button> and <a> of a board's template, with where it comes from (the build's source markers) */
 function sitesOf(parsed, shellFile) {
-  const sites = [], dataKs = [];
+  const sites = [], dataKs = [], items = [];
   (function walk(n) {
     const a = n.attrs || {};
     if (typeof a['data-k'] === 'string' && a['data-k'].indexOf('{{') < 0) dataKs.push(a['data-k']);
+    if (typeof a['data-item'] === 'string') {   /* an item card's site (December 9) */
+      const hit = parsed.srcmap && parsed.srcmap[n.line];
+      const file = hit ? (hit[0] === 'shell' ? shellFile : hit[0]) : 'line ' + n.line;
+      items.push({ at: file + ':' + (hit ? hit[1] : '?'), folder: file.split('/').slice(0, 2).join('/'), tag: n.tag, attrs: a });
+    }
     if (n.tag === 'button' || n.tag === 'a') {
       const hit = parsed.srcmap && parsed.srcmap[n.line];
       const file = hit ? (hit[0] === 'shell' ? shellFile : hit[0]) : 'line ' + n.line;
@@ -729,7 +898,7 @@ function sitesOf(parsed, shellFile) {
     }
     (n.kids || []).forEach(walk);
   })(parsed.tree);
-  return { sites: sites, dataKs: dataKs };
+  return { sites: sites, dataKs: dataKs, items: items };
 }
 function realInput(dir) {
   const { load } = require('./dc.js');
@@ -737,7 +906,7 @@ function realInput(dir) {
   const rel = path.join(ROOT, 'RELEASES.md');
   const I = {
     apps: [], folders: {}, sheets: Object.keys(USG.SHEETS),
-    allPages: [].concat.apply([], APPS_ALL.map((a) => (USG.TABS[a] || []).map((t) => t[0]))),
+    allPages: [].concat.apply([], APPS_ALL.map((a) => pagesOfApp(USG, a))),
     releases: fs.existsSync(rel) ? fs.readFileSync(rel, 'utf8') : null,
     prints: { folders: {}, sources: pageSources(ROOT) },
     stamps: { reviewed: readJson('help/reviewed.json'), released: readJson('help/released.json') },
@@ -753,12 +922,13 @@ function realInput(dir) {
     const folders = [shellDir].concat((man.mods || []).map((m) => 'mods/' + m));
     const jsKeys = [];
     folders.forEach((f) => {
-      if (!I.folders[f]) I.folders[f] = { js: scriptsOf(f) };
+      if (!I.folders[f]) I.folders[f] = { js: scriptsOf(f), tpl: templatesOf(f) };
       scriptKeys(I.folders[f].js).forEach((k) => jsKeys.push({ folder: f, key: k }));
     });
     const got = sitesOf(L.parsed, man.shell);
-    I.apps.push({ app: app, title: APP_TITLES[app], off: !man.help, H: L.ns.HELP, pages: (USG.TABS[app] || []).map((t) => t[0]),
-      sites: got.sites, dataKs: got.dataKs, jsKeys: jsKeys, notes: L.ns.HELP_NOTES || [] });
+    I.apps.push({ app: app, title: APP_TITLES[app], off: !man.help, H: L.ns.HELP, pages: pagesOfApp(USG, app),
+      sites: got.sites, dataKs: got.dataKs, jsKeys: jsKeys, notes: L.ns.HELP_NOTES || [],
+      items: got.items, kinds: L.ns.ITEMS ? L.ns.ITEMS.kinds() : [], kindsFirst: L.ns.ITEMS ? L.ns.ITEMS.kinds().filter((k) => !L.ns.ITEMS.kindOf(k).build) : [] });
   });
   return I;
 }
@@ -794,11 +964,14 @@ function fuzzSuite(dir) {
     const probs = out.indexOf('PROBLEMS') >= 0 ? out.slice(out.indexOf('PROBLEMS')).split('\n').filter((l) => /^- /.test(l)) : [];
     /* help's own: a key or words missing, or a problem in help's files or its view model; anything else the walk
        finds is its module's (CONTRACT.md §8), said here and left to it */
-    const mine = probs.filter((l) => /^- HELP |mods\/help\/|kit\/help\.js|^- VIEW help:|HP\.|HELP\./.test(l));
+    const mine = probs.filter((l) => /^- HELP |mods\/help\/|kit\/help\.js|kit\/items\.js|^- VIEW help:|HP\.|HELP\.|ITEMS\./.test(l));
     const others = probs.filter((l) => mine.indexOf(l) < 0);
     ok(!!out && /^file: /m.test(out) && mine.length === 0, man.out + ': the walk of ' + FUZZ_STEPS + ' steps finds no problem of help’s' + (mine.length ? '\n     ' + mine.slice(0, 12).join('\n     ') : '') + (failed && !probs.length ? '\n     ' + out.slice(-600) : ''));
     ok(!!m && m[2] === '0' && +m[1] > 0, man.out + ': every button and link the walk rendered has a key with words (' + (m ? m[1] + ' rendered, ' + m[2] + ' without' : 'no help line') + ')');
     if (m) console.log('  ' + man.out + ': ' + m[1] + ' buttons and links rendered on the walk, ' + m[2] + ' without a key with words');
+    /* the item cards (December 9): every item site the walk rendered draws its card */
+    const mi = /^items: (\d+) item sites rendered, (\d+) with a problem$/m.exec(out);
+    ok(!!mi && mi[2] === '0' && (man.app === 'usage' || +mi[1] > 0), man.out + ': every item site the walk rendered draws its card (' + (mi ? mi[1] + ' rendered, ' + mi[2] + ' with a problem' : 'no items line') + ')');
     if (others.length) console.log('  ' + man.out + ': the walk also found, not help’s (its module’s, CONTRACT.md §8):\n    ' + others.join('\n    '));
   });
 }

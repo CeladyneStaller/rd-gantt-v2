@@ -241,7 +241,7 @@ function fmeaChips(C, ctx, p, node, path, canEdit) {
     const v = fmeaVerdict(x.verdict);
     const pr = RD.fmeaExpProgress(x);
     return {
-      code: x.code || 'EXP', word: v.chip, cls: 'fmea-x ' + F.tone(v.tone), canOpen: !!canEdit,
+      code: x.code || 'EXP', word: v.chip, cls: 'fmea-x ' + F.tone(v.tone), canOpen: !!canEdit, item: x.xid ? 'evx:' + x.xid : '',
       title: (x.code || 'EXP') + ', ' + v.label.toLowerCase() + (pr.total ? ', ' + pr.filled + ' of ' + pr.total + ' values recorded' : ''),
       open: () => FMEA.open(C, ctx, p.rid, Object.assign({}, path, { xi: xi }))
     };
@@ -317,7 +317,7 @@ function fmeaCard(C, ctx, en, gp, focus, canEdit) {
   const text = r.problem || 'Unnamed problem';
   const edit = () => FMEA.open(C, ctx, rid);
   return {
-    k: 'prob-' + rid, aria: text,
+    k: 'prob-' + rid, aria: text, item: 'risk:' + rid,
     cls: 'fmea-prob' + (resolved ? ' is-res' : '') + (focus === rid ? ' is-focus' : ''),
     /* opened from the Overview's review table or the header search: its name takes focus (and scrolls into view) */
     focus: !!focus && focus === rid,
@@ -780,3 +780,78 @@ MODS.fmea = {
     return out.slice(0, 8);
   }
 };
+
+/* ------------------------------------------------------------ the item cards (December 9; kit/items.js)
+   A risk's card (an FMEA problem): its worst open RPN, band and state, the stage-gate it sits on, its causes worst
+   first, the evidence so far and whether it happened. An evidence experiment's card (the FMEA's own, apart from the
+   logic tree's experiments): its verdict, its values by sample and what it showed. */
+function fmeaItemCtx(C, objId) {
+  const x = ITEMS.octx(C, objId);
+  return x ? { x: x, ctx: { doc: x.doc, docKey: x.docKey, objId: x.objId, obj: x.o, today: x.today, P: x.P, em: x.em } } : null;
+}
+function fmeaItemRisk(C, rid) {
+  const f = ITEMS.find(C, 'risks', rid, 'rid');
+  const k = f ? fmeaItemCtx(C, f.x.objectiveId) : null;
+  if (!k) return null;
+  const r = f.x, doc = k.ctx.doc, td = k.ctx.today;
+  const gp = (gid) => FMEA.gatePassed(doc, gid, td);
+  const u = RD.worstUnresolvedRpn(r, gp(r.gateId));
+  const resolved = r.status === 'resolved';
+  const top = u > 0 ? u : resolved ? 0 : RD.worstRpn(r);
+  const band = fmeaBand(top), st = fmeaSt(r.status);
+  const g = r.gateId ? (doc.stageGates || []).find((x) => x.id === r.gateId) : null;
+  const tag = r.gateId ? FMEA.gateLabel(doc, r.gateId) : '';
+  const sub = !r.gateId ? 'Not tied to a stage-gate' : !g ? 'Its stage-gate no longer exists'
+    : 'On ' + tag + ', ' + (g.name || g.id) + (gp(r.gateId) ? ', passed ' + F.dayAuto(g.actualDate, td) : g.plannedDate != null ? ', due ' + F.dayAuto(g.plannedDate, td) : '');
+  const causes = [];
+  (r.modes || []).forEach((m) => (m.effects || []).forEach((e) => (e.causes || []).forEach((c) => {
+    const rpn = RD.calcRpn(c.severity, c.occurrence, c.detection);
+    const res = c.status === 'resolved' || e.status === 'resolved' || m.status === 'resolved';
+    causes.push({ c: c, rpn: rpn, res: res });
+  })));
+  causes.sort((a, b) => (a.res - b.res) || (b.rpn - a.rpn));
+  const T = ITEMS.part;
+  const parts = [T.status([{ tone: band.tone, word: band.word }, { tone: st.tone, word: st.label }], [], top > 0 ? { tone: band.tone, text: 'RPN ' + top } : null)];
+  if (causes.length) {
+    parts.push(T.rows('Causes, worst first', causes.map((x) => ({
+      tone: x.res ? 'ok' : fmeaBand(x.rpn).tone, name: x.c.cause || 'Unnamed cause', value: String(x.rpn),
+      vtone: x.res ? 'mut' : fmeaBand(x.rpn).tone === 'bad' ? 'bad' : '', small: x.res ? 'Resolved' : fmeaSt(x.c.status).label
+    })), 'RPN'));
+  } else parts.push(T.facts([{ k: 'Causes', v: 'None yet' }]));
+  const facts = [];
+  if (FMEA_EXEC) {
+    const t = RD.fmeaEvidenceRollup(r);
+    if (t.total) facts.push({ k: 'Evidence', v: F.plural(t.total, 'experiment') + ': ' + [t.confirmed ? t.confirmed + ' confirmed' : '', t.refuted ? t.refuted + ' refuted' : '', t.inconclusive ? t.inconclusive + ' inconclusive' : '', t.open ? t.open + ' not concluded' : ''].filter(Boolean).join(', ') });
+  }
+  const hap = RD.raidItems(doc, 'i', r.objectiveId).filter((i) => i.from && i.from.kind === 'risk' && i.from.rid === rid);
+  if (hap.length) facts.push({ k: 'Happened', v: hap.map((i) => F.dayAuto(i.raised, td) + ': raised as I' + i.no).join('; ') });
+  if (!resolved && u === 0 && top > 0) facts.push({ k: 'Not counted', v: gp(r.gateId) ? 'Its stage-gate has passed' : 'Everything under it is resolved' });
+  if (facts.length) parts.push(T.facts(facts));
+  return { kindLabel: 'Risk', code: tag, name: r.problem || 'Unnamed problem', sub: sub, parts: parts };
+}
+/* an evidence experiment, by its xid, wherever it hangs in a problem: on a failure mode, an effect or a cause */
+function fmeaItemExp(C, xid) {
+  const docs = C.D.docs || {};
+  let hit = null;
+  Object.keys(docs).some((key) => ((docs[key] || {}).risks || []).some((r) => (r.modes || []).some((m, mi) => {
+    const look = (node, lvl, n) => { const x = RD.fmeaNodeExperiments(node).find((y) => y && y.xid === xid); if (x) hit = { r: r, x: x, lvl: lvl, n: n, node: node }; return !!x; };
+    return look(m, 'failure mode', mi + 1) || (m.effects || []).some((e, ei) => look(e, 'effect', ei + 1) || (e.causes || []).some((c, ci) => look(c, 'cause', ci + 1)));
+  })));
+  if (!hit) return null;
+  const x = hit.x, v = fmeaVerdict(x.verdict), pr = RD.fmeaExpProgress(x);
+  const nodeText = hit.lvl === 'cause' ? hit.node.cause : hit.lvl === 'effect' ? hit.node.effect : hit.node.mode;
+  const reads = x.key_reads || [], samples = x.samples || [], vals = x.values || {};
+  const T = ITEMS.part, parts = [T.status([{ tone: v.tone, word: v.label }], pr.total ? [pr.filled + ' of ' + pr.total + ' values'] : [])];
+  if (samples.length && reads.length) {
+    parts.push(T.rows(reads.map((k) => k.name || 'Key read').join(' · '), samples.map((sm) => {
+      const row = vals[sm] || {};
+      const got = reads.map((k) => { const raw = row[k.krid]; return raw == null || raw === '' ? '—' : ITEMS.withUnit(String(raw), k.unit || ''); });
+      return { name: sm, value: got.join(' · '), vtone: got.indexOf('—') >= 0 ? 'mut' : '' };
+    })));
+  }
+  if (x.verdict && x.conclusion) parts.push(T.quote(x.conclusion, 'Showed'));
+  else if (x.hypothesis) parts.push(T.quote(x.hypothesis, 'Tests'));
+  return { kindLabel: 'Evidence experiment', code: x.code || 'EXP', name: String(x.hypothesis || x.toggle || 'Experiment').replace(/\.$/, ''), sub: 'Evidence for ' + hit.lvl + ' ' + hit.n + ' · ' + (nodeText || ''), parts: parts };
+}
+ITEMS.kind('risk', { label: 'Risk', build: fmeaItemRisk });
+ITEMS.kind('evx', { label: 'Evidence experiment', build: fmeaItemExp });

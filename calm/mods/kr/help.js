@@ -8,7 +8,7 @@ HELP.words({
     find: 'change a locked key result, revise key results', page: 'krs', group: 'The panel' },
 
   /* a key result */
-  'kr.row': { label: 'A key result', does: 'Show or hide this key result’s KPIs, their targets and latest readings.', page: 'krs', group: 'A key result' },
+  'kr.row': { act: 'Click to show its KPIs', label: 'A key result', does: 'Show or hide this key result’s KPIs, their targets and latest readings.', page: 'krs', group: 'A key result' },
   'kr.menu': { label: 'More for this key result', does: 'Edit, duplicate, add or link a KPI, bring in analysis data, or delete this key result.', who: 'edit', page: 'krs', group: 'A key result' },
   'kr.edit': { label: 'Edit key result', does: 'Change its statement, how it’s tracked (KPIs, a %, or milestone steps) and its KPIs.', who: 'edit', page: 'krs', group: 'A key result', open: 'kr.menu' },
   'kr.dup': { label: 'Duplicate', does: 'Copy this key result and its KPIs, without their readings, and open the copy.', who: 'edit', page: 'krs', group: 'A key result', open: 'kr.menu' },
@@ -18,8 +18,8 @@ HELP.words({
   'kr.del': { label: 'Delete key result', does: 'Delete this key result with its KPIs and readings. You see exactly what goes, and anything linked to it, before anything is deleted.', who: 'edit',
     page: 'krs', group: 'A key result', open: 'kr.menu' },
   'kr.msEdit': { label: 'Add steps in the key result', does: 'Open the key result to list its milestone steps, their weights and due dates.', who: 'edit' },
-  'kr.msCell': { label: 'A step’s %', does: 'Change how far along this step is. Type 0 to 100 and press Enter; Escape leaves it.', who: 'edit' },
-  'kr.msOrder': { label: 'A step’s order', does: 'Open the customer order this step follows. The step is done when the order reaches it.' },
+  'kr.msCell': { act: 'Click to type its %', label: 'A step’s %', does: 'Change how far along this step is. Type 0 to 100 and press Enter; Escape leaves it.', who: 'edit' },
+  'kr.msOrder': { act: 'Click to open its order', label: 'A step’s order', does: 'Open the customer order this step follows. The step is done when the order reaches it.' },
 
   /* the key result sheet */
   'kr.sheetAddKpi': { label: 'Add KPI', does: 'Add a KPI row to this key result: what you measure, its target type, target and unit.' },

@@ -425,6 +425,14 @@ a real broker on this machine are described in `test/live/README.md`.
   exercise card whose exercises tick themselves (Execution's nine, and three to six in each other app), and
   `?guide=<id>`. A practice copy reaches no broker, counts no usage and keeps its storage under `calm-practice:`;
   Help › Guides links it, and each guide has Practice this. Help still writes nothing but this browser's storage.
+- Item summaries (December 9; `kit/items.js`, `mods/help`, claude/item-hover-cards.md, CONTRACT.md §10): resting
+  the pointer on an item (an objective, key result, KPI, stage-gate, tile, risk, assumption, issue, dependency,
+  experiment, key read, order, milestone, initiative, division, model, product, specification, component, metric)
+  shows a card after the help card's 0.48 s: what a click does there, then its summary in its page's words, in all
+  six apps. A key result's status follows the page around it (by pace on Key results, by score elsewhere); an item
+  already drawn as its summary (Planning's Overview tiles, headings, a board in the Kanban switcher) shows the first line only. Settings › Appearance ›
+  Show a summary when resting on an item turns them off, kept in this browser as `rd_item_cards`; with them off an
+  item that is a button shows its help card. Nothing is written but that.
 - A guide for new experiments (December 9): Execution's Experiments tab has Add an experiment with key reads and
   possible results beside Conclude the current step. It points at Add experiment, Add key read and Add result in
   turn and says what to fill in for each.

@@ -4,30 +4,30 @@
       <div class="pgt-trow">
         <span class="pgt-tl">Collapse to</span>
         <div class="seg" role="group" aria-label="Collapse to">
-          <sc-for list="{{pgt.levels}}" as="l" hint-placeholder-count="4"><button type="button" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for>
-          <button type="button" aria-pressed="{{pgt.expandOn}}" onClick="{{pgt.expandAll}}">Expand all</button>
+          <sc-for list="{{pgt.levels}}" as="l" hint-placeholder-count="4"><button data-help="pgt.level" type="button" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for>
+          <button data-help="pgt.expandAll" type="button" aria-pressed="{{pgt.expandOn}}" onClick="{{pgt.expandAll}}">Expand all</button>
         </div>
         <span class="pgt-vsep" aria-hidden="true"></span>
         <span class="pgt-tl">Show</span>
-        <button class="{{pgt.activeCls}}" type="button" aria-pressed="{{pgt.activeOn}}" title="Hide completed work and anything outside its planned window. An initiative disappears once none of its objectives are active." onClick="{{pgt.toggleActive}}">Active only</button>
-        <sc-if value="{{pgt.hasPaused}}" hint-placeholder-val="{{true}}"><button class="{{pgt.pausedCls}}" type="button" aria-pressed="{{pgt.pausedOn}}" title="{{pgt.pausedTitle}}" onClick="{{pgt.togglePaused}}">{{pgt.pausedLabel}}</button></sc-if>
-        <sc-if value="{{pgt.hasTent}}" hint-placeholder-val="{{false}}"><button class="{{pgt.tentCls}}" type="button" aria-pressed="{{pgt.tentOn}}" title="{{pgt.tentTitle}}" onClick="{{pgt.toggleTent}}">{{pgt.tentLabel}}</button></sc-if>
-        <sc-if value="{{pgt.hasDropped}}" hint-placeholder-val="{{false}}"><button class="{{pgt.droppedCls}}" type="button" aria-pressed="{{pgt.droppedOn}}" title="{{pgt.droppedTitle}}" onClick="{{pgt.toggleDropped}}">{{pgt.droppedLabel}}</button></sc-if>
-        <button class="{{pgt.tfCls}}" type="button" aria-pressed="{{pgt.tfOn}}" title="Limit the chart to the quarters selected below. Off, the axis spans all work. The axis keeps a week of slack each side of the selection." onClick="{{pgt.toggleTf}}">Timeframe</button>
+        <button data-help="pgt.activeOnly" class="{{pgt.activeCls}}" type="button" aria-pressed="{{pgt.activeOn}}" onClick="{{pgt.toggleActive}}">Active only</button>
+        <sc-if value="{{pgt.hasPaused}}" hint-placeholder-val="{{true}}"><button data-help="pgt.showPaused" class="{{pgt.pausedCls}}" type="button" aria-pressed="{{pgt.pausedOn}}" onClick="{{pgt.togglePaused}}">{{pgt.pausedLabel}}</button></sc-if>
+        <sc-if value="{{pgt.hasTent}}" hint-placeholder-val="{{false}}"><button data-help="pgt.showTent" class="{{pgt.tentCls}}" type="button" aria-pressed="{{pgt.tentOn}}" onClick="{{pgt.toggleTent}}">{{pgt.tentLabel}}</button></sc-if>
+        <sc-if value="{{pgt.hasDropped}}" hint-placeholder-val="{{false}}"><button data-help="pgt.showDropped" class="{{pgt.droppedCls}}" type="button" aria-pressed="{{pgt.droppedOn}}" onClick="{{pgt.toggleDropped}}">{{pgt.droppedLabel}}</button></sc-if>
+        <button data-help="pgt.timeframe" class="{{pgt.tfCls}}" type="button" aria-pressed="{{pgt.tfOn}}" onClick="{{pgt.toggleTf}}">Timeframe</button>
       </div>
       <div class="{{pgt.tfGridCls}}" role="group" aria-label="Timeframe quarters">
         <sc-for list="{{pgt.years}}" as="y" hint-placeholder-count="2">
           <div class="pgt-tfg">
-            <button class="{{y.cls}}" type="button" aria-pressed="{{y.on}}" aria-label="{{y.aria}}" title="{{y.title}}" onClick="{{y.pick}}">{{y.label}}</button>
-            <sc-for list="{{y.qs}}" as="q" hint-placeholder-count="4"><button class="{{q.cls}}" type="button" aria-pressed="{{q.on}}" aria-label="{{q.aria}}" title="{{q.title}}" onClick="{{q.pick}}">{{q.label}}</button></sc-for>
+            <button data-help="pgt.tfYear" class="{{y.cls}}" type="button" aria-pressed="{{y.on}}" aria-label="{{y.aria}}" data-note="{{y.title}}" onClick="{{y.pick}}">{{y.label}}</button>
+            <sc-for list="{{y.qs}}" as="q" hint-placeholder-count="4"><button data-help="pgt.tfQuarter" data-hid="{{q.id}}" class="{{q.cls}}" type="button" aria-pressed="{{q.on}}" aria-label="{{q.aria}}" data-note="{{q.title}}" onClick="{{q.pick}}">{{q.label}}</button></sc-for>
           </div>
         </sc-for>
         <div class="pgt-tfnote">
           <span class="pgt-range">{{pgt.rangeLabel}}</span>
           <sc-if value="{{pgt.tfHintOff}}" hint-placeholder-val="{{true}}"><span class="hint">Turn on Timeframe to limit the chart to these quarters.</span></sc-if>
           <sc-if value="{{pgt.tfHintNone}}" hint-placeholder-val="{{false}}"><span class="hint">Nothing selected, so the chart shows the current quarter.</span></sc-if>
-          <sc-if value="{{pgt.tfCanClear}}" hint-placeholder-val="{{false}}"><button class="btn xs q" type="button" onClick="{{pgt.clearTf}}">Clear</button></sc-if>
-          <button class="btn xs q" type="button" title="Choose which years the grid offers, in Settings" onClick="{{pgt.yearsGo}}">Change years</button>
+          <sc-if value="{{pgt.tfCanClear}}" hint-placeholder-val="{{false}}"><button data-help="pgt.tfClear" class="btn xs q" type="button" onClick="{{pgt.clearTf}}">Clear</button></sc-if>
+          <button data-help="pgt.tfYears" class="btn xs q" type="button" onClick="{{pgt.yearsGo}}">Change years</button>
         </div>
       </div>
     </div>
@@ -48,17 +48,17 @@
         <sc-for list="{{pgt.rows}}" as="r" hint-placeholder-count="12">
           <div class="{{r.cls}}" data-k="{{r.dk}}">
             <div class="pgt-lab" style="{{r.pad}}">
-              <sc-if value="{{r.hasChev}}" hint-placeholder-val="{{false}}"><button class="{{r.chevCls}}" type="button" aria-expanded="{{r.open}}" aria-label="{{r.chevLabel}}" title="{{r.chevLabel}}" onClick="{{r.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if>
+              <sc-if value="{{r.hasChev}}" hint-placeholder-val="{{false}}"><button data-help="pgt.rowToggle" data-hid="{{r.id}}" class="{{r.chevCls}}" type="button" aria-expanded="{{r.open}}" aria-label="{{r.chevLabel}}" onClick="{{r.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if>
               <sc-if value="{{r.noChev}}" hint-placeholder-val="{{true}}"><span class="pgt-sp" aria-hidden="true"></span></sc-if>
               <sc-if value="{{r.hasDot}}" hint-placeholder-val="{{true}}"><span class="{{r.dotCls}}" aria-hidden="true"></span></sc-if>
               <sc-if value="{{r.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag pgt-tag">{{r.tag}}</span></sc-if>
-              <sc-if value="{{r.link}}" hint-placeholder-val="{{true}}"><button class="{{r.nameCls}}" type="button" title="{{r.name}}" onClick="{{r.pick}}">{{r.name}}</button></sc-if>
+              <sc-if value="{{r.link}}" hint-placeholder-val="{{true}}"><button data-help="pgt.rowPick" data-hid="{{r.id}}" data-item="{{r.item}}" class="{{r.nameCls}}" type="button" data-note="{{r.name}}" onClick="{{r.pick}}">{{r.name}}</button></sc-if>
               <sc-if value="{{r.plain}}" hint-placeholder-val="{{false}}"><span class="{{r.nameCls}}" title="{{r.name}}">{{r.name}}</span></sc-if>
               <sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}"><span class="pgt-sub">{{r.sub}}</span></sc-if>
               <sc-if value="{{r.hasActs}}" hint-placeholder-val="{{false}}">
                 <span class="pgt-acts">
                   <sc-for list="{{r.acts}}" as="a" hint-placeholder-count="3">
-                    <button class="btn xs ic q" type="button" aria-label="{{a.label}}" title="{{a.label}}" onClick="{{a.fn}}">
+                    <button data-help="{{a.help}}" class="btn xs ic q" type="button" aria-label="{{a.label}}" onClick="{{a.fn}}">
                       <sc-if value="{{a.isEdit}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></sc-if>
                       <sc-if value="{{a.isAdd}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></sc-if>
                       <sc-if value="{{a.isAddMs}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l5 5-5 5-5-5z"></path><path d="M18 13v7M14.5 16.5h7"></path></svg></sc-if>
@@ -70,7 +70,7 @@
             </div>
             <div class="pgt-trk">
               <sc-for list="{{r.shapes}}" as="s" hint-placeholder-count="2"><div class="{{s.cls}}" style="{{s.style}}" title="{{s.title}}"><sc-if value="{{s.hasTxt}}" hint-placeholder-val="{{false}}"><span class="pgt-sqn">{{s.txt}}</span></sc-if></div></sc-for>
-              <sc-if value="{{r.hasHit}}" hint-placeholder-val="{{true}}"><button class="{{r.hit.cls}}" type="button" style="{{r.hit.style}}" aria-label="{{r.hit.label}}" title="{{r.hit.title}}" onClick="{{r.hit.click}}" onPointerDown="{{r.hit.down}}" onPointerMove="{{r.hit.move}}" onPointerUp="{{r.hit.up}}" onPointerCancel="{{r.hit.cancel}}"></button></sc-if>
+              <sc-if value="{{r.hasHit}}" hint-placeholder-val="{{true}}"><button data-help="pgt.bar" data-hid="{{r.id}}" data-item="{{r.item}}" data-item-drag="{{r.hit.drag}}" class="{{r.hit.cls}}" type="button" style="{{r.hit.style}}" aria-label="{{r.hit.label}}" data-note="{{r.hit.title}}" onClick="{{r.hit.click}}" onPointerDown="{{r.hit.down}}" onPointerMove="{{r.hit.move}}" onPointerUp="{{r.hit.up}}" onPointerCancel="{{r.hit.cancel}}"></button></sc-if>
             </div>
           </div>
         </sc-for>
@@ -78,13 +78,13 @@
           <div class="pop pgt-pop" role="dialog" aria-label="{{pgt.pop.name}}" style="{{pgt.pop.style}}" data-k="gantt-details">
             <div class="row top">
               <div class="col g2 grow"><span class="pgt-ptitle">{{pgt.pop.name}}</span><span class="sub">{{pgt.pop.where}}</span></div>
-              <button class="btn xs ic q" type="button" aria-label="Close details" title="Close details" onClick="{{pgt.pop.close}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+              <button data-help="pgt.popClose" class="btn xs ic q" type="button" aria-label="Close details" onClick="{{pgt.pop.close}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
             </div>
             <div class="kv"><sc-for list="{{pgt.pop.facts}}" as="f" hint-placeholder-count="4"><span class="k">{{f.k}}</span><span class="{{f.cls}}">{{f.v}}</span></sc-for></div>
             <sc-if value="{{pgt.pop.hasActs}}" hint-placeholder-val="{{true}}">
               <div class="row wrap g4">
-                <sc-for list="{{pgt.pop.acts}}" as="a" hint-placeholder-count="3"><button class="{{a.cls}}" type="button" onClick="{{a.fn}}">{{a.label}}</button></sc-for>
-                <sc-if value="{{pgt.pop.hasHandoff}}" hint-placeholder-val="{{false}}"><a class="btn pri sm push" href="{{pgt.pop.handoffHref}}" onClick="{{pgt.pop.handoff}}">{{pgt.pop.handoffLabel}}</a></sc-if>
+                <sc-for list="{{pgt.pop.acts}}" as="a" hint-placeholder-count="3"><button data-help="{{a.help}}" class="{{a.cls}}" type="button" onClick="{{a.fn}}">{{a.label}}</button></sc-for>
+                <sc-if value="{{pgt.pop.hasHandoff}}" hint-placeholder-val="{{false}}"><a data-help="pgt.popOpenApp" class="btn pri sm push" href="{{pgt.pop.handoffHref}}" onClick="{{pgt.pop.handoff}}">{{pgt.pop.handoffLabel}}</a></sc-if>
               </div>
             </sc-if>
           </div>

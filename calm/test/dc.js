@@ -66,7 +66,7 @@ function load(file) {
   const parsed = JSON.parse(execFileSync(PY, [path.join(__dirname, 'parse.py'), abs], { maxBuffer: 1 << 28 }).toString());
   installGlobals();
   /* the board's script scope also holds the modules' public namespaces; hand them to tests as s.ns */
-  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'NET', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP'];
+  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'NET', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP', 'ITEMS', 'RAID'];
   const tail = '\n;return { C: (typeof Component!=="undefined"&&Component)||undefined, ns: {' + NAMES.map((n) => n + ': (typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined)').join(', ') + '} };';
   const got = new Function('DCLogic', 'StreamableLogic', 'React', parsed.script + tail)(DCLogic, DCLogic, {});
   const Component = got.C;
@@ -275,7 +275,7 @@ function withinOk(el, w) {
 let PASS = 0, FAIL = 0;
 /* help (CONTRACT §10): every button and link a suite renders in a help-on app carries a key with words, and a
    disabled one says why. Collected on every render; done() adds one assertion per suite run. */
-const HELP_SEEN = { on: false, n: 0, miss: new Map() };
+const HELP_SEEN = { on: false, n: 0, miss: new Map(), items: 0, itemMiss: new Map(), built: new Set() };
 const HELP_BACKDROPS = ['Close menu', 'Close panel'];
 function helpScan(sim) {
   const H = sim.ns.HELP;
@@ -294,9 +294,44 @@ function helpScan(sim) {
     const dis = el.attrs.disabled;
     if (dis && dis !== 'false' && !el.attrs['data-off']) { const w = H.word(key, app); if (!w || !w.off) say(key + ' is disabled with no off words and no data-off'); }
   });
+  itemScan(sim, H, app);
+}
+/* the item cards (December 9, kit/items.js): every item site rendered names a kind this app has, words for its
+   first line (act), and draws its card; a kind with no summary is marked first line only. Each item's card is built
+   once a board, the first time it renders. */
+function itemScan(sim, H, app) {
+  const I = sim.ns.ITEMS;
+  if (!I) return;
+  sim.els.forEach((el) => {
+    const v = el.attrs['data-item'];
+    if (v == null || v === '' || v === false) return;
+    HELP_SEEN.items++;
+    const say = (why) => { if (!HELP_SEEN.itemMiss.has(why)) HELP_SEEN.itemMiss.set(why, where(sim.parsed, 'line ' + el.line)); };
+    const p = I.parse(v);
+    if (!p) return say('data-item "' + v + '" is not kind:id');
+    const K = I.kindOf(p.kind);
+    if (!K) return say('item kind "' + p.kind + '" has no ITEMS.kind in ' + app);
+    const wk = el.attrs['data-help'] || el.attrs['data-item-at'];
+    if (!wk || wk === 'none') return say(v + ' has no data-help or data-item-at for its first line');
+    const w = H.word(wk, app);
+    if (!w) return say(wk + ' (an item site) has no words');
+    if (!w.act && !el.attrs['data-item-act']) say(wk + ' (an item site) has no act words for its first line');
+    const first = el.attrs['data-item-first'] === '1' || el.attrs['data-item-first'] === 1;
+    if (!K.build && !first) return say(v + ': kind ' + p.kind + ' has no summary, so its site needs data-item-first="1"');
+    if (first || !K.build) return;
+    const once = sim.file + '|' + v + '|' + wk;
+    if (HELP_SEEN.built.has(once)) return;
+    HELP_SEEN.built.add(once);
+    try { if (!I.card(sim.c, p.kind, p.id, { key: wk, page: '', app: app })) say(v + ' draws no card'); }
+    catch (e) { say(v + ': its card throws ' + e.message); }
+  });
 }
 function helpDone() {
   if (!HELP_SEEN.on) return;
+  if (HELP_SEEN.items) {
+    if (!HELP_SEEN.itemMiss.size) PASS++;
+    else { FAIL++; console.log('FAIL items: ' + HELP_SEEN.itemMiss.size + ' item sites rendered with a problem\n   ' + [...HELP_SEEN.itemMiss].slice(0, 12).map((x) => x[0] + ' (' + x[1] + ')').join('\n   ')); }
+  }
   if (!HELP_SEEN.miss.size) { PASS++; return; }
   FAIL++;
   console.log('FAIL help: ' + HELP_SEEN.miss.size + ' of the buttons and links rendered lack a key with words\n   ' +

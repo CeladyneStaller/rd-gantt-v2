@@ -1076,7 +1076,7 @@ const ETB = (function () {
     const reach = X.computeReachability(view);
     const story = root ? X.traversedPath(view).map((s, i) => {
       const tp = s.terminal ? termPill(s.terminal, types) : null;
-      return { first: i === 0, notFirst: i > 0, code: s.code || s.experimentId, result: s.pending ? 'Awaiting result' : (s.resultLabel || ''), pending: !!s.pending, hasTerm: !!tp, term: tp ? tp.text : '', termCls: tp ? tp.cls : '', open: () => E.open(C, ctx, entry.tid, s.experimentId) };
+      return { item: 'exp:' + ctx.objId + '|' + entry.tid + '|' + s.experimentId, first: i === 0, notFirst: i > 0, code: s.code || s.experimentId, result: s.pending ? 'Awaiting result' : (s.resultLabel || ''), pending: !!s.pending, hasTerm: !!tp, term: tp ? tp.text : '', termCls: tp ? tp.cls : '', open: () => E.open(C, ctx, entry.tid, s.experimentId) };
     }) : [];
     const accAll = X.collectAccomplishments(view);
     const cleared = accAll.filter((a) => a.realized).length;
@@ -1098,7 +1098,7 @@ const ETB = (function () {
       }
       const src = exp.repeat_of ? exps[exp.repeat_of] : null;
       items.push({
-        isNode: true, isResult: false, isNote: false, isHead: false, indent: indent(depth), key: 'ol-' + eid,
+        isNode: true, isResult: false, isNote: false, isHead: false, indent: indent(depth), key: 'ol-' + eid, item: 'exp:' + ctx.objId + '|' + entry.tid + '|' + eid,
         cls: 'etb-on r-' + (r || 'none'),
         code: exp.code || eid, name: exp.name || '', statusW: E.statusWord(exp.status || 'planned'), statusCls: E.statusCls(exp.status || 'planned'),
         hasReach: !!r, reachW: r ? E.REACH[r] : '',
@@ -1318,6 +1318,7 @@ const ETB = (function () {
       b.isPillBtn = EXEC && b.isPill && !!(n.expId && n.resultId);
       b.isStatic = !b.isExp && !b.isPillBtn;
       if (b.isExp) {
+        b.item = 'exp:' + ctx.objId + '|' + entry.tid + '|' + n.id;   /* the item card (mods/help) */
         b.open = () => { if (C._etbMoved) { C._etbMoved = false; return; } E.open(C, ctx, entry.tid, n.id); };
         b.down = (e) => { if (e && e.button) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* not capturable */ } const o = offs[n.id] || {}; C._etbDrag = { key: key, id: n.id, x0: e.clientX, y0: e.clientY, ox: o.dx || 0, oy: o.dy || 0, z: z, moved: false }; C._etbMoved = false; };
         b.move = (e) => {
@@ -1890,4 +1891,97 @@ const ETB = (function () {
       return out.slice(0, 12);
     }
   };
+})(ETB);
+
+/* ============================================================================
+   The item cards (December 9; kit/items.js): a logic-tree experiment's card (what it tests, where it stands, its
+   key reads and what they are trending toward) and a logic tree's (its experiments, the current step and what it
+   has matched). Item ids carry the objective and the tree: 'exp:<objective>|<tree>|<experiment>',
+   'tree:<objective>|<tree>'. The FMEA's evidence experiments are another kind ('evx', mods/fmea).
+   ========================================================================== */
+(function (E) {
+  const X = E.core;
+  E.itemOf = function (C, id) {
+    const p = String(id).split('|');
+    const x = ITEMS.octx(C, p[0]);
+    if (!x) return null;
+    const ctx = { doc: x.doc, docKey: x.docKey, divId: x.divId, objId: x.objId, obj: x.o, today: x.today, em: x.em, P: x.P };
+    const T = E.trees(C, ctx);
+    const entry = T.list.find((t) => t.tid === p[1]) || null;
+    if (!entry) return null;
+    return { p: p, x: x, ctx: ctx, T: T, entry: entry, exp: p[2] ? entry.view.experiments[p[2]] || null : null };
+  };
+  /* where the trending strip says it stands (mods/step), when the current step's module is on the page */
+  function stripAtt(C, ctx, e) {
+    if (typeof STEP === 'undefined' || !STEP || typeof STEP.strip !== 'function' || !E.EXEC) return null;
+    let s = null;
+    try { s = STEP.strip(C, ctx, e); } catch (err) { s = null; }
+    if (!s || s.tone === 'none') return null;
+    const m = /^(Matched|Trending toward): (.*)$/.exec(s.head);
+    if (m && m[1] === 'Matched') return ITEMS.part.att('ok', [{ t: 'Matched: ' + m[2] + '.', b: true }, { t: ' Ready to conclude.' }], 'check');
+    if (m) return ITEMS.part.att('warn', [{ t: 'Trending toward: ', b: true }, { t: m[2] + ', provisional' }], 'trend');
+    return ITEMS.part.att(s.tone === 'warn' ? 'warn' : 'info', [{ t: s.head, b: true }].concat(s.sub ? [{ t: ' ' + s.sub }] : []), 'trend');
+  }
+  function outcomeAtt(e) {
+    const ao = e.actual_outcome;
+    if (!ao) return null;
+    const r = (e.possible_results || []).find((y) => y.id === ao.result_id);
+    const label = r ? r.label : ao.result_id === 'inconclusive' ? 'Inconclusive' : 'Another result';
+    return ITEMS.part.att(ao.result_id === 'inconclusive' ? 'warn' : 'ok', [{ t: 'Concluded: ', b: true }, { t: label }], 'check');
+  }
+  function expItem(C, id) {
+    const f = E.itemOf(C, id);
+    if (!f || !f.exp) return null;
+    const e = f.exp, ctx = f.ctx, view = f.entry.view;
+    const st = E.derivedStatus(C, ctx, e);
+    let parent = '';
+    Object.keys(view.experiments || {}).some((k) => {
+      const pe = view.experiments[k];
+      const r = (pe.possible_results || []).find((y) => (y.next_experiment_ids || []).indexOf(e.id) >= 0);
+      if (r) parent = 'after ' + (pe.code || pe.id) + ' › ' + (r.label || 'a result');
+      return !!r;
+    });
+    const reach = X.computeReachability(view)[e.id];
+    const T = ITEMS.part;
+    const parts = [T.status([{ tone: E.STATUS_TONE[st] || 'none', word: E.statusWord(st) }], reach && reach !== 'active' ? [E.REACH[reach] || reach] : [])];
+    if (e.hypothesis) parts.push(T.quote(e.hypothesis, 'Hypothesis'));
+    const krs = e.key_reads || [];
+    if (krs.length) {
+      let measured = 0;
+      parts.push(T.rows('Key reads', krs.map((k) => {
+        const c = E.krCurrent(C, ctx, e, k), want = c.sample && c.sample.expected;
+        if (c.n) measured++;
+        return { tone: c.value == null ? 'none' : c.complete ? 'ok' : 'warn', name: E.krName(C, ctx, k), value: c.value == null ? 'No read' : X.fmt(c.value), vtone: c.value == null ? 'mut' : '', small: E.krCrit(C, ctx, k) + (want ? ' · ' + c.n + ' of ' + want : '') };
+      }), measured + ' of ' + krs.length + ' measured'));
+    }
+    const att = outcomeAtt(e) || (st !== 'planned' ? stripAtt(C, ctx, e) : null);
+    if (att) parts.push(att);
+    return { kindLabel: 'Experiment', code: e.code || e.id, name: e.name || 'Untitled experiment', sub: (f.entry.name || 'Tree') + ' · ' + (parent || (e.id === view.root_experiment_id ? 'where the tree starts' : 'not reached from another experiment')), parts: parts };
+  }
+  function treeItem(C, id) {
+    const f = E.itemOf(C, id);
+    if (!f) return null;
+    const view = f.entry.view, ctx = f.ctx;
+    const ids = Object.keys(view.experiments || {});
+    const reach = X.computeReachability(view);
+    const count = { active: 0, pending: 0, not_pursued: 0 };
+    ids.forEach((k) => { const r = reach[k] || 'pending'; count[r] = (count[r] || 0) + 1; });
+    const sts = ids.map((k) => E.derivedStatus(C, ctx, view.experiments[k]));
+    const term = X.terminalReached(view);
+    const errs = X.validateTree(view).filter((i) => i.level === 'error').length;
+    const word = term.reached ? 'Ended: ' + (term.label || 'a terminal') : !ids.length ? 'No experiments yet' : sts.some((s) => s !== 'planned') ? 'In progress' : 'Planned';
+    const tone = term.reached ? E.termTone({ type: term.type }, view.terminal_types) : !ids.length ? 'none' : sts.some((s) => s !== 'planned') ? 'info' : 'none';
+    const cur = E.current(f.entry);
+    const T = ITEMS.part;
+    const facts = [{ k: 'Experiments', v: ids.length ? ids.length + ': ' + F.list([count.active ? count.active + ' active' : '', count.pending ? count.pending + ' pending' : '', count.not_pursued ? count.not_pursued + ' not pursued' : '']) : 'None yet' }];
+    if (cur.length) facts.push({ k: cur.length === 1 ? 'Current step' : 'Current steps', v: [].concat.apply([], cur.slice(0, 3).map((e, i) => [{ t: e.code || e.id, code: true }, { t: (e.name || 'Untitled') + (i < Math.min(cur.length, 3) - 1 ? '; ' : '') }])) });
+    if (cur.length) facts.push({ k: 'Next steps', v: E.range(f.entry).text });
+    const parts = [T.status([{ tone: tone, word: word }], [errs ? F.plural(errs, 'error') : 'No errors']), T.facts(facts)];
+    const att = cur.length === 1 ? stripAtt(C, ctx, cur[0]) : null;
+    if (att) parts.push(att);
+    const active = f.T.activeTid === f.entry.tid;
+    return { kindLabel: 'Logic tree', act: active ? 'Click to show it' : '', name: f.entry.name || 'Tree', sub: 'Logic tree of this objective' + (active ? ', shown now' : ''), parts: parts };
+  }
+  ITEMS.kind('exp', { label: 'Experiment', build: expItem });
+  ITEMS.kind('tree', { label: 'Logic tree', build: treeItem });
 })(ETB);

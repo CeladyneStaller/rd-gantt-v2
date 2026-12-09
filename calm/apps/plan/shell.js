@@ -81,6 +81,8 @@
      sign-in is visible.
    ========================================================================== */
 const PLAN_TABS = [['overview', 'Overview'], ['structure', 'Structure'], ['gantt', 'Gantt'], ['milestones', 'Milestones']];
+/* each page's help key (CONTRACT.md §10) */
+const PLAN_TAB_HKEYS = { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones' };
 const PLAN_HUB = 'https://celadynestaller.github.io/CeladyneHQ/';
 const PLAN_URL = PLAN_HUB + 'planning_app.html';
 const PLAN_DIMS = [['unit', 'Unit'], ['division', 'Division'], ['product', 'Product'], ['model', 'Model'], ['quarter', 'Quarter'], ['owner', 'Owner'], ['initiative', 'Initiative']];
@@ -786,7 +788,7 @@ function APP_SHELL(C, ctx) {
   const top = C.sheet();
   const out = {
     me: C.meVM(),
-    tabs: PLAN_TABS.map((x) => ({ label: x[1], cls: ctx.tab === x[0] ? 'tab on' : 'tab', navCls: ctx.tab === x[0] ? 'nav on' : 'nav', cur: ctx.tab === x[0] ? 'page' : undefined, pick: () => C.setState({ tab: x[0], menu: '', sheets: [] }) })),
+    tabs: PLAN_TABS.map((x) => ({ label: x[1], help: PLAN_TAB_HKEYS[x[0]], cls: ctx.tab === x[0] ? 'tab on' : 'tab', navCls: ctx.tab === x[0] ? 'nav on' : 'nav', cur: ctx.tab === x[0] ? 'page' : undefined, pick: () => C.setState({ tab: x[0], menu: '', sheets: [] }) })),
     t: t,
     tabName: cur[1],
     pageCls: 'page pl-page' + (ctx.tab === 'gantt' ? ' wide' : ''),
@@ -996,3 +998,156 @@ function planLiveSettingsVM(C, ctx) {
     link: planLinkVM(C, ctx)
   };
 }
+/* help (CONTRACT.md §10): is the objective whose bar is picked on the Gantt locked? A guide step that moves planned dates
+   then says where the change goes (a locked bar doesn't drag: its dates change in Edit objective, with a reason) */
+function APP_HELP_LOCKED(C) {
+  const sel = C.state.pg_sel && C.isMenu('pgt.pop') ? String(C.state.pg_sel) : '';
+  const m = /^(?:objective|objptr):([^@]+)/.exec(sel);
+  return !!(m && typeof PLK !== 'undefined' && PLK.lockedObj(C, m[1]));
+}
+
+/* ------------------------------------------------------------ the item cards (December 9; kit/items.js)
+   Planning's own kinds: a milestone, an initiative, a division, a unit, a product and a model, in the words its
+   tiles and Structure use. The objective's card is the kit's (the same in Execution and Sales). Its Overview tiles
+   and division cards are already their summary, so there they draw the first line only (H-5). Planning's design
+   rules hold here too (test/audit_a3.js): commas, not middle dots, and a milestone's code, not a diamond. */
+function planItemScore(T, sc, word, line) { const b = RD.band(sc); return T.score(F.score(sc), PLAN.tone(b), word || PLAN.word(b), line ? [line] : [], true); }
+function planItemSpan(list, td) {
+  let s = null, e = null;
+  list.forEach((x) => { if (x.plannedStart != null && (s == null || x.plannedStart < s)) s = x.plannedStart; if (x.plannedEnd != null && (e == null || x.plannedEnd > e)) e = x.plannedEnd; });
+  return s != null && e != null ? F.dayAuto(s, td) + ' to ' + F.dayAuto(e, td) : '';
+}
+function planItemQuarters(P, em, axis, id) {
+  const qs = RD.boundsOf(axis, id, P);
+  const segs = [];
+  qs.forEach((q, i) => { const s = RD.score(axis, id, P, em, q); if (i) segs.push({ t: ', ' }); segs.push({ t: F.q(q) + ' ' }); segs.push(s == null ? { t: '—' } : { t: F.score(s), b: true, tone: PLAN.tone(RD.band(s)) }); });
+  return segs;
+}
+function planItemMs(C, id, at) {
+  const ctx = C.ctx, P = ctx.P, em = ctx.em, td = ctx.today;
+  const m = PLAN.byId(P, 'milestone', id);
+  if (!m) return null;
+  const T = ITEMS.part;
+  const init = PLAN.byId(P, 'initiative', m.initiativeId);
+  const prod = PLAN.byId(P, 'product', PMS.productOf(P, m));
+  const model = init && init.modelId ? PLAN.byId(P, 'model', init.modelId) : null;
+  const achieved = RD.milestoneAchieved(m, em);
+  const sc = achieved ? 100 : RD.milestoneScore(m.id, em);
+  const casc = ctx.casc();
+  const eff = casc && casc.milestoneEffective ? casc.milestoneEffective[m.id] : null;
+  const slip = !achieved && m.plannedDate != null && eff != null && isFinite(eff) ? eff - m.plannedDate : 0;
+  const tags = [];
+  const st = PLAN.msState(P, m.id);
+  if (st && st.status && st.status !== 'active' && !achieved) tags.push(F.cap(st.status));
+  const tc = TENT.of(P, 'milestone', m.id);
+  if (tc.status !== 'committed') tags.push(tc.status === 'dropped' ? 'Dropped' : 'Tentative');
+  const parts = [];
+  if (tags.length) parts.push(T.status([], tags));
+  parts.push(planItemScore(T, sc, achieved ? 'Achieved' : null, achieved ? (m.completedDate != null ? 'Done ' + F.dayAuto(m.completedDate, td) : 'Achieved') : m.plannedDate != null ? 'Pending, ' + (m.plannedDate === td ? 'due today' : F.rel(m.plannedDate, td)) : 'No planned date'));
+  parts.push(T.facts([
+    { k: 'Planned', v: m.plannedDate == null ? 'No date yet' : [{ t: F.dayAuto(m.plannedDate, td) }].concat(slip > 0 ? [{ t: ', effective ' }, { t: F.dayAuto(eff, td) + ', ' + F.plural(slip, 'day') + ' later', tone: 'bad' }] : []) },
+    { k: 'TRL / MRL', v: m.trl != null || m.mrl != null ? (m.trl != null ? m.trl : '—') + ' / ' + (m.mrl != null ? m.mrl : '—') : '' }
+  ]));
+  const doc = init ? PLAN.docOf(C.D, init.divisionId) : null;
+  const kk = povMsKpis(P, doc, m.id);
+  if (kk.length) parts.push(T.rows(kk.length === 1 ? 'KPI' : 'KPIs', kk.map((k) => { const r = povKpiRow(k, ctx.pool, em); const t = r.dotCls.replace(/^dot t-/, ''); return { tone: t, name: r.name, value: r.cur, vtone: r.cur === '—' ? 'mut' : t === 'bad' || t === 'warn' ? t : '', small: r.tgt }; })));
+  return {
+    kindLabel: 'Milestone', act: at.key === 'pms.edit' ? (ctx.ro ? 'Click to see its lineage' : 'Click to open in the editor') : '',
+    code: PMS.number(P, m), name: m.name || m.id,
+    sub: (init ? init.name : 'No initiative') + (prod || model ? ', for ' + [prod ? prod.name : '', model ? model.name : ''].filter(Boolean).join(' ') : ''), parts: parts
+  };
+}
+function planItemInit(C, id) {
+  const ctx = C.ctx, P = ctx.P, em = ctx.em, td = ctx.today;
+  const i = PLAN.byId(P, 'initiative', id);
+  if (!i) return null;
+  const T = ITEMS.part, casc = ctx.casc();
+  const div = PLAN.byId(P, 'division', i.divisionId);
+  const sc = RD.rollupInitiative(i.id, P, em);
+  const pe = casc && casc.initiativeProjectedEnd ? casc.initiativeProjectedEnd[i.id] : null;
+  const objs = PLAN.byOrder((P.objectives || []).filter((o) => o.initiativeId === i.id));
+  const mss = (P.milestones || []).filter((m) => m.initiativeId === i.id).sort((a, b) => (a.plannedDate == null ? 1e9 : a.plannedDate) - (b.plannedDate == null ? 1e9 : b.plannedDate));
+  const rows = objs.map((o) => {
+    const es = PLAN.objEnd(C.D, o), s = RD.rollupObjective(o.id, P, em), t = PLAN.tone(RD.band(s));
+    const started = o.plannedStart == null || o.plannedStart <= td;
+    return { tone: es ? (es.status === 'abandoned' ? 'none' : 'ok') : t, name: o.statement || o.id, value: es ? (es.status === 'abandoned' ? 'Abandoned' : 'Achieved') : s == null ? (started ? '—' : 'Not started') : F.score(s), vtone: es ? (es.status === 'abandoned' ? 'mut' : 'ok') : s == null ? 'mut' : t };
+  }).concat(mss.map((m) => {
+    const got = RD.milestoneAchieved(m, em), s = got ? 100 : RD.milestoneScore(m.id, em), t = PLAN.tone(RD.band(s));
+    const eff = casc && casc.milestoneEffective ? casc.milestoneEffective[m.id] : null;
+    const slip = !got && m.plannedDate != null && eff != null && isFinite(eff) ? eff - m.plannedDate : 0;
+    return { tone: got ? 'ok' : t, code: PMS.number(P, m), name: m.name || m.id, value: got ? 'Achieved' : F.score(s), vtone: got ? 'ok' : s == null ? 'mut' : t, small: slip > 0 ? '+' + F.plural(slip, 'day') : '' };
+  }));
+  const parts = [planItemScore(T, sc, null, pe != null && isFinite(pe) ? 'Projected end ' + F.dayAuto(pe, td) : 'No projected end')];
+  if (rows.length) parts.push(T.rows(F.plural(objs.length, 'objective') + ', ' + F.plural(mss.length, 'milestone'), rows));
+  const tc = TENT.of(P, 'initiative', i.id);
+  if (tc.status !== 'committed') parts.unshift(T.status([], [tc.status === 'dropped' ? 'Dropped' : 'Tentative']));
+  const win = i.plannedStart != null && i.plannedEnd != null ? F.dayAuto(i.plannedStart, td) + ' to ' + F.dayAuto(i.plannedEnd, td) : '';
+  return { kindLabel: 'Initiative', code: i.id, name: i.name || i.id, sub: ['Initiative in ' + (div ? div.name || div.id : 'no division'), win].filter(Boolean).join(', '), parts: parts };
+}
+function planItemDiv(C, id) {
+  const ctx = C.ctx, P = ctx.P, em = ctx.em, td = ctx.today;
+  const d = PLAN.byId(P, 'division', id);
+  if (!d) return null;
+  const T = ITEMS.part;
+  const unit = PLAN.byId(P, 'unit', d.unitId);
+  const inits = (P.initiatives || []).filter((i) => i.divisionId === d.id);
+  const objs = (P.objectives || []).filter((o) => o.divisionId === d.id);
+  const mss = (P.milestones || []).filter((m) => povMsDiv(P, m) === d.id);
+  const q = planItemQuarters(P, em, 'division', d.id);
+  return {
+    kindLabel: 'Division', code: d.id, name: d.name || d.id,
+    sub: (RD.divisionKind(d) === 'biz' ? 'Business' : 'R&D') + ' division' + (unit ? ' in ' + (unit.name || unit.id) : ''),
+    parts: [
+      planItemScore(T, RD.rollupDivision(d.id, P, em), null, 'Overall, every quarter'),
+      T.facts([{ k: 'By quarter', v: q.length ? q : 'No objectives yet' }, { k: 'Holds', v: F.plural(inits.length, 'initiative') + ', ' + F.plural(objs.length, 'objective') + ', ' + F.plural(mss.length, 'milestone') }, { k: 'Spans', v: planItemSpan(inits.concat(objs), td) }])
+    ]
+  };
+}
+function planItemUnit(C, id) {
+  const ctx = C.ctx, P = ctx.P, em = ctx.em;
+  const u = PLAN.byId(P, 'unit', id);
+  if (!u) return null;
+  const T = ITEMS.part;
+  const divs = PLAN.byOrder((P.divisions || []).filter((d) => d.unitId === u.id));
+  return {
+    kindLabel: 'Unit', code: u.id, name: u.name || u.id, sub: 'Unit of ' + F.plural(divs.length, 'division'),
+    parts: [planItemScore(T, RD.rollupUnit(u.id, P, em), null, 'The mean of every objective in it'),
+      T.rows('Divisions', divs.map((d) => { const s = RD.rollupDivision(d.id, P, em), t = PLAN.tone(RD.band(s)); return { tone: t, name: d.name || d.id, value: F.score(s), vtone: s == null ? 'mut' : t }; }), 'Score')]
+  };
+}
+/* a model and a product, as Product spec scores them: conformance is the mean of the model's specifications */
+function planItemModel(C, id) {
+  const ctx = C.ctx, P = ctx.P, em = ctx.em;
+  const m = PLAN.byId(P, 'model', id);
+  if (!m) return null;
+  const T = ITEMS.part, D = C.D;
+  const prod = PLAN.byId(P, 'product', m.productId);
+  const meta = pedSpecMeta(D, m.id);
+  const sp = povModelSpecs(D, m);
+  const conf = pedModelConf(D, m.id);
+  const parts = [planItemScore(T, conf, null, sp.specs.length ? 'Spec conformance, the mean of ' + F.plural(sp.specs.length, 'specification') : 'No specifications yet')];
+  if (sp.specs.length) parts.push(T.rows('Specifications', sp.specs.map((x, i) => ({ tone: x.dotCls.replace(/^dot t-/, ''), code: 'S' + (i + 1), name: x.name, value: x.score, vtone: x.score === '—' ? 'mut' : x.dotCls.replace(/^dot t-/, '') })), 'Score'));
+  parts.push(T.facts([{ k: 'Components', v: sp.comps.length ? F.plural(sp.comps.length, 'component') + (sp.subs.length ? ', ' + F.plural(sp.subs.length, 'sub-product') : '') : '' },
+    { k: 'Objectives', v: ITEMS.slices(P, em, 'model', m.id) }]));
+  return { kindLabel: 'Model', code: m.id, name: m.name || m.id, sub: ['Model of ' + (prod ? prod.name : 'no product'), meta.maturity || ''].filter(Boolean).join(', '), parts: parts };
+}
+function planItemProd(C, id) {
+  const ctx = C.ctx, P = ctx.P, em = ctx.em;
+  const p = PLAN.byId(P, 'product', id);
+  if (!p) return null;
+  const T = ITEMS.part, D = C.D;
+  const div = PLAN.byId(P, 'division', p.divisionId);
+  const models = PLAN.byOrder((P.models || []).filter((m) => m.productId === p.id));
+  const confs = models.map((m) => pedModelConf(D, m.id)).filter((x) => x != null);
+  const parts = [];
+  if (models.length) parts.push(T.rows('Models', models.map((m) => { const c = pedModelConf(D, m.id), t = PLAN.tone(RD.band(c)); const meta = pedSpecMeta(D, m.id); return { tone: t, name: (m.name || m.id) + (meta.maturity ? ', ' + meta.maturity : ''), value: c == null ? '—' : Math.round(c) + '%', vtone: c == null ? 'mut' : t, small: 'conformance' }; })));
+  parts.push(T.facts([{ k: 'Objectives', v: ITEMS.slices(P, em, 'product', p.id) },
+    { k: 'Spec conformance', v: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) + '%, the mean of its models' : 'No model scored yet' }]));
+  return { kindLabel: 'Product', code: p.id, name: p.name || p.id, sub: 'Product in ' + (div ? div.name || div.id : 'no division') + ', ' + F.plural(models.length, 'model'), parts: parts };
+}
+ITEMS.kind('ms', { label: 'Milestone', build: planItemMs });
+ITEMS.kind('init', { label: 'Initiative', build: planItemInit });
+ITEMS.kind('div', { label: 'Division', build: planItemDiv });
+ITEMS.kind('unit', { label: 'Unit', build: planItemUnit });
+ITEMS.kind('model', { label: 'Model', build: planItemModel });
+ITEMS.kind('prod', { label: 'Product', build: planItemProd });

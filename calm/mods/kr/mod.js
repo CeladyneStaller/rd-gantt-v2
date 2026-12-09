@@ -315,6 +315,7 @@ function krDrawer(C, ctx, kr, ro) {
     const commit = () => krCommitCell(C, ctx);
     return {
       k: String(x.id || i), name: name, done: done, off: ro || bound,
+      item: 'mstep:' + kr.id + '/' + x.id, orderItem: bound ? 'order:' + x.orderId : '',   /* the item cards (mods/help) */
       bound: bound, own: !bound, now: ms ? ms.now : done ? 'Done' : c > 0 ? (Math.round(c * 10) / 10) + '%' : 'Not yet',
       credit: Math.round(partial ? c : done ? 100 : 0) + '%',
       hasOpen: !!ms, openOrder: ms ? ms.open : null, openLabel: ms ? 'Open ' + ms.label : '',
@@ -1257,3 +1258,111 @@ MODS.kr = {
   vm(C, ctx) { return krVM(C, ctx); },
   search(C, ctx, q) { return krSearch(C, ctx, q); }
 };
+
+/* ------------------------------------------------------------------ the item cards (December 9; kit/items.js)
+   A key result's card: its status as the page around it shows it (H-6: by pace on Key results, as its row does; by
+   score on the Overview and in My Projects), its score against the time used, then its KPIs, steps or sub-key
+   results, or for a % key result what it counts for. A milestone step's card: its % done, due date, weight and its
+   key result. Both read through ITEMS.octx, so they read the same in Execution, Sales and My Projects. */
+function krItemOf(C, krId) {
+  const f = ITEMS.find(C, 'keyResults', krId);
+  const x = f ? ITEMS.octx(C, f.x.objectiveId) : null;
+  if (!x) return null;
+  return { kr: f.x, x: x, ctx: { em: x.em, obj: x.o, objId: x.objId, today: x.today, doc: x.doc, P: x.P, docKey: x.docKey } };
+}
+/* the pace in words: "20 pts ahead of pace", with the discount or the time used after it */
+function krPaceLine(b, rule) {
+  let t;
+  if (b.att != null && b.att >= 100) t = 'Target met';
+  else if (b.att != null && b.el != null) {
+    const gap = Math.round(b.el - b.att);
+    t = rule === 'pace' ? b.capText : gap === 0 ? 'On pace' : gap < 0 ? -gap + (gap === -1 ? ' pt' : ' pts') + ' ahead of pace' : gap + (gap === 1 ? ' pt' : ' pts') + ' behind pace';
+  } else t = b.att != null ? 'No objective dates, score only' : 'No score yet';
+  if (b.raw != null && b.partial) return t + ' · ' + Math.round(b.raw) + ' without the discount';
+  return b.el != null && b.att != null && b.att < 100 ? t + ', ' + Math.round(b.el) + '% of time elapsed' : t;
+}
+function krItemSteps(C, kr, em, td) {
+  const steps = RD.milestoneLiveSteps(kr, em);
+  return steps.map((s, j) => {
+    const ms = krMsOrder(C, s);
+    const c = krClampPct(s.completion), done = c >= 100;
+    const due = ms && ms.due != null ? ms.due : krDueDay(s.due);
+    return { s: s, n: j + 1, c: c, done: done, due: due, late: !done && due != null && due < td, name: (ms ? ms.name : s.name) || 'Unnamed step' };
+  });
+}
+function krItem(C, id, at) {
+  const k = krItemOf(C, id);
+  if (!k) return null;
+  const kr = k.kr, x = k.x, ctx = k.ctx, td = x.today, em = x.em;
+  const tag = KR.tag(ctx, kr.id);
+  const b = krBase(C, ctx, kr, tag);
+  const rule = /^kr\./.test(at.key || '') ? 'pace' : 'score';
+  const tt = kr.trackingType || 'kpi';
+  const pl = ITEMS.pool(C, em);
+  const kk = pl.filter((q) => q.objectiveId === x.objId && q.hostType === 'keyResult' && q.hostId === kr.id);
+  const steps = tt === 'milestone' ? krItemSteps(C, kr, em, td) : [];
+  const next = steps.find((s) => !s.done) || null;
+  const day = next && next.due != null ? next.due : x.o.plannedEnd;
+  const type = tt === 'percentage' ? '% completion, set by hand' : tt === 'milestone' ? (krFromOrders(kr) ? 'Milestones from orders' : 'Milestone steps') : tt === 'subkr' ? 'Sub-key results' : 'KPI-based';
+  const sub = type + (day != null ? ' · due ' + ITEMS.when(day, td) : '');
+  const tone = rule === 'pace' ? b.tone : b.att == null ? 'none' : F.band(b.att);
+  const word = rule === 'pace' ? b.paceWord : b.att == null ? 'No score yet' : F.bandWord(F.band(b.att));
+  const P = ITEMS.part, parts = [P.score(b.score, tone, word, [krPaceLine(b, rule)])];
+  parts.push(P.bar(b.att == null ? 0 : b.att, tone, { hatch: b.partial ? b.raw : null, tick: b.el }));
+  if (kk.length) {
+    const met = kk.filter((q) => { const s = RD.kpiScoreResolved(q, pl, em); return s != null && s >= 100; }).length;
+    parts.push(P.rows('KPIs', kk.map((q) => ITEMS.kpiRow(q, pl, em)), met + ' of ' + kk.length + ' on target' + (b.partial ? ', ' + b.smp.partialCount + ' partial' : '')));
+  }
+  if (tt === 'milestone') {
+    if (steps.length) {
+      parts.push(P.rows('Steps', steps.map((s) => ({
+        tone: s.done ? 'ok' : s.late ? 'bad' : s.c > 0 ? 'info' : 'none', name: s.name,
+        value: s.done ? 'Done' : s.c > 0 ? (Math.round(s.c * 10) / 10) + '%' : 'Not yet', vtone: s.done ? 'ok' : s.late ? 'bad' : s.c > 0 ? '' : 'mut',
+        small: s.done || s.due == null ? '' : (s.late ? 'was due ' : 'due ') + F.dayAuto(s.due, td)
+      })), steps.filter((s) => s.done).length + ' of ' + steps.length + ' done'));
+    } else parts.push(P.facts([{ k: 'Steps', v: 'None yet' }]));
+  } else if (tt === 'subkr') {
+    parts.push(P.rows('Sub-key results', (kr.subKrs || []).map((s, j) => { const sc = RD.subKrScore([s]); return { tone: F.band(sc), name: s.name || 'Sub-key result ' + (j + 1), value: F.score(sc), vtone: sc == null ? 'mut' : F.band(sc) }; })));
+  } else if (tt === 'percentage' && !kk.length) {
+    const n = (x.doc.keyResults || []).filter((r) => r.objectiveId === x.objId).length;
+    const os = RD.objectiveScore(x.objId, em);
+    parts.push(P.facts([
+      { k: 'Objective', v: [{ t: (x.o.statement || x.o.id) + ', ' }, { t: F.score(os), b: true, tone: F.band(os) === 'none' ? '' : F.band(os) }] },
+      { k: 'Counts for', v: n <= 1 ? 'All of the objective’s score' : '1 of the ' + n + ' key results its score is the mean of' }
+    ]));
+  }
+  if (next && next.late) parts.push(P.att('bad', [{ t: 'Step ' + next.n + ' is late: ', b: true }, { t: next.name + ', due ' + F.dayAuto(next.due, td) }], 'clock'));
+  /* the first line on the Key results tab: the row folds open (H-3), to show what it holds */
+  let act = '';
+  if (at.key === 'kr.row') act = (C.state.kr_open || {})[kr.id] ? 'Click to fold it' : tt === 'milestone' ? 'Click to show its steps' : tt === 'percentage' && !kk.length ? 'Click to show its progress' : tt === 'subkr' ? 'Click to show its sub-key results' : 'Click to show its KPIs';
+  return { kindLabel: 'Key result', act: act, code: tag, name: kr.statement || kr.id, sub: sub, parts: parts };
+}
+/* a milestone step: 'mstep:<key result id>/<step id>' */
+function krStepItem(C, id) {
+  const i = String(id).indexOf('/');
+  const k = i > 0 ? krItemOf(C, id.slice(0, i)) : null;
+  if (!k) return null;
+  const kr = k.kr, x = k.x, td = x.today, em = x.em;
+  const steps = krItemSteps(C, kr, em, td);
+  const s = steps.find((y) => String(y.s.id) === id.slice(i + 1));
+  if (!s) return null;
+  const eff = RD.milestoneEffectiveWeights(steps.map((y) => y.s));
+  const e = eff.find((y) => y.id === s.s.id) || { w: 0 };
+  const b = krBase(C, k.ctx, kr, KR.tag(k.ctx, kr.id));
+  const P = ITEMS.part;
+  const st = s.done ? ['ok', 'Done'] : s.late ? ['bad', 'Late'] : s.c > 0 ? ['info', 'In progress'] : ['none', 'Not started'];
+  return {
+    kindLabel: 'Milestone step', code: 'Step ' + s.n + ' of ' + steps.length, name: s.name,
+    sub: 'Milestone step of ' + b.tag + ' · ' + (kr.statement || kr.id),
+    parts: [
+      P.status([{ tone: st[0], word: st[1] }]),
+      P.bar(s.c, s.done ? 'ok' : s.late ? 'bad' : 'info', { left: [{ t: (Math.round(s.c * 10) / 10) + '% done', b: true }], right: s.due != null ? 'Due ' + ITEMS.when(s.due, td) : 'No due date' }),
+      P.facts([
+        { k: 'Weight', v: (Math.round(e.w * 10) / 10) + '% of the key result' + (e.auto ? ', equal shares' : '') },
+        { k: 'Key result', v: [{ t: b.score + ', ' + b.paceWord.toLowerCase(), tone: b.tone === 'none' ? '' : b.tone }, { t: b.capText ? ', ' + b.capText.charAt(0).toLowerCase() + b.capText.slice(1) : '' }] }
+      ])
+    ]
+  };
+}
+ITEMS.kind('kr', { label: 'Key result', build: krItem });
+ITEMS.kind('mstep', { label: 'Milestone step', build: krStepItem });

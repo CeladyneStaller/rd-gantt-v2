@@ -570,7 +570,7 @@ const KPI = (function () {
       menuItems.push({ label: isGate ? 'Delete target' : 'Delete KPI', help: isGate ? 'kpi.miDelTarget' : 'kpi.miDel', cls: 'mi bad', fn: () => { C.closeMenus(); del(C, ctx, k.id); } });
     } else if (editable && isStat) menuItems.push({ label: 'Readings', help: 'kpi.miReadings', cls: 'mi', fn: () => { C.closeMenus(); toggleDrawer(C, edKey, k.id, true); } });   // locked: readings stay open
     const row = {
-      id: k.id, _s: s,
+      id: k.id, _s: s, item: 'kpi:' + k.id,
       dk: 'kpi:' + k.id,
       hl: !!(C.state.kpi_hl && C.state.kpi_hl === k.id),
       rowCls: 'kpi-row' + ((C.state.kpi_hl && C.state.kpi_hl === k.id) ? ' hl' : '') + (rdOpen ? ' open' : ''),
@@ -895,7 +895,7 @@ const KPI = (function () {
       const menuId = 'kpi.m:' + key + '|' + i;
       const nm = t.name || '(unnamed)';
       return {
-        id: 'draft-' + i, _s: null, dk: 'kpi-draft:' + i, hl: false, rowCls: 'kpi-row draft',
+        id: 'draft-' + i, _s: null, item: '', dk: 'kpi-draft:' + i, hl: false, rowCls: 'kpi-row draft',
         name: nm, nameBtn: editable, nameHelp: 'kpi.name', openTitle: 'Edit target ' + nm,
         open: () => openTarget(C, ctx, host, null, { value: t, onSave: (nt) => { const l = list.slice(); l[i] = nt; set(l); } }),
         badges: [], hasBadges: false,
@@ -1909,6 +1909,7 @@ const KPI = (function () {
         progress, hasProgress: !!progress,
         imported: !!(u.src && u.src.portal === 'analysis' && APP !== 'sales'),
         aria: 'Show ' + (k ? (RD.kpiName(k, P) || '') : '') + ' in the readings panel',
+        item: k ? 'kpi:' + k.id : '',
         go: () => openAll(C, ctx, u.kpiId)
       };
     });
@@ -1949,6 +1950,71 @@ const KPI = (function () {
     const isGate = host.type === 'stageGate';
     return { count: ks.length, met, partialCount, text: ks.length ? (isGate ? met + ' of ' + ks.length + ' met' : met + ' of ' + ks.length + ' on target') + (partialCount ? ', ' + partialCount + ' partial' : '') : '' };
   }
+
+  /* ===================================================== the item card (December 9; kit/items.js)
+     A KPI's card, or a gate target's: its status in the table's words, its value against its target and how it is
+     taken, then its last readings (a statistical one) or its last reading and what it links to. On a value you click
+     to post, the first line says what that click does (H-4). The KPI is found in its division's document, read
+     through its objective (ITEMS.octx), so it reads the same wherever it shows; a milestone's or an initiative's,
+     in the portfolio, reads through the page's engine map. */
+  function itemOf(C, id) {
+    const f = ITEMS.find(C, 'kpis', id);
+    const x = f && f.x.objectiveId ? ITEMS.octx(C, f.x.objectiveId) : null;
+    if (x && x.doc === f.doc) return { k: f.x, ctx: { doc: x.doc, docKey: x.docKey, divId: x.divId, objId: x.objId, obj: x.o, em: x.em, today: x.today, P: x.P } };
+    const P = pf(C), pk = (P.kpis || []).find((k) => k && k.id === id);
+    if (!pk) return null;
+    const em = (C.ctx && C.ctx.em) || C.engineMap({});
+    return { k: pk, ctx: { doc: { kpis: [], kpiUpdates: [], keyResults: [], stageGates: [] }, docKey: '', divId: '', objId: '', em: em, today: C.D.today, P: P } };
+  }
+  function itemCard(C, id, at) {
+    const it = itemOf(C, id);
+    if (!it) return null;
+    const k = it.k, ctx = it.ctx, em = ctx.em, td = ctx.today, doc = ctx.doc;
+    const P = ctx.docKey ? pool(C, ctx) : ITEMS.pool(C, em);
+    const b = ITEMS.kpiBrief(k, P, em);
+    const def = RD.definerOf(k, P) || k;
+    const member = isMember(k), lk = member ? RD.linkOf(k, P) : null, calc = isCalc(k);
+    const isGate = k.hostType === 'stageGate';
+    let sub;
+    if (k.hostType === 'keyResult' && !modelById(pf(C), k.objectiveId)) { const kr = (doc.keyResults || []).find((r) => r.id === k.hostId); sub = 'KPI of ' + (kr ? krLabel(doc, kr) + ' · ' + (kr.statement || kr.id) : 'a key result'); }
+    else if (isGate) { const g = (doc.stageGates || []).find((r) => r.id === k.hostId); sub = 'Target of ' + (g ? gateLabel(doc, g) + ' · ' + (g.name || g.id) : 'a stage-gate'); }
+    else sub = 'KPI of the ' + hostLabel(C, ctx, k);
+    const tags = [];
+    if (b.partial) tags.push('Partial');
+    if (member) {
+      const up = chainUp(k, P).slice(1);
+      tags.push('Linked' + (up.length ? ' → ' + up.map((y) => shortHost(C, ctx, y)).join(' → ') : ''));
+      tags.push(lk && lk.type === 'direct' ? 'Inherited' : k.target != null ? 'Override' : 'Inherited');
+    }
+    if (calc) tags.push('Worked out');
+    const own = member && !(lk && lk.type === 'direct') && k.target != null;
+    const how = b.isStat ? (STAT_WORD[def.statistic || 'average'] || 'Average') + (b.expected ? ', ' + Math.min(b.n, b.expected) + ' of ' + b.expected + ' samples' : ' of its readings')
+      : b.isBin ? 'Pass or fail' : calc ? 'Worked out from other readings' : 'One reading at a time';
+    const T = ITEMS.part;
+    const parts = [
+      T.status([{ tone: b.tone, word: b.word }], tags),
+      T.value(b.value, b.isBin ? 'Passes when a reading passes' : 'Target ' + b.target + (own ? ', this objective’s own' : ''), how)
+    ];
+    const rs = RD.readingsFor(RD.readingSourceId(k, P), em);
+    const val = (u) => (b.isBin ? (Number(u.value) >= 1 ? 'Pass' : 'Fail') : withUnit(fmtNum(u.value), b.unit));
+    const who = (u) => (u.by ? F.first(u.by) : '');
+    if (b.isStat) {
+      parts.push(rs.length ? T.rows('Latest readings', rs.slice(0, 3).map((u) => ({ name: [F.stamp(u.timestamp), who(u), u.src && u.src.portal === 'analysis' ? 'Analysis' : ''].filter(Boolean).join(' · '), value: val(u) })),
+        'Scores ' + F.score(b.score) + (b.expected > b.n ? ' · ' + (b.expected - b.n) + ' to go' : ''))
+        : T.facts([{ k: 'Readings', v: 'None yet' }]));
+    } else {
+      const u = rs[0];
+      const facts = [{ k: 'Last reading', v: u ? [F.dayAuto(F.dayOfMs(u.timestamp), td), val(u), who(u)].filter(Boolean).join(', ') : 'None yet' }];
+      if (member) { const ct = chainText(C, ctx, k, P); if (ct) facts.push({ k: 'Linked to', v: F.cap(ct) + (lk && lk.type === 'specification' ? '' : '. A reading here reaches it too.') }); }
+      if (calc) facts.push({ k: 'Worked out', v: calcNote(k).replace(/^Worked out: /, '') });
+      parts.push(T.facts(facts));
+    }
+    /* a value you click: a statistical KPI opens its readings rather than taking one in place (H-4) */
+    let act = '';
+    if (at.key === 'kpi.value' || at.key === 'review.value') act = calc ? 'Click to see its readings' : b.isStat ? (C.isRo() ? 'Click to see its readings' : 'Click to see its readings and add one') : C.isRo() ? 'Click to see its readings' : '';
+    return { kindLabel: isGate ? 'Gate target' : 'KPI', act: act, name: b.name, sub: sub, parts: parts };
+  }
+  ITEMS.kind('kpi', { label: 'KPI', build: itemCard });
 
   return {
     table, post, openTarget, openEdit, openLink, openOverride, openConnect, openAll, del, unlink,

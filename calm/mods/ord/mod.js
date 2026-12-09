@@ -1524,7 +1524,7 @@ const ORDERS = (function () {
       else { st = 'waits'; cls = 'sub'; }
       const name = kvFull(o) + (plan ? ' · ' + msWords(o.steps, iv) : '');
       return { k: 'iv-' + o.id + (plan ? '-' + iv.id : ''), name: name, sub: (plan && iv.number ? iv.number + ': i' : 'I') + 'nvoiced ' + dW(C, iv.on) + (due != null ? ', due ' + dW(C, due) : '') + (paidOn != null ? ', paid ' + dW(C, paidOn) : due != null && today > due ? ', not paid' : ''),
-        value: ORD.money(iv.amount), st: st, stCls: cls, open: () => openOrder(C, o.id, true), aria: 'Open ' + name };
+        value: ORD.money(iv.amount), st: st, stCls: cls, open: () => openOrder(C, o.id, true), aria: 'Open ' + name, item: 'order:' + o.id };
     });
     return { k: 'ov-inv-' + k.id, isInv: true, label: 'The invoices behind it', rows: rows, has: rows.length > 0, none: !rows.length, noneText: 'No invoice in this period yet.' };
   }
@@ -1586,7 +1586,7 @@ const ORDERS = (function () {
         else { st = 'Expected on time'; cls = 'ok'; sub = some ? some + 'the rest due ' + dW(C, x.held) : v.curRow ? v.curRow.name + (v.curRow.target != null ? ' due ' + dW(C, v.curRow.target) : ' next') : ''; }
       }
       return { k: 'tl-' + o.id, isRow: true, isSep: false, name: kvFull(o), meta: ORD.money(ORD.value(o)) + (x.held != null ? ' · held to ' + dW(C, x.held) : ''), marks: marks, nowStyle: nowStyle,
-        st: st, stCls: 'st ' + F.tone(cls), sub: sub ? sub.charAt(0).toUpperCase() + sub.slice(1) : '', open: () => openOrder(C, o.id, true), aria: 'Open ' + kvFull(o) };
+        st: st, stCls: 'st ' + F.tone(cls), sub: sub ? sub.charAt(0).toUpperCase() + sub.slice(1) : '', open: () => openOrder(C, o.id, true), aria: 'Open ' + kvFull(o), item: 'order:' + o.id };
     };
     const rows = xs.slice(0, ords.length).sort((a, b) => ((a.held == null ? 1e9 : a.held) - (b.held == null ? 1e9 : b.held)) || (a.o.no - b.o.no)).map(row);
     if (later.length) {
@@ -1623,7 +1623,7 @@ const ORDERS = (function () {
       const every = it.counts ? (d.met != null && d.n != null ? d.met + ' of ' + d.n + ' met' : it.state === 'met' ? 'met' : 'missed') + (d.part ? ', ' + d.part.n + ' of ' + d.part.of + ' read so far' : '') : it.why === 'notTracked' ? 'Not on a gate yet' : 'Not tested yet';
       const v = viewOf(C, o), carry = (v.rows || []).find((r) => r.step.done === 'manual');
       return { k: 'rq-' + o.id, name: kvFull(o), cells: cells, every: every, everyCls: it.counts ? (it.state === 'met' ? 'tx-ok' : 'tx-bad') : 'sub',
-        sub: carry && carry.done ? carry.name + ' ' + dW(C, carry.on) : '', hasSub: !!(carry && carry.done), open: () => openOrder(C, o.id, true), aria: 'Open ' + kvFull(o) };
+        sub: carry && carry.done ? carry.name + ' ' + dW(C, carry.on) : '', hasSub: !!(carry && carry.done), open: () => openOrder(C, o.id, true), aria: 'Open ' + kvFull(o), item: 'order:' + o.id };
     });
     return { k: 'ov-rq-' + k.id, isReq: true, label: 'The requirement readings, order by order', cols: per.map((c, j) => ({ k: 'h' + j, name: (c.q.name || 'Requirement') + (KV_PART[pt] ? ', ' + KV_PART[pt] : ''), target: c.q.type ? kvPartTarget(c.q, pt) : '' })), rows: rows, has: rows.length > 0, none: !rows.length, noneText: 'No order with these requirements yet.' };
   }
@@ -4793,6 +4793,44 @@ const ORDERS = (function () {
       }
     }));
   }
+
+  /* ------------------------------------------------------------ the item card (December 9; kit/items.js)
+     An order's card: its customer, PO number, what's on it, its status in the Orders tab's words, its steps with the
+     one it's on, who it waits on, when it ships and the objective on the other side. The same in Execution, Sales,
+     My Projects and the Orders app; money only where it's shown. */
+  function orderItem(C, id) {
+    const o = byId(C, id);
+    if (!o) return null;
+    const v = viewOf(C, o), r = v.curRow, td = C.D.today, T = ITEMS.part;
+    const proc = procOf(C, o.processId);
+    const sub = [ORD.linesText(P(C), o), hideMoney(C) || !v.value ? '' : ORD.money(v.value), o.processName || (proc ? proc.name : '')].filter(Boolean).join(' · ');
+    const shipping = !!(r && r.step.done === 'shipped' && v.ship.some);
+    const parts = [T.status([{ tone: v.cancelled ? 'none' : v.tone, word: v.word }], shipping ? ['Step ' + (v.cur + 1) + ' of ' + v.rows.length] : [])];
+    if (shipping) {
+      const w = stepWords(C, v, '');
+      parts.push(T.bar(v.ship.ordered ? v.ship.shipped / v.ship.ordered * 100 : 0, v.tone, { left: [{ t: w.text, b: true }], right: w.sub }));
+    } else if (v.rows.length) {
+      const due = r && r.target != null ? (td > r.target ? 'Was due ' + dW(C, r.target) : 'Due ' + (r.target === td ? 'today' : dW(C, r.target))) : '';
+      parts.push(T.steps(v.rows.map((x, i) => ({ s: x.done ? 'done' : i === v.cur ? 'on' : '', tone: i === v.cur ? v.tone : '', n: String(i + 1), label: x.name })), {
+        labels: false, right: due,
+        left: v.cancelled ? [{ t: 'Cancelled', b: true }] : v.closed ? [{ t: 'Done', b: true }] : r ? [{ t: r.name, b: true }, { t: ', step ' + (v.cur + 1) + ' of ' + v.rows.length }] : ''
+      }));
+    }
+    const facts = [];
+    const ppl = v.waiting === 'approver' ? v.approvers : v.waitingOn;
+    if (v.waiting === 'approver') facts.push({ k: 'Waiting on', v: (ppl.length ? names(ppl) : 'No one holds that role') + ', to approve', av: ppl.length ? F.initials(ppl[0]) : '' });
+    else if (v.waiting) {
+      const us = (v.waiting === 'tech' && APP === 'exec') || (v.waiting === 'sales' && APP === 'sales');
+      facts.push({ k: 'Waiting on', v: (us ? 'Us' : v.waiting === 'tech' ? 'Technical' : 'Sales') + (ppl.length ? ': ' + names(ppl) : ''), av: ppl.length ? F.initials(ppl[0]) : '' });
+    }
+    if (o.shipBy != null) facts.push({ k: 'Ship by', v: dW(C, o.shipBy) + ', ' + firmWord(o).toLowerCase() });
+    if (APP !== 'exec' && APP !== 'sales' && o.receivedOn != null) facts.push({ k: 'Ordered', v: dW(C, o.receivedOn) + (o.createdBy ? ', by ' + F.name(o.createdBy) : '') });
+    if (APP !== 'sales') { const so = objOf(C, o.salesObjectiveId); if (so && APP === 'exec') facts.push({ k: 'Taken by', v: so.statement || so.id }); }
+    if (APP !== 'exec') { const dobj = objOf(C, o.deliveringObjectiveId); facts.push({ k: 'Delivered by', v: dobj ? dobj.statement || dobj.id : 'No R&D objective yet' }); }
+    if (facts.length) parts.push(T.facts(facts));
+    return { kindLabel: 'Order', code: v.label, name: o.customer || 'No customer yet', sub: sub, parts: parts };
+  }
+  ITEMS.kind('order', { label: 'Order', build: orderItem });
 
   return { numberSoon: numberSoon, tabOn: tabOn, tabVM: tabVM, count: count, open: openOrder, openFor: openFor, openProcs: openProcs, needsVM: needsVM, settingsVM: settingsVM, search: search,
     orderVM: orderVM, addVM: addVM, answerVM: answerVM, approveVM: approveVM, shipVM: shipVM, markVM: markVM, procsVM: procsVM, updateVM: updateVM, poVM: poVM, openPo: openPo, snOlderVM: snOlderVM, openSnOlder: openSnOlder,

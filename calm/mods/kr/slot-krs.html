@@ -20,7 +20,7 @@
   <sc-for list="{{kr.rows}}" as="krw" hint-placeholder-count="3">
     <div class="{{krw.itemCls}}" data-k="{{krw.k}}">
       <div class="kr-row">
-        <button data-help="kr.row" data-hid="{{krw.id}}" class="kr-main" type="button" aria-expanded="{{krw.exp}}" autoFocus="{{krw.focus}}" onClick="{{krw.toggle}}">
+        <button data-help="kr.row" data-hid="{{krw.id}}" data-item="kr:{{krw.id}}" class="kr-main" type="button" aria-expanded="{{krw.exp}}" autoFocus="{{krw.focus}}" onClick="{{krw.toggle}}">
           <svg class="{{krw.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
           <span class="kr-txt">
             <span class="kr-st"><span class="tid kr-tag">{{krw.tag}}</span>{{krw.statement}}<sc-if value="{{krw.hasRev}}" hint-placeholder-val="{{false}}"><span class="tag plk-rev" title="{{krw.revTitle}}">{{krw.revText}}</span></sc-if></span>
@@ -87,7 +87,7 @@
                             <sc-if value="{{mst.partial}}" hint-placeholder-val="{{false}}">
                               <sc-if value="{{mst.editing}}" hint-placeholder-val="{{false}}"><input class="in sm num kr-cell" inputMode="decimal" value="{{mst.cellVal}}" onChange="{{mst.onCell}}" onKeyDown="{{mst.onCellKey}}" onBlur="{{mst.onCellBlur}}" aria-label="{{mst.cellLabel}}" autoFocus=""></sc-if>
                               <sc-if value="{{mst.notEditing}}" hint-placeholder-val="{{true}}">
-                                <sc-if value="{{mst.canCell}}" hint-placeholder-val="{{true}}"><button data-help="kr.msCell" class="kr-cellbtn" type="button" aria-label="{{mst.cellLabel}}" onClick="{{mst.startCell}}">{{mst.pct}}</button></sc-if>
+                                <sc-if value="{{mst.canCell}}" hint-placeholder-val="{{true}}"><button data-help="kr.msCell" data-item="{{mst.item}}" class="kr-cellbtn" type="button" aria-label="{{mst.cellLabel}}" onClick="{{mst.startCell}}">{{mst.pct}}</button></sc-if>
                                 <sc-if value="{{mst.off}}" hint-placeholder-val="{{false}}"><span>{{mst.pct}}</span></sc-if>
                               </sc-if>
                             </sc-if>
@@ -110,7 +110,7 @@
                     <tbody>
                       <sc-for list="{{krw.ms.rows}}" as="mst" hint-placeholder-count="3">
                         <tr>
-                          <td><sc-if value="{{mst.hasOpen}}" hint-placeholder-val="{{true}}"><button data-help="kr.msOrder" class="lnk ink kr-mst-n" type="button" aria-label="{{mst.openLabel}}" onClick="{{mst.openOrder}}">{{mst.name}}</button></sc-if><sc-if value="{{!mst.hasOpen}}" hint-placeholder-val="{{false}}"><span class="kr-mst-n">{{mst.name}}</span></sc-if></td>
+                          <td><sc-if value="{{mst.hasOpen}}" hint-placeholder-val="{{true}}"><button data-help="kr.msOrder" data-item="{{mst.orderItem}}" class="lnk ink kr-mst-n" type="button" aria-label="{{mst.openLabel}}" onClick="{{mst.openOrder}}">{{mst.name}}</button></sc-if><sc-if value="{{!mst.hasOpen}}" hint-placeholder-val="{{false}}"><span class="kr-mst-n">{{mst.name}}</span></sc-if></td>
                           <td class="num">{{mst.due}}<sc-if value="{{mst.overdue}}" hint-placeholder-val="{{false}}"><span class="st t-bad kr-od"><span class="dot"></span>Overdue</span></sc-if></td>
                           <td>
                             <sc-if value="{{mst.bound}}" hint-placeholder-val="{{true}}"><span>{{mst.now}}</span></sc-if>
@@ -119,7 +119,7 @@
                               <sc-if value="{{mst.partial}}" hint-placeholder-val="{{false}}">
                                 <sc-if value="{{mst.editing}}" hint-placeholder-val="{{false}}"><input class="in sm num kr-cell" inputMode="decimal" value="{{mst.cellVal}}" onChange="{{mst.onCell}}" onKeyDown="{{mst.onCellKey}}" onBlur="{{mst.onCellBlur}}" aria-label="{{mst.cellLabel}}" autoFocus=""></sc-if>
                                 <sc-if value="{{mst.notEditing}}" hint-placeholder-val="{{true}}">
-                                  <sc-if value="{{mst.canCell}}" hint-placeholder-val="{{true}}"><button data-help="kr.msCell" class="kr-cellbtn" type="button" aria-label="{{mst.cellLabel}}" onClick="{{mst.startCell}}">{{mst.pct}}</button></sc-if>
+                                  <sc-if value="{{mst.canCell}}" hint-placeholder-val="{{true}}"><button data-help="kr.msCell" data-item="{{mst.item}}" class="kr-cellbtn" type="button" aria-label="{{mst.cellLabel}}" onClick="{{mst.startCell}}">{{mst.pct}}</button></sc-if>
                                   <sc-if value="{{mst.off}}" hint-placeholder-val="{{false}}"><span>{{mst.pct}}</span></sc-if>
                                 </sc-if>
                               </sc-if>

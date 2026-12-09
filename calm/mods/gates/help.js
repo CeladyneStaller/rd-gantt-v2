@@ -11,7 +11,7 @@ HELP.words({
   'gates.cuClear': { label: 'Clear plan', does: 'Stop tracking the revised plan. The gates keep the dates they have. You type CLEAR to confirm.', who: 'edit' },
 
   /* a workstream */
-  'gates.ws.name': { label: 'Workstream name', does: 'Rename this workstream. Type the new name and press Enter; Escape leaves it as it was.', who: 'edit', page: 'gates', group: 'A workstream' },
+  'gates.ws.name': { act: 'Click to rename it', label: 'Workstream name', does: 'Rename this workstream. Type the new name and press Enter; Escape leaves it as it was.', who: 'edit', page: 'gates', group: 'A workstream' },
   'gates.ws.chain': { label: 'Chained or Independent', does: 'Chained: a gate that finishes late pushes the next one. Independent: each gate keeps its own planned date. Click to switch.', who: 'edit', page: 'gates', group: 'A workstream' },
   'gates.ws.addGate': { label: 'Add gate', does: 'Add a stage-gate to this workstream.', who: 'edit', page: 'gates', group: 'A workstream' },
   'gates.ws.menu': { label: 'More for this workstream', does: 'Edit, move up or down, or delete this workstream.', who: 'edit', page: 'gates', group: 'A workstream' },
@@ -21,7 +21,7 @@ HELP.words({
   'gates.ws.del': { label: 'Delete workstream', does: 'Delete this workstream. If it holds gates you choose: move them to another workstream, or delete them with it.', who: 'edit', page: 'gates', group: 'A workstream', open: 'gates.ws.menu' },
 
   /* a gate */
-  'gates.name': { label: 'A stage-gate', does: 'Open the gate: its name, intention, planned date, targets, scheduling and history.', page: 'gates', group: 'A gate' },
+  'gates.name': { act: 'Click to open', label: 'A stage-gate', does: 'Open the gate: its name, intention, planned date, targets, scheduling and history.', page: 'gates', group: 'A gate' },
   'gates.mark': { label: 'Mark complete', does: 'Record that this gate passed, with the date and why. A gate whose targets are all met passes on its own, so this is for passing it by hand.', who: 'edit', off: 'Read-only view: open the app without ?readonly to mark gates.', find: 'pass a gate, pass a stage-gate, complete a gate, pass it by hand', page: 'gates', group: 'A gate' },
   'gates.completion': { label: 'Passed', does: 'See how this gate passed (by its targets, or by hand and why), change the date, or un-complete it.', find: 'pass a gate, passed gate, un-complete a gate, undo a pass', page: 'gates', group: 'A gate' },
   'gates.targets': { label: 'Targets', does: 'Show what this gate must meet and the latest readings. Readiness is how much of that is met.', page: 'gates', group: 'A gate' },

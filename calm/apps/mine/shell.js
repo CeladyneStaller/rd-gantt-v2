@@ -921,6 +921,7 @@ function mineRowBase(o) {
     iconGauge: false, iconTarget: false, iconStep: false, iconCause: false, iconTile: false,
     isGroup: false, gname: '', gcount: '', gLink: false, gHref: '', gTarget: '', gRel: '', gTitle: '', gGo: null,
     isLink: false, isPlain: true, href: '', target: '', rel: '', go: null, linkTitle: '',
+    item: '', itemAct: '', gItem: '', gAct: '', gKind: '', valItem: '', valAct: '',   /* the item cards (mods/help, December 9) */
     name: '', hasSub: false, sub: '',
     hasDate: false, date: '', hasDateSub: false, dateSub: '',
     hasOwners: false, owners: [],
@@ -1124,6 +1125,7 @@ function mineObjNode(C, ctx, ent) {
   const row = {
     hasTag: true, tagCls: tag[0], tagText: tag[1],
     isLink: !out, isPlain: out, href: link ? link.href : '', target: link ? link.target : '', rel: link ? link.rel : '', go: link ? link.go : null, linkTitle: link ? link.title : '',
+    item: 'obj:' + o.id, itemAct: link ? 'Click to ' + link.title.charAt(0).toLowerCase() + link.title.slice(1) : '',
     name: o.statement || o.id, sub: sub, hasSub: true,
     /* the end date; before it starts, the start date */
     date: !es && ps != null && td < ps ? F.dayAuto(ps, td) : pe != null ? F.dayAuto(pe, td) : '—', hasDate: true, dateSub: dateSub, hasDateSub: !!dateSub,
@@ -1166,7 +1168,7 @@ function mineGroupLink(C, octx, type) {
   };
 }
 function mineLinkHeader(n, L) {
-  if (L) Object.assign(n.row, { gLink: true, gHref: L.href, gTarget: L.target, gRel: L.rel, gTitle: L.title, gGo: L.go });
+  if (L) Object.assign(n.row, { gLink: true, gHref: L.href, gTarget: L.target, gRel: L.rel, gTitle: L.title, gGo: L.go, gItem: 'group:' + n.k, gAct: 'Click to ' + L.title.charAt(0).toLowerCase() + L.title.slice(1) });
 }
 
 /* ---- the groups under an objective ---- */
@@ -1300,7 +1302,7 @@ function mineKpiNode(C, ctx, ent, octx, rv, P, keep) {
     score: pp && pp.score != null ? String(Math.round(pp.score)) : '', hasScore: !!(pp && pp.score != null),
     pLine: !!rv.pgBar, lineCls: rv.barCls, lineStyle: rv.barStyle, lineAria: rv.barAria || '',
     lineStatic: !!rv.pgBar && !!rv.barValStatic, lineVal: rv.barVal || '',
-    lineBtn: !!rv.valInBar, btnCls: rv.vCls, btnAria: rv.vAria, btnTitle: rv.vTitle, btnExp: rv.vExp, btnClick: click, btnText: rv.vText,
+    lineBtn: !!rv.valInBar, btnCls: rv.vCls, btnAria: rv.vAria, btnTitle: rv.vTitle, btnExp: rv.vExp, btnClick: click, btnText: rv.vText, valItem: kp ? 'kpi:' + kp.id : '',
     pGauge: !!rv.pgGauge, gAria: rv.gAria, bandStyle: rv.bandStyle, hasMk: !!rv.hasMk, mkStyle: rv.mkStyle, gmkCls: rv.gmkCls, gLabels: rv.gLabels || [],
     pText: !!rv.pgText, pTxt: rv.pgTxt || '', pTxtCls: rv.pgTxtCls || '',
     pValLine: !!rv.valLine,
@@ -1336,6 +1338,7 @@ function mineValueBtn(C, ctx, row, k, spec) {
   }
   if (ctx.ro) { Object.assign(row, { lineStatic: true, lineVal: spec.text }); return; }
   Object.assign(row, {
+    valItem: spec.kind === 'pct' ? 'kr:' + spec.krId : 'mstep:' + spec.krId + '/' + spec.stepId, valAct: spec.kind === 'pct' ? 'Click to type a new %' : 'Click to type its %',
     lineBtn: true, btnCls: 'kpi-val review-val', btnAria: 'Update ' + spec.label + ', % complete', btnTitle: 'Click to update', btnExp: null, btnText: spec.text,
     btnClick: () => {
       if (!C.guard()) return;
@@ -1917,7 +1920,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
     lanes[lane].push(x);
     const t = minePace(clock, e.sc);
     const title = e.name + ': ' + Math.round(e.sc) + ', ' + F.bandWord(t).toLowerCase() + (clock ? ' (' + el + '% of the quarter elapsed)' : '') + '. Show it below';
-    return { k: e.o.id, cls: 'mine-dot ' + F.tone(t) + ' lane' + lane, style: 'left: ' + x.toFixed(1) + '%', title: title, label: String(Math.round(e.sc)), go: (ev) => mineFilterTo(C, e.name, ev) };
+    return { k: e.o.id, item: 'obj:' + e.o.id, cls: 'mine-dot ' + F.tone(t) + ' lane' + lane, style: 'left: ' + x.toFixed(1) + '%', title: title, label: String(Math.round(e.sc)), go: (ev) => mineFilterTo(C, e.name, ev) };
   });
   /* the shading: off track, at risk, on track from 0 to 100, each where it is wide enough to see (half a point);
      what is dropped goes to its neighbour, so the zones always cover the line */
@@ -2080,7 +2083,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     const state = e.ent.full ? e.pw.word.toLowerCase() + (e.sc != null && !e.ended ? ', ' + Math.round(e.sc) : '')
       : 'only your ' + F.list([e.ent.tiles.length ? F.plural(e.ent.tiles.length, 'tile') : '', e.ent.exps.length ? F.plural(e.ent.exps.length, 'experiment') : '']) + (n === 1 ? ' is' : ' are') + ' in view';
     rows.push({
-      k: 'tlo:' + o.id, cls: 'mine-tlrow is-obj', isGrp: false, isProj: false, isObj: true, name: e.name, padStyle: objPad, tagCls: '', tagText: '',
+      k: 'tlo:' + o.id, item: 'obj:' + o.id, kindText: '', cls: 'mine-tlrow is-obj', isGrp: false, isProj: false, isObj: true, name: e.name, padStyle: objPad, tagCls: '', tagText: '',
       caretCls: '', caretExp: 'false', caretLabel: '', toggle: null, count: '', hasCount: false, flags: [],
       title: '', go: (ev) => mineFilterTo(C, e.name, ev),
       nameTitle: e.name + ': ' + state + '. Show only it below',
@@ -2115,7 +2118,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     const gsc = mineGrpScore(C, ctx, g, fx);
     const bar = !open && !!win;
     rows.push({
-      k: 'tlp:' + g.key, cls: 'mine-tlrow is-grp ' + (isP ? 'is-proj' : 'is-set') + (depth ? '' : ' is-top'), isGrp: true, isProj: isP, isObj: false, name: name,
+      k: 'tlp:' + g.key, item: 'group:' + g.key, kindText: lab.tag || '', cls: 'mine-tlrow is-grp ' + (isP ? 'is-proj' : 'is-set') + (depth ? '' : ' is-top'), isGrp: true, isProj: isP, isObj: false, name: name,
       padStyle: '--lv: ' + depth, tagCls: isP ? 'tag mine-ptag' : 'tag', tagText: lab.tag,
       caretCls: 'mine-car' + (open ? ' open' : ''), caretExp: open ? 'true' : 'false', caretLabel: (open ? 'Fold ' : 'Open ') + name,
       toggle: () => C.setState({ mine_tl: Object.assign({}, C.state.mine_tl || {}, { [g.key]: !open }) }),
@@ -2431,3 +2434,8 @@ function mineSettingsVM(C, ctx) {
     reset: LIVE ? null : () => C.confirm({ title: 'Restore the sample data?', body: 'Every change you made in this prototype is discarded.', ok: 'Restore', danger: true, onOk: () => C.resetData() })
   };
 }
+
+/* the item cards (December 9; kit/items.js): a group's heading and a timeline group are already their summary, so
+   their card is the first line only (H-5); objectives, key results, KPIs, gates, tiles, risks, orders and
+   experiments read through their own kinds */
+ITEMS.kind('group', { label: 'Group' });

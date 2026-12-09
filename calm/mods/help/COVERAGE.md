@@ -121,3 +121,27 @@ copy); `test/live/e2e.js` "Help in Planning, Orders, Product spec and the Usage 
 - [x] Practice-only samples: the Short-stack build board (W3's tile exercise) and PO-1038 built and shipped (Sales' Record a delivery). The live pages' sample is unchanged.
 - [x] In Chromium: each copy makes no request beyond the page and its fonts (no broker, no `/usage`), keeps its storage under `calm-practice:`, and links back.
 
+
+## Item cards (December 9; claude/item-hover-cards.md, the canvas "R&D suite: hover cards for items")
+Decisions H-1 to H-8, all as drawn (10:30). Files: `kit/items.js` (`ITEMS`: the registry, the parts, the shape the
+template draws, the height estimate, `octx` for an objective in any app, the objective's and the stage-gate's cards,
+a KPI's value and target, the RAID log's count); `mods/help` (the hover, focus and key handling, `itemVM`, placement,
+Stop and Undo, the switch, the card's template and styles, `.itc*`); a builder in each module that owns a kind (kr,
+mstep; kpi; tile; risk, evx; asm, iss, dep; exp, tree; kread; order; Planning's ms, init, div, unit, model, prod;
+Product spec's model, prod, spec, subspec, comp, metric, pkpi; ws, lane, board and group draw their first line
+only; a tentative goal on Planning's Overview shows its own initiative's, objective's or milestone's card).
+
+- [x] H-1: every kind in all six apps, the canvas' table row by row: 30 kinds in all (Execution 18, Sales 15, My Projects 16, Planning 8, Orders 4, Product spec 9), on template sites Execution 57 (33 keys), Sales 44 (25), My Projects 9 (6), Planning 16 (9), Orders 6 (3), Product spec 11 (9), each key with `act` words.
+- [x] H-2: the first line says what a click does there ("Click to open", "Click to show its KPIs", "Click for details", "Click to see its lineage", "Click to open in Execution, in a new tab", "Click to switch to it", "Click to fold it", "Click to edit it"…), with drag words where the item drags (a tile, a Gantt bar for those who can move it, a logic-tree node); by keyboard, Enter.
+- [x] H-3: a key result on Key results: "Click to show its KPIs" (its steps, progress or sub-key results by type; "Click to fold it" when open).
+- [x] H-4: a value you click to post shows the item's card under "Click to post a reading" (a statistical KPI: "Click to see its readings and add one"; a % key result "Click to type a new %"; a step "Click to type its %"; a key read by its kind).
+- [x] H-5: Planning's Overview tiles and division cards, a workstream's name on Stage-gates, the Overview's workstream and swimlane headings ("Click to fold it", "Click to unfold it" when folded), a board in the Kanban switcher ("Click to switch to it") and My Projects' group headings: the first line only.
+- [x] H-6: a key result's status by pace on Key results, by score on the Overview and in My Projects.
+- [x] H-7: Settings › Appearance › Show a summary when resting on an item (`rd_item_cards`), and Stop showing summaries with Undo; with them off an item that is a button shows its help card.
+- [x] H-8: the full card, 336 px wide, up to five rows listed.
+- [x] Not inside a sheet, a dialog or a menu, nor while a menu is open, a drag or a touch; placed below or above, beside a sidebar, under the pointer on an item wider than 360 px.
+- [~] The objective's attention line: the schedule alarm, else the RAID log's count, else a medium or high risk. The Sales mockup showed BD01's high risk; it now shows its RAID log count, as the Execution one did.
+- [~] Planning's own cards (milestone, initiative, division, unit, model, product) use commas where the mockups had middle dots, and a milestone's code where they had a diamond: Planning's design audit forbids both (test/audit_a3.js).
+- [~] The board shown in the Kanban switcher keeps its help card (a click there does nothing); "No workstream" and "No swimlane" are not items.
+- [~] A tentative goal (in the table, not drawn): its own initiative's, objective's or milestone's card, which marks it Tentative, under "Click to edit it", for the CTO and CEO; a viewer's click edits nothing, so a viewer gets its help card.
+- [x] Tests: `test/sc_help.js` (the card by pointer and keyboard, Stop and Undo, the switch across a reload, not in menus, drags or touches, every item on each page draws its card, a key result's status by page, values to post, a heading's first line, a tile, the Overview's workstream and swimlane headings, a board to switch to, a tentative goal, Planning's tile and a wide Gantt bar); `test/sc_items.js` (each kind's card on the sample in every app, against the engine where a number comes from it); `test/dc.js` (every item rendered on any suite names a kind its app has, has `act` words and draws its card, once a board); `test/fuzz.js` and `test/help.js` (the walk counts item sites; the check wants `act` on every item site's key); `test/live/e2e.js` (a real hover in each app, Stop, the switch).

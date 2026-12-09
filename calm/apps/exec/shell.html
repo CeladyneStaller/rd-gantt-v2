@@ -2,7 +2,7 @@
 <sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button data-help="none" class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
 <div class="app">
   <sc-if value="{{sh.full}}" hint-placeholder-val="{{true}}">
-  <aside class="side" aria-label="Navigation">
+  <aside class="side" aria-label="Navigation" data-item-side="1">
     <a data-help="exec.home" class="brand shl-home" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" aria-label="Back to all apps (the Celadyne hub)">
       <span class="brand-mark"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"></path></svg></span>
       <span class="brand-name"><b>Celadyne</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->R&amp;D suite<!--@endif--></span></span>
@@ -66,7 +66,7 @@
         <sc-if value="{{g.hasDiv}}" hint-placeholder-val="{{false}}"><div class="{{g.divCls}}">{{g.div}}</div></sc-if>
         <sc-if value="{{g.hasLabel}}" hint-placeholder-val="{{true}}"><div class="{{g.cls}}">{{g.label}}</div></sc-if>
         <sc-for list="{{g.objs}}" as="o" hint-placeholder-count="3">
-          <button data-help="exec.side.objective" data-hid="{{o.id}}" class="{{o.cls}}" type="button" aria-current="{{o.cur}}" data-note="{{o.title}}" onClick="{{o.pick}}"><span class="{{o.dotCls}}"></span><span>{{o.name}}</span><span class="s">{{o.right}}</span></button>
+          <button data-help="exec.side.objective" data-hid="{{o.id}}" data-item="obj:{{o.id}}" class="{{o.cls}}" type="button" aria-current="{{o.cur}}" data-note="{{o.title}}" onClick="{{o.pick}}"><span class="{{o.dotCls}}"></span><span>{{o.name}}</span><span class="s">{{o.right}}</span></button>
         </sc-for>
         <sc-if value="{{g.isEmpty}}" hint-placeholder-val="{{false}}"><div class="sub shl-divnone">{{g.emptyText}}</div></sc-if>
       </sc-for>
@@ -238,7 +238,7 @@
                     <span class="hint">{{sh.vlink.modeHint}}</span>
                   </div>
                   <div class="shl-url shl-vlurl" data-k="view-url" title="{{sh.vlink.url}}"><sc-for list="{{sh.vlink.urlParts}}" as="u" hint-placeholder-count="2"><span>{{u.t}}</span></sc-for></div>
-                  <div class="row"><button data-help="exec.vlCopy" class="btn sm pri" type="button" onClick="{{sh.vlink.copy}}">Copy link</button><button data-help="exec.vlOpen" class="btn sm" type="button" onClick="{{sh.vlink.openIt}}">Open in a new tab</button></div>
+                  <div class="row"><button data-help="exec.vlCopy" data-hid="{{sh.vlink.mode}}" class="btn sm pri" type="button" onClick="{{sh.vlink.copy}}">Copy link</button><button data-help="exec.vlOpen" data-hid="{{sh.vlink.mode}}" class="btn sm" type="button" onClick="{{sh.vlink.openIt}}">Open in a new tab</button></div>
                 </div>
               </sc-if>
             </div>
@@ -277,7 +277,7 @@
   <aside class="{{ui.sheetCls}}" role="dialog" aria-modal="true" aria-label="Editor" onKeyDown="{{sh.sheetKey}}">
     <sc-if value="{{sh.settings}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
-        <div class="sh-title"><h2>Settings</h2><span class="sub"><!--@if live-->Your theme and broker token stay in this browser.<!--@else-->These settings and simulations apply to this prototype only.<!--@endif--></span></div>
+        <div class="sh-title"><h2>Settings</h2><span class="sub"><!--@if live-->Your theme and broker token stay in this browser.<!--@else--><!--@if practice-->These settings apply to this practice copy only.<!--@else-->These settings and simulations apply to this prototype only.<!--@endif--><!--@endif--></span></div>
         <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
       <div class="sh-body">
@@ -289,6 +289,8 @@
           <div class="hint">{{sh.settings.themeHint}}</div>
           <!--@slot help-appearance-->
         </section>
+        <!--@slot help-settings-->
+        <!--@if !practice-->
         <section class="sh-sec" aria-label="Broker">
           <h3>Broker</h3>
           <div class="sub">The broker address is built in and the token lives in this browser only. The division comes from the link (?division=) or the sidebar. An SSO embed can pass ?token= in the link; it removes itself.</div>
@@ -375,6 +377,7 @@
           <div class="hint">{{sh.settings.build}}</div>
         </section>
 <!--@endif-->
+        <!--@endif-->
       </div>
     </sc-if>
 

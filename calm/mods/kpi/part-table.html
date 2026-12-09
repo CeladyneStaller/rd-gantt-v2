@@ -16,7 +16,7 @@
     <sc-for list="{{$KT.rows}}" as="kpi_r" hint-placeholder-count="2">
       <tr class="{{kpi_r.rowCls}}" data-k="{{kpi_r.dk}}">
         <td class="kpi-name">
-          <sc-if value="{{kpi_r.nameBtn}}" hint-placeholder-val="{{true}}"><button data-help="{{kpi_r.nameHelp}}" data-hid="{{kpi_r.id}}" class="lnk ink kpi-nm" type="button" onClick="{{kpi_r.open}}">{{kpi_r.name}}</button></sc-if>
+          <sc-if value="{{kpi_r.nameBtn}}" hint-placeholder-val="{{true}}"><button data-help="{{kpi_r.nameHelp}}" data-hid="{{kpi_r.id}}" data-item="{{kpi_r.item}}" class="lnk ink kpi-nm" type="button" onClick="{{kpi_r.open}}">{{kpi_r.name}}</button></sc-if>
           <sc-if value="{{!kpi_r.nameBtn}}" hint-placeholder-val="{{false}}"><span class="kpi-nm">{{kpi_r.name}}</span></sc-if>
           <sc-if value="{{kpi_r.hasBadges}}" hint-placeholder-val="{{false}}"><span class="kpi-badges"><sc-for list="{{kpi_r.badges}}" as="kpi_b" hint-placeholder-count="1"><span class="tag" title="{{kpi_b.title}}">{{kpi_b.label}}</span></sc-for></span></sc-if>
         </td>
@@ -25,7 +25,7 @@
           <sc-if value="{{kpi_r.editing}}" hint-placeholder-val="{{false}}">
             <!--@include mods/kpi/part-post.html KE=kpi_r.ed-->
           </sc-if>
-          <sc-if value="{{kpi_r.valBtn}}" hint-placeholder-val="{{true}}"><button data-help="kpi.value" data-hid="{{kpi_r.id}}" class="{{kpi_r.curCls}}" type="button" aria-label="{{kpi_r.valAria}}" aria-expanded="{{kpi_r.valExpanded}}" onClick="{{kpi_r.valClick}}">{{kpi_r.valText}}</button></sc-if>
+          <sc-if value="{{kpi_r.valBtn}}" hint-placeholder-val="{{true}}"><button data-help="kpi.value" data-hid="{{kpi_r.id}}" data-item="{{kpi_r.item}}" class="{{kpi_r.curCls}}" type="button" aria-label="{{kpi_r.valAria}}" aria-expanded="{{kpi_r.valExpanded}}" onClick="{{kpi_r.valClick}}">{{kpi_r.valText}}</button></sc-if>
           <sc-if value="{{kpi_r.showStatic}}" hint-placeholder-val="{{false}}"><span class="{{kpi_r.curCls}}" title="{{kpi_r.curTitle}}">{{kpi_r.cur}}</span></sc-if>
           <sc-if value="{{kpi_r.hasSub}}" hint-placeholder-val="{{false}}"><div class="{{kpi_r.subCls}}">{{kpi_r.sub}}</div></sc-if>
 <!--@if exec-->

@@ -10,9 +10,9 @@ HELP.words({
   'review.expandAll': { label: 'Expand all', does: 'Open or close every row’s detail at once: milestone steps, KPIs, gate targets, risk causes and finished tiles.', page: 'overview', group: 'The table' },
   'review.bar': { label: 'A status bar', does: 'Each part is how many items have one status. Click it to show only those, and again to show everything.', page: 'overview', group: 'The table' },
   'review.group': { label: 'A section', does: 'Fold or unfold this section. Its count and statuses stay in view.', page: 'overview', group: 'A row' },
-  'review.sub': { label: 'A workstream or swimlane', does: 'Fold or unfold the gates of this workstream, or the tiles of this swimlane.', page: 'overview', group: 'A row' },
+  'review.sub': { act: 'Click to fold it', label: 'A workstream or swimlane', does: 'Fold or unfold the gates of this workstream, or the tiles of this swimlane.', page: 'overview', group: 'A row' },
   'review.act': { label: 'Add the first one', does: 'Add this objective’s first item of this kind, such as its first key result, without leaving the Overview.', who: 'edit', page: 'overview', group: 'A row' },
   'review.expand': { label: 'Show detail', does: 'Show or hide this row’s detail: a key result’s KPIs or steps, a gate’s targets, a risk’s causes, a swimlane’s finished tiles.', page: 'overview', group: 'A row' },
-  'review.open': { label: 'An item’s name', does: 'Open it where it lives: the key result or gate opened on its tab, the tile on its board, the problem in the RAID log, highlighted for a moment.', page: 'overview', group: 'A row' },
-  'review.value': { label: 'A KPI’s value', does: 'Post a reading here, as on its own tab: type it and press Enter. A KPI that takes a sample opens its readings.', who: 'edit', off: 'Read-only view: the values are to look at.', find: 'post a reading from the overview', page: 'overview', group: 'A row' }
+  'review.open': { act: 'Click to open', label: 'An item’s name', does: 'Open it where it lives: the key result or gate opened on its tab, the tile on its board, the problem in the RAID log, highlighted for a moment.', page: 'overview', group: 'A row' },
+  'review.value': { act: 'Click to post a reading', label: 'A KPI’s value', does: 'Post a reading here, as on its own tab: type it and press Enter. A KPI that takes a sample opens its readings.', who: 'edit', off: 'Read-only view: the values are to look at.', find: 'post a reading from the overview', page: 'overview', group: 'A row' }
 });

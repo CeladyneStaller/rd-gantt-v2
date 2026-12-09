@@ -1,7 +1,7 @@
 <sc-if value="{{pst.hier}}" hint-placeholder-val="{{true}}">
   <section class="panel" aria-label="Units">
     <div class="ph"><h2 class="h2">Units</h2><span class="cnt">{{pst.h.units.length}}</span>
-      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{pst.h.addUnit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add unit</button></div></sc-if>
+      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button data-help="pst.addUnit" class="btn sm" type="button" onClick="{{pst.h.addUnit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add unit</button></div></sc-if>
     </div>
     <sc-if value="{{pst.h.noUnits}}" hint-placeholder-val="{{false}}"><div class="empty sec">No units yet. Units group divisions, like Business and Technical.</div></sc-if>
     <sc-if value="{{pst.h.hasUnits}}" hint-placeholder-val="{{true}}">
@@ -10,16 +10,16 @@
         <tbody>
           <sc-for list="{{pst.h.units}}" as="r" hint-placeholder-count="2">
             <tr class="hov" data-k="{{r.id}}">
-              <td><div class="row g12"><button class="lnk ink strong" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></td>
+              <td><div class="row g12"><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="unit:{{r.id}}" class="lnk ink strong" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></td>
               <td class="r num">{{r.order}}</td>
               <td class="r num">{{r.nDivs}}</td>
               <td class="pst-act">
                 <div class="{{r.menuWrap}}">
-                  <button class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" title="More actions" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                  <button data-help="pst.menu" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                   <sc-if value="{{r.menuOpen}}" hint-placeholder-val="{{false}}">
                     <div class="menu r pst-menu" role="menu" aria-label="{{r.menuLabel}}">
                       <sc-for list="{{r.items}}" as="it" hint-placeholder-count="3">
-                        <button class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button>
+                        <button data-help="{{it.help}}" class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button>
                       </sc-for>
                     </div>
                   </sc-if>
@@ -34,7 +34,7 @@
 
   <section class="panel" aria-label="Divisions">
     <div class="ph"><h2 class="h2">Divisions</h2><span class="cnt">{{pst.h.divs.length}}</span>
-      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button class="btn sm" type="button" onClick="{{pst.h.addDiv}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add division</button></div></sc-if>
+      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button data-help="pst.addDivision" class="btn sm" type="button" onClick="{{pst.h.addDiv}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add division</button></div></sc-if>
     </div>
     <sc-if value="{{pst.h.noDivs}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.divEmpty}}</div></sc-if>
     <sc-if value="{{pst.h.hasDivs}}" hint-placeholder-val="{{true}}">
@@ -43,18 +43,18 @@
         <tbody>
           <sc-for list="{{pst.h.divs}}" as="r" hint-placeholder-count="3">
             <tr class="hov" data-k="{{r.id}}">
-              <td><div class="row g12"><button class="lnk ink strong" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></td>
+              <td><div class="row g12"><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="div:{{r.id}}" class="lnk ink strong" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></td>
               <td>{{r.unit}}</td>
               <td>{{r.kind}}</td>
               <td class="r"><span class="{{r.scoreCls}}">{{r.score}}</span></td>
               <td class="r num">{{r.order}}</td>
               <td class="pst-act">
                 <div class="{{r.menuWrap}}">
-                  <button class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" title="More actions" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                  <button data-help="pst.menu" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                   <sc-if value="{{r.menuOpen}}" hint-placeholder-val="{{false}}">
                     <div class="menu r pst-menu" role="menu" aria-label="{{r.menuLabel}}">
                       <sc-for list="{{r.items}}" as="it" hint-placeholder-count="3">
-                        <button class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button>
+                        <button data-help="{{it.help}}" class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button>
                       </sc-for>
                     </div>
                   </sc-if>
@@ -70,8 +70,8 @@
   <section class="panel" aria-label="Products">
     <div class="ph"><h2 class="h2">Products and models</h2>
       <div class="act">
-      <sc-if value="{{pst.h.canFoldProds}}" hint-placeholder-val="{{true}}"><button class="btn sm q" type="button" onClick="{{pst.h.prodFoldGo}}">{{pst.h.prodFold}}</button></sc-if>
-      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{pst.h.addProd}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add product</button></sc-if>
+      <sc-if value="{{pst.h.canFoldProds}}" hint-placeholder-val="{{true}}"><button data-help="pst.prodFold" class="btn sm q" type="button" onClick="{{pst.h.prodFoldGo}}">{{pst.h.prodFold}}</button></sc-if>
+      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="pst.addProduct" class="btn sm" type="button" onClick="{{pst.h.addProd}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add product</button></sc-if>
       </div>
     </div>
     <sc-if value="{{pst.h.noProds}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.prodEmpty}}</div></sc-if>
@@ -82,8 +82,8 @@
           <sc-for list="{{pst.h.prods}}" as="r" hint-placeholder-count="4">
             <tr class="hov {{r.cls}}" data-k="{{r.id}}">
               <td>
-                <sc-if value="{{r.isProd}}" hint-placeholder-val="{{true}}"><div class="row g12"><sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if><sc-if value="{{r.noToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if><button class="lnk ink strong" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></sc-if>
-                <sc-if value="{{r.isModel}}" hint-placeholder-val="{{false}}"><div class="row g12 pst-ind"><span class="tag">Model</span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasConf}}" hint-placeholder-val="{{false}}"><span class="{{r.confCls}}">{{r.conf}}</span></sc-if></div></sc-if>
+                <sc-if value="{{r.isProd}}" hint-placeholder-val="{{true}}"><div class="row g12"><sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button data-help="pst.toggle" data-hid="{{r.id}}" class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if><sc-if value="{{r.noToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="prod:{{r.id}}" class="lnk ink strong" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span></div></sc-if>
+                <sc-if value="{{r.isModel}}" hint-placeholder-val="{{false}}"><div class="row g12 pst-ind"><span class="tag">Model</span><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="model:{{r.id}}" class="lnk ink" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasConf}}" hint-placeholder-val="{{false}}"><span class="{{r.confCls}}">{{r.conf}}</span></sc-if></div></sc-if>
               </td>
               <td>{{r.div}}</td>
               <td><span class="{{r.typeCls}}" title="{{r.typeTitle}}">{{r.typeText}}</span></td>
@@ -91,12 +91,12 @@
               <td class="r num">{{r.order}}</td>
               <td class="pst-act">
                 <div class="{{r.menuWrap}}">
-                  <button class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" title="More actions" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                  <button data-help="pst.menu" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                   <sc-if value="{{r.menuOpen}}" hint-placeholder-val="{{false}}">
                     <div class="menu r pst-menu" role="menu" aria-label="{{r.menuLabel}}">
                       <sc-for list="{{r.items}}" as="it" hint-placeholder-count="3">
-                        <sc-if value="{{it.isLink}}" hint-placeholder-val="{{false}}"><a class="mi" role="menuitem" href="{{it.href}}" onClick="{{it.go}}">{{it.label}}</a></sc-if>
-                        <sc-if value="{{!it.isLink}}" hint-placeholder-val="{{true}}"><button class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button></sc-if>
+                        <sc-if value="{{it.isLink}}" hint-placeholder-val="{{false}}"><a data-help="{{it.help}}" class="mi" role="menuitem" href="{{it.href}}" onClick="{{it.go}}">{{it.label}}</a></sc-if>
+                        <sc-if value="{{!it.isLink}}" hint-placeholder-val="{{true}}"><button data-help="{{it.help}}" class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button></sc-if>
                       </sc-for>
                     </div>
                   </sc-if>
@@ -114,8 +114,8 @@
       <sc-if value="{{pst.h.hasPaused}}" hint-placeholder-val="{{false}}"><span class="sub">{{pst.h.pausedText}}</span></sc-if>
       <sc-if value="{{pst.h.hasTentNote}}" hint-placeholder-val="{{false}}"><span class="sub row g8" data-k="tent-note"><span class="dot t-tent" aria-hidden="true"></span>{{pst.h.tentNote}}</span></sc-if>
       <div class="act">
-      <sc-if value="{{pst.h.canFoldInits}}" hint-placeholder-val="{{true}}"><button class="btn sm q" type="button" onClick="{{pst.h.initFoldGo}}">{{pst.h.initFold}}</button></sc-if>
-      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{pst.h.addInit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add initiative</button></sc-if>
+      <sc-if value="{{pst.h.canFoldInits}}" hint-placeholder-val="{{true}}"><button data-help="pst.initFold" class="btn sm q" type="button" onClick="{{pst.h.initFoldGo}}">{{pst.h.initFold}}</button></sc-if>
+      <sc-if value="{{pst.h.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="pst.addInitiative" class="btn sm" type="button" onClick="{{pst.h.addInit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add initiative</button></sc-if>
       </div>
     </div>
     <sc-if value="{{pst.h.noInits}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.initEmpty}}</div></sc-if>
@@ -126,26 +126,26 @@
           <sc-for list="{{pst.h.inits}}" as="r" hint-placeholder-count="6">
             <tr class="hov {{r.cls}}" data-k="{{r.id}}">
               <td>
-                <sc-if value="{{r.isInit}}" hint-placeholder-val="{{true}}"><div class="row g12"><sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if><sc-if value="{{r.noToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if><button class="lnk ink strong" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if></div></sc-if>
-                <sc-if value="{{r.isObj}}" hint-placeholder-val="{{false}}"><div class="row wrap pst-ind" style="{{r.indStyle}}"><sc-if value="{{r.nested}}" hint-placeholder-val="{{false}}"><svg class="pst-nest-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v8a3 3 0 0 0 3 3h10"></path><path d="M15 11l4 4-4 4"></path></svg></sc-if><span class="tag">Objective</span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if>
+                <sc-if value="{{r.isInit}}" hint-placeholder-val="{{true}}"><div class="row g12"><sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button data-help="pst.toggle" data-hid="{{r.id}}" class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if><sc-if value="{{r.noToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="init:{{r.id}}" class="lnk ink strong" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if></div></sc-if>
+                <sc-if value="{{r.isObj}}" hint-placeholder-val="{{false}}"><div class="row wrap pst-ind" style="{{r.indStyle}}"><sc-if value="{{r.nested}}" hint-placeholder-val="{{false}}"><svg class="pst-nest-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v8a3 3 0 0 0 3 3h10"></path><path d="M15 11l4 4-4 4"></path></svg></sc-if><span class="tag">Objective</span><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="obj:{{r.id}}" class="lnk ink" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if>
                   <sc-if value="{{r.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{r.endCls}}" title="{{r.endTitle}}"><span class="dot"></span>{{r.endText}}</span></sc-if>
                   <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if>
                   <sc-if value="{{r.hasOrd}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-tag">{{r.ordText}}</span></sc-if>
                   <sc-if value="{{r.hasLinkTags}}" hint-placeholder-val="{{false}}"><sc-for list="{{r.linkTags}}" as="lt" hint-placeholder-count="1"><span class="{{lt.cls}}" data-k="okr-tag" title="{{lt.title}}">{{lt.text}}</span></sc-for></sc-if>
                   <sc-if value="{{r.hasHome}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="okr-home">{{r.homeText}}</span></sc-if></div></sc-if>
-                <sc-if value="{{r.isMs}}" hint-placeholder-val="{{false}}"><div class="row g12 pst-ind"><span class="{{r.dmdCls}}" aria-hidden="true"></span><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if></div></sc-if>
+                <sc-if value="{{r.isMs}}" hint-placeholder-val="{{false}}"><div class="row g12 pst-ind"><span class="{{r.dmdCls}}" aria-hidden="true"></span><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="ms:{{r.id}}" class="lnk ink" type="button" onClick="{{r.lineage}}">{{r.name}}</button><span class="tid">{{r.id}}</span><sc-if value="{{r.hasTent}}" hint-placeholder-val="{{false}}"><span class="tag tent">{{r.tentTag}}</span></sc-if></div></sc-if>
               </td>
               <td>{{r.div}}</td>
               <td class="num">{{r.when}}<sc-if value="{{r.hasDec}}" hint-placeholder-val="{{false}}"><span class="{{r.decCls}}">{{r.decText}}</span></sc-if></td>
               <td><span class="row g12"><span class="{{r.stCls}}"><span class="dot"></span>{{r.stWord}}</span><sc-if value="{{r.hasScore}}" hint-placeholder-val="{{false}}"><span class="{{r.scoreCls}}">{{r.score}}</span></sc-if></span></td>
               <td class="pst-act">
                 <div class="{{r.menuWrap}}">
-                  <button class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" title="More actions" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                  <button data-help="pst.menu" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
                   <sc-if value="{{r.menuOpen}}" hint-placeholder-val="{{false}}">
                     <div class="menu r pst-menu" role="menu" aria-label="{{r.menuLabel}}">
                       <sc-for list="{{r.items}}" as="it" hint-placeholder-count="3">
-                        <sc-if value="{{it.isLink}}" hint-placeholder-val="{{false}}"><a class="mi" role="menuitem" href="{{it.href}}" onClick="{{it.go}}">{{it.label}}</a></sc-if>
-                        <sc-if value="{{!it.isLink}}" hint-placeholder-val="{{true}}"><button class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button></sc-if>
+                        <sc-if value="{{it.isLink}}" hint-placeholder-val="{{false}}"><a data-help="{{it.help}}" class="mi" role="menuitem" href="{{it.href}}" onClick="{{it.go}}">{{it.label}}</a></sc-if>
+                        <sc-if value="{{!it.isLink}}" hint-placeholder-val="{{true}}"><button data-help="{{it.help}}" class="{{it.cls}}" type="button" role="menuitem" onClick="{{it.fn}}">{{it.label}}</button></sc-if>
                       </sc-for>
                     </div>
                   </sc-if>
@@ -163,8 +163,8 @@
   <section class="panel" aria-label="Grouped objectives">
     <div class="ph"><h2 class="h2">{{pst.g.title}}</h2><span class="cnt">{{pst.g.count}}</span>
       <sc-if value="{{pst.g.showTools}}" hint-placeholder-val="{{false}}"><div class="act">
-        <button class="btn sm" type="button" onClick="{{pst.g.addObj}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add objective</button>
-        <button class="btn sm" type="button" onClick="{{pst.g.addInit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add initiative</button>
+        <button data-help="pst.addObjective" class="btn sm" type="button" onClick="{{pst.g.addObj}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add objective</button>
+        <button data-help="pst.addInitiative" class="btn sm" type="button" onClick="{{pst.g.addInit}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add initiative</button>
       </div></sc-if>
     </div>
     <sc-if value="{{pst.g.none}}" hint-placeholder-val="{{false}}"><div class="empty sec">No objectives match the current filters.</div></sc-if>
@@ -172,13 +172,13 @@
       <sc-for list="{{pst.g.rows}}" as="r" hint-placeholder-count="6">
         <sc-if value="{{r.isGroup}}" hint-placeholder-val="{{false}}">
           <div class="pst-grp" style="{{r.pad}}" data-k="{{r.key}}">
-            <button class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <button data-help="pst.toggle" data-hid="{{r.id}}" class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
             <span class="{{r.dotCls}}" title="{{r.word}}"></span>
             <span class="pst-glab"><span class="sub">{{r.dimWord}}</span> <span class="strong">{{r.label}}</span></span>
             <span class="sub">{{r.count}}</span>
             <sc-if value="{{r.hasAdds}}" hint-placeholder-val="{{false}}">
               <span class="row g4 push">
-                <sc-for list="{{r.adds}}" as="a" hint-placeholder-count="2"><button class="btn xs q" type="button" aria-label="{{a.aria}}" title="{{a.aria}}" onClick="{{a.go}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{a.label}}</button></sc-for>
+                <sc-for list="{{r.adds}}" as="a" hint-placeholder-count="2"><button data-help="{{a.help}}" class="btn xs q" type="button" aria-label="{{a.aria}}" onClick="{{a.go}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>{{a.label}}</button></sc-for>
               </span>
             </sc-if>
           </div>
@@ -187,7 +187,7 @@
           <div class="pst-orow" style="{{r.pad}}" data-k="{{r.id}}">
             <span class="{{r.dotCls}}" title="{{r.word}}"></span>
             <div class="col g2 grow">
-              <div class="row wrap" style="gap: 4px 10px"><button class="lnk ink" type="button" title="Show lineage" onClick="{{r.lineage}}">{{r.name}}</button>
+              <div class="row wrap" style="gap: 4px 10px"><button data-help="pst.lineage" data-hid="{{r.id}}" data-item="obj:{{r.id}}" class="lnk ink" type="button" onClick="{{r.lineage}}">{{r.name}}</button>
                 <sc-if value="{{r.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{r.endCls}}" title="{{r.endTitle}}"><span class="dot"></span>{{r.endText}}</span></sc-if>
                 <sc-if value="{{r.hasX}}" hint-placeholder-val="{{false}}"><span class="pill t-info" title="{{r.xTitle}}">{{r.xText}}</span></sc-if>
                 <sc-if value="{{r.hasOrd}}" hint-placeholder-val="{{false}}"><span class="tag" data-k="ord-tag">{{r.ordText}}</span></sc-if>
@@ -195,10 +195,10 @@
               </div>
               <div class="row wrap sub" style="gap: 2px 14px"><span>{{r.quarter}}</span><span>{{r.initiative}}</span><span>{{r.owners}}</span></div>
             </div>
-            <sc-if value="{{r.hasOpen}}" hint-placeholder-val="{{true}}"><a class="btn xs q" href="{{r.openHref}}" onClick="{{r.openApp}}">{{r.openLabel}}</a></sc-if>
+            <sc-if value="{{r.hasOpen}}" hint-placeholder-val="{{true}}"><a data-help="pst.openApp" data-hid="{{r.id}}" class="btn xs q" href="{{r.openHref}}" onClick="{{r.openApp}}">{{r.openLabel}}</a></sc-if>
             <sc-if value="{{pst.g.canEdit}}" hint-placeholder-val="{{true}}">
-              <button class="btn xs ic q" type="button" aria-label="{{r.editLabel}}" title="{{r.editLabel}}" onClick="{{r.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
-              <button class="btn xs ic q" type="button" aria-label="{{r.delLabel}}" title="{{r.delLabel}}" onClick="{{r.del}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+              <button data-help="pst.edit" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-label="{{r.editLabel}}" onClick="{{r.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+              <button data-help="pst.del" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-label="{{r.delLabel}}" onClick="{{r.del}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
             </sc-if>
           </div>
         </sc-if>

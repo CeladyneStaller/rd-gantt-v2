@@ -1187,6 +1187,7 @@ function sspecSpecList(C, ctx) {
         else sc = x.progress == null ? null : sspecClampPct(x.progress);
         const nm = x.name || 'Sub-spec ' + (j + 1);
         return {
+          item: 'subspec:' + kr.id + '|' + j,   /* the item card (mods/help, December 9) */
           name: nm, meta: sspecSubMeta(x), score: F.score(sc), scoreCls: sspecScoreCls(sc),
           canEdit: !ro,
           editLabel: 'Edit sub-spec “' + nm + '” of ' + tag,
@@ -1210,7 +1211,7 @@ function sspecSpecList(C, ctx) {
       gated: gates.map((g) => {
         const gs = RD.kpiScoreResolved(g, AK, em);
         return {
-          name: RD.kpiName(g, AK) || g.id,
+          id: g.id, name: RD.kpiName(g, AK) || g.id,
           score: F.score(gs), scoreCls: sspecScoreCls(gs),
           title: 'On ' + sspecCompName(ctx, g.hostId) + ': a different measure of this requirement',
           canOpen: !ro,

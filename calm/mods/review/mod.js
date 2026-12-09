@@ -64,6 +64,8 @@ const REVIEW = (function () {
     { key: 'risk', label: 'Risks', tag: 'Risk', tab: 'risks' }
   ];
   const TYPE_RANK = { kr: 0, gate: 1, tile: 2, risk: 3 };
+  /* each type's item card (kit/items.js, December 9) */
+  const REVIEW_ITEM = { kr: 'kr', gate: 'gate', tile: 'tile', risk: 'risk' };
   const DUE = [['late', 'Late'], ['today', 'Due today'], ['week', 'In the next 7 days'], ['month', 'In 8 to 30 days'], ['later', 'Later'],
     ['nodate', 'No date'], ['done', 'Done'], ['cancelled', 'Cancelled']];
   const KR_BAND = { 'on-track': 'ok', 'at-risk': 'risk', 'off-track': 'off' };
@@ -144,7 +146,7 @@ const REVIEW = (function () {
       pgSub: '', pgSubCls: 'sub',
       /* a KPI or target row's reading controls (postInto): the value as a button, beside the bar (valInBar) or
          on a line of its own (valLine); the inline editor while posting (kpiEd); a statistical KPI's readings */
-      barValStatic: true, valInBar: false, valLine: false, vCls: '', vAria: '', vTitle: '', vExp: null, vClick: null, vText: '',
+      barValStatic: true, valInBar: false, valLine: false, vCls: '', vAria: '', vTitle: '', vExp: null, vClick: null, vText: '', vItem: '', item: '', itemAct: '',
       kpiEd: false, ed: null, drawer: null, drawerK: '', drawerCls: 'review-drow',
       date: '', dateSub: '', note: ''
     }, o);
@@ -282,7 +284,7 @@ const REVIEW = (function () {
         if (itemKey && m[itemKey] !== true) C.setState({ review_open: Object.assign({}, m, { [itemKey]: true }) });
         p.click();
       };
-      Object.assign(o, { vCls: p.cls + ' review-val', vAria: p.aria, vTitle: p.title, vExp: p.expanded, vClick: click, vText: p.text });
+      Object.assign(o, { vCls: p.cls + ' review-val', vAria: p.aria, vTitle: p.title, vExp: p.expanded, vClick: click, vText: p.text, vItem: 'kpi:' + k.id });
       if (o.pgBar) Object.assign(o, { valInBar: true, barValStatic: false });
       else Object.assign(o, { valLine: true, pgText: false, pgSub: '' });   // a range's gauge or a pass / fail value
     }
@@ -859,6 +861,14 @@ const REVIEW = (function () {
     }
 
     /* a workstream or swimlane heading: its name, what describes it, its count and statuses; it folds */
+    /* a heading's item (December 9, H-5): a workstream (ws:<set>) or a swimlane (lane:<board>|<lane>); "No workstream"
+       and "No swimlane" are not items */
+    const subItemOf = (key) => {
+      const m = /^ws:(.+)$/.exec(key) || null;
+      if (m) return 'ws:' + m[1];
+      const l = /^lane:([^:]*):(.+)$/.exec(key);
+      return l ? 'lane:' + l[1] + '|' + l[2] : '';
+    };
     const subRow = (sg, sk, open) => {
       const c = {};
       ORDER.forEach((k) => { c[k] = 0; });
@@ -869,6 +879,7 @@ const REVIEW = (function () {
         isRow: false, isSub: true, k: 'review-sub:' + sg.s.key,
         subLabel: sg.s.label, subName: sg.s.name || '', hasSubName: !!sg.s.name, subMeta: sg.s.meta || '', hasSubMeta: !!sg.s.meta,
         subCount: String(viewUnits(sg.items)), subOpen: open, subBtnCls: 'review-sbtn' + (open ? ' open' : ''),
+        subItem: subItemOf(sg.s.key), subAct: open ? 'Click to fold it' : 'Click to unfold it',
         subToggleLabel: (open ? 'Collapse ' : 'Expand ') + name,
         subCounts: counts, subCountsAria: counts.map((x) => x.n + ' ' + STATUS[x.k].label.toLowerCase()).join(', '),
         subToggle: () => set({ review_gc: Object.assign({}, C.state.review_gc, { [sk]: open }) })
@@ -889,6 +900,10 @@ const REVIEW = (function () {
         r.linkTitle = !ctx.view ? 'Open on the ' + tabWord + ' tab'
           : it.go && shellViewOk(it.go.tab) ? 'Open the ' + tabWord + ' view in a new tab' : 'Open on the ' + tabWord + ' tab of ' + (APP === 'sales' ? 'Sales' : 'Execution') + ', in a new tab';
         r.go = () => follow(C, it);
+        /* the item card (mods/help, December 9): this row's item, and what a click on it does here */
+        r.item = REVIEW_ITEM[it.type] && String(it.id).indexOf('done:') !== 0 ? REVIEW_ITEM[it.type] + ':' + it.id : '';
+        r.itemAct = !ctx.view ? 'Click to open on ' + (tt.key === 'tile' ? 'the Kanban tab' : tt.key === 'risk' ? 'the RAID log' : tt.label)
+          : it.go && shellViewOk(it.go.tab) ? 'Click to open its view, in a new tab' : 'Click to open in ' + (APP === 'sales' ? 'Sales' : 'Execution') + ', in a new tab';
         if (it.kids.length) {
           const n = v.kids.length;
           r.hasExp = true; r.noExp = false; r.expanded = o; r.expCls = 'review-exp' + (o ? ' open' : '');

@@ -1,4 +1,6 @@
 <sc-if value="{{help.appear}}" hint-placeholder-val="{{true}}">
           <div class="help-swrow" data-k="help-cards-row"><button class="help-sw" type="button" role="switch" aria-checked="{{help.appear.on}}" data-help="help.cards" data-k="help-cards" onClick="{{help.appear.toggle}}"><span class="knob"></span>Describe buttons on hover</button></div>
           <div class="hint" data-k="help-cards-hint">{{help.appear.hint}}</div>
+          <div class="help-swrow" data-k="item-cards-row"><button class="help-sw" type="button" role="switch" aria-checked="{{help.appear.items}}" data-help="help.items" data-k="item-cards" onClick="{{help.appear.itemsToggle}}"><span class="knob"></span>Show a summary when resting on an item</button></div>
+          <div class="hint" data-k="item-cards-hint">{{help.appear.itemsHint}}</div>
 </sc-if>

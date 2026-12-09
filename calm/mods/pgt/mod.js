@@ -28,6 +28,8 @@
    filtered out leaves it in its place. Collapse to Objectives keeps every objective in view and folds the work under
    each ('work' in pg_col). Every objective row has Add objective under this one.
    ========================================================================== */
+/* the kinds of item a Gantt row can be (kit/items.js, December 9): its bar and its name show that item's card */
+const PGT_ITEM = { division: 'div', initiative: 'init', objective: 'obj', milestone: 'ms', stagegate: 'gate' };
 const PGT = {
   LMIN: 140, LMAX: 640, LDEF: 240,
   QBUF: 7,         // today's GANTT_QBUF: axis slack each side of the timeframe
@@ -762,6 +764,15 @@ const PGT = {
 
 /* ============================================================== the view */
 /* tentative goals (December 4): the decision pin on a goal's own row, amber once the day has passed */
+/* the detail popover's actions, by their label (help keys, CONTRACT.md §10) */
+const PGT_POP_HKEYS = {
+  'Week earlier': 'pgt.popEarlier', 'Week later': 'pgt.popLater', 'Show lineage': 'pgt.popLineage', 'Add initiative': 'pgt.popAddInit',
+  'Add objective': 'pgt.popAddObj', 'Add milestone': 'pgt.popAddMs', 'Add objective under it': 'pgt.popAddUnder',
+  'Edit division': 'pgt.popEdit', 'Edit initiative': 'pgt.popEdit', 'Edit milestone': 'pgt.popEdit', 'Edit objective': 'pgt.popEdit',
+  'Mark achieved': 'pgt.popAchieved', 'Reopen milestone': 'pgt.popReopen', 'Resume milestone': 'pgt.popResume',
+  'Commit as a real goal': 'pgt.popCommit', 'Drop': 'pgt.popDrop', 'Reopen as tentative': 'pgt.popReopenTent', 'Make tentative': 'pgt.popMakeTent',
+  'Open report': 'pgt.popReport', 'Create report': 'pgt.popReport'
+};
 function pgtDecPin(ctx, rec, sh, X) {
   if (!rec || !PGT.fin(rec.decideBy)) return;
   const dl = PTG.decision(rec, ctx.today);
@@ -797,7 +808,8 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
   const tc = !n.synthetic && (n.entity === 'initiative' || n.entity === 'objective' || n.entity === 'milestone') ? PTG.of(ctx.P, n.entity, n.rec.id) : null;
   const tent = !!tc && tc.status === 'tentative', dropped = !!tc && tc.status === 'dropped';
   const r = {
-    key: n.key, dk: dk, ent: ent,
+    key: n.key, dk: dk, ent: ent, id: n.synthetic || !n.rec ? n.key : n.rec.id,   // data-hid: the item the row is (a group's own key; help's Show me and exercises)
+    item: !n.synthetic && n.rec && PGT_ITEM[n.entity] ? PGT_ITEM[n.entity] + ':' + n.rec.id : '',   // its item card (mods/help, December 9)
     cls: 'pgt-row ' + lvCls + ' e-' + ent + (sel ? ' sel' : '') + (n.entity === 'milestone' && PGT.paused(ctx.P, n.rec) ? ' paused' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (n.ptr ? ' ptr' : ''),
     pad: 'padding-left: ' + (n.depth * 16 + 6) + 'px',
     hasChev: hasKids, open: hasKids ? !collapsed : false, chevLabel: '', toggle: null, chevCls: 'pgt-chev' + (colSt === 'work' ? ' part' : collapsed ? ' shut' : ''),
@@ -847,16 +859,16 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     if (!ro && !present) {
       const word = PGT.ENT_WORD[e];
       if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
-        r.acts.push({ label: 'Edit ' + word, icon: 'edit', isEdit: true, isAdd: false, isDel: false, fn: () => PGT.ped.edit(C, ctx, e, n.rec.id) });
+        r.acts.push({ label: 'Edit ' + word, help: 'pgt.rowEdit', icon: 'edit', isEdit: true, isAdd: false, isDel: false, fn: () => PGT.ped.edit(C, ctx, e, n.rec.id) });
       }
-      if (e === 'division') r.acts.push({ label: 'Add initiative here', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'initiative', n.rec.id) });
+      if (e === 'division') r.acts.push({ label: 'Add initiative here', help: 'pgt.rowAddInit', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'initiative', n.rec.id) });
       if (e === 'initiative') {
-        r.acts.push({ label: 'Add objective here', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'objective', n.rec.id) });
-        r.acts.push({ label: 'Add milestone here', icon: 'addms', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'milestone', n.rec.id) });
+        r.acts.push({ label: 'Add objective here', help: 'pgt.rowAddObj', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'objective', n.rec.id) });
+        r.acts.push({ label: 'Add milestone here', help: 'pgt.rowAddMs', icon: 'addms', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'milestone', n.rec.id) });
       }
-      if (e === 'objective') r.acts.push({ label: 'Add objective under this one', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addUnder(C, ctx, n.rec) });   // layered OKRs
+      if (e === 'objective') r.acts.push({ label: 'Add objective under this one', help: 'pgt.rowAddUnder', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addUnder(C, ctx, n.rec) });   // layered OKRs
       if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
-        r.acts.push({ label: 'Delete ' + word, icon: 'del', isEdit: false, isAdd: false, isDel: true, fn: () => PGT.ped.del(C, ctx, e, n.rec.id) });
+        r.acts.push({ label: 'Delete ' + word, help: 'pgt.rowDel', icon: 'del', isEdit: false, isAdd: false, isDel: true, fn: () => PGT.ped.del(C, ctx, e, n.rec.id) });
       }
     }
   }
@@ -1045,7 +1057,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
   const facts = [];
   const fact = (k, v, cls) => facts.push({ k: k, v: v == null || v === '' ? '—' : String(v), cls: cls || '' });
   const acts = [];
-  const act = (label, fn, cls) => acts.push({ label: label, fn: fn, cls: 'btn sm' + (cls ? ' ' + cls : '') });
+  const act = (label, fn, cls) => acts.push({ label: label, help: PGT_POP_HKEYS[label] || '', fn: fn, cls: 'btn sm' + (cls ? ' ' + cls : '') });
   let name = n.synthetic ? n.label : M.nameOf(n.rec), where = '';
   let handoff = null, handoffApp = '', handoffObj = '';
   const g = n.g;
@@ -1300,7 +1312,7 @@ MODS.pgt = {
         qs: qs.map((q) => {
           const on = !!effSet[q], imp = !!impSet[q];
           return {
-            label: 'Q' + q.slice(-1), aria: F.q(q), on: on ? 'true' : 'false',
+            id: q, label: 'Q' + q.slice(-1), aria: F.q(q), on: on ? 'true' : 'false',
             cls: 'pgt-q' + (on ? ' on' : '') + (imp ? ' imp' : '') + (q === nowQ ? ' now' : ''),
             title: imp ? 'Spanned by your selection. Click to select it explicitly.' : on ? 'Click to remove' : 'Click to add',
             pick: () => pgtSetQuarters(C, RD.toggleQuarter(PGT.effQuarters(C, C.ctx || ctx), q))
