@@ -181,9 +181,13 @@ const KPI = (function () {
     linkTargetKpis(C, ctx).forEach((k) => { if (!have.has(k.id)) { have.add(k.id); pool.push(k); } });
     return pool;
   }
-  /* render-time pool (memoised for this render, per document: My Projects draws objectives of several divisions in
-     one render). Handlers always call buildPool: the memo is stale after a change. */
-  function pool(C, ctx) { return C.memo('kpi.pool:' + ((ctx && ctx.docKey) || ''), () => buildPool(C, ctx)); }
+  /* render-time pool, per document and division (My Projects draws objectives of several divisions in one render),
+     kept while the data is unchanged (C.keep, December 9): the engine memo knows a KPI's score by this list, so the
+     next drawing finds it. Handlers always call buildPool: a change makes a new data stamp anyway. */
+  function pool(C, ctx) {
+    const key = 'kpi.pool:' + ((ctx && ctx.docKey) || '') + ':' + ((ctx && ctx.divId) || '');
+    return typeof C.keep === 'function' ? C.keep(key, () => buildPool(C, ctx)) : C.memo(key, () => buildPool(C, ctx));
+  }
 
   function isMember(k) { return (!!k.groupId && !k.isDefiner) || (k.linkParent != null); }
   function ownReadings(doc, kpiId) { return (doc.kpiUpdates || []).filter((u) => u.kpiId === kpiId); }

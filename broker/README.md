@@ -4,6 +4,14 @@ The FastAPI service on Railway that keeps the JSONBin master key server-side for
 Analysis Portal's sign-in. Its settings: `env.example`. Its tests: the repo root's `*.test.py` (`python3 sweep.py`)
 and `calm/test/live/e2e.js`.
 
+## Speed (December 9, 2026)
+
+Answers over 1 KB go compressed (`GZipMiddleware`) to a client that asks, as browsers do; a client that doesn't ask
+(urllib, scripts) gets them as before. The documents are JSON and shrink about 8 times: Planning's open reads about
+0.8 MB of them. CORS lets a browser keep a preflight's answer for 2 hours (`max_age=7200`, Chrome's limit; it was 10
+minutes): every page request carries the token, so each new address costs a preflight round trip. The measurements:
+the project doc claude/performance-audit.md. Checked by `broker/test_auth_gate.py` and the e2e's Speed section.
+
 ## The Hub's sign-in (December 3, 2026)
 
 The Hub page holds no JSONBin key and never sees a PIN hash. It signs in with `POST /hub/signin` and sends the

@@ -151,6 +151,15 @@ MODS.kr = {
   - `C.memo(key, fn)` per-render cache: put everything the value depends on in the key. My Projects builds
     one ctx per objective in the same render (with `ctx.docKey` and `ctx.objId`), so a cache of one
     document's or one objective's rows is keyed by them (`'review.items:' + ctx.docKey + ':' + ctx.objId`).
+  - `C.keep(key, fn)` (December 9) caches while the data is unchanged: only for what comes from the documents alone,
+    never from the view's state (a division's KPI list, keyed by its document and division). It drops everything
+    when `D.version` or today moves.
+  - The engine memo (December 9, claude/performance-audit.md): `renderVals` turns rdcore's memo on for the drawing
+    and `componentDidUpdate` turns it off, so the engine builds its lookups once and keeps KPI, key result and
+    objective scores for the drawing, and for the next ones while the data is unchanged: `C.engineMap(docs)` returns
+    the same map object then, and the memo hangs off it. Event handlers work everything out, as before. A score is
+    kept per KPI list, so score against a list kept with `C.keep` (or the engine map's own), not one built afresh
+    each drawing.
   - `C.now()` simulated clock (ms); `C.today()` day number;
     `C.later(fn, ms)` timers; `C.isRo()`; `C.guard()` (toast + false in read-only);
     `C.handoff(p)` / `C.takeHandoff(app)`.
@@ -180,6 +189,10 @@ start from the same data, so the story agrees across apps.
   same rounding, same messages.
 - Write data only through `C.mutate`. Mutate the real document fields the real app writes (so other
   modules and the engine see the change). Allocate IDs with `RD.allocId` the way the real app does.
+- Every change to a document comes with a new `D.version` (December 9). `C.mutate` and every document NET installs
+  bump it; the engine memo and the pulled-KPI cache both keep their answers until it moves. Code that puts data in
+  place some other way bumps it too (Planning's simulated broker: `planDataChanged`). A `C.mutate` fn that returns
+  `false` must leave the documents as it found them: put back what it changed before refusing.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with
@@ -257,6 +270,11 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
 4. The help check must pass: `node test/help.js` (in run_all, so in `python build.py --check`; `--static` for its
    fast part) and `test/sc_help.js` on Main, Sales-A and Mine-A (§10). Every suite run on a board with Help also
    asserts, once, that every button and link it rendered has a key with words.
+5. The version rule (§5) is checked on every suite run (December 9): before each render and each event the driver
+   compares every document with the last look. A document an app handler or timer changed with no new `D.version`
+   fails the run, naming the document and the handler. A test's own direct edit (`kr.progress = 2; s.render()`)
+   gets its bump from the driver, as `C.mutate` would give it. `test/memo.js` holds the engine memo to the engine's
+   own answers, and `test/sc_memo.js` the pages to the same text with it as without.
 
 ```js
 const { Sim, done } = require('./dc');

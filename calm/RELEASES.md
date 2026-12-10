@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-09 · Faster pages
+apps: execution, sales, my projects, planning, orders, product spec
+quiet: yes
+Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed.
+
 ## 2026-12-09 · Pulled scores count Product spec targets
 apps: execution, sales
 quiet: yes

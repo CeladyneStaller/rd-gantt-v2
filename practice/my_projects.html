@@ -2883,7 +2883,7 @@ const LIVE = false;
 const PRACTICE = true;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:95d32adea6b2dad7 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:a04b0cbcc0957e27 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -3030,6 +3030,32 @@ const RD = (function () { var module = { exports: {} };
   // readings; cycle-safe, and a KPI without readsFrom resolves to itself (unchanged).
   // NOTE: this is a deliberate stopgap for a first-class sample entity — the data still lives on a privileged
   // KPI rather than on the sample it belongs to.
+  // ---- the engine memo (December 9; claude/performance-audit.md) -------------------------------------------------
+  // A page turns it on while it draws (cacheOn(stamp) ... cacheOff()), when nothing changes the documents. Then the
+  // lookups below are built once per object (KPIs by id, children by parent, legacy groups, readings by KPI, KPIs by
+  // host, key results by id and by objective, objective quarters) and KPI, key result and objective scores are kept,
+  // each hanging off the object it was worked out from (a WeakMap). A new stamp drops all of it. The rule it rests on:
+  // every change to a document comes with a new stamp (Calm: C.mutate and every document NET installs bump D.version,
+  // and the stamp carries it and today). Off, which is how the Hub, the broker and anything that never turns it on
+  // run, every function below computes exactly as before.
+  var MEMO = null;
+  function cacheOn(stamp) {
+    if (!MEMO || MEMO.stamp !== stamp) MEMO = { stamp: stamp, bags: new WeakMap(), live: true, n: { bags: 0, hits: 0, misses: 0 } };
+    else MEMO.live = true;
+  }
+  function cacheOff() { if (MEMO) MEMO.live = false; }
+  // for tests: is it on, for which stamp, how many objects carry a memo, and how many scores came from it or were worked out
+  function cacheStats() {
+    return MEMO ? { stamp: MEMO.stamp, live: MEMO.live, bags: MEMO.n.bags, hits: MEMO.n.hits, misses: MEMO.n.misses }
+                : { stamp: null, live: false, bags: 0, hits: 0, misses: 0 };
+  }
+  // the memo kept on one object (a documents map, a KPI list, the portfolio), or null while the memo is off
+  function bagOf(o) {
+    if (!MEMO || !MEMO.live || !o || typeof o !== 'object') return null;
+    var b = MEMO.bags.get(o);
+    if (!b) { b = {}; MEMO.bags.set(o, b); MEMO.n.bags++; }
+    return b;
+  }
   function readingSourceId(kpi, kpis){
     if(!kpi) return null;
     var seen={}, cur=kpi;
@@ -3043,6 +3069,16 @@ const RD = (function () { var module = { exports: {} };
   }
   // all readings posted to a kpi id, newest first
   function readingsFor(kpiId, execDocs){
+    var bg=bagOf(execDocs);
+    if(bg){                                    // memo: every KPI's readings, newest first, sorted once (a copy each time)
+      var ri=bg.reads;
+      if(!ri){ ri=bg.reads=new Map();
+        for(var dv in execDocs){ if(!execDocs.hasOwnProperty(dv)) continue;
+          var us=execDocs[dv].kpiUpdates||[];
+          for(var j=0;j<us.length;j++){ var ra=ri.get(us[j].kpiId); if(!ra) ri.set(us[j].kpiId, ra=[]); ra.push(us[j]); } }
+        ri.forEach(function(ra){ ra.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); }); }); }
+      var hr=ri.get(kpiId); return hr?hr.slice():[];
+    }
     var out=[];
     for(var div in execDocs){ if(!execDocs.hasOwnProperty(div)) continue;
       var ups=execDocs[div].kpiUpdates||[];
@@ -3249,12 +3285,15 @@ const RD = (function () { var module = { exports: {} };
   }
 
   function allKpis(execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg && bg.allKpis) return bg.allKpis;   // memo: one list per documents map (read only, as every caller treats it)
     var out = [];
     for (var div in execDocs) {
       if (!execDocs.hasOwnProperty(div)) continue;
       var ks = execDocs[div].kpis || [];
       for (var i = 0; i < ks.length; i++) out.push(ks[i]);
     }
+    if (bg) bg.allKpis = out;
     return out;
   }
   // ---- typed-link resolution (Unified KPI Model, Phase B) ------------------
@@ -3272,9 +3311,22 @@ const RD = (function () { var module = { exports: {} };
   // quarter (nulls last), then reading recency.
   var LINK_OWN_RANK = 3;                    // a node's own directly-posted reading
   function relationRank(type){ return type==='direct'?2 : type==='contribute'?1 : 0; }
-  function kpiById(id, kpis){ for(var i=0;i<kpis.length;i++) if(kpis[i].id===id) return kpis[i]; return null; }
+  function kpiById(id, kpis){
+    var bg=bagOf(kpis);
+    if(bg){ var ix=bg.byId;                    // memo: the first KPI with each id
+      if(!ix){ ix=bg.byId=new Map(); for(var j=0;j<kpis.length;j++) if(!ix.has(kpis[j].id)) ix.set(kpis[j].id, kpis[j]); }
+      var hk=ix.get(id); return hk===undefined?null:hk; }
+    for(var i=0;i<kpis.length;i++) if(kpis[i].id===id) return kpis[i]; return null; }
   function legacyDefinerId(kpi, kpis){
     var g=kpi.groupId; if(!g) return null; var first=null;
+    var bg=bagOf(kpis);
+    if(bg){ var gi=bg.groups;                  // memo: each group's first definer, else its first member
+      if(!gi){ gi=bg.groups=new Map();
+        for(var j=0;j<kpis.length;j++){ var gg=kpis[j].groupId; if(!gg) continue;
+          var ge=gi.get(gg); if(!ge) gi.set(gg, ge={ first:null, def:null, hasDef:false });
+          if(ge.first==null) ge.first=kpis[j].id;
+          if(kpis[j].isDefiner && !ge.hasDef){ ge.def=kpis[j].id; ge.hasDef=true; } } }
+      var gh=gi.get(g); return gh ? (gh.hasDef ? gh.def : gh.first) : null; }
     for(var i=0;i<kpis.length;i++){ if(kpis[i].groupId===g){ if(first==null) first=kpis[i].id; if(kpis[i].isDefiner) return kpis[i].id; } }
     return first;
   }
@@ -3288,7 +3340,12 @@ const RD = (function () { var module = { exports: {} };
     while(cur){ if(seen[cur.id]) return cur; seen[cur.id]=1; var lk=linkOf(cur,kpis);
       if(lk.parent==null) return cur; var p=kpiById(lk.parent,kpis); if(!p) return cur; cur=p; }
     return kpi; }
-  function childrenOf(kpiId, kpis){ var out=[]; for(var i=0;i<kpis.length;i++) if(linkOf(kpis[i],kpis).parent===kpiId) out.push(kpis[i]); return out; }
+  function childrenOf(kpiId, kpis){
+    var bg=bagOf(kpis);
+    if(bg){ var ci=bg.kids;                    // memo: each parent's children, in list order (a copy each time: callers add to it)
+      if(!ci){ ci=bg.kids=new Map(); for(var j=0;j<kpis.length;j++){ var pp=linkOf(kpis[j],kpis).parent; var ca=ci.get(pp); if(!ca) ci.set(pp, ca=[]); ca.push(kpis[j]); } }
+      var hc=ci.get(kpiId); return hc?hc.slice():[]; }
+    var out=[]; for(var i=0;i<kpis.length;i++) if(linkOf(kpis[i],kpis).parent===kpiId) out.push(kpis[i]); return out; }
   // wouldCreateCycle: true if pointing childId's parent at parentId would form a cycle — i.e. childId === parentId,
   // or childId already sits on parentId's ancestor chain. (A pre-existing upstream cycle is not attributed to this edit.)
   function wouldCreateCycle(childId, parentId, kpis){
@@ -3353,6 +3410,10 @@ const RD = (function () { var module = { exports: {} };
 
   function objectiveQuarter(objId, execDocs){
     if(objId==null || !execDocs) return null; var pf=execDocs[PORTFOLIO_KEY]; if(!pf) return null;
+    var bg=bagOf(pf);
+    if(bg){ var qi=bg.objQ;                    // memo: each objective's quarter
+      if(!qi){ qi=bg.objQ=new Map(); var os=pf.objectives||[]; for(var j=0;j<os.length;j++) if(!qi.has(os[j].id)) qi.set(os[j].id, os[j].quarter||null); }
+      var hq=qi.get(objId); return hq===undefined?null:hq; }
     var objs=pf.objectives||[]; for(var i=0;i<objs.length;i++) if(objs[i].id===objId) return objs[i].quarter||null; return null;
   }
   function precKey(kpi, reading, rank, execDocs){
@@ -3545,7 +3606,22 @@ const RD = (function () { var module = { exports: {} };
   }
   // kpiScoreParts -> { score, raw, n, expected, factor, partial }: the score that counts, the score on the
   // samples so far, and how far in. One pool resolution feeds both, so they always describe the same value.
+  function copyParts(p) { return { score: p.score, raw: p.raw, n: p.n, expected: p.expected, factor: p.factor, partial: p.partial }; }
   function kpiScoreParts(kpi, kpis, execDocs) {
+    var bg = bagOf(execDocs), pm = null;
+    if (bg && kpi && typeof kpi === 'object' && kpis && typeof kpis === 'object') {   // memo: by documents map, KPI list and KPI
+      var byList = bg.parts || (bg.parts = new WeakMap());
+      pm = byList.get(kpis);
+      if (!pm) byList.set(kpis, pm = new WeakMap());
+      var hp = pm.get(kpi);
+      if (hp) { MEMO.n.hits++; return copyParts(hp); }
+      MEMO.n.misses++;
+    }
+    var out = kpiScorePartsNow(kpi, kpis, execDocs);
+    if (pm) { pm.set(kpi, out); return copyParts(out); }
+    return out;
+  }
+  function kpiScorePartsNow(kpi, kpis, execDocs) {
     var entry = effectiveValueEntry(kpi, kpis, execDocs);
     var raw = scoreOfValue(kpi, kpis, entry ? entry.value : null);
     var smp = sampleOfEntry(kpi, kpis, execDocs, entry);
@@ -3562,6 +3638,24 @@ const RD = (function () { var module = { exports: {} };
 
   // all KPIs hosted by (hostType, hostId), scanned across exec docs
   function kpisFor(hostType, hostId, execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg) {                                  // memo: KPIs by host type, then host id, in document order (a copy each time)
+      var hi = bg.hosts;
+      if (!hi) {
+        hi = bg.hosts = new Map();
+        for (var dv in execDocs) {
+          if (!execDocs.hasOwnProperty(dv)) continue;
+          var kk = execDocs[dv].kpis || [];
+          for (var j = 0; j < kk.length; j++) {
+            var ht = hi.get(kk[j].hostType); if (!ht) hi.set(kk[j].hostType, ht = new Map());
+            var ha = ht.get(kk[j].hostId); if (!ha) ht.set(kk[j].hostId, ha = []);
+            ha.push(kk[j]);
+          }
+        }
+      }
+      var hb = hi.get(hostType), hh = hb ? hb.get(hostId) : null;
+      return hh ? hh.slice() : [];
+    }
     var out = [];
     for (var div in execDocs) {
       if (!execDocs.hasOwnProperty(div)) continue;
@@ -3630,6 +3724,17 @@ const RD = (function () { var module = { exports: {} };
 
   // find a KR object across exec docs
   function findKr(krId, execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg) {                                  // memo: the first key result with each id
+      var ki = bg.krs;
+      if (!ki) {
+        ki = bg.krs = new Map();
+        for (var dv in execDocs) { if (!execDocs.hasOwnProperty(dv) || dv === PORTFOLIO_KEY) continue;
+          var k0 = execDocs[dv].keyResults || [];
+          for (var j = 0; j < k0.length; j++) if (!ki.has(k0[j].id)) ki.set(k0[j].id, k0[j]); }
+      }
+      var hk = ki.get(krId); return hk === undefined ? null : hk;
+    }
     for (var div in execDocs) { if (!execDocs.hasOwnProperty(div) || div === PORTFOLIO_KEY) continue;
       var krs = execDocs[div].keyResults || [];
       for (var i = 0; i < krs.length; i++) if (krs[i].id === krId) return krs[i];
@@ -4006,7 +4111,20 @@ const RD = (function () { var module = { exports: {} };
 
   // `raw` (optional): the undiscounted score, for display beside a partial check-in. Only a KPI-tracked KR
   // can be partial — percentage, sub-KR and milestone tracking have no readings to be short of.
+  // memo: never while a layered score is being worked out (OKR_BUSY), whose answers depend on what is busy
+  function okrIdle() { for (var k in OKR_BUSY) if (OKR_BUSY.hasOwnProperty(k)) return false; return true; }
   function keyResultScore(krId, execDocs, raw) {
+    var bg = okrIdle() ? bagOf(execDocs) : null, mk = (raw ? 'r:' : 's:') + krId;
+    if (bg) {
+      var mm = bg.krScore || (bg.krScore = new Map());
+      if (mm.has(mk)) { MEMO.n.hits++; return mm.get(mk); }
+      MEMO.n.misses++;
+    }
+    var out = keyResultScoreNow(krId, execDocs, raw);
+    if (bg) bg.krScore.set(mk, out);
+    return out;
+  }
+  function keyResultScoreNow(krId, execDocs, raw) {
     var lk = okrKrParts(krId, execDocs, raw);           // layered OKRs: what the objectives under it count (December 7)
     if (lk) return lk.score;
     return keyResultOwnScore(krId, execDocs, raw);
@@ -4076,6 +4194,17 @@ const RD = (function () { var module = { exports: {} };
 
   // ---- objective & tier scores ---------------------------------------------
   function krsForObjective(objId, execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg) {                                  // memo: each objective's key results, in document order (a copy each time)
+      var oi = bg.objKrs;
+      if (!oi) {
+        oi = bg.objKrs = new Map();
+        for (var dv in execDocs) { if (!execDocs.hasOwnProperty(dv) || dv === PORTFOLIO_KEY) continue;
+          var k0 = execDocs[dv].keyResults || [];
+          for (var j = 0; j < k0.length; j++) { var oa = oi.get(k0[j].objectiveId); if (!oa) oi.set(k0[j].objectiveId, oa = []); oa.push(k0[j]); } }
+      }
+      var ho = oi.get(objId); return ho ? ho.slice() : [];
+    }
     var out = [];
     for (var div in execDocs) {
       if (!execDocs.hasOwnProperty(div) || div === PORTFOLIO_KEY) continue;
@@ -4092,6 +4221,17 @@ const RD = (function () { var module = { exports: {} };
   // Results have nothing behind them yet. Only when NOTHING is scorable is the objective unscored,
   // which keeps "an objective with no Key Result has no band" intact.
   function objectiveScore(objId, execDocs, raw) {
+    var bg = okrIdle() ? bagOf(execDocs) : null, mk = (raw ? 'r:' : 's:') + objId;
+    if (bg) {
+      var mm = bg.objScore || (bg.objScore = new Map());
+      if (mm.has(mk)) { MEMO.n.hits++; return mm.get(mk); }
+      MEMO.n.misses++;
+    }
+    var out = objectiveScoreNow(objId, execDocs, raw);
+    if (bg) bg.objScore.set(mk, out);
+    return out;
+  }
+  function objectiveScoreNow(objId, execDocs, raw) {
     var krs = krsForObjective(objId, execDocs);
     var scores = [], anyScored = false;
     for (var i = 0; i < krs.length; i++) {
@@ -7988,6 +8128,7 @@ const RD = (function () { var module = { exports: {} };
     raidFollowed: raidFollowed, raidAssumptionAttention: raidAssumptionAttention, raidIssueAttention: raidIssueAttention,
     raidDepState: raidDepState,
     // pulled KPIs
+    cacheOn: cacheOn, cacheOff: cacheOff, cacheStats: cacheStats,
     setPullSource: setPullSource, pulledResult: pulledResult, pulledValue: pulledValue, pulledTarget: pulledTarget, pulledTargetRule: pulledTargetRule, ordStepDueOn: ordStepDueOn, ordAreaTotal: ordAreaTotal, ordAreaQty: ordAreaQty, ordAreaUnit: ordAreaUnit, ordCalc: ordCalc, ordSpecNum: ordSpecNum, ordSpecShown: ordSpecShown, ordLineKind: ordLineKind, ordSpecFields: ordSpecFields, ordSpecPer: ordSpecPer, ordSpecUnits: ordSpecUnits, ordMadeLog: ordMadeLog, ordLineDone: ordLineDone, ordLineProg: ordLineProg,
     PULL_MEASURES: PULL_MEASURES, PULL_STATES: PULL_STATES, PULL_STATS: PULL_STATS,
     pullDayOfIso: pullDayOfIso, pullIsoOfDay: pullIsoOfDay, pullTreeEnd: pullTreeEnd,
@@ -9876,6 +10017,10 @@ function liveToday() { const n = new Date(); return Math.round((Date.UTC(n.getFu
 function inEmbed() { try { return window.self !== window.top; } catch (e) { return true; } }
 /* a clock for how long the page takes to draw (Component.drawMs) */
 function clockNow() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
+/* the engine memo's stamps (December 9, claude/performance-audit.md): each data object a page holds gets a number of its
+   own, so two pages in one process (a test's) never share a stamp */
+const DATA_IDS = new WeakMap();
+let DATA_SEQ = 0;
 
 /* ------------------------------------------------------------------ K: utils */
 const K = {
@@ -10026,6 +10171,11 @@ const TENT = {
      initiative (Planning and My Projects show it, tagged) */
   hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
+
+/* The engine memo (December 9): on while a page draws, off otherwise. An engine without it (calm/engine's copy, if older)
+   simply works everything out. */
+function memoOn(stamp) { if (typeof RD !== 'undefined' && typeof RD.cacheOn === 'function') RD.cacheOn(stamp); }
+function memoOff() { if (typeof RD !== 'undefined' && typeof RD.cacheOff === 'function') RD.cacheOff(); }
 
 /* --------------------------------------------------------------- Component */
 class Component extends DCLogic {
@@ -10235,11 +10385,12 @@ class Component extends DCLogic {
   }
 
   /* HELP (kit/help.js, December 8): the help module starts on every page (a guide in progress carries on) */
-  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
+  componentDidMount() { memoOff(); if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
   /* how long this page takes to draw a change, from renderVals to the update that follows (December 8): the fastest
      of the last nine, as a card's own drawing is one of the light ones. Help asks for a card that much before its
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
   componentDidUpdate() {
+    memoOff();   // the drawing is done: event handlers work everything out, as before
     if (!this._drawFrom) return;
     const ms = clockNow() - this._drawFrom;
     this._drawFrom = 0;
@@ -10259,6 +10410,16 @@ class Component extends DCLogic {
   bump() { this.setState({ rev: (this.state.rev || 0) + 1 }); }
   /* per-render cache: C.memo('kr.rows', () => expensive()) */
   memo(key, fn) { const m = this._memo || (this._memo = {}); if (!(key in m)) m[key] = fn(); return m[key]; }
+  /* a memo that lasts while the data is unchanged (December 9): for what is worked out from the documents alone, never from
+     the view's state (a KPI list for a division, say). The engine memo knows a score by the KPI list it was read
+     against, so the same list on the next drawing finds it again. A new data stamp drops all of it. */
+  keep(key, fn) {
+    const st = this.dataStamp();
+    if (this._keepStamp !== st) { this._keepStamp = st; this._keep = {}; }
+    const m = this._keep;
+    if (!(key in m)) m[key] = fn();
+    return m[key];
+  }
   /* another module's view model (computed once per render) */
   vmOf(name) { return this.memo('vm:' + name, () => this.computeVM(name)); }
   /* December 8 (mods/ssrc): the KPIs in Product spec that READ an objective KPI (a product KPI's or a model metric's
@@ -10318,7 +10479,33 @@ class Component extends DCLogic {
      model's or a product's specification KPI and inherit its target; without the specification documents the engine
      can't see that target, so it left the KPI out of the key result's, the gate's and the objective's scores (and out
      of auto-pass) while the KPI's own row showed a score (December 8). The Hub builds the same map. */
-  engineMap(docs) { return RD.withPortfolio(this.D.portfolio, Object.assign({}, docs || {}, this.D.spec || {})); }
+  /* The same map object while the documents are unchanged (December 9): the engine's memo keeps a drawing's lookups and
+     scores on it, so the next drawing, after a menu, a keystroke or a tab that changed no data, works nothing out
+     again. Reused when the portfolio and the spec documents are the same objects, the same documents sit under the same
+     keys, and the stamp (D.version and today) hasn't moved; any change makes a new map. */
+  engineMap(docs) {
+    const stamp = this.dataStamp(), P = this.D.portfolio, spec = this.D.spec || {}, d = docs || {}, ks = Object.keys(d);
+    if (this._emStamp !== stamp) { this._emStamp = stamp; this._ems = []; }
+    for (let i = 0; i < this._ems.length; i++) {
+      const e = this._ems[i];
+      if (e.P !== P || e.spec !== spec || e.ks.length !== ks.length) continue;
+      let same = true;
+      for (let j = 0; j < ks.length && same; j++) same = Object.prototype.hasOwnProperty.call(e.docs, ks[j]) && e.docs[ks[j]] === d[ks[j]];
+      if (same) return e.em;
+    }
+    const em = RD.withPortfolio(P, Object.assign({}, d, spec));
+    this._ems.push({ P: P, spec: spec, ks: ks, docs: Object.assign({}, d), em: em });
+    if (this._ems.length > 8) this._ems.shift();
+    return em;
+  }
+  /* The engine memo's stamp: this data object, its version (every change bumps it: C.mutate, every document NET
+     installs, a gate passed) and today. A new stamp drops everything the memo kept. */
+  dataStamp() {
+    const D = this.D;
+    let id = DATA_IDS.get(D);
+    if (!id) { id = ++DATA_SEQ; DATA_IDS.set(D, id); }
+    return id + ':' + (D.version || 0) + ':' + D.today;
+  }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only
      mode or when fn returns false. Pass { quiet:true } to skip the save indicator
      (view-only state that the real app also does not save). */
@@ -10586,6 +10773,7 @@ class Component extends DCLogic {
     this._drawFrom = clockNow();
     if (LIVE) { const t = liveToday(); if (t !== this.D.today) { this.D.today = t; this.D.todayIso = F.iso(t); } }
     this.pullHook();
+    memoOn(this.dataStamp());   // the engine memo, while the page draws (off again in componentDidUpdate)
     this._memo = {};
     this._vmErrors = [];
     const ctx = APP_CTX(this);
@@ -16119,8 +16307,13 @@ const NET = (function () {
     if (!token()) { n.loaded = false; status(C, 'notoken'); C.bump(); return; }
     status(C, 'loading');
     try {
-      if (n.plan.roster) await loadRoster(C);
-      const pr = await call('GET', '/state/portfolio');
+      /* the roster and the portfolio at the same time (December 9, claude/performance-audit.md): one round trip, not
+         two. The roster still lands first and decides first: a 401 there stops the load as before */
+      const rosterP = n.plan.roster ? loadRoster(C) : Promise.resolve();
+      const portfolioP = call('GET', '/state/portfolio');
+      portfolioP.catch(() => {});   // awaited below; this only keeps a failure from showing as unhandled meanwhile
+      await rosterP;
+      const pr = await portfolioP;
       /* no portfolio yet: only Planning starts one (a blank plan, created by its first save with If-Match "0") */
       if (!pr && !n.plan.createPortfolio) { n.loaded = false; status(C, 'noportfolio'); C.bump(); return; }
       /* read everything first, then swap it in: a load that fails halfway leaves the page as it was */
@@ -17589,7 +17782,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
+const HELP_NOTES = [{"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -19378,9 +19571,13 @@ const KPI = (function () {
     linkTargetKpis(C, ctx).forEach((k) => { if (!have.has(k.id)) { have.add(k.id); pool.push(k); } });
     return pool;
   }
-  /* render-time pool (memoised for this render, per document: My Projects draws objectives of several divisions in
-     one render). Handlers always call buildPool: the memo is stale after a change. */
-  function pool(C, ctx) { return C.memo('kpi.pool:' + ((ctx && ctx.docKey) || ''), () => buildPool(C, ctx)); }
+  /* render-time pool, per document and division (My Projects draws objectives of several divisions in one render),
+     kept while the data is unchanged (C.keep, December 9): the engine memo knows a KPI's score by this list, so the
+     next drawing finds it. Handlers always call buildPool: a change makes a new data stamp anyway. */
+  function pool(C, ctx) {
+    const key = 'kpi.pool:' + ((ctx && ctx.docKey) || '') + ':' + ((ctx && ctx.divId) || '');
+    return typeof C.keep === 'function' ? C.keep(key, () => buildPool(C, ctx)) : C.memo(key, () => buildPool(C, ctx));
+  }
 
   function isMember(k) { return (!!k.groupId && !k.isDefiner) || (k.linkParent != null); }
   function ownReadings(doc, kpiId) { return (doc.kpiUpdates || []).filter((u) => u.kpiId === kpiId); }
@@ -24462,11 +24659,14 @@ function gxHook(C) {
   const orig = C.mutate;
   C.mutate = function (fn, opts) {
     let before = null, keys = null;
-    try { keys = gxDocKeys(C.D); before = gxAtTargetMap(C.D, keys); } catch (e) { before = null; }
+    /* the engine memo for the two gate checks (December 9, claude/performance-audit.md): before the change the data is
+       what the last drawing scored, under its stamp; after it D.version has moved on, so the memo starts fresh */
+    try { memoOn(C.dataStamp()); keys = gxDocKeys(C.D); before = gxAtTargetMap(C.D, keys); } catch (e) { before = null; } finally { memoOff(); }
     const ok = orig.call(C, fn, opts);
     if (ok && before) {
       try {
-        const passed = gxAutoPass(C.D, keys, before);
+        let passed;
+        try { memoOn(C.dataStamp()); passed = gxAutoPass(C.D, keys, before); } finally { memoOff(); }
         if (passed.length) {
           C.D.version = (C.D.version || 0) + 1;   // a passed gate changes what pulled KPIs read (mods/pull)
           const one = passed[0];
@@ -31042,7 +31242,9 @@ const ORDERS = (function () {
       const before = K.clone(o), res = ORD.setTech(o, lineId, key, t, Pf, { now: now, who: who, today: C.D.today });
       if (res.err) { err = res.err; return false; }
       const ws = ORD.techWords(Pf, before, o, lineId, key);
-      if (!ws.length) { err = 'Nothing to correct: it’s as recorded.'; return false; }
+      /* refused: the order as it was. setTech has stamped it (made at, by) already, and a refused change leaves no trace
+         (the engine memo's guard found it, December 9) */
+      if (!ws.length) { err = 'Nothing to correct: it’s as recorded.'; doc.orders[o0.id] = before; return false; }
       noteFix(doc, o, ws, why, now, who);
     });
     return err || (ok ? '' : 'Not saved.');

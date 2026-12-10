@@ -22,6 +22,10 @@ function liveToday() { const n = new Date(); return Math.round((Date.UTC(n.getFu
 function inEmbed() { try { return window.self !== window.top; } catch (e) { return true; } }
 /* a clock for how long the page takes to draw (Component.drawMs) */
 function clockNow() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
+/* the engine memo's stamps (December 9, claude/performance-audit.md): each data object a page holds gets a number of its
+   own, so two pages in one process (a test's) never share a stamp */
+const DATA_IDS = new WeakMap();
+let DATA_SEQ = 0;
 
 /* ------------------------------------------------------------------ K: utils */
 const K = {
@@ -172,6 +176,11 @@ const TENT = {
      initiative (Planning and My Projects show it, tagged) */
   hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
+
+/* The engine memo (December 9): on while a page draws, off otherwise. An engine without it (calm/engine's copy, if older)
+   simply works everything out. */
+function memoOn(stamp) { if (typeof RD !== 'undefined' && typeof RD.cacheOn === 'function') RD.cacheOn(stamp); }
+function memoOff() { if (typeof RD !== 'undefined' && typeof RD.cacheOff === 'function') RD.cacheOff(); }
 
 /* --------------------------------------------------------------- Component */
 class Component extends DCLogic {
@@ -381,11 +390,12 @@ class Component extends DCLogic {
   }
 
   /* HELP (kit/help.js, December 8): the help module starts on every page (a guide in progress carries on) */
-  componentDidMount() { if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
+  componentDidMount() { memoOff(); if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
   /* how long this page takes to draw a change, from renderVals to the update that follows (December 8): the fastest
      of the last nine, as a card's own drawing is one of the light ones. Help asks for a card that much before its
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
   componentDidUpdate() {
+    memoOff();   // the drawing is done: event handlers work everything out, as before
     if (!this._drawFrom) return;
     const ms = clockNow() - this._drawFrom;
     this._drawFrom = 0;
@@ -405,6 +415,16 @@ class Component extends DCLogic {
   bump() { this.setState({ rev: (this.state.rev || 0) + 1 }); }
   /* per-render cache: C.memo('kr.rows', () => expensive()) */
   memo(key, fn) { const m = this._memo || (this._memo = {}); if (!(key in m)) m[key] = fn(); return m[key]; }
+  /* a memo that lasts while the data is unchanged (December 9): for what is worked out from the documents alone, never from
+     the view's state (a KPI list for a division, say). The engine memo knows a score by the KPI list it was read
+     against, so the same list on the next drawing finds it again. A new data stamp drops all of it. */
+  keep(key, fn) {
+    const st = this.dataStamp();
+    if (this._keepStamp !== st) { this._keepStamp = st; this._keep = {}; }
+    const m = this._keep;
+    if (!(key in m)) m[key] = fn();
+    return m[key];
+  }
   /* another module's view model (computed once per render) */
   vmOf(name) { return this.memo('vm:' + name, () => this.computeVM(name)); }
   /* December 8 (mods/ssrc): the KPIs in Product spec that READ an objective KPI (a product KPI's or a model metric's
@@ -464,7 +484,33 @@ class Component extends DCLogic {
      model's or a product's specification KPI and inherit its target; without the specification documents the engine
      can't see that target, so it left the KPI out of the key result's, the gate's and the objective's scores (and out
      of auto-pass) while the KPI's own row showed a score (December 8). The Hub builds the same map. */
-  engineMap(docs) { return RD.withPortfolio(this.D.portfolio, Object.assign({}, docs || {}, this.D.spec || {})); }
+  /* The same map object while the documents are unchanged (December 9): the engine's memo keeps a drawing's lookups and
+     scores on it, so the next drawing, after a menu, a keystroke or a tab that changed no data, works nothing out
+     again. Reused when the portfolio and the spec documents are the same objects, the same documents sit under the same
+     keys, and the stamp (D.version and today) hasn't moved; any change makes a new map. */
+  engineMap(docs) {
+    const stamp = this.dataStamp(), P = this.D.portfolio, spec = this.D.spec || {}, d = docs || {}, ks = Object.keys(d);
+    if (this._emStamp !== stamp) { this._emStamp = stamp; this._ems = []; }
+    for (let i = 0; i < this._ems.length; i++) {
+      const e = this._ems[i];
+      if (e.P !== P || e.spec !== spec || e.ks.length !== ks.length) continue;
+      let same = true;
+      for (let j = 0; j < ks.length && same; j++) same = Object.prototype.hasOwnProperty.call(e.docs, ks[j]) && e.docs[ks[j]] === d[ks[j]];
+      if (same) return e.em;
+    }
+    const em = RD.withPortfolio(P, Object.assign({}, d, spec));
+    this._ems.push({ P: P, spec: spec, ks: ks, docs: Object.assign({}, d), em: em });
+    if (this._ems.length > 8) this._ems.shift();
+    return em;
+  }
+  /* The engine memo's stamp: this data object, its version (every change bumps it: C.mutate, every document NET
+     installs, a gate passed) and today. A new stamp drops everything the memo kept. */
+  dataStamp() {
+    const D = this.D;
+    let id = DATA_IDS.get(D);
+    if (!id) { id = ++DATA_SEQ; DATA_IDS.set(D, id); }
+    return id + ':' + (D.version || 0) + ':' + D.today;
+  }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only
      mode or when fn returns false. Pass { quiet:true } to skip the save indicator
      (view-only state that the real app also does not save). */
@@ -732,6 +778,7 @@ class Component extends DCLogic {
     this._drawFrom = clockNow();
     if (LIVE) { const t = liveToday(); if (t !== this.D.today) { this.D.today = t; this.D.todayIso = F.iso(t); } }
     this.pullHook();
+    memoOn(this.dataStamp());   // the engine memo, while the page draws (off again in componentDidUpdate)
     this._memo = {};
     this._vmErrors = [];
     const ctx = APP_CTX(this);

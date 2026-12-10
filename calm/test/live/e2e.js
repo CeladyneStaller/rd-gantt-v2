@@ -32,6 +32,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const http = require('http');
+const zlib = require('zlib');
 const live = require('./lib');
 const { T } = live;
 
@@ -5608,6 +5610,119 @@ add('Practice copies: the six apps on the sample data; no request beyond the pag
     T.ok(r.log.broker.some((x) => x.path === '/state/portfolio' && x.status === 200), 'Open the real Planning: the real app, on the broker');
     T.eq('the real app has no practice banner', await p.locator('[data-k="practice-banner"]').count(), 0);
   } finally { await r.close(); }
+});
+
+/* ---------------------------------------------------------------------------------------------- speed (December 9) */
+/* claude/performance-audit.md: the broker compresses what it sends and lets a browser keep a preflight's answer for 2
+   hours; a page asks for the roster and the portfolio at the same time; and the engine memo keeps Planning quick on a
+   plan twice today's size (test/live/mkseed.js builds it from the sample). The time limits are wide: today's pages, at
+   that size, take a second for the Overview and 180 ms a keystroke, and freeze for a second on each help tip. */
+function rawGet(method, url, headers) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const q = http.request({ method: method, hostname: u.hostname, port: u.port, path: u.pathname, headers: headers || {} }, (r) => {
+      const parts = [];
+      r.on('data', (c) => parts.push(c));
+      r.on('end', () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(parts) }));
+    });
+    q.on('error', reject);
+    q.end();
+  });
+}
+add('Speed: compressed answers, a 2-hour preflight cache, the roster and the portfolio together, and Planning on a plan twice today’s size', async () => {
+  /* the broker */
+  const auth = { Authorization: 'Bearer ' + broker.token };
+  const zipped = await rawGet('GET', broker.url + '/state/portfolio', Object.assign({ 'Accept-Encoding': 'gzip' }, auth));
+  const plain = await rawGet('GET', broker.url + '/state/portfolio', Object.assign({ 'Accept-Encoding': 'identity' }, auth));
+  const unzipped = zipped.headers['content-encoding'] === 'gzip' ? JSON.parse(zlib.gunzipSync(zipped.body).toString('utf8')) : null;
+  T.eq('the portfolio goes compressed to a browser, and reads back the same', [zipped.status, zipped.headers['content-encoding'], JSON.stringify(unzipped) === plain.body.toString('utf8')], [200, 'gzip', true]);
+  T.ok(zipped.body.length * 3 < plain.body.length, 'much smaller: ' + zipped.body.length + ' bytes for ' + plain.body.length);
+  T.eq('a client that doesn’t ask gets it as before', plain.headers['content-encoding'], undefined);
+  const pre = await rawGet('OPTIONS', broker.url + '/state/portfolio', { Origin: 'https://celadynestaller.github.io', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' });
+  T.eq('a preflight’s answer may be kept 2 hours', [pre.status, pre.headers['access-control-max-age']], [200, '7200']);
+
+  /* the roster and the portfolio at the same time: the roster held up 0.6 s at JSONBin, the portfolio asked meanwhile */
+  await broker.fail('users', { mode: 'slow', delay: 0.6 });
+  let r = await page(FILES.planning);
+  await r.page.waitForLoadState('networkidle');
+  await waitText(r, 'Run full roll-to-roll membrane production');
+  const t = await r.page.evaluate(() => {
+    const at = (re) => performance.getEntriesByType('resource').find((x) => re.test(x.name));
+    const ro = at(/\/roster$/), po = at(/\/state\/portfolio$/);
+    return ro && po ? { roStart: ro.startTime, roEnd: ro.responseEnd, poStart: po.startTime } : null;
+  });
+  T.ok(!!t && t.roEnd - t.roStart >= 500, 'the roster took its 0.6 s');
+  T.ok(!!t && t.poStart < t.roEnd - 300, 'the portfolio was asked for while the roster was on its way (' + (t ? Math.round(t.roEnd - t.poStart) : '?') + ' ms before it came)');
+  T.eq('Planning loaded, no errors', clean(r), []);
+  await r.close();
+  await broker.recover();
+
+  /* Planning on a plan twice today's size */
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calm-e2e-speed-'));
+  try {
+    const n = require('./mkseed').write(path.join(live.SEEDS, 'sample'), dir, { reps: 14 });
+    await broker.reset({ seed: dir });
+    r = await live.open(browser, site.url(FILES.planning), { hubSession: CTO, goto: false });
+    await r.ctx.addInitScript(() => {
+      window.__speed = { ev: [], lt: [] };
+      try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__speed.ev.push({ n: e.name, d: e.duration, at: e.startTime }))).observe({ type: 'event', durationThreshold: 16, buffered: true }); } catch (e) { /* no Event Timing */ }
+      try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__speed.lt.push({ d: e.duration, at: e.startTime }))).observe({ type: 'longtask', buffered: true }); } catch (e) { /* no long tasks */ }
+    });
+    await r.page.goto(site.url(FILES.planning), { waitUntil: 'load', timeout: 60000 });
+    await r.page.waitForLoadState('networkidle');
+    await waitText(r, 'Run full roll-to-roll membrane production', 30000);
+    T.ok(n.objectives >= 140 && n.kpis >= 2000, 'the plan: ' + n.objectives + ' objectives, ' + n.kpis + ' KPIs, ' + n.kpiUpdates + ' readings');
+    const p = r.page;
+    const view = (label) => p.locator('nav[aria-label="Views"] button', { hasText: new RegExp('^' + label + '$') });
+    const since = async () => p.evaluate(() => performance.now());
+    const worst = async (from, kinds) => p.evaluate((a) => window.__speed.ev.filter((e) => e.at >= a.from && a.kinds.indexOf(e.n) >= 0).reduce((m, e) => Math.max(m, e.d), 0), { from: from, kinds: kinds });
+    const settle = () => p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 150)))));
+    const tabs = [];
+    for (let i = 0; i < 3; i++) {
+      await view('Structure').click(); await settle();
+      const t0 = await since();
+      await view('Overview').click(); await settle();
+      tabs.push(await worst(t0, ['click', 'pointerup', 'pointerdown']));
+    }
+    const tab = Math.min.apply(null, tabs);
+    T.ok(tabs.every((x) => x > 0), 'the browser timed each switch (Event Timing)');
+    T.ok(tab <= 300, 'the Overview tab, click to screen: ' + Math.round(tab) + ' ms (300 at most; 1,000 before the memo)');
+    await view('Structure').click(); await settle();
+    await p.getByRole('button', { name: /^More actions for / }).first().click();
+    await p.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    /* the editor's first field: its text inputs carry no type (perf.js finds it the same way) */
+    const field = p.locator('aside[aria-label="Editor"] textarea, aside[aria-label="Editor"] input[type="text"], aside[aria-label="Editor"] input:not([type])').first();
+    await field.click();
+    const t1 = await since();
+    await p.keyboard.type('abcdef', { delay: 60 });
+    await settle();
+    T.ok((await field.inputValue()).endsWith('abcdef'), 'the six keystrokes went into the editor');
+    const key = await worst(t1, ['keydown', 'keypress', 'keyup', 'input']);
+    T.ok(key <= 80, 'a keystroke in the editor: ' + Math.round(key) + ' ms at worst (80 at most; 180 before)');
+    await p.keyboard.press('Escape');
+    const discard = p.getByRole('button', { name: 'Discard changes' });
+    if (await discard.count()) await discard.click();
+    await p.keyboard.press('Escape');
+    T.eq('the editor closed, nothing kept', await p.locator('aside[aria-label="Editor"]').count(), 0);
+    await view('Overview').click(); await settle();
+    const b = await view('Gantt').boundingBox();
+    await p.mouse.move(5, 5); await settle();
+    const t2 = await since();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await p.waitForTimeout(800);
+    T.eq('the help tip showed', await p.locator('.help-card').count(), 1);
+    await p.mouse.move(b.x + b.width + 500, b.y + 300);
+    await p.waitForTimeout(500);
+    T.eq('and hid', await p.locator('.help-card').count(), 0);
+    const tip = await p.evaluate((from) => window.__speed.lt.filter((e) => e.at >= from).reduce((m, e) => Math.max(m, e.d), 0), t2);
+    T.ok(tip <= 150, 'a help tip shown and hidden: the page’s longest task ' + Math.round(tip) + ' ms (150 at most; a second before)');
+    T.eq('no errors', clean(r), []);
+    console.log('   Planning at twice today’s size: Overview ' + Math.round(tab) + ' ms, a keystroke ' + Math.round(key) + ' ms, a help tip ' + Math.round(tip) + ' ms');
+    await r.close();
+  } finally {
+    await broker.reset({ seed: 'sample' });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 add('Rehearsal on the real snapshot (mapped/)', async () => {

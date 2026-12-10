@@ -168,6 +168,10 @@ function planPool(em) {
   Object.keys(em).forEach((k) => { ((em[k] && em[k].kpis) || []).forEach((x) => out.push(x)); });
   return out;
 }
+/* one list per engine map, so the engine memo knows it again on the next drawing (December 9): the map is the same
+   object while the data is unchanged (C.engineMap) */
+const PLAN_POOLS = new WeakMap();
+function planPoolOf(em) { let p = PLAN_POOLS.get(em); if (!p) { p = planPool(em); PLAN_POOLS.set(em, p); } return p; }
 
 /* ------------------------------------------------------------ state */
 function APP_INIT(C, st) {
@@ -222,6 +226,8 @@ function planInstallSync(C) {
   C.saveNow = function () { planSaveNow(this); };
 }
 function planSetBk(C, patch) { C.setState({ bk: Object.assign({}, C.state.bk, patch) }); }
+/* the simulated broker put new data in place: a new data version, as every change has (the engine memo, December 9) */
+function planDataChanged(C) { C.D.version = (C.D.version || 0) + 1; }
 /* every C.mutate ends here: today's auto-save, with its messages */
 function planMarkDirty(C, msg) {
   const S = C.state, bk = S.bk || {};
@@ -243,6 +249,7 @@ function planMarkDirty(C, msg) {
     /* re-fetch, re-apply, save again — and that retry fails: reload their version, the change is lost */
     C.D.portfolio = K.clone(C._server);
     const what = planTeamEdit(C);
+    planDataChanged(C);
     C._server = K.clone(C.D.portfolio);
     C._pending = false;
     C.setState({ rev: rev + 1, bk: Object.assign({}, bk, { conflict: '', last: what }), save: { state: 'conflict', at: now } });
@@ -254,6 +261,7 @@ function planMarkDirty(C, msg) {
   if (bk.conflict === 'merge') {
     /* 412: re-fetch their version, re-apply this one change on top, save again */
     const what = planTeamEdit(C);
+    planDataChanged(C);
     patch.bk = Object.assign({}, bk, { conflict: '', last: what });
     text = text + ' (merged with a concurrent change)';
   }
@@ -274,6 +282,7 @@ function planSaveNow(C) {
     C.toast('Someone else saved first — reloading their version, then re-apply your change.', 'err');
     C.D.portfolio = K.clone(C._server);
     const what = planTeamEdit(C);
+    planDataChanged(C);
     C._server = K.clone(C.D.portfolio);
     C._pending = false;
     C.setState({ rev: (S.rev || 0) + 1, bk: Object.assign({}, bk, { conflict: '', last: what, loadedAt: C.now() }), save: { state: 'conflict', at: C.now() } });
@@ -298,6 +307,7 @@ function planLoad(C) {
   if (bk.reject) { C.toast('Load failed (401). Check the token in Settings.', 'err'); return; }
   if (S.sim && S.sim.offline) { C.toast('Load failed (no connection). Check the token in Settings.', 'err'); return; }
   C.D.portfolio = K.clone(C._server);
+  planDataChanged(C);
   C._pending = false;
   C._saveSeq = (C._saveSeq || 0) + 1;
   C.setState({ rev: (S.rev || 0) + 1, bk: Object.assign({}, bk, { loadedAt: C.now() }), save: { state: 'saved', at: C.now() } });
@@ -661,7 +671,7 @@ function APP_CTX(C) {
   const execMap = planExecMap(D);
   const em = C.engineMap(execMap);
   const fullEm = em;
-  const pool = planPool(em);
+  const pool = planPoolOf(em);
   const qNow = F.qOfDay(today);
   const f = Object.assign({ unit: '', div: '', prod: '', q: '', status: '' }, S.f || {});
   const group = S.group || { mode: 'hierarchy', dims: ['division'] };

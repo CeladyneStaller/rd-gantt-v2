@@ -326,6 +326,48 @@ function itemScan(sim, H, app) {
     catch (e) { say(v + ': its card throws ' + e.message); }
   });
 }
+/* the engine memo (December 9, claude/performance-audit.md) keeps a drawing's scores until D.version moves, so every change
+   to the documents has to bump it: the app's own changes do (C.mutate, NET). Each render compares the documents with the
+   last render's. Changed with no new version after an app's handler or timer ran: the app changed data behind the memo's
+   back, and the suite fails. Changed after a test edited them directly (d.keyResults.push(...); s.render()): the test's
+   own change, so the version is bumped for it, as C.mutate would. */
+const MEMO_SEEN = { renders: 0, bumped: 0, app: new Map() };
+/* each document's text, by name: the portfolio, Orders, and every division and specification document */
+function memoFingerprint(D) {
+  try {
+    const out = { portfolio: JSON.stringify(D.portfolio || null), orders: JSON.stringify(D.orders || null) };
+    Object.keys(D.docs || {}).forEach((k) => { out[k] = JSON.stringify(D.docs[k]); });
+    Object.keys(D.spec || {}).forEach((k) => { out[k] = JSON.stringify(D.spec[k]); });
+    return out;
+  } catch (e) { return null; }
+}
+function memoChanged(a, b) {
+  if (!a || !b) return [];
+  return Object.keys(Object.assign({}, a, b)).filter((k) => a[k] !== b[k]);
+}
+/* compare the documents with the last look; ran: what app code ran since ('' when only the test did) */
+function memoSync(sim, ran) {
+  const D = sim.c && sim.c.D;
+  if (!D) return;
+  const fp = memoFingerprint(D), changed = sim._memoD === D ? memoChanged(sim._memoFp, fp) : [];
+  if (changed.length && (D.version || 0) === sim._memoVer) {
+    if (ran) { const why = changed.join(', ') + ' changed with no new D.version after ' + ran; if (!MEMO_SEEN.app.has(why)) MEMO_SEEN.app.set(why, sim.file); }
+    else MEMO_SEEN.bumped++;
+    D.version = (D.version || 0) + 1;
+  }
+  sim._memoD = D; sim._memoFp = fp; sim._memoVer = D.version || 0;
+}
+/* before a render: anything changed since the last look; before an event: a test's own edits first, so a change the
+   handler makes is the handler's */
+function memoGuard(sim) { MEMO_SEEN.renders++; memoSync(sim, sim._appRan); sim._appRan = ''; }
+function memoBefore(sim, what) { memoSync(sim, sim._appRan); sim._appRan = what; }
+function memoDone() {
+  if (!MEMO_SEEN.renders) return;
+  if (!MEMO_SEEN.app.size) { PASS++; return; }
+  FAIL++;
+  console.log('FAIL memo: the app changed documents without a new D.version (the engine memo would keep old scores)\n   ' +
+    [...MEMO_SEEN.app].slice(0, 12).map((x) => x[0] + ' (' + x[1] + ')').join('\n   '));
+}
 function helpDone() {
   if (!HELP_SEEN.on) return;
   if (HELP_SEEN.items) {
@@ -349,6 +391,7 @@ class Sim {
     this.render();
   }
   render() {
+    memoGuard(this);
     const vals = this.c.renderVals();
     const ctx = { all: [], errs: new Set(), unresolved: new Set(), deadHandlers: new Set() };
     const root = { tag: '#root', attrs: {}, on: {}, kids: [], textParts: [], parent: null };
@@ -359,6 +402,8 @@ class Sim {
     this.ctx = ctx;
     this.vmErrors = (this.c._vmErrors || []).slice();
     helpScan(this);
+    /* as in the browser (kit/core.js componentDidUpdate): the memo is on while the page draws, off afterwards */
+    try { const R = this.ns.RD; if (R && typeof R.cacheOff === 'function') R.cacheOff(); } catch (e) { /* no engine */ }
     return this;
   }
   get text() { return textOf(this.root); }
@@ -370,6 +415,7 @@ class Sim {
       if (!t || t.at > until) break;
       TIMERS.shift();
       if (t.at > NOW) NOW = t.at;
+      if (!this._appRan) this._appRan = 'a timer';
       t.fn();
     }
     return this.render();
@@ -408,6 +454,7 @@ class Sim {
     }, extra || {});
   }
   fire(el, name, extra) {
+    memoBefore(this, name + ' of "' + (textOf(el) || labelOf(el)[0] || el.tag).slice(0, 40) + '"');
     const fn = el.on[name];
     if (!fn) throw new Error('element has no ' + name + ': ' + (textOf(el) || labelOf(el)[0] || el.tag) + ' line ' + el.line);
     try { fn(this.ev(el, extra)); } catch (e) { e.message = e.message + ' [in ' + name + ' of "' + (textOf(el) || labelOf(el)[0] || el.tag).slice(0, 40) + '" ' + where(this.parsed, 'line ' + el.line) + ']'; e.stack = jsWhere(this.parsed, e.stack); throw e; }
@@ -419,6 +466,7 @@ class Sim {
     const el = list[(opts && opts.nth) || 0];
     if (!el) throw new Error('no input for ' + String(q));
     const ev = this.ev(el, { target: { value: String(value), checked: false, dataset: {} } });
+    memoBefore(this, 'typing in "' + String(q).slice(0, 40) + '"');
     (el.on.onChange || el.on.onInput)(ev);
     return this.flush(0);
   }
@@ -427,6 +475,7 @@ class Sim {
     const el = list[(opts && opts.nth) || 0];
     if (!el) throw new Error('no checkbox for ' + String(q));
     const ev = this.ev(el, { target: { value: el.attrs.value, checked: on !== false, dataset: {} } });
+    memoBefore(this, 'checking "' + String(q).slice(0, 40) + '"');
     (el.on.onChange || el.on.onClick)(ev);
     return this.flush(0);
   }
@@ -466,7 +515,9 @@ class Sim {
     return this;
   }
 }
-function done() { helpDone(); console.log(PASS + ' passed, ' + FAIL + ' failed'); if (FAIL) process.exitCode = 1; }
+function done() { helpDone(); memoDone(); console.log(PASS + ' passed, ' + FAIL + ' failed'); if (FAIL) process.exitCode = 1; }
 /* what the help scan saw so far in this process (fuzz.js reports it): { on, n, miss: Map(why -> where) } */
 const helpSeen = () => HELP_SEEN;
-module.exports = { Sim, load, done, textOf, labelOf, evalExpr, where, jsWhere, PY, helpSeen };
+/* what the memo guard saw (test/sc_memo.js): { renders, bumped, app: Map(why -> board) } */
+const memoSeen = () => MEMO_SEEN;
+module.exports = { Sim, load, done, textOf, labelOf, evalExpr, where, jsWhere, PY, helpSeen, memoSeen };

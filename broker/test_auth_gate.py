@@ -674,6 +674,24 @@ r = c.options("/roster", headers={"Origin": ORIGIN, "Access-Control-Request-Meth
                                   "Access-Control-Request-Headers": "authorization"})
 ok(r.status_code == 200 and acao(r) == ORIGIN, "a GET preflight carrying authorization is allowed")
 ok(FAKE.calls == [], "preflights never touch JSONBin")
+ok(r.headers.get("access-control-max-age") == "7200",
+   "a browser may reuse a preflight's answer for 2 hours, Chrome's limit (it was 10 minutes, December 9)")
+
+# ---- compressed answers (December 9, claude/performance-audit.md): over 1 KB, for a client that asks ----
+seed()
+BIG = {"divisions": [{"id": "DIV-%02d" % i, "name": "Division %d" % i, "kind": "rd", "order": i} for i in range(80)]}
+FAKE.bins["fake-bin-portfolio"]["doc"] = copy.deepcopy(BIG)
+r = c.get("/state/portfolio", headers={**AUTH, **H, "Accept-Encoding": "gzip"})
+ok(r.status_code == 200 and r.headers.get("content-encoding") == "gzip" and r.json().get("doc") == BIG,
+   "a document over 1 KB goes compressed to a client that asks, and reads back the same")
+ok(r.num_bytes_downloaded * 3 < len(r.content), f"...and much smaller ({r.num_bytes_downloaded} bytes for {len(r.content)})")
+ok(acao(r) == ORIGIN and "etag" in r.headers.get("access-control-expose-headers", "").lower(),
+   "...with its CORS headers, ETag still exposed")
+plain = c.get("/state/portfolio", headers={**AUTH, **H, "Accept-Encoding": "identity"})
+ok(plain.status_code == 200 and plain.headers.get("content-encoding") is None and plain.json() == r.json(),
+   "a client that doesn't ask for it gets the same answer uncompressed")
+v = c.get("/state/portfolio/version", headers={**AUTH, **H, "Accept-Encoding": "gzip"})
+ok(v.status_code == 200 and v.headers.get("content-encoding") is None, "a small answer (a version) is not compressed")
 
 # =============================================================================================
 # 8. Nothing secret in the logs, and no request the fake did not expect

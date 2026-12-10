@@ -234,8 +234,13 @@ const NET = (function () {
     if (!token()) { n.loaded = false; status(C, 'notoken'); C.bump(); return; }
     status(C, 'loading');
     try {
-      if (n.plan.roster) await loadRoster(C);
-      const pr = await call('GET', '/state/portfolio');
+      /* the roster and the portfolio at the same time (December 9, claude/performance-audit.md): one round trip, not
+         two. The roster still lands first and decides first: a 401 there stops the load as before */
+      const rosterP = n.plan.roster ? loadRoster(C) : Promise.resolve();
+      const portfolioP = call('GET', '/state/portfolio');
+      portfolioP.catch(() => {});   // awaited below; this only keeps a failure from showing as unhandled meanwhile
+      await rosterP;
+      const pr = await portfolioP;
       /* no portfolio yet: only Planning starts one (a blank plan, created by its first save with If-Match "0") */
       if (!pr && !n.plan.createPortfolio) { n.loaded = false; status(C, 'noportfolio'); C.bump(); return; }
       /* read everything first, then swap it in: a load that fails halfway leaves the page as it was */

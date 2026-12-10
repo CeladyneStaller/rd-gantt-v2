@@ -23,6 +23,8 @@ python3 test/live/fakebin.py --selftest               # fakebin on its own
 | `export_sample.js` | regenerates `seeds/sample` from a built sample board |
 | `export_mapped.py` | regenerates `seeds/mapped` from `rd-gantt-v2/mapped` |
 | `seeds/sample`, `seeds/mapped` | seed sets |
+| `mkseed.js` | a bigger seed set from the sample (never from real data): `--reps 7` is the size of the real data on November 9, `--reps 14` twice it (December 9) |
+| `perf.js` | how long the pages take to answer at a chosen size (`--scale 7`): each step's drawings, their JavaScript and click to screen; a table, no checks (the e2e's Speed section holds the limits) |
 
 ## broker_up.py
 

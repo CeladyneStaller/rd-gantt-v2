@@ -267,11 +267,14 @@ function gxHook(C) {
   const orig = C.mutate;
   C.mutate = function (fn, opts) {
     let before = null, keys = null;
-    try { keys = gxDocKeys(C.D); before = gxAtTargetMap(C.D, keys); } catch (e) { before = null; }
+    /* the engine memo for the two gate checks (December 9, claude/performance-audit.md): before the change the data is
+       what the last drawing scored, under its stamp; after it D.version has moved on, so the memo starts fresh */
+    try { memoOn(C.dataStamp()); keys = gxDocKeys(C.D); before = gxAtTargetMap(C.D, keys); } catch (e) { before = null; } finally { memoOff(); }
     const ok = orig.call(C, fn, opts);
     if (ok && before) {
       try {
-        const passed = gxAutoPass(C.D, keys, before);
+        let passed;
+        try { memoOn(C.dataStamp()); passed = gxAutoPass(C.D, keys, before); } finally { memoOff(); }
         if (passed.length) {
           C.D.version = (C.D.version || 0) + 1;   // a passed gate changes what pulled KPIs read (mods/pull)
           const one = passed[0];

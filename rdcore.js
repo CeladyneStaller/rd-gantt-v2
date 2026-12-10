@@ -144,6 +144,32 @@
   // readings; cycle-safe, and a KPI without readsFrom resolves to itself (unchanged).
   // NOTE: this is a deliberate stopgap for a first-class sample entity — the data still lives on a privileged
   // KPI rather than on the sample it belongs to.
+  // ---- the engine memo (December 9; claude/performance-audit.md) -------------------------------------------------
+  // A page turns it on while it draws (cacheOn(stamp) ... cacheOff()), when nothing changes the documents. Then the
+  // lookups below are built once per object (KPIs by id, children by parent, legacy groups, readings by KPI, KPIs by
+  // host, key results by id and by objective, objective quarters) and KPI, key result and objective scores are kept,
+  // each hanging off the object it was worked out from (a WeakMap). A new stamp drops all of it. The rule it rests on:
+  // every change to a document comes with a new stamp (Calm: C.mutate and every document NET installs bump D.version,
+  // and the stamp carries it and today). Off, which is how the Hub, the broker and anything that never turns it on
+  // run, every function below computes exactly as before.
+  var MEMO = null;
+  function cacheOn(stamp) {
+    if (!MEMO || MEMO.stamp !== stamp) MEMO = { stamp: stamp, bags: new WeakMap(), live: true, n: { bags: 0, hits: 0, misses: 0 } };
+    else MEMO.live = true;
+  }
+  function cacheOff() { if (MEMO) MEMO.live = false; }
+  // for tests: is it on, for which stamp, how many objects carry a memo, and how many scores came from it or were worked out
+  function cacheStats() {
+    return MEMO ? { stamp: MEMO.stamp, live: MEMO.live, bags: MEMO.n.bags, hits: MEMO.n.hits, misses: MEMO.n.misses }
+                : { stamp: null, live: false, bags: 0, hits: 0, misses: 0 };
+  }
+  // the memo kept on one object (a documents map, a KPI list, the portfolio), or null while the memo is off
+  function bagOf(o) {
+    if (!MEMO || !MEMO.live || !o || typeof o !== 'object') return null;
+    var b = MEMO.bags.get(o);
+    if (!b) { b = {}; MEMO.bags.set(o, b); MEMO.n.bags++; }
+    return b;
+  }
   function readingSourceId(kpi, kpis){
     if(!kpi) return null;
     var seen={}, cur=kpi;
@@ -157,6 +183,16 @@
   }
   // all readings posted to a kpi id, newest first
   function readingsFor(kpiId, execDocs){
+    var bg=bagOf(execDocs);
+    if(bg){                                    // memo: every KPI's readings, newest first, sorted once (a copy each time)
+      var ri=bg.reads;
+      if(!ri){ ri=bg.reads=new Map();
+        for(var dv in execDocs){ if(!execDocs.hasOwnProperty(dv)) continue;
+          var us=execDocs[dv].kpiUpdates||[];
+          for(var j=0;j<us.length;j++){ var ra=ri.get(us[j].kpiId); if(!ra) ri.set(us[j].kpiId, ra=[]); ra.push(us[j]); } }
+        ri.forEach(function(ra){ ra.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); }); }); }
+      var hr=ri.get(kpiId); return hr?hr.slice():[];
+    }
     var out=[];
     for(var div in execDocs){ if(!execDocs.hasOwnProperty(div)) continue;
       var ups=execDocs[div].kpiUpdates||[];
@@ -363,12 +399,15 @@
   }
 
   function allKpis(execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg && bg.allKpis) return bg.allKpis;   // memo: one list per documents map (read only, as every caller treats it)
     var out = [];
     for (var div in execDocs) {
       if (!execDocs.hasOwnProperty(div)) continue;
       var ks = execDocs[div].kpis || [];
       for (var i = 0; i < ks.length; i++) out.push(ks[i]);
     }
+    if (bg) bg.allKpis = out;
     return out;
   }
   // ---- typed-link resolution (Unified KPI Model, Phase B) ------------------
@@ -386,9 +425,22 @@
   // quarter (nulls last), then reading recency.
   var LINK_OWN_RANK = 3;                    // a node's own directly-posted reading
   function relationRank(type){ return type==='direct'?2 : type==='contribute'?1 : 0; }
-  function kpiById(id, kpis){ for(var i=0;i<kpis.length;i++) if(kpis[i].id===id) return kpis[i]; return null; }
+  function kpiById(id, kpis){
+    var bg=bagOf(kpis);
+    if(bg){ var ix=bg.byId;                    // memo: the first KPI with each id
+      if(!ix){ ix=bg.byId=new Map(); for(var j=0;j<kpis.length;j++) if(!ix.has(kpis[j].id)) ix.set(kpis[j].id, kpis[j]); }
+      var hk=ix.get(id); return hk===undefined?null:hk; }
+    for(var i=0;i<kpis.length;i++) if(kpis[i].id===id) return kpis[i]; return null; }
   function legacyDefinerId(kpi, kpis){
     var g=kpi.groupId; if(!g) return null; var first=null;
+    var bg=bagOf(kpis);
+    if(bg){ var gi=bg.groups;                  // memo: each group's first definer, else its first member
+      if(!gi){ gi=bg.groups=new Map();
+        for(var j=0;j<kpis.length;j++){ var gg=kpis[j].groupId; if(!gg) continue;
+          var ge=gi.get(gg); if(!ge) gi.set(gg, ge={ first:null, def:null, hasDef:false });
+          if(ge.first==null) ge.first=kpis[j].id;
+          if(kpis[j].isDefiner && !ge.hasDef){ ge.def=kpis[j].id; ge.hasDef=true; } } }
+      var gh=gi.get(g); return gh ? (gh.hasDef ? gh.def : gh.first) : null; }
     for(var i=0;i<kpis.length;i++){ if(kpis[i].groupId===g){ if(first==null) first=kpis[i].id; if(kpis[i].isDefiner) return kpis[i].id; } }
     return first;
   }
@@ -402,7 +454,12 @@
     while(cur){ if(seen[cur.id]) return cur; seen[cur.id]=1; var lk=linkOf(cur,kpis);
       if(lk.parent==null) return cur; var p=kpiById(lk.parent,kpis); if(!p) return cur; cur=p; }
     return kpi; }
-  function childrenOf(kpiId, kpis){ var out=[]; for(var i=0;i<kpis.length;i++) if(linkOf(kpis[i],kpis).parent===kpiId) out.push(kpis[i]); return out; }
+  function childrenOf(kpiId, kpis){
+    var bg=bagOf(kpis);
+    if(bg){ var ci=bg.kids;                    // memo: each parent's children, in list order (a copy each time: callers add to it)
+      if(!ci){ ci=bg.kids=new Map(); for(var j=0;j<kpis.length;j++){ var pp=linkOf(kpis[j],kpis).parent; var ca=ci.get(pp); if(!ca) ci.set(pp, ca=[]); ca.push(kpis[j]); } }
+      var hc=ci.get(kpiId); return hc?hc.slice():[]; }
+    var out=[]; for(var i=0;i<kpis.length;i++) if(linkOf(kpis[i],kpis).parent===kpiId) out.push(kpis[i]); return out; }
   // wouldCreateCycle: true if pointing childId's parent at parentId would form a cycle — i.e. childId === parentId,
   // or childId already sits on parentId's ancestor chain. (A pre-existing upstream cycle is not attributed to this edit.)
   function wouldCreateCycle(childId, parentId, kpis){
@@ -467,6 +524,10 @@
 
   function objectiveQuarter(objId, execDocs){
     if(objId==null || !execDocs) return null; var pf=execDocs[PORTFOLIO_KEY]; if(!pf) return null;
+    var bg=bagOf(pf);
+    if(bg){ var qi=bg.objQ;                    // memo: each objective's quarter
+      if(!qi){ qi=bg.objQ=new Map(); var os=pf.objectives||[]; for(var j=0;j<os.length;j++) if(!qi.has(os[j].id)) qi.set(os[j].id, os[j].quarter||null); }
+      var hq=qi.get(objId); return hq===undefined?null:hq; }
     var objs=pf.objectives||[]; for(var i=0;i<objs.length;i++) if(objs[i].id===objId) return objs[i].quarter||null; return null;
   }
   function precKey(kpi, reading, rank, execDocs){
@@ -659,7 +720,22 @@
   }
   // kpiScoreParts -> { score, raw, n, expected, factor, partial }: the score that counts, the score on the
   // samples so far, and how far in. One pool resolution feeds both, so they always describe the same value.
+  function copyParts(p) { return { score: p.score, raw: p.raw, n: p.n, expected: p.expected, factor: p.factor, partial: p.partial }; }
   function kpiScoreParts(kpi, kpis, execDocs) {
+    var bg = bagOf(execDocs), pm = null;
+    if (bg && kpi && typeof kpi === 'object' && kpis && typeof kpis === 'object') {   // memo: by documents map, KPI list and KPI
+      var byList = bg.parts || (bg.parts = new WeakMap());
+      pm = byList.get(kpis);
+      if (!pm) byList.set(kpis, pm = new WeakMap());
+      var hp = pm.get(kpi);
+      if (hp) { MEMO.n.hits++; return copyParts(hp); }
+      MEMO.n.misses++;
+    }
+    var out = kpiScorePartsNow(kpi, kpis, execDocs);
+    if (pm) { pm.set(kpi, out); return copyParts(out); }
+    return out;
+  }
+  function kpiScorePartsNow(kpi, kpis, execDocs) {
     var entry = effectiveValueEntry(kpi, kpis, execDocs);
     var raw = scoreOfValue(kpi, kpis, entry ? entry.value : null);
     var smp = sampleOfEntry(kpi, kpis, execDocs, entry);
@@ -676,6 +752,24 @@
 
   // all KPIs hosted by (hostType, hostId), scanned across exec docs
   function kpisFor(hostType, hostId, execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg) {                                  // memo: KPIs by host type, then host id, in document order (a copy each time)
+      var hi = bg.hosts;
+      if (!hi) {
+        hi = bg.hosts = new Map();
+        for (var dv in execDocs) {
+          if (!execDocs.hasOwnProperty(dv)) continue;
+          var kk = execDocs[dv].kpis || [];
+          for (var j = 0; j < kk.length; j++) {
+            var ht = hi.get(kk[j].hostType); if (!ht) hi.set(kk[j].hostType, ht = new Map());
+            var ha = ht.get(kk[j].hostId); if (!ha) ht.set(kk[j].hostId, ha = []);
+            ha.push(kk[j]);
+          }
+        }
+      }
+      var hb = hi.get(hostType), hh = hb ? hb.get(hostId) : null;
+      return hh ? hh.slice() : [];
+    }
     var out = [];
     for (var div in execDocs) {
       if (!execDocs.hasOwnProperty(div)) continue;
@@ -744,6 +838,17 @@
 
   // find a KR object across exec docs
   function findKr(krId, execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg) {                                  // memo: the first key result with each id
+      var ki = bg.krs;
+      if (!ki) {
+        ki = bg.krs = new Map();
+        for (var dv in execDocs) { if (!execDocs.hasOwnProperty(dv) || dv === PORTFOLIO_KEY) continue;
+          var k0 = execDocs[dv].keyResults || [];
+          for (var j = 0; j < k0.length; j++) if (!ki.has(k0[j].id)) ki.set(k0[j].id, k0[j]); }
+      }
+      var hk = ki.get(krId); return hk === undefined ? null : hk;
+    }
     for (var div in execDocs) { if (!execDocs.hasOwnProperty(div) || div === PORTFOLIO_KEY) continue;
       var krs = execDocs[div].keyResults || [];
       for (var i = 0; i < krs.length; i++) if (krs[i].id === krId) return krs[i];
@@ -1120,7 +1225,20 @@
 
   // `raw` (optional): the undiscounted score, for display beside a partial check-in. Only a KPI-tracked KR
   // can be partial — percentage, sub-KR and milestone tracking have no readings to be short of.
+  // memo: never while a layered score is being worked out (OKR_BUSY), whose answers depend on what is busy
+  function okrIdle() { for (var k in OKR_BUSY) if (OKR_BUSY.hasOwnProperty(k)) return false; return true; }
   function keyResultScore(krId, execDocs, raw) {
+    var bg = okrIdle() ? bagOf(execDocs) : null, mk = (raw ? 'r:' : 's:') + krId;
+    if (bg) {
+      var mm = bg.krScore || (bg.krScore = new Map());
+      if (mm.has(mk)) { MEMO.n.hits++; return mm.get(mk); }
+      MEMO.n.misses++;
+    }
+    var out = keyResultScoreNow(krId, execDocs, raw);
+    if (bg) bg.krScore.set(mk, out);
+    return out;
+  }
+  function keyResultScoreNow(krId, execDocs, raw) {
     var lk = okrKrParts(krId, execDocs, raw);           // layered OKRs: what the objectives under it count (December 7)
     if (lk) return lk.score;
     return keyResultOwnScore(krId, execDocs, raw);
@@ -1190,6 +1308,17 @@
 
   // ---- objective & tier scores ---------------------------------------------
   function krsForObjective(objId, execDocs) {
+    var bg = bagOf(execDocs);
+    if (bg) {                                  // memo: each objective's key results, in document order (a copy each time)
+      var oi = bg.objKrs;
+      if (!oi) {
+        oi = bg.objKrs = new Map();
+        for (var dv in execDocs) { if (!execDocs.hasOwnProperty(dv) || dv === PORTFOLIO_KEY) continue;
+          var k0 = execDocs[dv].keyResults || [];
+          for (var j = 0; j < k0.length; j++) { var oa = oi.get(k0[j].objectiveId); if (!oa) oi.set(k0[j].objectiveId, oa = []); oa.push(k0[j]); } }
+      }
+      var ho = oi.get(objId); return ho ? ho.slice() : [];
+    }
     var out = [];
     for (var div in execDocs) {
       if (!execDocs.hasOwnProperty(div) || div === PORTFOLIO_KEY) continue;
@@ -1206,6 +1335,17 @@
   // Results have nothing behind them yet. Only when NOTHING is scorable is the objective unscored,
   // which keeps "an objective with no Key Result has no band" intact.
   function objectiveScore(objId, execDocs, raw) {
+    var bg = okrIdle() ? bagOf(execDocs) : null, mk = (raw ? 'r:' : 's:') + objId;
+    if (bg) {
+      var mm = bg.objScore || (bg.objScore = new Map());
+      if (mm.has(mk)) { MEMO.n.hits++; return mm.get(mk); }
+      MEMO.n.misses++;
+    }
+    var out = objectiveScoreNow(objId, execDocs, raw);
+    if (bg) bg.objScore.set(mk, out);
+    return out;
+  }
+  function objectiveScoreNow(objId, execDocs, raw) {
     var krs = krsForObjective(objId, execDocs);
     var scores = [], anyScored = false;
     for (var i = 0; i < krs.length; i++) {
@@ -5102,6 +5242,7 @@
     raidFollowed: raidFollowed, raidAssumptionAttention: raidAssumptionAttention, raidIssueAttention: raidIssueAttention,
     raidDepState: raidDepState,
     // pulled KPIs
+    cacheOn: cacheOn, cacheOff: cacheOff, cacheStats: cacheStats,
     setPullSource: setPullSource, pulledResult: pulledResult, pulledValue: pulledValue, pulledTarget: pulledTarget, pulledTargetRule: pulledTargetRule, ordStepDueOn: ordStepDueOn, ordAreaTotal: ordAreaTotal, ordAreaQty: ordAreaQty, ordAreaUnit: ordAreaUnit, ordCalc: ordCalc, ordSpecNum: ordSpecNum, ordSpecShown: ordSpecShown, ordLineKind: ordLineKind, ordSpecFields: ordSpecFields, ordSpecPer: ordSpecPer, ordSpecUnits: ordSpecUnits, ordMadeLog: ordMadeLog, ordLineDone: ordLineDone, ordLineProg: ordLineProg,
     PULL_MEASURES: PULL_MEASURES, PULL_STATES: PULL_STATES, PULL_STATS: PULL_STATS,
     pullDayOfIso: pullDayOfIso, pullIsoOfDay: pullIsoOfDay, pullTreeEnd: pullTreeEnd,

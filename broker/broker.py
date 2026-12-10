@@ -36,6 +36,7 @@ from collections import defaultdict
 import requests
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -266,8 +267,15 @@ app.add_middleware(
     allow_methods=['GET', 'PUT', 'POST', 'PATCH', 'OPTIONS'],
     allow_headers=['Authorization', 'Content-Type', 'If-Match'],
     expose_headers=['ETag'],
-    max_age=600,
+    # how long a browser may reuse a preflight's answer: 2 hours, Chrome's limit (December 9,
+    # claude/performance-audit.md). Every page request carries the token, so each new address costs a preflight
+    # round trip; at 10 minutes a page opened after a short break paid them all again
+    max_age=7200,
 )
+# Answers over 1 KB go compressed to a client that asks for it (browsers do; urllib and other clients that don't ask get
+# them as before). The documents are JSON and shrink about 8 times: Planning's open reads about 0.8 MB of them
+# (December 9, claude/performance-audit.md). Added after CORS, so it wraps it and compresses what CORS answers.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 @app.get('/health')

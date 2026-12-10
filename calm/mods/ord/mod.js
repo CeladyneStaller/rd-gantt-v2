@@ -4175,7 +4175,9 @@ const ORDERS = (function () {
       const before = K.clone(o), res = ORD.setTech(o, lineId, key, t, Pf, { now: now, who: who, today: C.D.today });
       if (res.err) { err = res.err; return false; }
       const ws = ORD.techWords(Pf, before, o, lineId, key);
-      if (!ws.length) { err = 'Nothing to correct: it’s as recorded.'; return false; }
+      /* refused: the order as it was. setTech has stamped it (made at, by) already, and a refused change leaves no trace
+         (the engine memo's guard found it, December 9) */
+      if (!ws.length) { err = 'Nothing to correct: it’s as recorded.'; doc.orders[o0.id] = before; return false; }
       noteFix(doc, o, ws, why, now, who);
     });
     return err || (ok ? '' : 'Not saved.');

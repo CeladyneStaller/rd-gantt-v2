@@ -14,8 +14,10 @@ first; this file adds what changes when Calm talks to the real broker.
 
 ## What the kit now does (kit/core.js, kit/net.js, kit/repair.js, kit/merge.js)
 - Live data starts empty (C.D.portfolio = blank, C.D.docs = {}, C.D.spec = {}, C.D.roster.users = []), then
-  NET.boot (componentDidMount) loads: the roster (GET /roster), the portfolio, then the documents the shell's
-  APP_LIVE_PLAN lists. Each document is repaired on load (REPAIR.*) the way today's apps adopt it.
+  NET.boot (componentDidMount) loads: the roster (GET /roster) and the portfolio at the same time (December 9: one
+  round trip, not two; the roster still lands first and a 401 there stops the load), then the documents the shell's
+  APP_LIVE_PLAN lists, all at once. Each document is repaired on load (REPAIR.*) the way today's apps adopt it. The
+  broker compresses answers over 1 KB and lets the browser keep a preflight's answer for 2 hours (broker/README.md).
 - `C.mutate` works as before; in LIVE, markDirty hands over to NET, which saves every writable document whose
   JSON changed (whole-document PUT with If-Match, 700 ms debounce, 2.5 s cap, queued), shows the real save
   state in C.state.save ('saving' | 'saved' | 'offline' | 'error' with .why), polls every 25 s

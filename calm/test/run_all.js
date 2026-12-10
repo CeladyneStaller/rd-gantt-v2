@@ -33,6 +33,8 @@ SUITES.push(['okr_layers.js', '']);   // layered OKRs: what a key result scores 
 SUITES.push(['sources.js', '']);   // product KPIs and model specifications that read objective KPIs: the engine (December 8)
 SUITES.push(['sc_ssrc.js', B('Spec-A.dc.html')]);   // and Product spec's screens for them
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_okr.js', B(b + '.dc.html')]); });   // and their screens
+SUITES.push(['memo.js', '']);   // the engine memo: the same answers, its lookups' rules, copies, stamps (December 9)
+['Plan-A', 'Main', 'Sales-A', 'Mine-A', 'Spec-A', 'Orders-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_memo.js', B(b + '.dc.html')]); });   // and in the pages
 SUITES.push(['sc_raid.js', B('Main.dc.html')], ['sc_raid.js', B('Sales-A.dc.html')]);   // and its screens in Execution and Sales
 SUITES.push(['help.js', DIR]);   // help (December 8): the engine, the check over every board and its sources, a fixture per refusal
 ['Main', 'Sales-A', 'Mine-A', 'Plan-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_help.js', B(b + '.dc.html')]); });
