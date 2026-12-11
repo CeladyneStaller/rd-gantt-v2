@@ -1,6 +1,10 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-11 · Export image: a shape of your own, tentative goals only
+apps: planning
+Size has a Custom choice: type a width and height, such as 2:3 for a portrait page or 21:9 for a wide screen, from 4:1 to 1:2. The text stays the size it is on a slide and the chart is laid out again for the shape, never stretched; when the plan needs more room than the shape has, the image shrinks evenly and says by how much. Tentative goals is now Leave out, Include or Only: Only shows just the goals that aren’t committed yet, each in its initiative’s lane, with the rows above them plain in a technical image. A technical image’s key now sits right under its rows.
+
 ## 2026-12-11 · Export image: pick divisions, products and models
 apps: planning
 In Export image, What it covers lets you tick divisions, products and models, and the image shows only those; the Gantt stays as it is. A tick on a product or model narrows its division to it, and each row says how many objectives it holds in view. The ticks start from the Gantt’s Division and Product filters and last until you reload the page.

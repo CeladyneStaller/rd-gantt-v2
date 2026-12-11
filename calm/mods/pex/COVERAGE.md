@@ -2,7 +2,8 @@
 
 Built December 11, 2026 from the approved mockup (Design canvas "Planning: Gantt export"; claude/gantt-export.md).
 Decided: E-1 lanes by initiative for a general audience, E-2 PDF through the print dialog, E-3 tentative goals left out
-of a general image unless ticked.
+of a general image unless chosen; December 11: R-1 A a custom shape laid out at a slide's text size, T-1 A tentative
+goals only.
 
 ## The button and the dialog
 - [x] "Export image" at the right of the Gantt toolbar's first row (mods/pgt/slot-gantt.html). Everyone who sees the
@@ -18,11 +19,17 @@ of a general image unless ticked.
       The subtitle, the line under the image's title and the hint name what's ticked. For the session only: never kept
       in this browser. The Gantt itself is untouched.
 - [x] Who it's for: General or Technical, each with its own layout, options, title and size.
-- [x] General: milestones, status in words, work running late, owners, tentative goals, the As of line.
+- [x] General: milestones, status in words, work running late, owners, the As of line.
 - [x] Technical: rows (initiatives, objectives, all work), stage-gates, key result steps, boards, columns, slip,
-      tentative goals, the As of line.
+      the As of line.
+- [x] Tentative (each audience): Leave out, Include (hatched, as on the Gantt) or Only; general leaves them out and
+      technical includes them by default; a choice kept as a tick before December 11 reads as Include, unticked as
+      Leave out. Only says "tentative goals only" in the subtitle and the line under the title, and when none are in
+      view the empty image says so.
 - [x] Words: title, the line under it (written from the date and the filters until changed), Mark it confidential.
-- [x] Size: Slide 16:9, Letter, A4, Fit the rows. Colors: Color, Black and white. File: PNG, SVG, PDF.
+- [x] Size: Slide 16:9, Letter, A4, Fit the rows, Custom. Colors: Color, Black and white. File: PNG, SVG, PDF.
+- [x] Custom: width : height boxes (0.1 to 99 each, starting at 2:3, one ratio for both audiences, kept with the other
+      choices); shapes past 4:1 or 1:2 are drawn at the limit and the hint says so; its pixel size names the shape.
 - [x] Copy image and Download (Download PNG, Download SVG, Save as PDF), off when there is nothing to show.
 - [x] The choices are kept in this browser per person (`rd_gantt_export`), except the line under the title.
 
@@ -36,11 +43,18 @@ of a general image unless ticked.
 - [x] A milestone its KPIs reached is drawn reached at its planned date, with no forecast or slip.
 - [x] Status is never color alone; black and white puts a patterned cap at each bar's start.
 - [x] A slide or page that can't hold it shrinks to fit (a note under 97%); spare room goes between the lanes.
+- [x] Custom shape: the drawing keeps a slide's area (1920 × 1080, or 2400 × 1350 technical), so text keeps its size;
+      1080 to 3200 wide (technical 1800 to 3600). The general image's label column narrows to 240, words beside a bar
+      wrap to the room there is (160 at least), the counts go under the title when they don't fit beside it, and the
+      key takes more lines; the technical image's key sits under its rows on every size.
+- [x] Tentative goals only: a general image keeps their lanes (a committed initiative only as the lane that holds
+      them) and its key drops On track when nothing shown has a status; a technical image keeps the rows above them
+      plain (names and dates; no score, status, slip or status color), and its key has no status words.
 - [x] Fonts embedded (Instrument Sans 400 and 600, latin); text laid out by the font's own advance widths.
 
 ## Files
 - [x] PNG: the SVG drawn on a canvas at 3840 × 2160 (288 dpi) for a slide, 300 dpi for a page, twice the drawing
-      (192 dpi) for Fit the rows, with a pHYs chunk so slides and documents place it at its size.
+      (192 dpi) for Fit the rows or (288 dpi) for Custom, with a pHYs chunk so slides and documents place it at its size.
 - [x] SVG: the drawing itself. PDF: a page of its own in a new tab, `@page` set to the size, that opens the print
       dialog; a refused tab says so.
 - [x] Copy image: the PNG on the clipboard (ClipboardItem with the promise, inside the click); a refusal says so.

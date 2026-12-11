@@ -528,6 +528,77 @@ add('Planning: Export image covers the divisions, products and models ticked, fo
   await r.close();
 });
 
+/* Export image in a custom shape, and tentative goals only (December 11, R-1 A and T-1 A): a real 2:3 PNG at the pixels
+   and dpi the caption gives, drawn to its own shape; 21:9 shrunk and said; its print page that shape; Only shows the
+   tentative goals the broker holds and says when none are in view. The goals are set on the broker, then put back. */
+add('Planning: Export image in a custom shape, and tentative goals only', async () => {
+  const n0 = new Date(), today = Math.round((Date.UTC(n0.getFullYear(), n0.getMonth(), n0.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);   // the page's own day (kit/core.js liveToday)
+  const before = (await broker.get('portfolio')).doc.commitState;
+  await broker.saveAs('portfolio', (P) => { P.commitState = [
+    { id: 'CMT-INIT-EL-02-1', kind: 'initiative', itemId: 'INIT-EL-02', status: 'tentative', act: 'made', day: today - 20, by: CTO.email, basis: 'grant', decideBy: today + 60, decides: 'DOE award notice' },
+    { id: 'CMT-OBJ-BD-2027Q1-01-1', kind: 'objective', itemId: 'OBJ-BD-2027Q1-01', status: 'tentative', act: 'made', day: today - 10, by: CTO.email, basis: 'customer', decideBy: today + 45, decides: 'Utility RFP outcome' }]; });
+  let r = null;
+  try {
+    r = await page(FILES.planning + '?tab=gantt', { context: { acceptDownloads: true } });
+    await r.page.waitForLoadState('networkidle');
+    const p = r.page;
+    await p.getByRole('button', { name: 'Export image' }).click();
+    const dlg = p.locator('[aria-label="Editor"]');
+    const loaded = (w, h) => p.waitForFunction((x) => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === x[0] && i.naturalHeight === x[1]; }, [w, h], { timeout: 15000 });
+    await loaded(1920, 1080);
+    const dims = async () => (await dlg.locator('.pex-cap .sub').innerText()).trim();
+    /* Custom, 2:3 to start */
+    await dlg.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'Custom' }).click();
+    await loaded(1176, 1764);
+    T.eq('Custom: its boxes, 2:3; the caption', [await dlg.getByRole('spinbutton', { name: 'Width' }).inputValue(), await dlg.getByRole('spinbutton', { name: 'Height' }).inputValue(), await dims()], ['2', '3', '2352 × 3528 px, 288 dpi: a custom 2:3 shape']);
+    const shown = () => p.evaluate(() => decodeURIComponent(document.querySelector('img.pex-img').src.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')));
+    T.ok((await shown()).indexOf('<svg xmlns="http://www.w3.org/2000/svg" width="1176" height="1764" viewBox="0 0 1176 1764"') === 0, 'the preview: drawn to its own shape, nothing stretched');
+    const [d1] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
+    const png = pngRead(fs.readFileSync(await d1.path()));
+    T.eq('a 2352 × 3528 PNG at 288 dpi, every CRC good', png && [png.w, png.h, png.types.slice(0, 2), png.ppmX, png.ppmY, png.crcOk], [2352, 3528, ['IHDR', 'pHYs'], 11339, 11339, true]);
+    const px = pngPixels(png);
+    T.ok(px.dark(144, 100, 760, 200) > 2000, 'its title in dark ink, at the slide’s size');
+    await waitText(r, 'Downloaded ' + d1.suggestedFilename() + ', 2352 × 3528.');
+    /* 21:9: too little height for the plan, so shrunk evenly, and said */
+    await dlg.getByRole('spinbutton', { name: 'Width' }).fill('21');
+    await dlg.getByRole('spinbutton', { name: 'Width' }).press('Tab');
+    await dlg.getByRole('spinbutton', { name: 'Height' }).fill('9');
+    await dlg.getByRole('spinbutton', { name: 'Height' }).press('Tab');
+    await loaded(2200, 943);
+    const notes = (await dlg.locator('.pex-note').allInnerTexts()).map((t) => t.trim());
+    T.eq('21:9: the caption', await dims(), '4400 × 1886 px, 288 dpi: a custom 21:9 shape');
+    T.ok(notes.some((t) => /^Shrunk to \d+% to fit a custom 21:9 shape\. Fit the rows keeps the full size\.$/.test(t)) && notes.indexOf('2 tentative goals left out. Choose Include, under Tentative, to show them hatched.') >= 0, 'shrunk and said, with the tentative goals left out: ' + notes.join(' | '));
+    /* the print page that shape */
+    await dlg.getByRole('group', { name: 'File' }).getByRole('button', { name: 'PDF' }).click();
+    const [pop] = await Promise.all([p.waitForEvent('popup'), dlg.getByRole('button', { name: 'Save as PDF' }).click()]);
+    await pop.waitForLoadState('load');
+    const pdf = (await pop.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
+    const box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(pdf);
+    T.ok(!!box && Math.abs(Number(box[1]) - 15.28 * 72) < 1.5 && Math.abs(Number(box[2]) - 6.55 * 72) < 1.5 && (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'it prints to one 21:9 page, 15.28 × 6.55 in: ' + (box ? box[1] + ' × ' + box[2] + ' pt' : 'no MediaBox'));
+    await waitText(r, 'The print dialog opens in a new tab, set to 21:9, landscape. Choose Save as PDF.');
+    await pop.close();
+    await dlg.getByRole('group', { name: 'File' }).getByRole('button', { name: 'PNG' }).click();
+    await dlg.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'Slide 16:9' }).click();
+    await loaded(1920, 1080);
+    /* tentative goals only */
+    await dlg.getByRole('group', { name: 'Tentative goals' }).getByRole('button', { name: 'Only' }).click();
+    await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && decodeURIComponent(i.src).indexOf('Tentative goals only, as of') >= 0; }, null, { timeout: 15000 });
+    const svg = await shown();
+    T.ok(svg.indexOf('>Cut stack cost 18%') >= 0 && svg.indexOf('>Build the Q1 hydrogen-hub') >= 0 && svg.indexOf('>Stack cost-down<') >= 0 && svg.indexOf('>Utility pilot program<') >= 0, 'Only: the two tentative goals in their lanes');
+    T.ok(svg.indexOf('>Tera component lock<') < 0 && svg.indexOf('>Roll-to-roll membrane scale-up<') < 0 && svg.indexOf('>Close three utility') < 0 && svg.indexOf('>Lock Tera 25-30-R5') < 0, 'nothing committed');
+    const box2 = (name) => dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox', { name: new RegExp('^' + name.replace(/[-]/g, '\\-') + '\\b') });
+    await box2('Fuel Cell').check();
+    await dlg.locator('.pex-stage .empty').waitFor({ timeout: 15000 });
+    T.eq('Fuel Cell ticked: none in view, nothing to save, and why', [(await dlg.locator('.pex-stage .empty').innerText()).trim(), await dlg.getByRole('button', { name: 'Download PNG' }).isDisabled()], ['Nothing to show: no tentative goals in view. Choose Include, or clear a filter.', true]);
+    T.eq('kept in this browser: Only, and the shape', await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('rd_gantt_export') || '{}')['corey@celadyne.com'] || {}; return [v.general && v.general.tent, v.ratio]; }), ['only', { w: 21, h: 9 }]);
+    T.eq('nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
+    T.eq('no errors', clean(r), []);
+  } finally {
+    if (r) await r.close();
+    await broker.saveAs('portfolio', (P) => { if (before === undefined) delete P.commitState; else P.commitState = before; });
+  }
+});
+
 /* ---------------------------------------------------------------------------------------------- Execution */
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');

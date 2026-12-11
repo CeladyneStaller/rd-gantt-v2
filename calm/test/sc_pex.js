@@ -57,7 +57,8 @@ s.step('the Gantt’s toolbar has Export image; it opens the dialog over the Gan
 
 s.step('the dialog opens on the defaults: a general roadmap on a 16:9 slide, as a PNG, with its preview', () => {
   s.eq('audience', pressed('Who it’s for').map((t) => t.split(' A ')[0]), ['General audience']);
-  s.eq('what it shows', D().checks.map((c) => c.label + (c.on ? ' ✓' : '')), ['Milestones, with their dates ✓', 'How each objective is doing, in words ✓', 'Work running late ✓', 'Owners', 'Tentative goals', 'An “As of” line at today ✓']);
+  s.eq('what it shows', D().checks.map((c) => c.label + (c.on ? ' ✓' : '')), ['Milestones, with their dates ✓', 'How each objective is doing, in words ✓', 'Work running late ✓', 'Owners', 'An “As of” line at today ✓']);
+  s.eq('tentative goals: Leave out, Include or Only; left out', [s.all((el) => el.tag === 'button', { within: 'Tentative goals' }).map((el) => textOf(el)), pressed('Tentative goals'), D().tentHint], [['Leave out', 'Include', 'Only'], ['Leave out'], 'Left out: they aren’t commitments yet.']);
   s.eq('size, colors, file', [pressed('Size'), pressed('Colors'), pressed('File')], [['Slide 16:9'], ['Color'], ['PNG']]);
   s.eq('the words', [D().titleV, D().titlePh, D().subV, D().subPh, D().conf], ['R&D roadmap', 'R&D roadmap', '', 'As of October 13, 2026', false]);
   s.ok(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/.test(D().src), 'the preview is the drawing itself');
@@ -85,7 +86,8 @@ s.step('Technical audience: its own options, title and size; Rows picks the deta
   s.click('key:pex.aud=~Technical audience', IN);
   s.eq('pressed', pressed('Who it’s for').map((t) => t.split(' The ')[0]), ['Technical audience']);
   s.ok(D().src !== before && svgText().indexOf('R&D plan, full Gantt') >= 0, 'the preview is the full Gantt');
-  s.eq('its checks', D().checks.map((c) => c.label + (c.on ? ' ✓' : '')), ['Stage-gates ✓', 'Key result steps ✓', 'Boards, as their span', 'Columns: owner, dates, slip, score, status ✓', 'Slip past the planned end ✓', 'Tentative goals ✓', 'An “As of” line at today ✓']);
+  s.eq('its checks', D().checks.map((c) => c.label + (c.on ? ' ✓' : '')), ['Stage-gates ✓', 'Key result steps ✓', 'Boards, as their span', 'Columns: owner, dates, slip, score, status ✓', 'Slip past the planned end ✓', 'An “As of” line at today ✓']);
+  s.eq('its tentative goals: included', [pressed('Tentative goals'), D().tentHint], [['Include'], 'Hatched, as on the Gantt.']);
   s.eq('Rows: all work', pressed('Rows'), ['All work']);
   s.eq('its own size: the rows’ own height', [pressed('Size'), D().file, D().dims], [['Fit the rows'], 'rd-plan-full-gantt-2026-10-13.png', '4436 × 3781 px, 177 dpi: twice the drawing']);
   s.eq('kept for him', stored('corey@celadyne.com'), { aud: 'technical' });
@@ -96,7 +98,7 @@ s.step('Technical audience: its own options, title and size; Rows picks the deta
   s.ok(rows('Qualify the 10-cell short stack for durability testing') === 0 && rows('Tera 25 kW stack') + rows('Electrolyzer') >= 1, 'no objective rows');
   s.click('All work', { tag: 'button', within: 'Rows' });
   s.check('Stage-gates', false, IN);
-  s.eq('a box unticked', [D().checks[0].on, stored('corey@celadyne.com').technical], [false, { level: 'all', gates: false, steps: true, boards: false, cols: true, slip: true, tent: true, today: true, title: 'R&D plan, full Gantt' }]);
+  s.eq('a box unticked', [D().checks[0].on, stored('corey@celadyne.com').technical], [false, { level: 'all', gates: false, steps: true, boards: false, cols: true, slip: true, tent: 'in', today: true, title: 'R&D plan, full Gantt' }]);
   s.ok(svgText().indexOf('Stage-gate passed') < 0, 'no stage-gates in its legend');
   s.check('Stage-gates', true, IN);
   s.click('key:pex.aud=~General audience', IN);
@@ -119,7 +121,44 @@ s.step('general: each box changes the picture', () => {
   s.ok(svgText().indexOf('As of Oct 13') < 0, 'no As of line');
   s.check('An “As of” line at today', true, IN);
   s.eq('back as it was', svgText(), t0);
-  s.eq('every box kept', stored('corey@celadyne.com').general, { ms: true, status: true, slip: true, owners: false, tent: false, today: true, title: 'R&D roadmap' });
+  s.eq('every box kept', stored('corey@celadyne.com').general, { ms: true, status: true, slip: true, owners: false, tent: 'out', today: true, title: 'R&D roadmap' });
+});
+
+/* Tentative: Leave out, Include or Only (December 11, T-1 A), each audience its own, by real clicks. Three tentative
+   goals arrive while the dialog is open: an initiative, an objective and a milestone. */
+const change = (fn) => { s.c.mutate(fn, { quiet: true }); s.render(); };
+const TENT3 = (T) => [
+  { id: 'CMT-INIT-EL-02-1', kind: 'initiative', itemId: 'INIT-EL-02', status: 'tentative', act: 'made', day: T - 20, by: 'corey@celadyne.com', basis: 'grant', decideBy: T + 60, decides: 'DOE award notice' },
+  { id: 'CMT-OBJ-BD-2027Q1-01-1', kind: 'objective', itemId: 'OBJ-BD-2027Q1-01', status: 'tentative', act: 'made', day: T - 10, by: 'corey@celadyne.com', basis: 'customer', decideBy: T + 45, decides: 'Utility RFP outcome' },
+  { id: 'CMT-MS-FC-01-02-1', kind: 'milestone', itemId: 'MS-FC-01-02', status: 'tentative', act: 'made', day: T - 5, by: 'corey@celadyne.com', basis: 'capacity', decideBy: T + 30, decides: 'Line 2 capacity plan' }];
+s.step('Tentative: Leave out, Include or Only, each audience its own', () => {
+  const v0 = s.c.D.version;
+  s.click('Only', { tag: 'button', within: 'Tentative goals' });
+  s.eq('Only, with none in the plan: nothing to save, and why', [pressed('Tentative goals'), D().empty, D().emptyText, D().off], [['Only'], true, 'Nothing to show: no tentative goals in view. Choose Include, or clear a filter.', true]);
+  s.eq('its hint, and kept', [D().tentHint, stored('corey@celadyne.com').general.tent], ['Only what isn’t committed yet, hatched, in its lanes.', 'only']);
+  change((Dd) => { Dd.portfolio.commitState = TENT3(Dd.today); });
+  s.ok(!D().empty && !D().off, 'three tentative goals arrive: an image to save');
+  const t = svgText();
+  const shows = (start) => svgText().some((x) => x.indexOf(start) === 0);   // a name may wrap: its first words
+  s.ok(shows('Cut stack cost 18%') && shows('Build the Q1 hydrogen-hub') && shows('First 300 cm² MEA shipped'), 'the three: Cut stack cost 18%, the hydrogen-hub pipeline, the first 300 cm² MEA');
+  s.ok(!shows('Lock Tera 25-30-R5') && !shows('Qualify HP6-12') && !shows('Pilot line ready for customer audit') && !shows('Root-cause AST'), 'nothing committed');
+  s.eq('the words say so', [D().scope, t[1]], ['From the Gantt as it stands: tentative goals only. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.', 'Tentative goals only, as of October 13, 2026']);
+  s.click('Include', { tag: 'button', within: 'Tentative goals' });
+  s.eq('Include', [pressed('Tentative goals'), D().tentHint, D().notes], [['Include'], 'Hatched, as on the Gantt.', []]);
+  s.ok(shows('Lock Tera 25-30-R5') && shows('Root-cause AST') && shows('Cut stack cost 18%') && svgOf().indexOf('url(#pxTent)') >= 0, 'everything, the three hatched');
+  s.click('Leave out', { tag: 'button', within: 'Tentative goals' });
+  s.eq('Leave out: the note says how many, and how to show them', [D().tentHint, D().notes.map((n) => n.t)], ['Left out: they aren’t commitments yet.', ['3 tentative goals left out. Choose Include, under Tentative, to show them hatched.']]);
+  s.ok(!shows('Cut stack cost 18%') && !shows('Build the Q1 hydrogen-hub') && !shows('First 300 cm² MEA shipped') && shows('Lock Tera 25-30-R5'), 'none of them, the rest all there');
+  s.click('key:pex.aud=~Technical audience', IN);
+  s.eq('technical: its own choice, Include', pressed('Tentative goals'), ['Include']);
+  s.click('Only', { tag: 'button', within: 'Tentative goals' });
+  s.ok(svgText().indexOf('As of October 13, 2026. Tentative goals only.') >= 0 && !shows('Lock Tera 25-30-R5') && shows('Cut stack cost 18%') && shows('Stack cost-down') && shows('Electrolyzer'), 'technical, Only: the three and the rows above them');
+  s.eq('each kept for its audience', [stored('corey@celadyne.com').general.tent, stored('corey@celadyne.com').technical.tent], ['out', 'only']);
+  s.click('Include', { tag: 'button', within: 'Tentative goals' });
+  s.click('key:pex.aud=~General audience', IN);
+  s.eq('back to general: Leave out still', pressed('Tentative goals'), ['Leave out']);
+  change((Dd) => { Dd.portfolio.commitState = []; });
+  s.eq('exporting wrote nothing of its own', s.c.D.version, v0 + 2);
 });
 
 s.step('the words: a title of its own names the file; the line under it lasts the session; confidential', () => {
@@ -156,6 +195,62 @@ s.step('size, colors and file: what the caption and the button say', () => {
   s.eq('PDF', [D().dlLabel, D().file, D().dims, D().fmtHint], ['Save as PDF', 'rd-roadmap-2026-10-13.pdf', 'One page, a 16:9 slide page', 'Opens the print dialog in a new tab, set to the page: choose Save as PDF.']);
   s.click('PNG', { tag: 'button', within: 'File' });
   s.eq('all kept', [stored('corey@celadyne.com').size, stored('corey@celadyne.com').colors, stored('corey@celadyne.com').fmt], [{ general: 'slide', technical: 'fit' }, 'color', 'png']);
+});
+
+/* Custom (December 11, R-1 A): a width and height of your own, typed in two boxes; the chart laid out for the shape */
+const ratioBoxes = () => s.all((el) => el.tag === 'input' && (el.attrs['aria-label'] === 'Width' || el.attrs['aria-label'] === 'Height'), IN).map((el) => el.attrs['aria-label']);
+const typeRatio = (w, h) => { if (w != null) s.type('Width', w, Object.assign({ tag: 'input' }, IN)); if (h != null) s.type('Height', h, Object.assign({ tag: 'input' }, IN)); };
+s.step('Custom: a width and height of your own, 2:3 to start; the caption names the shape', () => {
+  s.eq('no boxes until Custom', ratioBoxes(), []);
+  s.click('Custom', { tag: 'button', within: 'Size' });
+  s.eq('Custom: its two boxes, 2:3', [pressed('Size'), ratioBoxes(), D().ratioW, D().ratioH], [['Custom'], ['Width', 'Height'], '2', '3']);
+  s.eq('what they do', D().ratioHint, 'Text keeps its size: the chart is laid out for the shape, never stretched.');
+  s.eq('the caption: twice the drawing at 288 dpi, and the shape', [D().file, D().dims], ['rd-roadmap-2026-10-13.png', '2352 × 3528 px, 288 dpi: a custom 2:3 shape']);
+  s.ok(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1176" height="1764" viewBox="0 0 1176 1764"/.test(svgOf()), 'the preview: the drawing laid out 1176 × 1764');
+  typeRatio('21', '9');
+  s.eq('21:9', [D().ratioW, D().ratioH, D().dims, D().notes.map((n) => n.t)], ['21', '9', '4400 × 1886 px, 288 dpi: a custom 21:9 shape', ['Shrunk to 89% to fit a custom 21:9 shape. Fit the rows keeps the full size.']]);
+  s.eq('kept for him: Custom, and one shape', [stored('corey@celadyne.com').size, stored('corey@celadyne.com').ratio], [{ general: 'custom', technical: 'fit' }, { w: 21, h: 9 }]);
+  ['0', '', '120', 'abc', '-4'].forEach((v) => { typeRatio(v, null); s.eq('a width of “' + v + '”: not a shape, 21:9 kept', [D().ratioW, stored('corey@celadyne.com').ratio], ['21', { w: 21, h: 9 }]); });
+  typeRatio(null, '0.05');
+  s.eq('a height under 0.1: kept as it was', D().ratioH, '9');
+  typeRatio('8', '1');
+  s.eq('8:1: drawn 4:1, and the hint says so', [D().dims, D().ratioHint], ['5760 × 1440 px, 288 dpi: a custom 4:1 shape', 'Drawn 4:1, the widest it goes: Custom runs from 4:1 (wide) to 1:2 (tall).']);
+  typeRatio('1', '5');
+  s.eq('1:5: drawn 1:2', [D().dims, D().ratioHint], ['2160 × 4320 px, 288 dpi: a custom 1:2 shape', 'Drawn 1:2, the tallest it goes: Custom runs from 4:1 (wide) to 1:2 (tall).']);
+  typeRatio('1.5', '1');
+  s.eq('1.5:1, as typed', D().dims, '3528 × 2352 px, 288 dpi: a custom 1.5:1 shape');
+  typeRatio('2', '3');
+  s.click('SVG', { tag: 'button', within: 'File' });
+  s.eq('SVG', D().dims, '1176 × 1764, a vector drawing: sharp at any size');
+  s.click('PDF', { tag: 'button', within: 'File' });
+  s.eq('PDF: a page that shape', D().dims, 'One page, 2:3, portrait');
+  s.click('PNG', { tag: 'button', within: 'File' });
+  s.click('key:pex.aud=~Technical audience', IN);
+  s.eq('technical: its own size, no boxes', [pressed('Size'), ratioBoxes()], [['Fit the rows'], []]);
+  s.click('Custom', { tag: 'button', within: 'Size' });
+  s.eq('technical Custom: the same shape, 1800 wide at least for its columns', [D().ratioW, D().ratioH, D().dims], ['2', '3', '3344 × 5016 px, 268 dpi: a custom 2:3 shape']);
+  s.click('Fit the rows', { tag: 'button', within: 'Size' });
+  s.click('key:pex.aud=~General audience', IN);
+  s.eq('general: Custom still', [pressed('Size'), D().ratioW, D().ratioH], [['Custom'], '2', '3']);
+});
+
+s.step('Custom: Download PNG at its pixels and dpi; Save as PDF on a page that shape', () => {
+  made.length = 0; anchors = [];
+  withDocument(() => s.click('Download PNG', { tag: 'button', within: 'Editor' }));
+  s.eq('made once, at 2352 × 3528 and 288 dpi', made.map((m) => [m.w, m.h, m.dpi]), [[2352, 3528, 288]]);
+  s.eq('from the drawing in the preview', made[0].svg, svgOf());
+  s.eq('said', lastToast(), 'Downloaded rd-roadmap-2026-10-13.png, 2352 × 3528.');
+  s.click('PDF', { tag: 'button', within: 'File' });
+  const written = [];
+  const tab = { document: { open() {}, write(h) { written.push(h); }, close() {} } };
+  const realOpen = global.window.open;
+  global.window.open = () => tab;
+  try { s.click('Save as PDF', { tag: 'button', within: 'Editor' }); } finally { global.window.open = realOpen; }
+  s.ok(written[0].indexOf('@page{size:8.17in 12.25in;margin:0}') >= 0, 'the print page: 8.17 × 12.25 in');
+  s.eq('said', lastToast(), 'The print dialog opens in a new tab, set to 2:3, portrait. Choose Save as PDF.');
+  s.click('PNG', { tag: 'button', within: 'File' });
+  s.click('Slide 16:9', { tag: 'button', within: 'Size' });
+  s.eq('back to the slide: no boxes, the shape kept for next time', [ratioBoxes(), D().dims, stored('corey@celadyne.com').ratio], [[], '3840 × 2160 px, 288 dpi: a 16:9 slide page', { w: 2, h: 3 }]);
 });
 
 /* ------------------------------------------------------------------ the files */

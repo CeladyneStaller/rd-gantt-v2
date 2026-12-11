@@ -13,7 +13,9 @@
 .pex-aud.on .pex-audt{color:var(--accent-ink)}
 .pex-audd{font-size:12.5px;line-height:1.45;color:var(--muted)}
 .pex-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pex-lab{width:52px;flex:none;font-size:12.5px;color:var(--muted);font-weight:500}
+.pex-lab{width:62px;flex:none;font-size:12.5px;color:var(--muted);font-weight:500}
+.pex-num{width:72px;flex:none;text-align:center;font-variant-numeric:tabular-nums}
+.pex-colon{font-size:16px;font-weight:600;color:var(--muted)}
 .pex-wrapseg{flex-wrap:wrap}
 .pex-sechead{display:flex;align-items:center;gap:6px}
 .pex-sechead>h3{font-size:13px;font-weight:600;color:var(--muted);margin-right:auto}

@@ -10,10 +10,18 @@
      technical   the full Gantt: the rows the Gantt draws at the chosen detail, with owner, start, end, slip, score and
                  status columns, in the Gantt's own marks.
    What the image holds comes from the Gantt: its filters, Timeframe, Active only, and the paused and dropped toggles
-   (PGT.model). Tentative goals are the export's own choice: a general image leaves them out unless ticked (E-3).
+   (PGT.model). Tentative goals are the export's own choice (E-3; December 11, T-1 A): Leave out, Include (hatched) or
+   Only. A general image leaves them out by default, a technical one includes them. Only keeps the tentative goals and
+   what's under them: in a general image each sits in its initiative's lane, a committed initiative being only the lane
+   that holds them; in a technical image the rows above them stay, plainly (names and dates, no score or status).
    What it covers (December 11, X-1 to X-3): ticks in a tree, Division › Product › Model, stand in for the Gantt's
    Division and Product filters. They start from those filters when the dialog opens and change the image only; the
    most specific tick wins in its branch, branches add up; they last the session (pex_o.picks), never kept.
+
+   Custom size (December 11, R-1 A): any width : height from 4:1 to 1:2 (one ratio for both audiences). The drawing keeps
+   a slide's area and so its text size; the chart is laid out for the shape, never stretched: a narrower timeline and
+   label column, words wrapped narrower, the counts under the title, the key on more lines. If the plan needs more room
+   than the shape, it shrinks evenly (a note says how much); if less, the spare room stays white above the foot.
 
    Files: PNG (a canvas at twice the drawing, or 300 dpi for a page, with the dpi written into the file), SVG (the
    drawing itself, fonts embedded), PDF through the browser's print dialog in a new tab, set to the page (E-2).
@@ -31,20 +39,37 @@
 
 /* the sizes: the drawing's shape (1920 wide, or 2400 for a technical image), the PNG's pixels and dpi, and the PDF's
    page. A slide's PNG is 3840 × 2160 at 288 dpi, 13.33 × 7.5 in, a widescreen slide; a page is 300 dpi; the rows' own
-   size is twice the drawing at 192 dpi, so it opens at the drawing's size. */
+   size is twice the drawing at 192 dpi, so it opens at the drawing's size; a custom shape is twice the drawing at a
+   slide's 288 dpi (less where the PNG would pass 16.7 megapixels), its PDF page that size. */
 const PEX_SIZES = {
   slide: { label: 'Slide 16:9', aspect: 9 / 16, out: [3840, 2160], dpi: 288, page: '13.333in 7.5in', pageWord: 'a 16:9 slide page', note: 'a slide' },
   letter: { label: 'Letter', aspect: 8.5 / 11, out: [3300, 2550], dpi: 300, page: '11in 8.5in', pageWord: 'Letter, landscape', note: 'a Letter page' },
   a4: { label: 'A4', aspect: 210 / 297, out: [3508, 2480], dpi: 300, page: '297mm 210mm', pageWord: 'A4, landscape', note: 'an A4 page' },
-  fit: { label: 'Fit the rows', aspect: null, out: null, dpi: 192, page: null, pageWord: 'one page the size of the image', note: '' }   // dpi: see PEX.render
+  fit: { label: 'Fit the rows', aspect: null, out: null, dpi: 192, page: null, pageWord: 'one page the size of the image', note: '' },   // dpi: see PEX.render
+  custom: { label: 'Custom', custom: true }   // its frame: pexCustom
 };
+/* Custom: any width : height from 4:1 to 1:2. The drawing keeps a slide's area (1920 × 1080 for a general image,
+   2400 × 1350 for a technical one), so its text keeps the size it has on a slide; the chart is laid out for the
+   shape, never stretched. A technical image keeps 1800 wide at least, for its columns. */
+const PEX_RATIO = { min: 0.25, max: 2 };
+function pexCustom(aud, ratio) {
+  const w = +(ratio && ratio.w) || 2, h = +(ratio && ratio.h) || 3;
+  const aspect = Math.min(PEX_RATIO.max, Math.max(PEX_RATIO.min, h / w));
+  const base = aud === 'technical' ? { area: 2400 * 1350, min: 1800, max: 3600 } : { area: 1920 * 1080, min: 1080, max: 3200 };
+  const width = Math.round(Math.min(base.max, Math.max(base.min, Math.sqrt(base.area / aspect))));
+  const clamped = aspect !== h / w;
+  const name = !clamped ? PX.n(w) + ':' + PX.n(h) : aspect <= PEX_RATIO.min ? '4:1' : '1:2';   // the shape it is drawn at
+  return { label: 'Custom', custom: true, aspect: aspect, width: width, out: null, dpi: 288, page: null, name: name, clamped: clamped,
+    pageWord: name + (aspect > 1 ? ', portrait' : aspect < 1 ? ', landscape' : ', square'), note: 'a custom ' + name + ' shape' };
+}
 const PEX_LS = 'rd_gantt_export';
 const PEX_MAXPX = 16777216;
 const PEX_DEF = {
   aud: 'general',
-  general: { ms: true, status: true, slip: true, owners: false, tent: false, today: true, title: 'R&D roadmap' },
-  technical: { level: 'all', gates: true, steps: true, boards: false, cols: true, slip: true, tent: true, today: true, title: 'R&D plan, full Gantt' },
+  general: { ms: true, status: true, slip: true, owners: false, tent: 'out', today: true, title: 'R&D roadmap' },
+  technical: { level: 'all', gates: true, steps: true, boards: false, cols: true, slip: true, tent: 'in', today: true, title: 'R&D plan, full Gantt' },
   size: { general: 'slide', technical: 'fit' },
+  ratio: { w: 2, h: 3 },   // Custom's width : height
   colors: 'color',
   fmt: 'png',
   sub: null,
@@ -310,8 +335,10 @@ function pexPlace(it, x0, x1, T) {
     it.fp1 = it.bx1; it.fp2 = Math.max(it.bx2, it.sx2);
   } else {
     const after = Math.max(it.bx2, it.sx2) + 12;
-    const wrapW = 380;
-    const ln = PX.wrap2(it.name, T.bar, 600, wrapW);
+    /* two lines of up to 380px, or narrower where neither side has that much room (a narrow custom shape) */
+    const roomR = x1 + 40 - after - it.iconW, roomL = it.bx1 - 12 - it.iconW - x0;
+    const wrapW = Math.min(380, Math.max(160, roomR, roomL));
+    const ln = PX.wrap2(it.name, T.bar, 600, wrapW).map((t) => PX.fit(t, T.bar, 600, wrapW));
     const tW = Math.max.apply(null, ln.map((t) => PX.tw(t, T.bar, 600)).concat([it.line2 ? Math.min(wrapW, PX.tw(it.line2, T.bar2, 400)) : 0, it.line3 ? Math.min(wrapW, PX.tw(it.line3, T.bar2, 400)) : 0]));
     it.inside = false; it.lines = ln; it.maxText = wrapW;
     if (after + it.iconW + tW <= x1 + 40 || it.bx1 - 12 - it.iconW - tW < x0) {
@@ -326,7 +353,7 @@ function pexPlace(it, x0, x1, T) {
 
 /* milestone labels: the fewest tracks that hold them all, each label right of its diamond or else left of it */
 function pexMsTracks(items, xL, xR) {
-  for (let maxT = 1; maxT <= 3; maxT++) {
+  for (let maxT = 1; maxT <= 4; maxT++) {
     const tracks = [];
     for (let t = 0; t < maxT; t++) tracks.push([]);
     const asg = [];
@@ -368,7 +395,13 @@ function pexGeneral(C, ctx, o, pal, frame) {
     });
   })(M.roots);
   let nTentOut = 0;
-  const keepTent = (entity, id) => { const st = pexTent(P, entity, id); if (st === 'tentative' && !G.tent) { nTentOut++; return false; } return st !== 'dropped' || !!S.pg_showDropped; };
+  const TM = G.tent === true ? 'in' : G.tent === false ? 'out' : G.tent;   // 'out', 'in', or 'only' (December 11: tentative goals only)
+  const keepTent = (entity, id) => {
+    const st = pexTent(P, entity, id);
+    if (st === 'dropped') return TM !== 'only' && !!S.pg_showDropped;
+    if (st === 'tentative') { if (TM === 'out') { nTentOut++; return false; } return true; }
+    return TM !== 'only';
+  };
   const qWin = M.qWin;
   const inWin = (vals) => !qWin || vals.filter(fin).some((v) => v >= qWin.lo && v <= qWin.hi);
   /* lanes: an initiative the Gantt shows, or one whose objectives it shows */
@@ -382,7 +415,9 @@ function pexGeneral(C, ctx, o, pal, frame) {
   const lanes = [];
   laneIds.filter((id) => initById[id]).sort((a, b) => (divOrder.indexOf(initById[a].divisionId) - divOrder.indexOf(initById[b].divisionId)) || (initIdx[a] - initIdx[b])).forEach((id) => {
     const init = initById[id];
-    if (!keepTent('initiative', id)) return;
+    const initSt = pexTent(P, 'initiative', id);
+    /* tentative goals only: a committed initiative stays as the lane that holds its tentative objectives or milestones */
+    if (TM === 'only' ? initSt === 'dropped' : !keepTent('initiative', id)) return;
     const objs = Object.keys(objN).map((k) => objN[k]).filter((n) => n.rec.initiativeId === id && keepTent('objective', n.rec.id));
     const mss = !G.ms ? [] : (P.milestones || []).filter((m) => m.initiativeId === id).filter((m) => {
       if (typeof ctx.msMatch === 'function' && ctx.anyFilter && !ctx.msMatch(m)) return false;
@@ -391,11 +426,11 @@ function pexGeneral(C, ctx, o, pal, frame) {
       return inWin([m.plannedDate, M.casc.milestoneEffective[m.id], m.completedDate]);
     });
     const node = initN[id];
-    const standalone = !objs.length && node && !(P.objectives || []).some((x) => x.initiativeId === id);
+    const standalone = !objs.length && node && !(P.objectives || []).some((x) => x.initiativeId === id) && (TM !== 'only' || initSt === 'tentative');
     if (!objs.length && !mss.length && !standalone) return;
     lanes.push({ init: init, divId: init.divisionId, objs: objs, mss: mss, node: node, standalone: standalone });
   });
-  if (nTentOut) notes.push(F.plural(nTentOut, 'tentative goal') + ' left out. Tick Tentative goals to show them, hatched.');
+  if (nTentOut) notes.push(F.plural(nTentOut, 'tentative goal') + ' left out. Choose Include, under Tentative, to show them hatched.');
   /* the time span: everything drawn, and today, in whole quarters (the Timeframe pins it) */
   let lo = Infinity, hi = -Infinity;
   const span = (a, b) => { if (fin(a)) lo = Math.min(lo, a); if (fin(b)) hi = Math.max(hi, b); };
@@ -408,8 +443,8 @@ function pexGeneral(C, ctx, o, pal, frame) {
   if (!isFinite(lo)) { lo = td; hi = td + 90; }
   if (qWin) { lo = qWin.qlo; hi = qWin.qhi; }
 
-  /* ---- layout, in design units (1920 wide) ---- */
-  const W = 1920, PADX = 72, LABW = 360, GAP = 30;
+  /* ---- layout, in design units: 1920 wide, or a custom shape's width (its label column narrower, to 240) ---- */
+  const W = frame.width || 1920, PADX = 72, LABW = Math.max(240, Math.min(360, Math.round(W * 0.19))), GAP = 30;
   const x0 = PADX + LABW + GAP, x1 = W - PADX;
   const ax = pexAxis(lo, hi, x0, x1);
   const X = (d) => ax.X(Math.max(ax.lo, Math.min(ax.hi, d)));
@@ -492,33 +527,43 @@ function pexGeneral(C, ctx, o, pal, frame) {
   const titleT = o.titleText;
   let y = 52;
   const top = [];
-  top.push(PX.text(PADX, y + 42, PX.fit(titleT, 46, 600, W - 2 * PADX - 560), 46, 600, pal.ink));
-  const subT = o.subText;
-  top.push(PX.text(PADX, y + 42 + 36, PX.fit(subT, 21, 400, W - 2 * PADX - 560), 21, 400, pal.muted));
-  /* how the objectives stand, counted, at the right */
+  /* how the objectives stand, counted: at the right of the title, or under it when the shape is too narrow */
   const sum = [];
   if (G.status) {
     [['ok', 'on track'], ['warn', 'at risk'], ['bad', 'off track'], ['none', 'not scored yet'], ['done', 'done'], ['tent', 'tentative']].forEach((p) => { if (counts[p[0]]) sum.push({ tone: p[0], t: counts[p[0]] + ' ' + p[1] }); });
   }
-  let sx = W - PADX;
-  const sy = y + 42 + 34;
-  for (let i = sum.length - 1; i >= 0; i--) {
-    const w = PX.tw(sum[i].t, 18, 400);
-    sx -= w;
-    top.push(PX.text(sx, sy, sum[i].t, 18, 400, pal.ink2));
-    sx -= 26;
-    top.push(PX.icon(sum[i].tone, sx + 9, sy - 6, 18, pal));
-    sx -= 22;
-  }
-  if (sum.length) {
-    const nObj = counts.ok + counts.warn + counts.bad + counts.none + counts.done + counts.tent;
-    top.push(PX.text(W - PADX, sy - 34, F.plural(nObj, 'objective') + ' on this roadmap', 15, 400, pal.muted, 'end'));
+  const sumW = sum.reduce((a, it) => a + PX.tw(it.t, 18, 400) + 48, 0);
+  const stack = sum.length > 0 && sumW > W - 2 * PADX - 420;
+  const confW = o.conf ? PX.tw('Confidential', 15, 600) + 24 : 0;
+  const capW = stack ? W - 2 * PADX - (confW ? confW + 16 : 0) : W - 2 * PADX - 560;
+  top.push(PX.text(PADX, y + 42, PX.fit(titleT, 46, 600, capW), 46, 600, pal.ink));
+  const subT = o.subText;
+  top.push(PX.text(PADX, y + 42 + 36, PX.fit(subT, 21, 400, stack ? W - 2 * PADX : capW), 21, 400, pal.muted));
+  const nObj = counts.ok + counts.warn + counts.bad + counts.none + counts.done + counts.tent;
+  if (stack) {
+    let cx2 = PADX;
+    const cy2 = y + 42 + 36 + 40;
+    const lead = F.plural(nObj, 'objective') + ':';
+    top.push(PX.text(cx2, cy2, lead, 18, 400, pal.muted)); cx2 += PX.tw(lead, 18, 400) + 18;
+    sum.forEach((it) => { top.push(PX.icon(it.tone, cx2 + 9, cy2 - 6, 18, pal)); cx2 += 26; top.push(PX.text(cx2, cy2, it.t, 18, 400, pal.ink2)); cx2 += PX.tw(it.t, 18, 400) + 22; });
+  } else {
+    let sx = W - PADX;
+    const sy = y + 42 + 34;
+    for (let i = sum.length - 1; i >= 0; i--) {
+      const w = PX.tw(sum[i].t, 18, 400);
+      sx -= w;
+      top.push(PX.text(sx, sy, sum[i].t, 18, 400, pal.ink2));
+      sx -= 26;
+      top.push(PX.icon(sum[i].tone, sx + 9, sy - 6, 18, pal));
+      sx -= 22;
+    }
+    if (sum.length) top.push(PX.text(W - PADX, sy - 34, F.plural(nObj, 'objective') + ' on this roadmap', 15, 400, pal.muted, 'end'));
   }
   if (o.conf) {
-    const cw = PX.tw('Confidential', 15, 600) + 24;
+    const cw = confW;
     top.push(PX.rect(W - PADX - cw, 30, cw, 28, 6, pal.bg, ' stroke="' + pal.bad + '" stroke-width="1.5"') + PX.text(W - PADX - cw / 2, 49, 'Confidential', 15, 600, pal.bw ? pal.ink : pal.bad, 'middle'));
   }
-  y += 42 + 36 + 22;
+  y += 42 + 36 + 22 + (stack ? 40 : 0);
   /* the axis: quarters, and months when there's room */
   const axTop = y + 30, axH = 54;
   const qW = (x1 - x0) / Math.max(1, ax.qs.length);
@@ -548,7 +593,8 @@ function pexGeneral(C, ctx, o, pal, frame) {
   /* the bottom: the legend and where the image comes from */
   const legend = [];
   if (G.status) {
-    ['ok', 'warn', 'bad', 'none'].forEach((t) => { if (counts[t] || t === 'ok') legend.push({ kind: 'icon', tone: t, t: PEX_WORD[t] }); });
+    const scored = ['ok', 'warn', 'bad', 'none'].some((k) => counts[k]);   // tentative goals only: no status to explain
+    ['ok', 'warn', 'bad', 'none'].forEach((t) => { if (counts[t] || (t === 'ok' && scored)) legend.push({ kind: 'icon', tone: t, t: PEX_WORD[t] }); });
     if (has.done) legend.push({ kind: 'icon', tone: 'done', t: 'Done' });
   }
   if (has.msDone) legend.push({ kind: 'dia', st: 'done', t: 'Milestone reached' });
@@ -557,13 +603,19 @@ function pexGeneral(C, ctx, o, pal, frame) {
   if (has.slip) legend.push({ kind: 'slip', t: 'Running past the planned end' });
   if (has.tent) legend.push({ kind: 'tent', t: 'Tentative: not committed yet' });
   if (G.today && td >= ax.lo && td < ax.hi) legend.push({ kind: 'today', t: 'As of ' + F.day(td) });
-  const footH = 96;
+  /* the legend's lines: one on a slide; more in a narrow shape, each item kept whole */
+  const lgW = (it) => (it.kind === 'icon' ? (pal.bw ? 41 : 26) : it.kind === 'dia' ? 24 : it.kind === 'slip' || it.kind === 'tent' ? 38 : it.kind === 'today' ? 18 : 0) + PX.tw(it.t, 15, 400) + 26;
+  const lgHead = legend.length ? PX.tw('How to read it', 15, 600) + 22 : 0;
+  let lgLines = legend.length ? 1 : 0;
+  (function () { let lx2 = PADX + lgHead; legend.forEach((it) => { const w2 = lgW(it); if (lx2 + w2 - 26 > W - PADX && lx2 > PADX + lgHead) { lgLines++; lx2 = PADX + lgHead; } it.line = lgLines - 1; it.x = lx2; lx2 += w2; }); })();
+  const lgExtra = Math.max(0, lgLines - 1) * 28;
+  const footH = 96 + lgExtra;
   const natH = lanesBottom + 18 + footH;
   let H = frame.aspect ? Math.round(W * frame.aspect) : natH;
   let scale = 1;
   if (frame.aspect && natH > H) { scale = H / natH; if (scale < 0.97) notes.push('Shrunk to ' + Math.round(scale * 100) + '% to fit ' + frame.note + '. Fit the rows keeps the full size.'); }
   const HH = frame.aspect ? H / scale : natH;   // the drawing's own height before any shrinking
-  const legendY = frame.aspect ? Math.min(HH - 66, lanesBottom + 44) : HH - 66;
+  const legendY = frame.aspect ? Math.min(HH - 66 - lgExtra, lanesBottom + 44) : HH - 66 - lgExtra;
 
   /* ---- draw ---- */
   /* quarter columns: the year's first quarter a touch darker; months as hairlines */
@@ -618,7 +670,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
       const tW = Math.max.apply(null, it.lines.map((t) => PX.tw(t, T.bar, 600)).concat([it.line2 ? PX.tw(PX.fit(it.line2, T.bar2, 400, it.maxText), T.bar2, 400) : 0, it.line3 ? PX.tw(PX.fit(it.line3, T.bar2, 400, it.maxText), T.bar2, 400) : 0]));
       const id = it.rec ? it.rec.id : 'span:' + lv.l.init.id;
       boxes.push({ kind: 'bar', id: id, x1: it.bx1, x2: Math.max(it.bx2, it.sx2), y1: by, y2: by + BH, tone: it.tone, slipping: !!it.slipping });
-      boxes.push({ kind: 'text', id: id, inside: !!it.inside, x1: it.tx, x2: tx + tW, y1: by + 5, y2: by + BH - 5, lines: it.lines.slice(), line2: it.line2 || '' });
+      boxes.push({ kind: 'text', id: id, inside: !!it.inside, x1: it.tx, x2: tx + tW, y1: by + 5, y2: by + BH - 5, lines: it.lines.slice(), line2: it.line2 || '', wrapW: it.inside ? null : it.maxText });
     });
   });
   body.push(PX.line(PADX, lanesBottom, x1, lanesBottom, pal.line, 1));
@@ -629,11 +681,12 @@ function pexGeneral(C, ctx, o, pal, frame) {
     under.push(PX.line(tx, axTop + axH, tx, lanesBottom, pal.ink2, 1.5, ' stroke-dasharray="6 4"'));
     over.push(PX.line(tx, axTop - 6, tx, axTop + 2, pal.ink2, 1.5) + PX.rect(tx - lw / 2, axTop - 32, lw, 26, 13, pal.bg, ' stroke="' + pal.ink2 + '" stroke-width="1.2"') + PX.text(tx, axTop - 14, lab, 14, 600, pal.ink, 'middle'));
   }
-  /* the legend, one line */
+  /* the legend: its lines, as laid out above */
   let lx = PADX;
-  const lgy = legendY;
+  let lgy = legendY;
   if (legend.length) over.push(PX.text(lx, lgy + 6, 'How to read it', 15, 600, pal.ink2)), lx += PX.tw('How to read it', 15, 600) + 22;
   legend.forEach((it) => {
+    lx = it.x; lgy = legendY + it.line * 28;
     if (it.kind === 'icon') {
       if (pal.bw) { over.push(PX.rect(lx, lgy - 10, 9, 20, 0, ({ ok: '#1A1A1A', done: '#1A1A1A', warn: 'url(#pxWarnBW)', bad: 'url(#pxBadBW)' }[it.tone] || '#FFFFFF'), ' stroke="' + pal.ink2 + '" stroke-width="1.2"')); lx += 15; }
       over.push(PX.icon(it.tone, lx + 9, lgy, 18, pal)); lx += 26;
@@ -664,13 +717,23 @@ function pexTechnical(C, ctx, o, pal, frame) {
   const notes = [];
   /* the rows: the chosen detail (Collapse to), without what's unticked; boards show as their span only */
   const map = Tq.level === 'all' ? PGT.collapseMap(M, null) : PGT.collapseMap(M, Tq.level);
+  const TT = Tq.tent === true ? 'in' : Tq.tent === false ? 'out' : Tq.tent;   // 'out', 'in', or 'only'
+  const isTent = (n) => !n.synthetic && (n.entity === 'initiative' || n.entity === 'objective' || n.entity === 'milestone') && pexTent(P, n.entity, n.rec.id) === 'tentative';
+  let tentKeep = null;
+  const tentSelf = {};   // tentative, or under a tentative goal; the other rows kept are context (names and dates only)
+  if (TT === 'only') {
+    tentKeep = {};
+    const mark = (n, under) => { const t = under || isTent(n); if (t) tentSelf[n.key] = true; let any = t; (n.kids || []).forEach((k) => { if (mark(k, t)) any = true; }); if (any) tentKeep[n.key] = true; return any; };
+    M.roots.forEach((n) => mark(n, false));
+  }
   const skip = (n) => {
+    if (tentKeep && !tentKeep[n.key]) return true;
     if (n.synthetic) return false;
     const e = n.entity;
     if (!Tq.gates && (e === 'stagegate' || e === 'stagegateset')) return true;
     if (!Tq.steps && (e === 'milestonekr' || e === 'mstep')) return true;
     if (!Tq.boards && (e === 'board' || e === 'boardtile')) return true;
-    if (!Tq.tent && (e === 'initiative' || e === 'objective' || e === 'milestone') && pexTent(P, e, n.rec.id) === 'tentative') return true;
+    if (TT === 'out' && (e === 'initiative' || e === 'objective' || e === 'milestone') && pexTent(P, e, n.rec.id) === 'tentative') return true;
     return false;
   };
   const rows = [];
@@ -693,7 +756,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
   if (Tq.today) { lo = Math.min(lo, td); hi = Math.max(hi, td); }
   if (!isFinite(lo)) { lo = td; hi = td + 90; }
   if (M.qWin) { lo = M.qWin.qlo; hi = M.qWin.qhi; }
-  const W = 2400, PADX = 56;
+  const W = frame.width || 2400, PADX = 56;   // 2400, or a custom shape's width (1800 at least)
   /* columns: name, owner, start, end, slip, score, status; then the chart */
   const cols = Tq.cols ? [
     { k: 'owner', t: 'Owner', w: 150 }, { k: 'start', t: 'Start', w: 112 }, { k: 'end', t: 'End', w: 112 },
@@ -766,6 +829,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
     else if (ent === 'board') tag = 'Board';
     let nx = indent;
     const tent = !n.synthetic && (ent === 'initiative' || ent === 'objective' || ent === 'milestone') && pexTent(P, ent, rec.id) === 'tentative';
+    const ctxRow = !!tentKeep && !n.synthetic && !tentSelf[n.key];   // tentative goals only: a row above them, for its name and dates
     let tone = 'none';
     if (!n.synthetic && (ent === 'division' || ent === 'initiative' || ent === 'objective' || ent === 'milestone')) tone = pexTone(C, ctx, ent, rec.id);
     else if (n.synthetic) tone = n.tone || 'none';
@@ -794,9 +858,9 @@ function pexTechnical(C, ctx, o, pal, frame) {
       put('owner', own.length ? own.join(', ') : '');
       put('start', fin(start) ? F.dayY(start) : '');
       put('end', fin(end) ? F.dayY(end) : '');
-      put('slip', slipD ? '+' + slipD + ' d' : '', pal.badInk, 600);
-      put('score', fin(score) ? Math.round(score) + '%' : '');
-      if (colBy.status && (ent === 'division' || ent === 'initiative' || ent === 'objective' || ent === 'milestone')) {
+      put('slip', slipD && !ctxRow ? '+' + slipD + ' d' : '', pal.badInk, 600);
+      put('score', fin(score) && !ctxRow ? Math.round(score) + '%' : '');
+      if (colBy.status && !ctxRow && (ent === 'division' || ent === 'initiative' || ent === 'objective' || ent === 'milestone')) {
         const t2 = tent ? 'tent' : tone, c = colBy.status;
         over.push(PX.icon(t2, c.x + 8, midY, 15, pal) + PX.text(c.x + 22, tb, PEX_WORD[t2], 14, 400, pal.ink2));
       }
@@ -806,11 +870,11 @@ function pexTechnical(C, ctx, o, pal, frame) {
     if (n.synthetic) {
       if (fin(g.ds) && fin(g.de)) body.push(PX.bar(X(g.ds), X(g.de), midY - 4, 8, 4, 'none', false, false, ' stroke="' + pal.faint + '" stroke-width="1.5" stroke-dasharray="5 3"'));
     } else if (g.kind === 'bar') {
-      const t2 = tent ? 'tent' : (ent === 'milestonekr' || ent === 'board' || ent === 'boardtile') ? 'none' : tone;
+      const t2 = tent ? 'tent' : (ctxRow || ent === 'milestonekr' || ent === 'board' || ent === 'boardtile') ? 'none' : tone;
       const c = col(t2);
       const bh = ent === 'division' ? 16 : g.set ? 10 : 16;
       const bx1 = X(g.ds), bx2 = Math.max(X(g.de), bx1 + 3);
-      if (g.slip > 0 && fin(g.pe) && !tent && Tq.slip) { legendNeeded.slip = true; body.push(PX.bar(X(fin(g.slipFrom) ? g.slipFrom : g.de) - 4, X(g.pe), midY - bh / 2, bh, 4, pal.bw ? 'url(#pxBadBW)' : pal.bad, true, g.pe > ax.hi, pal.bw ? ' stroke="#333" stroke-width="1"' : ' opacity=".85"')); }
+      if (g.slip > 0 && fin(g.pe) && !tent && !ctxRow && Tq.slip) { legendNeeded.slip = true; body.push(PX.bar(X(fin(g.slipFrom) ? g.slipFrom : g.de) - 4, X(g.pe), midY - bh / 2, bh, 4, pal.bw ? 'url(#pxBadBW)' : pal.bad, true, g.pe > ax.hi, pal.bw ? ' stroke="#333" stroke-width="1"' : ' opacity=".85"')); }
       const fill = t2 === 'tent' ? 'url(#pxTent)' : pal.bw ? ({ ok: pal.okT, warn: 'url(#pxWarnBW)', bad: 'url(#pxBadBW)' }[t2] || pal.noneT) : c;
       if (g.derived && (ent === 'objective' || ent === 'initiative')) legendNeeded.derived = true;
       if (t2 === 'tent') legendNeeded.tent = true;
@@ -845,7 +909,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
   }
   /* the legend: two lines, the marks the image uses */
   const lg1 = [], lg2 = [];
-  ['ok', 'warn', 'bad', 'none'].forEach((t) => lg1.push({ k: 'icon', tone: t, t: PEX_WORD[t] }));
+  if (!tentKeep) ['ok', 'warn', 'bad', 'none'].forEach((t) => lg1.push({ k: 'icon', tone: t, t: PEX_WORD[t] }));   // tentative goals only: no status shown but Tentative
   lg1.push({ k: 'bar', t: 'Planned dates' });
   if (legendNeeded.derived || rows.some((n) => n.synthetic || n.entity === 'division' || n.entity === 'stagegateset' || n.entity === 'milestonekr')) lg1.push({ k: 'bar', dash: true, t: 'Dashed: dates worked out from the work under it' });
   if (legendNeeded.slip) lg1.push({ k: 'slip', t: 'Slip past the planned end' });
@@ -876,8 +940,9 @@ function pexTechnical(C, ctx, o, pal, frame) {
     });
   };
   body.splice(underAt, 0, under.join(''));
-  drawLg(lg1, HH - footH + 42);
-  if (lg2.length) drawLg(lg2, HH - footH + 74);
+  /* the key sits under the rows, as on the general image: a tall shape's spare room stays above the foot */
+  drawLg(lg1, rowsBottom + 72);
+  if (lg2.length) drawLg(lg2, rowsBottom + 104);
   over.push(PX.line(PADX, HH - 54, W - PADX, HH - 54, pal.line2, 1));
   over.push(PX.text(PADX, HH - 24, o.footText, 14, 400, pal.muted));
   over.push(PX.text(W - PADX, HH - 24, 'Celadyne Technologies', 14, 600, pal.ink2, 'end'));
@@ -930,6 +995,12 @@ const PEX = {
     if (o.colors !== 'bw') o.colors = 'color';
     if (['png', 'svg', 'pdf'].indexOf(o.fmt) < 0) o.fmt = 'png';
     if (['initiative', 'objective', 'all'].indexOf(o.technical.level) < 0) o.technical.level = 'all';
+    ['general', 'technical'].forEach((a) => {   // tentative goals: leave out, include, or only them (true and false from before: in, out)
+      const t = o[a].tent;
+      o[a].tent = t === true ? 'in' : t === false ? 'out' : ['out', 'in', 'only'].indexOf(t) >= 0 ? t : PEX_DEF[a].tent;
+    });
+    const r = s.ratio || {}, rw = +r.w, rh = +r.h;
+    o.ratio = rw >= 0.1 && rw <= 99 && rh >= 0.1 && rh <= 99 ? { w: rw, h: rh } : Object.assign({}, PEX_DEF.ratio);
     /* what it covers is this session's alone (X-3), never read from the browser's storage; and ticks made against
        other Division and Product filters on the Gantt give way to the ones it has now (X-1: they start from them) */
     const sess = C.state.pex_o;
@@ -1002,6 +1073,7 @@ const PEX = {
     const A = o.aud;
     const title = (o[A].title || '').trim() || PEX_DEF[A].title;
     const scope = pexScopeText(C, PEX.gctx(C, ctx, o));
+    if (o[A].tent === 'only') scope.push('tentative goals only');
     const long = F.dateOf(td).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     const grp = ctx.group && ctx.group.mode === 'custom' ? 'grouped by ' + ((ctx.group.dims || []).map((d) => (PGT.LEVEL_WORD[d] || d).toLowerCase()).join(', ') || 'objective') : '';
     const autoSub = A === 'general'
@@ -1016,7 +1088,7 @@ const PEX = {
   render(C, ctx, o) {
     const pal = PEX_PAL[o.colors === 'bw' ? 'bw' : 'color'];
     const key = o.size[o.aud];
-    const sz = PEX_SIZES[key] || PEX_SIZES.fit;
+    const sz = key === 'custom' ? pexCustom(o.aud, o.ratio) : PEX_SIZES[key] || PEX_SIZES.fit;
     const w = PEX.words(C, ctx, o);
     const oo = Object.assign({}, o, { titleText: w.title, subText: w.sub, footText: w.foot });
     const gx = PEX.gctx(C, ctx, o);
@@ -1027,8 +1099,11 @@ const PEX = {
     const k = sz.out ? 0 : Math.max(1, Math.min(2, Math.sqrt(PEX_MAXPX / (out.w * out.h))));
     out.outW = sz.out ? sz.out[0] : Math.floor(out.w * k);
     out.outH = sz.out ? sz.out[1] : Math.floor(out.h * k);
-    out.dpi = sz.out ? sz.dpi : Math.round(96 * k);
-    out.page = sz.page || (Math.round(out.w / 192 * 100) / 100 + 'in ' + Math.round(out.h / 192 * 100) / 100 + 'in');
+    /* Custom: a slide's dpi at twice the drawing (its page the drawing at 144 to the inch); Fit the rows: 192 */
+    out.dpi = sz.out ? sz.dpi : Math.round((sz.custom ? 144 : 96) * k);
+    out.page = sz.page || (sz.custom ? Math.round(out.outW / out.dpi * 100) / 100 + 'in ' + Math.round(out.outH / out.dpi * 100) / 100 + 'in'
+      : Math.round(out.w / 192 * 100) / 100 + 'in ' + Math.round(out.h / 192 * 100) / 100 + 'in');
+    out.frame = sz;
     const ext = o.fmt === 'svg' ? 'svg' : o.fmt === 'pdf' ? 'pdf' : 'png';
     const slug = w.title.toLowerCase().replace(/&/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'plan';
     out.stem = slug + '-' + F.iso(ctx.today);
@@ -1097,7 +1172,7 @@ const PEX = {
     const out = PEX.cached(C, ctx, o);
     if (!out || out.empty) return;
     if (o.fmt === 'pdf') {
-      if (C.printHtml(PEX.pdfHtml(out))) C.toast('The print dialog opens in a new tab, set to ' + PEX_SIZES[out.size].pageWord + '. Choose Save as PDF.', 'info');
+      if (C.printHtml(PEX.pdfHtml(out))) C.toast('The print dialog opens in a new tab, set to ' + (out.frame && out.frame.pageWord ? out.frame.pageWord : PEX_SIZES[out.size].pageWord) + '. Choose Save as PDF.', 'info');
       else C.toast('Your browser didn’t open the print tab. Allow pop-ups for this page, or download the PNG.', 'err');
       return;
     }
@@ -1139,7 +1214,6 @@ MODS.pex = {
       chk('status', 'How each objective is doing, in words'),
       chk('slip', 'Work running late', 'The forecast past the planned end, hatched.'),
       chk('owners', 'Owners'),
-      chk('tent', 'Tentative goals', 'Left out unless ticked: they aren’t commitments yet.'),
       chk('today', 'An “As of” line at today')
     ] : [
       chk('gates', 'Stage-gates'),
@@ -1147,7 +1221,6 @@ MODS.pex = {
       chk('boards', 'Boards, as their span'),
       chk('cols', 'Columns: owner, dates, slip, score, status'),
       chk('slip', 'Slip past the planned end'),
-      chk('tent', 'Tentative goals', 'Hatched, as on the Gantt.'),
       chk('today', 'An “As of” line at today')
     ];
     const seg = (cur, list, on) => list.map((p) => ({ label: p[1], on: cur === p[0] ? 'true' : 'false', pick: () => on(p[0]) }));
@@ -1173,9 +1246,10 @@ MODS.pex = {
     const sizeKey = o.size[A];
     const sz = PEX_SIZES[sizeKey];
     const has = !!out && !out.empty && !err;
+    const fr = has && out.frame ? out.frame : sz;
     const dims = !has ? '' : o.fmt === 'svg' ? out.w + ' × ' + out.h + ', a vector drawing: sharp at any size'
-      : o.fmt === 'pdf' ? 'One page, ' + sz.pageWord
-      : out.outW + ' × ' + out.outH + ' px, ' + out.dpi + ' dpi' + (sz.out ? ': ' + sz.pageWord : ': twice the drawing');
+      : o.fmt === 'pdf' ? 'One page, ' + fr.pageWord
+      : out.outW + ' × ' + out.outH + ' px, ' + out.dpi + ' dpi' + (fr.out ? ': ' + fr.pageWord : fr.custom ? ': ' + fr.note : ': twice the drawing');
     vm.dlg = {
       title: 'Export image',
       scope: 'From the Gantt as it stands: ' + w.scope.join(', ') + '. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.',
@@ -1190,14 +1264,23 @@ MODS.pex = {
       subV: o.sub != null ? o.sub : '', subPh: w.autoSub,
       onSub: (e) => { const v = e && e.target ? String(e.target.value) : ''; C.setState({ pex_o: Object.assign({}, C.state.pex_o || PEX.stored(C) || {}, { sub: v.trim() ? v : null }) }); },
       conf: !!o.conf, toggleConf: (e) => PEX.set(C, { conf: e && e.target ? !!e.target.checked : !o.conf }),
-      sizes: seg(sizeKey, [['slide', 'Slide 16:9'], ['letter', 'Letter'], ['a4', 'A4'], ['fit', 'Fit the rows']], (v) => PEX.set(C, { size: Object.assign({}, o.size, { [A]: v }) })),
+      sizes: seg(sizeKey, [['slide', 'Slide 16:9'], ['letter', 'Letter'], ['a4', 'A4'], ['fit', 'Fit the rows'], ['custom', 'Custom']], (v) => PEX.set(C, { size: Object.assign({}, o.size, { [A]: v }) })),
+      /* Custom: width : height, kept with the other choices */
+      isCustom: sizeKey === 'custom',
+      ratioW: String(o.ratio.w), ratioH: String(o.ratio.h),
+      onRatioW: (e) => { const v = e && e.target ? parseFloat(e.target.value) : NaN; if (v >= 0.1 && v <= 99) PEX.set(C, { ratio: { w: v, h: o.ratio.h } }); },
+      onRatioH: (e) => { const v = e && e.target ? parseFloat(e.target.value) : NaN; if (v >= 0.1 && v <= 99) PEX.set(C, { ratio: { w: o.ratio.w, h: v } }); },
+      ratioHint: (() => { const fr = pexCustom(A, o.ratio); return fr.clamped ? 'Drawn ' + fr.name + ', the ' + (fr.aspect < 1 ? 'widest' : 'tallest') + ' it goes: Custom runs from 4:1 (wide) to 1:2 (tall).' : 'Text keeps its size: the chart is laid out for the shape, never stretched.'; })(),
+      /* tentative goals: leave out, include (hatched), or only them */
+      tents: seg(o[A].tent, [['out', 'Leave out'], ['in', 'Include'], ['only', 'Only']], (v) => PEX.setAud(C, A, { tent: v })),
+      tentHint: { out: 'Left out: they aren’t commitments yet.', in: 'Hatched, as on the Gantt.', only: 'Only what isn’t committed yet, hatched, in its lanes.' }[o[A].tent],
       colors: seg(o.colors, [['color', 'Color'], ['bw', 'Black and white']], (v) => PEX.set(C, { colors: v })),
       fmts: seg(o.fmt, [['png', 'PNG'], ['svg', 'SVG'], ['pdf', 'PDF']], (v) => PEX.set(C, { fmt: v })),
       fmtHint: { png: 'For slides, email and chat.', svg: 'For design tools and documents: stays sharp at any size.', pdf: 'Opens the print dialog in a new tab, set to the page: choose Save as PDF.' }[o.fmt],
       src: has ? PEX.dataUri(out.svg) : '',
       hasImg: has,
       empty: !has,
-      emptyText: err ? 'The preview couldn’t be drawn: ' + err : 'Nothing to show: the Gantt has nothing in view. Clear a filter or widen the Timeframe.',
+      emptyText: err ? 'The preview couldn’t be drawn: ' + err : o[A].tent === 'only' ? 'Nothing to show: no tentative goals in view. Choose Include, or clear a filter.' : 'Nothing to show: the Gantt has nothing in view. Clear a filter or widen the Timeframe.',
       alt: w.title + ', ' + (A === 'general' ? 'a roadmap of ' + F.plural(out ? out.rows : 0, 'initiative') : 'the Gantt, ' + F.plural(out ? out.rows : 0, 'row')),
       dims: dims,
       file: has ? out.file : '',

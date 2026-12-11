@@ -83,7 +83,7 @@ function noOverlaps(label, out) {
     if (t.inside && !(t.x1 >= b.x1 + 10 && t.x2 <= b.x2 - 7.5)) bad.push(t.id + '’s words leave its bar');
     if (!t.inside && !(t.x1 >= b.x2 - 0.5 || t.x2 <= b.x1 + 0.5)) bad.push(t.id + '’s words sit on its bar');
   });
-  out.boxes.forEach((b) => { if (b.x1 < 72 - 0.5 || b.x2 > 1888.5 || b.y2 > out.natH - 96) bad.push(b.kind + ' ' + b.id + ' outside the drawing: ' + [b.x1, b.x2, b.y2].map(Math.round).join(',')); });
+  out.boxes.forEach((b) => { if (b.x1 < 72 - 0.5 || b.x2 > out.w - 31.5 || b.y2 > out.natH - 96) bad.push(b.kind + ' ' + b.id + ' outside the drawing: ' + [b.x1, b.x2, b.y2].map(Math.round).join(',')); });
   s.eq(label, bad, []);
 }
 const byId = (key, id) => (ctx().P[key] || []).find((x) => x.id === id);
@@ -95,8 +95,9 @@ s.step('the options: the defaults, then a person’s own choices from this brows
   useStore();
   const o = PEX.opts(C);
   s.eq('defaults', [o.aud, o.size, o.colors, o.fmt, o.sub, o.conf], ['general', { general: 'slide', technical: 'fit' }, 'color', 'png', null, false]);
-  s.eq('general: milestones, status, late work, the As of line; owners and tentative goals left out', o.general, { ms: true, status: true, slip: true, owners: false, tent: false, today: true, title: 'R&D roadmap' });
-  s.eq('technical: all work with gates, steps, columns, slip and tentative goals; boards left out', o.technical, { level: 'all', gates: true, steps: true, boards: false, cols: true, slip: true, tent: true, today: true, title: 'R&D plan, full Gantt' });
+  s.eq('general: milestones, status, late work, the As of line; owners and tentative goals left out', o.general, { ms: true, status: true, slip: true, owners: false, tent: 'out', today: true, title: 'R&D roadmap' });
+  s.eq('technical: all work with gates, steps, columns, slip and tentative goals; boards left out', o.technical, { level: 'all', gates: true, steps: true, boards: false, cols: true, slip: true, tent: 'in', today: true, title: 'R&D plan, full Gantt' });
+  s.eq('Custom’s shape to start: 2:3', o.ratio, { w: 2, h: 3 });
   STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { aud: 'technical', fmt: 'gif', colors: 'neon', size: { general: 'huge', technical: 'a4' }, technical: { level: 'deep', gates: false } }, 'priya@celadyne.com': { aud: 'general', fmt: 'svg' } });
   const m = PEX.opts(C);
   s.eq('his own, with the bad ones put right and the rest the defaults', [m.aud, m.fmt, m.colors, m.size, m.technical.level, m.technical.gates, m.technical.steps, m.general.ms],
@@ -107,6 +108,26 @@ s.step('the options: the defaults, then a person’s own choices from this brows
   s.eq('someone else’s choices are theirs', [PEX.opts(C).aud, PEX.opts(C).fmt], ['general', 'png']);
   STORE.rd_gantt_export = '{not json';
   s.eq('a broken entry reads as nothing', PEX.opts(C).aud, 'general');
+  /* Tentative: Leave out, Include or Only (December 11); a tick kept before then reads as Include */
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { general: { tent: true }, technical: { tent: false } } });
+  s.eq('a tick kept before December 11: Include; unticked: Leave out', [PEX.opts(C).general.tent, PEX.opts(C).technical.tent], ['in', 'out']);
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { general: { tent: 'only' }, technical: { tent: 'maybe' } } });
+  s.eq('Only kept; a choice that isn’t one: the default', [PEX.opts(C).general.tent, PEX.opts(C).technical.tent], ['only', 'in']);
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { general: { tent: 'in' }, technical: { tent: 'out' } } });
+  s.eq('each audience its own', [PEX.opts(C).general.tent, PEX.opts(C).technical.tent], ['in', 'out']);
+  /* Custom: a shape of 0.1 to 99 each way, else 2:3 */
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { size: { general: 'custom', technical: 'custom' }, ratio: { w: 21, h: '9' } } });
+  s.eq('Custom and its shape kept, a number written as text read as one', [PEX.opts(C).size, PEX.opts(C).ratio], [{ general: 'custom', technical: 'custom' }, { w: 21, h: 9 }]);
+  [[0, 3], [2, 0], [100, 3], [2, 99.5], ['x', 3], [null, 3], [0.05, 1], [2, -3]].forEach((r) => {
+    STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { ratio: { w: r[0], h: r[1] } } });
+    s.eq('a shape out of range (' + r[0] + ':' + r[1] + '): 2:3', PEX.opts(C).ratio, { w: 2, h: 3 });
+  });
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { ratio: { w: 0.1, h: 99 } } });
+  s.eq('the ends of the range kept', PEX.opts(C).ratio, { w: 0.1, h: 99 });
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { ratio: 'tall' } });
+  s.eq('a shape that isn’t one: 2:3', PEX.opts(C).ratio, { w: 2, h: 3 });
+  PEX.keep(C, { ratio: { w: 16, h: 10 } });
+  s.eq('kept with the other choices', [JSON.parse(STORE.rd_gantt_export)['corey@celadyne.com'].ratio, PEX.opts(C).ratio], [{ w: 16, h: 10 }, { w: 16, h: 10 }]);
   STORE.rd_gantt_export = JSON.stringify({ 'priya@celadyne.com': { fmt: 'svg' } });
   PEX.keep(C, { aud: 'technical', sub: 'For the board, Thursday', conf: true });
   s.eq('kept under the person, without the line under the title, others kept', JSON.parse(STORE.rd_gantt_export), { 'priya@celadyne.com': { fmt: 'svg' }, 'corey@celadyne.com': { aud: 'technical', conf: true } });
@@ -276,16 +297,17 @@ s.step('general: work running late is hatched past its planned end and says when
   change((D) => { D.docs['EXEC-DIV-FC'].tasks = D.docs['EXEC-DIV-FC'].tasks.filter((t) => t.id !== 'TSK-PEX-SOAK'); });
 });
 
-s.step('tentative goals: left out of a general image unless ticked, hatched on a technical one', () => {
+s.step('tentative goals: left out of a general image unless included, hatched on a technical one', () => {
   change((D) => { D.portfolio.commitState = [{ id: 'CMT-INIT-FC-01-1', kind: 'initiative', itemId: 'INIT-FC-01', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'budget', decideBy: TODAY + 63, decides: 'Board approves the coating line capex', note: 'Capex approval moved to the December board' }]; });
   s.eq('the engine has it tentative', PTG.status(ctx().P, 'initiative', 'INIT-FC-01'), 'tentative');
   const out = R();
   s.ok(out.lanes.every((l) => l.id !== 'INIT-FC-01'), 'left out');
-  s.eq('and said so', out.notes, ['1 tentative goal left out. Tick Tentative goals to show them, hatched.']);
+  s.eq('and said so', out.notes, ['1 tentative goal left out. Choose Include, under Tentative, to show them hatched.']);
   s.eq('counted without it', out.counts, { ok: 0, warn: 1, bad: 5, none: 1, done: 0, tent: 0 });
-  const tin = R({ general: { tent: true } });
+  const tin = R({ general: { tent: 'in' } });
   const lane = tin.lanes.find((l) => l.id === 'INIT-FC-01');
-  s.ok(!!lane && tin.notes.length === 0, 'ticked: its lane, no note');
+  s.ok(!!lane && tin.notes.length === 0, 'Include: its lane, no note');
+  s.eq('true, as a caller may still pass: Include; false: Leave out', [R({ general: { tent: true } }).svg === tin.svg, R({ general: { tent: false } }).svg === out.svg], [true, true]);
   const openObjs = ctx().P.objectives.filter((o) => o.initiativeId === 'INIT-FC-01' && !model().objs.find((n) => n.rec.id === o.id).g.ended);
   s.eq('its open objectives drawn tentative', tin.counts.tent, openObjs.length);
   s.eq('their words: tentative, and when it’s decided', openObjs.map((o) => tin.boxes.find((b) => b.kind === 'text' && b.id === o.id).line2), openObjs.map(() => 'Tentative, decide by ' + F.day(TODAY + 63)));
@@ -295,8 +317,9 @@ s.step('tentative goals: left out of a general image unless ticked, hatched on a
   s.ok(tech.keys.indexOf('initiative:INIT-FC-01') >= 0 && tech.legend.indexOf('Tentative') >= 0, 'technical: shown by default, with its legend');
   const tt = texts(tech.svg), ty = tt.find((x) => x.t === byId('initiatives', 'INIT-FC-01').name).y;
   s.ok(tt.some((x) => x.y === ty && x.t === 'Tentative'), 'its status column says Tentative');
-  const tno = R({ aud: 'technical', technical: { tent: false } });
-  s.ok(tno.keys.every((k) => k.indexOf('INIT-FC-01') < 0 && k.indexOf('OBJ-FC-2026Q4-01') < 0), 'technical, unticked: it and its work left out');
+  const tno = R({ aud: 'technical', technical: { tent: 'out' } });
+  s.ok(tno.keys.every((k) => k.indexOf('INIT-FC-01') < 0 && k.indexOf('OBJ-FC-2026Q4-01') < 0), 'technical, Leave out: it and its work left out');
+  s.eq('technical: true, as a caller may still pass, is Include; false is Leave out', [R({ aud: 'technical', technical: { tent: true } }).svg === tech.svg, R({ aud: 'technical', technical: { tent: false } }).svg === tno.svg], [true, true]);
   change((D) => { D.portfolio.commitState = []; });
 });
 
@@ -467,6 +490,93 @@ s.step('the ticks last the session: never kept in this browser, never read from 
 });
 
 /* ---------------------------------------------------------------- sizes, colors */
+/* Tentative: Only (December 11, T-1 A). Three tentative goals, one of each kind: an initiative (its objective tentative
+   with it), an objective under a committed initiative, a milestone under a committed initiative. */
+const TENT3 = () => [
+  { id: 'CMT-INIT-EL-02-1', kind: 'initiative', itemId: 'INIT-EL-02', status: 'tentative', act: 'made', day: TODAY - 20, by: 'corey@celadyne.com', basis: 'grant', decideBy: TODAY + 60, decides: 'DOE award notice' },
+  { id: 'CMT-OBJ-BD-2027Q1-01-1', kind: 'objective', itemId: 'OBJ-BD-2027Q1-01', status: 'tentative', act: 'made', day: TODAY - 10, by: 'corey@celadyne.com', basis: 'customer', decideBy: TODAY + 45, decides: 'Utility RFP outcome' },
+  { id: 'CMT-MS-FC-01-02-1', kind: 'milestone', itemId: 'MS-FC-01-02', status: 'tentative', act: 'made', day: TODAY - 5, by: 'corey@celadyne.com', basis: 'capacity', decideBy: TODAY + 30, decides: 'Line 2 capacity plan' }];
+const rowY = (out, name) => texts(out.svg).find((x) => x.t === name).y;
+const onRow = (out, name) => { const y = rowY(out, name); return texts(out.svg).filter((x) => x.y === y).map((x) => x.t); };
+const barStroke = (out, name) => {
+  const y = rowY(out, name) - 13;
+  const m = [...out.svg.matchAll(/<path d="M([-\d.]+) ([-\d.]+)H[^"]*"([^>]*)>/g)].find((x) => Math.abs(+x[2] - y) < 0.6 && /stroke="/.test(x[3]));
+  return m ? /stroke="([^"]+)"/.exec(m[3])[1] : null;
+};
+
+s.step('tentative goals only, general: each in its initiative’s lane, a committed initiative only the lane that holds them', () => {
+  change((D) => { D.portfolio.commitState = TENT3(); });
+  const out = R({ general: { tent: 'only' } });
+  s.eq('three lanes, in division order', out.lanes.map((l) => l.id), ['INIT-FC-01', 'INIT-EL-02', 'INIT-BD-01']);
+  s.eq('the tentative objectives, and no committed one', drawn(out), ['OBJ-BD-2027Q1-01', 'OBJ-EL-2027Q1-01']);
+  s.eq('the tentative milestone, and no committed one', msDrawn(out), ['MS-FC-01-02']);
+  s.eq('Roll-to-roll membrane scale-up: only the lane for its tentative milestone', [out.lanes[0].objs, out.lanes[0].ms], [[], ['MS-FC-01-02']]);
+  s.eq('counted: two tentative', out.counts, { ok: 0, warn: 0, bad: 0, none: 0, done: 0, tent: 2 });
+  s.eq('their words: tentative, and when it’s decided', ['OBJ-EL-2027Q1-01', 'OBJ-BD-2027Q1-01'].map((id) => out.boxes.find((b) => b.kind === 'text' && b.id === id).line2), ['Tentative, decide by ' + F.day(TODAY + 60), 'Tentative, decide by ' + F.day(TODAY + 45)]);
+  s.eq('the key: no status to explain, so no On track', out.legend, ['Tentative: not committed yet', 'As of ' + F.day(TODAY)]);
+  s.eq('the line under the title says so; nothing left out to note', [texts(out.svg)[1].t, out.notes], ['Tentative goals only, as of October 13, 2026', []]);
+  s.ok(out.svg.indexOf('fill="url(#pxTent)"') >= 0, 'hatched');
+  noOverlaps('tentative goals only', out);
+  const inc = R({ general: { tent: 'in' } });
+  s.ok(inc.lanes.length === 5 && drawn(inc).length === 10 && inc.legend.indexOf('On track') === 0, 'Include: the whole plan, tentative goals hatched, On track explained though none is');
+  const lo = R();
+  s.eq('Leave out: all three left out, and said so', [drawn(lo).indexOf('OBJ-BD-2027Q1-01'), msDrawn(lo).indexOf('MS-FC-01-02'), lo.lanes.some((l) => l.id === 'INIT-EL-02'), lo.notes], [-1, -1, false, ['3 tentative goals left out. Choose Include, under Tentative, to show them hatched.']]);
+  /* a paused milestone stays hidden unless the Gantt shows paused ones; a dropped goal is never tentative */
+  change((D) => { C.state.pg_showPaused = true; });
+  s.eq('paused shown on the Gantt: Stack cost-down’s paused milestone, tentative with it', R({ general: { tent: 'only' } }).lanes.find((l) => l.id === 'INIT-EL-02').ms, ['MS-EL-02-01']);
+  change((D) => { C.state.pg_showPaused = false; C.state.pg_showDropped = true; D.portfolio.commitState = TENT3().concat([{ id: 'CMT-OBJ-FC-2026Q4-02-1', kind: 'objective', itemId: 'OBJ-FC-2026Q4-02', status: 'dropped', act: 'dropped', day: TODAY, by: 'corey@celadyne.com', note: 'Folded into the AST work' }]); });
+  s.ok(drawn(R({ general: { tent: 'in' } })).indexOf('OBJ-FC-2026Q4-02') >= 0, 'dropped, shown on the Gantt: Include draws it');
+  s.ok(drawn(R({ general: { tent: 'only' } })).indexOf('OBJ-FC-2026Q4-02') < 0, 'Only never does');
+  change((D) => { C.state.pg_showDropped = false; D.portfolio.commitState = TENT3(); D.portfolio.initiatives.push({ id: 'INIT-PEX-SOLO', divisionId: 'DIV-FC', name: 'Coating line study', plannedStart: TODAY, plannedEnd: TODAY + 60, order: 99 }); });
+  s.ok(R({ general: { tent: 'in' } }).lanes.some((l) => l.id === 'INIT-PEX-SOLO' && !l.objs.length && !l.ms.length), 'an initiative with no objectives: Include draws its lane, alone');
+  s.ok(!R({ general: { tent: 'only' } }).lanes.some((l) => l.id === 'INIT-PEX-SOLO'), 'Only doesn’t: it’s committed');
+  change((D) => { D.portfolio.commitState = TENT3().concat([{ id: 'CMT-INIT-PEX-SOLO-1', kind: 'initiative', itemId: 'INIT-PEX-SOLO', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'budget' }]); });
+  s.ok(R({ general: { tent: 'only' } }).lanes.some((l) => l.id === 'INIT-PEX-SOLO' && !l.objs.length && !l.ms.length), 'made tentative: Only draws it, alone');
+  change((D) => { D.portfolio.commitState = TENT3(); D.portfolio.initiatives = D.portfolio.initiatives.filter((i) => i.id !== 'INIT-PEX-SOLO'); });
+  /* the Gantt's filters and the ticks still apply */
+  C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) }); s.render();
+  s.eq('the Gantt on Electrolyzer: Stack cost-down alone', R({ general: { tent: 'only' } }).lanes.map((l) => l.id), ['INIT-EL-02']);
+  C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
+  s.eq('Fuel Cell ticked: the milestone’s lane alone', picksOn(['d:DIV-FC'], { general: { tent: 'only' } }).lanes.map((l) => [l.id, l.objs.length, l.ms]), [['INIT-FC-01', 0, ['MS-FC-01-02']]]);
+  const none = picksOn(['m:MDL-EL-1-1'], { general: { tent: 'only' } });
+  s.ok(none.empty, 'Tera 25-30-R5 ticked: nothing tentative, nothing to draw');
+  change((D) => { D.portfolio.commitState = []; });
+  s.ok(R({ general: { tent: 'only' } }).empty, 'no tentative goals: nothing to draw');
+});
+
+s.step('tentative goals only, technical: their rows and everything under them; the rows above them plain', () => {
+  change((D) => { D.portfolio.commitState = TENT3().concat([{ id: 'CMT-OBJ-EL-2026Q4-01-1', kind: 'objective', itemId: 'OBJ-EL-2026Q4-01', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'other' }]); });
+  const full = R({ aud: 'technical' }), out = R({ aud: 'technical', technical: { tent: 'only' } });
+  /* the work under Lock Tera 25-30-R5 components, as the full image draws it */
+  const i0 = full.keys.indexOf('objective:OBJ-EL-2026Q4-01'), i1 = full.keys.findIndex((k, i) => i > i0 && /^(objective|initiative|division|grp|milestone):/.test(k) && !/^milestone:.*KR/.test(k));
+  const under = full.keys.slice(i0 + 1, i1);
+  s.ok(under.length >= 6, 'the full image draws its gates and key result steps under it: ' + under.length);
+  s.eq('the rows: units, divisions and initiatives above the tentative goals; the goals; all that’s under them', out.keys,
+    ['grp:unit:UNIT-TECHNI', 'division:DIV-FC', 'initiative:INIT-FC-01', 'milestone:MS-FC-01-02', 'division:DIV-EL', 'initiative:INIT-EL-01', 'objective:OBJ-EL-2026Q4-01'].concat(under,
+      ['initiative:INIT-EL-02', 'objective:OBJ-EL-2027Q1-01', 'grp:unit:UNIT-BUSINE', 'division:DIV-BD', 'initiative:INIT-BD-01', 'objective:OBJ-BD-2027Q1-01']));
+  const fcName = byId('divisions', 'DIV-FC').name, r2r = byId('initiatives', 'INIT-FC-01').name, tera = byId('initiatives', 'INIT-EL-01').name;
+  const said = (o, n) => onRow(o, n).filter(Boolean);
+  s.eq('the rows above them: names and dates only', [said(out, fcName), said(out, r2r)], [[fcName, 'Jul 1, 2026', 'Mar 31, 2027'], [r2r, 'Jul 1, 2026', 'Mar 31, 2027']]);
+  s.eq('where the full image gives them a score and a status', [said(full, fcName), said(full, r2r)], [[fcName, 'Jul 1, 2026', 'Mar 31, 2027', '62%', 'Off track'], [r2r, 'Jul 1, 2026', 'Mar 31, 2027', '89%', 'On track']]);
+  s.eq('their bars plain grey, where the full image colours them', [barStroke(out, r2r), barStroke(out, tera), barStroke(full, r2r) === barStroke(out, r2r)], [barStroke(full, byId('objectives', 'OBJ-FC-2027Q1-01').statement), barStroke(full, byId('objectives', 'OBJ-FC-2027Q1-01').statement), false]);
+  /* a late task under Fuel Cell: Roll-to-roll slips in the full image, a row above a tentative goal in this one */
+  change((D) => { D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-PEX-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 250, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null }); });
+  const slipOf = model().nodes.find((n) => n.key === 'initiative:INIT-FC-01').g.slip;
+  const slipBars = (o, name) => { const y = rowY(o, name) - 13; return [...o.svg.matchAll(/<path d="M([-\d.]+) ([-\d.]+)H[^"]*"([^>]*)>/g)].filter((x) => Math.abs(+x[2] - y) < 0.6 && / opacity=".85"/.test(x[3])).length; };
+  const full2 = R({ aud: 'technical' }), out2 = R({ aud: 'technical', technical: { tent: 'only' } });
+  s.ok(slipOf > 0 && onRow(full2, r2r).indexOf('+' + slipOf + ' d') >= 0 && slipBars(full2, r2r) === 1, 'the full image: Roll-to-roll ' + slipOf + ' days late, with its slip bar');
+  s.eq('this one: no slip on it, in words or a bar', [onRow(out2, r2r).filter((t) => /^\+\d+ d$/.test(t)), slipBars(out2, r2r), barStroke(out2, r2r)], [[], 0, barStroke(out, r2r)]);
+  change((D) => { D.docs['EXEC-DIV-FC'].tasks = D.docs['EXEC-DIV-FC'].tasks.filter((t) => t.id !== 'TSK-PEX-SOAK'); });
+  s.eq('the goals themselves: Tentative', ['First 300 cm² MEA shipped', byId('initiatives', 'INIT-EL-02').name, byId('objectives', 'OBJ-BD-2027Q1-01').statement].map((n) => onRow(out, n).indexOf('Tentative') >= 0), [true, true, true]);
+  s.eq('the key: no status words, as nothing shows a status but Tentative', out.legend.filter((t) => ['On track', 'At risk', 'Off track', 'No score yet'].indexOf(t) >= 0), []);
+  s.eq('where the full image explains all four', full.legend.filter((t) => ['On track', 'At risk', 'Off track', 'No score yet'].indexOf(t) >= 0), ['On track', 'At risk', 'Off track', 'No score yet']);
+  s.ok(out.legend.indexOf('Tentative') >= 0 && out.legend.indexOf('Stage-gate passed') >= 0, 'with Tentative and the stage-gates under it');
+  s.eq('the line under the title says so', texts(out.svg)[1].t, 'As of October 13, 2026. Tentative goals only.');
+  s.eq('counted: the objectives and milestone in view', texts(out.svg)[2].t.split(',')[0], '3 objectives');
+  change((D) => { D.portfolio.commitState = []; });
+  s.ok(R({ aud: 'technical', technical: { tent: 'only' } }).empty, 'no tentative goals: nothing to draw');
+});
+
 s.step('sizes: a slide, Letter, A4 and the rows’ own height, with the PNG’s pixels and dpi and the PDF’s page', () => {
   const sl = R(), lt = R({ size: { general: 'letter' } }), a4 = R({ size: { general: 'a4' } }), fit = R({ size: { general: 'fit' } });
   s.eq('slide', [sl.w, sl.h, sl.outW, sl.outH, sl.dpi, sl.page], [1920, 1080, 3840, 2160, 288, '13.333in 7.5in']);
@@ -493,6 +603,121 @@ s.step('a slide that can’t hold it shrinks to fit, and says so; Fit the rows n
   const k = Math.sqrt(16777216 / (tfit.w * tfit.h));
   s.eq('as near twice as fits, the dpi with it', [tfit.outW, tfit.outH, tfit.dpi], [Math.floor(tfit.w * Math.min(2, k)), Math.floor(tfit.h * Math.min(2, k)), Math.round(96 * Math.min(2, k))]);
   s.eq('its page, the drawing at 192 to the inch', tfit.page, Math.round(2400 / 192 * 100) / 100 + 'in ' + Math.round(tfit.h / 192 * 100) / 100 + 'in');
+});
+
+/* Custom (December 11, R-1 A): any width : height from 4:1 to 1:2. The drawing keeps a slide's area, so its text is
+   the slide's; the chart is laid out for the shape, never stretched. */
+const shape = (w, h, aud) => R(aud === 'technical' ? { aud: 'technical', size: { technical: 'custom' }, ratio: { w: w, h: h } } : { size: { general: 'custom' }, ratio: { w: w, h: h } });
+const fontSizes = (o) => [...new Set(texts(o.svg).map((x) => (/font-size="([\d.]+)"/.exec(x.a) || [])[1]))].sort();
+const qLabelX = (o) => texts(o.svg).find((x) => /^Q\d \d{4}$/.test(x.t)).x;
+/* the key's lines: the distinct heights of its words, from its first word down */
+const keyLines = (o, first) => { const y0 = texts(o.svg).filter((x) => x.t === first).map((x) => x.y).pop(); return [...new Set(texts(o.svg).filter((x) => x.y >= y0 && o.legend.indexOf(x.t) >= 0).map((x) => x.y))].length; };
+
+s.step('custom: the shape keeps a slide’s area, so its text keeps a slide’s size; past 4:1 or 1:2 it’s drawn at the limit', () => {
+  const g23 = shape(2, 3);
+  s.eq('2:3: 1176 × 1764, its PNG twice that at a slide’s 288 dpi, its page that at 288 to the inch', [g23.w, g23.h, g23.outW, g23.outH, g23.dpi, g23.page], [1176, 1764, 2352, 3528, 288, '8.17in 12.25in']);
+  s.ok(Math.abs(g23.w * g23.h / (1920 * 1080) - 1) < 0.001, 'a slide’s area: ' + g23.w + ' × ' + g23.h);
+  s.eq('the frame it was drawn for', [g23.frame.custom, g23.frame.name, g23.frame.clamped, g23.frame.pageWord, g23.frame.note], [true, '2:3', false, '2:3, portrait', 'a custom 2:3 shape']);
+  s.eq('16:9 is the slide, drawing for drawing', shape(16, 9).svg, R().svg);
+  s.eq('a wide 21:9, a square, a landscape 3:2', [shape(21, 9).w, shape(21, 9).h, shape(1, 1).w, shape(1, 1).h, shape(3, 2).w, shape(3, 2).h], [2200, 943, 1440, 1440, 1764, 1176]);
+  s.eq('their words', [shape(21, 9).frame.pageWord, shape(1, 1).frame.pageWord, shape(1.5, 1).frame.name], ['21:9, landscape', '1:1, square', '1.5:1']);
+  const g81 = shape(8, 1), g41 = shape(4, 1), g15 = shape(1, 5), g12 = shape(1, 2);
+  s.eq('4:1 and past it: 2880 × 720, called 4:1', [g41.w, g41.h, g81.w, g81.h, g81.frame.name, g81.frame.clamped, g41.frame.clamped], [2880, 720, 2880, 720, '4:1', true, false]);
+  s.eq('1:2 and past it: 1080 × 2160 (1080 wide at least), called 1:2', [g12.w, g12.h, g15.w, g15.h, g15.frame.name, g15.frame.clamped, g12.frame.clamped], [1080, 2160, 1080, 2160, '1:2', true, false]);
+  [g23, shape(21, 9), shape(1, 1), g81, g15].forEach((o) => s.eq('the slide’s type at ' + o.frame.name, fontSizes(o), fontSizes(R())));
+  s.ok([g23, shape(21, 9), shape(1, 1), g81, g15].every((o) => o.svg.indexOf('<svg xmlns="http://www.w3.org/2000/svg" width="' + o.w + '" height="' + o.h + '" viewBox="0 0 ' + o.w + ' ' + o.h + '"') === 0), 'drawn to its own shape: its size and viewBox agree, nothing to stretch it');
+  s.ok([g23, shape(21, 9), g81, g15].every((o) => !/scale\([-\d.]+[ ,]+[-\d.]+\)/.test(o.svg)), 'never scaled one way more than the other');
+});
+
+s.step('custom: the chart laid out for the shape: narrower columns, words wrapped to the room, counts and key on more lines', () => {
+  const g23 = shape(2, 3), g12 = shape(1, 2), g11 = shape(1, 1), g219 = shape(21, 9);
+  s.eq('the label column: 360 on a slide or wider, 19% of the width between, 240 at least', [qLabelX(R()), qLabelX(g219), qLabelX(g11), qLabelX(g23), qLabelX(g12)], [472, 472, 72 + 274 + 30 + 10, 352, 352]);
+  [[2, 3], [1, 1], [4, 3], [3, 2], [21, 9], [9, 16], [1, 2], [4, 1], [8, 1], [1, 5]].forEach((r) => noOverlaps(r[0] + ':' + r[1], shape(r[0], r[1])));
+  noOverlaps('2:3 with owners', R({ size: { general: 'custom' }, general: { owners: true } }));
+  noOverlaps('1:2 in black and white', R({ size: { general: 'custom' }, ratio: { w: 1, h: 2 }, colors: 'bw' }));
+  noOverlaps('1:2 without status words', R({ size: { general: 'custom' }, ratio: { w: 1, h: 2 }, general: { status: false } }));
+  /* words beside a bar: 380 wide on a slide; in a narrow shape, the room beside it (160 at least) */
+  const beside = (o) => o.boxes.filter((b) => b.kind === 'text' && !b.inside);
+  s.ok(beside(R()).length === 0 && beside(g12).length > 0, 'at 1:2 some words go beside their bars: ' + beside(g12).map((b) => b.id).join(', '));
+  s.ok(beside(g12).every((b) => b.wrapW >= 160 && b.wrapW <= 380 && b.x2 <= g12.w - 32) && beside(g12).some((b) => b.wrapW < 380), 'each wrapped to the room beside its bar (380 at most, 160 at least), inside the drawing: ' + beside(g12).map((b) => Math.round(b.wrapW)).join(', '));
+  change((D) => { D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-PEX-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 250, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null }); });
+  const longer = R();
+  s.ok(beside(longer).length >= 5 && beside(longer).every((b) => b.wrapW === 380), 'on a slide, a timeline a year long: words beside their bars, 380 wide as before (' + beside(longer).length + ')');
+  noOverlaps('a year long, on a slide', longer);
+  noOverlaps('a year long, at 1:2', shape(1, 2));
+  change((D) => { D.docs['EXEC-DIV-FC'].tasks = D.docs['EXEC-DIV-FC'].tasks.filter((t) => t.id !== 'TSK-PEX-SOAK'); });
+  /* the counts: beside the title while they fit, under it when not */
+  const t23 = texts(g23.svg), t12 = texts(g12.svg);
+  s.ok(t23.some((x) => x.t === '10 objectives on this roadmap') && !t23.some((x) => x.t === '10 objectives:'), '2:3: the counts beside the title');
+  s.ok(t12.some((x) => x.t === '10 objectives:') && !t12.some((x) => x.t === '10 objectives on this roadmap'), '1:2: under it, led by how many');
+  const yOf = (tt, t) => tt.find((x) => x.t === t).y;
+  s.ok(yOf(t12, '10 objectives:') > yOf(t12, 'As of October 13, 2026') && yOf(t12, '5 off track') === yOf(t12, '10 objectives:'), 'on a line of their own under the line under the title');
+  s.eq('the chart moves down by that line', yOf(t12, 'Q3 2026') - yOf(t23, 'Q3 2026'), 40);
+  s.ok(yOf(t12, '10 objectives:') < yOf(t12, 'Q3 2026') - 60, 'above the quarters');
+  const longT = 'Membranes and stacks, the year ahead';
+  s.eq('with the counts under it, the title has the whole width', texts(R({ size: { general: 'custom' }, ratio: { w: 1, h: 2 }, general: { title: longT } }).svg)[0].t, longT);
+  s.eq('beside them, it’s cut to the room left', texts(R({ size: { general: 'custom' }, general: { title: longT } }).svg)[0].t.slice(-1), '…');
+  /* the key: one line on a slide; more where it doesn't fit, each item whole */
+  s.eq('the key’s lines', [keyLines(R(), 'How to read it'), keyLines(g23, 'How to read it'), keyLines(g12, 'How to read it')], [1, 2, 2]);
+  s.ok(g12.svg.indexOf('>How to read it<') >= 0 && texts(g12.svg).filter((x) => g12.legend.indexOf(x.t) >= 0 && x.y >= yOf(t12, 'How to read it')).every((x) => x.x >= 72 + 100 && x.x < g12.w - 72), 'its words start inside the drawing, after its heading');
+  const clearOfFoot = (label, o, lines) => {
+    const tt = texts(o.svg), ky = tt.find((t) => t.t === 'How to read it').y;
+    const ys = [...new Set(tt.filter((t) => t.y >= ky && o.legend.indexOf(t.t) >= 0).map((t) => t.y))], last = Math.max.apply(null, ys);
+    const bot = Math.max.apply(null, o.boxes.map((b) => b.y2)), foot = o.h / o.scale - 54;
+    s.ok(ky - bot >= 40 && last + 4 < foot && (lines == null || ys.length === lines), label + ': the key under the chart, clear of the foot (' + Math.round(ky - bot) + ', ' + Math.round(foot - last) + ', ' + ys.length + ' lines)');
+  };
+  [[2, 3], [1, 1], [4, 3], [9, 16], [1, 2], [4, 1], [21, 9]].forEach((r) => [{}, { general: { owners: true } }].forEach((x) => clearOfFoot(r[0] + ':' + r[1] + (x.general ? ' with owners' : ''), R(Object.assign({ size: { general: 'custom' }, ratio: { w: r[0], h: r[1] } }, x)))));
+  /* a year-long plan with a tentative goal included: too tall for 4:3 or 3:2, its key on two lines */
+  change((D) => { D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-PEX-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 250, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null }); D.portfolio.commitState = [{ id: 'CMT-INIT-EL-02-1', kind: 'initiative', itemId: 'INIT-EL-02', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'grant', decideBy: TODAY + 60 }]; });
+  [[4, 3], [3, 2], [1, 1]].forEach((r) => {
+    const o = R({ size: { general: 'custom' }, ratio: { w: r[0], h: r[1] }, general: { owners: true, tent: 'in' } });
+    s.ok(o.scale < 0.97, r[0] + ':' + r[1] + ' shrinks: ' + o.scale.toFixed(3));
+    clearOfFoot(r[0] + ':' + r[1] + ', a year long, shrunk', o, 2);
+  });
+  change((D) => { D.docs['EXEC-DIV-FC'].tasks = D.docs['EXEC-DIV-FC'].tasks.filter((t) => t.id !== 'TSK-PEX-SOAK'); D.portfolio.commitState = []; });
+  /* room to spare: white above the foot; too little: shrunk evenly, and said */
+  const bottom = (o) => Math.max.apply(null, o.boxes.map((b) => b.y2));
+  s.eq('1:2: nothing shrunk, nothing said', [g12.scale, g12.notes], [1, []]);
+  s.ok(yOf(t12, 'How to read it') - bottom(g12) < 120 && yOf(t12, 'How to read it') < g12.h - 300, 'the key under the chart, the spare room above the foot: ' + Math.round(yOf(t12, 'How to read it')) + ' of ' + g12.h);
+  s.ok(bottom(g12) - bottom(shape(9, 16)) <= 48 * g12.lanes.length && bottom(g12) >= bottom(shape(9, 16)), 'lanes get more air, 48 each at most');
+  s.ok(g219.scale < 0.97 && Math.abs(g219.scale - 943 / g219.natH) < 1e-9, '21:9 shrunk to its height: ' + g219.scale.toFixed(3));
+  s.eq('and said so', g219.notes, ['Shrunk to ' + Math.round(g219.scale * 100) + '% to fit a custom 21:9 shape. Fit the rows keeps the full size.']);
+  s.ok(g219.svg.indexOf('<g transform="translate(' + Math.round((2200 - 2200 * g219.scale) / 2 * 10) / 10 + ' 0) scale(' + Math.round(g219.scale * 10000) / 10000 + ')">') >= 0, 'evenly, centered');
+});
+
+s.step('custom: milestones take up to four lines above their bars, so labels never touch', () => {
+  const MS = byId('milestones', 'MS-BD-01-01');
+  change((D) => { ['A', 'B', 'C'].forEach((k) => D.portfolio.milestones.push({ id: 'MS-PEX-T' + k, initiativeId: 'INIT-BD-01', name: 'Site ' + k + ' energized', plannedDate: MS.plannedDate, completedDate: null })); });
+  const out = R();
+  s.eq('four milestones on one day: four lines', out.lanes.find((l) => l.id === 'INIT-BD-01').tracks, 4);
+  noOverlaps('four on one day', out);
+  noOverlaps('four on one day, at 1:2', shape(1, 2));
+  change((D) => { D.portfolio.milestones = D.portfolio.milestones.filter((m) => !/^MS-PEX-T/.test(m.id)); });
+});
+
+s.step('custom, technical: 1800 wide at least, for its columns; its key under its rows on every size', () => {
+  const t23 = shape(2, 3, 'technical'), k = Math.sqrt(16777216 / (1800 * 2700));
+  s.eq('2:3: 1800 × 2700', [t23.w, t23.h], [1800, 2700]);
+  s.eq('its PNG as near twice as 16.7 megapixels allow, the dpi with it', [t23.outW, t23.outH, t23.dpi], [Math.floor(1800 * k), Math.floor(2700 * k), Math.round(144 * k)]);
+  s.eq('its page: the PNG at its dpi', t23.page, Math.round(t23.outW / t23.dpi * 100) / 100 + 'in ' + Math.round(t23.outH / t23.dpi * 100) / 100 + 'in');
+  s.eq('4:1: 3600 × 900; 16:9: the technical slide', [shape(4, 1, 'technical').w, shape(4, 1, 'technical').h, shape(16, 9, 'technical').svg === R({ aud: 'technical', size: { technical: 'slide' } }).svg], [3600, 900, true]);
+  s.eq('the slide’s type', fontSizes(t23), fontSizes(R({ aud: 'technical' })));
+  s.eq('every row, as Fit the rows draws them', t23.keys, R({ aud: 'technical' }).keys);
+  const tt = texts(t23.svg);
+  s.ok(tt.every((x) => / text-anchor="end"/.test(x.a) ? x.x <= 1800 - 56 + 0.5 : x.x >= 56 - 0.5), 'every word starts or ends inside its margins');
+  s.eq('its key on the same two lines as at 2400: every mark it has fits 1800 wide', [keyLines(R({ aud: 'technical' }), 'Planned dates'), keyLines(t23, 'Planned dates')], [2, 2]);
+  const lastRow = (o) => { const ys = texts(o.svg).map((x) => x.y).filter((y) => y < texts(o.svg).find((x) => x.t === 'Planned dates').y); return Math.max.apply(null, ys); };
+  const keyY = (o) => texts(o.svg).find((x) => x.t === 'Planned dates').y;
+  s.ok(keyY(t23) - lastRow(t23) < 90 && keyY(t23) < t23.h - 300, 'the key under the rows, the spare room above the foot: ' + Math.round(keyY(t23)) + ' of ' + t23.h);
+  /* on a slide with rows to spare, the same: the key follows the rows (it used to sit at the foot) */
+  C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) }); s.render();
+  const sl = R({ aud: 'technical', size: { technical: 'slide' } }), fit = R({ aud: 'technical' });
+  s.ok(sl.natH < 1350 && sl.scale === 1, 'Electrolyzer on a slide: rows to spare');
+  s.eq('its key as far under its rows as in Fit the rows', keyY(sl) - lastRow(sl), keyY(fit) - lastRow(fit));
+  const key2 = (o) => texts(o.svg).find((x) => x.t === 'Stage-gate passed').y;
+  s.eq('its second line, the stage-gates, 32 under the first', [key2(sl) - keyY(sl), key2(fit) - keyY(fit)], [32, 32]);
+  s.ok(texts(sl.svg).find((x) => x.t === 'Celadyne Technologies').y === 1350 - 24, 'its foot at the foot');
+  C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
 });
 
 s.step('black and white: status by pattern, icon and word, never by color', () => {
@@ -631,6 +856,8 @@ s.step('files: a PDF is a print page of its own, sized to the image’s page, th
   s.ok(PEX.pdfHtml(R({ fmt: 'pdf', size: { general: 'a4' } })).indexOf('@page{size:297mm 210mm;margin:0}') >= 0, 'A4');
   const fit = R({ fmt: 'pdf', size: { general: 'fit' } });
   s.ok(PEX.pdfHtml(fit).indexOf('@page{size:' + fit.page + ';margin:0}') >= 0, 'Fit the rows: a page the image’s size, ' + fit.page);
+  s.ok(PEX.pdfHtml(R({ fmt: 'pdf', size: { general: 'custom' } })).indexOf('@page{size:8.17in 12.25in;margin:0}') >= 0, 'Custom 2:3: its PNG at 288 to the inch, 8.17 × 12.25 in');
+  s.ok(PEX.pdfHtml(R({ fmt: 'pdf', size: { general: 'custom' }, ratio: { w: 21, h: 9 } })).indexOf('@page{size:15.28in 6.55in;margin:0}') >= 0, 'Custom 21:9: 15.28 × 6.55 in');
   const evil = R({ fmt: 'pdf', general: { title: '</script><script>alert(1)</script>' } });
   const eh = PEX.pdfHtml(evil);
   s.eq('a title can’t end the script or start one', [eh.split('</script>').length - 1, eh.indexOf('<script>alert')], [1, -1]);
