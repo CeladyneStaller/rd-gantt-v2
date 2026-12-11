@@ -293,7 +293,7 @@ const PGT = {
     const P = ctx.P, em = ctx.em, td = ctx.today, S = C.state, fin = PGT.fin;
     const casc = PGT.cascade(C, ctx);
     const f = ctx.f || {};
-    const anyFilter = !!(f.unit || f.div || f.prod || f.q || f.status);
+    const anyFilter = !!(f.unit || f.div || f.prod || f.q || f.status || (f.picks && f.picks.length));   // picks: Export image's own (mods/pex)
     const objMatch = ctx.objMatch || (() => true);
     const initMatch = ctx.initMatch || (() => true);
     const activeOnly = !!S.pg_active;

@@ -325,6 +325,147 @@ s.step('filters, the Timeframe and Active only: the image holds what the Gantt h
   s.ok(has(R(), 'As of October 13, 2026'), 'nothing chosen: as of today');
 });
 
+/* ---------------------------------------------------------------- what it covers (X-1 to X-3, December 11) */
+/* the sample's classes, by hand: Fuel Cell's five objectives are all HP6-12 (HP membrane); Electrolyzer's are two on
+   Tera 25-30-R5 (Tera stack) and one on Tera stack with no model (Stack cost-down); Tera system has none; Business
+   Development's two have no product. */
+const FC5 = ['OBJ-FC-2026Q3-01', 'OBJ-FC-2026Q4-01', 'OBJ-FC-2026Q4-02', 'OBJ-FC-2026Q4-03', 'OBJ-FC-2027Q1-01'];
+const R5 = ['OBJ-EL-2026Q4-01', 'OBJ-EL-2026Q4-02'], STACK = R5.concat(['OBJ-EL-2027Q1-01']), BD2 = ['OBJ-BD-2026Q4-01', 'OBJ-BD-2027Q1-01'];
+const ALL10 = FC5.concat(STACK, BD2);
+const drawn = (out) => [].concat.apply([], out.lanes.map((l) => l.objs)).sort();
+const msDrawn = (out) => [].concat.apply([], out.lanes.map((l) => l.ms)).sort();
+const techObjs = (out) => out.keys.map((k) => (/^objective:(OBJ-[A-Z0-9-]+)$/.exec(k) || [])[1]).filter(Boolean).sort();
+const picksOn = (picks, extra) => R(Object.assign({ picks: picks }, extra || {}));
+
+s.step('what it covers: the tree lists each division with work, its products and their models, in order', () => {
+  const P = ctx().P;
+  s.eq('the sample’s tree', PEX.tree(P).map((n) => n.key + '@' + n.depth), ['d:DIV-FC@0', 'p:PRD-FC-1@1', 'm:MDL-FC-1-1@2', 'd:DIV-EL@0', 'p:PRD-EL-1@1', 'm:MDL-EL-1-1@2', 'p:PRD-EL-2@1', 'm:MDL-EL-2-1@2', 'd:DIV-BD@0']);
+  s.eq('their names', PEX.tree(P).map((n) => n.name), ['Fuel Cell', 'HP membrane', 'HP6-12', 'Electrolyzer', 'Tera stack', 'Tera 25-30-R5', 'Tera system', 'Tera 250 kW skid', 'Business Development']);
+  s.ok(P.divisions.some((d) => d.id === 'DIV-PT') && !PEX.tree(P).some((n) => n.key === 'd:DIV-PT'), 'Partnerships, with no initiatives, isn’t listed');
+  s.eq('within the Gantt’s Unit filter', PEX.tree(P, 'UNIT-BUSINE').map((n) => n.key), ['d:DIV-BD']);
+  s.eq('the Technical unit', PEX.tree(P, 'UNIT-TECHNI').map((n) => n.key)[0] + ' … ' + PEX.tree(P, 'UNIT-TECHNI').length, 'd:DIV-FC … 8');
+});
+
+s.step('the most specific tick wins in its branch, and branches add up (hand-worked on the sample)', () => {
+  const T0 = PEX.tree(ctx().P);
+  s.eq('the ticks that count: a model narrows its division', PEX.effective(T0, ['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD']), ['m:MDL-EL-1-1', 'd:DIV-BD']);
+  s.eq('a model narrows its product', PEX.effective(T0, ['p:PRD-EL-1', 'm:MDL-EL-1-1']), ['m:MDL-EL-1-1']);
+  s.eq('a product its division', PEX.effective(T0, ['d:DIV-EL', 'p:PRD-EL-2']), ['p:PRD-EL-2']);
+  s.eq('a tick the plan no longer has counts for nothing', PEX.effective(T0, ['p:PRD-GONE', 'd:DIV-BD']), ['d:DIV-BD']);
+  const cases = [
+    ['nothing ticked: everything', [], ALL10],
+    ['Electrolyzer', ['d:DIV-EL'], STACK],
+    ['Electrolyzer and Tera 25-30-R5: Stack cost-down (no model) drops out', ['d:DIV-EL', 'm:MDL-EL-1-1'], R5],
+    ['…and Business Development, whole', ['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD'], R5.concat(BD2)],
+    ['Tera stack alone: its work, with or without a model', ['p:PRD-EL-1'], STACK],
+    ['Tera stack and its Tera 25-30-R5', ['p:PRD-EL-1', 'm:MDL-EL-1-1'], R5],
+    ['all of Fuel Cell, plus Tera stack', ['d:DIV-FC', 'p:PRD-EL-1'], FC5.concat(STACK)],
+    ['HP6-12 and Business Development', ['m:MDL-FC-1-1', 'd:DIV-BD'], FC5.concat(BD2)],
+    ['a tick the plan no longer has, beside Business Development', ['p:PRD-GONE', 'd:DIV-BD'], BD2],
+    ['only ticks the plan no longer has: everything', ['m:MDL-GONE'], ALL10]
+  ];
+  cases.forEach((c) => s.eq(c[0], drawn(picksOn(c[1])), c[2].slice().sort()));
+  const empty = picksOn(['p:PRD-EL-2']);
+  s.eq('Tera system, with nothing in view: an empty image', [empty.empty, empty.lanes.length], [true, 0]);
+  s.eq('milestones follow: Tera 25-30-R5’s and Business Development’s', msDrawn(picksOn(['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD'])), ['MS-BD-01-01', 'MS-EL-01-01', 'MS-EL-01-02']);
+  s.eq('HP6-12 and Business Development’s', msDrawn(picksOn(['m:MDL-FC-1-1', 'd:DIV-BD'])), ['MS-BD-01-01', 'MS-FC-01-01', 'MS-FC-01-02']);
+  s.eq('lanes: Tera component lock and Utility pilot program', picksOn(['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD']).lanes.map((l) => l.id), ['INIT-EL-01', 'INIT-BD-01']);
+  noOverlaps('picked', picksOn(['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD']));
+  /* an objective of its own model inside an initiative of a product: the lane comes for the objective; the
+     initiative's milestones, of the product, stay out */
+  change((D) => {
+    D.portfolio.objectives.find((o) => o.id === 'OBJ-EL-2027Q1-01').modelId = 'MDL-EL-1-1';
+    const m = D.portfolio.milestones.find((x) => x.id === 'MS-EL-02-01');
+    D.portfolio.milestones.push(Object.assign({}, m, { id: 'MS-PEX-2', name: 'Stack cost model signed off', plannedDate: TODAY + 100, order: 2 }));
+  });
+  const pin = picksOn(['m:MDL-EL-1-1']);
+  s.eq('Tera 25-30-R5: Stack cost-down’s lane comes with its pinned objective', [drawn(pin), pin.lanes.map((l) => l.id)], [STACK.slice().sort(), ['INIT-EL-01', 'INIT-EL-02']]);
+  s.eq('but not the lane’s Tera stack milestone', pin.lanes.find((l) => l.id === 'INIT-EL-02').ms, []);
+  s.eq('Tera stack ticked: it is', picksOn(['p:PRD-EL-1']).lanes.find((l) => l.id === 'INIT-EL-02').ms, ['MS-PEX-2']);
+  change((D) => {
+    delete D.portfolio.objectives.find((o) => o.id === 'OBJ-EL-2027Q1-01').modelId;
+    D.portfolio.milestones = D.portfolio.milestones.filter((x) => x.id !== 'MS-PEX-2');
+  });
+});
+
+s.step('the technical image follows the same ticks, at every detail', () => {
+  s.eq('all work: Tera 25-30-R5 and Business Development', techObjs(picksOn(['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD'], { aud: 'technical' })), R5.concat(BD2).sort());
+  s.eq('Fuel Cell plus Tera stack', techObjs(picksOn(['d:DIV-FC', 'p:PRD-EL-1'], { aud: 'technical' })), FC5.concat(STACK).sort());
+  const ob = picksOn(['d:DIV-FC', 'p:PRD-EL-1'], { aud: 'technical', technical: { level: 'objective' } });
+  s.eq('at the Objectives detail too', techObjs(ob), FC5.concat(STACK).sort());
+  s.ok(ob.keys.indexOf('initiative:INIT-BD-01') < 0 && ob.keys.indexOf('initiative:INIT-EL-02') >= 0, 'Business Development left out; Stack cost-down in, by its product');
+  const ini = picksOn(['m:MDL-EL-1-1'], { aud: 'technical', technical: { level: 'initiative' } });
+  s.eq('Initiatives: the one Tera 25-30-R5 initiative', ini.keys.filter((k) => /^initiative:/.test(k)), ['initiative:INIT-EL-01']);
+  s.eq('nothing ticked: the Gantt’s rows', R({ aud: 'technical', picks: [] }).keys, R({ aud: 'technical' }).keys);
+});
+
+s.step('the ticks stand in for the Gantt’s Division and Product filters; its other filters still apply (X-1)', () => {
+  const f0 = C.state.f;
+  C.setState({ f: Object.assign({}, f0, { div: 'DIV-EL' }) }); s.render();
+  s.eq('no ticks of its own: the Gantt’s filter', drawn(R()), STACK.slice().sort());
+  s.eq('ticks of its own: Fuel Cell too, though the Gantt shows Electrolyzer', drawn(picksOn(['d:DIV-EL', 'd:DIV-FC'])), FC5.concat(STACK).sort());
+  s.eq('nothing ticked: everything, filter or not', drawn(picksOn([])), ALL10.slice().sort());
+  s.eq('the Gantt itself unchanged', C.state.f.div, 'DIV-EL');
+  C.setState({ f: Object.assign({}, f0, { prod: 'PRD-EL-1' }) }); s.render();
+  s.eq('a product filter on the Gantt, with ticks of its own: theirs', drawn(picksOn(['d:DIV-BD'])), BD2.slice().sort());
+  C.setState({ f: Object.assign({}, f0, { q: '2026Q4' }) }); s.render();
+  s.eq('the quarter filter still applies: Electrolyzer’s Q4 2026 objectives', drawn(picksOn(['d:DIV-EL'])), R5.slice().sort());
+  C.setState({ f: Object.assign({}, f0, { unit: 'UNIT-TECHNI' }) }); s.render();
+  s.eq('the Unit filter still applies: Business Development ticked counts for nothing outside it', drawn(picksOn(['d:DIV-BD'])), FC5.concat(STACK).sort());
+  C.setState({ f: f0, pg_timeframe: true }); s.render();
+  const q4 = picksOn(['d:DIV-EL']);
+  s.eq('the Timeframe still applies', [q4.axis, drawn(q4)], [['Q4 2026'], R5.slice().sort()]);
+  C.setState({ pg_timeframe: false }); s.render();
+});
+
+s.step('the words name the ticks: the line under the title, the technical line, the dialog', () => {
+  const g = picksOn(['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD']);
+  s.ok(has(g, 'Tera 25-30-R5 and Business Development, as of October 13, 2026'), 'general');
+  s.ok(has(picksOn(['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD'], { aud: 'technical' }), 'As of October 13, 2026. Tera 25-30-R5 and Business Development.'), 'technical');
+  s.ok(has(picksOn(['d:DIV-FC', 'p:PRD-EL-1', 'p:PRD-EL-2', 'd:DIV-BD']), 'Fuel Cell, Tera stack, Tera system and 1 more, as of October 13, 2026'), 'past three names: and 1 more');
+  s.ok(has(picksOn([]), 'As of October 13, 2026'), 'nothing ticked: the date alone');
+  s.eq('the dialog’s scope', PEX.words(C, ctx(), opts({ picks: ['m:MDL-FC-1-1', 'd:DIV-BD'] })).scope, ['HP6-12 and Business Development']);
+  s.eq('the file is named for the title, not the ticks', picksOn(['d:DIV-BD']).file, 'rd-roadmap-2026-10-13.png');
+});
+
+s.step('how many objectives each row holds in view: the other filters count, the Gantt’s Division filter doesn’t', () => {
+  const want = { 'd:DIV-FC': 5, 'p:PRD-FC-1': 5, 'm:MDL-FC-1-1': 5, 'd:DIV-EL': 3, 'p:PRD-EL-1': 3, 'm:MDL-EL-1-1': 2, 'd:DIV-BD': 2 };
+  s.eq('the sample', PEX.counts(C, ctx()), want);
+  const f0 = C.state.f;
+  C.setState({ f: Object.assign({}, f0, { div: 'DIV-EL' }) }); s.render();
+  s.eq('the Gantt filtered to Electrolyzer: the same counts', PEX.counts(C, ctx()), want);
+  C.setState({ f: Object.assign({}, f0, { q: '2026Q4' }) }); s.render();
+  s.eq('a quarter filter: Q4 2026 only', PEX.counts(C, ctx()), { 'd:DIV-FC': 3, 'p:PRD-FC-1': 3, 'm:MDL-FC-1-1': 3, 'd:DIV-EL': 2, 'p:PRD-EL-1': 2, 'm:MDL-EL-1-1': 2, 'd:DIV-BD': 1 });
+  C.setState({ f: f0 }); s.render();
+  change((D) => { D.portfolio.objectives.find((o) => o.id === 'OBJ-BD-2027Q1-01').divisionId = 'DIV-FC'; });
+  s.eq('the plan changes: the counts follow', [PEX.counts(C, ctx())['d:DIV-BD'], PEX.counts(C, ctx())['d:DIV-FC']], [1, 6]);
+  change((D) => { D.portfolio.objectives.find((o) => o.id === 'OBJ-BD-2027Q1-01').divisionId = 'DIV-BD'; });
+  s.eq('and back', PEX.counts(C, ctx()), want);
+});
+
+s.step('the ticks last the session: never kept in this browser, never read from it (X-3)', () => {
+  useStore();
+  PEX.keep(C, { aud: 'general', picks: ['d:DIV-EL'], sub: 'x' });
+  s.eq('kept without them', JSON.parse(STORE.rd_gantt_export)['corey@celadyne.com'], { aud: 'general' });
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { aud: 'technical', picks: ['d:DIV-EL'], picksAt: '|' } });
+  s.eq('ticks found in the browser’s storage are ignored', [PEX.opts(C).aud, PEX.opts(C).picks], ['technical', null]);
+  C.setState({ pex_o: { picks: ['d:DIV-EL', 'x:1', 5, 'd:', 'm:MDL-EL-1-1'], picksAt: '|' } });
+  s.eq('this session’s, with bad entries dropped', PEX.opts(C).picks, ['d:DIV-EL', 'm:MDL-EL-1-1']);
+  C.setState({ pex_o: { picks: 'd:DIV-EL', picksAt: '|' } });
+  s.eq('not a list: follow the Gantt', PEX.opts(C).picks, null);
+  PEX.setPicks(C, ['d:DIV-BD']);
+  s.eq('ticked with the Gantt unfiltered', [PEX.opts(C).picks, C.state.pex_o.picksAt], [['d:DIV-BD'], '|']);
+  C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) });
+  s.eq('the Gantt’s Division filter changed: they give way to it', PEX.opts(C).picks, null);
+  PEX.setPicks(C, []);
+  s.eq('cleared against Electrolyzer: nothing ticked, for as long as the Gantt stays so', [PEX.opts(C).picks, C.state.pex_o.picksAt], [[], 'DIV-EL|']);
+  C.setState({ f: Object.assign({}, C.state.f, { div: '', prod: 'PRD-EL-1' }) });
+  s.eq('its Product filter changed: they give way again', PEX.opts(C).picks, null);
+  C.setState({ f: Object.assign({}, C.state.f, { prod: '' }) });
+  C.setState({ pex_o: null });
+  useStore();
+});
+
 /* ---------------------------------------------------------------- sizes, colors */
 s.step('sizes: a slide, Letter, A4 and the rows’ own height, with the PNG’s pixels and dpi and the PDF’s page', () => {
   const sl = R(), lt = R({ size: { general: 'letter' } }), a4 = R({ size: { general: 'a4' } }), fit = R({ size: { general: 'fit' } });

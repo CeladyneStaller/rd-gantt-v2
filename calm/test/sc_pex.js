@@ -50,7 +50,7 @@ s.step('the Gantt’s toolbar has Export image; it opens the dialog over the Gan
   const v0 = s.c.D.version;
   s.click('Export image', { tag: 'button' });
   s.eq('the dialog', [sheetKind(), D().title], ['pex.dlg', 'Export image']);
-  s.eq('what it holds', D().scope, 'From the Gantt as it stands: the whole plan. To change what’s in it, close this and use the filters or Timeframe.');
+  s.eq('what it holds', D().scope, 'From the Gantt as it stands: the whole plan. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.');
   s.eq('nothing written', [s.c.D.version, STORE.rd_gantt_export], [v0, undefined]);
   s.clean('open');
 });
@@ -233,7 +233,7 @@ s.step('the image follows the Gantt’s filters; nothing in view: nothing to sav
   s.eq('closed', sheetKind(), '');
   s.type('Division', 'DIV-EL');
   s.click('Export image', { tag: 'button' });
-  s.eq('it says what it holds', [D().scope, svgText()[1]], ['From the Gantt as it stands: Electrolyzer. To change what’s in it, close this and use the filters or Timeframe.', 'Electrolyzer, as of October 13, 2026']);
+  s.eq('it says what it holds', [D().scope, svgText()[1]], ['From the Gantt as it stands: Electrolyzer. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.', 'Electrolyzer, as of October 13, 2026']);
   s.ok(svgText().indexOf('Fuel Cell') < 0 && svgText().indexOf('Electrolyzer') >= 0, 'Electrolyzer’s lanes only');
   close();
   s.type('Division', 'DIV-PT');
@@ -249,11 +249,109 @@ s.step('the image follows the Gantt’s filters; nothing in view: nothing to sav
   s.clean('filters');
 });
 
+/* ------------------------------------------------------------------ what it covers (X-1 to X-3) */
+const rowsShown = () => s.all((el) => el.tag === 'label' && /\bpex-node\b/.test(el.attrs.class || ''), IN);
+const rowOf = (name) => rowsShown().find((el) => textOf(el).indexOf(name) === 0);
+const tickedNow = () => rowsShown().filter((el) => /\bon\b/.test(el.attrs.class || '')).map((el) => D().cov.rows[rowsShown().indexOf(el)].label);
+
+s.step('What it covers: every division with work, its products and models, with the objectives each holds in view', () => {
+  s.click('Export image', { tag: 'button' });
+  s.eq('nine rows, in the tree’s order', rowsShown().map((el) => textOf(el)), ['Fuel Cell 5', 'HP membrane 5', 'HP6-12 5', 'Electrolyzer 3', 'Tera stack 3', 'Tera 25-30-R5 2', 'Tera system 0', 'Tera 250 kW skid 0', 'Business Development 2']);
+  s.eq('indented by depth; nothing in view: greyed', rowsShown().map((el) => (el.attrs.class.match(/pex-d\d/) || [''])[0] + (/\bzero\b/.test(el.attrs.class) ? ' zero' : '')), ['pex-d0', 'pex-d1', 'pex-d2', 'pex-d0', 'pex-d1', 'pex-d2', 'pex-d1 zero', 'pex-d2 zero', 'pex-d0']);
+  s.eq('each count says what it counts', D().cov.rows[0].countWord, '5 objectives in view');
+  s.eq('nothing ticked', [tickedNow(), D().cov.canClear, D().cov.canMatch, s.has('Clear', { tag: 'button', within: 'What it covers' }), s.has('Match the Gantt', { tag: 'button', within: 'What it covers' })], [[], false, false, false, false]);
+  s.eq('the hint', D().cov.hint, 'Nothing ticked: everything the Gantt shows. Tick to show only some divisions, products or models.');
+});
+
+s.step('ticks by real clicks: Electrolyzer, Tera 25-30-R5 and Business Development', () => {
+  const v0 = s.c.D.version, f0 = JSON.stringify(s.c.state.f);
+  s.check('~Electrolyzer', true, IN);
+  s.ok(svgText().indexOf('Electrolyzer, as of October 13, 2026') >= 0 && svgText().indexOf('Fuel Cell') < 0, 'Electrolyzer alone');
+  s.check('~Tera 25-30-R5', true, IN);
+  s.check('~Business Development', true, IN);
+  s.eq('ticked', tickedNow(), ['Electrolyzer', 'Tera 25-30-R5', 'Business Development']);
+  s.ok(/narrowed/.test(textOf(rowOf('Electrolyzer'))) && !/narrowed/.test(textOf(rowOf('Tera 25-30-R5'))), 'Electrolyzer says narrowed: a tick under it counts instead');
+  const t = svgText();
+  s.eq('the line under the title', t[1], 'Tera 25-30-R5 and Business Development, as of October 13, 2026');
+  s.ok(t.indexOf('Tera component lock') >= 0 && t.indexOf('Utility pilot program') >= 0 && t.indexOf('Stack cost-down') < 0 && t.indexOf('Roll-to-roll membrane scale-up') < 0, 'the image: Tera component lock and Utility pilot program only');
+  s.eq('the counts at the top', t.filter((x) => /objectives on this roadmap|at risk|off track/.test(x)).sort(), ['1 at risk', '3 off track', '4 objectives on this roadmap']);
+  s.eq('the hint and the subtitle', [D().cov.hint, D().scope], ['In the image: Tera 25-30-R5 and Business Development. A tick on a product or model narrows its division to it.', 'From the Gantt as it stands: Tera 25-30-R5 and Business Development. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.']);
+  s.eq('Clear offered; Match the Gantt not (the Gantt has no division or product filter)', [s.has('Clear', { tag: 'button', within: 'What it covers' }), s.has('Match the Gantt', { tag: 'button', within: 'What it covers' })], [true, false]);
+  s.eq('the Gantt, the plan and the browser untouched', [JSON.stringify(s.c.state.f), s.c.D.version, 'picks' in (stored('corey@celadyne.com') || {})], [f0, v0, false]);
+  s.click('key:pex.aud=~Technical audience', IN);
+  s.ok(svgText().indexOf('Tera component lock') >= 0 && svgText().indexOf('Stack cost-down') < 0 && svgText().indexOf('Roll-to-roll membrane scale-up') < 0, 'the technical image follows');
+  s.eq('its line', svgText()[1], 'As of October 13, 2026. Tera 25-30-R5 and Business Development.');
+  s.click('key:pex.aud=~General audience', IN);
+  made.length = 0; anchors = [];
+  withDocument(() => s.click('Download PNG', { tag: 'button', within: 'Editor' }));
+  s.eq('downloaded as shown', [made.length, made[0].svg === svgOf(), anchors.map((a) => a.download)], [1, true, ['rd-roadmap-2026-10-13.png']]);
+  s.check('~Tera 25-30-R5', false, IN);
+  s.ok(svgText().indexOf('Stack cost-down') >= 0 && !/narrowed/.test(textOf(rowOf('Electrolyzer'))), 'unticked: all of Electrolyzer again');
+  s.click('Clear', { tag: 'button', within: 'What it covers' });
+  s.eq('Clear: nothing ticked, everything', [tickedNow(), svgText()[1], svgText().indexOf('10 objectives on this roadmap') >= 0], [[], 'As of October 13, 2026', true]);
+  s.clean('ticks');
+});
+
+s.step('a row with nothing in view can be ticked: an empty image, nothing to save, and why', () => {
+  s.check('~Tera system', true, IN);
+  s.eq('empty', [D().empty, D().hasImg], [true, false]);
+  s.eq('Download off, with its reason', [s.find('Download PNG', { tag: 'button', within: 'Editor' }).attrs.disabled, s.find('Download PNG', { tag: 'button', within: 'Editor' }).attrs['data-off']], [true, 'Nothing to save: the image is empty. Clear a filter or widen the Timeframe on the Gantt.']);
+  s.click('Clear', { tag: 'button', within: 'What it covers' });
+  s.eq('cleared', D().hasImg, true);
+});
+
+s.step('the dialog starts from the Gantt’s filters; Fuel Cell added; Match the Gantt goes back (X-1)', () => {
+  close();
+  s.type('Division', 'DIV-EL');
+  s.click('Export image', { tag: 'button' });
+  s.eq('it opens on the Gantt’s Electrolyzer, ticked', [tickedNow(), svgText()[1]], [['Electrolyzer'], 'Electrolyzer, as of October 13, 2026']);
+  s.eq('nothing to match yet', s.has('Match the Gantt', { tag: 'button', within: 'What it covers' }), false);
+  s.eq('the counts don’t follow the Gantt’s division filter', textOf(rowOf('Fuel Cell')), 'Fuel Cell 5');
+  s.check('~Fuel Cell', true, IN);
+  s.ok(svgText()[1] === 'Fuel Cell and Electrolyzer, as of October 13, 2026' && svgText().indexOf('Roll-to-roll membrane scale-up') >= 0, 'Fuel Cell added, though the Gantt shows Electrolyzer');
+  s.eq('the Gantt still filtered to Electrolyzer', s.c.state.f.div, 'DIV-EL');
+  s.click('Match the Gantt', { tag: 'button', within: 'What it covers' });
+  s.eq('matched', [tickedNow(), svgText()[1], s.has('Match the Gantt', { tag: 'button', within: 'What it covers' })], [['Electrolyzer'], 'Electrolyzer, as of October 13, 2026', false]);
+  s.check('~Electrolyzer', false, IN);
+  s.eq('Electrolyzer unticked: everything, and Match the Gantt offered', [tickedNow(), s.has('Match the Gantt', { tag: 'button', within: 'What it covers' })], [[], true]);
+  s.check('~Electrolyzer', true, IN);
+  s.eq('ticked again by hand: the same as the Gantt, nothing to match', [tickedNow(), s.has('Match the Gantt', { tag: 'button', within: 'What it covers' })], [['Electrolyzer'], false]);
+  s.click('Clear', { tag: 'button', within: 'What it covers' });
+  s.eq('cleared: everything, though the Gantt is filtered', [tickedNow(), svgText().indexOf('10 objectives on this roadmap') >= 0], [[], true]);
+  s.eq('and Match the Gantt offered', s.has('Match the Gantt', { tag: 'button', within: 'What it covers' }), true);
+  s.click('Match the Gantt', { tag: 'button', within: 'What it covers' });
+  close();
+  s.type('Division', '');
+  s.type('Product', 'PRD-EL-1');
+  s.click('Export image', { tag: 'button' });
+  s.eq('the Gantt’s product filter: Tera stack ticked', tickedNow(), ['Tera stack']);
+  close();
+  s.type('Product', '');
+  s.type('Unit', 'UNIT-BUSINE');
+  s.click('Export image', { tag: 'button' });
+  s.eq('the Gantt’s Unit filter keeps the tree to its divisions', rowsShown().map((el) => textOf(el)), ['Business Development 2']);
+  close();
+  s.type('Unit', '');
+  s.clean('from the Gantt');
+});
+
+s.step('the ticks last while the page is open, not on the next visit (X-3)', () => {
+  s.click('Export image', { tag: 'button' });
+  s.check('~Business Development', true, IN);
+  close();
+  s.click('Export image', { tag: 'button' });
+  s.eq('reopened: still ticked', tickedNow(), ['Business Development']);
+  s.ok(!('picks' in (stored('corey@celadyne.com') || {})), 'never in this browser');
+  s.click('Clear', { tag: 'button', within: 'What it covers' });
+  close();
+});
+
 /* ------------------------------------------------------------------ remembered, per person */
 s.step('the choices come back on the next visit, his own; someone else gets the defaults', () => {
   s.click('Export image', { tag: 'button' });
   s.click('key:pex.aud=~Technical audience', IN);
   s.type('Line under the title', 'Draft for Thursday', IN);
+  s.check('~Business Development', true, IN);
   close();
   s.click('Export image', { tag: 'button' });
   s.eq('reopened: as he left it, this session', [pressed('Who it’s for').length, D().isTech, D().subV], [1, true, 'Draft for Thursday']);
@@ -262,6 +360,7 @@ s.step('the choices come back on the next visit, his own; someone else gets the 
   useStore(); standIns();
   open();
   s.eq('a new visit: his choices, not the line under the title', [D().isTech, D().subV, pressed('Size')], [true, '', ['Fit the rows']]);
+  s.eq('nor what it covered', [D().cov.rows.filter((r) => r.on).length, s.ns.PEX.opts(s.c).picks], [0, null]);
   close();
   s.click('Settings');
   s.type('Signed in as', 'priya@celadyne.com');

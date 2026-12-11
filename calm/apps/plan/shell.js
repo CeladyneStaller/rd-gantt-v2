@@ -682,38 +682,43 @@ function APP_CTX(C) {
     return RD.band(RD.milestoneScore(id, em));
   });
   const unitOf = (divId) => RD.unitIdOfDivision(divId, P) || '';
-  const objMatch = (o) => {
-    if (!o) return false;
-    if (f.unit && unitOf(o.divisionId) !== f.unit) return false;
-    if (f.div && o.divisionId !== f.div) return false;
-    if (f.prod && (RD.effProduct(o, P) || null) !== f.prod) return false;
-    if (f.q && (o.quarter || '') !== f.q) return false;
-    if (f.status && objBand(o.id) !== f.status) return false;
-    return true;
+  /* the filters' tests, for any set of filters: the filter bar's, and Export image's own (December 11, mods/pex) */
+  const planMatchers = (f) => {
+    const objMatch = (o) => {
+      if (!o) return false;
+      if (f.unit && unitOf(o.divisionId) !== f.unit) return false;
+      if (f.div && o.divisionId !== f.div) return false;
+      if (f.prod && (RD.effProduct(o, P) || null) !== f.prod) return false;
+      if (f.q && (o.quarter || '') !== f.q) return false;
+      if (f.status && objBand(o.id) !== f.status) return false;
+      return true;
+    };
+    const initMatch = (i) => {
+      if (!i) return false;
+      if (f.q || f.status) return false;
+      if (f.unit && unitOf(i.divisionId) !== f.unit) return false;
+      if (f.div && i.divisionId !== f.div) return false;
+      if (f.prod && (RD.effProduct(i, P) || null) !== f.prod) return false;
+      return true;
+    };
+    const initHasMatch = (i) => {
+      const os = (P.objectives || []).filter((o) => o.initiativeId === i.id);
+      return os.length ? os.some(objMatch) : initMatch(i);
+    };
+    const msMatch = (m) => {
+      if (!m) return false;
+      const ini = PLAN.byId(P, 'initiative', m.initiativeId);
+      const div = ini ? ini.divisionId : null;
+      if (f.unit && unitOf(div) !== f.unit) return false;
+      if (f.div && div !== f.div) return false;
+      if (f.prod && PLAN.msProduct(P, m) !== f.prod) return false;
+      if (f.q && PLAN.msQuarter(m) !== f.q) return false;
+      if (f.status && msBand(m.id) !== f.status) return false;
+      return true;
+    };
+    return { objMatch: objMatch, initMatch: initMatch, initHasMatch: initHasMatch, msMatch: msMatch };
   };
-  const initMatch = (i) => {
-    if (!i) return false;
-    if (f.q || f.status) return false;
-    if (f.unit && unitOf(i.divisionId) !== f.unit) return false;
-    if (f.div && i.divisionId !== f.div) return false;
-    if (f.prod && (RD.effProduct(i, P) || null) !== f.prod) return false;
-    return true;
-  };
-  const initHasMatch = (i) => {
-    const os = (P.objectives || []).filter((o) => o.initiativeId === i.id);
-    return os.length ? os.some(objMatch) : initMatch(i);
-  };
-  const msMatch = (m) => {
-    if (!m) return false;
-    const ini = PLAN.byId(P, 'initiative', m.initiativeId);
-    const div = ini ? ini.divisionId : null;
-    if (f.unit && unitOf(div) !== f.unit) return false;
-    if (f.div && div !== f.div) return false;
-    if (f.prod && PLAN.msProduct(P, m) !== f.prod) return false;
-    if (f.q && PLAN.msQuarter(m) !== f.q) return false;
-    if (f.status && msBand(m.id) !== f.status) return false;
-    return true;
-  };
+  const { objMatch, initMatch, initHasMatch, msMatch } = planMatchers(f);
   const prodShows = (p) => {
     if (f.unit && unitOf(p.divisionId) !== f.unit) return false;
     if (f.div && p.divisionId !== f.div) return false;
@@ -749,6 +754,7 @@ function APP_CTX(C) {
     anyFilter: !!(f.unit || f.div || f.prod || f.q || f.status),
     workFilter: !!(f.q || f.status),
     objMatch: objMatch, initMatch: initMatch, initHasMatch: initHasMatch, msMatch: msMatch,
+    matchFor: planMatchers,
     prodShows: prodShows, divShows: divShows,
     objBand: objBand, msBand: msBand,
     paused: (id) => PLAN.msPaused(P, id),

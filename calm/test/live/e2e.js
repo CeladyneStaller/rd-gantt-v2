@@ -487,6 +487,47 @@ add('Planning: Export image: a real PNG, SVG and print page, the clipboard, view
   await r.close();
 });
 
+/* Export image's What it covers (December 11, X-1 to X-3): ticks in the real page narrow the image, never the Gantt
+   or the address; a download is the image as ticked; the ticks don't outlive the page. */
+add('Planning: Export image covers the divisions, products and models ticked, for that page only', async () => {
+  let r = await page(FILES.planning + '?tab=gantt', { context: { acceptDownloads: true } });
+  await r.page.waitForLoadState('networkidle');
+  const p = r.page;
+  const url0 = p.url();
+  const openDlg = async () => {
+    await p.getByRole('button', { name: 'Export image' }).click();
+    await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+    return p.locator('[aria-label="Editor"]');
+  };
+  const shown = () => p.evaluate(() => { const i = document.querySelector('img.pex-img'); return i ? decodeURIComponent(i.src.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')) : ''; });
+  let dlg = await openDlg();
+  const box = (name) => dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox', { name: new RegExp('^' + name.replace(/[-]/g, '\\-') + '\\b') });
+  T.eq('nine rows, none ticked', [await dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox').count(), await dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox', { checked: true }).count()], [9, 0]);
+  await box('Electrolyzer').check();
+  await box('Tera 25-30-R5').check();
+  await box('Business Development').check();
+  await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && decodeURIComponent(i.src).indexOf('Tera 25-30-R5 and Business Development, as of') >= 0; }, null, { timeout: 15000 });
+  const svg = await shown();
+  T.ok(svg.indexOf('>Tera component lock<') >= 0 && svg.indexOf('>Utility pilot program<') >= 0 && svg.indexOf('>Stack cost-down<') < 0 && svg.indexOf('>Roll-to-roll membrane scale-up<') < 0, 'the image: Tera component lock and Utility pilot program only');
+  T.ok(/narrowed/.test(await dlg.locator('label.pex-node', { hasText: 'Electrolyzer' }).first().innerText()), 'Electrolyzer says narrowed');
+  const [d] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
+  const png = pngRead(fs.readFileSync(await d.path()));
+  T.eq('downloaded as ticked: a slide PNG', png && [png.w, png.h], [3840, 2160]);
+  await dlg.getByRole('button', { name: 'Close' }).first().click();
+  const fbVal = (name) => p.locator('label.pl-fb-f', { hasText: name }).first().locator('select').inputValue();
+  T.eq('the Gantt’s own filters and the address untouched', [await fbVal('Division'), await fbVal('Product'), p.url()], ['', '', url0]);
+  dlg = await openDlg();
+  T.eq('reopened: still ticked', await dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox', { checked: true }).count(), 3);
+  T.eq('nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
+  T.eq('no errors', clean(r), []);
+  await r.page.reload();
+  await r.page.waitForLoadState('networkidle');
+  dlg = await openDlg();
+  T.eq('a new visit: nothing ticked', await dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox', { checked: true }).count(), 0);
+  T.ok((await shown()).indexOf('>10 objectives on this roadmap<') >= 0, 'and the whole plan');
+  await r.close();
+});
+
 /* ---------------------------------------------------------------------------------------------- Execution */
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');

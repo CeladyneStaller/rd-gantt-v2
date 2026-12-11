@@ -10,6 +10,13 @@ of a general image unless ticked.
 - [x] A dialog sheet (`pex.dlg`, widened to 1300 px): the options on the left, the image itself on the right, its file
       name and pixel size under it, and notes (shrunk to fit, tentative goals left out).
 - [x] The subtitle says what the image holds: the Gantt's filters, Timeframe and Active only, or "the whole plan".
+- [x] What it covers (December 11, X-1 to X-3 A): a tree, Division › Product › Model, a checkbox per row with the
+      objectives it holds in view (greyed at none). The ticks stand in for the Gantt's Division and Product filters,
+      starting from them; its Unit (which also limits the tree), Quarter and Status filters, Timeframe and Active only
+      still apply. The most specific tick wins in its branch ("narrowed" on a division or product ticked above it);
+      branches add up; nothing ticked is everything. Clear; Match the Gantt when the ticks differ from its filters.
+      The subtitle, the line under the image's title and the hint name what's ticked. For the session only: never kept
+      in this browser. The Gantt itself is untouched.
 - [x] Who it's for: General or Technical, each with its own layout, options, title and size.
 - [x] General: milestones, status in words, work running late, owners, tentative goals, the As of line.
 - [x] Technical: rows (initiatives, objectives, all work), stage-gates, key result steps, boards, columns, slip,

@@ -15,6 +15,18 @@
 .pex-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pex-lab{width:52px;flex:none;font-size:12.5px;color:var(--muted);font-weight:500}
 .pex-wrapseg{flex-wrap:wrap}
+.pex-sechead{display:flex;align-items:center;gap:6px}
+.pex-sechead>h3{font-size:13px;font-weight:600;color:var(--muted);margin-right:auto}
+.pex-tree{display:flex;flex-direction:column;gap:1px;max-height:260px;overflow:auto;border:1px solid var(--line-2);border-radius:10px;padding:6px;background:var(--surface)}
+.pex-node{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:7px;font-size:13px;line-height:1.35;cursor:pointer}
+.pex-node:hover{background:var(--hover)}
+.pex-node.pex-d1{padding-left:28px}
+.pex-node.pex-d2{padding-left:50px}
+.pex-nl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.pex-d0 .pex-nl{font-weight:600}
+.pex-nc{flex:none;min-width:18px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pex-node.zero .pex-nl,.pex-node.zero .pex-nc{color:var(--faint)}
+.pex-narrow{flex:none;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px;line-height:17px}
 .pex-checks{display:flex;flex-direction:column;gap:6px}
 .pex-check{align-items:flex-start}
 .pex-check .cb{margin-top:2px}

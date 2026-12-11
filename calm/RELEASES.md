@@ -1,6 +1,10 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-11 · Export image: pick divisions, products and models
+apps: planning
+In Export image, What it covers lets you tick divisions, products and models, and the image shows only those; the Gantt stays as it is. A tick on a product or model narrows its division to it, and each row says how many objectives it holds in view. The ticks start from the Gantt’s Division and Product filters and last until you reload the page.
+
 ## 2026-12-11 · Export the Gantt as an image
 apps: planning
 show: pgt.export

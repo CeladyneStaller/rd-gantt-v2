@@ -11,6 +11,9 @@
                  status columns, in the Gantt's own marks.
    What the image holds comes from the Gantt: its filters, Timeframe, Active only, and the paused and dropped toggles
    (PGT.model). Tentative goals are the export's own choice: a general image leaves them out unless ticked (E-3).
+   What it covers (December 11, X-1 to X-3): ticks in a tree, Division › Product › Model, stand in for the Gantt's
+   Division and Product filters. They start from those filters when the dialog opens and change the image only; the
+   most specific tick wins in its branch, branches add up; they last the session (pex_o.picks), never kept.
 
    Files: PNG (a canvas at twice the drawing, or 300 dpi for a page, with the dpi written into the file), SVG (the
    drawing itself, fonts embedded), PDF through the browser's print dialog in a new tab, set to the page (E-2).
@@ -19,6 +22,7 @@
 
    Public: PEX.open(C)  PEX.opts(C)  PEX.render(C, ctx, o) -> { svg, w, h, outW, outH, dpi, page, notes, file, ... }
            PEX.pngBlob(svg, w, h, dpi) -> Promise<Blob>  PEX.pdfHtml(out)  PEX.download(C, ctx)  PEX.copy(C, ctx)
+           PEX.gctx(C, ctx, o) -> the Gantt's context the image is drawn from  PEX.counts(C, ctx) -> objectives in view per row
    UI state: pex_o (the options as changed in this session).
    ========================================================================== */
 
@@ -44,6 +48,7 @@ const PEX_DEF = {
   colors: 'color',
   fmt: 'png',
   sub: null,
+  picks: null,   // what it covers: null follows the Gantt's Division and Product filters; [] everything; else its own ticks
   conf: false
 };
 
@@ -222,6 +227,7 @@ function pexScopeText(C, ctx) {
   const bits = [];
   const nm = (list, id) => { const r = (list || []).find((x) => x.id === id); return r ? (r.name || id) : id; };
   if (f.unit) bits.push(nm(P.units, f.unit));
+  if (f.picks && f.picks.length) bits.push(pexPicksText(P, f.picks));
   if (f.div) bits.push(nm(P.divisions, f.div));
   if (f.prod) bits.push(nm(P.products, f.prod));
   if (f.q) bits.push(F.q(f.q) + ' objectives');
@@ -231,6 +237,59 @@ function pexScopeText(C, ctx) {
   if (S.pg_active) bits.push('active work only');
   return bits;   // empty: the whole plan
 }
+
+/* ---------------------------------------------------------------- what it covers (December 11, the picks)
+   A tree, Division › Product › Model: the divisions with work in the plan, their products, their products' models.
+   Nothing ticked: everything the Gantt shows. A tick on a product or a model narrows its branch to it (the most
+   specific tick wins): Electrolyzer and Tera 25-30-R5 ticked is Electrolyzer's Tera 25-30-R5 work only. The picks
+   stand in for the Gantt's Division and Product filters; its Unit, Quarter and Status filters, Timeframe and Active
+   only still apply. */
+function pexTree(P, unit) {
+  const out = [];
+  (P.divisions || []).slice().sort(K.byOrder).filter((d) => (P.initiatives || []).some((i) => i.divisionId === d.id))
+    .filter((d) => !unit || RD.unitIdOfDivision(d.id, P) === unit).forEach((d) => {   // the Gantt's Unit filter still applies
+    out.push({ key: 'd:' + d.id, depth: 0, name: d.name || d.id, parent: null });
+    (P.products || []).filter((p) => p.divisionId === d.id).sort(K.byOrder).forEach((p) => {
+      out.push({ key: 'p:' + p.id, depth: 1, name: p.name || p.id, parent: 'd:' + d.id });
+      (P.models || []).filter((m) => m.productId === p.id).sort(K.byOrder).forEach((m) => {
+        out.push({ key: 'm:' + m.id, depth: 2, name: m.name || m.id, parent: 'p:' + p.id });
+      });
+    });
+  });
+  return out;
+}
+/* the ticks that count: each one with no tick under it (a tick the plan no longer has counts for nothing) */
+function pexEff(tree, picks) {
+  const node = {}, on = {};
+  tree.forEach((n) => { node[n.key] = n; });
+  (picks || []).forEach((k) => { on[k] = 1; });
+  const under = (k, anc) => { let n = node[k]; while (n && n.parent) { if (n.parent === anc) return true; n = node[n.parent]; } return false; };
+  return tree.filter((n) => on[n.key] && !tree.some((x) => on[x.key] && under(x.key, n.key))).map((n) => n.key);
+}
+/* does a goal fall under the ticks that count: its own model, product or division (an objective's, else its
+   initiative's; a milestone's is its initiative's) */
+function pexIn(P, eff) {
+  const set = {}; eff.forEach((k) => { set[k] = 1; });
+  const ini = {}; (P.initiatives || []).forEach((i) => { ini[i.id] = i; });
+  const test = (div, rec) => {
+    if (!eff.length) return true;
+    const m = RD.effModel(rec, P), p = RD.effProduct(rec, P);
+    return !!((m && set['m:' + m]) || (p && set['p:' + p]) || (div && set['d:' + div]));
+  };
+  return {
+    obj: (o) => test(o.divisionId, o),
+    init: (i) => test(i.divisionId, i),
+    ms: (m) => { const i = ini[m.initiativeId]; return test(i ? i.divisionId : null, m); }
+  };
+}
+/* the picks' names, in the tree's order: "Tera 25-30-R5 and Business Development" */
+function pexPicksText(P, eff) {
+  const names = pexTree(P).filter((n) => eff.indexOf(n.key) >= 0).map((n) => n.name);
+  return names.length > 3 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more' : F.list(names);
+}
+/* the Gantt's filters as picks: its product, else its division; and as a key, to tell when they change */
+function pexFromGantt(f) { return f && f.prod ? ['p:' + f.prod] : f && f.div ? ['d:' + f.div] : []; }
+function pexGanttKey(f) { return (f && f.div ? f.div : '') + '|' + (f && f.prod ? f.prod : ''); }
 
 /* where a bar's words go: inside it on one or two lines when they fit, else just past its end (or before its start
    near the right edge), wrapped to two lines. fp1..fp2 is the room the bar and its words take on their row. */
@@ -295,7 +354,7 @@ function pexMsTracks(items, xL, xR) {
 function pexGeneral(C, ctx, o, pal, frame) {
   const P = ctx.P, td = ctx.today, fin = PGT.fin, S = C.state;
   const G = o.general;
-  const M = PGT.model(C, ctx);
+  const M = PEX.model(C, ctx);
   const notes = [];
   /* the objectives the Gantt shows (any grouping), each once */
   const objN = {}, initN = {};
@@ -601,7 +660,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
 function pexTechnical(C, ctx, o, pal, frame) {
   const P = ctx.P, td = ctx.today, fin = PGT.fin, S = C.state;
   const Tq = o.technical;
-  const M = PGT.model(C, ctx);
+  const M = PEX.model(C, ctx);
   const notes = [];
   /* the rows: the chosen detail (Collapse to), without what's unticked; boards show as their span only */
   const map = Tq.level === 'all' ? PGT.collapseMap(M, null) : PGT.collapseMap(M, Tq.level);
@@ -871,6 +930,11 @@ const PEX = {
     if (o.colors !== 'bw') o.colors = 'color';
     if (['png', 'svg', 'pdf'].indexOf(o.fmt) < 0) o.fmt = 'png';
     if (['initiative', 'objective', 'all'].indexOf(o.technical.level) < 0) o.technical.level = 'all';
+    /* what it covers is this session's alone (X-3), never read from the browser's storage; and ticks made against
+       other Division and Product filters on the Gantt give way to the ones it has now (X-1: they start from them) */
+    const sess = C.state.pex_o;
+    o.picks = sess && Array.isArray(sess.picks) && sess.picksAt === pexGanttKey(C.state.f)
+      ? sess.picks.filter((k) => typeof k === 'string' && /^[dpm]:./.test(k)) : null;
     return o;
   },
   /* this browser keeps each person's choices (the line under the title stays in this session: it names a date) */
@@ -888,6 +952,7 @@ const PEX = {
       if (!all || typeof all !== 'object' || Array.isArray(all)) all = {};
       const k = Object.assign({}, o);
       delete k.sub;
+      delete k.picks; delete k.picksAt;   // what an image covers is for the moment, like the line under its title
       all[PEX.me(C)] = k;
       window.localStorage.setItem(PEX_LS, JSON.stringify(all));
     } catch (e) { /* storage refused: the choice lasts the session */ }
@@ -898,13 +963,45 @@ const PEX = {
     C.setState({ pex_o: o });
   },
   setAud(C, aud, patch) { const o = PEX.opts(C); PEX.set(C, { [aud]: Object.assign({}, o[aud], patch) }); },
+  /* what it covers: for this session only (keep() leaves it out) */
+  setPicks(C, picks) { C.setState({ pex_o: Object.assign({}, C.state.pex_o || PEX.stored(C) || {}, { picks: picks, picksAt: pexGanttKey(C.state.f) }) }); },
+  /* the Gantt the image is drawn from: the page's own, or with the picks in place of its Division and Product filters */
+  gctx(C, ctx, o) {
+    if (o.picks == null) return ctx;
+    const P = ctx.P, eff = pexEff(pexTree(P, (ctx.f || {}).unit), o.picks);   // the tree the dialog shows: within the Gantt's Unit filter
+    const f2 = Object.assign({}, ctx.f || {}, { div: '', prod: '', picks: eff });
+    const base = typeof ctx.matchFor === 'function' ? ctx.matchFor(f2) : ctx;
+    const pin = pexIn(P, eff);
+    const objMatch = (x) => base.objMatch(x) && pin.obj(x);
+    const initMatch = (i) => base.initMatch(i) && pin.init(i);
+    const msMatch = (m) => base.msMatch(m) && pin.ms(m);
+    const initHasMatch = (i) => { const os = (P.objectives || []).filter((x) => x.initiativeId === i.id); return os.length ? os.some(objMatch) : initMatch(i); };
+    return Object.assign({}, ctx, { f: f2, anyFilter: !!(f2.unit || f2.q || f2.status || eff.length), objMatch: objMatch, initMatch: initMatch, initHasMatch: initHasMatch, msMatch: msMatch, pexPicks: eff });
+  },
+  /* its model: the Gantt's own (kept for the page while it draws), or one of its own */
+  model(C, gx) { return gx.pexPicks ? PGT.buildModel(C, gx) : PGT.model(C, gx); },
+  /* how many objectives each division, product and model holds in view (the other filters, Timeframe, Active only) */
+  counts(C, ctx) {
+    const S = C.state;
+    const key = JSON.stringify([ctx.f || {}, ctx.group || {}, !!S.pg_active, !!S.pg_showPaused, !!S.pg_hideTent, !!S.pg_showDropped, !!S.pg_timeframe, PGT.chosen(C, ctx), typeof C.dataStamp === 'function' ? C.dataStamp() : '']);
+    if (C._pexCounts && C._pexCounts.key === key) return C._pexCounts.out;
+    const P = ctx.P, gx = PEX.gctx(C, ctx, { picks: [] }), M = PEX.model(C, gx);
+    const seen = {}, out = {};
+    (function walk(list) { list.forEach((n) => { if (n.entity === 'objective' && !n.synthetic && !n.ptr && !seen[n.rec.id]) seen[n.rec.id] = n.rec; walk(n.kids || []); }); })(M.roots);
+    Object.keys(seen).forEach((id) => {
+      const o = seen[id], m = RD.effModel(o, P), p = RD.effProduct(o, P);
+      ['d:' + o.divisionId, p ? 'p:' + p : '', m ? 'm:' + m : ''].forEach((k) => { if (k) out[k] = (out[k] || 0) + 1; });
+    });
+    C._pexCounts = { key: key, out: out };
+    return out;
+  },
   open(C) { C.openSheet('pex.dlg', {}, {}); },
   /* the words the image carries: its title, the line under it, and where it came from */
   words(C, ctx, o) {
     const td = ctx.today;
     const A = o.aud;
     const title = (o[A].title || '').trim() || PEX_DEF[A].title;
-    const scope = pexScopeText(C, ctx);
+    const scope = pexScopeText(C, PEX.gctx(C, ctx, o));
     const long = F.dateOf(td).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     const grp = ctx.group && ctx.group.mode === 'custom' ? 'grouped by ' + ((ctx.group.dims || []).map((d) => (PGT.LEVEL_WORD[d] || d).toLowerCase()).join(', ') || 'objective') : '';
     const autoSub = A === 'general'
@@ -922,7 +1019,8 @@ const PEX = {
     const sz = PEX_SIZES[key] || PEX_SIZES.fit;
     const w = PEX.words(C, ctx, o);
     const oo = Object.assign({}, o, { titleText: w.title, subText: w.sub, footText: w.foot });
-    const out = o.aud === 'technical' ? pexTechnical(C, ctx, oo, pal, sz) : pexGeneral(C, ctx, oo, pal, sz);
+    const gx = PEX.gctx(C, ctx, o);
+    const out = o.aud === 'technical' ? pexTechnical(C, gx, oo, pal, sz) : pexGeneral(C, gx, oo, pal, sz);
     /* Fit the rows: twice the drawing, unless that passes 16.7 million pixels (the most a canvas holds on an iPad or
        iPhone), then as near twice as fits, never under the drawing's own size; the dpi follows, so it opens at the
        drawing's size */
@@ -952,6 +1050,8 @@ const PEX = {
   },
   dataUri(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); },
   withDpi(bytes, dpi) { return pexDpi(bytes, dpi); },
+  tree(P, unit) { return pexTree(P, unit); },
+  effective(tree, picks) { return pexEff(tree, picks); },
   /* the PNG: the SVG drawn on a canvas at the file's pixels, on white, with its dpi written in */
   pngBlob(svg, w, h, dpi) {
     return new Promise((resolve, reject) => {
@@ -1051,6 +1151,24 @@ MODS.pex = {
       chk('today', 'An “As of” line at today')
     ];
     const seg = (cur, list, on) => list.map((p) => ({ label: p[1], on: cur === p[0] ? 'true' : 'false', pick: () => on(p[0]) }));
+    const P = ctx.P, tree = pexTree(P, (ctx.f || {}).unit), gantt = pexFromGantt(ctx.f), picks = o.picks == null ? gantt : o.picks;
+    const eff = pexEff(tree, picks), cnt = PEX.counts(C, ctx);
+    const ticked = {}; picks.forEach((k) => { ticked[k] = 1; });
+    const cov = {
+      rows: tree.map((n) => {
+        const c = cnt[n.key] || 0, on = !!ticked[n.key], narrowed = on && eff.indexOf(n.key) < 0;
+        return {
+          label: n.name, on: on, count: String(c), countWord: F.plural(c, 'objective') + ' in view', narrowed: narrowed,
+          cls: 'check pex-node pex-d' + n.depth + (c ? '' : ' zero') + (on ? ' on' : ''),
+          toggle: (e) => { const want = e && e.target ? !!e.target.checked : !on; PEX.setPicks(C, picks.filter((k) => k !== n.key).concat(want ? [n.key] : [])); }
+        };
+      }),
+      has: tree.length > 0,
+      canClear: tree.some((n) => ticked[n.key]), clear: () => PEX.setPicks(C, []),
+      canMatch: o.picks != null && gantt.length > 0 && JSON.stringify(picks.slice().sort()) !== JSON.stringify(gantt),
+      match: () => PEX.setPicks(C, null),
+      hint: eff.length ? 'In the image: ' + pexPicksText(P, eff) + '. A tick on a product or model narrows its division to it.' : 'Nothing ticked: everything the Gantt shows. Tick to show only some divisions, products or models.'
+    };
     const w = out ? out.words : PEX.words(C, ctx, o);
     const sizeKey = o.size[A];
     const sz = PEX_SIZES[sizeKey];
@@ -1060,11 +1178,12 @@ MODS.pex = {
       : out.outW + ' × ' + out.outH + ' px, ' + out.dpi + ' dpi' + (sz.out ? ': ' + sz.pageWord : ': twice the drawing');
     vm.dlg = {
       title: 'Export image',
-      scope: 'From the Gantt as it stands: ' + w.scope.join(', ') + '. To change what’s in it, close this and use the filters or Timeframe.',
+      scope: 'From the Gantt as it stands: ' + w.scope.join(', ') + '. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.',
       auds: [aud('general', 'General audience', 'A roadmap: a lane per initiative, each objective a labeled bar that says how it’s doing.'),
         aud('technical', 'Technical audience', 'The full Gantt: every row, with owners, dates, slip, scores and stage-gates.')],
       checks: checks,
       isTech: A === 'technical',
+      cov: cov,
       levels: seg(o.technical.level, [['initiative', 'Initiatives'], ['objective', 'Objectives'], ['all', 'All work']], (v) => PEX.setAud(C, 'technical', { level: v })),
       titleV: o[A].title, titlePh: PEX_DEF[A].title,
       onTitle: (e) => PEX.setAud(C, A, { title: e && e.target ? String(e.target.value) : '' }),

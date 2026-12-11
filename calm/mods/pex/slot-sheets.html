@@ -14,6 +14,20 @@
           </sc-for>
         </div>
       </section>
+      <sc-if value="{{pex.dlg.cov.has}}" hint-placeholder-val="{{true}}">
+        <section class="pex-sec" aria-label="What it covers">
+          <div class="pex-sechead"><h3>What it covers</h3>
+            <sc-if value="{{pex.dlg.cov.canMatch}}" hint-placeholder-val="{{false}}"><button data-help="pex.matchGantt" class="btn xs q" type="button" onClick="{{pex.dlg.cov.match}}">Match the Gantt</button></sc-if>
+            <sc-if value="{{pex.dlg.cov.canClear}}" hint-placeholder-val="{{false}}"><button data-help="pex.clearPicks" class="btn xs q" type="button" onClick="{{pex.dlg.cov.clear}}">Clear</button></sc-if>
+          </div>
+          <div class="pex-tree" role="group" aria-label="Divisions, products and models">
+            <sc-for list="{{pex.dlg.cov.rows}}" as="r" hint-placeholder-count="6">
+              <label class="{{r.cls}}"><input class="cb" type="checkbox" checked="{{r.on}}" onChange="{{r.toggle}}"><span class="pex-nl">{{r.label}}</span><sc-if value="{{r.narrowed}}" hint-placeholder-val="{{false}}"><span class="pex-narrow">narrowed</span></sc-if><span class="pex-nc" aria-label="{{r.countWord}}">{{r.count}}</span></label>
+            </sc-for>
+          </div>
+          <div class="hint">{{pex.dlg.cov.hint}}</div>
+        </section>
+      </sc-if>
       <section class="pex-sec" aria-label="What it shows">
         <h3>What it shows</h3>
         <sc-if value="{{pex.dlg.isTech}}" hint-placeholder-val="{{false}}">

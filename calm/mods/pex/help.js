@@ -2,6 +2,8 @@
    can export it. Its button on the Gantt's toolbar is pgt.export (mods/pgt/help.js). */
 HELP.words({
   'pex.aud': { label: 'Who it’s for', does: 'General: a roadmap with a lane per initiative and status in words. Technical: every row, with owners, dates, slip and scores.', page: 'gantt', group: 'Export image' },
+  'pex.clearPicks': { label: 'Clear', does: 'Untick every division, product and model: the image covers everything the Gantt shows.', page: 'gantt', group: 'Export image' },
+  'pex.matchGantt': { label: 'Match the Gantt', does: 'Tick what the Gantt’s Division and Product filters show, as when the dialog opened.', page: 'gantt', group: 'Export image' },
   'pex.level': { label: 'Rows', does: 'How deep the technical image goes: initiatives, objectives, or all their work.', page: 'gantt', group: 'Export image' },
   'pex.size': { label: 'Size', does: 'A slide, a Letter or A4 page, or as tall as the rows need.', page: 'gantt', group: 'Export image' },
   'pex.colors': { label: 'Colors', does: 'Color, or black and white for printing: status then shows as patterns, icons and words.', page: 'gantt', group: 'Export image' },
