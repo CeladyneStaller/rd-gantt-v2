@@ -33,7 +33,7 @@ const USG = (function () {
   const APP_MODS = {
     exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk'],
     sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk'],
-    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr'],
     spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
     mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
     orders: ['help', 'gates', 'ord', 'plk'],
@@ -68,7 +68,7 @@ const USG = (function () {
     'ord.mark': 'Mark a step', 'ord.ship': 'Record shipment', 'ord.po': 'PO numbers', 'ord.usekr': 'Use in a key result',
     'ord.rule': 'Order tracking', 'ord.custom': 'Custom tracking', 'ord.align': 'Bring orders in line with the rule',
     'oa.cols': 'Columns', 'oa.export': 'Export CSV', 'oa.import': 'Import CSV', 'oa.fix': 'Correct completed orders', 'oa.settings': 'Orders settings',
-    'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
+    'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'pex.dlg': 'Export image', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
     'okrl.link': 'Link to the objective above',
@@ -98,7 +98,8 @@ const USG = (function () {
     { id: 'layered-okrs', name: 'Layered OKRs', day: '2026-12-07', kind: 'sheet', key: 'okrl.link' },
     { id: 'plan-lock', name: 'Plan lock', day: '2026-12-08', kind: 'sheet', key: 'plk.hist' },
     { id: 'product-reads-objectives', name: 'Product KPIs read objective KPIs', day: '2026-12-08', kind: 'sheet', key: 'ssrc.pick' },
-    { id: 'experiment-writer', name: 'Writing experiments', day: '2026-12-09', kind: 'sheet', key: 'etb.write' }
+    { id: 'experiment-writer', name: 'Writing experiments', day: '2026-12-09', kind: 'sheet', key: 'etb.write' },
+    { id: 'gantt-export', name: 'Export image (Gantt)', day: '2026-12-11', kind: 'sheet', key: 'pex.dlg' }
   ];
 
   /* ---------------------------------------------------------------- days */

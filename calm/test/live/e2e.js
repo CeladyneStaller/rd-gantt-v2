@@ -346,6 +346,147 @@ add('Planning: the Gantt grid\'s years: four by default; a person\'s own from Se
   for (const x of [r, r2, r3, r4]) await x.close();
 });
 
+/* Export image (December 11; mods/pex, claude/gantt-export.md): the files a browser really makes. A PNG at the slide's
+   pixels with its dpi written in (pHYs), drawn in color with the image's own embedded font; black and white with no
+   status color; a technical one at the size the caption says; the SVG as previewed; the print tab for a PDF, which
+   prints to one page of the slide's size; Copy image on the clipboard; a view-only lead exports too; present mode
+   has no button; and nothing is ever written. */
+function pngRead(buf) {
+  const crc = (b) => { if (typeof zlib.crc32 === 'function') return zlib.crc32(b) >>> 0; let c, r = 0xFFFFFFFF; for (let n = 0; n < b.length; n++) { c = (r ^ b[n]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; r = (r >>> 8) ^ c; } return (r ^ 0xFFFFFFFF) >>> 0; };
+  if (![137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => buf[i] === b)) return null;
+  const out = { types: [], crcOk: true, idat: [] };
+  for (let i = 8; i < buf.length;) {
+    const len = buf.readUInt32BE(i), type = buf.slice(i + 4, i + 8).toString('latin1'), data = buf.slice(i + 8, i + 8 + len);
+    if (buf.readUInt32BE(i + 8 + len) !== crc(buf.slice(i + 4, i + 8 + len))) out.crcOk = false;
+    if (out.types[out.types.length - 1] !== type) out.types.push(type);
+    if (type === 'IHDR') { out.w = data.readUInt32BE(0); out.h = data.readUInt32BE(4); out.depth = data[8]; out.ctype = data[9]; }
+    if (type === 'pHYs') { out.ppmX = data.readUInt32BE(0); out.ppmY = data.readUInt32BE(4); out.unit = data[8]; }
+    if (type === 'IDAT') out.idat.push(data);
+    i += 12 + len;
+  }
+  return out;
+}
+/* the pixels, unfiltered (8-bit RGB or RGBA, as a canvas writes them) */
+function pngPixels(info) {
+  const bpp = info.ctype === 6 ? 4 : info.ctype === 2 ? 3 : 0;
+  if (!bpp || info.depth !== 8) return null;
+  const raw = zlib.inflateSync(Buffer.concat(info.idat)), stride = info.w * bpp, px = Buffer.alloc(info.h * stride);
+  for (let y = 0; y < info.h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[dst + x - bpp] : 0, b = y ? px[dst - stride + x] : 0, c = x >= bpp && y ? px[dst - stride + x - bpp] : 0;
+      let v = raw[src + x];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      px[dst + x] = v & 255;
+    }
+  }
+  /* how many pixels are near each colour asked for, how many are white, how many dark in a box */
+  return {
+    near(hex, d) { const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16); let n = 0; for (let i = 0; i < px.length; i += bpp) if (Math.abs(px[i] - r) <= d && Math.abs(px[i + 1] - g) <= d && Math.abs(px[i + 2] - b) <= d) n++; return n; },
+    white() { let n = 0; for (let i = 0; i < px.length; i += bpp) if (px[i] === 255 && px[i + 1] === 255 && px[i + 2] === 255) n++; return n / (info.w * info.h); },
+    dark(x1, y1, x2, y2) { let n = 0; for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) { const i = (y * info.w + x) * bpp; if (px[i] + px[i + 1] + px[i + 2] < 240) n++; } return n; }
+  };
+}
+add('Planning: Export image: a real PNG, SVG and print page, the clipboard, view only, present mode, nothing written', async () => {
+  let r = await page(FILES.planning + '?tab=gantt', { context: { acceptDownloads: true } });
+  await r.page.waitForLoadState('networkidle');
+  const p = r.page;
+  await p.getByRole('button', { name: 'Export image' }).click();
+  const dlg = p.locator('[aria-label="Editor"]');
+  const img = dlg.locator('img.pex-img');
+  await img.waitFor({ timeout: 15000 });
+  await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  T.eq('the preview: the drawing, a slide', await img.evaluate((i) => [i.naturalWidth, i.naturalHeight]), [1920, 1080]);
+  const caption = async () => [(await dlg.locator('.pex-file').innerText()).trim(), (await dlg.locator('.pex-cap .sub').innerText()).trim()];
+  const [fileName, dims] = await caption();
+  T.ok(/^rd-roadmap-\d{4}-\d{2}-\d{2}\.png$/.test(fileName) && dims === '3840 × 2160 px, 288 dpi: a 16:9 slide page', 'the caption: ' + fileName + ', ' + dims);
+  /* the embedded font is what draws the text: without its @font-face the same drawing comes out different */
+  const font = await p.evaluate(async () => {
+    const svg = decodeURIComponent(document.querySelector('img.pex-img').src.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
+    const noFont = svg.replace(/@font-face\{[^}]*\}/g, '');
+    const draw = (s) => new Promise((res, rej) => { const im = new Image(); im.onload = () => setTimeout(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 960, 540); res(g.getImageData(0, 0, 960, 540).data); }, 150); im.onerror = () => rej(new Error('no image')); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); });
+    const a = await draw(svg), b = await draw(noFont);
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
+    return { faces: (svg.match(/@font-face/g) || []).length, left: (noFont.match(/@font-face/g) || []).length, n: n };
+  });
+  T.ok(font.faces === 2 && font.left === 0 && font.n > 2000, 'the image’s own font draws its text (' + font.n + ' pixels differ without it)');
+  /* Download PNG */
+  const [d1] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
+  T.eq('saved under the caption’s name', d1.suggestedFilename(), fileName);
+  const png = pngRead(fs.readFileSync(await d1.path()));
+  T.eq('a PNG at 3840 × 2160, its dpi right after its header, every CRC good', png && [png.w, png.h, png.types.slice(0, 2), png.ppmX, png.ppmY, png.unit, png.crcOk], [3840, 2160, ['IHDR', 'pHYs'], 11339, 11339, 1, true]);
+  const px = pngPixels(png);
+  const white = px.white();
+  T.ok(white > 0.6 && white < 0.98, 'drawn on white: ' + Math.round(white * 100) + '% white');
+  T.ok(px.near('#B4352A', 10) > 200 && px.near('#C98A16', 10) > 200 && px.near('#12784A', 10) > 100, 'off track, at risk and done in their colours');
+  T.ok(px.dark(140, 130, 700, 200) > 2000, 'the title is there, in dark ink');
+  await waitText(r, 'Downloaded ' + fileName + ', 3840 × 2160.');
+  /* black and white */
+  await dlg.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Black and white' }).click();
+  const [d2] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
+  const bw = pngPixels(pngRead(fs.readFileSync(await d2.path())));
+  T.eq('black and white: no status colour anywhere', [bw.near('#B4352A', 24), bw.near('#C98A16', 24), bw.near('#12784A', 24)], [0, 0, 0]);
+  await dlg.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Color', exact: true }).click();
+  /* the technical image, at the size its caption says */
+  await dlg.getByRole('button', { name: /^Technical audience/ }).click();
+  await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === 2400; }, null, { timeout: 15000 });
+  const [tFile, tDims] = await caption();
+  const m = /^(\d+) × (\d+) px, (\d+) dpi: twice the drawing$/.exec(tDims);
+  T.ok(!!m && /^rd-plan-full-gantt-\d{4}-\d{2}-\d{2}\.png$/.test(tFile), 'technical: ' + tFile + ', ' + tDims);
+  const [d3] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
+  const tp = pngRead(fs.readFileSync(await d3.path()));
+  T.eq('technical: the PNG the caption promised', m && [d3.suggestedFilename(), tp.w, tp.h, tp.ppmX], [tFile, Number(m[1]), Number(m[2]), Math.round(Number(m[3]) / 0.0254)]);
+  T.ok(tp.w * tp.h <= 16777216, 'within what an iPad’s canvas holds');
+  await dlg.getByRole('button', { name: /^General audience/ }).click();
+  /* SVG */
+  await dlg.getByRole('group', { name: 'File' }).getByRole('button', { name: 'SVG' }).click();
+  const [d4] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download SVG' }).click()]);
+  const svgFile = fs.readFileSync(await d4.path(), 'utf8');
+  const shown = await img.evaluate((i) => decodeURIComponent(i.src.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')));
+  T.eq('the SVG: the drawing in the preview, byte for byte', [d4.suggestedFilename(), svgFile === shown, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1920" height="1080"/.test(svgFile)], [fileName.replace(/\.png$/, '.svg'), true, true]);
+  /* PDF: the print page in a new tab, one page the slide's size */
+  await dlg.getByRole('group', { name: 'File' }).getByRole('button', { name: 'PDF' }).click();
+  const [pop] = await Promise.all([p.waitForEvent('popup'), dlg.getByRole('button', { name: 'Save as PDF' }).click()]);
+  await pop.waitForLoadState('load');
+  await pop.waitForFunction(() => { const i = document.querySelector('img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  const pi = await pop.evaluate(() => ({ title: document.title, rules: [...document.styleSheets].map((x) => [...x.cssRules].map((c) => c.cssText).join(' ')).join(' '), w: document.querySelector('img').naturalWidth }));
+  T.eq('the print page: titled for the file, the slide’s page, the drawing', [pi.title, /@page\s*\{\s*size:\s*13\.333in 7\.5in;\s*margin:\s*0(px)?;?\s*\}/.test(pi.rules), pi.w], [fileName.replace(/\.png$/, ''), true, 1920]);
+  const pdf = (await pop.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
+  const box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(pdf);
+  T.ok(!!box && Math.abs(Number(box[1]) - 960) < 1.5 && Math.abs(Number(box[2]) - 540) < 1.5 && (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'it prints to one page, 13.33 × 7.5 in: ' + (box ? box[1] + ' × ' + box[2] + ' pt' : 'no MediaBox'));
+  await waitText(r, 'The print dialog opens in a new tab, set to a 16:9 slide page. Choose Save as PDF.');
+  await pop.close();
+  await dlg.getByRole('group', { name: 'File' }).getByRole('button', { name: 'PNG' }).click();
+  /* Copy image */
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await dlg.getByRole('button', { name: 'Copy image' }).click();
+  await waitText(r, 'Copied the image, 3840 × 2160. Paste it into a slide, an email or a chat.');
+  const clip = await p.evaluate(async () => { const items = await navigator.clipboard.read(); const b = await items[0].getType('image/png'); const bm = await createImageBitmap(b); return [items[0].types.indexOf('image/png') >= 0, bm.width, bm.height]; });
+  T.eq('on the clipboard: the PNG', clip, [true, 3840, 2160]);
+  T.eq('the choices kept in this browser, the line under the title not', await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('rd_gantt_export') || '{}')['corey@celadyne.com'] || {}; return [v.aud, v.fmt, v.colors, 'sub' in v]; }), ['general', 'png', 'color', false]);
+  T.eq('nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  /* a lead sees the plan view only, and exports it */
+  r = await page(FILES.planning + '?tab=gantt', { hubSession: LEAD, context: { acceptDownloads: true } });
+  await waitText(r, 'View only');
+  await r.page.getByRole('button', { name: 'Export image' }).click();
+  const dl2 = r.page.locator('[aria-label="Editor"]');
+  await r.page.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  const [d5] = await Promise.all([r.page.waitForEvent('download'), dl2.getByRole('button', { name: 'Download PNG' }).click()]);
+  T.eq('view only: exported', [d5.suggestedFilename(), pngRead(fs.readFileSync(await d5.path())).w], [fileName, 3840]);
+  T.eq('view only: nothing written', stateWrites(r).length, 0);
+  T.eq('view only: no errors', clean(r), []);
+  await r.close();
+  r = await page(FILES.planning + '?present&tab=gantt');
+  await r.page.waitForLoadState('networkidle');
+  await r.page.getByRole('button', { name: 'Exit present mode' }).waitFor({ timeout: 15000 });
+  T.eq('present mode: no Export image', await r.page.getByRole('button', { name: 'Export image' }).count(), 0);
+  await r.close();
+});
+
 /* ---------------------------------------------------------------------------------------------- Execution */
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');

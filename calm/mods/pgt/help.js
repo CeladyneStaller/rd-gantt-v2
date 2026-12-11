@@ -8,6 +8,7 @@ HELP.words({
   'pgt.showPaused': { label: 'Paused', does: 'Show or hide the paused and deprioritized milestones. They’re counted here.', page: 'gantt', group: 'The toolbar' },
   'pgt.showTent': { label: 'Tentative', does: 'Show or hide tentative goals. They’re hatched, with no projection or slip, until committed.', page: 'gantt', group: 'The toolbar' },
   'pgt.showDropped': { label: 'Dropped', does: 'Show or hide the goals that were dropped. They’re dotted.', page: 'gantt', group: 'The toolbar' },
+  'pgt.export': { label: 'Export image', does: 'Make an image of the Gantt to share: a roadmap for a general audience, or the full Gantt for a technical one. It follows the Gantt’s filters and Timeframe.', find: 'export, share, picture, png, pdf, slide, print, download, roadmap', page: 'gantt', group: 'The toolbar' },
   'pgt.timeframe': { label: 'Timeframe', does: 'Limit the chart to the quarters picked below, with a week of slack each side. Off, the chart spans all the work.', find: 'one quarter, a quarter, date range, zoom', page: 'gantt', group: 'Timeframe' },
   'pgt.tfYear': { label: 'A year', does: 'Pick the whole year’s quarters, or clear them.', page: 'gantt', group: 'Timeframe' },
   'pgt.tfQuarter': { label: 'A quarter', does: 'Add this quarter to the timeframe, or take it out. The chart spans the quarters picked.', page: 'gantt', group: 'Timeframe' },

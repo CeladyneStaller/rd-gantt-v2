@@ -1,0 +1,44 @@
+# mods/pex: Export image (Planning's Gantt)
+
+Built December 11, 2026 from the approved mockup (Design canvas "Planning: Gantt export"; claude/gantt-export.md).
+Decided: E-1 lanes by initiative for a general audience, E-2 PDF through the print dialog, E-3 tentative goals left out
+of a general image unless ticked.
+
+## The button and the dialog
+- [x] "Export image" at the right of the Gantt toolbar's first row (mods/pgt/slot-gantt.html). Everyone who sees the
+      Gantt can export, view-only people too: it writes nothing. Present mode hides it with the rest of the toolbar.
+- [x] A dialog sheet (`pex.dlg`, widened to 1300 px): the options on the left, the image itself on the right, its file
+      name and pixel size under it, and notes (shrunk to fit, tentative goals left out).
+- [x] The subtitle says what the image holds: the Gantt's filters, Timeframe and Active only, or "the whole plan".
+- [x] Who it's for: General or Technical, each with its own layout, options, title and size.
+- [x] General: milestones, status in words, work running late, owners, tentative goals, the As of line.
+- [x] Technical: rows (initiatives, objectives, all work), stage-gates, key result steps, boards, columns, slip,
+      tentative goals, the As of line.
+- [x] Words: title, the line under it (written from the date and the filters until changed), Mark it confidential.
+- [x] Size: Slide 16:9, Letter, A4, Fit the rows. Colors: Color, Black and white. File: PNG, SVG, PDF.
+- [x] Copy image and Download (Download PNG, Download SVG, Save as PDF), off when there is nothing to show.
+- [x] The choices are kept in this browser per person (`rd_gantt_export`), except the line under the title.
+
+## The images
+- [x] General: a lane per initiative, grouped by division; objectives as bars with their name, status word and icon,
+      and dates, wrapped to two even lines inside the bar when they fit, else beside it; bars packed into rows so no
+      bar or words touch; milestones on the fewest lines above the bars, each label left or right of its diamond;
+      slip hatched with "now ends"; counts by status; the As of line under the bars; How to read it; the source line.
+- [x] Technical: the Gantt's rows at the chosen detail (PGT.model, PGT.collapseMap); owner, start, end, slip, score
+      and status columns; the Gantt's marks; a two-line legend of the marks used; the exporter named in the footer.
+- [x] A milestone its KPIs reached is drawn reached at its planned date, with no forecast or slip.
+- [x] Status is never color alone; black and white puts a patterned cap at each bar's start.
+- [x] A slide or page that can't hold it shrinks to fit (a note under 97%); spare room goes between the lanes.
+- [x] Fonts embedded (Instrument Sans 400 and 600, latin); text laid out by the font's own advance widths.
+
+## Files
+- [x] PNG: the SVG drawn on a canvas at 3840 × 2160 (288 dpi) for a slide, 300 dpi for a page, twice the drawing
+      (192 dpi) for Fit the rows, with a pHYs chunk so slides and documents place it at its size.
+- [x] SVG: the drawing itself. PDF: a page of its own in a new tab, `@page` set to the size, that opens the print
+      dialog; a refused tab says so.
+- [x] Copy image: the PNG on the clipboard (ClipboardItem with the promise, inside the click); a refusal says so.
+
+## Tests
+- test/pex.js: the renderer against the sample engine, layout rules, sizes, files, mutants.
+- test/sc_pex.js: the dialog on Planning's board, clicking its real controls.
+- test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser.

@@ -1,0 +1,60 @@
+<!-- ======================= Export image (December 11, claude/gantt-export.md): a dialog over the Gantt ======================= -->
+<sc-if value="{{pex.dlg}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <div class="sh-title"><h2>{{pex.dlg.title}}</h2><span class="sub">{{pex.dlg.scope}}</span></div>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.dismissSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body pex-body">
+    <div class="pex-opts">
+      <section class="pex-sec" aria-label="Who it’s for">
+        <h3>Who it’s for</h3>
+        <div class="pex-auds" role="group" aria-label="Who it’s for">
+          <sc-for list="{{pex.dlg.auds}}" as="a" hint-placeholder-count="2">
+            <button data-help="pex.aud" class="{{a.cls}}" type="button" aria-pressed="{{a.on}}" onClick="{{a.pick}}"><span class="pex-audt">{{a.label}}</span><span class="pex-audd">{{a.desc}}</span></button>
+          </sc-for>
+        </div>
+      </section>
+      <section class="pex-sec" aria-label="What it shows">
+        <h3>What it shows</h3>
+        <sc-if value="{{pex.dlg.isTech}}" hint-placeholder-val="{{false}}">
+          <div class="pex-line"><span class="pex-lab">Rows</span>
+            <div class="seg" role="group" aria-label="Rows"><sc-for list="{{pex.dlg.levels}}" as="l" hint-placeholder-count="3"><button data-help="pex.level" type="button" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for></div>
+          </div>
+        </sc-if>
+        <div class="pex-checks">
+          <sc-for list="{{pex.dlg.checks}}" as="c" hint-placeholder-count="5">
+            <label class="check pex-check"><input class="cb" type="checkbox" checked="{{c.on}}" onChange="{{c.toggle}}"><span class="pex-ct"><span>{{c.label}}</span><sc-if value="{{c.hasHint}}" hint-placeholder-val="{{false}}"><span class="hint">{{c.hint}}</span></sc-if></span></label>
+          </sc-for>
+        </div>
+      </section>
+      <section class="pex-sec" aria-label="Words">
+        <h3>Words</h3>
+        <label class="fld">Title<input class="in" value="{{pex.dlg.titleV}}" placeholder="{{pex.dlg.titlePh}}" onChange="{{pex.dlg.onTitle}}"></label>
+        <label class="fld">Line under the title<input class="in" value="{{pex.dlg.subV}}" placeholder="{{pex.dlg.subPh}}" onChange="{{pex.dlg.onSub}}"></label>
+        <label class="check"><input class="cb" type="checkbox" checked="{{pex.dlg.conf}}" onChange="{{pex.dlg.toggleConf}}">Mark it confidential</label>
+      </section>
+      <section class="pex-sec" aria-label="Size and file">
+        <h3>Size and file</h3>
+        <div class="pex-line"><span class="pex-lab">Size</span><div class="seg pex-wrapseg" role="group" aria-label="Size"><sc-for list="{{pex.dlg.sizes}}" as="z" hint-placeholder-count="4"><button data-help="pex.size" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
+        <div class="pex-line"><span class="pex-lab">Colors</span><div class="seg" role="group" aria-label="Colors"><sc-for list="{{pex.dlg.colors}}" as="z" hint-placeholder-count="2"><button data-help="pex.colors" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
+        <div class="pex-line"><span class="pex-lab">File</span><div class="seg" role="group" aria-label="File"><sc-for list="{{pex.dlg.fmts}}" as="z" hint-placeholder-count="3"><button data-help="pex.fmt" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
+        <div class="hint">{{pex.dlg.fmtHint}}</div>
+      </section>
+    </div>
+    <div class="pex-prev" aria-label="Preview">
+      <div class="pex-stage">
+        <sc-if value="{{pex.dlg.hasImg}}" hint-placeholder-val="{{true}}"><img class="pex-img" src="{{pex.dlg.src}}" alt="{{pex.dlg.alt}}"></sc-if>
+        <sc-if value="{{pex.dlg.empty}}" hint-placeholder-val="{{false}}"><div class="empty">{{pex.dlg.emptyText}}</div></sc-if>
+      </div>
+      <div class="pex-cap"><span class="pex-file">{{pex.dlg.file}}</span><span class="sub">{{pex.dlg.dims}}</span></div>
+      <sc-if value="{{pex.dlg.hasNotes}}" hint-placeholder-val="{{false}}">
+        <sc-for list="{{pex.dlg.notes}}" as="n" hint-placeholder-count="1"><div class="note pex-note">{{n.t}}</div></sc-for>
+      </sc-if>
+    </div>
+  </div>
+  <div class="sh-foot">
+    <span class="sub grow">{{pex.dlg.remember}}</span>
+    <button data-help="pex.copy" class="btn" type="button" disabled="{{pex.dlg.off}}" data-off="{{pex.dlg.offWhy}}" onClick="{{pex.dlg.copy}}">Copy image</button>
+    <button data-help="pex.download" class="btn pri" type="button" disabled="{{pex.dlg.off}}" data-off="{{pex.dlg.offWhy}}" onClick="{{pex.dlg.download}}">{{pex.dlg.dlLabel}}</button>
+  </div>
+</sc-if>

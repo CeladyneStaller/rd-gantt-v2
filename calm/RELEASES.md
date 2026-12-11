@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-11 · Export the Gantt as an image
+apps: planning
+show: pgt.export
+Export image, at the right of the Gantt’s toolbar, makes a picture of the plan to share. For a general audience it draws a roadmap: a lane per initiative, each objective a bar that says how it’s doing in words, with its milestones above. For a technical audience it draws the full Gantt with owner, dates, slip, score and status. It holds what the Gantt shows, filters and Timeframe included. Pick a slide, Letter, A4 or the rows’ own height, color or black and white, and PNG, SVG or PDF, or copy it. Anyone who can see the plan can export it.
+
 ## 2026-12-09 · Faster pages
 apps: execution, sales, my projects, planning, orders, product spec
 quiet: yes

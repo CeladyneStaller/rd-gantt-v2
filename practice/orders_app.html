@@ -9668,6 +9668,36 @@ class Component extends DCLogic {
     if (p && typeof p.then === 'function') p.then(() => this.toast(okMsg || 'Copied.', 'ok'), fail);
     else fail();
   }
+  /* files the page hands over (December 11, the Gantt's Export image): a download, an image on the clipboard, a page
+     in a new tab. Each answers whether the browser took it; none touches the page's own UI. */
+  downloadBlob(blob, name) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');   // never shown: only clicked
+      a.href = url; a.download = String(name || 'download'); a.rel = 'noopener';
+      a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* already gone */ } }, 60000);
+      return true;
+    } catch (e) { return false; }
+  }
+  /* an image on the clipboard, given the promise of its PNG (passed at once, inside the click, as Safari requires) */
+  copyImage(pngPromise, okMsg, failMsg) {
+    const fail = () => this.toast(failMsg || 'Copying the image didn’t work here.', 'err');
+    let p = null;
+    try {
+      const cb = window.navigator && window.navigator.clipboard;
+      if (cb && typeof cb.write === 'function' && typeof ClipboardItem !== 'undefined') p = cb.write([new ClipboardItem({ 'image/png': pngPromise })]);
+    } catch (e) { p = null; }
+    if (p && typeof p.then === 'function') p.then(() => this.toast(okMsg || 'Copied.', 'ok'), fail);
+    else { if (pngPromise && typeof pngPromise.catch === 'function') pngPromise.catch(() => {}); fail(); }
+  }
+  /* a page of our own in a new tab (a print or a PDF): false when the browser refused the tab */
+  printHtml(html) {
+    let w = null;
+    try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (!w || !w.document) return false;
+    try { w.document.open(); w.document.write(String(html)); w.document.close(); return true; } catch (e) { return false; }
+  }
 
   /* --------------------------------------------------------------- menus */
   isMenu(id) { return this.state.menu === id; }

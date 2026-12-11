@@ -15,8 +15,8 @@
     "words": "ea131cf19b96b1ce"
   },
   "apps/plan": {
-    "code": "d497efe269e04bbb",
-    "day": "2026-12-09",
+    "code": "3bcc72e146b3f7a7",
+    "day": "2026-12-11",
     "words": "42ca815cbf2fbc72"
   },
   "apps/spec": {
@@ -25,8 +25,8 @@
     "words": "376e3214f243d0f3"
   },
   "apps/usage": {
-    "code": "158479ea3f6bb43b",
-    "day": "2026-12-09",
+    "code": "d326eb27b07e8250",
+    "day": "2026-12-11",
     "words": "c376a4b0614e6ef3"
   },
   "mods/etb": {
@@ -84,10 +84,15 @@
     "day": "2026-12-09",
     "words": "47e0f1c1eb17da69"
   },
+  "mods/pex": {
+    "code": "b5507cea0997185b",
+    "day": "2026-12-11",
+    "words": "3f28c29e8e67873e"
+  },
   "mods/pgt": {
-    "code": "fc3cc49bd612bbcc",
-    "day": "2026-12-09",
-    "words": "2099d7e6e4ce2197"
+    "code": "eb572dba1506d175",
+    "day": "2026-12-11",
+    "words": "1def49c0806402cb"
   },
   "mods/plk": {
     "code": "ff76398e0a38fd45",

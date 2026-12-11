@@ -1,0 +1,11 @@
+/* mods/pex: the words of Planning's Export image (December 11). Exporting writes nothing: everyone who sees the Gantt
+   can export it. Its button on the Gantt's toolbar is pgt.export (mods/pgt/help.js). */
+HELP.words({
+  'pex.aud': { label: 'Who it’s for', does: 'General: a roadmap with a lane per initiative and status in words. Technical: every row, with owners, dates, slip and scores.', page: 'gantt', group: 'Export image' },
+  'pex.level': { label: 'Rows', does: 'How deep the technical image goes: initiatives, objectives, or all their work.', page: 'gantt', group: 'Export image' },
+  'pex.size': { label: 'Size', does: 'A slide, a Letter or A4 page, or as tall as the rows need.', page: 'gantt', group: 'Export image' },
+  'pex.colors': { label: 'Colors', does: 'Color, or black and white for printing: status then shows as patterns, icons and words.', page: 'gantt', group: 'Export image' },
+  'pex.fmt': { label: 'File', does: 'PNG for slides, email and chat; SVG for design tools; PDF through your browser’s print dialog, in a new tab.', page: 'gantt', group: 'Export image' },
+  'pex.copy': { label: 'Copy image', does: 'Copy the image, to paste into a slide, an email or a chat.', off: 'Nothing to copy: the image is empty. Clear a filter or widen the Timeframe on the Gantt.', page: 'gantt', group: 'Export image' },
+  'pex.download': { label: 'Download', does: 'Save the image as a file, named for its title and the plan’s date. For a PDF it opens the print dialog in a new tab.', off: 'Nothing to save: the image is empty. Clear a filter or widen the Timeframe on the Gantt.', page: 'gantt', group: 'Export image' }
+});

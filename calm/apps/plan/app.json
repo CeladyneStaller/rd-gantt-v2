@@ -19,11 +19,13 @@
     "pst",
     "ped",
     "pgt",
+    "pex",
     "pms",
     "ptg",
     "plk",
     "okrl",
     "plyr"
   ],
-  "flags": []
+  "flags": [],
+  "help": true
 }

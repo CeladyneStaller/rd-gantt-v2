@@ -294,6 +294,7 @@ s.step('New: a button a note shows gets New on its card for 21 days from the not
   const k = top.show[0];
   const was = s.c.D.today;
   const at = (iso) => { s.c.D.today = H.dayOf(iso); s.render(); hover(null); s.advance(T.hide); hover(atKey(k)); s.advance(T.show); return card() && card().isNew; };
+  if (!s.has('key:' + k) && H.word(k) && H.word(k).page) goPage(H.word(k).page);   /* the button may be on another page (December 11: the Gantt's Export image) */
   if (!s.has('key:' + k)) { s.ok(true, k + ' is not on this page'); return; }
   s.eq('the note’s day: New', at(top.date), true);
   const d21 = new Date(Date.parse(top.date + 'T00:00:00Z') + 21 * 86400000).toISOString().slice(0, 10);

@@ -14,6 +14,7 @@
         <sc-if value="{{pgt.hasTent}}" hint-placeholder-val="{{false}}"><button data-help="pgt.showTent" class="{{pgt.tentCls}}" type="button" aria-pressed="{{pgt.tentOn}}" onClick="{{pgt.toggleTent}}">{{pgt.tentLabel}}</button></sc-if>
         <sc-if value="{{pgt.hasDropped}}" hint-placeholder-val="{{false}}"><button data-help="pgt.showDropped" class="{{pgt.droppedCls}}" type="button" aria-pressed="{{pgt.droppedOn}}" onClick="{{pgt.toggleDropped}}">{{pgt.droppedLabel}}</button></sc-if>
         <button data-help="pgt.timeframe" class="{{pgt.tfCls}}" type="button" aria-pressed="{{pgt.tfOn}}" onClick="{{pgt.toggleTf}}">Timeframe</button>
+        <button data-help="pgt.export" class="btn sm push pgt-export" type="button" onClick="{{pex.open}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"></path><path d="M7.5 10.5L12 15l4.5-4.5"></path><path d="M5 19.5h14"></path></svg>Export image</button>
       </div>
       <div class="{{pgt.tfGridCls}}" role="group" aria-label="Timeframe quarters">
         <sc-for list="{{pgt.years}}" as="y" hint-placeholder-count="2">
