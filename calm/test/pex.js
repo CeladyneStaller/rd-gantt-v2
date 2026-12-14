@@ -83,7 +83,7 @@ function noOverlaps(label, out) {
     if (t.inside && !(t.x1 >= b.x1 + 10 && t.x2 <= b.x2 - 7.5)) bad.push(t.id + '’s words leave its bar');
     if (!t.inside && !(t.x1 >= b.x2 - 0.5 || t.x2 <= b.x1 + 0.5)) bad.push(t.id + '’s words sit on its bar');
   });
-  out.boxes.forEach((b) => { if (b.x1 < 72 - 0.5 || b.x2 > out.w - 31.5 || b.y2 > out.natH - 96) bad.push(b.kind + ' ' + b.id + ' outside the drawing: ' + [b.x1, b.x2, b.y2].map(Math.round).join(',')); });
+  out.boxes.forEach((b) => { if (b.x1 < 72 - 0.5 || b.x2 > out.layoutW - 31.5 || b.y2 > out.natH - 96) bad.push(b.kind + ' ' + b.id + ' outside the drawing: ' + [b.x1, b.x2, b.y2].map(Math.round).join(',')); });
   s.eq(label, bad, []);
 }
 const byId = (key, id) => (ctx().P[key] || []).find((x) => x.id === id);
@@ -126,6 +126,12 @@ s.step('the options: the defaults, then a person’s own choices from this brows
   s.eq('the ends of the range kept', PEX.opts(C).ratio, { w: 0.1, h: 99 });
   STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { ratio: 'tall' } });
   s.eq('a shape that isn’t one: 2:3', PEX.opts(C).ratio, { w: 2, h: 3 });
+  /* Scale: Fill or Fit, Fill by default (December 14) */
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { size: { general: 'letter' } } });
+  s.eq('choices kept before Scale existed: Fill', PEX.opts(C).scale, 'fill');
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { scale: 'fit' } });
+  s.eq('Fit kept', PEX.opts(C).scale, 'fit');
+  ['stretch', '100%', '', null, true, 0].forEach((v) => { STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { scale: v } }); s.eq('a scale that isn’t one (' + JSON.stringify(v) + '): Fill', PEX.opts(C).scale, 'fill'); });
   PEX.keep(C, { ratio: { w: 16, h: 10 } });
   s.eq('kept with the other choices', [JSON.parse(STORE.rd_gantt_export)['corey@celadyne.com'].ratio, PEX.opts(C).ratio], [{ w: 16, h: 10 }, { w: 16, h: 10 }]);
   STORE.rd_gantt_export = JSON.stringify({ 'priya@celadyne.com': { fmt: 'svg' } });
@@ -254,7 +260,7 @@ s.step('general: nothing touches anything else, on every size and with every opt
 });
 
 s.step('general: owners, status words, the As of line and Confidential each do what they say', () => {
-  const ow = R({ general: { owners: true } });
+  const ow = R({ general: { owners: true }, scale: 'fit' });
   const owT = T(ow);
   const want = ctx().P.objectives.map((o) => (Array.isArray(o.owner) ? o.owner : o.owner ? [o.owner] : []).map((e) => F.name(e)).join(', ')).filter(Boolean);
   s.ok(want.length > 0, 'the sample names owners');
@@ -262,6 +268,9 @@ s.step('general: owners, status words, the As of line and Confidential each do w
   s.ok(T(R()).every((t) => want.indexOf(t) < 0), 'not unless ticked');
   s.ok(ow.scale < 0.97 && Math.abs(ow.scale - 1080 / ow.natH) < 1e-9, 'owners make it taller than a slide: shrunk to fit');
   s.eq('and it says so', ow.notes, ['Shrunk to ' + Math.round(1080 / ow.natH * 100) + '% to fit a slide. Fit the rows keeps the full size.']);
+  const owF = R({ general: { owners: true } });
+  s.ok(owF.layoutW > 1920 && Math.abs(owF.scale - 1920 / owF.layoutW) < 1e-9 && owF.scale > ow.scale, 'Fill, the default: laid out ' + owF.layoutW + ' wide and drawn across the slide, text at ' + Math.round(owF.scale * 100) + '%, more than Fit’s ' + Math.round(ow.scale * 100) + '%');
+  s.eq('owners there too', want.filter((w) => T(owF).indexOf(w) < 0), []);
   s.eq('Fit the rows: no shrinking', R({ general: { owners: true }, size: { general: 'fit' } }).notes, []);
   const ns = R({ general: { status: false } });
   const nsT = T(ns);
@@ -302,7 +311,7 @@ s.step('tentative goals: left out of a general image unless included, hatched on
   s.eq('the engine has it tentative', PTG.status(ctx().P, 'initiative', 'INIT-FC-01'), 'tentative');
   const out = R();
   s.ok(out.lanes.every((l) => l.id !== 'INIT-FC-01'), 'left out');
-  s.eq('and said so', out.notes, ['1 tentative goal left out. Choose Include, under Tentative, to show them hatched.']);
+  s.eq('and said so', out.notes.filter((n) => /left out/.test(n)), ['1 tentative goal left out. Choose Include, under Tentative, to show them hatched.']);
   s.eq('counted without it', out.counts, { ok: 0, warn: 1, bad: 5, none: 1, done: 0, tent: 0 });
   const tin = R({ general: { tent: 'in' } });
   const lane = tin.lanes.find((l) => l.id === 'INIT-FC-01');
@@ -514,13 +523,13 @@ s.step('tentative goals only, general: each in its initiative’s lane, a commit
   s.eq('counted: two tentative', out.counts, { ok: 0, warn: 0, bad: 0, none: 0, done: 0, tent: 2 });
   s.eq('their words: tentative, and when it’s decided', ['OBJ-EL-2027Q1-01', 'OBJ-BD-2027Q1-01'].map((id) => out.boxes.find((b) => b.kind === 'text' && b.id === id).line2), ['Tentative, decide by ' + F.day(TODAY + 60), 'Tentative, decide by ' + F.day(TODAY + 45)]);
   s.eq('the key: no status to explain, so no On track', out.legend, ['Tentative: not committed yet', 'As of ' + F.day(TODAY)]);
-  s.eq('the line under the title says so; nothing left out to note', [texts(out.svg)[1].t, out.notes], ['Tentative goals only, as of October 13, 2026', []]);
+  s.eq('the line under the title says so; nothing left out to note', [texts(out.svg)[1].t, out.notes.filter((n) => /left out/.test(n))], ['Tentative goals only, as of October 13, 2026', []]);
   s.ok(out.svg.indexOf('fill="url(#pxTent)"') >= 0, 'hatched');
   noOverlaps('tentative goals only', out);
   const inc = R({ general: { tent: 'in' } });
   s.ok(inc.lanes.length === 5 && drawn(inc).length === 10 && inc.legend.indexOf('On track') === 0, 'Include: the whole plan, tentative goals hatched, On track explained though none is');
   const lo = R();
-  s.eq('Leave out: all three left out, and said so', [drawn(lo).indexOf('OBJ-BD-2027Q1-01'), msDrawn(lo).indexOf('MS-FC-01-02'), lo.lanes.some((l) => l.id === 'INIT-EL-02'), lo.notes], [-1, -1, false, ['3 tentative goals left out. Choose Include, under Tentative, to show them hatched.']]);
+  s.eq('Leave out: all three left out, and said so', [drawn(lo).indexOf('OBJ-BD-2027Q1-01'), msDrawn(lo).indexOf('MS-FC-01-02'), lo.lanes.some((l) => l.id === 'INIT-EL-02'), lo.notes.filter((n) => /left out/.test(n))], [-1, -1, false, ['3 tentative goals left out. Choose Include, under Tentative, to show them hatched.']]);
   /* a paused milestone stays hidden unless the Gantt shows paused ones; a dropped goal is never tentative */
   change((D) => { C.state.pg_showPaused = true; });
   s.eq('paused shown on the Gantt: Stack cost-down’s paused milestone, tentative with it', R({ general: { tent: 'only' } }).lanes.find((l) => l.id === 'INIT-EL-02').ms, ['MS-EL-02-01']);
@@ -578,7 +587,7 @@ s.step('tentative goals only, technical: their rows and everything under them; t
 });
 
 s.step('sizes: a slide, Letter, A4 and the rows’ own height, with the PNG’s pixels and dpi and the PDF’s page', () => {
-  const sl = R(), lt = R({ size: { general: 'letter' } }), a4 = R({ size: { general: 'a4' } }), fit = R({ size: { general: 'fit' } });
+  const sl = R({ scale: 'fit' }), lt = R({ size: { general: 'letter' }, scale: 'fit' }), a4 = R({ size: { general: 'a4' }, scale: 'fit' }), fit = R({ size: { general: 'fit' } });
   s.eq('slide', [sl.w, sl.h, sl.outW, sl.outH, sl.dpi, sl.page], [1920, 1080, 3840, 2160, 288, '13.333in 7.5in']);
   s.eq('Letter, landscape', [lt.w, lt.h, lt.outW, lt.outH, lt.dpi, lt.page, lt.scale], [1920, Math.round(1920 * 8.5 / 11), 3300, 2550, 300, '11in 8.5in', 1]);
   s.eq('A4, landscape', [a4.w, a4.h, a4.outW, a4.outH, a4.dpi, a4.page, a4.scale], [1920, Math.round(1920 * 210 / 297), 3508, 2480, 300, '297mm 210mm', 1]);
@@ -589,10 +598,11 @@ s.step('sizes: a slide, Letter, A4 and the rows’ own height, with the PNG’s 
   s.ok(bottom(lt) <= lt.h - 96, 'and still ends above the legend');
   const legendY = (o) => texts(o.svg).find((x) => x.t === 'How to read it').y;
   s.ok(legendY(lt) > bottom(lt) && legendY(lt) - bottom(lt) < 120 && legendY(lt) < lt.h - 100, 'the legend follows the chart, not the foot of the page: ' + Math.round(legendY(lt)) + ' of ' + lt.h);
+  [['slide', sl], ['letter', lt], ['a4', a4]].forEach((p) => { const f = R({ size: { general: p[0] } }); s.eq(p[0] + ', Fill: the same page, pixels, dpi and PDF page', [f.w, f.h, f.outW, f.outH, f.dpi, f.page], [p[1].w, p[1].h, p[1].outW, p[1].outH, p[1].dpi, p[1].page]); });
 });
 
 s.step('a slide that can’t hold it shrinks to fit, and says so; Fit the rows never shrinks', () => {
-  const tsl = R({ aud: 'technical', size: { technical: 'slide' } });
+  const tsl = R({ aud: 'technical', size: { technical: 'slide' }, scale: 'fit' });
   s.eq('technical on a slide', [tsl.w, tsl.h], [2400, 1350]);
   s.ok(tsl.scale < 0.97 && Math.abs(tsl.scale - 1350 / tsl.natH) < 1e-9, 'shrunk to the slide');
   s.eq('the note', tsl.notes, ['Shrunk to ' + Math.round(1350 / tsl.natH * 100) + '% to fit a slide. Fit the rows keeps the full size.']);
@@ -607,7 +617,7 @@ s.step('a slide that can’t hold it shrinks to fit, and says so; Fit the rows n
 
 /* Custom (December 11, R-1 A): any width : height from 4:1 to 1:2. The drawing keeps a slide's area, so its text is
    the slide's; the chart is laid out for the shape, never stretched. */
-const shape = (w, h, aud) => R(aud === 'technical' ? { aud: 'technical', size: { technical: 'custom' }, ratio: { w: w, h: h } } : { size: { general: 'custom' }, ratio: { w: w, h: h } });
+const shape = (w, h, aud, scale) => R(aud === 'technical' ? { aud: 'technical', size: { technical: 'custom' }, ratio: { w: w, h: h }, scale: scale || 'fit' } : { size: { general: 'custom' }, ratio: { w: w, h: h }, scale: scale || 'fit' });
 const fontSizes = (o) => [...new Set(texts(o.svg).map((x) => (/font-size="([\d.]+)"/.exec(x.a) || [])[1]))].sort();
 const qLabelX = (o) => texts(o.svg).find((x) => /^Q\d \d{4}$/.test(x.t)).x;
 /* the key's lines: the distinct heights of its words, from its first word down */
@@ -618,7 +628,7 @@ s.step('custom: the shape keeps a slide’s area, so its text keeps a slide’s 
   s.eq('2:3: 1176 × 1764, its PNG twice that at a slide’s 288 dpi, its page that at 288 to the inch', [g23.w, g23.h, g23.outW, g23.outH, g23.dpi, g23.page], [1176, 1764, 2352, 3528, 288, '8.17in 12.25in']);
   s.ok(Math.abs(g23.w * g23.h / (1920 * 1080) - 1) < 0.001, 'a slide’s area: ' + g23.w + ' × ' + g23.h);
   s.eq('the frame it was drawn for', [g23.frame.custom, g23.frame.name, g23.frame.clamped, g23.frame.pageWord, g23.frame.note], [true, '2:3', false, '2:3, portrait', 'a custom 2:3 shape']);
-  s.eq('16:9 is the slide, drawing for drawing', shape(16, 9).svg, R().svg);
+  s.eq('16:9 is the slide, drawing for drawing', [shape(16, 9).svg === R({ scale: 'fit' }).svg, shape(16, 9, null, 'fill').svg === R().svg], [true, true]);
   s.eq('a wide 21:9, a square, a landscape 3:2', [shape(21, 9).w, shape(21, 9).h, shape(1, 1).w, shape(1, 1).h, shape(3, 2).w, shape(3, 2).h], [2200, 943, 1440, 1440, 1764, 1176]);
   s.eq('their words', [shape(21, 9).frame.pageWord, shape(1, 1).frame.pageWord, shape(1.5, 1).frame.name], ['21:9, landscape', '1:1, square', '1.5:1']);
   const g81 = shape(8, 1), g41 = shape(4, 1), g15 = shape(1, 5), g12 = shape(1, 2);
@@ -641,9 +651,10 @@ s.step('custom: the chart laid out for the shape: narrower columns, words wrappe
   s.ok(beside(R()).length === 0 && beside(g12).length > 0, 'at 1:2 some words go beside their bars: ' + beside(g12).map((b) => b.id).join(', '));
   s.ok(beside(g12).every((b) => b.wrapW >= 160 && b.wrapW <= 380 && b.x2 <= g12.w - 32) && beside(g12).some((b) => b.wrapW < 380), 'each wrapped to the room beside its bar (380 at most, 160 at least), inside the drawing: ' + beside(g12).map((b) => Math.round(b.wrapW)).join(', '));
   change((D) => { D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-PEX-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 250, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null }); });
-  const longer = R();
+  const longer = R({ scale: 'fit' });
   s.ok(beside(longer).length >= 5 && beside(longer).every((b) => b.wrapW === 380), 'on a slide, a timeline a year long: words beside their bars, 380 wide as before (' + beside(longer).length + ')');
   noOverlaps('a year long, on a slide', longer);
+  noOverlaps('a year long, on a slide, filled', R());
   noOverlaps('a year long, at 1:2', shape(1, 2));
   change((D) => { D.docs['EXEC-DIV-FC'].tasks = D.docs['EXEC-DIV-FC'].tasks.filter((t) => t.id !== 'TSK-PEX-SOAK'); });
   /* the counts: beside the title while they fit, under it when not */
@@ -656,7 +667,7 @@ s.step('custom: the chart laid out for the shape: narrower columns, words wrappe
   s.ok(yOf(t12, '10 objectives:') < yOf(t12, 'Q3 2026') - 60, 'above the quarters');
   const longT = 'Membranes and stacks, the year ahead';
   s.eq('with the counts under it, the title has the whole width', texts(R({ size: { general: 'custom' }, ratio: { w: 1, h: 2 }, general: { title: longT } }).svg)[0].t, longT);
-  s.eq('beside them, it’s cut to the room left', texts(R({ size: { general: 'custom' }, general: { title: longT } }).svg)[0].t.slice(-1), '…');
+  s.eq('beside them, it’s cut to the room left', texts(R({ size: { general: 'custom' }, general: { title: longT }, scale: 'fit' }).svg)[0].t.slice(-1), '…');
   /* the key: one line on a slide; more where it doesn't fit, each item whole */
   s.eq('the key’s lines', [keyLines(R(), 'How to read it'), keyLines(g23, 'How to read it'), keyLines(g12, 'How to read it')], [1, 2, 2]);
   s.ok(g12.svg.indexOf('>How to read it<') >= 0 && texts(g12.svg).filter((x) => g12.legend.indexOf(x.t) >= 0 && x.y >= yOf(t12, 'How to read it')).every((x) => x.x >= 72 + 100 && x.x < g12.w - 72), 'its words start inside the drawing, after its heading');
@@ -670,7 +681,7 @@ s.step('custom: the chart laid out for the shape: narrower columns, words wrappe
   /* a year-long plan with a tentative goal included: too tall for 4:3 or 3:2, its key on two lines */
   change((D) => { D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-PEX-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 250, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null }); D.portfolio.commitState = [{ id: 'CMT-INIT-EL-02-1', kind: 'initiative', itemId: 'INIT-EL-02', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'grant', decideBy: TODAY + 60 }]; });
   [[4, 3], [3, 2], [1, 1]].forEach((r) => {
-    const o = R({ size: { general: 'custom' }, ratio: { w: r[0], h: r[1] }, general: { owners: true, tent: 'in' } });
+    const o = R({ size: { general: 'custom' }, ratio: { w: r[0], h: r[1] }, general: { owners: true, tent: 'in' }, scale: 'fit' });
     s.ok(o.scale < 0.97, r[0] + ':' + r[1] + ' shrinks: ' + o.scale.toFixed(3));
     clearOfFoot(r[0] + ':' + r[1] + ', a year long, shrunk', o, 2);
   });
@@ -700,7 +711,7 @@ s.step('custom, technical: 1800 wide at least, for its columns; its key under it
   s.eq('2:3: 1800 × 2700', [t23.w, t23.h], [1800, 2700]);
   s.eq('its PNG as near twice as 16.7 megapixels allow, the dpi with it', [t23.outW, t23.outH, t23.dpi], [Math.floor(1800 * k), Math.floor(2700 * k), Math.round(144 * k)]);
   s.eq('its page: the PNG at its dpi', t23.page, Math.round(t23.outW / t23.dpi * 100) / 100 + 'in ' + Math.round(t23.outH / t23.dpi * 100) / 100 + 'in');
-  s.eq('4:1: 3600 × 900; 16:9: the technical slide', [shape(4, 1, 'technical').w, shape(4, 1, 'technical').h, shape(16, 9, 'technical').svg === R({ aud: 'technical', size: { technical: 'slide' } }).svg], [3600, 900, true]);
+  s.eq('4:1: 3600 × 900; 16:9: the technical slide', [shape(4, 1, 'technical').w, shape(4, 1, 'technical').h, shape(16, 9, 'technical').svg === R({ aud: 'technical', size: { technical: 'slide' }, scale: 'fit' }).svg], [3600, 900, true]);
   s.eq('the slide’s type', fontSizes(t23), fontSizes(R({ aud: 'technical' })));
   s.eq('every row, as Fit the rows draws them', t23.keys, R({ aud: 'technical' }).keys);
   const tt = texts(t23.svg);
@@ -711,12 +722,87 @@ s.step('custom, technical: 1800 wide at least, for its columns; its key under it
   s.ok(keyY(t23) - lastRow(t23) < 90 && keyY(t23) < t23.h - 300, 'the key under the rows, the spare room above the foot: ' + Math.round(keyY(t23)) + ' of ' + t23.h);
   /* on a slide with rows to spare, the same: the key follows the rows (it used to sit at the foot) */
   C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) }); s.render();
-  const sl = R({ aud: 'technical', size: { technical: 'slide' } }), fit = R({ aud: 'technical' });
+  const sl = R({ aud: 'technical', size: { technical: 'slide' }, scale: 'fit' }), fit = R({ aud: 'technical' });
   s.ok(sl.natH < 1350 && sl.scale === 1, 'Electrolyzer on a slide: rows to spare');
   s.eq('its key as far under its rows as in Fit the rows', keyY(sl) - lastRow(sl), keyY(fit) - lastRow(fit));
   const key2 = (o) => texts(o.svg).find((x) => x.t === 'Stage-gate passed').y;
   s.eq('its second line, the stage-gates, 32 under the first', [key2(sl) - keyY(sl), key2(fit) - keyY(fit)], [32, 32]);
   s.ok(texts(sl.svg).find((x) => x.t === 'Celadyne Technologies').y === 1350 - 24, 'its foot at the foot');
+  C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
+});
+
+/* Scale (December 14, F-1 A and F-2 A). Fill, the default: laid out at the narrowest width that gives the chart the
+   page's shape (and cuts no more names short than the page's own width), drawn at the page's width. Fit: as before. */
+const PEX_DEF_SCALE = () => { const keep = STORE.rd_gantt_export; delete STORE.rd_gantt_export; const v = PEX.opts(C).scale; if (keep != null) STORE.rd_gantt_export = keep; return v; };
+const at = (patch, w) => PEX.drawAt(C, ctx(), opts(patch), w);
+const fitsAt = (patch, w, a) => { const r = at(patch, w); return r.natH <= Math.round(w * a); };
+const edge = (o) => o.svg.indexOf('<g transform="translate(0 0) scale(' + Math.round(o.scale * 10000) / 10000 + ')">') >= 0;
+const fillNote = (o, page) => 'Laid out to fill ' + page + ': text at ' + Math.round(o.scale * 100) + '% of its usual size.';
+
+s.step('scale: Fill lays the chart out to the page’s shape and draws it edge to edge; Fit keeps its size and shrinks', () => {
+  s.eq('Fill by default, for both audiences', [PEX_DEF_SCALE(), opts({ aud: 'technical' }).scale], ['fill', 'fill']);
+  /* the sample on a slide: a touch too tall at 1920, so Fill lays it out a little wider */
+  const fit = R({ scale: 'fit' }), f = R();
+  s.ok(fit.scale < 1 && Math.round(1920 * fit.scale) < 1920, 'Fit: shrunk to ' + Math.round(fit.scale * 100) + '%, white at the sides');
+  s.ok(f.layoutW > 1920 && fitsAt({}, f.layoutW, 9 / 16) && !fitsAt({}, f.layoutW - 5, 9 / 16), 'Fill: laid out at the narrowest width that fits the slide, ' + f.layoutW);
+  s.ok(Math.abs(f.scale - 1920 / f.layoutW) < 1e-9 && edge(f), 'drawn across the whole slide, text at ' + Math.round(f.scale * 100) + '%');
+  s.eq('the same page, pixels and dpi as Fit', [f.w, f.h, f.outW, f.outH, f.dpi, f.page], [fit.w, fit.h, fit.outW, fit.outH, fit.dpi, fit.page]);
+  s.eq('the same type: only the whole drawing scales', fontSizes(f), fontSizes(fit));
+  s.eq('under 3% off its usual size: no note', f.notes, []);
+  s.ok(f.svg.indexOf('<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"') === 0 && !/scale\([-\d.]+[ ,]+[-\d.]+\)/.test(f.svg), 'drawn to the slide, never stretched');
+  noOverlaps('Fill on a slide', f);
+  /* Letter: room to spare, so Fill lays it out narrower and draws it larger */
+  const lt = R({ size: { general: 'letter' } }), a = 8.5 / 11;
+  s.ok(lt.layoutW < 1920 && fitsAt({ size: { general: 'letter' } }, lt.layoutW, a) && !fitsAt({ size: { general: 'letter' } }, lt.layoutW - 5, a), 'Letter: laid out ' + lt.layoutW + ' wide, the narrowest that fits');
+  s.ok(lt.scale > 1.03 && Math.abs(lt.scale - 1920 / lt.layoutW) < 1e-9 && edge(lt), 'drawn larger, edge to edge: ' + Math.round(lt.scale * 100) + '%');
+  s.eq('and the note says how much', lt.notes, [fillNote(lt, 'a Letter page')]);
+  noOverlaps('Fill on Letter', lt);
+  const a4 = R({ size: { general: 'a4' } });
+  s.ok(a4.layoutW < 1920 && edge(a4) && a4.notes[0] === fillNote(a4, 'an A4 page'), 'A4 the same: ' + Math.round(a4.scale * 100) + '%');
+  /* custom shapes */
+  const g219 = shape(21, 9, null, 'fill'), g219fit = shape(21, 9);
+  s.ok(g219fit.scale < 0.97 && Math.round(2200 * g219fit.scale) < 2200 - 100, '21:9, Fit: shrunk to ' + Math.round(g219fit.scale * 100) + '%, white at the sides');
+  s.ok(g219.layoutW > 2200 && fitsAt({ size: { general: 'custom' }, ratio: { w: 21, h: 9 } }, g219.layoutW, 9 / 21) && edge(g219), '21:9, Fill: laid out ' + g219.layoutW + ' wide, edge to edge');
+  s.ok(g219.scale > g219fit.scale, 'its text larger than Fit’s too, as the wider layout wraps less: ' + Math.round(g219.scale * 100) + '% against ' + Math.round(g219fit.scale * 100) + '%');
+  s.eq('said', g219.notes, [fillNote(g219, 'a custom 21:9 shape')]);
+  s.ok(edge(shape(4, 1, null, 'fill')) && shape(4, 1, null, 'fill').layoutW > 2880, '4:1: edge to edge, laid out ' + shape(4, 1, null, 'fill').layoutW + ' wide');
+  [[21, 9], [4, 1], [1, 1], [2, 3], [3, 2]].forEach((r) => noOverlaps('Fill at ' + r[0] + ':' + r[1], shape(r[0], r[1], null, 'fill')));
+  noOverlaps('Fill on a slide with owners, in black and white', R({ general: { owners: true }, colors: 'bw' }));
+  const g12 = shape(1, 2, null, 'fill');
+  s.eq('1:2: already as narrow as it goes (1080), so the same as Fit', [g12.layoutW, g12.svg === shape(1, 2).svg, g12.notes], [1080, true, []]);
+  /* Fit the rows has no scale */
+  s.eq('Fit the rows: the same either way', [R({ size: { general: 'fit' } }).svg === R({ size: { general: 'fit' }, scale: 'fit' }).svg, R({ aud: 'technical' }).svg === R({ aud: 'technical', scale: 'fit' }).svg], [true, true]);
+});
+
+s.step('scale, technical: its rows’ height doesn’t change with the width, so Fill goes straight to the width that fills', () => {
+  const t = R({ aud: 'technical', size: { technical: 'slide' } }), tfit = R({ aud: 'technical', size: { technical: 'slide' }, scale: 'fit' });
+  s.eq('the slide: laid out exactly as wide as its rows’ height over 9:16', t.layoutW, Math.ceil(tfit.natH / (9 / 16)));
+  s.ok(Math.abs(t.scale - 2400 / t.layoutW) < 1e-9 && edge(t) && Math.abs(t.scale - tfit.scale) < 0.001, 'edge to edge, at the text size Fit gives it: ' + Math.round(t.scale * 100) + '%');
+  s.ok(Math.round(2400 * tfit.scale) < 2400 - 600, 'where Fit leaves white at the sides: ' + Math.round(2400 * tfit.scale) + ' of 2400');
+  s.eq('said', t.notes, [fillNote(t, 'a slide')]);
+  s.eq('the same rows', t.keys, tfit.keys);
+  const t41 = shape(4, 1, 'technical', 'fill');
+  s.ok(t41.layoutW === 7200 && t41.scale < 3600 / 7200 && t41.svg.indexOf('<g transform="translate(0 0)') < 0, '4:1: past the widest layout (7200), so it shrinks to fit as well, centered');
+  s.ok(Math.abs(t41.scale - 900 / t41.natH) < 1e-9, 'to the shape’s height: ' + Math.round(t41.scale * 100) + '%');
+  s.eq('one note, the text size', t41.notes, [fillNote(t41, 'a custom 4:1 shape')]);
+  const t23 = shape(2, 3, 'technical', 'fill');
+  s.eq('2:3: as narrow as a technical image goes (1800), the same as Fit', [t23.layoutW, t23.svg === shape(2, 3, 'technical').svg], [1800, true]);
+});
+
+s.step('scale: a small plan on a slide fills it larger, never cutting more names short than the slide’s own width does', () => {
+  C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) }); s.render();
+  const f = R(), fit = R({ scale: 'fit' }), a = 9 / 16;
+  s.eq('Fit: the usual size, nothing cut', [fit.scale, fit.cut], [1, 0]);
+  s.ok(fitsAt({}, 1196, a) && at({}, 1196).cut === 1, 'at 1196 wide it would fill the slide by height, but cut one name short');
+  s.ok(f.layoutW > 1196 && f.cut === 0 && (at({}, f.layoutW - 5).cut > 0 || !fitsAt({}, f.layoutW - 5, a)), 'so Fill lays it out ' + f.layoutW + ' wide, the narrowest that cuts none');
+  s.ok(f.scale > 1.4 && Math.abs(f.scale - 1920 / f.layoutW) < 1e-9 && edge(f), 'drawn ' + Math.round(f.scale * 100) + '%, edge to edge');
+  s.eq('said', f.notes, [fillNote(f, 'a slide')]);
+  noOverlaps('a small plan, filled', f);
+  /* on Letter, even the narrowest layout fits, cutting nothing: as large as it goes */
+  const lt = R({ size: { general: 'letter' } });
+  s.ok(fitsAt({ size: { general: 'letter' } }, 1080, 8.5 / 11) && at({ size: { general: 'letter' } }, 1080).cut === 0, 'on Letter it fits even at 1080 wide, nothing cut');
+  s.eq('so Fill lays it out at 1080, the narrowest, and draws it 1920 / 1080 as large', [lt.layoutW, Math.round(lt.scale * 1000) / 1000, lt.notes], [1080, Math.round(1920 / 1080 * 1000) / 1000, [fillNote(lt, 'a Letter page')]]);
+  noOverlaps('a small plan on Letter, filled', lt);
   C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
 });
 

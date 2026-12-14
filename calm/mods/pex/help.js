@@ -4,6 +4,7 @@ HELP.words({
   'pex.aud': { label: 'Who it’s for', does: 'General: a roadmap with a lane per initiative and status in words. Technical: every row, with owners, dates, slip and scores.', page: 'gantt', group: 'Export image' },
   'pex.clearPicks': { label: 'Clear', does: 'Untick every division, product and model: the image covers everything the Gantt shows.', page: 'gantt', group: 'Export image' },
   'pex.matchGantt': { label: 'Match the Gantt', does: 'Tick what the Gantt’s Division and Product filters show, as when the dialog opened.', page: 'gantt', group: 'Export image' },
+  'pex.scale': { label: 'Scale', does: 'Fill lays the chart out to fill the slide, page or shape edge to edge, its text growing or shrinking to suit; Fit keeps a slide’s text size and shrinks only if it must.', page: 'gantt', group: 'Export image' },
   'pex.tent': { label: 'Tentative goals', does: 'Leave tentative goals out of the image, include them hatched, or show only them, each in its initiative’s lane.', page: 'gantt', group: 'Export image' },
   'pex.level': { label: 'Rows', does: 'How deep the technical image goes: initiatives, objectives, or all their work.', page: 'gantt', group: 'Export image' },
   'pex.size': { label: 'Size', does: 'A slide, a Letter or A4 page, as tall as the rows need, or Custom: any width to height, from 4:1 to 1:2, with the chart laid out for it.', page: 'gantt', group: 'Export image' },

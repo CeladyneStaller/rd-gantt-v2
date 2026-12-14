@@ -23,6 +23,11 @@
    label column, words wrapped narrower, the counts under the title, the key on more lines. If the plan needs more room
    than the shape, it shrinks evenly (a note says how much); if less, the spare room stays white above the foot.
 
+   Scale (December 14, F-1 A and F-2 A), for a slide, a page or a custom shape: Fill, the default, lays the chart out
+   at the width that gives it the page's shape and draws it at the page's own width, so it reaches both edges and its
+   text grows or shrinks evenly (pexFill); Fit is the above, the text at its usual size, shrunk only if it must be.
+   One choice for both audiences, kept with the others. Fit the rows has no scale: its text is always the usual size.
+
    Files: PNG (a canvas at twice the drawing, or 300 dpi for a page, with the dpi written into the file), SVG (the
    drawing itself, fonts embedded), PDF through the browser's print dialog in a new tab, set to the page (E-2).
    Copy image puts the PNG on the clipboard. Exporting writes nothing to the plan: view-only people can export.
@@ -62,6 +67,39 @@ function pexCustom(aud, ratio) {
   return { label: 'Custom', custom: true, aspect: aspect, width: width, out: null, dpi: 288, page: null, name: name, clamped: clamped,
     pageWord: name + (aspect > 1 ? ', portrait' : aspect < 1 ? ', landscape' : ', square'), note: 'a custom ' + name + ' shape' };
 }
+/* Fill (December 14): the chart laid out at the width that gives it the page's shape, then drawn at the page's own
+   width, so it fills the page edge to edge; its text grows or shrinks to suit, evenly, never stretched. The layout is
+   1080 to 5760 wide (a technical one 1800 to 7200), and never so narrow that it cuts more words short (a title, a
+   name, a label) than the page's own width does: a plan too small to fill even the narrowest comes out as large as
+   that allows, one too big for the widest shrinks to fit, as Fit does. */
+const PEX_FILL = { general: { min: 1080, max: 5760 }, technical: { min: 1800, max: 7200 } };
+function pexFill(sz, draw, aud) {
+  const WO = sz.width || (aud === 'technical' ? 2400 : 1920), lim = PEX_FILL[aud === 'technical' ? 'technical' : 'general'];
+  const memo = {};
+  const at = (w) => memo[w] || (memo[w] = draw(Object.assign({}, sz, { width: WO, layoutW: w })));
+  const cut = at(WO).cut || 0;   // never cut more words short than at the page's own width
+  const fits = (w) => at(w).natH <= Math.round(w * sz.aspect) && (at(w).cut || 0) <= cut;
+  if (at(WO).empty) return at(WO);
+  if (fits(lim.min)) return at(lim.min);
+  if (!fits(lim.max)) return at(lim.max);
+  /* the narrowest width it fits: start where its height would be the page's, then halve the gap */
+  let lo = lim.min, hi = lim.max;
+  const g = Math.max(lo + 1, Math.min(hi - 1, Math.ceil(at(WO).natH / sz.aspect)));
+  if (fits(g)) { if (!fits(g - 1)) return at(g); hi = g; } else lo = g;
+  if (fits(WO)) hi = Math.min(hi, WO); else lo = Math.max(lo, WO);
+  while (hi - lo > 4) { const mid = Math.floor((lo + hi) / 2); if (fits(mid)) hi = mid; else lo = mid; }
+  return at(hi);
+}
+/* what a drawing needs from the options: its page, its words, the Gantt's view of the plan, and the drawing itself */
+function pexDrawer(C, ctx, o) {
+  const pal = PEX_PAL[o.colors === 'bw' ? 'bw' : 'color'];
+  const key = o.size[o.aud];
+  const sz = key === 'custom' ? pexCustom(o.aud, o.ratio) : PEX_SIZES[key] || PEX_SIZES.fit;
+  const w = PEX.words(C, ctx, o);
+  const oo = Object.assign({}, o, { titleText: w.title, subText: w.sub, footText: w.foot });
+  const gx = PEX.gctx(C, ctx, o);
+  return { key: key, sz: sz, words: w, draw: (fr) => (o.aud === 'technical' ? pexTechnical : pexGeneral)(C, gx, oo, pal, fr) };
+}
 const PEX_LS = 'rd_gantt_export';
 const PEX_MAXPX = 16777216;
 const PEX_DEF = {
@@ -70,6 +108,7 @@ const PEX_DEF = {
   technical: { level: 'all', gates: true, steps: true, boards: false, cols: true, slip: true, tent: 'in', today: true, title: 'R&D plan, full Gantt' },
   size: { general: 'slide', technical: 'fit' },
   ratio: { w: 2, h: 3 },   // Custom's width : height
+  scale: 'fill',   // on a slide, page or custom shape: fill it edge to edge, or fit at a slide's text size (December 14)
   colors: 'color',
   fmt: 'png',
   sub: null,
@@ -444,7 +483,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
   if (qWin) { lo = qWin.qlo; hi = qWin.qhi; }
 
   /* ---- layout, in design units: 1920 wide, or a custom shape's width (its label column narrower, to 240) ---- */
-  const W = frame.width || 1920, PADX = 72, LABW = Math.max(240, Math.min(360, Math.round(W * 0.19))), GAP = 30;
+  const W = frame.layoutW || frame.width || 1920, PADX = 72, LABW = Math.max(240, Math.min(360, Math.round(W * 0.19))), GAP = 30;   // Fill lays it out at another width
   const x0 = PADX + LABW + GAP, x1 = W - PADX;
   const ax = pexAxis(lo, hi, x0, x1);
   const X = (d) => ax.X(Math.max(ax.lo, Math.min(ax.hi, d)));
@@ -613,7 +652,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
   const natH = lanesBottom + 18 + footH;
   let H = frame.aspect ? Math.round(W * frame.aspect) : natH;
   let scale = 1;
-  if (frame.aspect && natH > H) { scale = H / natH; if (scale < 0.97) notes.push('Shrunk to ' + Math.round(scale * 100) + '% to fit ' + frame.note + '. Fit the rows keeps the full size.'); }
+  if (frame.aspect && natH > H) { scale = H / natH; if (scale < 0.97 && !frame.layoutW) notes.push('Shrunk to ' + Math.round(scale * 100) + '% to fit ' + frame.note + '. Fit the rows keeps the full size.'); }
   const HH = frame.aspect ? H / scale : natH;   // the drawing's own height before any shrinking
   const legendY = frame.aspect ? Math.min(HH - 66 - lgExtra, lanesBottom + 44) : HH - 66 - lgExtra;
 
@@ -703,10 +742,22 @@ function pexGeneral(C, ctx, o, pal, frame) {
   over.push(PX.text(W - PADX, HH - 18, 'Celadyne Technologies', 14, 600, pal.ink2, 'end'));
   body.splice(underAt, 0, under.join(''));
   const inner = top.join('') + body.join('') + over.join('');
-  const content = scale < 1 ? '<g transform="translate(' + PX.n((W - W * scale) / 2) + ' 0) scale(' + Math.round(scale * 10000) / 10000 + ')">' + inner + '</g>' : inner;
-  return { svg: PX.svg(W, H, content, pal, titleT), w: W, h: H, notes: notes, rows: laneVM.length, empty: !laneVM.length,
-    boxes: boxes, scale: scale, natH: natH, counts: counts, legend: legend.map((it) => it.t), axis: ax.qs.map((q) => q.label),
+  const fill = pexFillFrame(frame, W, H, scale, notes);
+  const content = fill.s !== 1 ? '<g transform="translate(' + PX.n((fill.w - W * fill.s) / 2) + ' 0) scale(' + Math.round(fill.s * 10000) / 10000 + ')">' + inner + '</g>' : inner;
+  return { svg: PX.svg(fill.w, fill.h, content, pal, titleT), w: fill.w, h: fill.h, notes: notes, rows: laneVM.length, empty: !laneVM.length,
+    boxes: boxes, scale: fill.s, natH: natH, layoutW: W, counts: counts,
+    cut: (inner.match(/…<\/text>/g) || []).length,   /* words cut short to fit: titles, names, labels */
+    legend: legend.map((it) => it.t), axis: ax.qs.map((q) => q.label),
     lanes: laneVM.map((lv) => ({ id: lv.l.init.id, div: lv.l.divId, objs: lv.items.filter((it) => it.rec).map((it) => it.rec.id), ms: lv.ms.map((it) => it.m.id), rows: lv.nRows, tracks: lv.nTracks })) };
+}
+
+/* the frame a drawing ends in. Fit (or Fit the rows): the drawing's own width, shrunk evenly if it must be. Fill: laid
+   out at layoutW and drawn at the page's width, so the text scales by the page's width over the layout's. */
+function pexFillFrame(frame, W, H, scale, notes) {
+  if (!frame.layoutW) return { w: W, h: H, s: scale };
+  const w = frame.width || W, s = scale * w / W;
+  if (Math.abs(s - 1) >= 0.03) notes.push('Laid out to fill ' + frame.note + ': text at ' + Math.round(s * 100) + '% of its usual size.');
+  return { w: w, h: Math.round(w * frame.aspect), s: s };
 }
 
 /* ================================================================ the technical image: the full Gantt with columns */
@@ -756,7 +807,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
   if (Tq.today) { lo = Math.min(lo, td); hi = Math.max(hi, td); }
   if (!isFinite(lo)) { lo = td; hi = td + 90; }
   if (M.qWin) { lo = M.qWin.qlo; hi = M.qWin.qhi; }
-  const W = frame.width || 2400, PADX = 56;   // 2400, or a custom shape's width (1800 at least)
+  const W = frame.layoutW || frame.width || 2400, PADX = 56;   // 2400, or a custom shape's width (1800 at least); Fill lays it out at another
   /* columns: name, owner, start, end, slip, score, status; then the chart */
   const cols = Tq.cols ? [
     { k: 'owner', t: 'Owner', w: 150 }, { k: 'start', t: 'Start', w: 112 }, { k: 'end', t: 'End', w: 112 },
@@ -923,7 +974,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
   const natH = rowsBottom + 30 + footH;
   let H = frame.aspect ? Math.round(W * frame.aspect) : natH;
   let scale = 1;
-  if (frame.aspect && natH > H) { scale = H / natH; if (scale < 0.97) notes.push('Shrunk to ' + Math.round(scale * 100) + '% to fit ' + frame.note + '. Fit the rows keeps the full size.'); }
+  if (frame.aspect && natH > H) { scale = H / natH; if (scale < 0.97 && !frame.layoutW) notes.push('Shrunk to ' + Math.round(scale * 100) + '% to fit ' + frame.note + '. Fit the rows keeps the full size.'); }
   const HH = frame.aspect ? H / scale : natH;
   const drawLg = (items, ly) => {
     let lx = PADX;
@@ -947,9 +998,10 @@ function pexTechnical(C, ctx, o, pal, frame) {
   over.push(PX.text(PADX, HH - 24, o.footText, 14, 400, pal.muted));
   over.push(PX.text(W - PADX, HH - 24, 'Celadyne Technologies', 14, 600, pal.ink2, 'end'));
   const inner = top.join('') + body.join('') + over.join('');
-  const content = scale < 1 ? '<g transform="translate(' + PX.n((W - W * scale) / 2) + ' 0) scale(' + Math.round(scale * 10000) / 10000 + ')">' + inner + '</g>' : inner;
-  return { svg: PX.svg(W, H, content, pal, titleT), w: W, h: H, notes: notes, rows: rows.length, empty: !rows.length,
-    scale: scale, natH: natH, keys: rows.map((n) => n.key), axis: ax.qs.map((q) => q.label), legend: lg1.concat(lg2).map((it) => it.t) };
+  const fill = pexFillFrame(frame, W, H, scale, notes);
+  const content = fill.s !== 1 ? '<g transform="translate(' + PX.n((fill.w - W * fill.s) / 2) + ' 0) scale(' + Math.round(fill.s * 10000) / 10000 + ')">' + inner + '</g>' : inner;
+  return { svg: PX.svg(fill.w, fill.h, content, pal, titleT), w: fill.w, h: fill.h, notes: notes, rows: rows.length, empty: !rows.length,
+    scale: fill.s, natH: natH, layoutW: W, cut: (inner.match(/…<\/text>/g) || []).length, keys: rows.map((n) => n.key), axis: ax.qs.map((q) => q.label), legend: lg1.concat(lg2).map((it) => it.t) };
 }
 
 /* ================================================================ files */
@@ -1001,6 +1053,7 @@ const PEX = {
     });
     const r = s.ratio || {}, rw = +r.w, rh = +r.h;
     o.ratio = rw >= 0.1 && rw <= 99 && rh >= 0.1 && rh <= 99 ? { w: rw, h: rh } : Object.assign({}, PEX_DEF.ratio);
+    if (o.scale !== 'fit' && o.scale !== 'fill') o.scale = PEX_DEF.scale;
     /* what it covers is this session's alone (X-3), never read from the browser's storage; and ticks made against
        other Division and Product filters on the Gantt give way to the ones it has now (X-1: they start from them) */
     const sess = C.state.pex_o;
@@ -1086,13 +1139,8 @@ const PEX = {
     return { title: title, sub: sub, autoSub: autoSub, foot: foot, scope: scope.length ? scope : ['the whole plan'] };
   },
   render(C, ctx, o) {
-    const pal = PEX_PAL[o.colors === 'bw' ? 'bw' : 'color'];
-    const key = o.size[o.aud];
-    const sz = key === 'custom' ? pexCustom(o.aud, o.ratio) : PEX_SIZES[key] || PEX_SIZES.fit;
-    const w = PEX.words(C, ctx, o);
-    const oo = Object.assign({}, o, { titleText: w.title, subText: w.sub, footText: w.foot });
-    const gx = PEX.gctx(C, ctx, o);
-    const out = o.aud === 'technical' ? pexTechnical(C, gx, oo, pal, sz) : pexGeneral(C, gx, oo, pal, sz);
+    const d = pexDrawer(C, ctx, o), key = d.key, sz = d.sz, w = d.words;
+    const out = sz.aspect && o.scale === 'fill' ? pexFill(sz, d.draw, o.aud) : d.draw(sz);
     /* Fit the rows: twice the drawing, unless that passes 16.7 million pixels (the most a canvas holds on an iPad or
        iPhone), then as near twice as fits, never under the drawing's own size; the dpi follows, so it opens at the
        drawing's size */
@@ -1125,6 +1173,8 @@ const PEX = {
   },
   dataUri(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); },
   withDpi(bytes, dpi) { return pexDpi(bytes, dpi); },
+  /* the drawing laid out at a given width and drawn at its page's, as Fill tries it */
+  drawAt(C, ctx, o, layoutW) { const d = pexDrawer(C, ctx, o); return d.draw(Object.assign({}, d.sz, { width: d.sz.width || (o.aud === 'technical' ? 2400 : 1920), layoutW: layoutW })); },
   tree(P, unit) { return pexTree(P, unit); },
   effective(tree, picks) { return pexEff(tree, picks); },
   /* the PNG: the SVG drawn on a canvas at the file's pixels, on white, with its dpi written in */
@@ -1267,10 +1317,15 @@ MODS.pex = {
       sizes: seg(sizeKey, [['slide', 'Slide 16:9'], ['letter', 'Letter'], ['a4', 'A4'], ['fit', 'Fit the rows'], ['custom', 'Custom']], (v) => PEX.set(C, { size: Object.assign({}, o.size, { [A]: v }) })),
       /* Custom: width : height, kept with the other choices */
       isCustom: sizeKey === 'custom',
+      /* Scale: on a slide, a page or a custom shape (Fit the rows is always the slide's text size) */
+      hasScale: sizeKey !== 'fit',
+      scales: seg(o.scale, [['fill', 'Fill'], ['fit', 'Fit']], (v) => PEX.set(C, { scale: v })),
+      scaleHint: o.scale === 'fill' ? 'Fills the page edge to edge: the chart is laid out wider or narrower, and its text grows or shrinks to suit, never stretched.'
+        : 'Text at a slide’s size, shrunk only if the plan needs more room; any room left stays white.',
       ratioW: String(o.ratio.w), ratioH: String(o.ratio.h),
       onRatioW: (e) => { const v = e && e.target ? parseFloat(e.target.value) : NaN; if (v >= 0.1 && v <= 99) PEX.set(C, { ratio: { w: v, h: o.ratio.h } }); },
       onRatioH: (e) => { const v = e && e.target ? parseFloat(e.target.value) : NaN; if (v >= 0.1 && v <= 99) PEX.set(C, { ratio: { w: o.ratio.w, h: v } }); },
-      ratioHint: (() => { const fr = pexCustom(A, o.ratio); return fr.clamped ? 'Drawn ' + fr.name + ', the ' + (fr.aspect < 1 ? 'widest' : 'tallest') + ' it goes: Custom runs from 4:1 (wide) to 1:2 (tall).' : 'Text keeps its size: the chart is laid out for the shape, never stretched.'; })(),
+      ratioHint: (() => { const fr = pexCustom(A, o.ratio); return fr.clamped ? 'Drawn ' + fr.name + ', the ' + (fr.aspect < 1 ? 'widest' : 'tallest') + ' it goes: Custom runs from 4:1 (wide) to 1:2 (tall).' : o.scale === 'fill' ? 'The chart is laid out for the shape, never stretched.' : 'Text keeps its size: the chart is laid out for the shape, never stretched.'; })(),
       /* tentative goals: leave out, include (hatched), or only them */
       tents: seg(o[A].tent, [['out', 'Leave out'], ['in', 'Include'], ['only', 'Only']], (v) => PEX.setAud(C, A, { tent: v })),
       tentHint: { out: 'Left out: they aren’t commitments yet.', in: 'Hatched, as on the Gantt.', only: 'Only what isn’t committed yet, hatched, in its lanes.' }[o[A].tent],

@@ -3,7 +3,7 @@
 Built December 11, 2026 from the approved mockup (Design canvas "Planning: Gantt export"; claude/gantt-export.md).
 Decided: E-1 lanes by initiative for a general audience, E-2 PDF through the print dialog, E-3 tentative goals left out
 of a general image unless chosen; December 11: R-1 A a custom shape laid out at a slide's text size, T-1 A tentative
-goals only.
+goals only; December 14: F-1 A Scale, Fill or Fit, F-2 A Fill by default on every size.
 
 ## The button and the dialog
 - [x] "Export image" at the right of the Gantt toolbar's first row (mods/pgt/slot-gantt.html). Everyone who sees the
@@ -42,7 +42,15 @@ goals only.
       and status columns; the Gantt's marks; a two-line legend of the marks used; the exporter named in the footer.
 - [x] A milestone its KPIs reached is drawn reached at its planned date, with no forecast or slip.
 - [x] Status is never color alone; black and white puts a patterned cap at each bar's start.
-- [x] A slide or page that can't hold it shrinks to fit (a note under 97%); spare room goes between the lanes.
+- [x] Scale, for Slide, Letter, A4 and Custom (not Fit the rows): Fill (the default) or Fit, one choice for both
+      audiences, kept in this browser; anything else stored reads as Fill.
+- [x] Fill: laid out at the width that gives the chart the page's shape (1080 to 5760 wide, a technical image 1800 to
+      7200), found by halving the gap from where its height would be the page's; never at a width that cuts more
+      words short (a title, a name, a label) than the page's own width; drawn at the page's width, so it reaches both
+      edges and its text
+      scales evenly. Too small to fill the narrowest: as large as that allows; too big for the widest: shrunk to fit.
+      A note gives the text size when it moves 3% or more ("text at 66% of its usual size").
+- [x] Fit: a slide or page that can't hold it shrinks to fit (a note under 97%); spare room goes between the lanes.
 - [x] Custom shape: the drawing keeps a slide's area (1920 × 1080, or 2400 × 1350 technical), so text keeps its size;
       1080 to 3200 wide (technical 1800 to 3600). The general image's label column narrows to 240, words beside a bar
       wrap to the room there is (160 at least), the counts go under the title when they don't fit beside it, and the

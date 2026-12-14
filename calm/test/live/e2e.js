@@ -559,7 +559,7 @@ add('Planning: Export image in a custom shape, and tentative goals only', async 
     const px = pngPixels(png);
     T.ok(px.dark(144, 100, 760, 200) > 2000, 'its title in dark ink, at the slide’s size');
     await waitText(r, 'Downloaded ' + d1.suggestedFilename() + ', 2352 × 3528.');
-    /* 21:9: too little height for the plan, so shrunk evenly, and said */
+    /* 21:9: too little height for the plan at 2200 wide, so Fill (the default since December 14) lays it out wider, and says so */
     await dlg.getByRole('spinbutton', { name: 'Width' }).fill('21');
     await dlg.getByRole('spinbutton', { name: 'Width' }).press('Tab');
     await dlg.getByRole('spinbutton', { name: 'Height' }).fill('9');
@@ -567,7 +567,7 @@ add('Planning: Export image in a custom shape, and tentative goals only', async 
     await loaded(2200, 943);
     const notes = (await dlg.locator('.pex-note').allInnerTexts()).map((t) => t.trim());
     T.eq('21:9: the caption', await dims(), '4400 × 1886 px, 288 dpi: a custom 21:9 shape');
-    T.ok(notes.some((t) => /^Shrunk to \d+% to fit a custom 21:9 shape\. Fit the rows keeps the full size\.$/.test(t)) && notes.indexOf('2 tentative goals left out. Choose Include, under Tentative, to show them hatched.') >= 0, 'shrunk and said, with the tentative goals left out: ' + notes.join(' | '));
+    T.ok(!notes.some((t) => /^Shrunk/.test(t)) && notes.every((t) => /^Laid out to fill a custom 21:9 shape: text at \d+% of its usual size\.$|left out/.test(t)) && notes.indexOf('2 tentative goals left out. Choose Include, under Tentative, to show them hatched.') >= 0, 'Fill, not shrunk, with the tentative goals left out: ' + notes.join(' | '));
     /* the print page that shape */
     await dlg.getByRole('group', { name: 'File' }).getByRole('button', { name: 'PDF' }).click();
     const [pop] = await Promise.all([p.waitForEvent('popup'), dlg.getByRole('button', { name: 'Save as PDF' }).click()]);
@@ -584,7 +584,7 @@ add('Planning: Export image in a custom shape, and tentative goals only', async 
     await dlg.getByRole('group', { name: 'Tentative goals' }).getByRole('button', { name: 'Only' }).click();
     await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && decodeURIComponent(i.src).indexOf('Tentative goals only, as of') >= 0; }, null, { timeout: 15000 });
     const svg = await shown();
-    T.ok(svg.indexOf('>Cut stack cost 18%') >= 0 && svg.indexOf('>Build the Q1 hydrogen-hub') >= 0 && svg.indexOf('>Stack cost-down<') >= 0 && svg.indexOf('>Utility pilot program<') >= 0, 'Only: the two tentative goals in their lanes');
+    T.ok(svg.indexOf('>Cut stack cost') >= 0 && svg.indexOf('>Build the Q1') >= 0 && svg.indexOf('>Stack cost-down<') >= 0 && svg.indexOf('>Utility pilot program<') >= 0, 'Only: the two tentative goals in their lanes');
     T.ok(svg.indexOf('>Tera component lock<') < 0 && svg.indexOf('>Roll-to-roll membrane scale-up<') < 0 && svg.indexOf('>Close three utility') < 0 && svg.indexOf('>Lock Tera 25-30-R5') < 0, 'nothing committed');
     const box2 = (name) => dlg.getByRole('group', { name: 'Divisions, products and models' }).getByRole('checkbox', { name: new RegExp('^' + name.replace(/[-]/g, '\\-') + '\\b') });
     await box2('Fuel Cell').check();
@@ -597,6 +597,49 @@ add('Planning: Export image in a custom shape, and tentative goals only', async 
     if (r) await r.close();
     await broker.saveAs('portfolio', (P) => { if (before === undefined) delete P.commitState; else P.commitState = before; });
   }
+});
+
+/* Export image Scale (December 14, F-1 A and F-2 A): on real downloads, a 21:9 PNG under Fill has the chart's ink at
+   its left edge, where Fit leaves a white band the width its note implies; each choice by a real click, and kept. */
+add('Planning: Export image Scale, Fill reaching both edges of the shape, Fit leaving white at its sides', async () => {
+  const r = await page(FILES.planning + '?tab=gantt', { context: { acceptDownloads: true } });
+  try {
+    await r.page.waitForLoadState('networkidle');
+    const p = r.page;
+    await p.getByRole('button', { name: 'Export image' }).click();
+    const dlg = p.locator('[aria-label="Editor"]');
+    const scale = dlg.getByRole('group', { name: 'Scale' });
+    const shownSvg = () => p.evaluate(() => { const i = document.querySelector('img.pex-img'); return i && i.complete ? decodeURIComponent(i.src) : ''; });
+    await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === 1920; }, null, { timeout: 15000 });
+    T.eq('Scale: Fill and Fit, Fill pressed', [await scale.getByRole('button').allInnerTexts(), await scale.getByRole('button', { pressed: true }).allInnerTexts()], [['Fill', 'Fit'], ['Fill']]);
+    await dlg.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'Custom' }).click();
+    await dlg.getByRole('spinbutton', { name: 'Width' }).fill('21');
+    await dlg.getByRole('spinbutton', { name: 'Width' }).press('Tab');
+    await dlg.getByRole('spinbutton', { name: 'Height' }).fill('9');
+    await dlg.getByRole('spinbutton', { name: 'Height' }).press('Tab');
+    await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === 2200 && i.naturalHeight === 943; }, null, { timeout: 15000 });
+    const save = async () => { const [d] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]); return pngRead(fs.readFileSync(await d.path())); };
+    const fill = await save();
+    const fillNote = (await dlg.locator('.pex-note').allInnerTexts()).map((t) => t.trim()).find((t) => /^Laid out to fill/.test(t)) || '';
+    T.ok(/^Laid out to fill a custom 21:9 shape: text at \d+% of its usual size\.$/.test(fillNote), 'Fill: laid out to fill, and said: ' + fillNote);
+    const before = await shownSvg();
+    await scale.getByRole('button', { name: 'Fit' }).click();
+    await p.waitForFunction((b) => { const i = document.querySelector('img.pex-img'); return i && i.complete && decodeURIComponent(i.src) !== b; }, before, { timeout: 15000 });
+    const fitNote = (await dlg.locator('.pex-note').allInnerTexts()).map((t) => t.trim()).find((t) => /^Shrunk to/.test(t)) || '';
+    const pct = +((/^Shrunk to (\d+)% to fit a custom 21:9 shape\. Fit the rows keeps the full size\.$/.exec(fitNote) || [])[1] || 0);
+    T.ok(pct > 0 && pct < 97, 'Fit: shrunk, and said: ' + fitNote);
+    const fit = await save();
+    T.eq('both the same 4400 × 1886 PNG at 288 dpi', [fill.w, fill.h, fill.ppmX, fit.w, fit.h, fit.ppmX], [4400, 1886, 11339, 4400, 1886, 11339]);
+    const band = Math.floor(4400 * (1 - pct / 100) / 2 * 0.8);   /* most of the white band Fit's note implies */
+    const fillPx = pngPixels(fill), fitPx = pngPixels(fit);
+    T.ok(fitPx.dark(0, 0, band, 1886) === 0 && fitPx.dark(4400 - band, 0, 4400, 1886) === 0, 'Fit: white at both sides, ' + band + ' px each');
+    T.ok(fillPx.dark(0, 0, band, 1886) > 300 && fillPx.dark(4400 - band, 0, 4400, 1886) > 300, 'Fill: the chart’s ink in those same strips, at both edges: ' + fillPx.dark(0, 0, band, 1886) + ' and ' + fillPx.dark(4400 - band, 0, 4400, 1886) + ' dark pixels');
+    T.eq('Fit kept in this browser', await p.evaluate(() => (JSON.parse(localStorage.getItem('rd_gantt_export') || '{}')['corey@celadyne.com'] || {}).scale), 'fit');
+    await dlg.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'Fit the rows' }).click();
+    T.eq('Fit the rows: no scale to choose', await scale.count(), 0);
+    T.eq('nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
 });
 
 /* ---------------------------------------------------------------------------------------------- Execution */

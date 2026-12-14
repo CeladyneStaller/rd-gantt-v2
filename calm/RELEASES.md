@@ -1,6 +1,10 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-14 · Export image: Scale, Fill or Fit
+apps: planning
+Export image has a Scale choice for a slide, a Letter or A4 page, or a custom shape. Fill, now the default, lays the chart out so it reaches both edges of the page, its text growing or shrinking evenly to suit, never stretched. Fit keeps the text at its usual size and shrinks the whole image only when the plan needs more room, which can leave white at the sides. Your choice is remembered in this browser.
+
 ## 2026-12-11 · Export image: a shape of your own, tentative goals only
 apps: planning
 Size has a Custom choice: type a width and height, such as 2:3 for a portrait page or 21:9 for a wide screen, from 4:1 to 1:2. The text stays the size it is on a slide and the chart is laid out again for the shape, never stretched; when the plan needs more room than the shape has, the image shrinks evenly and says by how much. Tentative goals is now Leave out, Include or Only: Only shows just the goals that aren’t committed yet, each in its initiative’s lane, with the rows above them plain in a technical image. A technical image’s key now sits right under its rows.

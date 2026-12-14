@@ -109,7 +109,7 @@ s.step('general: each box changes the picture', () => {
   const t0 = svgText();
   s.check('Owners', true, IN);
   s.ok(svgText().indexOf('Toru Hayashi') >= 0 && t0.indexOf('Toru Hayashi') < 0, 'Owners: their names');
-  s.ok(D().hasNotes && /^Shrunk to \d+% to fit a slide\. Fit the rows keeps the full size\.$/.test(D().notes[0].t), 'taller than a slide: the note under the preview says so');
+  s.ok(D().hasNotes && /^Laid out to fill a slide: text at \d+% of its usual size\.$/.test(D().notes[0].t), 'taller than a slide: Fill lays it out wider, and the note under the preview gives the text size');
   s.check('Owners', false, IN);
   s.check('How each objective is doing, in words', false, IN);
   s.ok(svgText().indexOf('10 objectives on this roadmap') < 0 && svgText().indexOf('Oct 1 to Dec 18') >= 0, 'no status: no counts, dates kept');
@@ -140,15 +140,15 @@ s.step('Tentative: Leave out, Include or Only, each audience its own', () => {
   s.ok(!D().empty && !D().off, 'three tentative goals arrive: an image to save');
   const t = svgText();
   const shows = (start) => svgText().some((x) => x.indexOf(start) === 0);   // a name may wrap: its first words
-  s.ok(shows('Cut stack cost 18%') && shows('Build the Q1 hydrogen-hub') && shows('First 300 cm² MEA shipped'), 'the three: Cut stack cost 18%, the hydrogen-hub pipeline, the first 300 cm² MEA');
+  s.ok(shows('Cut stack cost 18%') && shows('Build the Q1') && shows('First 300 cm² MEA shipped'), 'the three: Cut stack cost 18%, the hydrogen-hub pipeline, the first 300 cm² MEA');
   s.ok(!shows('Lock Tera 25-30-R5') && !shows('Qualify HP6-12') && !shows('Pilot line ready for customer audit') && !shows('Root-cause AST'), 'nothing committed');
   s.eq('the words say so', [D().scope, t[1]], ['From the Gantt as it stands: tentative goals only. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.', 'Tentative goals only, as of October 13, 2026']);
   s.click('Include', { tag: 'button', within: 'Tentative goals' });
   s.eq('Include', [pressed('Tentative goals'), D().tentHint, D().notes], [['Include'], 'Hatched, as on the Gantt.', []]);
   s.ok(shows('Lock Tera 25-30-R5') && shows('Root-cause AST') && shows('Cut stack cost 18%') && svgOf().indexOf('url(#pxTent)') >= 0, 'everything, the three hatched');
   s.click('Leave out', { tag: 'button', within: 'Tentative goals' });
-  s.eq('Leave out: the note says how many, and how to show them', [D().tentHint, D().notes.map((n) => n.t)], ['Left out: they aren’t commitments yet.', ['3 tentative goals left out. Choose Include, under Tentative, to show them hatched.']]);
-  s.ok(!shows('Cut stack cost 18%') && !shows('Build the Q1 hydrogen-hub') && !shows('First 300 cm² MEA shipped') && shows('Lock Tera 25-30-R5'), 'none of them, the rest all there');
+  s.eq('Leave out: the note says how many, and how to show them', [D().tentHint, D().notes.map((n) => n.t).filter((t) => /left out/.test(t))], ['Left out: they aren’t commitments yet.', ['3 tentative goals left out. Choose Include, under Tentative, to show them hatched.']]);
+  s.ok(!shows('Cut stack cost 18%') && !shows('Build the Q1') && !shows('First 300 cm² MEA shipped') && shows('Lock Tera 25-30-R5'), 'none of them, the rest all there');
   s.click('key:pex.aud=~Technical audience', IN);
   s.eq('technical: its own choice, Include', pressed('Tentative goals'), ['Include']);
   s.click('Only', { tag: 'button', within: 'Tentative goals' });
@@ -198,17 +198,44 @@ s.step('size, colors and file: what the caption and the button say', () => {
 });
 
 /* Custom (December 11, R-1 A): a width and height of your own, typed in two boxes; the chart laid out for the shape */
+/* Scale (December 14, F-1 A and F-2 A): Fill or Fit, by real clicks; Fill by default; one choice for both audiences */
+const scaleButtons = () => s.all((el) => el.tag === 'button', { within: 'Scale' }).map((el) => textOf(el));
+s.step('Scale: Fill by default on a slide, a page or a shape; Fit one click away, and kept', () => {
+  s.eq('on the slide: Fill and Fit, Fill pressed', [scaleButtons(), pressed('Scale')], [['Fill', 'Fit'], ['Fill']]);
+  s.eq('what Fill does', D().scaleHint, 'Fills the page edge to edge: the chart is laid out wider or narrower, and its text grows or shrinks to suit, never stretched.');
+  s.check('Owners', true, IN);
+  const filled = svgOf();
+  s.ok(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1920" height="1080"/.test(filled) && filled.indexOf('<g transform="translate(0 0) scale(') >= 0, 'owners on a slide, Fill: drawn from the left edge to the right');
+  s.click('Fit', { tag: 'button', within: 'Scale' });
+  s.eq('Fit', [pressed('Scale'), D().scaleHint], [['Fit'], 'Text at a slide’s size, shrunk only if the plan needs more room; any room left stays white.']);
+  s.ok(/^Shrunk to \d+% to fit a slide\. Fit the rows keeps the full size\.$/.test(D().notes[0].t) && svgOf() !== filled && svgOf().indexOf('<g transform="translate(0 0) scale(') < 0, 'the preview shrinks to fit, centered, and says so');
+  s.eq('kept for him', stored('corey@celadyne.com').scale, 'fit');
+  s.click('key:pex.aud=~Technical audience', IN);
+  s.eq('technical, Fit the rows: no scale to choose', scaleButtons(), []);
+  s.click('Slide 16:9', { tag: 'button', within: 'Size' });
+  s.eq('technical on a slide: the same choice, Fit', pressed('Scale'), ['Fit']);
+  s.click('Fit the rows', { tag: 'button', within: 'Size' });
+  s.click('key:pex.aud=~General audience', IN);
+  ['Letter', 'A4', 'Custom'].forEach((z) => { s.click(z, { tag: 'button', within: 'Size' }); s.eq(z + ': Scale there', pressed('Scale'), ['Fit']); });
+  s.eq('Custom’s hint under Fit: its text keeps its size', D().ratioHint, 'Text keeps its size: the chart is laid out for the shape, never stretched.');
+  s.click('Fill', { tag: 'button', within: 'Scale' });
+  s.eq('under Fill: laid out for the shape', [pressed('Scale'), D().ratioHint, stored('corey@celadyne.com').scale], [['Fill'], 'The chart is laid out for the shape, never stretched.', 'fill']);
+  s.click('Slide 16:9', { tag: 'button', within: 'Size' });
+  s.check('Owners', false, IN);
+  s.eq('back on the slide: Fill', pressed('Scale'), ['Fill']);
+});
+
 const ratioBoxes = () => s.all((el) => el.tag === 'input' && (el.attrs['aria-label'] === 'Width' || el.attrs['aria-label'] === 'Height'), IN).map((el) => el.attrs['aria-label']);
 const typeRatio = (w, h) => { if (w != null) s.type('Width', w, Object.assign({ tag: 'input' }, IN)); if (h != null) s.type('Height', h, Object.assign({ tag: 'input' }, IN)); };
 s.step('Custom: a width and height of your own, 2:3 to start; the caption names the shape', () => {
   s.eq('no boxes until Custom', ratioBoxes(), []);
   s.click('Custom', { tag: 'button', within: 'Size' });
   s.eq('Custom: its two boxes, 2:3', [pressed('Size'), ratioBoxes(), D().ratioW, D().ratioH], [['Custom'], ['Width', 'Height'], '2', '3']);
-  s.eq('what they do', D().ratioHint, 'Text keeps its size: the chart is laid out for the shape, never stretched.');
+  s.eq('what they do', D().ratioHint, 'The chart is laid out for the shape, never stretched.');
   s.eq('the caption: twice the drawing at 288 dpi, and the shape', [D().file, D().dims], ['rd-roadmap-2026-10-13.png', '2352 × 3528 px, 288 dpi: a custom 2:3 shape']);
   s.ok(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1176" height="1764" viewBox="0 0 1176 1764"/.test(svgOf()), 'the preview: the drawing laid out 1176 × 1764');
   typeRatio('21', '9');
-  s.eq('21:9', [D().ratioW, D().ratioH, D().dims, D().notes.map((n) => n.t)], ['21', '9', '4400 × 1886 px, 288 dpi: a custom 21:9 shape', ['Shrunk to 89% to fit a custom 21:9 shape. Fit the rows keeps the full size.']]);
+  s.eq('21:9', [D().ratioW, D().ratioH, D().dims, D().notes.map((n) => n.t)], ['21', '9', '4400 × 1886 px, 288 dpi: a custom 21:9 shape', ['Laid out to fill a custom 21:9 shape: text at 91% of its usual size.']]);
   s.eq('kept for him: Custom, and one shape', [stored('corey@celadyne.com').size, stored('corey@celadyne.com').ratio], [{ general: 'custom', technical: 'fit' }, { w: 21, h: 9 }]);
   ['0', '', '120', 'abc', '-4'].forEach((v) => { typeRatio(v, null); s.eq('a width of “' + v + '”: not a shape, 21:9 kept', [D().ratioW, stored('corey@celadyne.com').ratio], ['21', { w: 21, h: 9 }]); });
   typeRatio(null, '0.05');
