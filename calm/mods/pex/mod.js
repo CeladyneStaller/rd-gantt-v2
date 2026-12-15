@@ -28,6 +28,11 @@
    text grows or shrinks evenly (pexFill); Fit is the above, the text at its usual size, shrunk only if it must be.
    One choice for both audiences, kept with the others. Fit the rows has no scale: its text is always the usual size.
 
+   Minimum text size (December 14, M-1 A to M-3 A; split slides were mocked up and not taken): Off, 8, 10 or 12 pt,
+   10 on a slide or custom shape and 8 on Letter or A4 by default, each kept with the other choices. The image is drawn
+   as asked; the dialog flags words that come out smaller on the page, and names and titles cut short, with what would
+   help (pexRules). Download and Copy still work. Fit the rows has no page, so no minimum.
+
    Files: PNG (a canvas at twice the drawing, or 300 dpi for a page, with the dpi written into the file), SVG (the
    drawing itself, fonts embedded), PDF through the browser's print dialog in a new tab, set to the page (E-2).
    Copy image puts the PNG on the clipboard. Exporting writes nothing to the plan: view-only people can export.
@@ -36,6 +41,7 @@
    Public: PEX.open(C)  PEX.opts(C)  PEX.render(C, ctx, o) -> { svg, w, h, outW, outH, dpi, page, notes, file, ... }
            PEX.pngBlob(svg, w, h, dpi) -> Promise<Blob>  PEX.pdfHtml(out)  PEX.download(C, ctx)  PEX.copy(C, ctx)
            PEX.gctx(C, ctx, o) -> the Gantt's context the image is drawn from  PEX.counts(C, ctx) -> objectives in view per row
+           PEX.rules(C, ctx, o, out) -> the text rules against a drawing: { small, names, min, under, cut, flags, ... }
    UI state: pex_o (the options as changed in this session).
    ========================================================================== */
 
@@ -90,6 +96,88 @@ function pexFill(sz, draw, aud) {
   while (hi - lo > 4) { const mid = Math.floor((lo + hi) / 2); if (fits(mid)) hi = mid; else lo = mid; }
   return at(hi);
 }
+/* ---------------------------------------------------------------- text rules (December 14, M-1 A to M-3 A)
+   The image is drawn as asked; the rules only flag it, in the dialog, and Download and Copy still work. Every word
+   counts toward the minimum: the drawing's smallest type, in points as it lands on the page (a slide 13.33 in wide,
+   Letter 11 in, A4 297 mm, a custom shape its PNG's own size: its drawing at about 144 to the inch). Names and
+   titles cut short with "…" are flagged too; dates and owner lists trimmed to their space are not. Fit the rows has
+   no page, so no minimum. */
+const PEX_MINS = [0, 8, 10, 12];   // 0: none
+const PEX_ROLES = {   // the type sizes a drawing uses, smallest first, and what they set
+  general: { 14: 'the dates and status under each bar', 15: 'the milestones and the key', 16: 'the objective names', 19: 'the lane names' },
+  technical: { 11.5: 'the KR and gate tags', 12.5: 'the months', 13: 'the As of label', 14: 'the columns and the key', 14.5: 'the row names' }
+};
+const PEX_NAMED = { general: { 46: 'the title', 21: 'the line under the title', 19: 'a lane name', 16: 'an objective name' }, technical: { 14.5: 'a row name' } };
+function pexMedium(key) { return key === 'letter' || key === 'a4' ? 'paper' : 'screen'; }
+function pexWhere(key) { return key === 'slide' ? 'on the slide' : key === 'custom' ? 'on its page' : 'on the page'; }
+function pexPt(v) { const r = Math.round(v * 2) / 2; return (r % 1 ? r.toFixed(1) : String(r)) + ' pt'; }
+/* one drawing's smallest words, in points on its page, its names' size, and the names and titles cut short */
+function pexMeasure(key, out, aud) {
+  const pagePt = key === 'slide' ? 960 : key === 'letter' ? 792 : key === 'a4' ? 297 / 25.4 * 72   // a custom shape's page: its file's own size
+    : out.outW && out.dpi ? out.outW / out.dpi * 72 : out.w / 2;
+  const ppu = pagePt / out.w * (out.scale || 1);   // points per drawing unit, as drawn
+  const seen = {};
+  (out.svg.match(/font-size="[\d.]+"/g) || []).forEach((m) => { seen[m.slice(11, -1)] = 1; });
+  const units = Object.keys(seen).map(Number).sort((a, b) => a - b);
+  const cut = [];
+  (out.svg.match(/font-size="[\d.]+"[^>]*>[^<>]*…<\/text>/g) || []).forEach((m) => {
+    const kind = PEX_NAMED[aud][m.slice(11, m.indexOf('"', 11))];
+    if (kind) cut.push({ kind: kind, t: m.slice(m.lastIndexOf('>', m.length - 8) + 1, -7).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&') });
+  });
+  return { small: units.length ? units[0] * ppu : 0, what: PEX_ROLES[aud][units[0]] || 'the smallest words', names: (aud === 'technical' ? 14.5 : 16) * ppu, cut: cut };
+}
+/* the rules against one drawing: its sizes, what breaks a rule, and what would help */
+function pexRules(C, ctx, o, out) {
+  const key = out && out.size;
+  if (!out || out.empty || !out.svg || !key || key === 'fit') return null;
+  const aud = o.aud === 'technical' ? 'technical' : 'general';
+  const r = pexMeasure(key, out, aud);
+  if (aud === 'general' && !o.general.status && r.what === PEX_ROLES.general[14]) r.what = 'the dates under each bar';   // no status words
+  r.medium = pexMedium(key);
+  r.where = pexWhere(key);
+  r.min = o.min[r.medium];
+  r.under = r.min > 0 && r.small < r.min - 0.05;
+  r.flags = [];
+  if (r.under) {
+    const smallOf = (o2) => { const x = PEX.render(C, ctx, o2); return x.empty ? 0 : pexMeasure(key, x, aud).small; };
+    const fewer = 'Pick fewer under What it covers, or a shorter Timeframe on the Gantt, to make them larger.';
+    let more = fewer;
+    if (aud === 'technical') more = 'Fit the rows keeps every row at full size, for reading close up or in print.';
+    else if (o.scale === 'fit') {   // Fit keeps a slide's type size: Fill may draw it larger
+      r.fill = smallOf(Object.assign({}, o, { scale: 'fill' }));
+      more = r.fill >= r.small + 0.5 ? 'Fill, under Scale, draws them at ' + pexPt(r.fill) + (r.fill < r.min - 0.05 ? '; picking fewer under What it covers makes them larger still.' : '.')
+        : 'Pick fewer under What it covers, then Fill under Scale, to make them larger.';
+    } else {   // each division in the image on its own, as far as its ticks go
+      const divs = K.uniq((out.lanes || []).map((l) => l.div));
+      if (divs.length > 1) {
+        const top = {};
+        pexTree(ctx.P, (ctx.f || {}).unit).forEach((n) => { top[n.key] = n.parent ? top[n.parent] : n.key; });
+        const picks = o.picks || [];   // the Gantt's own (null) holds several divisions only when it filters none: no ticks
+        r.alone = divs.map((id) => {
+          const own = picks.filter((k) => top[k] === 'd:' + id), d = (ctx.P.divisions || []).find((v) => v.id === id);
+          return { name: d ? d.name || id : id, small: smallOf(Object.assign({}, o, { picks: own.length ? own : ['d:' + id] })) };
+        });
+        more = 'Each division alone: ' + r.alone.map((a) => a.name + ' ' + pexPt(a.small)).join(', ') + '. ' + fewer;
+      }
+    }
+    r.flags.push({ title: 'Text under your ' + r.min + ' pt minimum', more: more,
+      line: 'The smallest words, ' + r.what + ', come out at ' + pexPt(r.small) + ' ' + r.where + (/names$/.test(r.what) ? '.' : '; the ' + (aud === 'technical' ? 'row' : 'objective') + ' names at ' + pexPt(r.names) + '.') });
+  }
+  if (r.cut.length) {
+    const one = r.cut.length === 1, titles = r.cut.filter((c) => /^the (title|line)/.test(c.kind)).length, names = r.cut.length - titles;
+    const kind = r.cut[0].kind;
+    r.flags.push({
+      title: one ? kind.charAt(0).toUpperCase() + kind.slice(1) + ' is cut short' : F.plural(r.cut.length, names ? 'name' : 'title') + ' cut short',
+      line: r.cut.slice(0, 2).map((c) => '“' + c.t + '”').join(' and ') + (r.cut.length > 2 ? ', and ' + (r.cut.length - 2) + ' more' : '') + '.',
+      more: titles && names ? 'Shorten the title under Words; a wider shape, or fewer divisions, gives the names room.'
+        : titles ? 'Shorten ' + (titles > 1 ? 'them' : 'it') + ' under Words, or pick a wider shape, to fit ' + (titles > 1 ? 'them' : 'it') + ' whole.'
+        : aud === 'technical' ? 'Shorter names fit their column whole.'
+        : 'A wider shape, or fewer divisions, gives ' + (one ? 'it' : 'them') + ' room.'
+    });
+  }
+  return r;
+}
+
 /* what a drawing needs from the options: its page, its words, the Gantt's view of the plan, and the drawing itself */
 function pexDrawer(C, ctx, o) {
   const pal = PEX_PAL[o.colors === 'bw' ? 'bw' : 'color'];
@@ -109,6 +197,7 @@ const PEX_DEF = {
   size: { general: 'slide', technical: 'fit' },
   ratio: { w: 2, h: 3 },   // Custom's width : height
   scale: 'fill',   // on a slide, page or custom shape: fill it edge to edge, or fit at a slide's text size (December 14)
+  min: { screen: 10, paper: 8 },   // the smallest text wanted, in points: on a slide or custom shape, and on Letter or A4 (0: none)
   colors: 'color',
   fmt: 'png',
   sub: null,
@@ -1054,6 +1143,8 @@ const PEX = {
     const r = s.ratio || {}, rw = +r.w, rh = +r.h;
     o.ratio = rw >= 0.1 && rw <= 99 && rh >= 0.1 && rh <= 99 ? { w: rw, h: rh } : Object.assign({}, PEX_DEF.ratio);
     if (o.scale !== 'fit' && o.scale !== 'fill') o.scale = PEX_DEF.scale;
+    const mn = s.min && typeof s.min === 'object' ? s.min : {};
+    o.min = { screen: PEX_MINS.indexOf(+mn.screen) >= 0 ? +mn.screen : PEX_DEF.min.screen, paper: PEX_MINS.indexOf(+mn.paper) >= 0 ? +mn.paper : PEX_DEF.min.paper };
     /* what it covers is this session's alone (X-3), never read from the browser's storage; and ticks made against
        other Division and Product filters on the Gantt give way to the ones it has now (X-1: they start from them) */
     const sess = C.state.pex_o;
@@ -1168,9 +1259,11 @@ const PEX = {
     const hit = C._pexOut;
     if (hit && hit.key === key) return hit.out;
     const out = PEX.render(C, ctx, o);
+    out.rules = pexRules(C, ctx, o, out);   // the text rules, measured with it
     C._pexOut = { key: key, out: out };
     return out;
   },
+  rules(C, ctx, o, out) { return pexRules(C, ctx, o, out); },
   dataUri(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); },
   withDpi(bytes, dpi) { return pexDpi(bytes, dpi); },
   /* the drawing laid out at a given width and drawn at its page's, as Fill tries it */
@@ -1296,6 +1389,8 @@ MODS.pex = {
     const sizeKey = o.size[A];
     const sz = PEX_SIZES[sizeKey];
     const has = !!out && !out.empty && !err;
+    const rules = has && out.rules ? out.rules : null, flagged = !!(rules && rules.flags.length), medium = pexMedium(sizeKey);
+    const notes = (has ? out.notes : []).filter((t) => !(rules && rules.under && /^(Laid out to fill|Shrunk to) /.test(t)));   // the flag says it in points
     const fr = has && out.frame ? out.frame : sz;
     const dims = !has ? '' : o.fmt === 'svg' ? out.w + ' × ' + out.h + ', a vector drawing: sharp at any size'
       : o.fmt === 'pdf' ? 'One page, ' + fr.pageWord
@@ -1339,8 +1434,17 @@ MODS.pex = {
       alt: w.title + ', ' + (A === 'general' ? 'a roadmap of ' + F.plural(out ? out.rows : 0, 'initiative') : 'the Gantt, ' + F.plural(out ? out.rows : 0, 'row')),
       dims: dims,
       file: has ? out.file : '',
-      notes: (has ? out.notes : []).map((t) => ({ t: t })),
-      hasNotes: has && out.notes.length > 0,
+      notes: notes.map((t) => ({ t: t })),
+      hasNotes: notes.length > 0,
+      /* text rules (December 14): the minimum for this size, and what breaks a rule */
+      hasMin: sizeKey !== 'fit',
+      mins: seg(String(o.min[medium]), PEX_MINS.map((v) => [String(v), v ? v + ' pt' : 'Off']), (v) => PEX.set(C, { min: Object.assign({}, o.min, { [medium]: +v }) })),
+      minHint: (o.min[medium] ? 'Flags words smaller than this ' + pexWhere(sizeKey) + (medium === 'paper' ? '; Letter and A4 keep their own minimum' : '') + '.' : 'No minimum: nothing is flagged.') +
+        (rules ? ' Here the smallest come out at ' + pexPt(rules.small) + ': ' + rules.what + '.' : ''),
+      flags: flagged ? rules.flags : [],
+      hasFlags: flagged,
+      footFlag: flagged ? rules.flags.map((f, i) => (i ? f.title.charAt(0).toLowerCase() + f.title.slice(1) : f.title)).join('; ') : '',
+      noFlag: !flagged,
       off: !has,
       offWhy: has ? '' : err ? 'The image couldn’t be drawn, so there is nothing to save.' : 'Nothing to save: the image is empty. Clear a filter or widen the Timeframe on the Gantt.',
       dlLabel: o.fmt === 'pdf' ? 'Save as PDF' : 'Download ' + o.fmt.toUpperCase(),

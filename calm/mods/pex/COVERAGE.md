@@ -3,7 +3,9 @@
 Built December 11, 2026 from the approved mockup (Design canvas "Planning: Gantt export"; claude/gantt-export.md).
 Decided: E-1 lanes by initiative for a general audience, E-2 PDF through the print dialog, E-3 tentative goals left out
 of a general image unless chosen; December 11: R-1 A a custom shape laid out at a slide's text size, T-1 A tentative
-goals only; December 14: F-1 A Scale, Fill or Fit, F-2 A Fill by default on every size.
+goals only; December 14: F-1 A Scale, Fill or Fit, F-2 A Fill by default on every size; M-1 A a minimum text size,
+10 pt on a slide or shape and 8 on paper, M-2 A a warning only, M-3 A every word counts, and names or titles cut short
+are flagged too (splitting a plan onto more slides was mocked up first and not taken).
 
 ## The button and the dialog
 - [x] "Export image" at the right of the Gantt toolbar's first row (mods/pgt/slot-gantt.html). Everyone who sees the
@@ -30,6 +32,16 @@ goals only; December 14: F-1 A Scale, Fill or Fit, F-2 A Fill by default on ever
 - [x] Size: Slide 16:9, Letter, A4, Fit the rows, Custom. Colors: Color, Black and white. File: PNG, SVG, PDF.
 - [x] Custom: width : height boxes (0.1 to 99 each, starting at 2:3, one ratio for both audiences, kept with the other
       choices); shapes past 4:1 or 1:2 are drawn at the limit and the hint says so; its pixel size names the shape.
+- [x] Minimum (December 14), for Slide, Letter, A4 and Custom (not Fit the rows): Off, 8, 10 or 12 pt; 10 for slides
+      and shapes and 8 for Letter and A4 by default, each kept with the other choices; anything else stored reads as
+      the default. The hint gives the smallest words' size here, in points, and what they are.
+- [x] The flags: the image is drawn as asked; when its smallest words come out under the minimum on the page (every
+      word counts: the drawing's smallest type, at the page's size, a custom shape's its PNG's), an amber note under
+      the preview says how small, and the names' size, and what would help: each division alone, measured from its own
+      drawing as far as its ticks go; under Fit, what Fill would give; for a technical image, Fit the rows. A name or
+      title cut short with "…" is flagged too (dates and owner lists trimmed to their space are not). The flags stand
+      in for Fill's and Fit's percentage notes, and beside Download in place of the remembered line; Download and Copy
+      still work (`PEX.rules`).
 - [x] Copy image and Download (Download PNG, Download SVG, Save as PDF), off when there is nothing to show.
 - [x] The choices are kept in this browser per person (`rd_gantt_export`), except the line under the title.
 
@@ -70,4 +82,5 @@ goals only; December 14: F-1 A Scale, Fill or Fit, F-2 A Fill by default on ever
 ## Tests
 - test/pex.js: the renderer against the sample engine, layout rules, sizes, files, mutants.
 - test/sc_pex.js: the dialog on Planning's board, clicking its real controls.
-- test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser.
+- test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser; the minimum's flag gives
+  the size the downloaded PNG's own pixels and dpi give.

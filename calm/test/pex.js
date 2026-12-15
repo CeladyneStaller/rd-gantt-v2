@@ -806,6 +806,114 @@ s.step('scale: a small plan on a slide fills it larger, never cutting more names
   C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
 });
 
+/* Minimum text size (December 14, M-1 A to M-3 A). The image is drawn as asked; the rules measure it: its smallest type
+   in points as it lands on the page, worked out here from the file itself (its pixels over the drawing's width, at its
+   dpi), against a minimum for slides and shapes or one for paper; names and titles cut short; and what would help. */
+const typeSizes = (svg) => [...new Set((svg.match(/font-size="[\d.]+"/g) || []).map((m) => +m.slice(11, -1)))].sort((a, b) => a - b);
+const perUnit = (o) => o.outW / o.w / o.dpi * 72 * o.scale;   // points per drawing unit, from the file
+const smallest = (o) => typeSizes(o.svg)[0] * perUnit(o);
+const half = (v) => { const r = Math.round(v * 2) / 2; return (r % 1 ? r.toFixed(1) : String(r)) + ' pt'; };
+const rulesOf = (patch, out) => PEX.rules(C, ctx(), opts(patch), out || R(patch));
+const FEWER = 'Pick fewer under What it covers, or a shorter Timeframe on the Gantt, to make them larger.';
+
+s.step('minimum: 10 pt on a slide or shape and 8 on paper by default; Off, 8, 10 or 12 kept; bad values put right', () => {
+  useStore();
+  s.eq('the defaults', PEX.opts(C).min, { screen: 10, paper: 8 });
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { min: { screen: 12, paper: 0 } } });
+  s.eq('his own: 12 on slides and shapes, none on paper', PEX.opts(C).min, { screen: 12, paper: 0 });
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { min: { screen: 9, paper: '8' } } });
+  s.eq('9 isn’t one of them: 10; “8” reads as 8', PEX.opts(C).min, { screen: 10, paper: 8 });
+  STORE.rd_gantt_export = JSON.stringify({ 'corey@celadyne.com': { min: 12 } });
+  s.eq('not a pair: the defaults', PEX.opts(C).min, { screen: 10, paper: 8 });
+  useStore();
+});
+
+s.step('minimum: the smallest words in points on the page, as the file’s own pixels and dpi say; the image drawn as asked', () => {
+  [['a slide', {}], ['Letter', { size: { general: 'letter' } }], ['A4', { size: { general: 'a4' } }], ['21:9', { size: { general: 'custom' }, ratio: { w: 21, h: 9 } }],
+    ['a slide under Fit', { scale: 'fit' }], ['a slide with owners', { general: { owners: true } }], ['a technical slide', { aud: 'technical', size: { technical: 'slide' } }],
+    ['a technical 2:3 shape', { aud: 'technical', size: { technical: 'custom' }, ratio: { w: 2, h: 3 } }], ['a technical 4:1 shape', { aud: 'technical', size: { technical: 'custom' }, ratio: { w: 4, h: 1 } }]]
+    .forEach(([label, p]) => {
+      const o = R(p), r = rulesOf(p, o);
+      s.ok(r && Math.abs(r.small - smallest(o)) < 0.01, label + ': its smallest words ' + (r ? r.small.toFixed(2) : '?') + ' pt, as the file says ' + smallest(o).toFixed(2));
+    });
+  const g = R(), rg = rulesOf({}, g);
+  s.eq('general: its smallest type 14, the dates and status under each bar; its names 16', [typeSizes(g.svg)[0], rg.what, Math.abs(rg.names - 16 * perUnit(g)) < 0.01], [14, 'the dates and status under each bar', true]);
+  s.eq('the sample on a slide: 7 pt, its names 8 pt', [half(rg.small), half(rg.names)], ['7 pt', '8 pt']);
+  s.eq('with no status words, just the dates', rulesOf({ general: { status: false } }).what, 'the dates under each bar');
+  const t = R({ aud: 'technical', size: { technical: 'slide' } }), rt = rulesOf({ aud: 'technical', size: { technical: 'slide' } }, t);
+  s.eq('technical: its smallest the KR and gate tags, 11.5; its row names 14.5', [typeSizes(t.svg)[0], rt.what, Math.abs(rt.names - 14.5 * perUnit(t)) < 0.01], [11.5, 'the KR and gate tags', true]);
+  s.eq('Fit the rows: no page, so no minimum', [rulesOf({ size: { general: 'fit' } }), rulesOf({ aud: 'technical' })], [null, null]);
+  s.eq('nothing in view: nothing to measure', rulesOf({ picks: ['d:NOPE'] }, { empty: true, svg: '' }), null);
+  s.ok(R({ min: { screen: 0, paper: 0 } }).svg === R({ min: { screen: 12, paper: 12 } }).svg && R({ scale: 'fit', min: { screen: 0 } }).svg === R({ scale: 'fit', min: { screen: 12 } }).svg, 'the image the same whatever the minimum: drawn as asked');
+});
+
+s.step('minimum: under it, a flag that says how small, where, and what would help; at or over it, none', () => {
+  const r = rulesOf({});
+  s.eq('the sample on a slide, 10 pt: under', [r.medium, r.min, r.under, r.flags.length], ['screen', 10, true, 1]);
+  s.eq('how small, and where', [r.flags[0].title, r.flags[0].line], ['Text under your 10 pt minimum', 'The smallest words, the dates and status under each bar, come out at 7 pt on the slide; the objective names at 8 pt.']);
+  const alone = ['DIV-FC', 'DIV-EL', 'DIV-BD'].map((id) => byId('divisions', id).name + ' ' + half(smallest(R({ picks: ['d:' + id] }))));
+  s.eq('what would help: each division alone, as its own drawing measures it', r.flags[0].more, 'Each division alone: ' + alone.join(', ') + '. ' + FEWER);
+  s.eq('the sample’s divisions alone', alone, ['Fuel Cell 9.5 pt', 'Electrolyzer 10 pt', 'Business Development 11.5 pt']);
+  s.eq('8 pt: still under', rulesOf({ min: { screen: 8 } }).flags.map((f) => f.title), ['Text under your 8 pt minimum']);
+  const off = rulesOf({ min: { screen: 0 } });
+  s.eq('Off: nothing flagged, the size still measured', [off.under, off.flags, half(off.small)], [false, [], '7 pt']);
+  /* at the line: Electrolyzer alone comes out at 10.2 pt */
+  const el = { picks: ['d:DIV-EL'] };
+  s.ok(Math.abs(rulesOf(el).small - 10.24) < 0.01 && !rulesOf(el).under && rulesOf(el).flags.length === 0, 'Electrolyzer alone, 10.24 pt: 10 passes, nothing flagged');
+  s.eq('12 doesn’t', [rulesOf(Object.assign({ min: { screen: 12 } }, el)).under, rulesOf(Object.assign({ min: { screen: 12 } }, el)).flags[0].more], [true, FEWER]);
+  /* paper keeps its own */
+  const lt = rulesOf({ size: { general: 'letter' } });
+  s.eq('Letter: paper’s own minimum, 8 pt', [lt.medium, lt.min, lt.under, lt.flags[0].title, / on the page; /.test(lt.flags[0].line)], ['paper', 8, true, 'Text under your 8 pt minimum', true]);
+  s.eq('A4 the same', rulesOf({ size: { general: 'a4' } }).medium, 'paper');
+  s.eq('a custom shape: slides’ minimum, on its page', [rulesOf({ size: { general: 'custom' } }).medium, / on its page; /.test(rulesOf({ size: { general: 'custom' } }).flags[0].line)], ['screen', true]);
+  s.eq('paper Off: nothing flagged on Letter; slides still 10', [rulesOf({ size: { general: 'letter' }, min: { paper: 0 } }).flags, rulesOf({ min: { paper: 0 } }).min], [[], 10]);
+  /* under Fit: Fill would draw them larger, or it wouldn't */
+  const fit = rulesOf({ scale: 'fit' });
+  s.ok(Math.abs(fit.fill - smallest(R())) < 0.01 && fit.fill < fit.small + 0.5, 'the sample under Fit: Fill gives it no more than half a point (' + fit.fill.toFixed(2) + ' against ' + fit.small.toFixed(2) + ')');
+  s.eq('so: fewer, then Fill', fit.flags[0].more, 'Pick fewer under What it covers, then Fill under Scale, to make them larger.');
+  const w219 = { size: { general: 'custom' }, ratio: { w: 21, h: 9 } }, wfit = rulesOf(Object.assign({ scale: 'fit' }, w219));
+  s.ok(wfit.fill > wfit.small && wfit.fill < wfit.small + 0.5, '21:9 under Fit: Fill draws them a little larger, ' + wfit.fill.toFixed(2) + ' against ' + wfit.small.toFixed(2) + ', under half a point');
+  s.eq('too little to offer: fewer, then Fill', wfit.flags[0].more, 'Pick fewer under What it covers, then Fill under Scale, to make them larger.');
+  const ltfit = rulesOf({ size: { general: 'letter' }, scale: 'fit' }), ltfill = smallest(R({ size: { general: 'letter' } }));
+  s.ok(ltfill >= ltfit.small + 0.5, 'Letter under Fit: Fill draws them larger, ' + ltfill.toFixed(2) + ' against ' + ltfit.small.toFixed(2));
+  s.eq('and says so, still under 8', ltfit.flags[0].more, 'Fill, under Scale, draws them at ' + half(ltfill) + '; picking fewer under What it covers makes them larger still.');
+  s.eq('at 0 on paper… none', rulesOf({ size: { general: 'letter' }, scale: 'fit', min: { paper: 0 } }).flags, []);
+  /* technical */
+  const tr = rulesOf({ aud: 'technical', size: { technical: 'slide' } });
+  s.eq('a technical slide: under, and Fit the rows offered', [tr.flags[0].line, tr.flags[0].more], ['The smallest words, the KR and gate tags, come out at 3 pt on the slide; the row names at 4 pt.', 'Fit the rows keeps every row at full size, for reading close up or in print.']);
+  /* ticks narrowing a division: each division as far as its ticks go */
+  const pk = { picks: ['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD'] }, rp = rulesOf(pk);
+  s.eq('Electrolyzer narrowed to Tera 25-30-R5, plus Business Development: each as ticked', rp.flags[0].more,
+    'Each division alone: Electrolyzer ' + half(smallest(R({ picks: ['d:DIV-EL', 'm:MDL-EL-1-1'] }))) + ', Business Development ' + half(smallest(R({ picks: ['d:DIV-BD'] }))) + '. ' + FEWER);
+  s.eq('one division in the image: no division to name', rulesOf({ picks: ['d:DIV-FC'] }).flags[0].more, FEWER);
+  /* the Gantt filtered to Electrolyzer: one division, through the Gantt's own filter */
+  C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) }); s.render();
+  s.eq('the Gantt filtered to Electrolyzer: 10.24 pt, nothing flagged', [Math.abs(rulesOf({}).small - 10.24) < 0.01, rulesOf({}).flags], [true, []]);
+  C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
+});
+
+s.step('minimum: names and titles cut short are flagged; dates and owner lists trimmed to their space are not', () => {
+  const longT = 'R&D roadmap for the board: membranes, stacks and the Tera skid pilot';
+  const p = { general: { title: longT }, picks: ['d:DIV-EL'] }, o = R(p), r = rulesOf(p, o);
+  const shown = T(o).find((t) => /…$/.test(t));
+  s.ok(shown && longT.indexOf(shown.slice(0, -1)) === 0 && shown.length < longT.length, 'a long title on a small plan: drawn cut short, “' + shown + '”');
+  s.eq('and flagged, though its size passes', [r.under, r.flags.map((f) => [f.title, f.line, f.more])], [false, [['The title is cut short', '“' + shown + '”.', 'Shorten it under Words, or pick a wider shape, to fit it whole.']]]);
+  s.eq('beside the size flag, when both', rulesOf({ general: { title: longT } }).flags.map((f) => f.title), ['Text under your 10 pt minimum', 'The title is cut short']);
+  /* an objective name too long for its two lines */
+  const id = 'OBJ-EL-2026Q4-01', was = byId('objectives', id).name;
+  const longN = 'Qualify the ten-cell short stack for durability testing at rated load, with the leak-test data reviewed and signed by the stack lead';
+  change((D) => { D.portfolio.objectives.find((x) => x.id === id).name = longN; });
+  const on = R({ picks: ['d:DIV-EL'] }), rn = rulesOf({ picks: ['d:DIV-EL'] }, on);
+  const cutN = T(on).filter((t) => /…$/.test(t));
+  s.ok(cutN.length === 1 && longN.indexOf(cutN[0].slice(0, -1).split(' ').pop()) >= 0, 'the name drawn cut short: “' + cutN[0] + '”');
+  s.eq('flagged as an objective name', rn.flags.map((f) => [f.title, f.line, f.more]), [['An objective name is cut short', '“' + cutN[0] + '”.', 'A wider shape, or fewer divisions, gives it room.']]);
+  change((D) => { D.portfolio.objectives.find((x) => x.id === id).name = was; });
+  /* trimmed to fit, by design: not flagged */
+  const t = R({ aud: 'technical', size: { technical: 'slide' } }), trimmed = T(t).filter((x) => /…$/.test(x));
+  s.ok(trimmed.length >= 1 && trimmed.every((x) => /,/.test(x)), 'a technical slide trims owner lists to their column: ' + trimmed.map((x) => '“' + x + '”').join(', '));
+  s.eq('not flagged', rulesOf({ aud: 'technical', size: { technical: 'slide' } }, t).cut, []);
+});
+
 s.step('black and white: status by pattern, icon and word, never by color', () => {
   const col = R(), bw = R({ colors: 'bw' });
   const hues = ['#12784A', '#C98A16', '#B4352A', '#2B57B5', '#D5E8DE', '#F6E9CF', '#F3DCD8'];

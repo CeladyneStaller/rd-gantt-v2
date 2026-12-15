@@ -39,4 +39,8 @@
 .pex-cap{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;justify-content:center}
 .pex-file{font-size:13px;font-weight:600;color:var(--ink)}
 .pex-note{align-self:center;max-width:640px}
+.pex-flag{align-self:center;max-width:640px;width:100%;box-sizing:border-box}   /* a broken text rule (December 14) */
+.pex-warn{flex:none;margin-top:1px}
+.pex-footflag{display:inline-flex;align-items:center;gap:6px;color:var(--warn-ink)}
+.pex-footflag .pex-warn{margin-top:0}
 @media (max-width: 900px){ .pex-body{flex-direction:column;overflow:auto} .pex-opts{width:auto;border-right:0;border-bottom:1px solid var(--line-2);overflow:visible} .pex-stage{min-height:260px} }

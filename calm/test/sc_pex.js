@@ -109,7 +109,8 @@ s.step('general: each box changes the picture', () => {
   const t0 = svgText();
   s.check('Owners', true, IN);
   s.ok(svgText().indexOf('Toru Hayashi') >= 0 && t0.indexOf('Toru Hayashi') < 0, 'Owners: their names');
-  s.ok(D().hasNotes && /^Laid out to fill a slide: text at \d+% of its usual size\.$/.test(D().notes[0].t), 'taller than a slide: Fill lays it out wider, and the note under the preview gives the text size');
+  s.ok(D().hasFlags && !D().notes.some((n) => /^Laid out to fill/.test(n.t)) && /^The smallest words, the dates and status under each bar, come out at [\d.]+ pt on the slide; the objective names at [\d.]+ pt\.$/.test(D().flags[0].line),
+    'taller than a slide: Fill lays it out wider, and the flag under the preview gives its words’ size in points, in place of the note');
   s.check('Owners', false, IN);
   s.check('How each objective is doing, in words', false, IN);
   s.ok(svgText().indexOf('10 objectives on this roadmap') < 0 && svgText().indexOf('Oct 1 to Dec 18') >= 0, 'no status: no counts, dates kept');
@@ -201,6 +202,7 @@ s.step('size, colors and file: what the caption and the button say', () => {
 /* Scale (December 14, F-1 A and F-2 A): Fill or Fit, by real clicks; Fill by default; one choice for both audiences */
 const scaleButtons = () => s.all((el) => el.tag === 'button', { within: 'Scale' }).map((el) => textOf(el));
 s.step('Scale: Fill by default on a slide, a page or a shape; Fit one click away, and kept', () => {
+  s.click('Off', { tag: 'button', within: 'Minimum text size' });   // its notes show when no minimum is flagged in their place
   s.eq('on the slide: Fill and Fit, Fill pressed', [scaleButtons(), pressed('Scale')], [['Fill', 'Fit'], ['Fill']]);
   s.eq('what Fill does', D().scaleHint, 'Fills the page edge to edge: the chart is laid out wider or narrower, and its text grows or shrinks to suit, never stretched.');
   s.check('Owners', true, IN);
@@ -223,6 +225,67 @@ s.step('Scale: Fill by default on a slide, a page or a shape; Fit one click away
   s.click('Slide 16:9', { tag: 'button', within: 'Size' });
   s.check('Owners', false, IN);
   s.eq('back on the slide: Fill', pressed('Scale'), ['Fill']);
+  s.click('10 pt', { tag: 'button', within: 'Minimum text size' });
+});
+
+/* Minimum text size (December 14, M-1 A to M-3 A): Off, 8, 10 or 12 pt, 10 on a slide or shape and 8 on paper. The
+   image is drawn as asked; the dialog flags words under the minimum and names cut short, and says what helps */
+const minButtons = () => s.all((el) => el.tag === 'button', { within: 'Minimum text size' }).map((el) => textOf(el));
+const flagged = () => D().flags.map((f) => [f.title, f.line, f.more]);
+const flagEls = () => s.all((el) => /\bpex-flag\b/.test(el.attrs.class || ''), IN);
+s.step('Minimum: 10 pt on a slide, 8 on paper; under it, a flag that says how small and what helps; Download still works', () => {
+  s.eq('on the slide: Off to 12 pt, 10 pressed', [minButtons(), pressed('Minimum text size')], [['Off', '8 pt', '10 pt', '12 pt'], ['10 pt']]);
+  s.eq('what it does, and the size here', D().minHint, 'Flags words smaller than this on the slide. Here the smallest come out at 7 pt: the dates and status under each bar.');
+  s.eq('the flag under the preview', flagged(), [['Text under your 10 pt minimum', 'The smallest words, the dates and status under each bar, come out at 7 pt on the slide; the objective names at 8 pt.',
+    'Each division alone: Fuel Cell 9.5 pt, Electrolyzer 10 pt, Business Development 11.5 pt. Pick fewer under What it covers, or a shorter Timeframe on the Gantt, to make them larger.']]);
+  s.ok(flagEls().length === 1 && flagEls()[0].attrs.role === 'status' && /^Text under your 10 pt minimum/.test(textOf(flagEls()[0]).trim()), 'drawn as a warning, read out as a status');
+  s.eq('beside Download: the flag in place of the remembered line; Download and Copy still work', [D().footFlag, D().noFlag, D().off, D().dlLabel], ['Text under your 10 pt minimum', false, false, 'Download PNG']);
+  const drawn = svgOf();
+  s.click('8 pt', { tag: 'button', within: 'Minimum text size' });
+  s.eq('8 pt: still under, and kept', [pressed('Minimum text size'), D().flags.map((f) => f.title), stored('corey@celadyne.com').min], [['8 pt'], ['Text under your 8 pt minimum'], { screen: 8, paper: 8 }]);
+  s.ok(svgOf() === drawn, 'the image itself the same: drawn as asked');
+  s.click('Off', { tag: 'button', within: 'Minimum text size' });
+  s.eq('Off: nothing flagged, the size still given, the remembered line back', [D().hasFlags, flagEls().length, D().noFlag, D().minHint], [false, 0, true, 'No minimum: nothing is flagged. Here the smallest come out at 7 pt: the dates and status under each bar.']);
+  /* paper keeps its own */
+  s.click('Letter', { tag: 'button', within: 'Size' });
+  s.eq('Letter: 8 pt, paper’s own', [pressed('Minimum text size'), D().minHint, D().flags.map((f) => f.title)],
+    [['8 pt'], 'Flags words smaller than this on the page; Letter and A4 keep their own minimum. Here the smallest come out at 7 pt: the dates and status under each bar.', ['Text under your 8 pt minimum']]);
+  s.click('12 pt', { tag: 'button', within: 'Minimum text size' });
+  s.eq('12 on paper, kept apart from slides', stored('corey@celadyne.com').min, { screen: 0, paper: 12 });
+  s.click('A4', { tag: 'button', within: 'Size' });
+  s.eq('A4: paper’s too', pressed('Minimum text size'), ['12 pt']);
+  s.click('Slide 16:9', { tag: 'button', within: 'Size' });
+  s.eq('back on the slide: Off, as he left it', [pressed('Minimum text size'), D().hasFlags], [['Off'], false]);
+  s.click('10 pt', { tag: 'button', within: 'Minimum text size' });
+  /* under Fit, Fill draws the sample no larger: fewer first */
+  s.click('Fit', { tag: 'button', within: 'Scale' });
+  s.eq('under Fit', D().flags[0].more, 'Pick fewer under What it covers, then Fill under Scale, to make them larger.');
+  s.click('Fill', { tag: 'button', within: 'Scale' });
+  /* Fit the rows: no page */
+  s.click('Fit the rows', { tag: 'button', within: 'Size' });
+  s.eq('Fit the rows: no minimum, nothing flagged', [minButtons(), D().hasFlags, D().noFlag], [[], false, true]);
+  s.click('Slide 16:9', { tag: 'button', within: 'Size' });
+  /* technical, on a slide */
+  s.click('key:pex.aud=~Technical audience', IN);
+  s.click('Slide 16:9', { tag: 'button', within: 'Size' });
+  s.eq('a technical slide', flagged(), [['Text under your 10 pt minimum', 'The smallest words, the KR and gate tags, come out at 3 pt on the slide; the row names at 4 pt.', 'Fit the rows keeps every row at full size, for reading close up or in print.']]);
+  s.click('Fit the rows', { tag: 'button', within: 'Size' });
+  s.click('key:pex.aud=~General audience', IN);
+  /* a long title on the whole plan: both rules, both beside Download */
+  const title = D().titleV;
+  s.type('Title', 'R&D roadmap for the board: membranes, stacks and the Tera skid pilot', IN);
+  s.eq('both flags, in order; beside Download, both', [D().flags.map((f) => f.title), D().footFlag], [['Text under your 10 pt minimum', 'The title is cut short'], 'Text under your 10 pt minimum; the title is cut short']);
+  s.type('Title', title, IN);
+  /* Electrolyzer alone passes; a long title is cut short */
+  s.check('~Electrolyzer', true, IN);
+  s.eq('Electrolyzer alone: 10 pt, nothing flagged', [D().hasFlags, D().minHint], [false, 'Flags words smaller than this on the slide. Here the smallest come out at 10 pt: the dates and status under each bar.']);
+  s.type('Title', 'R&D roadmap for the board: membranes, stacks and the Tera skid pilot', IN);
+  const cut = svgText()[0];
+  s.ok(/^R&D roadmap for the .*…$/.test(cut), 'a title too long for the slide: drawn cut short, “' + cut + '”');
+  s.eq('and flagged, with the size passing', [flagged(), D().footFlag], [[['The title is cut short', '“' + cut + '”.', 'Shorten it under Words, or pick a wider shape, to fit it whole.']], 'The title is cut short']);
+  s.type('Title', title, IN);
+  s.check('~Electrolyzer', false, IN);
+  s.eq('back: the whole plan, flagged at 10', [D().titleV, D().flags.map((f) => f.title)], [title, ['Text under your 10 pt minimum']]);
 });
 
 const ratioBoxes = () => s.all((el) => el.tag === 'input' && (el.attrs['aria-label'] === 'Width' || el.attrs['aria-label'] === 'Height'), IN).map((el) => el.attrs['aria-label']);
@@ -235,7 +298,8 @@ s.step('Custom: a width and height of your own, 2:3 to start; the caption names 
   s.eq('the caption: twice the drawing at 288 dpi, and the shape', [D().file, D().dims], ['rd-roadmap-2026-10-13.png', '2352 × 3528 px, 288 dpi: a custom 2:3 shape']);
   s.ok(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1176" height="1764" viewBox="0 0 1176 1764"/.test(svgOf()), 'the preview: the drawing laid out 1176 × 1764');
   typeRatio('21', '9');
-  s.eq('21:9', [D().ratioW, D().ratioH, D().dims, D().notes.map((n) => n.t)], ['21', '9', '4400 × 1886 px, 288 dpi: a custom 21:9 shape', ['Laid out to fill a custom 21:9 shape: text at 91% of its usual size.']]);
+  s.eq('21:9', [D().ratioW, D().ratioH, D().dims, D().notes.map((n) => n.t), D().flags.map((f) => f.line)],
+    ['21', '9', '4400 × 1886 px, 288 dpi: a custom 21:9 shape', [], ['The smallest words, the dates and status under each bar, come out at 6.5 pt on its page; the objective names at 7.5 pt.']]);
   s.eq('kept for him: Custom, and one shape', [stored('corey@celadyne.com').size, stored('corey@celadyne.com').ratio], [{ general: 'custom', technical: 'fit' }, { w: 21, h: 9 }]);
   ['0', '', '120', 'abc', '-4'].forEach((v) => { typeRatio(v, null); s.eq('a width of “' + v + '”: not a shape, 21:9 kept', [D().ratioW, stored('corey@celadyne.com').ratio], ['21', { w: 21, h: 9 }]); });
   typeRatio(null, '0.05');
@@ -481,7 +545,7 @@ s.step('the choices come back on the next visit, his own; someone else gets the 
   s = new Sim(file);
   useStore(); standIns();
   open();
-  s.eq('a new visit: his choices, not the line under the title', [D().isTech, D().subV, pressed('Size')], [true, '', ['Fit the rows']]);
+  s.eq('a new visit: his choices, not the line under the title', [D().isTech, D().subV, pressed('Size'), s.ns.PEX.opts(s.c).min], [true, '', ['Fit the rows'], { screen: 10, paper: 12 }]);
   s.eq('nor what it covered', [D().cov.rows.filter((r) => r.on).length, s.ns.PEX.opts(s.c).picks], [0, null]);
   close();
   s.click('Settings');
@@ -489,9 +553,10 @@ s.step('the choices come back on the next visit, his own; someone else gets the 
   s.ok(s.c.isRo(), 'Priya only views the plan');
   open();
   s.eq('view only: she can export, on the defaults', [sheetKind(), D().isTech, pressed('Size')], ['pex.dlg', false, ['Slide 16:9']]);
+  s.eq('her own minimum, the default: the whole plan flagged', D().footFlag, 'Text under your 10 pt minimum');
   anchors = []; made.length = 0;
   withDocument(() => s.click('Download PNG', { tag: 'button', within: 'Editor' }));
-  s.eq('and save it', [anchors.map((a) => a.download), lastToast()], [['rd-roadmap-2026-10-13.png'], 'Downloaded rd-roadmap-2026-10-13.png, 3840 × 2160.']);
+  s.eq('and saved all the same', [anchors.map((a) => a.download), lastToast()], [['rd-roadmap-2026-10-13.png'], 'Downloaded rd-roadmap-2026-10-13.png, 3840 × 2160.']);
   s.ok(svgText().indexOf('From Celadyne Planning, exported Oct 13, 2026.') >= 0, 'the general image doesn’t name her');
   s.click('key:pex.aud=~Technical audience', IN);
   s.ok(svgText().indexOf('From Celadyne Planning, exported Oct 13, 2026 by ' + s.ns.F.name('priya@celadyne.com') + '.') >= 0 && s.ns.F.name('priya@celadyne.com') === 'Priya Natarajan', 'the technical one does');

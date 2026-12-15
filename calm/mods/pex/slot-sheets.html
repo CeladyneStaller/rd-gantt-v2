@@ -60,6 +60,10 @@
           <div class="pex-line"><span class="pex-lab">Scale</span><div class="seg" role="group" aria-label="Scale"><sc-for list="{{pex.dlg.scales}}" as="z" hint-placeholder-count="2"><button data-help="pex.scale" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
           <div class="hint">{{pex.dlg.scaleHint}}</div>
         </sc-if>
+        <sc-if value="{{pex.dlg.hasMin}}" hint-placeholder-val="{{true}}">
+          <div class="pex-line"><span class="pex-lab">Minimum</span><div class="seg" role="group" aria-label="Minimum text size"><sc-for list="{{pex.dlg.mins}}" as="z" hint-placeholder-count="4"><button data-help="pex.min" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
+          <div class="hint">{{pex.dlg.minHint}}</div>
+        </sc-if>
         <div class="pex-line"><span class="pex-lab">Colors</span><div class="seg" role="group" aria-label="Colors"><sc-for list="{{pex.dlg.colors}}" as="z" hint-placeholder-count="2"><button data-help="pex.colors" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
         <div class="pex-line"><span class="pex-lab">File</span><div class="seg" role="group" aria-label="File"><sc-for list="{{pex.dlg.fmts}}" as="z" hint-placeholder-count="3"><button data-help="pex.fmt" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
         <div class="hint">{{pex.dlg.fmtHint}}</div>
@@ -71,13 +75,17 @@
         <sc-if value="{{pex.dlg.empty}}" hint-placeholder-val="{{false}}"><div class="empty">{{pex.dlg.emptyText}}</div></sc-if>
       </div>
       <div class="pex-cap"><span class="pex-file">{{pex.dlg.file}}</span><span class="sub">{{pex.dlg.dims}}</span></div>
+      <sc-if value="{{pex.dlg.hasFlags}}" hint-placeholder-val="{{false}}">
+        <sc-for list="{{pex.dlg.flags}}" as="f" hint-placeholder-count="1"><div class="note t-warn pex-flag" role="status"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pex-warn"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><div class="col g4"><span class="strong">{{f.title}}</span><span>{{f.line}}</span><span>{{f.more}}</span></div></div></sc-for>
+      </sc-if>
       <sc-if value="{{pex.dlg.hasNotes}}" hint-placeholder-val="{{false}}">
         <sc-for list="{{pex.dlg.notes}}" as="n" hint-placeholder-count="1"><div class="note pex-note">{{n.t}}</div></sc-for>
       </sc-if>
     </div>
   </div>
   <div class="sh-foot">
-    <span class="sub grow">{{pex.dlg.remember}}</span>
+    <sc-if value="{{pex.dlg.hasFlags}}" hint-placeholder-val="{{false}}"><span class="sub grow pex-footflag"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pex-warn"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>{{pex.dlg.footFlag}}</span></sc-if>
+    <sc-if value="{{pex.dlg.noFlag}}" hint-placeholder-val="{{true}}"><span class="sub grow">{{pex.dlg.remember}}</span></sc-if>
     <button data-help="pex.copy" class="btn" type="button" disabled="{{pex.dlg.off}}" data-off="{{pex.dlg.offWhy}}" onClick="{{pex.dlg.copy}}">Copy image</button>
     <button data-help="pex.download" class="btn pri" type="button" disabled="{{pex.dlg.off}}" data-off="{{pex.dlg.offWhy}}" onClick="{{pex.dlg.download}}">{{pex.dlg.dlLabel}}</button>
   </div>
