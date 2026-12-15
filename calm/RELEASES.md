@@ -1,6 +1,14 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-14 · Export image: the minimum text size, held
+apps: planning
+A roadmap image now keeps to your Minimum text size. Words under it are raised to it, and a label too long for its bar sits beside the bar. If the plan then needs more room than the slide or page has, the spacing closes up, then the least needed words give way: the lanes’ spans, the milestones’ dates, then the status words and dates on the bars. A note under the preview says what was left out. A plan too big even so is drawn as large as it fits, and the warning says so. Off gives the image as before, and the technical image is flagged, as before.
+
+## 2026-12-14 · Export image: a minimum text size
+apps: planning
+Export image has a Minimum under Scale: the smallest text you want on the slide or page, 10 pt for slides and shapes and 8 pt for Letter and A4 to start, or Off, 8, 10 or 12 pt. The image is drawn as you ask; when its smallest words come out under your minimum, a warning under the preview says how small, and what would help, such as how large each division comes out on its own. A name or title cut short is flagged too. Download and Copy still work.
+
 ## 2026-12-14 · Export image: Scale, Fill or Fit
 apps: planning
 Export image has a Scale choice for a slide, a Letter or A4 page, or a custom shape. Fill, now the default, lays the chart out so it reaches both edges of the page, its text growing or shrinking evenly to suit, never stretched. Fit keeps the text at its usual size and shrinks the whole image only when the plan needs more room, which can leave white at the sides. Your choice is remembered in this browser.

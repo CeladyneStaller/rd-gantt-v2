@@ -5,7 +5,8 @@ Decided: E-1 lanes by initiative for a general audience, E-2 PDF through the pri
 of a general image unless chosen; December 11: R-1 A a custom shape laid out at a slide's text size, T-1 A tentative
 goals only; December 14: F-1 A Scale, Fill or Fit, F-2 A Fill by default on every size; M-1 A a minimum text size,
 10 pt on a slide or shape and 8 on paper, M-2 A a warning only, M-3 A every word counts, and names or titles cut short
-are flagged too (splitting a plan onto more slides was mocked up first and not taken).
+are flagged too (splitting a plan onto more slides was mocked up first and not taken); H-1 A and H-2 A the general image
+holds the minimum, words giving way the least lost first, and the warning is left for a plan the page can't hold.
 
 ## The button and the dialog
 - [x] "Export image" at the right of the Gantt toolbar's first row (mods/pgt/slot-gantt.html). Everyone who sees the
@@ -34,14 +35,30 @@ are flagged too (splitting a plan onto more slides was mocked up first and not t
       choices); shapes past 4:1 or 1:2 are drawn at the limit and the hint says so; its pixel size names the shape.
 - [x] Minimum (December 14), for Slide, Letter, A4 and Custom (not Fit the rows): Off, 8, 10 or 12 pt; 10 for slides
       and shapes and 8 for Letter and A4 by default, each kept with the other choices; anything else stored reads as
-      the default. The hint gives the smallest words' size here, in points, and what they are.
-- [x] The flags: the image is drawn as asked; when its smallest words come out under the minimum on the page (every
-      word counts: the drawing's smallest type, at the page's size, a custom shape's its PNG's), an amber note under
-      the preview says how small, and the names' size, and what would help: each division alone, measured from its own
-      drawing as far as its ticks go; under Fit, what Fill would give; for a technical image, Fit the rows. A name or
+      the default. The hint says what it does and the size here: every word at the minimum or more when held, else the
+      smallest words' size, in points, and what they are.
+- [x] Held (December 14, H-1 A and H-2 A; `pexHold`): a general image whose words come out under the minimum (every
+      word counts: the drawing's smallest type, at the page's size, a custom shape's its PNG's) is laid out again with
+      those words raised to it; the title and other larger words keep their size. A label too long for its bar sits
+      beside it, the bar one line tall, packed so nothing touches; a name takes a third line before it's cut short.
+      Words inside a bar keep 0.3 of their size under them (the font's descenders reach 0.215), owners in a given-way
+      line's place too, so larger words never touch their bar's edge.
+      Then, as far as needed: the spacing closed up (the As of tag goes; the key names its line), then words given way,
+      the least lost first: the lanes' spans, the milestones' dates, both, the status words and dates on the bars (the
+      icons and the timeline carry them), with the spans, with the dates, all three. Owners, when ticked, stay. Under
+      Fill each step is laid out as narrow as it fits; under Fit at the page's own width. A note under the preview
+      names what was left out. Steps keep every milestone label whole first; failing that, one with no room beside its
+      diamond is cut short and flagged. A drawing whose words already meet the minimum (within 0.05 pt), or with the
+      minimum Off, comes out exactly as before; a technical image is never held.
+- [x] The flags: a general image too big to hold its minimum even with all three left out is drawn as large as it
+      fits (never smaller than it was), and an amber note under the preview says how small, what gave way, and what
+      would help: each division alone, measured from its own held drawing as far as its ticks go, and given at the
+      minimum when it holds it. A size under the minimum never reads as the minimum: to the half point, at most half a
+      point under it (11.79 pt is "11.5 pt" under 12, not "12 pt"). A technical image is
+      drawn as asked and flagged when its smallest words are under the minimum, with Fit the rows offered. A name or
       title cut short with "…" is flagged too (dates and owner lists trimmed to their space are not). The flags stand
       in for Fill's and Fit's percentage notes, and beside Download in place of the remembered line; Download and Copy
-      still work (`PEX.rules`).
+      always work (`PEX.rules`).
 - [x] Copy image and Download (Download PNG, Download SVG, Save as PDF), off when there is nothing to show.
 - [x] The choices are kept in this browser per person (`rd_gantt_export`), except the line under the title.
 
@@ -82,5 +99,5 @@ are flagged too (splitting a plan onto more slides was mocked up first and not t
 ## Tests
 - test/pex.js: the renderer against the sample engine, layout rules, sizes, files, mutants.
 - test/sc_pex.js: the dialog on Planning's board, clicking its real controls.
-- test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser; the minimum's flag gives
-  the size the downloaded PNG's own pixels and dpi give.
+- test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser; the held minimum's words
+  measured on the downloaded PNG's own pixels and dpi.

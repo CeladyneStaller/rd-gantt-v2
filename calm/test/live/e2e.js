@@ -612,7 +612,7 @@ add('Planning: Export image Scale, Fill reaching both edges of the shape, Fit le
     const shownSvg = () => p.evaluate(() => { const i = document.querySelector('img.pex-img'); return i && i.complete ? decodeURIComponent(i.src) : ''; });
     await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === 1920; }, null, { timeout: 15000 });
     T.eq('Scale: Fill and Fit, Fill pressed', [await scale.getByRole('button').allInnerTexts(), await scale.getByRole('button', { pressed: true }).allInnerTexts()], [['Fill', 'Fit'], ['Fill']]);
-    await dlg.getByRole('group', { name: 'Minimum text size' }).getByRole('button', { name: 'Off' }).click();   // its notes show when no minimum is flagged in their place
+    await dlg.getByRole('group', { name: 'Minimum text size' }).getByRole('button', { name: 'Off' }).click();   // Fill's and Fit's notes show when no minimum is held in their place
     await dlg.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'Custom' }).click();
     await dlg.getByRole('spinbutton', { name: 'Width' }).fill('21');
     await dlg.getByRole('spinbutton', { name: 'Width' }).press('Tab');
@@ -643,10 +643,10 @@ add('Planning: Export image Scale, Fill reaching both edges of the shape, Fit le
   } finally { await r.close(); }
 });
 
-/* Minimum text size (December 14, M-1 A to M-3 A): on the real page, the size the flag gives is the PNG's own (its
-   smallest type, at the file's pixels and dpi); Download works with the flag up; Off clears it and is kept for the
-   next visit; nothing is written. */
-add('Planning: Export image minimum text size, flagged in the dialog, the image as asked', async () => {
+/* Minimum text size (December 14, M-1 A to M-3 A), held (H-1 A and H-2 A): on the real page, the downloaded PNG's
+   smallest words at the minimum or more, at the file's own pixels and dpi; at 12 pt the words that gave way named under
+   the preview; Off the image as laid out, kept for the next visit; nothing written. */
+add('Planning: Export image minimum text size, held: the PNG’s words at the minimum, what gave way named', async () => {
   const r = await page(FILES.planning + '?tab=gantt', { context: { acceptDownloads: true } });
   try {
     await r.page.waitForLoadState('networkidle');
@@ -654,34 +654,54 @@ add('Planning: Export image minimum text size, flagged in the dialog, the image 
     await p.getByRole('button', { name: 'Export image' }).click();
     const dlg = p.locator('[aria-label="Editor"]');
     const min = () => dlg.getByRole('group', { name: 'Minimum text size' });
-    await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === 1920; }, null, { timeout: 15000 });
+    const hint = async () => (await min().locator('xpath=../following-sibling::div[contains(@class,"hint")]').first().innerText()).replace(/\s+/g, ' ').trim();
+    const notes = async () => (await dlg.locator('.pex-note').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const ready = () => p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth === 1920; }, null, { timeout: 15000 });
+    await ready();
     T.eq('Minimum: Off to 12 pt, 10 pressed', [await min().getByRole('button').allInnerTexts(), await min().getByRole('button', { pressed: true }).allInnerTexts()], [['Off', '8 pt', '10 pt', '12 pt'], ['10 pt']]);
-    const flag = dlg.locator('.pex-flag');
-    await flag.first().waitFor({ timeout: 15000 });
-    const said = (await flag.first().innerText()).replace(/\s+/g, ' ').trim();
-    const m = /^Text under your 10 pt minimum The smallest words, the dates and status under each bar, come out at ([\d.]+) pt on the slide; the objective names at ([\d.]+) pt\. Each division alone: /.exec(said);
-    T.ok(!!m, 'the flag under the preview, with each division alone: ' + said.slice(0, 160));
-    T.eq('read out as a status; beside Download too', [await flag.count(), await flag.first().getAttribute('role'), (await dlg.locator('.pex-footflag').innerText()).trim()], [1, 'status', 'Text under your 10 pt minimum']);
-    /* the size it gives, against the PNG the browser makes: the drawing's smallest type at the file's pixels and dpi */
-    const svg = await p.evaluate(() => decodeURIComponent(document.querySelector('img.pex-img').src.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')));
-    const type = Math.min(...(svg.match(/font-size="[\d.]+"/g) || []).map((x) => +x.slice(11, -1)));
-    const sc = +((/<g transform="translate\([-\d.]+ [-\d.]+\) scale\(([\d.]+)\)">/.exec(svg) || [])[1] || 1);
-    const [d] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
-    const png = pngRead(fs.readFileSync(await d.path()));
-    const dpi = png.ppmX * 0.0254, pt = type * sc * (png.w / 1920) / dpi * 72;
-    T.ok(m && Math.abs(Math.round(pt * 2) / 2 - +m[1]) < 0.01, 'its ' + (m ? m[1] : '?') + ' pt is the PNG’s: type ' + type + ' at ' + sc + ', in ' + png.w + ' px at ' + Math.round(dpi) + ' dpi: ' + pt.toFixed(2) + ' pt');
-    await waitText(r, 'Downloaded ' + d.suggestedFilename() + ', 3840 × 2160.');
-    T.eq('flagged, and downloaded all the same: the slide’s PNG, every CRC good', [d.suggestedFilename(), png.w, png.h, png.crcOk], ['rd-roadmap-' + d.suggestedFilename().slice(11, 21) + '.png', 3840, 2160, true]);
-    /* Off: nothing flagged, and kept */
+    const HELD = 'Words smaller than this on the slide are raised to it; a label too long for its bar sits beside it.';
+    T.eq('held: every word 10 pt or more, nothing flagged', [await hint(), await dlg.locator('.pex-flag').count()], [HELD + ' Here every word is 10 pt or more.', 0]);
+    /* the preview's smallest type and the scale it's drawn at, against the PNG the browser makes: its pixels and dpi */
+    const measure = async (label, want) => {
+      const svg = await p.evaluate(() => decodeURIComponent(document.querySelector('img.pex-img').src.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')));
+      const type = Math.min(...(svg.match(/font-size="[\d.]+"/g) || []).map((x) => +x.slice(11, -1)));
+      const sc = +((/<g transform="translate\([-\d.]+ [-\d.]+\) scale\(([\d.]+)\)">/.exec(svg) || [])[1] || 1);
+      const [d] = await Promise.all([p.waitForEvent('download'), dlg.getByRole('button', { name: 'Download PNG' }).click()]);
+      const png = pngRead(fs.readFileSync(await d.path()));
+      const dpi = png.ppmX * 0.0254, pt = type * sc * (png.w / 1920) / dpi * 72;
+      T.ok(pt >= want - 0.01 && png.w === 3840 && png.h === 2160 && png.crcOk, label + ': the PNG’s smallest words ' + pt.toFixed(2) + ' pt (type ' + type + ' at ' + sc + ', in ' + png.w + ' px at ' + Math.round(dpi) + ' dpi), every CRC good');
+      await waitText(r, 'Downloaded ' + d.suggestedFilename() + ', 3840 × 2160.');
+      return pt;
+    };
+    await measure('at 10 pt', 10);
+    /* 12 pt: held as far as the slide allows, what gave way named */
+    await min().getByRole('button', { name: '12 pt' }).click();
+    await p.waitForFunction(() => /12 pt or more|under your 12 pt/.test(document.querySelector('[aria-label="Editor"]').innerText), null, { timeout: 15000 });
+    await ready();
+    /* the live plan on today's timeline: held, or, if the slide can't hold it, flagged at the size the PNG has */
+    const n12 = await notes(), h12 = await hint(), f12 = await dlg.locator('.pex-flag').count();
+    if (!f12) {
+      T.ok(h12 === HELD + ' Here every word is 12 pt or more.' && n12.some((t) => /^To hold 12 pt on the slide, .* are left out[.:]/.test(t)), 'at 12 pt: held, the words that gave way named: ' + n12.join(' | '));
+      await measure('at 12 pt', 12);
+    } else {
+      const said = (await dlg.locator('.pex-flag').first().innerText()).replace(/\s+/g, ' ').trim();
+      const m = /^Text under your 12 pt minimum This plan needs more room than the slide has at 12 pt: its words come out at ([\d.]+) pt at the least, with (.+) left out\. /.exec(said);
+      T.ok(!!m && h12 === HELD && (await dlg.locator('.pex-footflag').innerText()).trim() === 'Text under your 12 pt minimum', 'at 12 pt more than the slide holds: flagged, with what gave way: ' + said.slice(0, 220));
+      const pt = await measure('at 12 pt, as large as it fits', m ? +m[1] - 0.25 : 99);
+      T.ok(m && Math.abs(Math.min(Math.round(pt * 2) / 2, 11.5) - +m[1]) < 0.01 && pt < 12, 'the flag’s ' + (m ? m[1] : '?') + ' pt is the PNG’s, to the half point and under 12: ' + pt.toFixed(2));
+    }
+    /* Off: the image as laid out, nothing flagged, and kept */
     await min().getByRole('button', { name: 'Off' }).click();
-    await flag.first().waitFor({ state: 'detached', timeout: 10000 });
-    T.eq('Off: no flag, the remembered line back', [await flag.count(), (await dlg.locator('.sh-foot .sub').innerText()).trim()], [0, 'Your choices are remembered in this browser.']);
+    await p.waitForFunction(() => /No minimum: words keep their usual sizes/.test(document.querySelector('[aria-label="Editor"]').innerText), null, { timeout: 15000 });
+    await ready();
+    T.ok(/^No minimum: words keep their usual sizes\. Here the smallest come out at [\d.]+ pt: the dates and status under each bar\.$/.test(await hint()) && !(await notes()).some((t) => /^To hold/.test(t)), 'Off: every word its usual size, the size given: ' + (await hint()));
+    T.eq('the remembered line beside Download', (await dlg.locator('.sh-foot .sub').innerText()).trim(), 'Your choices are remembered in this browser.');
     T.eq('kept in this browser', await p.evaluate(() => (JSON.parse(localStorage.getItem('rd_gantt_export') || '{}')['corey@celadyne.com'] || {}).min), { screen: 0, paper: 8 });
     await p.reload();
     await p.waitForLoadState('networkidle');
     await p.getByRole('button', { name: 'Export image' }).click();
     await min().waitFor({ timeout: 15000 });
-    T.eq('the next visit: Off still, nothing flagged', [await min().getByRole('button', { pressed: true }).allInnerTexts(), await flag.count()], [['Off'], 0]);
+    T.eq('the next visit: Off still', await min().getByRole('button', { pressed: true }).allInnerTexts(), ['Off']);
     T.eq('nothing written', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
     T.eq('no errors', clean(r), []);
   } finally { await r.close(); }

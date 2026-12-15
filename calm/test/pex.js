@@ -27,9 +27,11 @@ let STORE = {};
 const useStore = () => { STORE = {}; global.window.localStorage = { getItem: (k) => (k in STORE ? STORE[k] : null), setItem: (k, v) => { STORE[k] = String(v); }, removeItem: (k) => { delete STORE[k]; } }; };
 const ctx = () => C.ctx;
 const clone = (x) => JSON.parse(JSON.stringify(x));
-/* the options with changes: { aud, general: {...}, technical: {...}, size: {...}, ... } merged one level down */
+/* the options with changes: { aud, general: {...}, technical: {...}, size: {...}, ... } merged one level down. The
+   minimum is Off unless a change sets it, so these steps see the layout as designed; the held minimum has its own */
 function opts(patch) {
   const o = clone(PEX.opts(C));
+  o.min = { screen: 0, paper: 0 };
   Object.keys(patch || {}).forEach((k) => { o[k] = patch[k] && typeof patch[k] === 'object' && !Array.isArray(patch[k]) ? Object.assign({}, o[k], patch[k]) : patch[k]; });
   return o;
 }
@@ -83,7 +85,7 @@ function noOverlaps(label, out) {
     if (t.inside && !(t.x1 >= b.x1 + 10 && t.x2 <= b.x2 - 7.5)) bad.push(t.id + '’s words leave its bar');
     if (!t.inside && !(t.x1 >= b.x2 - 0.5 || t.x2 <= b.x1 + 0.5)) bad.push(t.id + '’s words sit on its bar');
   });
-  out.boxes.forEach((b) => { if (b.x1 < 72 - 0.5 || b.x2 > out.layoutW - 31.5 || b.y2 > out.natH - 96) bad.push(b.kind + ' ' + b.id + ' outside the drawing: ' + [b.x1, b.x2, b.y2].map(Math.round).join(',')); });
+  out.boxes.forEach((b) => { if (b.x1 < 72 - 0.5 || b.x2 > out.layoutW - 31.5 || b.y2 > out.natH - (out.footH || 96)) bad.push(b.kind + ' ' + b.id + ' outside the drawing: ' + [b.x1, b.x2, b.y2].map(Math.round).join(',')); });
   s.eq(label, bad, []);
 }
 const byId = (key, id) => (ctx().P[key] || []).find((x) => x.id === id);
@@ -806,9 +808,12 @@ s.step('scale: a small plan on a slide fills it larger, never cutting more names
   C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
 });
 
-/* Minimum text size (December 14, M-1 A to M-3 A). The image is drawn as asked; the rules measure it: its smallest type
-   in points as it lands on the page, worked out here from the file itself (its pixels over the drawing's width, at its
-   dpi), against a minimum for slides and shapes or one for paper; names and titles cut short; and what would help. */
+/* Minimum text size (December 14, M-1 A to M-3 A). The rules measure an image: its smallest type in points as it lands
+   on the page, worked out here from the file itself (its pixels over the drawing's width, at its dpi), against a minimum
+   for slides and shapes or one for paper; names and titles cut short; and what would help. The general image holds the
+   minimum (December 14, H-1 A and H-2 A): words under it raised to it, a label too long for its bar beside it, the
+   spacing tightened, then words given way, the least lost first; a plan too big even so drawn as large as it fits and
+   flagged. A technical image is drawn as asked and flagged. */
 const typeSizes = (svg) => [...new Set((svg.match(/font-size="[\d.]+"/g) || []).map((m) => +m.slice(11, -1)))].sort((a, b) => a - b);
 const perUnit = (o) => o.outW / o.w / o.dpi * 72 * o.scale;   // points per drawing unit, from the file
 const smallest = (o) => typeSizes(o.svg)[0] * perUnit(o);
@@ -828,10 +833,11 @@ s.step('minimum: 10 pt on a slide or shape and 8 on paper by default; Off, 8, 10
   useStore();
 });
 
-s.step('minimum: the smallest words in points on the page, as the file’s own pixels and dpi say; the image drawn as asked', () => {
+s.step('minimum: the smallest words in points on the page, as the file’s own pixels and dpi say', () => {
   [['a slide', {}], ['Letter', { size: { general: 'letter' } }], ['A4', { size: { general: 'a4' } }], ['21:9', { size: { general: 'custom' }, ratio: { w: 21, h: 9 } }],
     ['a slide under Fit', { scale: 'fit' }], ['a slide with owners', { general: { owners: true } }], ['a technical slide', { aud: 'technical', size: { technical: 'slide' } }],
-    ['a technical 2:3 shape', { aud: 'technical', size: { technical: 'custom' }, ratio: { w: 2, h: 3 } }], ['a technical 4:1 shape', { aud: 'technical', size: { technical: 'custom' }, ratio: { w: 4, h: 1 } }]]
+    ['a technical 2:3 shape', { aud: 'technical', size: { technical: 'custom' }, ratio: { w: 2, h: 3 } }], ['a technical 4:1 shape', { aud: 'technical', size: { technical: 'custom' }, ratio: { w: 4, h: 1 } }],
+    ['a slide held at 10 pt', { min: { screen: 10 } }], ['Letter held at 12 pt', { size: { general: 'letter' }, min: { paper: 12 } }], ['21:9 at 12 pt, more than it holds', { size: { general: 'custom' }, ratio: { w: 21, h: 9 }, min: { screen: 12 } }]]
     .forEach(([label, p]) => {
       const o = R(p), r = rulesOf(p, o);
       s.ok(r && Math.abs(r.small - smallest(o)) < 0.01, label + ': its smallest words ' + (r ? r.small.toFixed(2) : '?') + ' pt, as the file says ' + smallest(o).toFixed(2));
@@ -844,74 +850,234 @@ s.step('minimum: the smallest words in points on the page, as the file’s own p
   s.eq('technical: its smallest the KR and gate tags, 11.5; its row names 14.5', [typeSizes(t.svg)[0], rt.what, Math.abs(rt.names - 14.5 * perUnit(t)) < 0.01], [11.5, 'the KR and gate tags', true]);
   s.eq('Fit the rows: no page, so no minimum', [rulesOf({ size: { general: 'fit' } }), rulesOf({ aud: 'technical' })], [null, null]);
   s.eq('nothing in view: nothing to measure', rulesOf({ picks: ['d:NOPE'] }, { empty: true, svg: '' }), null);
-  s.ok(R({ min: { screen: 0, paper: 0 } }).svg === R({ min: { screen: 12, paper: 12 } }).svg && R({ scale: 'fit', min: { screen: 0 } }).svg === R({ scale: 'fit', min: { screen: 12 } }).svg, 'the image the same whatever the minimum: drawn as asked');
+  s.ok(t.svg === R({ aud: 'technical', size: { technical: 'slide' }, min: { screen: 12 } }).svg, 'a technical image is drawn as asked, whatever the minimum');
+  const tr = rulesOf({ aud: 'technical', size: { technical: 'slide' }, min: { screen: 10 } });
+  s.eq('a technical slide under 10 pt: flagged as before, Fit the rows offered', [tr.flags[0].line, tr.flags[0].more], ['The smallest words, the KR and gate tags, come out at 3 pt on the slide; the row names at 4 pt.', 'Fit the rows keeps every row at full size, for reading close up or in print.']);
+  const mins = { min: { screen: 12, paper: 8 } };
+  s.eq('each page its own minimum: Letter and A4 paper’s, a slide and a custom shape slides’', [['letter', 'a4', 'slide', 'custom'].map((k) => rulesOf(Object.assign({ size: { general: k } }, mins)).min), rulesOf({ size: { general: 'a4' } }).medium], [[8, 8, 12, 12], 'paper']);
+  const el = { picks: ['d:DIV-EL'] }, el10 = R(Object.assign({ min: { screen: 10 } }, el));
+  s.ok(el10.svg === R(el).svg && !el10.hold && Math.abs(smallest(el10) - 10.24) < 0.01, 'a general image already at its minimum is drawn as it was: Electrolyzer alone, 10.24 pt, at 10');
+  s.ok(g.svg === R({ min: { screen: 0, paper: 8 } }).svg && !g.hold, 'Off: as it was (the slide’s own minimum Off, paper’s 8 no matter)');
 });
 
-s.step('minimum: under it, a flag that says how small, where, and what would help; at or over it, none', () => {
-  const r = rulesOf({});
-  s.eq('the sample on a slide, 10 pt: under', [r.medium, r.min, r.under, r.flags.length], ['screen', 10, true, 1]);
-  s.eq('how small, and where', [r.flags[0].title, r.flags[0].line], ['Text under your 10 pt minimum', 'The smallest words, the dates and status under each bar, come out at 7 pt on the slide; the objective names at 8 pt.']);
-  const alone = ['DIV-FC', 'DIV-EL', 'DIV-BD'].map((id) => byId('divisions', id).name + ' ' + half(smallest(R({ picks: ['d:' + id] }))));
-  s.eq('what would help: each division alone, as its own drawing measures it', r.flags[0].more, 'Each division alone: ' + alone.join(', ') + '. ' + FEWER);
-  s.eq('the sample’s divisions alone', alone, ['Fuel Cell 9.5 pt', 'Electrolyzer 10 pt', 'Business Development 11.5 pt']);
-  s.eq('8 pt: still under', rulesOf({ min: { screen: 8 } }).flags.map((f) => f.title), ['Text under your 8 pt minimum']);
-  const off = rulesOf({ min: { screen: 0 } });
-  s.eq('Off: nothing flagged, the size still measured', [off.under, off.flags, half(off.small)], [false, [], '7 pt']);
-  /* at the line: Electrolyzer alone comes out at 10.2 pt */
-  const el = { picks: ['d:DIV-EL'] };
-  s.ok(Math.abs(rulesOf(el).small - 10.24) < 0.01 && !rulesOf(el).under && rulesOf(el).flags.length === 0, 'Electrolyzer alone, 10.24 pt: 10 passes, nothing flagged');
-  s.eq('12 doesn’t', [rulesOf(Object.assign({ min: { screen: 12 } }, el)).under, rulesOf(Object.assign({ min: { screen: 12 } }, el)).flags[0].more], [true, FEWER]);
-  /* paper keeps its own */
-  const lt = rulesOf({ size: { general: 'letter' } });
-  s.eq('Letter: paper’s own minimum, 8 pt', [lt.medium, lt.min, lt.under, lt.flags[0].title, / on the page; /.test(lt.flags[0].line)], ['paper', 8, true, 'Text under your 8 pt minimum', true]);
-  s.eq('A4 the same', rulesOf({ size: { general: 'a4' } }).medium, 'paper');
-  s.eq('a custom shape: slides’ minimum, on its page', [rulesOf({ size: { general: 'custom' } }).medium, / on its page; /.test(rulesOf({ size: { general: 'custom' } }).flags[0].line)], ['screen', true]);
-  s.eq('paper Off: nothing flagged on Letter; slides still 10', [rulesOf({ size: { general: 'letter' }, min: { paper: 0 } }).flags, rulesOf({ min: { paper: 0 } }).min], [[], 10]);
-  /* under Fit: Fill would draw them larger, or it wouldn't */
-  const fit = rulesOf({ scale: 'fit' });
-  s.ok(Math.abs(fit.fill - smallest(R())) < 0.01 && fit.fill < fit.small + 0.5, 'the sample under Fit: Fill gives it no more than half a point (' + fit.fill.toFixed(2) + ' against ' + fit.small.toFixed(2) + ')');
-  s.eq('so: fewer, then Fill', fit.flags[0].more, 'Pick fewer under What it covers, then Fill under Scale, to make them larger.');
-  const w219 = { size: { general: 'custom' }, ratio: { w: 21, h: 9 } }, wfit = rulesOf(Object.assign({ scale: 'fit' }, w219));
-  s.ok(wfit.fill > wfit.small && wfit.fill < wfit.small + 0.5, '21:9 under Fit: Fill draws them a little larger, ' + wfit.fill.toFixed(2) + ' against ' + wfit.small.toFixed(2) + ', under half a point');
-  s.eq('too little to offer: fewer, then Fill', wfit.flags[0].more, 'Pick fewer under What it covers, then Fill under Scale, to make them larger.');
-  const ltfit = rulesOf({ size: { general: 'letter' }, scale: 'fit' }), ltfill = smallest(R({ size: { general: 'letter' } }));
-  s.ok(ltfill >= ltfit.small + 0.5, 'Letter under Fit: Fill draws them larger, ' + ltfill.toFixed(2) + ' against ' + ltfit.small.toFixed(2));
-  s.eq('and says so, still under 8', ltfit.flags[0].more, 'Fill, under Scale, draws them at ' + half(ltfill) + '; picking fewer under What it covers makes them larger still.');
-  s.eq('at 0 on paper… none', rulesOf({ size: { general: 'letter' }, scale: 'fit', min: { paper: 0 } }).flags, []);
-  /* technical */
-  const tr = rulesOf({ aud: 'technical', size: { technical: 'slide' } });
-  s.eq('a technical slide: under, and Fit the rows offered', [tr.flags[0].line, tr.flags[0].more], ['The smallest words, the KR and gate tags, come out at 3 pt on the slide; the row names at 4 pt.', 'Fit the rows keeps every row at full size, for reading close up or in print.']);
-  /* ticks narrowing a division: each division as far as its ticks go */
-  const pk = { picks: ['d:DIV-EL', 'm:MDL-EL-1-1', 'd:DIV-BD'] }, rp = rulesOf(pk);
-  s.eq('Electrolyzer narrowed to Tera 25-30-R5, plus Business Development: each as ticked', rp.flags[0].more,
-    'Each division alone: Electrolyzer ' + half(smallest(R({ picks: ['d:DIV-EL', 'm:MDL-EL-1-1'] }))) + ', Business Development ' + half(smallest(R({ picks: ['d:DIV-BD'] }))) + '. ' + FEWER);
-  s.eq('one division in the image: no division to name', rulesOf({ picks: ['d:DIV-FC'] }).flags[0].more, FEWER);
-  /* the Gantt filtered to Electrolyzer: one division, through the Gantt's own filter */
-  C.setState({ f: Object.assign({}, C.state.f, { div: 'DIV-EL' }) }); s.render();
-  s.eq('the Gantt filtered to Electrolyzer: 10.24 pt, nothing flagged', [Math.abs(rulesOf({}).small - 10.24) < 0.01, rulesOf({}).flags], [true, []]);
-  C.setState({ f: Object.assign({}, C.state.f, { div: '' }) }); s.render();
+/* the held minimum, by its steps: a drawing at the page's own width (or a narrower layout) with a floor for its words,
+   tightened, and words given way, as pexHold tries them */
+const H = (min, p) => Object.assign({ min: { screen: min, paper: min } }, p || {});
+const held = (p, tight, give, fl, w) => PEX.drawAt(C, ctx(), opts(p), w || 1920, { floor: fl, tight: tight, give: give, held: true });
+const OBJ_BESIDE = 'OBJ-EL-2026Q4-02';
+/* the room under each line of words inside a bar, over the words' size, from the SVG's own baselines and the bars:
+   Instrument Sans's descenders go 0.215 of the size below the line, so 0.3 keeps them inside the bar (a line half its
+   size past the bar counts against it; the next row's words start a line or more lower) */
+const footRoom = (out) => {
+  const tx = texts(out.svg).map((t) => ({ x: t.x, y: t.y, fs: +((/font-size="([\d.]+)"/.exec(t.a) || [])[1] || 0) })).filter((t) => t.fs);
+  const bars = out.boxes.filter((b) => b.kind === 'bar');
+  let least = Infinity, n = 0;
+  out.boxes.filter((b) => b.kind === 'text' && b.inside).forEach((b) => {
+    const bar = bars.find((x) => x.id === b.id);
+    tx.filter((t) => t.x >= b.x1 - 0.5 && t.x <= b.x2 && t.y > bar.y1 && t.y < bar.y2 + t.fs / 2).forEach((t) => { n++; least = Math.min(least, (bar.y2 - t.y) / t.fs); });
+  });
+  return { least: least, n: n };
+};
+
+s.step('minimum held: words under it raised to it, larger words kept, a label too long for its bar beside it', () => {
+  const o = R(H(10)), h = o.hold;
+  s.eq('the sample on a slide at 10 pt: held, every word kept, the spacing closed up', [h.min, h.fits, h.tight, h.dropped, h.gave, half(h.was)], [10, true, true, 0, [], '7 pt']);
+  s.ok(Math.abs(smallest(o) - 10) < 0.01, 'every word 10 pt or more, as the file says: ' + smallest(o).toFixed(3));
+  const fl = 20 * o.layoutW / 1920;   // 10 pt on a 13.33 in slide: 20 drawing units, laid out at layoutW
+  s.eq('three sizes: the floor for every word under it, then the line under the title (21) and the title (46) as they were', typeSizes(o.svg).map((v) => Math.round(v * 100) / 100), [Math.round(fl * 100) / 100, 21, 46]);
+  s.ok(Math.abs(fl * o.scale - 20) < 0.01, 'the floor drawn at 20 units: 10 pt');
+  /* the steps: at the floor and the slide's own width, too tall as laid out; with the spacing closed up it fits */
+  const loose = held(H(10), false, 0, 20).natH, tight = held(H(10), true, 0, 20).natH;
+  s.ok(loose > 1080 && tight <= 1080, 'at 10 pt as laid out it needs ' + Math.round(loose) + ', more than the slide’s 1080; closed up, ' + Math.round(tight));
+  const w = o.layoutW;
+  s.ok(w < 1920 && held(H(10), true, 0, 20, w).natH <= Math.round(w * 9 / 16) && held(H(10), true, 0, 20, w - 5).natH > Math.round((w - 5) * 9 / 16),
+    'under Fill, laid out as narrow as it fits (' + w + '; 5 px narrower doesn’t), so its words come out as large as the slide allows');
+  /* a label too long for its bar: beside it, the bar one line tall */
+  const beside = o.boxes.filter((b) => b.kind === 'text' && !b.inside).map((b) => b.id);
+  s.eq('one label too long for its bar at 10 pt, inside it as laid out', [beside, R().boxes.find((b) => b.kind === 'text' && b.id === OBJ_BESIDE).inside], [[OBJ_BESIDE], true]);
+  const tb = o.boxes.find((b) => b.kind === 'text' && b.id === OBJ_BESIDE), bb = o.boxes.find((b) => b.kind === 'bar' && b.id === OBJ_BESIDE);
+  s.ok(tb.x1 >= bb.x2 && Math.abs((bb.y2 - bb.y1) - (17 * fl / 16 + 6)) < 0.01 && tb.y2 - tb.y1 > bb.y2 - bb.y1 && tb.line2 !== '',
+    'it sits past the bar’s end; the bar one line tall (' + (bb.y2 - bb.y1).toFixed(1) + '), its words two lines, dates whole: “' + tb.line2 + '”');
+  s.eq('the As of tag above the axis goes; the key still names its line', [T(R()).filter((x) => x === 'As of Oct 13').length, T(o).filter((x) => x === 'As of Oct 13').length], [2, 1]);
+  noOverlaps('held at 10 pt', o);
+  /* under Fit: at the slide's own width */
+  const f = R(H(10, { scale: 'fit' }));
+  s.eq('under Fit: laid out at the slide’s own width, the floor 20', [f.layoutW, f.scale, f.hold.fits, typeSizes(f.svg)[0]], [1920, 1, true, 20]);
+  /* 8 pt: the spacing closed up is enough, and Fill lays it out narrower, so no word needs raising */
+  const e = R(H(8));
+  s.eq('at 8 pt: held by closing up, laid out narrower, no word raised: 8.5 pt', [e.hold.fits, e.hold.tight, e.hold.dropped, typeSizes(e.svg)[0], half(smallest(e))], [true, true, 0, 14, '8.5 pt']);
+  /* Letter's 8 pt: as laid out */
+  const lt = R(H(8, { size: { general: 'letter' } }));
+  s.eq('Letter at 8 pt: held as laid out, its words raised a little', [lt.hold.fits, lt.hold.tight, lt.hold.dropped, Math.abs(smallest(lt) - 8) < 0.01], [true, false, 0, true]);
+  noOverlaps('Letter held at 8 pt', lt);
+  /* the line: under it by more than 0.05 pt is held; within 0.05, the image as it is */
+  const s7 = smallest(R());
+  s.ok(!R({ min: { screen: s7 + 0.04, paper: 8 } }).hold && R({ min: { screen: s7 + 0.06, paper: 8 } }).hold.fits, 'held only when under by more than 0.05 pt: a minimum of ' + (s7 + 0.04).toFixed(2) + ' pt draws it as it is, ' + (s7 + 0.06).toFixed(2) + ' holds it');
+  /* a technical image is never held, though it fits its page: flagged, as before */
+  const tp = H(12, { aud: 'technical', size: { technical: 'slide' }, picks: ['d:DIV-EL'], technical: { level: 'objective' } }), tt = R(tp);
+  s.ok(!tt.hold && tt.natH < 1350 && /^The smallest words, the months, come out at 6\.5 pt on the slide/.test(rulesOf(tp, tt).flags[0].line), 'technical, Electrolyzer by objective on a slide at 12 pt: never held, though it fits its page; flagged as before');
 });
 
-s.step('minimum: names and titles cut short are flagged; dates and owner lists trimmed to their space are not', () => {
+s.step('minimum held: when the page needs more room, words give way, the least lost first, and only as far as needed', () => {
+  const o = R(H(12)), h = o.hold;
+  s.eq('the sample at 12 pt: the status words and dates on the bars and the lanes’ spans left out', [h.fits, h.dropped, h.gave], [true, 5, ['the status words and dates on the bars', 'the lanes’ spans']]);
+  s.ok(Math.abs(smallest(o) - 12) < 0.01, 'every word 12 pt or more: ' + smallest(o).toFixed(3));
+  /* the steps at the slide's own width and 24 units, cheapest first: none, spans, milestones' dates, both, the bars' lines, then those and the spans */
+  const nat = [0, 1, 2, 3, 4, 5].map((gv) => Math.round(held(H(12), true, gv, 24).natH));
+  s.ok(nat.slice(0, 5).every((n) => n > 1080) && nat[5] <= 1080, 'each cheaper step too tall at 12 pt (' + nat.slice(0, 5).join(', ') + '); the bars’ lines with the spans fit (' + nat[5] + ')');
+  s.ok(o.boxes.filter((b) => b.kind === 'text').every((b) => b.line2 === ''), 'no second lines on the bars');
+  s.ok(T(R()).indexOf('Jul 2026 to Mar 2027') >= 0 && !T(o).some((x) => /^(Jul|Oct) 20\d\d to /.test(x) || /^(Oct|Jul) to /.test(x)), 'no lane spans (as laid out, “Jul 2026 to Mar 2027” and the rest)');
+  s.ok(T(o).indexOf('Dec 18, planned Dec 11') >= 0, 'the milestones keep their dates');
+  noOverlaps('held at 12 pt', o);
+  /* the larger words keep their descenders inside their bars, owners too where the second line gave way */
+  const ow12 = R(H(12, { general: { owners: true } })), owL = R(H(12, { size: { general: 'letter' }, general: { owners: true } }));
+  s.ok(owL.hold.dropped & 4 && owL.boxes.some((b) => b.kind === 'text' && b.inside && b.line2 === '') && T(owL).indexOf('Toru Hayashi') >= 0, 'Letter at 12 pt with owners: the bars’ second lines gone, the owners kept');
+  [['the sample at 12 pt', o], ['with owners at 12 pt', ow12], ['Letter at 12 pt with owners', owL], ['A4 at 12 pt', R(H(12, { size: { general: 'a4' } }))], ['the sample at 10 pt', R(H(10))], ['not held', R(H(0))]].forEach((c) => {
+    const f = footRoom(c[1]);
+    s.ok(f.n > 10 && f.least >= 0.295, c[0] + ': ' + f.n + ' lines in bars, the least room under one ' + f.least.toFixed(3) + ' of its size');
+  });
+  s.eq('under Fit: the same words left out, at the slide’s own width', [R(H(12, { scale: 'fit' })).hold.gave, R(H(12, { scale: 'fit' })).layoutW], [h.gave, 1920]);
+  /* only what was there is named */
+  s.eq('no status words: the dates on the bars', R(H(12, { general: { status: false } })).hold.gave, ['the dates on the bars', 'the lanes’ spans']);
+  s.eq('no milestones: their dates aren’t named', R(H(12, { general: { ms: false } })).hold.gave, ['the lanes’ spans']);
+  const n23 = R(H(12, { size: { general: 'custom' }, ratio: { w: 2, h: 3 } }));
+  s.eq('2:3 at 12 pt: the milestones’ dates, and every label beside its bar', [n23.hold.fits, n23.hold.gave, n23.boxes.filter((b) => b.kind === 'text' && !b.inside).length], [true, ['the milestones’ dates'], 10]);
+  noOverlaps('2:3 held at 12 pt', n23);
+  const l12 = R(H(12, { size: { general: 'letter' } }));
+  s.eq('Letter at 12 pt: the status words and dates on the bars', [l12.hold.fits, l12.hold.gave, Math.abs(smallest(l12) - 12) < 0.01], [true, ['the status words and dates on the bars'], true]);
+  /* A4: its own page, 297 mm wide; Electrolyzer alone there is held at Fill's narrowest layout */
+  const a4 = R(H(12, { size: { general: 'a4' } })), a4e = R(H(12, { size: { general: 'a4' }, picks: ['d:DIV-EL'] }));
+  s.ok(a4.hold.fits && Math.abs(smallest(a4) - 12) < 0.01, 'A4 at 12 pt: held, every word 12 pt or more: ' + smallest(a4).toFixed(3));
+  s.eq('Electrolyzer alone on A4 at 12 pt: held as laid out, at Fill’s narrowest (1080)', [a4e.hold.fits, a4e.hold.tight, a4e.hold.dropped, a4e.layoutW, Math.abs(smallest(a4e) - 12) < 0.01], [true, false, 0, 1080, true]);
+  /* cheapest first: where the lanes' spans and the milestones' dates would each do, the spans give way */
+  const p168 = H(10, { size: { general: 'custom' }, ratio: { w: 1.68, h: 1 } }), r168 = R(p168), none168 = held(p168, true, 0, 20, r168.w), ms168 = held(p168, true, 2, 20, r168.w);
+  s.ok(r168.hold.fits && r168.hold.gave.join() === 'the lanes’ spans' && none168.natH > r168.h && ms168.natH <= r168.h && !ms168.msFell,
+    '1.68:1 at 10 pt: closed up it needs ' + Math.round(none168.natH) + ' of ' + r168.h + '; the lanes’ spans give way, though the milestones’ dates alone would do (' + Math.round(ms168.natH) + ')');
+  /* an initiative with no objectives: its bar's status word gives way with the bars' other second lines */
+  change((D) => { D.portfolio.initiatives.push({ id: 'INIT-PEX-SOLO', divisionId: 'DIV-FC', name: 'Coating line study', plannedStart: TODAY, plannedEnd: TODAY + 60, order: 99 }); });
+  const solo = (x) => x.boxes.find((b) => b.kind === 'text' && b.id === 'span:INIT-PEX-SOLO'), so = R(H(12));
+  s.eq('a lone initiative’s bar: its status word as laid out, gone at 12 pt with the rest', [solo(R()).line2, so.hold.gave[0], solo(so).line2], ['No score yet', 'the status words and dates on the bars', '']);
+  change((D) => { D.portfolio.initiatives = D.portfolio.initiatives.filter((i) => i.id !== 'INIT-PEX-SOLO'); });
+});
+
+/* Fuel Cell crowded, on top of the bigger plan: n more initiatives under its HP6-12 model and k outside it, two
+   objectives each; crowd(0, 0) takes them away */
+const crowd = (n, k) => change((D) => {
+  const P = D.portfolio;
+  ['initiatives', 'objectives'].forEach((x) => { P[x] = P[x].filter((r) => !/-9[2-7]$/.test(r.id)); });
+  const names = ['Membrane casting scale-up', 'Ionomer dispersion supply', 'GDL compression study', 'Catalyst ink stability', 'Hot-press cycle time', 'Edge seal durability'];
+  for (let i = 0; i < n + k; i++) {
+    const id = 'INIT-FC-9' + (2 + i), nm = names[i];
+    P.initiatives.push({ id: id, divisionId: 'DIV-FC', name: nm, desc: '', plannedStart: 2465, plannedEnd: 2737, productId: null, modelId: i < n ? 'MDL-FC-1-1' : null, order: 4 + i });
+    [['2026Q4', 2465, 2556], ['2027Q1', 2557, 2646]].forEach((q, j) => P.objectives.push({ id: 'OBJ-FC-' + q[0] + '-9' + (2 + i), divisionId: 'DIV-FC', initiativeId: id, quarter: q[0], statement: (j ? 'Q1' : 'Q4') + ' step for ' + nm.toLowerCase(), owner: ['corey@celadyne.com'], plannedStart: q[1], plannedEnd: q[2], milestoneIds: [], productId: null, modelId: null, order: 20 + i + j }));
+  }
+});
+/* a plan bigger than the sample: three more lanes, seven more objectives, two more milestones */
+const bigger = (on) => change((D) => {
+  const P = D.portfolio, owners = ['erin@celadyne.com', 'corey@celadyne.com'];
+  if (!on) { ['initiatives', 'objectives', 'milestones'].forEach((k) => { P[k] = P[k].filter((x) => !/-91(-01)?$/.test(x.id)); }); return; }
+  const ms0 = P.milestones[0];
+  const obj = (id, div, init, q, st, a, z, i) => ({ id: id, divisionId: div, initiativeId: init, quarter: q, statement: st, owner: [owners[i % 2]], plannedStart: a, plannedEnd: z, milestoneIds: [], productId: null, modelId: null, order: 10 + i });
+  P.initiatives.push({ id: 'INIT-FC-91', divisionId: 'DIV-FC', name: 'MEA durability at high current', desc: '', plannedStart: 2465, plannedEnd: 2737, productId: null, modelId: 'MDL-FC-1-1', order: 3 },
+    { id: 'INIT-EL-91', divisionId: 'DIV-EL', name: 'Tera 250 kW skid pilot', desc: '', plannedStart: 2465, plannedEnd: 2737, productId: 'PRD-EL-2', modelId: null, order: 3 },
+    { id: 'INIT-BD-91', divisionId: 'DIV-BD', name: 'DOE hydrogen hub proposal', desc: '', plannedStart: 2465, plannedEnd: 2646, productId: null, modelId: null, order: 2 });
+  P.objectives.push(obj('OBJ-FC-2026Q4-91', 'DIV-FC', 'INIT-FC-91', '2026Q4', 'Pass a 5,000 h accelerated stress test', 2465, 2556, 0),
+    obj('OBJ-FC-2027Q1-91', 'DIV-FC', 'INIT-FC-91', '2027Q1', 'Cut platinum loading to 0.3 mg/cm²', 2557, 2646, 1),
+    obj('OBJ-FC-2027Q2-91', 'DIV-FC', 'INIT-FC-91', '2027Q2', 'Validate HP6-12 in a 10-cell short stack', 2647, 2737, 2),
+    obj('OBJ-EL-2026Q4-91', 'DIV-EL', 'INIT-EL-91', '2026Q4', 'Commission the skid at the partner site', 2465, 2556, 3),
+    obj('OBJ-EL-2027Q1-91', 'DIV-EL', 'INIT-EL-91', '2027Q1', 'Run 1,000 h at rated load', 2557, 2646, 4),
+    obj('OBJ-BD-2026Q4-91', 'DIV-BD', 'INIT-BD-91', '2026Q4', 'Submit the full application', 2465, 2540, 5),
+    obj('OBJ-BD-2027Q1-91', 'DIV-BD', 'INIT-BD-91', '2027Q1', 'Sign two offtake letters of intent', 2557, 2646, 6));
+  P.milestones.push(Object.assign({}, ms0, { id: 'MS-FC-91-01', initiativeId: 'INIT-FC-91', name: 'Stress test passed', plannedDate: 2540, completedDate: null }),
+    Object.assign({}, ms0, { id: 'MS-EL-91-01', initiativeId: 'INIT-EL-91', name: 'Skid commissioned', plannedDate: 2530, completedDate: null }));
+});
+
+s.step('minimum held: a plan too big even so is drawn as large as it fits, all three left out, and flagged', () => {
+  const p = H(12, { size: { general: 'custom' }, ratio: { w: 21, h: 9 } }), o = R(p), h = o.hold, r = rulesOf(p, o);
+  s.eq('the sample at 21:9 and 12 pt: not held, all three left out', [h.fits, h.dropped, h.gave.length], [false, 7, 3]);
+  s.ok(Math.abs(smallest(o) - h.pt) < 0.01 && h.pt > 11.5 && h.pt < 12 && o.layoutW === 2200 && o.scale === 1, 'its words as large as fit the shape, at its own width: ' + h.pt.toFixed(2) + ' pt');
+  const fl = h.pt / 0.5;
+  s.ok(held(p, true, 7, fl, 2200).natH <= 943 && held(p, true, 7, fl + 0.2, 2200).natH > 943, 'a tenth of a point more and it wouldn’t fit');
+  s.eq('flagged: how small, and what gave way', [r.under, r.flags.map((f) => [f.title, f.line])],
+    [true, [['Text under your 12 pt minimum', 'This plan needs more room than its page has at 12 pt: its words come out at 11.5 pt at the least, with the status words and dates on the bars, the milestones’ dates and the lanes’ spans left out.']]]);
+  const alone = ['DIV-FC', 'DIV-EL', 'DIV-BD'].map((id) => smallest(R(Object.assign({}, p, { picks: ['d:' + id] }))));
+  s.ok(alone.every((v) => v >= 11.95), 'each division alone holds 12 pt: ' + alone.map((v) => v.toFixed(2)).join(', '));
+  s.eq('and what would help', r.flags[0].more, 'Each division alone holds 12 pt. Pick fewer under What it covers, or a shorter Timeframe on the Gantt, to hold it.');
+  noOverlaps('21:9 at 12 pt, as large as it fits', o);
+  const one = rulesOf(Object.assign({}, p, { picks: ['d:DIV-FC', 'd:DIV-EL'] }));
+  s.ok(!one.under || /^Each division alone/.test(one.flags[0].more), 'two divisions ticked: held, or each named');
+  /* under Fit, the same */
+  const pf = Object.assign({}, p, { scale: 'fit' }), rf = rulesOf(pf);
+  s.eq('under Fit, the same size and the same help', [half(rf.small), rf.flags[0].more], [half(h.pt), r.flags[0].more]);
+  /* a plan too big even with its words as designed: laid out wider (Fill), or shrunk (Fit) */
+  bigger(true);
+  const bp = H(12, { size: { general: 'custom' }, ratio: { w: 4, h: 1 } }), b = R(bp), bf = R(Object.assign({ scale: 'fit' }, bp));
+  s.ok(!b.hold.fits && b.layoutW > 2880 && b.scale < 1 && b.hold.pt > b.hold.was + 1, 'the bigger plan at 4:1: laid out wider (' + b.layoutW + '), ' + b.hold.pt.toFixed(2) + ' pt, against ' + b.hold.was.toFixed(2) + ' as it was');
+  s.ok(!bf.hold.fits && bf.layoutW === 2880 && bf.scale < 1 && bf.hold.pt > bf.hold.was + 1, 'under Fit: shrunk at its own width, ' + bf.hold.pt.toFixed(2) + ' pt');
+  noOverlaps('the bigger plan at 4:1, laid out wider', b);
+  const bs = R(H(10)), rb = rulesOf(H(10), bs);
+  s.eq('the bigger plan on a slide at 10 pt: 9 pt at the least, every division alone holds 10', [bs.hold.fits, half(bs.hold.pt), rb.flags[0].more], [false, '9 pt', 'Each division alone holds 10 pt. Pick fewer under What it covers, or a shorter Timeframe on the Gantt, to hold it.']);
+  s.eq('at 8 pt it holds, the status words and dates on the bars left out', [R(H(8)).hold.fits, R(H(8)).hold.gave], [true, ['the status words and dates on the bars']]);
+  /* too big even so, under Fit: shrunk, and still no name cut short; the one too long for its bar sits beside it */
+  const bo = R(H(12, { scale: 'fit', general: { owners: true } }));
+  s.ok(!bo.hold.fits && bo.scale < 1 && !(bo.cutWords || []).length && bo.boxes.some((b) => b.kind === 'text' && b.id === OBJ_BESIDE && !b.inside), 'the bigger plan at 12 pt under Fit, with owners: shrunk to fit, no name cut short, ' + OBJ_BESIDE + ' beside its bar');
+  /* a division too big alone: each division's size, never over the minimum, never reading as it when under it; ticks measure a division */
+  const MORE = ' Pick fewer under What it covers, or a shorter Timeframe on the Gantt, to hold it.';
+  crowd(2, 0);
+  s.eq('two more Fuel Cell initiatives, at 12 pt: Fuel Cell alone at 11.79 pt, said as 11.5', rulesOf(H(12)).flags[0].more, 'Each division alone: Fuel Cell 11.5 pt, Electrolyzer 12 pt, Business Development 12 pt.' + MORE);
+  const fc = rulesOf(H(12, { picks: ['d:DIV-FC'] }));
+  s.eq('Fuel Cell ticked alone: 11.5 pt at the least, and no division to name', [fc.flags[0].line, fc.flags[0].more],
+    ['This plan needs more room than the slide has at 12 pt: its words come out at 11.5 pt at the least, with the status words and dates on the bars, the milestones’ dates and the lanes’ spans left out.', MORE.slice(1)]);
+  crowd(4, 2);
+  s.eq('four more under its HP6-12 model and two outside it, at 10 pt: Business Development alone (11.71) said at the minimum', rulesOf(H(10)).flags[0].more, 'Each division alone: Fuel Cell 9 pt, Electrolyzer 10 pt, Business Development 10 pt.' + MORE);
+  s.eq('HP6-12 ticked: Fuel Cell measured by its tick, 9.5 pt (the whole division, 9)', rulesOf(H(10, { picks: ['m:MDL-FC-1-1', 'd:DIV-EL'] })).flags[0].more, 'Each division alone: Fuel Cell 9.5 pt, Electrolyzer 10 pt.' + MORE);
+  crowd(0, 0);
+  bigger(false);
+  s.eq('back to the sample', R(H(10)).hold.fits, true);
+});
+
+s.step('minimum: names and titles cut short are flagged, held or not; dates and owner lists trimmed to their space are not', () => {
   const longT = 'R&D roadmap for the board: membranes, stacks and the Tera skid pilot';
-  const p = { general: { title: longT }, picks: ['d:DIV-EL'] }, o = R(p), r = rulesOf(p, o);
-  const shown = T(o).find((t) => /…$/.test(t));
-  s.ok(shown && longT.indexOf(shown.slice(0, -1)) === 0 && shown.length < longT.length, 'a long title on a small plan: drawn cut short, “' + shown + '”');
+  const p = { general: { title: longT }, picks: ['d:DIV-EL'], min: { screen: 10 } }, o = R(p), r = rulesOf(p, o);
+  const shown = T(o).find((x) => /…$/.test(x));
+  s.ok(!o.hold && shown && longT.indexOf(shown.slice(0, -1)) === 0 && shown.length < longT.length, 'a long title on a small plan, not held: drawn cut short, “' + shown + '”');
   s.eq('and flagged, though its size passes', [r.under, r.flags.map((f) => [f.title, f.line, f.more])], [false, [['The title is cut short', '“' + shown + '”.', 'Shorten it under Words, or pick a wider shape, to fit it whole.']]]);
-  s.eq('beside the size flag, when both', rulesOf({ general: { title: longT } }).flags.map((f) => f.title), ['Text under your 10 pt minimum', 'The title is cut short']);
-  /* an objective name too long for its two lines */
+  s.eq('on a held image, the title alone', rulesOf(H(10, { general: { title: longT } })).flags.map((f) => f.title), ['The title is cut short']);
+  /* an objective name too long for its lines: two as laid out, three when held */
   const id = 'OBJ-EL-2026Q4-01', was = byId('objectives', id).name;
   const longN = 'Qualify the ten-cell short stack for durability testing at rated load, with the leak-test data reviewed and signed by the stack lead';
   change((D) => { D.portfolio.objectives.find((x) => x.id === id).name = longN; });
-  const on = R({ picks: ['d:DIV-EL'] }), rn = rulesOf({ picks: ['d:DIV-EL'] }, on);
-  const cutN = T(on).filter((t) => /…$/.test(t));
+  const on = R({ picks: ['d:DIV-EL'], min: { screen: 10 } }), rn = rulesOf({ picks: ['d:DIV-EL'], min: { screen: 10 } }, on);
+  const cutN = T(on).filter((x) => /…$/.test(x));
   s.ok(cutN.length === 1 && longN.indexOf(cutN[0].slice(0, -1).split(' ').pop()) >= 0, 'the name drawn cut short: “' + cutN[0] + '”');
   s.eq('flagged as an objective name', rn.flags.map((f) => [f.title, f.line, f.more]), [['An objective name is cut short', '“' + cutN[0] + '”.', 'A wider shape, or fewer divisions, gives it room.']]);
+  const h12 = R({ picks: ['d:DIV-EL'], min: { screen: 12 } }), t12 = h12.boxes.find((b) => b.kind === 'text' && b.id === id);
+  s.eq('held at 12 pt: beside its bar on three lines, whole, nothing flagged', [!!h12.hold, t12.inside, t12.lines.length, t12.lines.join(' '), rulesOf({ picks: ['d:DIV-EL'], min: { screen: 12 } }, h12).flags],
+    [true, false, 3, longN, []]);
   change((D) => { D.portfolio.objectives.find((x) => x.id === id).name = was; });
+  /* a lane name too long for its two lines; a milestone name with no room beside its diamond */
+  const lid = ctx().P.initiatives[0].id, lwas = byId('initiatives', lid).name;
+  change((D) => { D.portfolio.initiatives.find((x) => x.id === lid).name = 'Roll-to-roll membrane scale-up to a second coating line, qualified for the pilot customers in Q1'; });
+  const ln = rulesOf(H(10));
+  s.eq('a long lane name, held at 10 pt: cut on its second line, flagged as a lane name', [ln.under, ln.flags.map((f) => f.title), /…”\.$/.test(ln.flags[0].line)], [false, ['A lane name is cut short'], true]);
+  change((D) => { D.portfolio.initiatives.find((x) => x.id === lid).name = lwas; });
+  const mid = ctx().P.milestones[0].id, mwas = ctx().P.milestones[0].name;
+  change((D) => { D.portfolio.milestones.find((x) => x.id === mid).name = 'Pilot line ready for the customer audit, with the line qualified and signed off by quality'; });
+  const mp = H(12, { size: { general: 'custom' }, ratio: { w: 1, h: 2 } }), mo = R(mp), mr = rulesOf(mp, mo);
+  s.eq('a long milestone name at 1:2 and 12 pt: held, the name cut to its room and flagged', [mo.hold.fits, mo.msFell, mr.flags.map((f) => f.title)], [true, true, ['A milestone name is cut short']]);
+  noOverlaps('a milestone name cut to its room', mo);
+  change((D) => { D.portfolio.milestones.find((x) => x.id === mid).name = mwas; });
+  s.eq('its own name again: none cut', rulesOf(mp).cut.filter((c) => c.kind === 'a milestone name'), []);
   /* trimmed to fit, by design: not flagged */
   const t = R({ aud: 'technical', size: { technical: 'slide' } }), trimmed = T(t).filter((x) => /…$/.test(x));
   s.ok(trimmed.length >= 1 && trimmed.every((x) => /,/.test(x)), 'a technical slide trims owner lists to their column: ' + trimmed.map((x) => '“' + x + '”').join(', '));
   s.eq('not flagged', rulesOf({ aud: 'technical', size: { technical: 'slide' } }, t).cut, []);
+  /* a technical row name too long for its column: cut, flagged as a row name, quoted as written */
+  const oid = 'OBJ-EL-2026Q4-01', owas = byId('objectives', oid).name;
+  change((D) => { D.portfolio.objectives.find((x) => x.id === oid).name = 'Qualify the ten-cell stack for durability & leak tests at rated load, signed by the stack lead'; });
+  const tc = rulesOf({ aud: 'technical', size: { technical: 'slide' }, technical: { level: 'objective' } }), tf = tc.flags.find((f) => /row name/.test(f.title));
+  s.ok(!!tf && tf.title === 'A row name is cut short' && /^“Qualify the ten-cell stack for durability & leak[^”]*…”\.$/.test(tf.line) && tf.more === 'Shorter names fit their column whole.', 'a technical row name too long for its column: flagged as a row name, quoted as written: ' + (tf ? tf.line : 'none'));
+  change((D) => { D.portfolio.objectives.find((x) => x.id === oid).name = owas; });
 });
 
 s.step('black and white: status by pattern, icon and word, never by color', () => {
