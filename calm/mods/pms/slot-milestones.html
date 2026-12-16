@@ -14,7 +14,7 @@
           <sc-if value="{{r.isMs}}" hint-placeholder-val="{{true}}">
             <tr class="{{r.cls}}" data-k="{{r.id}}" onClick="{{r.rowClick}}">
               <td class="pms-num">{{r.num}}</td>
-              <td class="pms-mcell"><button data-help="pms.edit" data-hid="{{r.id}}" data-item="ms:{{r.id}}" class="lnk ink pms-name" type="button" data-note="{{r.nameTitle}}" onClick="{{r.edit}}"><span class="{{r.dotCls}}" aria-hidden="true"></span><span class="pms-nmt">{{r.name}}</span></button></td>
+              <td class="pms-mcell"><button data-help="pms.edit" data-hid="{{r.id}}" data-item="ms:{{r.id}}" class="lnk ink pms-name" type="button" data-note="{{r.nameTitle}}" onClick="{{r.edit}}"><span class="{{r.dotCls}}" aria-hidden="true"></span><span class="pms-nmt">{{r.name}}<sc-if value="{{r.hasExt}}" hint-placeholder-val="{{false}}"><span class="pms-extl"><span class="tag pms-ext">External</span>{{r.extPartner}}</span></sc-if></span></button></td>
               <td class="pms-dim">{{r.init}}</td>
               <td class="pms-dim">{{r.prod}}</td>
               <td class="num">{{r.planned}}</td>

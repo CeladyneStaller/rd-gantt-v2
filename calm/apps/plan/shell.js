@@ -1057,10 +1057,12 @@ function planItemMs(C, id, at) {
   if (st && st.status && st.status !== 'active' && !achieved) tags.push(F.cap(st.status));
   const tc = TENT.of(P, 'milestone', m.id);
   if (tc.status !== 'committed') tags.push(tc.status === 'dropped' ? 'Dropped' : 'Tentative');
+  if (m.external) tags.push('External');   // external milestones (December 15)
   const parts = [];
   if (tags.length) parts.push(T.status([], tags));
   parts.push(planItemScore(T, sc, achieved ? 'Achieved' : null, achieved ? (m.completedDate != null ? 'Done ' + F.dayAuto(m.completedDate, td) : 'Achieved') : m.plannedDate != null ? 'Pending, ' + (m.plannedDate === td ? 'due today' : F.rel(m.plannedDate, td)) : 'No planned date'));
   parts.push(T.facts([
+    { k: 'Delivered by', v: m.external ? (m.partner || 'A partner') + ', outside the team' : '' },
     { k: 'Planned', v: m.plannedDate == null ? 'No date yet' : [{ t: F.dayAuto(m.plannedDate, td) }].concat(slip > 0 ? [{ t: ', effective ' }, { t: F.dayAuto(eff, td) + ', ' + F.plural(slip, 'day') + ' later', tone: 'bad' }] : []) },
     { k: 'TRL / MRL', v: m.trl != null || m.mrl != null ? (m.trl != null ? m.trl : '—') + ' / ' + (m.mrl != null ? m.mrl : '—') : '' }
   ]));

@@ -1,8 +1,8 @@
 <sc-if value="{{ped.edit}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{ped.edit.title}}</h2><span class="sub">{{ped.edit.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec" aria-label="Details">
@@ -17,10 +17,10 @@
             <sc-if value="{{fl.isDate}}" hint-placeholder-val="{{false}}"><label class="fld">{{fl.label}}<input class="in" type="date" value="{{fl.v}}" onChange="{{fl.on}}"></label></sc-if>
             <sc-if value="{{fl.isSel}}" hint-placeholder-val="{{false}}"><label class="fld">{{fl.label}}<select class="sel" value="{{fl.v}}" disabled="{{fl.disabled}}" onChange="{{fl.on}}"><sc-for list="{{fl.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label></sc-if>
             <sc-if value="{{fl.isKind}}" hint-placeholder-val="{{false}}">
-              <div class="fld"><span class="lab">{{fl.label}}</span><div class="seg" role="group" aria-label="{{fl.label}}"><sc-for list="{{fl.segs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+              <div class="fld"><span class="lab">{{fl.label}}</span><div class="seg" role="group" aria-label="{{fl.label}}"><sc-for list="{{fl.segs}}" as="x" hint-placeholder-count="2"><button data-help="ped.divKind" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
             </sc-if>
             <sc-if value="{{fl.isChecks}}" hint-placeholder-val="{{false}}">
-              <fieldset class="ped-checks"><legend class="fld">{{fl.label}}</legend>
+              <fieldset class="ped-checks" data-k="ped-{{fl.key}}"><legend class="fld">{{fl.label}}</legend>
                 <sc-for list="{{fl.checks}}" as="x" hint-placeholder-count="3">
                   <label class="check ped-check"><input class="cb" type="checkbox" checked="{{x.on}}" onChange="{{x.toggle}}"><span class="col g2"><span>{{x.label}}</span><span class="sub">{{x.sub}}</span></span></label>
                 </sc-for>
@@ -36,6 +36,12 @@
                   <span class="hint">{{fl.ord.prodHint}}</span>
                 </sc-if>
                 <span class="hint">{{fl.ord.note}}</span>
+              </fieldset>
+            </sc-if>
+            <sc-if value="{{fl.isExt}}" hint-placeholder-val="{{false}}">
+              <fieldset class="ped-checks ped-ext" data-k="ped-ext"><legend class="fld">{{fl.label}}</legend>
+                <label class="check ped-check"><input class="cb" type="checkbox" checked="{{fl.ext.on}}" onChange="{{fl.ext.toggle}}"><span class="col g2"><span class="strong">{{fl.ext.word}}</span><span class="sub">{{fl.ext.desc}}</span></span></label>
+                <sc-if value="{{fl.ext.showPartner}}" hint-placeholder-val="{{false}}"><label class="fld ped-partner">Partner<input class="in" value="{{fl.ext.partner}}" placeholder="Who delivers it, like Kestrel Metals" onChange="{{fl.ext.onPartner}}"></label></sc-if>
               </fieldset>
             </sc-if>
             <sc-if value="{{fl.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag ped-ftag">Classification</span></sc-if>
@@ -54,7 +60,7 @@
         <h3 class="h3">Above it</h3>
         <label class="fld">Under objective<select class="sel" value="{{plyr.ed.parentV}}" onChange="{{plyr.ed.onParent}}"><sc-for list="{{plyr.ed.parents}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
         <sc-if value="{{plyr.ed.hasParent}}" hint-placeholder-val="{{true}}">
-          <div class="seg" role="group" aria-label="How it counts"><sc-for list="{{plyr.ed.hows}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.on}}" disabled="{{x.off}}" title="{{x.title}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="How it counts"><sc-for list="{{plyr.ed.hows}}" as="x" hint-placeholder-count="3"><button data-help="ped.howCounts" type="button" aria-pressed="{{x.on}}" disabled="{{x.off}}" data-off="{{x.title}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
           <sc-if value="{{plyr.ed.isDirect}}" hint-placeholder-val="{{false}}">
             <fieldset class="okrl-krs"><legend class="fld">Key result it measures directly</legend>
               <sc-for list="{{plyr.ed.krs}}" as="k" hint-placeholder-count="3">
@@ -62,7 +68,7 @@
               </sc-for>
             </fieldset>
           </sc-if>
-          <sc-if value="{{plyr.ed.isFeeds}}" hint-placeholder-val="{{false}}"><div class="row wrap g8"><span class="sub">{{plyr.ed.feedsText}}</span><sc-if value="{{plyr.ed.canChoose}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{plyr.ed.chooseFeeds}}">Choose KPIs…</button></sc-if></div></sc-if>
+          <sc-if value="{{plyr.ed.isFeeds}}" hint-placeholder-val="{{false}}"><div class="row wrap g8"><span class="sub">{{plyr.ed.feedsText}}</span><sc-if value="{{plyr.ed.canChoose}}" hint-placeholder-val="{{true}}"><button data-help="ped.chooseKpis" class="btn sm" type="button" onClick="{{plyr.ed.chooseFeeds}}">Choose KPIs…</button></sc-if></div></sc-if>
         </sc-if>
         <div class="hint">{{plyr.ed.hint}}</div>
         <sc-if value="{{plyr.ed.newHint}}" hint-placeholder-val="{{false}}"><div class="hint">{{plyr.ed.newHint}}</div></sc-if>
@@ -77,7 +83,7 @@
           <sc-if value="{{ptg.ed.isDrop}}" hint-placeholder-val="{{false}}"><span class="st t-drop"><span class="dot"></span>Dropped</span></sc-if>
         </div>
         <sc-if value="{{ptg.ed.isNew}}" hint-placeholder-val="{{false}}">
-          <div class="seg" role="group" aria-label="Commitment"><sc-for list="{{ptg.ed.segs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Commitment"><sc-for list="{{ptg.ed.segs}}" as="x" hint-placeholder-count="2"><button data-help="ped.commitment" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div>
         </sc-if>
         <sc-if value="{{ptg.ed.isInh}}" hint-placeholder-val="{{false}}"><div class="note t-info">{{ptg.ed.inhText}}</div></sc-if>
         <sc-if value="{{ptg.ed.showFields}}" hint-placeholder-val="{{false}}">
@@ -94,9 +100,9 @@
         <sc-if value="{{ptg.ed.hasHistory}}" hint-placeholder-val="{{false}}"><div class="ptg-hist" data-k="history"><span class="strong">History.</span> {{ptg.ed.history}}</div></sc-if>
         <sc-if value="{{ptg.ed.canAct}}" hint-placeholder-val="{{false}}">
           <div class="row wrap g12">
-            <sc-if value="{{ptg.ed.isTent}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{ptg.ed.commit}}">Commit as a real goal…</button><button class="btn sm q" type="button" onClick="{{ptg.ed.drop}}">Drop…</button></sc-if>
-            <sc-if value="{{ptg.ed.isComm}}" hint-placeholder-val="{{false}}"><button class="btn sm q" type="button" onClick="{{ptg.ed.mark}}">Make tentative…</button></sc-if>
-            <sc-if value="{{ptg.ed.isDrop}}" hint-placeholder-val="{{false}}"><button class="btn sm" type="button" onClick="{{ptg.ed.reopen}}">Reopen as tentative…</button></sc-if>
+            <sc-if value="{{ptg.ed.isTent}}" hint-placeholder-val="{{false}}"><button data-help="ped.commit" class="btn sm" type="button" onClick="{{ptg.ed.commit}}">Commit as a real goal…</button><button data-help="ped.drop" class="btn sm q" type="button" onClick="{{ptg.ed.drop}}">Drop…</button></sc-if>
+            <sc-if value="{{ptg.ed.isComm}}" hint-placeholder-val="{{false}}"><button data-help="ped.makeTent" class="btn sm q" type="button" onClick="{{ptg.ed.mark}}">Make tentative…</button></sc-if>
+            <sc-if value="{{ptg.ed.isDrop}}" hint-placeholder-val="{{false}}"><button data-help="ped.reopenTent" class="btn sm" type="button" onClick="{{ptg.ed.reopen}}">Reopen as tentative…</button></sc-if>
           </div>
         </sc-if>
       </section>
@@ -105,7 +111,7 @@
     <sc-if value="{{ped.edit.hasStatus}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Milestone status">
         <div class="row"><h3 class="h3 grow">Milestone status</h3>
-          <button class="btn sm" type="button" onClick="{{ped.edit.status.report}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>{{ped.edit.status.reportLabel}}<sc-if value="{{ped.edit.status.locked}}" hint-placeholder-val="{{false}}"><span class="sub">Locked</span></sc-if></button>
+          <button data-help="ped.msReport" class="btn sm" type="button" onClick="{{ped.edit.status.report}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>{{ped.edit.status.reportLabel}}<sc-if value="{{ped.edit.status.locked}}" hint-placeholder-val="{{false}}"><span class="sub">Locked</span></sc-if></button>
         </div>
         <div class="row wrap g12">
           <sc-if value="{{ped.edit.status.achieved}}" hint-placeholder-val="{{false}}"><span class="st t-ok"><span class="dot"></span>Achieved</span><span class="sub">{{ped.edit.status.achText}}</span></sc-if>
@@ -121,14 +127,14 @@
         <h3>Pause or deprioritize</h3>
         <sc-if value="{{ped.edit.pause.paused}}" hint-placeholder-val="{{false}}">
           <div class="row wrap g12"><span class="st t-none"><span class="dot"></span>{{ped.edit.pause.stateText}}</span><sc-if value="{{ped.edit.pause.hasNote}}" hint-placeholder-val="{{false}}"><span class="sub">{{ped.edit.pause.note}}</span></sc-if>
-            <sc-if value="{{ped.edit.pause.canEdit}}" hint-placeholder-val="{{true}}"><button class="btn sm push" type="button" onClick="{{ped.edit.pause.resume}}">Resume</button></sc-if></div>
+            <sc-if value="{{ped.edit.pause.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="ped.resume" class="btn sm push" type="button" onClick="{{ped.edit.pause.resume}}">Resume</button></sc-if></div>
           <div class="hint">{{ped.edit.pause.pausedHint}}</div>
         </sc-if>
         <sc-if value="{{ped.edit.pause.active}}" hint-placeholder-val="{{true}}">
           <div class="row wrap g12 ped-pause">
             <label class="fld grow">Why (optional)<input class="in" value="{{ped.edit.pause.why}}" placeholder="e.g. Supplier slipped to Q2" onChange="{{ped.edit.pause.onWhy}}"></label>
-            <button class="btn sm" type="button" onClick="{{ped.edit.pause.pause}}">Pause</button>
-            <button class="btn sm" type="button" onClick="{{ped.edit.pause.deprio}}">Deprioritize</button>
+            <button data-help="ped.pause" class="btn sm" type="button" onClick="{{ped.edit.pause.pause}}">Pause</button>
+            <button data-help="ped.deprioritize" class="btn sm" type="button" onClick="{{ped.edit.pause.deprio}}">Deprioritize</button>
           </div>
           <div class="hint">{{ped.edit.pause.activeHint}} It applies right away.</div>
         </sc-if>
@@ -138,7 +144,7 @@
     <sc-if value="{{ped.edit.hasTargets}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="{{ped.edit.targets.head}}">
         <div class="row"><h3 class="h3 grow">{{ped.edit.targets.head}}</h3>
-          <sc-if value="{{ped.edit.targets.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{ped.edit.targets.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add target</button></sc-if>
+          <sc-if value="{{ped.edit.targets.canAdd}}" hint-placeholder-val="{{true}}"><button data-help="ped.addTarget" class="btn sm" type="button" onClick="{{ped.edit.targets.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add target</button></sc-if>
         </div>
         <sc-if value="{{ped.edit.targets.none}}" hint-placeholder-val="{{false}}"><div class="sub">{{ped.edit.targets.empty}}</div></sc-if>
         <sc-if value="{{ped.edit.targets.has}}" hint-placeholder-val="{{true}}">
@@ -149,7 +155,7 @@
                   <span class="{{k.dotCls}}" title="{{k.word}}"></span>
                   <div class="col g2 grow"><span class="strong">{{k.name}}</span><span class="sub">{{k.summary}}</span></div>
                   <sc-if value="{{k.notRecording}}" hint-placeholder-val="{{true}}">
-                    <sc-if value="{{k.canRecord}}" hint-placeholder-val="{{true}}"><button class="ped-curbtn" type="button" title="Click to record a value" aria-label="{{k.recordLabel}}" onClick="{{k.start}}"><span class="{{k.curCls}}">{{k.cur}}</span></button></sc-if>
+                    <sc-if value="{{k.canRecord}}" hint-placeholder-val="{{true}}"><button data-help="ped.targetValue" class="ped-curbtn" type="button" aria-label="{{k.recordLabel}}" onClick="{{k.start}}"><span class="{{k.curCls}}">{{k.cur}}</span></button></sc-if>
                     <sc-if value="{{!k.canRecord}}" hint-placeholder-val="{{false}}"><span class="{{k.curCls}}">{{k.cur}}</span></sc-if>
                   </sc-if>
                   <sc-if value="{{k.recording}}" hint-placeholder-val="{{false}}">
@@ -157,8 +163,8 @@
                   </sc-if>
                   <span class="{{k.scoreCls}}" title="Score">{{k.score}}</span>
                   <sc-if value="{{k.canRecord}}" hint-placeholder-val="{{true}}">
-                    <button class="btn xs ic q" type="button" aria-label="{{k.editLabel}}" title="{{k.editLabel}}" onClick="{{k.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
-                    <button class="btn xs ic q" type="button" aria-label="{{k.removeLabel}}" title="{{k.removeLabel}}" onClick="{{k.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+                    <button data-help="ped.targetEdit" class="btn xs ic q" type="button" aria-label="{{k.editLabel}}" onClick="{{k.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+                    <button data-help="ped.targetRemove" class="btn xs ic q" type="button" aria-label="{{k.removeLabel}}" onClick="{{k.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
                   </sc-if>
                 </div>
                 <sc-if value="{{k.hasRvErr}}" hint-placeholder-val="{{false}}"><div class="err ped-trow-sub">{{k.rvErr}}</div></sc-if>
@@ -174,7 +180,7 @@
     <sc-if value="{{ped.edit.hasMsList}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Milestones">
         <div class="row"><h3 class="h3 grow">Milestones</h3>
-          <sc-if value="{{ped.edit.msList.canAdd}}" hint-placeholder-val="{{true}}"><button class="btn sm" type="button" onClick="{{ped.edit.msList.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add milestone</button></sc-if>
+          <sc-if value="{{ped.edit.msList.canAdd}}" hint-placeholder-val="{{true}}"><button data-help="ped.addMilestone" class="btn sm" type="button" onClick="{{ped.edit.msList.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add milestone</button></sc-if>
         </div>
         <sc-if value="{{ped.edit.msList.none}}" hint-placeholder-val="{{false}}"><div class="sub">No milestones yet. Add one here; they show as diamonds on the Gantt.</div></sc-if>
         <sc-for list="{{ped.edit.msList.rows}}" as="m" hint-placeholder-count="2">
@@ -183,8 +189,8 @@
             <span class="grow">{{m.name}}</span>
             <span class="sub num">{{m.date}}</span>
             <sc-if value="{{ped.edit.msList.canAdd}}" hint-placeholder-val="{{true}}">
-              <button class="btn xs ic q" type="button" aria-label="{{m.editLabel}}" title="{{m.editLabel}}" onClick="{{m.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
-              <button class="btn xs ic q" type="button" aria-label="{{m.removeLabel}}" title="{{m.removeLabel}}" onClick="{{m.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+              <button data-help="ped.msEdit" class="btn xs ic q" type="button" aria-label="{{m.editLabel}}" onClick="{{m.edit}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+              <button data-help="ped.msRemove" class="btn xs ic q" type="button" aria-label="{{m.removeLabel}}" onClick="{{m.remove}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
             </sc-if>
           </div>
         </sc-for>
@@ -202,7 +208,7 @@
             </sc-for>
           </div>
         </sc-if>
-        <sc-if value="{{ped.edit.specs.isModel}}" hint-placeholder-val="{{false}}"><div><a class="lnk" href="Spec-A.dc.html" onClick="{{ped.edit.specs.openSpec}}">Open in Product spec</a></div></sc-if>
+        <sc-if value="{{ped.edit.specs.isModel}}" hint-placeholder-val="{{false}}"><div><a data-help="ped.openSpec" class="lnk" href="Spec-A.dc.html" onClick="{{ped.edit.specs.openSpec}}">Open in Product spec</a></div></sc-if>
       </section>
     </sc-if>
   </div>
@@ -214,29 +220,29 @@
         <label class="fld">Why it changes<textarea class="ta" rows="2" value="{{ped.edit.plk.reason}}" onChange="{{ped.edit.plk.onReason}}" placeholder="{{ped.edit.plk.ph}}"></textarea></label>
       </div>
     </sc-if>
-    <button class="{{ped.edit.okCls}}" type="button" onClick="{{ped.edit.save}}">{{ped.edit.okLabel}}</button>
-    <button class="btn" type="button" onClick="{{ped.edit.cancel}}">{{ped.edit.cancelLabel}}</button>
+    <button data-help="ped.save" class="{{ped.edit.okCls}}" type="button" onClick="{{ped.edit.save}}">{{ped.edit.okLabel}}</button>
+    <button data-help="ped.cancel" class="btn" type="button" onClick="{{ped.edit.cancel}}">{{ped.edit.cancelLabel}}</button>
     <span class="push row g12">
-      <sc-if value="{{ped.edit.isObjEdit}}" hint-placeholder-val="{{false}}"><a class="lnk" href="{{ped.edit.openHref}}" onClick="{{ped.edit.openApp}}">{{ped.edit.openLabel}}</a></sc-if>
-      <sc-if value="{{ped.edit.isEdit}}" hint-placeholder-val="{{false}}"><button class="btn q sm" type="button" onClick="{{ped.edit.lineage}}">Show lineage</button></sc-if>
-      <sc-if value="{{ped.edit.canDelete}}" hint-placeholder-val="{{false}}"><button class="btn danger sm" type="button" onClick="{{ped.edit.del}}">{{ped.edit.delLabel}}</button></sc-if>
+      <sc-if value="{{ped.edit.isObjEdit}}" hint-placeholder-val="{{false}}"><a data-help="ped.openApp" class="lnk" href="{{ped.edit.openHref}}" onClick="{{ped.edit.openApp}}">{{ped.edit.openLabel}}</a></sc-if>
+      <sc-if value="{{ped.edit.isEdit}}" hint-placeholder-val="{{false}}"><button data-help="ped.lineage" class="btn q sm" type="button" onClick="{{ped.edit.lineage}}">Show lineage</button></sc-if>
+      <sc-if value="{{ped.edit.canDelete}}" hint-placeholder-val="{{false}}"><button data-help="ped.del" class="btn danger sm" type="button" onClick="{{ped.edit.del}}">{{ped.edit.delLabel}}</button></sc-if>
     </span>
   </div>
 </sc-if>
 
 <sc-if value="{{ped.target}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{true}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{true}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{ped.target.title}}</h2><span class="sub">{{ped.target.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec">
       <label class="fld">Name<input class="in" value="{{ped.target.name}}" placeholder="e.g. Mass activity" onChange="{{ped.target.onName}}" autoFocus=""></label>
       <div class="fld"><span class="lab">Target type</span><div class="seg" role="group" aria-label="Target type">
-        <button type="button" aria-pressed="{{ped.target.types.0.on}}" onClick="{{ped.target.types.0.pick}}">Demonstration</button>
-        <button type="button" aria-pressed="{{ped.target.types.1.on}}" onClick="{{ped.target.types.1.pick}}">Statistical</button>
-        <button type="button" aria-pressed="{{ped.target.types.2.on}}" onClick="{{ped.target.types.2.pick}}">Binary</button>
+        <button data-help="ped.targetType" type="button" aria-pressed="{{ped.target.types.0.on}}" onClick="{{ped.target.types.0.pick}}">Demonstration</button>
+        <button data-help="ped.targetType" type="button" aria-pressed="{{ped.target.types.1.on}}" onClick="{{ped.target.types.1.pick}}">Statistical</button>
+        <button data-help="ped.targetType" type="button" aria-pressed="{{ped.target.types.2.on}}" onClick="{{ped.target.types.2.pick}}">Binary</button>
       </div></div>
       <sc-if value="{{ped.target.isStat}}" hint-placeholder-val="{{false}}">
         <div class="grid2">
@@ -246,7 +252,7 @@
         <div class="hint">Leave readings expected blank to use every reading. With a number, the score is discounted until that many readings are in.</div>
       </sc-if>
       <sc-if value="{{ped.target.notBinary}}" hint-placeholder-val="{{true}}">
-        <div class="fld"><span class="lab">Direction</span><div class="seg" role="group" aria-label="Direction"><sc-for list="{{ped.target.dirs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+        <div class="fld"><span class="lab">Direction</span><div class="seg" role="group" aria-label="Direction"><sc-for list="{{ped.target.dirs}}" as="x" hint-placeholder-count="2"><button data-help="ped.direction" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
         <div class="grid2">
           <label class="fld">Target value<input class="in num" inputMode="decimal" value="{{ped.target.target}}" placeholder="Value" onChange="{{ped.target.onTarget}}"></label>
           <label class="fld">Unit<input class="in" value="{{ped.target.unit}}" placeholder="e.g. A/g, %, mV" onChange="{{ped.target.onUnit}}"></label>
@@ -268,21 +274,21 @@
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
   </div>
   <div class="sh-foot">
-    <button class="btn pri" type="button" onClick="{{ped.target.save}}">Save target</button>
-    <button class="btn" type="button" onClick="{{ped.target.cancel}}">Cancel</button>
+    <button data-help="ped.saveTarget" class="btn pri" type="button" onClick="{{ped.target.save}}">Save target</button>
+    <button data-help="ui.cancel" class="btn" type="button" onClick="{{ped.target.cancel}}">Cancel</button>
   </div>
 </sc-if>
 
 <sc-if value="{{ped.lineage}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{ped.lineage.title}}</h2><span class="row g12"><span class="sub">{{ped.lineage.sub}}</span><span class="tid">{{ped.lineage.tid}}</span></span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <sc-if value="{{ped.lineage.found}}" hint-placeholder-val="{{true}}">
       <nav class="crumb ped-crumb" aria-label="Where this sits">
-        <sc-for list="{{ped.lineage.crumbs}}" as="c" hint-placeholder-count="2"><button class="lnk" type="button" onClick="{{c.go}}">{{c.label}}</button><span class="sep" aria-hidden="true">/</span></sc-for>
+        <sc-for list="{{ped.lineage.crumbs}}" as="c" hint-placeholder-count="2"><button data-help="ped.linCrumb" class="lnk" type="button" onClick="{{c.go}}">{{c.label}}</button><span class="sep" aria-hidden="true">/</span></sc-for>
         <span class="strong">{{ped.lineage.here}}</span>
       </nav>
       <section class="sh-sec" aria-label="Structure below">
@@ -291,12 +297,12 @@
         <div class="ped-tree">
           <sc-for list="{{ped.lineage.rows}}" as="r" hint-placeholder-count="4">
             <div class="ped-lrow" style="{{r.pad}}">
-              <sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if>
+              <sc-if value="{{r.hasToggle}}" hint-placeholder-val="{{false}}"><button data-help="ped.linToggle" class="ped-chev" type="button" aria-expanded="{{r.open}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}"><svg class="ped-chev-ic" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button></sc-if>
               <sc-if value="{{!r.hasToggle}}" hint-placeholder-val="{{true}}"><span class="ped-chev-sp"></span></sc-if>
               <sc-if value="{{r.hasDot}}" hint-placeholder-val="{{false}}"><span class="{{r.dotCls}}"></span></sc-if>
               <sc-if value="{{r.isMs}}" hint-placeholder-val="{{false}}"><span class="{{r.dmdCls}}"></span></sc-if>
               <sc-if value="{{r.tag}}" hint-placeholder-val="{{false}}"><span class="tag">{{r.tag}}</span></sc-if>
-              <sc-if value="{{r.canGo}}" hint-placeholder-val="{{false}}"><button class="lnk ink ped-lname" type="button" onClick="{{r.go}}">{{r.label}}</button></sc-if>
+              <sc-if value="{{r.canGo}}" hint-placeholder-val="{{false}}"><button data-help="ped.linOpen" class="lnk ink ped-lname" type="button" onClick="{{r.go}}">{{r.label}}</button></sc-if>
               <sc-if value="{{r.plain}}" hint-placeholder-val="{{true}}"><span class="ped-lname">{{r.label}}</span></sc-if>
               <span class="sub ellip">{{r.sub}}</span>
             </div>
@@ -307,7 +313,7 @@
         <section class="sh-sec" aria-label="{{g.title}}">
           <h3>{{g.title}}</h3>
           <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
-            <div class="row g12 ped-rel"><span class="tag">{{it.tag}}</span><button class="lnk ink" type="button" onClick="{{it.go}}">{{it.name}}</button><span class="sub ellip">{{it.sub}}</span></div>
+            <div class="row g12 ped-rel"><span class="tag">{{it.tag}}</span><button data-help="ped.linRel" class="lnk ink" type="button" onClick="{{it.go}}">{{it.name}}</button><span class="sub ellip">{{it.sub}}</span></div>
           </sc-for>
         </section>
       </sc-for>
@@ -315,17 +321,17 @@
     <sc-if value="{{ped.lineage.missing}}" hint-placeholder-val="{{false}}"><div class="empty">This item no longer exists.</div></sc-if>
   </div>
   <div class="sh-foot">
-    <sc-if value="{{ped.lineage.canEdit}}" hint-placeholder-val="{{true}}"><sc-if value="{{ped.lineage.found}}" hint-placeholder-val="{{true}}"><button class="btn pri" type="button" onClick="{{ped.lineage.edit}}">{{ped.lineage.editLabel}}</button></sc-if></sc-if>
-    <sc-if value="{{ped.lineage.isObj}}" hint-placeholder-val="{{false}}"><a class="btn" href="{{ped.lineage.openHref}}" onClick="{{ped.lineage.openApp}}">{{ped.lineage.openLabel}}</a></sc-if>
-    <sc-if value="{{ped.lineage.isModel}}" hint-placeholder-val="{{false}}"><a class="btn" href="Spec-A.dc.html" onClick="{{ped.lineage.openSpec}}">Open in Product spec</a></sc-if>
-    <button class="btn push" type="button" onClick="{{ui.closeAllSheets}}">Close</button>
+    <sc-if value="{{ped.lineage.canEdit}}" hint-placeholder-val="{{true}}"><sc-if value="{{ped.lineage.found}}" hint-placeholder-val="{{true}}"><button data-help="ped.linEdit" class="btn pri" type="button" onClick="{{ped.lineage.edit}}">{{ped.lineage.editLabel}}</button></sc-if></sc-if>
+    <sc-if value="{{ped.lineage.isObj}}" hint-placeholder-val="{{false}}"><a data-help="ped.linOpenApp" class="btn" href="{{ped.lineage.openHref}}" onClick="{{ped.lineage.openApp}}">{{ped.lineage.openLabel}}</a></sc-if>
+    <sc-if value="{{ped.lineage.isModel}}" hint-placeholder-val="{{false}}"><a data-help="ped.linOpenSpec" class="btn" href="Spec-A.dc.html" onClick="{{ped.lineage.openSpec}}">Open in Product spec</a></sc-if>
+    <button data-help="ui.close" class="btn push" type="button" onClick="{{ui.closeAllSheets}}">Close</button>
   </div>
 </sc-if>
 
 <sc-if value="{{ped.del}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
     <div class="sh-title"><h2>{{ped.del.title}}</h2></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{ped.del.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ped.del.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec">
@@ -342,8 +348,8 @@
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
   </div>
   <div class="sh-foot">
-    <button class="btn danger solid" type="button" onClick="{{ped.del.all}}">{{ped.del.allLabel}}</button>
-    <sc-if value="{{ped.del.hasOnly}}" hint-placeholder-val="{{true}}"><button class="btn danger" type="button" title="{{ped.del.onlyTitle}}" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button></sc-if>
-    <button class="btn push" type="button" onClick="{{ped.del.cancel}}">Cancel</button>
+    <button data-help="ped.delAll" class="btn danger solid" type="button" onClick="{{ped.del.all}}">{{ped.del.allLabel}}</button>
+    <sc-if value="{{ped.del.hasOnly}}" hint-placeholder-val="{{true}}"><button data-help="ped.delOnly" class="btn danger" type="button" data-note="{{ped.del.onlyTitle}}" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button></sc-if>
+    <button data-help="ui.cancel" class="btn push" type="button" onClick="{{ped.del.cancel}}">Cancel</button>
   </div>
 </sc-if>

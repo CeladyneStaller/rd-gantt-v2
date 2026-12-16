@@ -103,6 +103,7 @@
     <span class="pgt-lg"><i class="pgt-lgslip"></i>Slip past the planned end</span>
     <span class="pgt-lg"><i class="pgt-lgmk ghost"></i><i class="pgt-lgmk pending"></i>Milestone: planned date, then effective date</span>
     <span class="pgt-lg"><i class="pgt-lgtoday"></i>Today</span>
+    <sc-if value="{{pgt.hasExt}}" hint-placeholder-val="{{false}}"><span class="pgt-lg"><i class="pgt-lgmk ext"></i>External milestone: a partner delivers it</span></sc-if>
     <sc-if value="{{pgt.hasTfill}}" hint-placeholder-val="{{false}}"><span class="pgt-lg"><i class="pgt-lgbar tfill"></i>Initiative with targets: filled to its target score, ticked at today</span></sc-if>
     <sc-if value="{{pgt.hasTent}}" hint-placeholder-val="{{false}}"><span class="pgt-lg"><i class="pgt-lgbar tent"></i><i class="pgt-lgmk tent"></i>Tentative: outside scores until committed</span><span class="pgt-lg"><i class="pgt-lgdec"></i>Decision expected</span></sc-if>
     <sc-if value="{{pgt.canDrag}}" hint-placeholder-val="{{true}}"><span class="sub push">Drag a bar to move its planned dates. Click a bar for details.</span></sc-if>

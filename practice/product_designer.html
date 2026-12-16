@@ -1434,7 +1434,7 @@ const LIVE = false;
 const PRACTICE = true;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:1d6ea3863af914eb — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:8a06905b746278d9 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -3635,6 +3635,38 @@ const RD = (function () { var module = { exports: {} };
       if (objPreds[e.toObj]) objPreds[e.toObj].push({ from: e.fromObj, lag: e.lagDays || 0 });
     });
     var projEnd = {}, objStack = {};
+    /* An objective can start after milestones (objective.waitsFor, December 15: external milestones, E-4 A): its
+       start is the latest of its planned start, its objective predecessors' ends and the days those milestones are
+       in hand. A milestone is in hand on its completed date; until then on its planned date, lifted as Stages 3
+       and 4 lift it (by the objectives that link it and by its milestone predecessors), worked out here because
+       the objectives come first. A milestone left out of the cascade (paused, tentative) holds nothing up. */
+    var waitMs = {}, waitStack = {};
+    miles.forEach(function (m) { waitMs[m.id] = m; });
+    function waitDay(mid) {
+      var m = waitMs[mid];
+      if (!m) return null;
+      if (m.completedDate != null) return m.completedDate;
+      if (waitStack[mid]) { cycles.push('MS:' + mid); return m.plannedDate; }
+      waitStack[mid] = true;
+      var d = m.plannedDate;
+      objs.forEach(function (o) {
+        if ((o.milestoneIds || []).indexOf(mid) < 0) return;
+        if (objStack[o.id]) { cycles.push('OBJ:' + o.id); return; }
+        var e = computeProjEnd(o.id);
+        d = d == null ? e : Math.max(d, e);
+      });
+      (portfolio.milestoneEdges || []).forEach(function (e) {
+        if (e.toMs !== mid) return;
+        var f = waitDay(e.fromMs);
+        if (f != null) d = d == null ? f + (e.lagDays || 0) : Math.max(d, f + (e.lagDays || 0));
+      });
+      waitStack[mid] = false;
+      return d;
+    }
+    function waitStart(o, cs) {
+      (o.waitsFor || []).forEach(function (mid) { var w = waitDay(mid); if (w != null && isFinite(w)) cs = Math.max(cs, w); });
+      return cs;
+    }
     function computeProjEnd(id) {
       if (projEnd[id] != null) return projEnd[id];
       var o = objById[id];
@@ -3647,6 +3679,7 @@ const RD = (function () { var module = { exports: {} };
         if (objStack[preds[i].from]) { cycles.push('OBJ:' + preds[i].from); continue; }
         cs = Math.max(cs, computeProjEnd(preds[i].from) + preds[i].lag);
       }
+      cs = waitStart(o, cs);   // the milestones it starts after
       var dur = o.plannedEnd - o.plannedStart;
       var res = Math.max(intrinsic[id], cs + dur);
       objStack[id] = false;
@@ -3714,6 +3747,7 @@ const RD = (function () { var module = { exports: {} };
         if (objEStack[preds[i].from]) continue;
         cs = Math.max(cs, computeProjEndEarliest(preds[i].from) + preds[i].lag);
       }
+      cs = waitStart(o, cs);   // waiting on a milestone is no room to finish early
       // Mirror the committed projEnd floor EXACTLY (line above uses cs + dur): an objective occupies its full
       // planned duration regardless of how early its gates could finish, so acceleration reflects ONLY genuine
       // early upstream work (a gate/task or predecessor ahead of plan), never the objective's own span slack.

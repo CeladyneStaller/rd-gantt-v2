@@ -1188,8 +1188,8 @@ s.step('Editor: fields per entity', () => {
     product: ['Name', 'Division', 'Code', 'Product type', 'Order process', 'Order'],   // Order process: November 9; Product type: November 13
     model: ['Name', 'Product', 'Type', 'Order'],   // Type: December 7 (product types by model)
     initiative: ['Name', 'Division', 'Description', 'Planned start', 'Planned end', 'Product', 'Model', 'Order'],
-    milestone: ['Name', 'Initiative', 'Planned date', 'Completed date', 'TRL achieved', 'MRL achieved', 'Order'],
-    objective: ['Statement', 'Division', 'Initiative', 'Quarter', 'Owners', 'Planned start', 'Planned end', 'Linked milestones', 'Product', 'Model', 'Customer orders', 'Order']   // Customer orders: November 9
+    milestone: ['Name', 'Initiative', 'Planned date', 'Completed date', 'External', 'TRL achieved', 'MRL achieved', 'Order'],   // External: December 15
+    objective: ['Statement', 'Division', 'Initiative', 'Quarter', 'Owners', 'Planned start', 'Planned end', 'Linked milestones', 'Starts after milestones', 'Product', 'Model', 'Customer orders', 'Order']   // Customer orders: November 9; Starts after milestones: December 15
   };
   Object.keys(want).forEach((t) => { NS.PED.open(s.c, s.c.ctx, t, null); s.render(); s.eq(t + ' fields', fieldLabels(), want[t]); closeSheets(); });
   NS.PED.open(s.c, s.c.ctx, 'division', null); s.render();

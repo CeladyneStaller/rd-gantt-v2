@@ -28,6 +28,14 @@
           <div class="hint">{{pex.dlg.cov.hint}}</div>
         </section>
       </sc-if>
+      <sc-if value="{{pex.dlg.isInit}}" hint-placeholder-val="{{false}}">
+        <section class="pex-sec" aria-label="What it covers" data-k="pex-init">
+          <h3>What it covers</h3>
+          <div class="pex-init"><span class="pex-initn">{{pex.dlg.init.name}}</span><span class="pex-initw">{{pex.dlg.init.where}}</span></div>
+          <div class="pex-line"><span class="pex-lab">Dates</span><div class="seg" role="group" aria-label="Dates"><sc-for list="{{pex.dlg.init.dates}}" as="z" hint-placeholder-count="2"><button data-help="pex.initDates" type="button" aria-pressed="{{z.on}}" onClick="{{z.pick}}">{{z.label}}</button></sc-for></div></div>
+          <div class="hint">{{pex.dlg.init.hint}}</div>
+        </section>
+      </sc-if>
       <section class="pex-sec" aria-label="What it shows">
         <h3>What it shows</h3>
         <sc-if value="{{pex.dlg.isTech}}" hint-placeholder-val="{{false}}">

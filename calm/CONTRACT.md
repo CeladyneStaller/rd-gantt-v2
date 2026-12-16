@@ -198,6 +198,10 @@ start from the same data, so the story agrees across apps.
   bump it; the engine memo and the pulled-KPI cache both keep their answers until it moves. Code that puts data in
   place some other way bumps it too (Planning's simulated broker: `planDataChanged`). A `C.mutate` fn that returns
   `false` must leave the documents as it found them: put back what it changed before refusing.
+- External milestones and waits (December 15, claude/timeline-export-external-milestones.md): a milestone may carry
+  `external: true` and `partner` (a name, or null), delivered by someone outside the team; an objective may carry
+  `waitsFor`, the milestone ids it can't start before (rdcore.js's cascade moves its start, and so its projected end).
+  Show an external milestone ringed, as Planning does (`.pgt-mk.ext`, `PX.ring`). The sample has none.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with

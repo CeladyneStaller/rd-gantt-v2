@@ -66,13 +66,13 @@ HELP.page('structure', {
 });
 HELP.page('gantt', {
   title: 'Gantt',
-  intro: 'Initiatives, objectives and milestones on a timeline. A bar is its planned window; a click shows its details, and the CTO and CEO move it by dragging or a week at a time. Collapse to a level, show only what’s active, and use Timeframe to keep to the quarters you pick. An initiative with a target read is colored by its pace through its planned dates, its bar filled to its target score and ticked at today. A locked objective’s bar doesn’t drag: its dates change in Edit objective, with a reason.',
+  intro: 'Initiatives, objectives and milestones on a timeline. A bar is its planned window; a click shows its details, and the CTO and CEO move it by dragging or a week at a time. Collapse to a level, show only what’s active, and use Timeframe to keep to the quarters you pick. An initiative with a target read is colored by its pace through its planned dates, its bar filled to its target score and ticked at today. A locked objective’s bar doesn’t drag: its dates change in Edit objective, with a reason. A milestone a partner delivers is drawn inside a second outline; an objective that starts after milestones moves with them, and its details say what holds it. An initiative’s details export its own timeline as an image.',
   guides: ['plan-move', 'plan-quarter'],
   groups: ['The toolbar', 'Timeframe', 'A row', 'A bar’s details', 'Filters']
 });
 HELP.page('milestones', {
   title: 'Milestones',
-  intro: 'Every milestone, grouped by division, product and model, with its number, planned date and status. A milestone’s report records what it demonstrated, the findings and the actions after it; once locked, it’s the record.',
+  intro: 'Every milestone, grouped by division, product and model, with its number, planned date and status; one a partner delivers is tagged External, with the partner’s name. A milestone’s report records what it demonstrated, the findings and the actions after it; once locked, it’s the record.',
   guides: ['plan-addms', 'plan-report'],
   groups: ['The list', 'A milestone', 'The report', 'Filters']
 });
@@ -155,7 +155,9 @@ HELP.caps('The Gantt', [
   { text: 'See initiatives, objectives and milestones on a timeline, with their slips and what they wait on', where: 'Gantt', who: 'all', since: '2026-11-03', key: 'plan.tab.gantt' },
   { text: 'Move planned dates by dragging a bar, or a week at a time', where: 'Gantt › a bar', who: 'admin', since: '2026-11-03', key: 'pgt.bar' },
   { text: 'Keep the chart to the quarters you pick', where: 'Gantt › Timeframe', who: 'all', since: '2026-11-03', key: 'pgt.timeframe' },
-  { text: 'Collapse to divisions, initiatives or objectives, or show only what’s active', where: 'Gantt › Collapse to', who: 'all', since: '2026-11-03', key: 'pgt.level' }
+  { text: 'Collapse to divisions, initiatives or objectives, or show only what’s active', where: 'Gantt › Collapse to', who: 'all', since: '2026-11-03', key: 'pgt.level' },
+  { text: 'Export one initiative’s timeline as an image, all of it or the Gantt’s timeframe', where: 'Gantt › an initiative’s details › Export timeline', who: 'all', since: '2026-12-15', key: 'pgt.popExport' },
+  { text: 'Mark a milestone a partner delivers as External, and have objectives start after milestones', where: 'Edit milestone › External; Edit objective › Starts after milestones', who: 'admin', since: '2026-12-15', key: 'pgt.popEdit' }
 ]);
 HELP.caps('Milestones', [
   { text: 'List every milestone by division, product and model, numbered by planned date', where: 'Milestones', who: 'all', since: '2026-11-03', key: 'plan.tab.milestones' },

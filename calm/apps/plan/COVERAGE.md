@@ -153,14 +153,27 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
 - [x] Product id, name, divisionId, order, code ([~] now editable).
 - [x] Model id, name, productId, order; maturity read-only from the spec doc.
 - [x] Initiative id, name, divisionId, desc, plannedStart, plannedEnd, productId, modelId, order.
-- [x] Objective id, statement, divisionId, initiativeId, quarter, owner (list; a legacy string is read), plannedStart, plannedEnd, milestoneIds, productId, modelId, order.
-- [x] Milestone id, name, initiativeId, plannedDate, completedDate, trl, mrl, order (milestoneReport: mods/pms).
+- [x] Objective id, statement, divisionId, initiativeId, quarter, owner (list; a legacy string is read), plannedStart, plannedEnd, milestoneIds, waitsFor (December 15), productId, modelId, order.
+- [x] Milestone id, name, initiativeId, plannedDate, completedDate, external and partner (December 15), trl, mrl, order (milestoneReport: mods/pms).
 - [x] Pause records `milestoneState` — appended, never edited.
 - [x] Targets `kpis` (initiative / milestone) and readings `kpiUpdates`.
 - [x] No UI, used by the cascade: objectiveEdges, milestoneEdges, stageGateEdges, composition (shown in lineage and model details).
 - [x] No UI at all: kpiDefs, gantt-view overrides.
 - [x] Read-only exec docs (keyResults, stageGates, stageGateSets, kpis, kpiUpdates, objectiveState, risks) and spec docs (KRs, components, KPIs, modelSpec) — read by kind (EXEC- / BIZ-).
 - [x] Roster user: email, disabled.
+
+## External milestones and Starts after milestones (December 15, claude/timeline-export-external-milestones.md)
+- [x] Edit milestone: External, a tick ("Delivered by an external partner") with what it means, and once ticked a Partner
+      field (optional); saved as `external: true` and `partner` (trimmed; none is null); unticked saves `external: false`
+      and no partner (E-1 A).
+- [x] Edit objective: Starts after milestones (`waitsFor`), every milestone but those it links, external ones first,
+      each with its initiative or "External, <partner>" and its date (delivered or reached when completed); a hint says its
+      start and projected end move with them. Linked milestones leaves out the ones it starts after (a loop), and says
+      "External, <partner>" for an external one (E-4 A).
+- [x] Structure: an external milestone's diamond ringed, and an External tag after its id (E-3 A).
+- [x] A milestone's card: an External tag, and "Delivered by: <partner>, outside the team" (E-3 A).
+- [x] Each list of checks in the editor names itself (`data-k="ped-<field>"`).
+- Tests: test/sc_tl_ext.js (Plan-A), test/audit_a3.js (the field lists), test/live/e2e.js "Export timeline and external milestones".
 
 ## For other modules
 - `ctx` contract documented at the top of `apps/plan/shell.js` (filters, rules, cascade, docs by kind).

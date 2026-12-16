@@ -245,7 +245,8 @@ function pstHier(C, ctx) {
       irows.push(Object.assign({
         isInit: false, isObj: false, isMs: true, id: m.id, name: m.name || m.id, cls: 'pst-crow' + (paused ? ' pst-dim' : ''),
         div: '', when: m.plannedDate != null ? F.dayAuto(m.plannedDate, ctx.today) : 'No date', hasScore: false, score: '', scoreCls: '',
-        lineage: lineage('milestone', m.id), dmdCls: 'ped-dmd ' + F.tone(paused ? 'none' : PLAN.tone(mb)),
+        lineage: lineage('milestone', m.id), dmdCls: 'ped-dmd ' + F.tone(paused ? 'none' : PLAN.tone(mb)) + (m.external ? ' ext' : ''),
+        hasExt: !!m.external,   // external milestones (December 15): tagged; the partner is in its card
         hasEnd: false, endText: '', endCls: '', endTitle: '', hasX: false, xText: '', xTitle: ''
       }, cell, done ? pstTentNone() : pstTent(C, ctx, 'milestone', m, 'pst-crow'), pstMenu(C, ctx, 'milestone', m)));
     });

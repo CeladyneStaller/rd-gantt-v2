@@ -799,6 +799,126 @@ add('Initiative scores: Planning colors and fills an initiative by its target, t
   await r.close();
 });
 
+/* Export timeline and external milestones (December 15, claude/timeline-export-external-milestones.md, all A): a milestone
+   ticked External in its editor reaches the broker with its partner and is drawn inside a second outline; an objective
+   set to start after it moves as the engine says, and its details say why; an initiative's details export its own
+   timeline, its whole timeline or the Gantt's timeframe, as a real PNG, the choice kept. The pages' today is the real
+   one: the checks hold in any quarter. */
+add('Export timeline and external milestones: External and its partner reach the broker and ring the mark; Starts after moves an objective; an initiative exports its own timeline, writing nothing', async () => {
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const now = new Date(), today = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+  const liveP = (P) => {
+    const off = {};
+    (P.milestones || []).forEach((m) => { if (RD.milestonePaused(P.milestoneState, m.id)) off[m.id] = 1; });
+    return Object.assign({}, P, { milestones: P.milestones.filter((m) => !off[m.id]), objectives: P.objectives.map((o) => Object.assign({}, o, { milestoneIds: (o.milestoneIds || []).filter((x) => !off[x]) })) });
+  };
+  const world = async () => {
+    const P = (await broker.readDoc('portfolio')).doc, docs = {};
+    for (const id of ['EXEC-DIV-FC', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT']) docs[id.replace(/^(EXEC|BIZ)-/, '')] = (await broker.readDoc(id)).doc;
+    return { P: P, casc: RD.cascade(liveP(P), RD.withPortfolio(P, docs), today) };
+  };
+  const PILOT = 'MS-BD-01-01', COST = 'OBJ-EL-2027Q1-01', R2R = 'INIT-FC-01', LEGEND = 'External milestone: a partner delivers it';
+  const r = await page(FILES.planning + '?tab=gantt', { context: { acceptDownloads: true } });
+  await r.page.waitForLoadState('networkidle');
+  const p = r.page;
+  const pop = p.locator('[data-k="gantt-details"]'), editor = p.locator('[aria-label="Editor"]');
+  const mk = (id) => p.locator('button.pgt-mk[data-item="ms:' + id + '"]');
+  const bar = (item) => p.locator('button.pgt-bar[data-item="' + item + '"]');
+  const closePop = async () => { await pop.getByRole('button', { name: 'Close details' }).click(); await p.waitForFunction(() => !document.querySelector('[data-k="gantt-details"]'), null, { timeout: 5000 }); };
+  await mk(PILOT).waitFor({ timeout: 20000 });
+  T.eq('none external yet: no legend line, no ring', [await has(r, LEGEND), await p.locator('.pgt-mk.ext').count()], [false, 0]);
+  /* ---- E-1 A: External and its partner, through the editor, to the broker */
+  await mk(PILOT).click();
+  await pop.getByRole('button', { name: 'Edit milestone' }).click();
+  const ext = editor.locator('[data-k="ped-ext"]');
+  T.eq('no partner field until ticked', await ext.getByLabel('Partner', { exact: true }).count(), 0);
+  await ext.getByRole('checkbox').check();
+  await ext.getByLabel('Partner', { exact: true }).fill('Ridgeline Utility');
+  await ext.getByLabel('Partner', { exact: true }).press('Tab');
+  await editor.getByRole('button', { name: 'Save milestone', exact: true }).click();
+  await live.waitFor(async () => { const m = ((await broker.get('portfolio')).doc.milestones || []).find((x) => x.id === PILOT); return !!m && m.external === true && m.partner === 'Ridgeline Utility'; }, { timeout: 10000, what: 'External and its partner on the broker' });
+  T.eq('portfolio PUTs only, accepted', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))], ['/state/portfolio 200']);
+  /* ---- E-2 A: its mark inside a second outline, its status fill kept; its label's diamond ringed; the legend */
+  await p.waitForFunction((id) => { const b = document.querySelector('button.pgt-mk[data-item="ms:' + id + '"]'); return b && b.classList.contains('ext'); }, PILOT, { timeout: 10000 });
+  const ring = await mk(PILOT).evaluate((el) => { const a = getComputedStyle(el, '::after'), b = el.getBoundingClientRect(); return { content: a.content, style: a.borderTopStyle, w: parseFloat(a.width), box: b.width, bg: getComputedStyle(el).backgroundColor }; });
+  T.ok(ring.content !== 'none' && ring.style === 'solid' && ring.w > ring.box, 'its mark inside a second outline: ' + JSON.stringify(ring));
+  await waitText(r, LEGEND);
+  T.ok(await p.locator('.pgt-dot.dia.ext').count() >= 1 && (await p.locator('.pgt-dot.dia.ext').first().evaluate((el) => getComputedStyle(el).boxShadow)) !== 'none', 'its label’s diamond, ringed');
+  T.ok(/Ridgeline Utility delivers it/.test(await mk(PILOT).getAttribute('aria-label')), 'its mark names the partner');
+  /* ---- E-4 A: the cost-down starts after the first pilot */
+  await bar('obj:' + COST).click();
+  await pop.getByRole('button', { name: 'Edit objective' }).click();
+  await editor.locator('[data-k="ped-waitsFor"]').getByRole('checkbox', { name: /^First pilot energized/ }).check();
+  await editor.getByRole('button', { name: 'Save objective', exact: true }).click();
+  await live.waitFor(async () => { const o = ((await broker.get('portfolio')).doc.objectives || []).find((x) => x.id === COST); return !!o && JSON.stringify(o.waitsFor) === JSON.stringify([PILOT]); }, { timeout: 10000, what: 'Starts after on the broker' });
+  const w = await world(), o = w.P.objectives.find((x) => x.id === COST);
+  const held = w.casc.milestoneEffective[PILOT] - o.plannedStart, late = w.casc.objectiveProjectedEnd[COST] - o.plannedEnd;
+  T.ok(held > 0 && late > 0, 'the engine: it starts ' + held + ' days late and ends ' + late + ' days late');
+  await bar('obj:' + COST).click();
+  await waitText(r, 'Starts after');
+  const pt = (await pop.innerText()).replace(/\s+/g, ' ');
+  T.ok(pt.includes('Starts after “First pilot energized”, Ridgeline Utility, ') && pt.includes(': ' + held + ' days after its planned start') && pt.includes('(+' + late + ' days)'), 'its details say what holds it: ' + pt.slice(0, 420));
+  await closePop();
+  await mk(PILOT).click();
+  const mt = (await pop.innerText()).replace(/\s+/g, ' ');
+  T.ok(mt.includes('External milestone, Utility pilot program') && mt.includes('Delivered by Ridgeline Utility, outside the team') && mt.includes('Waiting on it “Cut stack cost 18%”'), 'the milestone’s details: ' + mt.slice(0, 420));
+  await closePop();
+  /* E-3 A: the Milestones tab and Structure */
+  const ringed = (sel) => p.locator(sel).first().evaluate((el) => getComputedStyle(el).boxShadow);
+  await p.getByRole('button', { name: 'Milestones', exact: true }).click();
+  await p.locator('.pms-extl').first().waitFor({ timeout: 10000 });
+  T.ok((await ringed('.pms-dia.ext')) !== 'none' && /External\s*Ridgeline Utility/.test(await p.locator('.pms-extl').first().innerText()), 'the Milestones tab: ringed, External and its partner');
+  await p.getByRole('button', { name: 'Structure', exact: true }).click();
+  await p.locator('.pst-ext').first().waitFor({ timeout: 10000 });
+  T.ok((await ringed('.ped-dmd.ext')) !== 'none' && (await p.locator('.pst-ext').count()) === 1, 'Structure: ringed, tagged External');
+  await p.getByRole('button', { name: 'Gantt', exact: true }).click();
+  await mk(PILOT).waitFor({ timeout: 10000 });
+  /* ---- X-1 to X-3 A: Export timeline, with the Gantt's Timeframe on, writing nothing */
+  await p.getByRole('button', { name: 'Timeframe', exact: true }).click();
+  const logAt = r.log.broker.length;
+  await bar('init:' + R2R).click();
+  await pop.getByRole('button', { name: 'Export timeline' }).click();
+  const img = editor.locator('img.pex-img');
+  const ready = () => p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  await img.waitFor({ timeout: 15000 });
+  await ready();
+  const words = () => p.evaluate(() => { const svg = decodeURIComponent(document.querySelector('img.pex-img').src.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')); return Array.from(svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)).map((m) => m[1]).join(' '); });
+  const dates = () => editor.getByRole('group', { name: 'Dates' }).locator('button[aria-pressed="true"]').allInnerTexts();
+  T.eq('the dialog, its whole timeline first', [await editor.locator('h2').first().innerText(), await dates()], ['Export timeline', ['Its whole timeline']]);
+  const OBJS = ['Qualify HP6-12 at 80 °C', 'Run full roll-to-roll', 'Scale coated MEA to 300 cm²'];
+  let st = await words();
+  T.ok(OBJS.every((x) => st.includes(x)) && st.includes('Roll-to-roll membrane scale-up') && !st.includes('Tera component lock') && !st.includes('Utility pilot program'), 'its whole timeline: its three objectives and nothing else');
+  const [d1] = await Promise.all([p.waitForEvent('download'), editor.getByRole('button', { name: 'Download PNG' }).click()]);
+  const png = pngRead(fs.readFileSync(await d1.path()));
+  T.ok(/^roll-to-roll-membrane-scale-up-\d{4}-\d{2}-\d{2}\.png$/.test(d1.suggestedFilename()) && png && png.w === 3840 && png.h === 2160 && png.crcOk, 'a real PNG, named for it: ' + d1.suggestedFilename());
+  await editor.getByRole('group', { name: 'Dates' }).getByRole('button', { name: 'The Gantt’s timeframe' }).click();
+  await p.waitForFunction(() => { const b = document.querySelector('[aria-label="Dates"] button[aria-pressed="true"]'); return b && /Gantt/.test(b.textContent); }, null, { timeout: 5000 });
+  await ready();
+  st = await words();
+  T.ok(OBJS.filter((x) => st.includes(x)).length < 3, 'the Gantt’s timeframe: fewer objectives (' + OBJS.filter((x) => st.includes(x)).length + ')');
+  T.ok(/^Q[1-4] \d{4}, as the Gantt shows it: \d of its 3 objectives and \d of its 2 milestones\.$/.test((await editor.locator('[data-k="pex-init"] .hint').innerText()).trim()), 'its hint counts what it holds');
+  await editor.getByRole('button', { name: 'Close', exact: true }).click();
+  /* the choice is kept: the page again */
+  await p.reload();
+  await p.waitForLoadState('networkidle');
+  await p.getByRole('button', { name: 'Timeframe', exact: true }).waitFor({ timeout: 20000 });
+  await bar('init:' + R2R).click();
+  await pop.getByRole('button', { name: 'Export timeline' }).click();
+  await img.waitFor({ timeout: 15000 });
+  T.eq('kept in this browser', await dates(), ['The Gantt’s timeframe']);
+  await editor.getByRole('button', { name: 'Close', exact: true }).click();
+  /* E-3 A: the whole plan's image rings the pilot and names its partner */
+  await p.getByRole('button', { name: 'Export image' }).click();
+  await img.waitFor({ timeout: 15000 });
+  await ready();
+  st = await words();
+  T.ok(st.includes('by Ridgeline Utility') && st.includes('External: a partner delivers it'), 'Export image: by its partner, and in the key');
+  await editor.getByRole('button', { name: 'Close', exact: true }).click();
+  T.eq('exporting wrote nothing', stateWrites(r, logAt).map((x) => x.method + ' ' + x.path), []);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');
   await waitText(r, 'Loaded Electrolyzer.');

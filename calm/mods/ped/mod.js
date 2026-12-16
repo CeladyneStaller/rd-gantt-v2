@@ -27,8 +27,8 @@ const PED_SCHEMA = {
   product: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['code', 'Code', 'code'], ['kind', 'Product type', 'ptype'], ['orderProcessId', 'Order process', 'process'], ['order', 'Order', 'number']],
   model: [['name', 'Name', 'text'], ['productId', 'Product', 'ref:product'], ['kind', 'Type', 'mtype'], ['order', 'Order', 'number']],
   initiative: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['desc', 'Description', 'area'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['order', 'Order', 'number']],
-  milestone: [['name', 'Name', 'text'], ['initiativeId', 'Initiative', 'ref:initiative'], ['plannedDate', 'Planned date', 'date'], ['completedDate', 'Completed date', 'date'], ['trl', 'TRL achieved', 'number'], ['mrl', 'MRL achieved', 'number'], ['order', 'Order', 'number']],
-  objective: [['statement', 'Statement', 'text'], ['divisionId', 'Division', 'ref:division'], ['initiativeId', 'Initiative', 'ref:initiative'], ['quarter', 'Quarter', 'quarter'], ['owner', 'Owners', 'owners'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['milestoneIds', 'Linked milestones', 'milestones'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['orders', 'Customer orders', 'orders'], ['order', 'Order', 'number']]
+  milestone: [['name', 'Name', 'text'], ['initiativeId', 'Initiative', 'ref:initiative'], ['plannedDate', 'Planned date', 'date'], ['completedDate', 'Completed date', 'date'], ['external', 'External', 'external'], ['trl', 'TRL achieved', 'number'], ['mrl', 'MRL achieved', 'number'], ['order', 'Order', 'number']],
+  objective: [['statement', 'Statement', 'text'], ['divisionId', 'Division', 'ref:division'], ['initiativeId', 'Initiative', 'ref:initiative'], ['quarter', 'Quarter', 'quarter'], ['owner', 'Owners', 'owners'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['milestoneIds', 'Linked milestones', 'milestones'], ['waitsFor', 'Starts after milestones', 'waits'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['orders', 'Customer orders', 'orders'], ['order', 'Order', 'number']]
 };
 const PED_STATS = [['average', 'Average'], ['median', 'Median'], ['stddev', 'Std dev'], ['cv', 'CV %'], ['range', 'Range'], ['max', 'Max'], ['min', 'Min']];
 const PED_TAG = { unit: 'Unit', division: 'Division', product: 'Product', model: 'Model', initiative: 'Initiative', milestone: 'Milestone', objective: 'Objective' };
@@ -61,6 +61,8 @@ function pedDraftFrom(type, rec, P) {
     else if (kind === 'number') d[k] = v != null && v !== '' ? String(v) : '';
     else if (kind === 'owners') d[k] = RD.ownersOf(rec).slice();
     else if (kind === 'milestones') d[k] = Array.isArray(v) ? v.slice() : [];
+    else if (kind === 'waits') d[k] = Array.isArray(v) ? v.slice() : [];
+    else if (kind === 'external') { d.external = !!rec.external; d.partner = typeof rec.partner === 'string' ? rec.partner : ''; }
     else if (kind === 'kind') d[k] = v === 'biz' ? 'biz' : 'rd';
     else if (kind === 'orders') d[k] = ORD.flags(rec);
     else if (kind === 'process') d[k] = typeof v === 'string' ? v : '';
@@ -229,7 +231,8 @@ function pedRead(type, d, P) {
       const raw = String(d[k] == null ? '' : d[k]).trim();
       if (!raw) data[k] = null;
       else { const day = F.fromIso(raw); if (day == null) return { err: label + ' must be a date.' }; data[k] = day; }
-    } else if (kind === 'owners' || kind === 'milestones') data[k] = (d[k] || []).slice();
+    } else if (kind === 'owners' || kind === 'milestones' || kind === 'waits') data[k] = (d[k] || []).slice();
+    else if (kind === 'external') { data.external = !!d.external; data.partner = d.external && String(d.partner || '').trim() ? String(d.partner).trim() : null; }
     else if (kind === 'kind') data[k] = d[k] === 'biz' ? 'biz' : 'rd';
     else if (kind === 'orders') data[k] = pedOrdersOf(d, P);
     else if (kind === 'process') data[k] = d[k] ? String(d[k]) : null;
@@ -662,7 +665,7 @@ function pedFieldsVM(C, ctx, s) {
   PED_SCHEMA[type].forEach((f) => {
     const k = f[0], label = f[1], kind = f[2];
     const fl = { key: k, label: label, v: d[k] == null ? '' : d[k], cls: 'ped-f', hasTag: false, hasHint: false, hint: '', placeholder: '', hasModelTypes: false, modelTypes: [], hasNote: false, note: '',
-      isText: false, isTextRest: false, first: false, isArea: false, isNum: false, isDate: false, isSel: false, isKind: false, isChecks: false, isOrders: false, ord: null, disabled: false, opts: [], checks: [], segs: [], noChecks: false, emptyChecks: '',
+      isText: false, isTextRest: false, first: false, isArea: false, isNum: false, isDate: false, isSel: false, isKind: false, isChecks: false, isOrders: false, ord: null, isExt: false, ext: null, disabled: false, opts: [], checks: [], segs: [], noChecks: false, emptyChecks: '',
       on: (e) => set({ [k]: e && e.target ? e.target.value : '' }) };
     if (kind === 'text' || kind === 'code') {
       fl.isText = true;
@@ -736,16 +739,46 @@ function pedFieldsVM(C, ctx, s) {
       fl.checks = known.map((em) => ({ label: F.name(em), sub: em, on: cur.indexOf(em) >= 0, toggle: toggle(em) }))
         .concat(extra.map((em) => ({ label: em, sub: 'not in the roster', on: cur.indexOf(em) >= 0, toggle: toggle(em) })));
       fl.noChecks = !fl.checks.length; fl.emptyChecks = 'No people in the roster yet.';
+    } else if (kind === 'waits') {
+      /* the milestones it can't start before (December 15, E-4 A): any but those it links, whose dates follow its end;
+         external ones first */
+      fl.isChecks = true; fl.cls = 'ped-f wide';
+      const cur = (d.waitsFor || []).slice();
+      const all = (P.milestones || []).filter((m) => (d.milestoneIds || []).indexOf(m.id) < 0);
+      fl.checks = all.filter((m) => m.external).concat(all.filter((m) => !m.external)).map((m) => {
+        const ini = PLAN.byId(P, 'initiative', m.initiativeId);
+        return {
+          label: m.name || m.id,
+          sub: (m.external ? 'External, ' + (m.partner || 'a partner') : (ini ? ini.name : 'No initiative')) + ', ' + (m.completedDate != null ? (m.external ? 'delivered ' : 'reached ') + F.dayY(m.completedDate) : m.plannedDate != null ? F.dayY(m.plannedDate) : 'no date'),
+          on: cur.indexOf(m.id) >= 0,
+          toggle: (e) => {
+            const on = !!(e && e.target ? e.target.checked : cur.indexOf(m.id) < 0);
+            const now = (C.draft().waitsFor || []).filter((x) => x !== m.id);
+            if (on) now.push(m.id);
+            set({ waitsFor: now });
+          }
+        };
+      });
+      fl.noChecks = !fl.checks.length; fl.emptyChecks = 'No milestones to wait on yet.';
+      fl.hasHint = true; fl.hint = 'It can’t start before these are in hand: its start, and so its projected end, moves with them.';
+    } else if (kind === 'external') {
+      /* external milestones (December 15, E-1 A): the tick, and the partner's name once ticked */
+      fl.isExt = true; fl.cls = 'ped-f wide';
+      fl.ext = { on: !!d.external, word: 'Delivered by an external partner', desc: 'A supplier, customer or other partner delivers it, not our team. It is ringed on the Gantt and tagged External.',
+        showPartner: !!d.external, partner: d.partner || '',
+        toggle: (e) => set({ external: e && e.target ? !!e.target.checked : !d.external }),
+        onPartner: (e) => set({ partner: e && e.target ? e.target.value : '' }) };
     } else if (kind === 'milestones') {
       fl.isChecks = true; fl.cls = 'ped-f wide';
       const cur = (d.milestoneIds || []).slice();
-      const mine = (P.milestones || []).filter((m) => m.initiativeId === d.initiativeId);
-      const rest = (P.milestones || []).filter((m) => m.initiativeId !== d.initiativeId);
+      const waits = d.waitsFor || [];   // the milestones it starts after aren't offered: a loop (December 15)
+      const mine = (P.milestones || []).filter((m) => m.initiativeId === d.initiativeId && waits.indexOf(m.id) < 0);
+      const rest = (P.milestones || []).filter((m) => m.initiativeId !== d.initiativeId && waits.indexOf(m.id) < 0);
       fl.checks = mine.concat(rest).map((m) => {
         const ini = PLAN.byId(P, 'initiative', m.initiativeId);
         return {
           label: m.name || m.id,
-          sub: (ini ? ini.name : 'No initiative') + ', ' + (m.plannedDate != null ? F.dayY(m.plannedDate) : 'no date'),
+          sub: (m.external ? 'External, ' + (m.partner || 'a partner') + ', ' : '') + (ini ? ini.name : 'No initiative') + ', ' + (m.plannedDate != null ? F.dayY(m.plannedDate) : 'no date'),
           on: cur.indexOf(m.id) >= 0,
           toggle: (e) => {
             const on = !!(e && e.target ? e.target.checked : cur.indexOf(m.id) < 0);

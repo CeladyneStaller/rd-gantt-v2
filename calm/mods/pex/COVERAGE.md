@@ -62,6 +62,20 @@ holds the minimum, words giving way the least lost first, and the warning is lef
 - [x] Copy image and Download (Download PNG, Download SVG, Save as PDF), off when there is nothing to show.
 - [x] The choices are kept in this browser per person (`rd_gantt_export`), except the line under the title.
 
+## Export timeline (December 15, claude/timeline-export-external-milestones.md, X-1 to X-4 A)
+- [x] Opened from an initiative's details on the Gantt (`PEX.openFor(C, initId)`, the sheet's data `{ init }`), titled
+      Export timeline: only that initiative, its objectives (with their work) and its milestones, for either audience.
+- [x] What it covers names the initiative (its division, its planned months) in place of the tree, with Dates: Its whole
+      timeline (the first choice, X-2 A) or The Gantt's timeframe; the hint says what each holds ("Q4 2026, as the Gantt
+      shows it: 1 of its 3 objectives and 1 of its 2 milestones"). The choice is kept with the others (`initDates`).
+- [x] Its whole timeline lifts the Gantt's Timeframe, Quarter filter and Active only (X-3 A); the Status filter and the
+      paused, tentative and dropped settings apply either way; the Unit, Division and Product filters don't.
+- [x] Its words: the title starts as the initiative's name (", full Gantt" for a technical audience) and a typed one lasts
+      the session, per audience (`pex_it`); the file is named from it; the line under it names the division and its
+      dates. An empty Gantt's timeframe says to choose Its whole timeline.
+- [x] A general image of one initiative gives each objective a row of its own, in date order (X-4 A).
+- [x] Export image itself is unchanged: an initiative is only ever chosen from its details.
+
 ## The images
 - [x] General: a lane per initiative, grouped by division; objectives as bars with their name, status word and icon,
       and dates, wrapped to two even lines inside the bar when they fit, else beside it; bars packed into rows so no
@@ -70,6 +84,10 @@ holds the minimum, words giving way the least lost first, and the warning is lef
 - [x] Technical: the Gantt's rows at the chosen detail (PGT.model, PGT.collapseMap); owner, start, end, slip, score
       and status columns; the Gantt's marks; a two-line legend of the marks used; the exporter named in the footer.
 - [x] A milestone its KPIs reached is drawn reached at its planned date, with no forecast or slip.
+- [x] An external milestone (December 15, E-2 and E-3 A): its diamond inside a second outline (`PX.ring`) in both images;
+      the general image's label reads "by <partner>, <date>", set clear of the outline, and the key adds "External: a
+      partner delivers it"; the technical image rings it in its row and on the chart, gives its partner as its Owner, and
+      its key adds "External milestone: a partner delivers it".
 - [x] An initiative with a target read (December 15, claude/initiative-scores.md): the technical image's Score and
       Status are its target score and its pace through its planned dates (RD.initiativeScoreParts, through ISCORE),
       as on the Gantt; its bar is filled to the target score, with a tick at today edged in white when today falls in
@@ -107,3 +125,5 @@ holds the minimum, words giving way the least lost first, and the warning is lef
 - test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser; the held minimum's words
   measured on the downloaded PNG's own pixels and dpi.
 - test/live/e2e.js "Initiative scores": the export's preview opens with no request for an unfilled address.
+- test/sc_tl_ext.js: Export timeline from an initiative's details, its dates and words, and external milestones in both
+  images; test/live/e2e.js "Export timeline and external milestones": the same in a browser, with a real download.

@@ -160,3 +160,9 @@ div.pgt-mk{cursor:default}
 .pgt-lgsq.cancelled{background:repeating-linear-gradient(45deg,var(--none) 0 1.5px,transparent 1.5px 3.5px);border:1px solid var(--none)}
 .pgt-lgsq.cancelled.missed{background:repeating-linear-gradient(45deg,var(--bad) 0 1.5px,transparent 1.5px 3.5px);border-color:var(--bad)}
 @media (prefers-reduced-motion: reduce){ .pgt-chev svg{transition:none} }
+
+/* external milestones (December 15, E-2 A): a partner's delivery, its diamond inside a second outline, its status fill kept */
+.pgt-mk.ext::after{content:"";position:absolute;inset:-5.5px;border:1.5px solid var(--ink);border-radius:3px;pointer-events:none}
+.pgt-mk.ghost.ext::after{opacity:.7}
+.pgt-dot.dia.ext{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink);margin:0 2px}
+.pgt-lgmk.ext{background:var(--surface);box-shadow:0 0 0 2.5px var(--surface),0 0 0 4px var(--ink);margin:0 3px}

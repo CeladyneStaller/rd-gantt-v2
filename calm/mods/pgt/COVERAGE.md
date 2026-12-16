@@ -110,6 +110,22 @@ objectives still." Tests: `test/sc_okr.js` (Plan-A, "the Gantt" steps), the live
 - [x] An objective's details: "Above it" (the objective and how it counts: measuring its KR2 directly, through 2 KPIs, not linked yet) and "Under it" (how many).
 - [x] A unit's or group's count and dot take each objective once, though drawn under another and pointed to in its own place.
 
+## Export timeline and external milestones (December 15, claude/timeline-export-external-milestones.md, all A)
+- [x] An initiative's details: Export timeline (quiet, `pgt.popExport`) after Show lineage, for everyone who sees them,
+      view-only people too; not in present mode (X-1 A). It opens Export image for the initiative (`PEX.openFor`).
+- [x] The model for one initiative: `f.init` counts as a filter; `ctx.pexWhole` (its whole timeline) lifts the Timeframe
+      and Active only (X-3 A; the Quarter filter is lifted by mods/pex).
+- [x] An external milestone: its mark inside a second outline (`.pgt-mk.ext`), its status fill kept; its label's diamond
+      ringed; its mark's title ends "External: <partner> delivers it"; the legend line "External milestone: a partner
+      delivers it" when one is on the chart (E-2 A). The row label has no room for the partner's name.
+- [x] A milestone's details: "External milestone, <initiative>" and Delivered by for an external one; Follows (the
+      objectives that link it, with their projected end) and Waiting on it (the objectives that start after it), for any
+      milestone with such links.
+- [x] An objective's details: Starts after, per milestone it waits on: its name, its partner, the day it is in hand
+      (delivered or reached when completed) and, as a warning, how many days after its planned start that is.
+- [x] Cascade: an objective starts no sooner than the milestones it starts after are in hand (rdcore.js; test/ms_waits.js).
+- Tests: test/sc_tl_ext.js (Plan-A), test/ms_waits.js, test/live/e2e.js "Export timeline and external milestones".
+
 ## Computed values (Gantt and milestone parts of §17)
 - [x] Bands (80 / 65), objective, initiative, division and set scores — `RD.rollup*`, `RD.setScore`, `ctx.objBand` / `ctx.msBand`.
 - [x] Milestone achieved: completed date, or score ≥ 100 (`RD.milestoneAchieved`).

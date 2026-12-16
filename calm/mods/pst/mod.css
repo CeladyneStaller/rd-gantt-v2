@@ -16,3 +16,6 @@
 /* product types by model (December 7): Structure's Type column */
 .tag.pst-ty.by{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
 .pst-inh{color:var(--muted)}
+
+/* external milestones (December 15) */
+.pst-ext{flex:none;height:20px;font-size:11.5px;font-weight:500}

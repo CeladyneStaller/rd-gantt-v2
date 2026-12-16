@@ -32,6 +32,7 @@ SUITES.push(['gantt_years.js', '']);   // the years the Gantt's timeframe grid o
 SUITES.push(['pex.js', B('Plan-A.dc.html')], ['sc_pex.js', B('Plan-A.dc.html')]);   // the Gantt's Export image: its drawings and files, then its dialog (December 11)
 SUITES.push(['okr_layers.js', '']);   // layered OKRs: what a key result scores with objectives under it (December 7)
 SUITES.push(['init_scores.js', '']);   // an initiative scored by its targets, against its planned dates: the engine (December 15)
+SUITES.push(['ms_waits.js', ''], ['sc_tl_ext.js', B('Plan-A.dc.html')]);   // objectives that start after milestones: the engine; Export timeline and external milestones in Planning (December 15)
 SUITES.push(['sources.js', '']);   // product KPIs and model specifications that read objective KPIs: the engine (December 8)
 SUITES.push(['sc_ssrc.js', B('Spec-A.dc.html')]);   // and Product spec's screens for them
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_okr.js', B(b + '.dc.html')]); });   // and their screens

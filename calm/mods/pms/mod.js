@@ -227,6 +227,8 @@ const PMS = {
 };
 
 /* ---------------------------------------------------------- the table rows */
+/* the tentative-goal items in a milestone's menu (help keys, CONTRACT.md §10) */
+const PMS_TENT_HKEYS = { 'Commit as a real goal…': 'pms.miCommit', 'Drop…': 'pms.miDrop', 'Reopen as tentative…': 'pms.miReopenTent', 'Make tentative…': 'pms.miMakeTent' };
 function pmsRows(C, ctx) {
   const P = ctx.P, em = ctx.em, S = C.state, ro = !!ctx.ro;
   const casc = PGT.cascade(C, ctx);
@@ -296,16 +298,16 @@ function pmsRows(C, ctx) {
     const stop = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
     const items = [];
     if (!ro) {
-      items.push({ label: 'Edit milestone', cls: 'mi', fn: (e) => { stop(e); PGT.ped.edit(C, ctx, 'milestone', ms.id); } });
-      if (!done) items.push({ label: 'Mark achieved', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); PGT.setAchieved(C, ctx, ms.id, true); } });
-      else if (completed) items.push({ label: 'Reopen milestone', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); PGT.setAchieved(C, ctx, ms.id, false); } });
-      if (PGT.paused(P, ms)) items.push({ label: 'Resume milestone', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); PGT.msStatus(C, ctx, ms.id, 'active', ''); } });
+      items.push({ label: 'Edit milestone', help: 'pms.miEdit', cls: 'mi', fn: (e) => { stop(e); PGT.ped.edit(C, ctx, 'milestone', ms.id); } });
+      if (!done) items.push({ label: 'Mark achieved', help: 'pms.miAchieved', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); PGT.setAchieved(C, ctx, ms.id, true); } });
+      else if (completed) items.push({ label: 'Reopen milestone', help: 'pms.miReopen', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); PGT.setAchieved(C, ctx, ms.id, false); } });
+      if (PGT.paused(P, ms)) items.push({ label: 'Resume milestone', help: 'pms.miResume', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); PGT.msStatus(C, ctx, ms.id, 'active', ''); } });
       else {
-        items.push({ label: 'Pause milestone', cls: 'mi', fn: (e) => { stop(e); PGT.askStatus(C, ctx, ms, 'paused'); } });
-        items.push({ label: 'Deprioritize milestone', cls: 'mi', fn: (e) => { stop(e); PGT.askStatus(C, ctx, ms, 'deprioritized'); } });
+        items.push({ label: 'Pause milestone', help: 'pms.miPause', cls: 'mi', fn: (e) => { stop(e); PGT.askStatus(C, ctx, ms, 'paused'); } });
+        items.push({ label: 'Deprioritize milestone', help: 'pms.miDeprioritize', cls: 'mi', fn: (e) => { stop(e); PGT.askStatus(C, ctx, ms, 'deprioritized'); } });
       }
-      PTG.menuItems(C, ctx, 'milestone', ms.id).forEach((x) => items.push({ label: x[0], cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); x[1](); } }));
-      items.push({ label: 'Delete milestone', cls: 'mi bad', fn: (e) => { stop(e); C.closeMenus(); PGT.ped.del(C, ctx, 'milestone', ms.id); } });
+      PTG.menuItems(C, ctx, 'milestone', ms.id).forEach((x) => items.push({ label: x[0], help: PMS_TENT_HKEYS[x[0]] || '', cls: 'mi', fn: (e) => { stop(e); C.closeMenus(); x[1](); } }));
+      items.push({ label: 'Delete milestone', help: 'pms.miDelete', cls: 'mi bad', fn: (e) => { stop(e); C.closeMenus(); PGT.ped.del(C, ctx, 'milestone', ms.id); } });
     }
     return {
       isGroup: false, isMs: true, id: ms.id,
@@ -313,7 +315,8 @@ function pmsRows(C, ctx) {
       hasStSub: !!stSub, stSub: stSub, stSubCls: stSubCls,
       num: PMS.number(P, ms),
       name: ms.name || ms.id,
-      dotCls: 'pms-dia t-' + (PGT.TONE[band] || 'none') + (tent ? ' tent' : ''),
+      dotCls: 'pms-dia t-' + (PGT.TONE[band] || 'none') + (tent ? ' tent' : '') + (ms.external ? ' ext' : ''),
+      hasExt: !!ms.external, extPartner: ms.external ? ms.partner || 'A partner' : '',   // external milestones (December 15)
       nameTitle: ro ? 'Show lineage' : 'Edit milestone',
       edit: (e) => { stop(e); if (ro) PGT.ped.lineage(C, ctx, 'milestone', ms.id); else PGT.ped.edit(C, ctx, 'milestone', ms.id); },
       rowClick: ro ? null : () => PGT.ped.edit(C, ctx, 'milestone', ms.id),

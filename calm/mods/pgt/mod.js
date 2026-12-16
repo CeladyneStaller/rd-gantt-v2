@@ -295,13 +295,13 @@ const PGT = {
     const P = ctx.P, em = ctx.em, td = ctx.today, S = C.state, fin = PGT.fin;
     const casc = PGT.cascade(C, ctx);
     const f = ctx.f || {};
-    const anyFilter = !!(f.unit || f.div || f.prod || f.q || f.status || (f.picks && f.picks.length));   // picks: Export image's own (mods/pex)
+    const anyFilter = !!(f.unit || f.div || f.prod || f.q || f.status || f.init || (f.picks && f.picks.length));   // picks, init: Export image's own (mods/pex)
     const objMatch = ctx.objMatch || (() => true);
     const initMatch = ctx.initMatch || (() => true);
-    const activeOnly = !!S.pg_active;
+    const activeOnly = !!S.pg_active && !ctx.pexWhole;   // Export timeline's whole timeline lifts Active only and the Timeframe (X-3 A)
     const showPaused = !!S.pg_showPaused;
     const hideTent = !!S.pg_hideTent, showDropped = !!S.pg_showDropped;   // tentative goals (December 4)
-    const qWin = PGT.window(C, ctx);
+    const qWin = ctx.pexWhole ? null : PGT.window(C, ctx);
     const todayIso = F.iso(td);
     const objById = {};
     (P.objectives || []).forEach((o) => { objById[o.id] = o; });
@@ -773,7 +773,7 @@ const PGT_POP_HKEYS = {
   'Edit division': 'pgt.popEdit', 'Edit initiative': 'pgt.popEdit', 'Edit milestone': 'pgt.popEdit', 'Edit objective': 'pgt.popEdit',
   'Mark achieved': 'pgt.popAchieved', 'Reopen milestone': 'pgt.popReopen', 'Resume milestone': 'pgt.popResume',
   'Commit as a real goal': 'pgt.popCommit', 'Drop': 'pgt.popDrop', 'Reopen as tentative': 'pgt.popReopenTent', 'Make tentative': 'pgt.popMakeTent',
-  'Open report': 'pgt.popReport', 'Create report': 'pgt.popReport'
+  'Open report': 'pgt.popReport', 'Create report': 'pgt.popReport', 'Export timeline': 'pgt.popExport'
 };
 function pgtDecPin(ctx, rec, sh, X) {
   if (!rec || !PGT.fin(rec.decideBy)) return;
@@ -843,7 +843,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone' || e === 'stagegateset') {
       const tone = PGT.TONE[PGT.band(C, ctx, e === 'stagegateset' ? 'stagegateset' : e, n.rec.id)] || 'none';
       r.hasDot = true;
-      r.dotCls = 'pgt-dot ' + (e === 'milestone' ? 'dia ' : '') + 't-' + (tent ? 'tent' : dropped ? 'none' : tone);
+      r.dotCls = 'pgt-dot ' + (e === 'milestone' ? 'dia ' : '') + 't-' + (tent ? 'tent' : dropped ? 'none' : tone) + (e === 'milestone' && n.rec.external ? ' ext' : '');
     }
     if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
       r.link = true;
@@ -999,7 +999,8 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       t = (tent ? 'Tentative' : 'Dropped') + ', planned ' + PGT.date(planned, ctx) + (tent && tc.rec ? '. ' + PTG.restsOn(tc.rec) : '');
       if (tent && !tc.inherited) pgtDecPin(ctx, tc.rec, sh, X);
     }
-    hit = { cls: 'pgt-mk ' + (tentMs ? (tent ? 'tent' : 'dropped') : pausedMs ? 'ghost paused' : st) + (drag ? ' drag' : '') + (sel ? ' sel' : ''), style: 'left: ' + ex + '%', label: nameText + ': ' + t, title: t };
+    if (ms.external) t += '. External: ' + (ms.partner || 'a partner') + ' delivers it';   // external milestones (December 15, E-2 A)
+    hit = { cls: 'pgt-mk ' + (tentMs ? (tent ? 'tent' : 'dropped') : pausedMs ? 'ghost paused' : st) + (ms.external ? ' ext' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : ''), style: 'left: ' + ex + '%', label: nameText + ': ' + t, title: t };
   }
   if (hit) {
     hit.click = pick;
@@ -1123,6 +1124,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       act('Add milestone', () => PGT.addHere(C, ctx, 'milestone', i.id));
     }
     act('Show lineage', () => PGT.ped.lineage(C, ctx, 'initiative', i.id), 'q');
+    if (!ctx.present && typeof PEX !== 'undefined') act('Export timeline', () => PEX.openFor(C, i.id), 'q');   // its own image (December 15, X-1 A)
   } else if (n.entity === 'objective') {
     const o = n.rec, ini = initOf(o.initiativeId);
     where = 'Objective, ' + (ini ? M.nameOf(ini) : divName(o.divisionId));
@@ -1136,6 +1138,17 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       fact('Projected end', PGT.date(g.pe, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ')' : ''), g.slip > 0 ? 'tx-bad' : '');
     }
     fact('Score', scoreFact(RD.rollupObjective(o.id, P, em)));
+    /* the milestones it starts after (December 15, E-4 A), and how far one holds its start */
+    (o.waitsFor || []).forEach((mid) => {
+      const wm = (P.milestones || []).find((x) => x.id === mid);
+      if (!wm) return;
+      const ce = PGT.cascade(C, ctx).milestoneEffective || {};
+      const done = fin(wm.completedDate), wd = done ? wm.completedDate : fin(ce[mid]) ? ce[mid] : wm.plannedDate;
+      const held = fin(wd) && fin(o.plannedStart) && wd > o.plannedStart;
+      const when = done ? (wm.external ? ', delivered ' : ', reached ') + PGT.date(wd, ctx) : fin(wd) ? ', ' + PGT.date(wd, ctx) : '';
+      fact('Starts after', '“' + M.nameOf(wm) + '”' + (wm.external ? ', ' + (wm.partner || 'a partner') : '') + when +
+        (held ? ': ' + F.plural(wd - o.plannedStart, 'day') + ' after its planned start' : ''), held ? 'tx-warn' : '');
+    });
     /* layered OKRs: the objective above and how it counts toward it; how many sit under it */
     const lp = RD.okrParentOf(o), lup = lp ? M.objById[lp.objectiveId] : null;
     if (lup) {
@@ -1157,10 +1170,11 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     handoff = () => PGT.openIn(C, ctx, o.id); handoffObj = o.id;
   } else if (n.entity === 'milestone') {
     const ms = n.rec, ini = initOf(ms.initiativeId);
-    where = 'Milestone, ' + (ini ? M.nameOf(ini) : 'no initiative');
+    where = (ms.external ? 'External milestone, ' : 'Milestone, ') + (ini ? M.nameOf(ini) : 'no initiative');
     const pausedMs = PGT.paused(P, ms);
     const stt = pausedMs ? (RD.milestoneState(P.milestoneState, ms.id) || {}) : null;
     const achieved = RD.milestoneAchieved(ms, em);
+    if (ms.external) fact('Delivered by', (ms.partner || 'A partner') + ', outside the team');   // external milestones (December 15)
     fact('Planned', PGT.date(ms.plannedDate, ctx));
     if (fin(ms.completedDate)) fact('Completed', PGT.date(ms.completedDate, ctx) + (fin(ms.plannedDate) && ms.completedDate !== ms.plannedDate ? ' (' + (ms.completedDate > ms.plannedDate ? '+' : '') + F.plural(ms.completedDate - ms.plannedDate, 'day') + ')' : ''));
     else if (!pausedMs && fin(g.eff) && fin(ms.plannedDate) && g.eff > ms.plannedDate && !achieved) fact('Effective', PGT.date(g.eff, ctx) + ' (+' + F.plural(g.eff - ms.plannedDate, 'day') + ')', 'tx-bad');
@@ -1173,6 +1187,13 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     const s = RD.milestoneScore(ms.id, em);
     fact('Score', s == null ? 'No reading yet' : scoreFact(s));
     fact('TRL / MRL', (ms.trl ? ms.trl : '—') + ' / ' + (ms.mrl ? ms.mrl : '—'));
+    {   /* its links both ways (December 15): the objectives whose end it follows, and those that start after it */
+      const pe = PGT.cascade(C, ctx).objectiveProjectedEnd || {};
+      const follows = (P.objectives || []).filter((o) => (o.milestoneIds || []).indexOf(ms.id) >= 0);
+      const waiting = (P.objectives || []).filter((o) => (o.waitsFor || []).indexOf(ms.id) >= 0);
+      if (follows.length) fact('Follows', follows.map((o) => '“' + pgtCut(M.nameOf(o), 48) + '”' + (fin(pe[o.id]) ? ', ends ' + PGT.date(pe[o.id], ctx) : '')).join('; '));
+      if (waiting.length) fact('Waiting on it', waiting.map((o) => '“' + pgtCut(M.nameOf(o), 48) + '”').join('; '));
+    }
     shiftActs();
     if (!ro) {
       if (!achieved) act('Mark achieved', () => PGT.setAchieved(C, ctx, ms.id, true));
@@ -1386,6 +1407,7 @@ MODS.pgt = {
       /* tentative goals (December 4): shown by default (they are real planning), dropped ones hidden, like paused */
       hasTent: nTent > 0, tentLabel: nTent + ' tentative',
       hasTfill: hasTfill,
+      hasExt: rowsN.some((n) => !n.synthetic && n.entity === 'milestone' && n.rec && n.rec.external),   // external milestones (December 15)
       tentOn: S.pg_hideTent ? 'false' : 'true', tentCls: 'chip' + (S.pg_hideTent ? '' : ' on'),
       tentTitle: (S.pg_hideTent ? 'Show' : 'Hide') + ' tentative goals: hatched, outside every score until committed.',
       toggleTent: () => C.setState({ pg_hideTent: !C.state.pg_hideTent, pg_sel: '', menu: '' }),

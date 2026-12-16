@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-15 · Export timeline, and external milestones
+apps: planning
+show: pgt.popExport
+An initiative’s details on the Gantt now offer Export timeline: Export image for that initiative alone, its objectives, their work and its milestones. Its dates are its whole timeline, past the Gantt’s Timeframe, Quarter filter and Active only, or the Gantt’s timeframe as the Gantt shows it, and the choice is remembered. For a general audience each objective has a row of its own. A milestone a partner delivers can be marked External in Edit milestone, with the partner’s name: it is drawn inside a second outline on the Gantt and in the images, and tagged External elsewhere. And an objective can start after milestones: its start, and so its projected end, moves with them, and its details say what holds it.
+
 ## 2026-12-15 · Initiatives scored by their targets
 apps: planning, my projects
 An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives.

@@ -45,3 +45,7 @@
 .ped-mtypes li{display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:13px}
 .ped-mtypes li+li{border-top:1px solid var(--line-2)}
 .ped-mtypes .tag.muted{color:var(--muted);border-style:dashed}
+
+/* external milestones (December 15): External, with the partner's name; a ringed diamond */
+.ped-ext .ped-partner{margin:4px 0 0 28px}
+.ped-dmd.ext{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink);margin:0 4px}

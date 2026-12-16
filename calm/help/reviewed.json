@@ -15,9 +15,9 @@
     "words": "ea131cf19b96b1ce"
   },
   "apps/plan": {
-    "code": "ecd4ff5f85de379d",
+    "code": "15a7e0411a000340",
     "day": "2026-12-15",
-    "words": "85ac91fa9f55e5bd"
+    "words": "7f4009530afb24d0"
   },
   "apps/spec": {
     "code": "dc83e9e8e24f83dc",
@@ -80,19 +80,19 @@
     "words": "e5d58f3792ba93a7"
   },
   "mods/ped": {
-    "code": "6776d63484af14cb",
+    "code": "d9c9bb3111a6118f",
     "day": "2026-12-15",
     "words": "47e0f1c1eb17da69"
   },
   "mods/pex": {
-    "code": "5d8f8070b0cdfd3f",
+    "code": "05b0384a34355c90",
     "day": "2026-12-15",
-    "words": "60c54642dffdd48d"
+    "words": "20cb58ae4582d887"
   },
   "mods/pgt": {
-    "code": "74f9797f2fac321d",
+    "code": "ebb4ee5f719f9929",
     "day": "2026-12-15",
-    "words": "d13ac0d101720e4c"
+    "words": "8fde218e033a8252"
   },
   "mods/plk": {
     "code": "ff76398e0a38fd45",
@@ -100,8 +100,8 @@
     "words": "652353b4dd69084f"
   },
   "mods/pms": {
-    "code": "8902b536bb98c3a7",
-    "day": "2026-12-09",
+    "code": "e1c24e5d37d89fbb",
+    "day": "2026-12-15",
     "words": "a67e9c8935bd9db8"
   },
   "mods/pov": {
@@ -110,7 +110,7 @@
     "words": "282cdd1cb6b71e25"
   },
   "mods/pst": {
-    "code": "25a2dccd1ef8a09c",
+    "code": "97bba63d90720bf8",
     "day": "2026-12-15",
     "words": "365aab124c89100d"
   },

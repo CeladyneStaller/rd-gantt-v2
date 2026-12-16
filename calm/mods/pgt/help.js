@@ -32,6 +32,7 @@ HELP.words({
   'pgt.popEarlier': { label: 'Week earlier', does: 'Move its planned dates a week earlier. What follows it moves too.', who: 'admin', page: 'gantt', group: 'A bar’s details' },
   'pgt.popLater': { label: 'Week later', does: 'Move its planned dates a week later. What follows it moves too.', who: 'admin', find: 'move dates, reschedule, postpone, delay',
     page: 'gantt', group: 'A bar’s details' },
+  'pgt.popExport': { label: 'Export timeline', does: 'Make an image of this initiative alone: its objectives, their work and its milestones, over its whole timeline or the Gantt’s timeframe.', find: 'export, timeline, image, initiative, roadmap, slide, share', page: 'gantt', group: 'A bar’s details' },
   'pgt.popLineage': { label: 'Show lineage', does: 'See what it sits under and what’s under it.', page: 'gantt', group: 'A bar’s details' },
   'pgt.popAddInit': { label: 'Add initiative', does: 'Add an initiative to this division.', who: 'admin' },
   'pgt.popAddObj': { label: 'Add objective', does: 'Add an objective to this initiative.', who: 'admin' },

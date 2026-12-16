@@ -378,7 +378,14 @@ const PX = {
     return '<circle cx="' + PX.n(cx) + '" cy="' + PX.n(cy) + '" r="' + PX.n(r - 0.9 * k) + '" fill="' + pal.bg + '" stroke="' + pal.none + '" stroke-width="' + PX.n(1.7 * k) + '"/>' + p('M' + P(-3, 0) + 'L' + P(3, 0), pal.none);
   },
   /* a milestone diamond: done (filled, status green), ahead (open), overdue (filled red), tentative (hatched) */
-  diamond(state, cx, cy, s, pal) {
+  /* a milestone's diamond; an external one's inside a second outline (December 15, E-2 A) */
+  diamond(state, cx, cy, s, pal, ext) { return PX.diamond0(state, cx, cy, s, pal) + (ext ? PX.ring(cx, cy, s, pal) : ''); },
+  ring(cx, cy, s, pal) {
+    const h = s / 2 + Math.max(3.5, s * 0.26);
+    const pts = PX.n(cx) + ',' + PX.n(cy - h) + ' ' + PX.n(cx + h) + ',' + PX.n(cy) + ' ' + PX.n(cx) + ',' + PX.n(cy + h) + ' ' + PX.n(cx - h) + ',' + PX.n(cy);
+    return '<polygon points="' + pts + '" fill="none" stroke="' + pal.ink + '" stroke-width="' + (s > 14 ? 1.8 : 1.5) + '" stroke-linejoin="round"/>';
+  },
+  diamond0(state, cx, cy, s, pal) {
     const h = s / 2;
     const pts = PX.n(cx) + ',' + PX.n(cy - h) + ' ' + PX.n(cx + h) + ',' + PX.n(cy) + ' ' + PX.n(cx) + ',' + PX.n(cy + h) + ' ' + PX.n(cx - h) + ',' + PX.n(cy);
     const poly = (fill, stroke, extra) => '<polygon points="' + pts + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"' + (extra || '') + '/>';
@@ -440,15 +447,17 @@ function pexScopeText(C, ctx) {
   const P = ctx.P, f = ctx.f || {}, S = C.state;
   const bits = [];
   const nm = (list, id) => { const r = (list || []).find((x) => x.id === id); return r ? (r.name || id) : id; };
+  if (f.init) { const i0 = (P.initiatives || []).find((x) => x.id === f.init); if (i0) bits.push(nm(P.divisions, i0.divisionId)); }   // Export timeline: its division
   if (f.unit) bits.push(nm(P.units, f.unit));
   if (f.picks && f.picks.length) bits.push(pexPicksText(P, f.picks));
   if (f.div) bits.push(nm(P.divisions, f.div));
   if (f.prod) bits.push(nm(P.products, f.prod));
   if (f.q) bits.push(F.q(f.q) + ' objectives');
   if (f.status) bits.push(F.bandWord(PGT.TONE[f.status] || 'none').toLowerCase() + ' work');
-  const w = PGT.window(C, ctx);
-  if (w) bits.push(w.from === w.to ? F.q(w.from) : F.q(w.from) + ' to ' + F.q(w.to));
-  if (S.pg_active) bits.push('active work only');
+  const w = ctx.pexWhole ? null : PGT.window(C, ctx);
+  if (ctx.pexWhole) bits.push('its whole timeline');   // Export timeline (X-3 A)
+  else if (w) bits.push(w.from === w.to ? F.q(w.from) : F.q(w.from) + ' to ' + F.q(w.to));
+  if (S.pg_active && !ctx.pexWhole) bits.push('active work only');
   return bits;   // empty: the whole plan
 }
 
@@ -556,7 +565,8 @@ function pexMsTracks(items, xL, xR, k) {
       const it = items[i];
       for (let t = 0; t < maxT; t++) {
         for (const side of ['R', 'L']) {
-          const iv = side === 'R' ? [it.x - 10 * k, it.x + 14 * k + it.w] : [it.x - 14 * k - it.w, it.x + 10 * k];
+          const g = (it.ext ? 19 : 14) * k, p = (it.ext ? 13 : 10) * k;   // an external one's outline needs more room
+          const iv = side === 'R' ? [it.x - p, it.x + g + it.w] : [it.x - g - it.w, it.x + p];
           if ((side === 'R' && iv[1] > xR) || (side === 'L' && iv[0] < xL)) continue;
           if (tracks[t].some((v) => !(iv[1] + 12 <= v[0] || iv[0] >= v[1] + 12))) continue;
           tracks[t].push(iv); asg[i] = { t: t, side: side };
@@ -693,7 +703,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
     /* pack the bars into rows: a bar and its words never touch another's; a row is as tall as its tallest bar */
     const rows = [];
     items.forEach((it) => {
-      let r = rows.findIndex((rw) => rw.end + 16 <= it.fp1);
+      let r = ctx.pexInit ? -1 : rows.findIndex((rw) => rw.end + 16 <= it.fp1);   // Export timeline: one objective a row (X-4 A)
       if (r < 0) { rows.push({ end: -Infinity, h: 0 }); r = rows.length - 1; }
       rows[r].end = it.fp2; rows[r].h = Math.max(rows[r].h, it.h); it.row = r;
     });
@@ -720,14 +730,16 @@ function pexGeneral(C, ctx, o, pal, frame) {
       const late = !done && !tent && fin(eff) && fin(m.plannedDate) && eff > m.plannedDate + 3;
       const dateT = byDate ? 'reached ' + F.day(when) : done ? 'reached early, due ' + F.day(m.plannedDate) : overdue ? 'was due ' + F.day(m.plannedDate) : late ? F.day(when) + ', planned ' + F.day(m.plannedDate) : F.day(when);
       if ((GV & 2) && dateT) dropped |= 2;
-      const parts = [{ t: m.name || m.id, size: T.ms, wt: 600, fill: pal.ink }].concat((GV & 2) ? [] : [{ t: dateT, size: T.ms, wt: 400, fill: pal.muted, gap: 8 * kM }]);
-      return { m: m, x: X(when), state: state, parts: parts, w: PX.runW(parts), out: cut(when, 'l') || cut(when, 'r') };
+      if (m.external) has.msExt = true;
+      const dateX = m.external ? 'by ' + (m.partner || 'a partner') + (dateT ? ', ' + dateT : '') : dateT;   // external milestones (December 15)
+      const parts = [{ t: m.name || m.id, size: T.ms, wt: 600, fill: pal.ink }].concat((GV & 2) ? [] : [{ t: dateX, size: T.ms, wt: 400, fill: pal.muted, gap: 8 * kM }]);
+      return { m: m, ext: !!m.external, x: X(when), state: state, parts: parts, w: PX.runW(parts), out: cut(when, 'l') || cut(when, 'r') };
     }).filter((it) => !it.out).sort((a, b) => a.x - b.x);
     let asg = pexMsTracks(msItems, x0 - 8, W - PADX + 8, kM);
     if (asg.fell && T.held) {   // held: a label that fits neither side of its diamond, cut to the wider side's room
       msFell = true;
       msItems.forEach((it) => {
-        const room = Math.max(W - PADX + 8 - (it.x + 14 * kM), it.x - 14 * kM - (x0 - 8)) - 2;
+        const g = (it.ext ? 19 : 14) * kM, room = Math.max(W - PADX + 8 - (it.x + g), it.x - g - (x0 - 8)) - 2;
         if (it.w <= room) return;
         it.parts = [Object.assign({}, it.parts[0], { t: PX.fit(it.parts[0].t, it.parts[0].size, 600, room) })];
         it.w = PX.runW(it.parts);
@@ -735,7 +747,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
       });
       asg = pexMsTracks(msItems, x0 - 8, W - PADX + 8, kM);
     }
-    asg.forEach((a, i) => { const it = msItems[i]; it.track = a.t; it.lx = a.side === 'R' ? it.x + 14 * kM : it.x - 14 * kM - it.w; });
+    asg.forEach((a, i) => { const it = msItems[i], g = (it.ext ? 19 : 14) * kM; it.track = a.t; it.lx = a.side === 'R' ? it.x + g : it.x - g - it.w; });
     const nTracks = msItems.length ? Math.max.apply(null, msItems.map((it) => it.track)) + 1 : 0;
     const labelLines = PX.wrap(l.init.name || l.init.id, T.name, 600, LABW - 8, 2);
     labelLines.forEach((t) => { if (/…$/.test(t)) cutLanes.push({ kind: 'a lane name', t: t }); });
@@ -834,11 +846,12 @@ function pexGeneral(C, ctx, o, pal, frame) {
   if (has.msDone) legend.push({ kind: 'dia', st: 'done', t: 'Milestone reached' });
   if (has.msAhead) legend.push({ kind: 'dia', st: 'ahead', t: 'Milestone ahead' });
   if (has.msOver) legend.push({ kind: 'dia', st: 'overdue', t: 'Milestone overdue' });
+  if (has.msExt) legend.push({ kind: 'diaExt', t: 'External: a partner delivers it' });
   if (has.slip) legend.push({ kind: 'slip', t: 'Running past the planned end' });
   if (has.tent) legend.push({ kind: 'tent', t: 'Tentative: not committed yet' });
   if (G.today && td >= ax.lo && td < ax.hi) legend.push({ kind: 'today', t: 'As of ' + F.day(td) });
   /* the legend's lines: one on a slide; more in a narrow shape, each item kept whole */
-  const lgW = (it) => (it.kind === 'icon' ? (pal.bw ? 41 : 26) : it.kind === 'dia' ? 24 : it.kind === 'slip' || it.kind === 'tent' ? 38 : it.kind === 'today' ? 18 : 0) * kK + PX.tw(it.t, 15 * kK, 400) + 26 * kK;
+  const lgW = (it) => (it.kind === 'icon' ? (pal.bw ? 41 : 26) : it.kind === 'dia' ? 24 : it.kind === 'diaExt' ? 30 : it.kind === 'slip' || it.kind === 'tent' ? 38 : it.kind === 'today' ? 18 : 0) * kK + PX.tw(it.t, 15 * kK, 400) + 26 * kK;
   const lgHead = legend.length ? PX.tw('How to read it', 15 * kK, 600) + 22 * kK : 0;
   let lgLines = legend.length ? 1 : 0;
   (function () { let lx2 = PADX + lgHead; legend.forEach((it) => { const w2 = lgW(it); if (lx2 + w2 - 26 * kK > W - PADX && lx2 > PADX + lgHead) { lgLines++; lx2 = PADX + lgHead; } it.line = lgLines - 1; it.x = lx2; lx2 += w2; }); })();
@@ -879,9 +892,10 @@ function pexGeneral(C, ctx, o, pal, frame) {
     const top0 = r.y + LANE_TOP + (lv.pad || 0);
     lv.ms.forEach((it) => {
       const cy = top0 + it.track * MS_H + (TG ? 11 : 13) * kM;
-      body.push(PX.diamond(it.state, it.x, cy, 17 * kM, pal));
+      body.push(PX.diamond(it.state, it.x, cy, 17 * kM, pal, it.ext));
       over.push(PX.run(it.lx, cy + 5.5 * kM, it.parts, pal.bg));
-      boxes.push({ kind: 'dia', id: it.m.id, x1: it.x - 9 * kM, x2: it.x + 9 * kM, y1: cy - 9 * kM, y2: cy + 9 * kM });
+      const dh = (it.ext ? 13 : 9) * kM;
+      boxes.push({ kind: 'dia', id: it.m.id, x1: it.x - dh, x2: it.x + dh, y1: cy - dh, y2: cy + dh });
       boxes.push({ kind: 'ms', id: it.m.id, x1: it.lx, x2: it.lx + it.w, y1: cy - 11 * kM, y2: cy + 6 * kM, track: it.track });
     });
     const barsTop = top0 + lv.nTracks * MS_H + (lv.nTracks ? 4 : 0);
@@ -928,6 +942,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
       over.push(PX.icon(it.tone, lx + 9 * kK, lgy, 18 * kK, pal)); lx += 26 * kK;
     }
     else if (it.kind === 'dia') { over.push(PX.diamond(it.st, lx + 8 * kK, lgy, 15 * kK, pal)); lx += 24 * kK; }
+    else if (it.kind === 'diaExt') { over.push(PX.diamond('ahead', lx + 11 * kK, lgy, 12 * kK, pal, true)); lx += 30 * kK; }
     else if (it.kind === 'slip') { over.push(PX.rect(lx, lgy - 9 * kK, 30 * kK, 18 * kK, 4, 'url(#pxSlip)', pal.bw ? ' stroke="' + pal.ink2 + '" stroke-width="1"' : '')); lx += 38 * kK; }
     else if (it.kind === 'tent') { over.push(PX.rect(lx, lgy - 9 * kK, 30 * kK, 18 * kK, 4, 'url(#pxTent)', ' stroke="' + pal.accent + '" stroke-width="1.2" stroke-dasharray="3 2"')); lx += 38 * kK; }
     else if (it.kind === 'today') { over.push(PX.line(lx + 6 * kK, lgy - 11 * kK, lx + 6 * kK, lgy + 11 * kK, pal.ink2, 1.5, ' stroke-dasharray="4 3"')); lx += 18 * kK; }
@@ -1082,7 +1097,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
     let tone = 'none';
     if (!n.synthetic && (ent === 'division' || ent === 'initiative' || ent === 'objective' || ent === 'milestone')) tone = pexTone(C, ctx, ent, rec.id);
     else if (n.synthetic) tone = n.tone || 'none';
-    if (ent === 'milestone' || ent === 'mstep') { over.push(PX.diamond(tent ? 'tent' : 'ahead', nx + 5, midY, 10, pal)); nx += 16; }
+    if (ent === 'milestone' || ent === 'mstep') { const xr = ent === 'milestone' && !!rec.external; over.push(PX.diamond(tent ? 'tent' : 'ahead', nx + (xr ? 8 : 5), midY, 10, pal, xr)); nx += xr ? 22 : 16; }
     else if (ent === 'stagegate') { over.push(PX.rect(nx, midY - 5, 10, 10, 2, pal.bg, ' stroke="' + pal.ink2 + '" stroke-width="1.5"')); nx += 16; }
     if (tag) { const tw = PX.tw(tag, 11.5, 600) + 12; over.push(PX.rect(nx, midY - 9.5, tw, 19, 5, pal.line2) + PX.text(nx + 6, midY + 4, tag, 11.5, 600, pal.ink2)); nx += tw + 8; }
     const nwt = n.synthetic || ent === 'division' || ent === 'initiative' ? 600 : ent === 'objective' ? 600 : 400;
@@ -1104,7 +1119,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
         else if (ent === 'milestone') score = RD.milestoneScore(rec.id, ctx.em);
       } catch (e) { score = null; }
       const put = (k, t, fill, wt) => { const c = colBy[k]; if (c) over.push(cell(c, t, fill, wt).replace(' y="0"', ' y="' + PX.n(tb) + '"')); };
-      put('owner', own.length ? own.join(', ') : '');
+      put('owner', ent === 'milestone' && rec.external ? (rec.partner || 'A partner') : own.length ? own.join(', ') : '');   // an external milestone's partner (December 15)
       put('start', fin(start) ? F.dayY(start) : '');
       put('end', fin(end) ? F.dayY(end) : '');
       put('slip', slipD && !ctxRow ? '+' + slipD + ' d' : '', pal.badInk, 600);
@@ -1156,6 +1171,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
       const fill = tent ? 'url(#pxTent)' : pal.bw ? ({ passed: '#1A1A1A', done: '#1A1A1A', 'passed-late': 'url(#pxWarnBW)', overdue: 'url(#pxBadBW)' }[st] || pal.bg) : (fillOf[st] || pal.bg);
       const stroke = tent ? pal.accent : pal.bw ? '#1A1A1A' : (st === 'pending' ? pal.ink2 : fillOf[st]);
       over.push(shape(ex, fill, stroke, false));
+      if (ent === 'milestone' && rec.external) { over.push(PX.ring(ex, midY, s, pal)); legendNeeded.ext = true; }
     }
   });
   body.push(PX.line(PADX, rowsBottom, W - PADX, rowsBottom, pal.line, 1));
@@ -1174,6 +1190,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
   if (legendNeeded.tent) lg1.push({ k: 'tent', t: 'Tentative' });
   if (Tq.today) lg1.push({ k: 'today', t: 'As of ' + F.day(td) });
   if (legendNeeded.ms) lg2.push({ k: 'mk', t: 'Milestone: planned (dashed), then done or forecast' });
+  if (legendNeeded.ext) lg2.push({ k: 'ext', t: 'External milestone: a partner delivers it' });
   if (legendNeeded.tfill) lg2.push({ k: 'tfill', t: 'Initiative with targets: filled to its target score, ticked at today' });
   if (legendNeeded.gates) {
     lg2.push({ k: 'sq', st: 'passed', t: 'Stage-gate passed' }, { k: 'sq', st: 'passed-late', t: 'Passed late' }, { k: 'sq', st: 'overdue', t: 'Overdue' }, { k: 'sq', st: 'pending', t: 'Pending' });
@@ -1193,6 +1210,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
       else if (it.k === 'tent') { over.push(PX.rect(lx, ly - 7, 30, 14, 4, 'url(#pxTent)', ' stroke="' + pal.accent + '" stroke-width="1.2" stroke-dasharray="3 2"')); lx += 38; }
       else if (it.k === 'today') { over.push(PX.line(lx + 5, ly - 10, lx + 5, ly + 10, pal.ink2, 1.5, ' stroke-dasharray="4 3"')); lx += 16; }
       else if (it.k === 'tfill') { over.push(PX.rect(lx, ly - 7, 30, 14, 4, pal.bw ? pal.okT : pal.ok, (pal.bw ? '' : ' fill-opacity=".3"') + ' stroke="' + (pal.bw ? pal.ink2 : pal.ok) + '" stroke-width="1.5"') + PX.rect(lx, ly - 7, 18, 14, 4, pal.bw ? pal.ink2 : pal.ok, '') + PX.rect(lx + 10, ly - 10, 4, 20, 1.5, pal.bg, '') + PX.rect(lx + 11, ly - 10, 2, 20, 1, pal.ink, '')); lx += 38; }
+      else if (it.k === 'ext') { over.push(PX.diamond('ahead', lx + 9, ly, 10, pal, true)); lx += 26; }
       else if (it.k === 'mk') { over.push('<polygon points="' + (lx + 7) + ',' + (ly - 6.5) + ' ' + (lx + 13.5) + ',' + ly + ' ' + (lx + 7) + ',' + (ly + 6.5) + ' ' + (lx + 0.5) + ',' + ly + '" fill="none" stroke="' + pal.muted + '" stroke-width="1.5" stroke-dasharray="3 2"/>' + PX.line(lx + 14, ly, lx + 34, ly, pal.muted, 2, ' opacity=".55"') + '<polygon points="' + (lx + 41) + ',' + (ly - 6.5) + ' ' + (lx + 47.5) + ',' + ly + ' ' + (lx + 41) + ',' + (ly + 6.5) + ' ' + (lx + 34.5) + ',' + ly + '" fill="' + pal.ok + '" stroke="' + pal.ok + '" stroke-width="1.5"/>'); lx += 56; }
       else if (it.k === 'sq') { const f = pal.bw ? ({ passed: '#1A1A1A', 'passed-late': 'url(#pxWarnBW)', overdue: 'url(#pxBadBW)' }[it.st] || pal.bg) : ({ passed: pal.ok, 'passed-late': pal.warn, overdue: pal.bad }[it.st] || pal.bg); over.push(PX.rect(lx, ly - 6, 12, 12, 2, f, ' stroke="' + (it.st === 'pending' || pal.bw ? pal.ink2 : f) + '" stroke-width="1.6"')); lx += 20; }
       over.push(PX.text(lx, ly + 5, it.t, 14, 400, pal.ink2));
@@ -1242,6 +1260,69 @@ function pexDpi(bytes, dpi) {
 }
 
 /* ================================================================ the namespace */
+/* ---------------------------------------------------------------- Export timeline (December 15)
+   An initiative's own image, opened from its details on the Gantt (X-1 A): only it and what sits under it. Its
+   dates: its whole timeline (X-2 A, the first choice), which lifts the Gantt's Timeframe, Quarter filter and Active
+   only (X-3 A), or the Gantt's timeframe, as the Gantt shows it. The Status filter and the paused, tentative and
+   dropped settings apply either way; the Unit, Division and Product filters don't (it is one initiative). For a
+   general audience each objective has a row of its own (X-4 A). claude/timeline-export-external-milestones.md */
+function pexInitCtx(C, ctx, ini) {
+  const P = ctx.P, id = ini.id, whole = ini.dates === 'whole';
+  const f2 = Object.assign({}, ctx.f || {}, { unit: '', div: '', prod: '', picks: [], init: id }, whole ? { q: '' } : {});
+  const base = typeof ctx.matchFor === 'function' ? ctx.matchFor(f2) : ctx;
+  const objMatch = (x) => !!x && x.initiativeId === id && (!base.objMatch || base.objMatch(x));
+  const initMatch = (i) => !!i && i.id === id && (!base.initMatch || base.initMatch(i));
+  const msMatch = (m) => !!m && m.initiativeId === id && (!base.msMatch || base.msMatch(m));
+  const initHasMatch = (i) => { if (!i || i.id !== id) return false; const os = (P.objectives || []).filter((x) => x.initiativeId === i.id); return os.length ? os.some(objMatch) : initMatch(i); };
+  return Object.assign({}, ctx, { f: f2, anyFilter: true, objMatch: objMatch, initMatch: initMatch, initHasMatch: initHasMatch, msMatch: msMatch, pexPicks: [], pexInit: id, pexWhole: whole });
+}
+function pexInitRec(P, o) { return (P.initiatives || []).find((x) => x.id === o.init.id) || { id: o.init.id, name: o.init.id }; }
+/* its title until one is typed: the initiative's name (", full Gantt" for a technical audience) */
+function pexInitDef(P, o) { const n = pexInitRec(P, o).name || o.init.id; return o.aud === 'technical' ? n + ', full Gantt' : n; }
+function pexInitScope(P, o) { return 'Only “' + (pexInitRec(P, o).name || o.init.id) + '”: its objectives, their work and its milestones. The Gantt’s Status filter and its paused and tentative settings still apply.'; }
+/* what a choice of dates holds: its objectives and milestones, and the months its rows run */
+function pexInitCount(C, ctx, o, dates) {
+  const M = PEX.model(C, pexInitCtx(C, ctx, { id: o.init.id, dates: dates }));
+  const fin = PGT.fin, seen = {};
+  let no = 0, nm = 0, lo = Infinity, hi = -Infinity;
+  (function walk(l) {
+    l.forEach((n) => {
+      if (!n.synthetic && !n.ptr && n.rec && !seen[n.key]) {
+        seen[n.key] = 1;
+        if (n.entity === 'objective') no++;
+        else if (n.entity === 'milestone') nm++;
+        if (n.entity === 'initiative' || n.entity === 'objective' || n.entity === 'milestone') {
+          const g = n.g || {};
+          [g.ds, g.de, g.pe, g.planned, g.eff, g.actual].forEach((v) => { if (fin(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+        }
+      }
+      walk(n.kids || []);
+    });
+  })(M.roots);
+  return { no: no, nm: nm, lo: isFinite(lo) ? lo : null, hi: isFinite(hi) ? hi : null };
+}
+/* What it covers, for one initiative: its name, where it sits, its Dates and what each holds */
+function pexInitVM(C, ctx, o) {
+  const P = ctx.P, ini = pexInitRec(P, o), fin = PGT.fin;
+  const div = (P.divisions || []).find((d) => d.id === ini.divisionId);
+  const planned = fin(ini.plannedStart) && fin(ini.plannedEnd) ? 'planned ' + pexMonthYear(ini.plannedStart) + ' to ' + pexMonthYear(ini.plannedEnd) : 'no planned dates';
+  const cw = pexInitCount(C, ctx, o, 'whole'), cg = pexInitCount(C, ctx, o, 'gantt');
+  const w = PGT.window(C, ctx);
+  const span = cw.lo != null ? pexMonthYear(cw.lo) + ' to ' + pexMonthYear(cw.hi) : 'Its whole timeline';
+  const same = cg.no === cw.no && cg.nm === cw.nm;
+  const hint = o.init.dates === 'whole'
+    ? span + ': all of it, ' + F.plural(cw.no, 'objective') + ' and ' + F.plural(cw.nm, 'milestone') + '. The Gantt’s Timeframe, Quarter filter and Active only don’t apply.'
+    : (w ? (w.from === w.to ? F.q(w.from) : F.q(w.from) + ' to ' + F.q(w.to)) + ', as the Gantt shows it: ' : 'As the Gantt shows it (its Timeframe is off): ') +
+      (same ? 'all of it, ' + F.plural(cw.no, 'objective') + ' and ' + F.plural(cw.nm, 'milestone') + '.'
+        : cg.no + ' of its ' + F.plural(cw.no, 'objective') + ' and ' + cg.nm + ' of its ' + F.plural(cw.nm, 'milestone') + '.');
+  return {
+    name: ini.name || ini.id,
+    where: 'An initiative in ' + (div ? div.name : 'no division') + ', ' + planned + '.',
+    dates: [['whole', 'Its whole timeline'], ['gantt', 'The Gantt’s timeframe']].map((p) => ({ label: p[1], on: o.init.dates === p[0] ? 'true' : 'false', pick: () => PEX.set(C, { initDates: p[0] }) })),
+    hint: hint
+  };
+}
+
 const PEX = {
   /* the options: the defaults, what this person chose before in this browser, then this session's changes */
   opts(C) {
@@ -1270,6 +1351,12 @@ const PEX = {
     const sess = C.state.pex_o;
     o.picks = sess && Array.isArray(sess.picks) && sess.picksAt === pexGanttKey(C.state.f)
       ? sess.picks.filter((k) => typeof k === 'string' && /^[dpm]:./.test(k)) : null;
+    /* Export timeline (December 15): an initiative's own image while its dialog is open. Its dates, its whole timeline
+       unless changed (X-2 A), are kept with the other choices; a title typed for it lasts the session */
+    const shx = typeof C.sheetOf === 'function' ? C.sheetOf('pex') : null;
+    const iid = shx && shx.data ? shx.data.init : null;
+    const typed = C.state.pex_it || {};
+    o.init = iid ? { id: iid, dates: s.initDates === 'gantt' ? 'gantt' : 'whole', title: { general: typed[iid + ':general'] || '', technical: typed[iid + ':technical'] || '' } } : null;
     return o;
   },
   /* this browser keeps each person's choices (the line under the title stays in this session: it names a date) */
@@ -1302,6 +1389,7 @@ const PEX = {
   setPicks(C, picks) { C.setState({ pex_o: Object.assign({}, C.state.pex_o || PEX.stored(C) || {}, { picks: picks, picksAt: pexGanttKey(C.state.f) }) }); },
   /* the Gantt the image is drawn from: the page's own, or with the picks in place of its Division and Product filters */
   gctx(C, ctx, o) {
+    if (o.init) return pexInitCtx(C, ctx, o.init);   // Export timeline: one initiative
     if (o.picks == null) return ctx;
     const P = ctx.P, eff = pexEff(pexTree(P, (ctx.f || {}).unit), o.picks);   // the tree the dialog shows: within the Gantt's Unit filter
     const f2 = Object.assign({}, ctx.f || {}, { div: '', prod: '', picks: eff });
@@ -1331,11 +1419,13 @@ const PEX = {
     return out;
   },
   open(C) { C.openSheet('pex.dlg', {}, {}); },
+  /* Export timeline (December 15, X-1 A): the same dialog for one initiative, from its details on the Gantt */
+  openFor(C, initId) { C.openSheet('pex.dlg', { init: initId }, {}); },
   /* the words the image carries: its title, the line under it, and where it came from */
   words(C, ctx, o) {
     const td = ctx.today;
     const A = o.aud;
-    const title = (o[A].title || '').trim() || PEX_DEF[A].title;
+    const title = o.init ? (o.init.title[A] || '').trim() || pexInitDef(ctx.P, o) : (o[A].title || '').trim() || PEX_DEF[A].title;
     const scope = pexScopeText(C, PEX.gctx(C, ctx, o));
     if (o[A].tent === 'only') scope.push('tentative goals only');
     const long = F.dateOf(td).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -1507,6 +1597,7 @@ MODS.pex = {
       match: () => PEX.setPicks(C, null),
       hint: eff.length ? 'In the image: ' + pexPicksText(P, eff) + '. A tick on a product or model narrows its division to it.' : 'Nothing ticked: everything the Gantt shows. Tick to show only some divisions, products or models.'
     };
+    if (o.init) cov.has = false;   // Export timeline: the initiative stands in for the picks
     const w = out ? out.words : PEX.words(C, ctx, o);
     const sizeKey = o.size[A];
     const sz = PEX_SIZES[sizeKey];
@@ -1521,16 +1612,17 @@ MODS.pex = {
       : o.fmt === 'pdf' ? 'One page, ' + fr.pageWord
       : out.outW + ' × ' + out.outH + ' px, ' + out.dpi + ' dpi' + (fr.out ? ': ' + fr.pageWord : fr.custom ? ': ' + fr.note : ': twice the drawing');
     vm.dlg = {
-      title: 'Export image',
-      scope: 'From the Gantt as it stands: ' + w.scope.join(', ') + '. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.',
+      title: o.init ? 'Export timeline' : 'Export image',
+      scope: o.init ? pexInitScope(ctx.P, o) : 'From the Gantt as it stands: ' + w.scope.join(', ') + '. Pick divisions, products or models below; the Gantt’s other filters and Timeframe still apply.',
+      isInit: !!o.init, init: o.init ? pexInitVM(C, ctx, o) : { name: '', where: '', dates: [], hint: '' },
       auds: [aud('general', 'General audience', 'A roadmap: a lane per initiative, each objective a labeled bar that says how it’s doing.'),
         aud('technical', 'Technical audience', 'The full Gantt: every row, with owners, dates, slip, scores and stage-gates.')],
       checks: checks,
       isTech: A === 'technical',
       cov: cov,
       levels: seg(o.technical.level, [['initiative', 'Initiatives'], ['objective', 'Objectives'], ['all', 'All work']], (v) => PEX.setAud(C, 'technical', { level: v })),
-      titleV: o[A].title, titlePh: PEX_DEF[A].title,
-      onTitle: (e) => PEX.setAud(C, A, { title: e && e.target ? String(e.target.value) : '' }),
+      titleV: o.init ? o.init.title[A] : o[A].title, titlePh: o.init ? pexInitDef(ctx.P, o) : PEX_DEF[A].title,
+      onTitle: (e) => { const v = e && e.target ? String(e.target.value) : ''; if (o.init) C.setState({ pex_it: Object.assign({}, C.state.pex_it || {}, { [o.init.id + ':' + A]: v }) }); else PEX.setAud(C, A, { title: v }); },
       subV: o.sub != null ? o.sub : '', subPh: w.autoSub,
       onSub: (e) => { const v = e && e.target ? String(e.target.value) : ''; C.setState({ pex_o: Object.assign({}, C.state.pex_o || PEX.stored(C) || {}, { sub: v.trim() ? v : null }) }); },
       conf: !!o.conf, toggleConf: (e) => PEX.set(C, { conf: e && e.target ? !!e.target.checked : !o.conf }),
@@ -1555,7 +1647,7 @@ MODS.pex = {
       src: has ? PEX.dataUri(out.svg) : '',
       hasImg: has,
       empty: !has,
-      emptyText: err ? 'The preview couldn’t be drawn: ' + err : o[A].tent === 'only' ? 'Nothing to show: no tentative goals in view. Choose Include, or clear a filter.' : 'Nothing to show: the Gantt has nothing in view. Clear a filter or widen the Timeframe.',
+      emptyText: err ? 'The preview couldn’t be drawn: ' + err : o.init && o.init.dates === 'gantt' ? 'Nothing to show: none of its work is in the Gantt’s timeframe. Choose Its whole timeline.' : o[A].tent === 'only' ? 'Nothing to show: no tentative goals in view. Choose Include, or clear a filter.' : 'Nothing to show: the Gantt has nothing in view. Clear a filter or widen the Timeframe.',
       alt: w.title + ', ' + (A === 'general' ? 'a roadmap of ' + F.plural(out ? out.rows : 0, 'initiative') : 'the Gantt, ' + F.plural(out ? out.rows : 0, 'row')),
       dims: dims,
       file: has ? out.file : '',
