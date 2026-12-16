@@ -176,7 +176,8 @@ if (ORDERS) {
     const p = proj('INIT-FC-01');
     s.eq('tag', [p.tagText, p.tagCls], ['Tentative project', 'tag mine-ptag tent']);
     s.ok(/\. Tentative: Budget approval: Board approves the capex\. Outside rollups until committed$/.test(p.cap), 'caption: ' + p.cap);
-    s.eq('its own score still shows', p.score, String(Math.round(RD.rollupInitiative('INIT-FC-01', P(), em()))));
+    s.eq('its own score still shows (its target leads, December 15)', p.score, String(Math.round(RD.initiativeScoreParts('INIT-FC-01', P(), em(), s.c.D.today).score)));
+    s.ok(/^3 objectives: [^.]*\. Scored by its target: [^.]*\. Its objectives: \d+, [a-z ]+\. Tentative: /.test(p.cap), 'how it’s scored comes before the tentative note: ' + p.cap);
     s.eq('the other project unchanged', proj('INIT-FC-02').tagText, 'Project');
     const sc = s.vals.sh.roll.score;
     s.eq('left out, and said', [sc.hasLeft, sc.leftText], [true, '2 tentative or dropped objectives left out until committed in Planning']);

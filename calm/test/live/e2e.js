@@ -708,6 +708,97 @@ add('Planning: Export image minimum text size, held: the PNG’s words at the mi
 });
 
 /* ---------------------------------------------------------------------------------------------- Execution */
+/* ---------------------------------------------------------------------------------------------- initiative scores */
+add('Initiative scores: Planning colors and fills an initiative by its target, ticked at today, both scores in its details and Structure; a reading on the broker moves it, in My Projects too; nothing written', async () => {
+  /* December 15 (claude/initiative-scores.md, I-1 A to I-4 B): Tera component lock's target, Stack voltage efficiency, is
+     read, so it is scored by it and colored by its pace through its planned dates. Every number is the engine's, on the
+     broker's documents and today's date, as the pages read them. */
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const now = new Date(), today = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2020, 0, 1)) / 86400000);
+  const world = async () => {
+    const P = (await broker.readDoc('portfolio')).doc, docs = {};
+    for (const id of ['EXEC-DIV-FC', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT', 'SPEC-DIV-FC', 'SPEC-DIV-EL']) docs[/^SPEC-/.test(id) ? id : id.replace(/^(EXEC|BIZ)-/, '')] = (await broker.readDoc(id)).doc;
+    return { P: P, em: RD.withPortfolio(P, docs) };
+  };
+  const TERA = 'INIT-EL-01', WORD = { 'on-track': 'on track', 'at-risk': 'at risk', 'off-track': 'off track' }, TONE = { 'on-track': 't-ok', 'at-risk': 't-warn', 'off-track': 't-bad' };
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const pace = (ip) => ip.target >= 100 ? 'its target met' : ip.past ? 'its planned end reached, not met'
+    : Math.round(ip.elapsed) + '% of the way through, ' + (Math.round(ip.gap) < 0 ? plural(-Math.round(ip.gap), 'point') + ' ahead of pace' : Math.round(ip.gap) === 0 ? 'on pace' : plural(Math.round(ip.gap), 'point') + ' behind pace');
+  const text = async (r) => (await r.text()).replace(/ /g, ' ');
+  /* no request for a template's unfilled address ("{{…}}"), among everything the page fetched */
+  const unfilled = (r) => r.page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /%7B%7B|\{\{/.test(u)));
+  let w = await world(), ip = RD.initiativeScoreParts(TERA, w.P, w.em, today);
+  const init = w.P.initiatives.find((i) => i.id === TERA);
+  const ticked = () => today >= init.plannedStart && today <= init.plannedEnd;
+  T.eq('the engine: Tera component lock leads by its target', [ip.lead, ip.targets, Math.round(ip.target)], ['targets', 1, 97]);
+  /* ---- the Gantt */
+  let r = await page(FILES.planning + '?tab=gantt');
+  await r.page.waitForLoadState('networkidle');
+  let p = r.page;
+  const bar = () => p.locator('button.pgt-bar[data-item="init:' + TERA + '"]');
+  const geo = () => bar().evaluate((el) => {
+    const cs = getComputedStyle(el), af = getComputedStyle(el, '::after'), b = el.getBoundingClientRect(), t = document.querySelector('.pgt-today');
+    const tr = t ? t.getBoundingClientRect() : null;
+    return { cls: el.className, tf: cs.getPropertyValue('--tf').trim(), bg: cs.backgroundImage, after: af.content, afLeft: parseFloat(af.left), x: b.left, todayX: tr ? tr.left + tr.width / 2 : null };
+  });
+  await bar().waitFor({ timeout: 20000 });
+  let g = await geo();
+  const cl = g.cls.split(/\s+/);
+  T.ok(cl.includes('tfill') && cl.includes(TONE[ip.band]) && cl.includes('ttick') === ticked(), 'its bar: ' + WORD[ip.band] + ' by its pace, filled' + (ticked() ? ', ticked' : '') + ': ' + g.cls);
+  T.ok(Math.abs(parseFloat(g.tf) - ip.target) < 0.01 && /linear-gradient/.test(g.bg), 'drawn filled to its target score: ' + g.tf);
+  if (ticked()) T.ok(g.after !== 'none' && g.todayX != null && Math.abs(g.x + 1.5 + g.afLeft - g.todayX) < 2.5, 'the tick sits on the today line: ' + (g.x + 1.5 + g.afLeft).toFixed(1) + ' vs ' + (g.todayX || 0).toFixed(1));
+  await waitText(r, 'Initiative with targets: filled to its target score, ticked at today');
+  /* its details */
+  await bar().click();
+  const pop = p.locator('[data-k="gantt-details"]');
+  await waitText(r, 'Colored by');
+  const pt = (await pop.innerText()).replace(/\s+/g, ' ');
+  T.ok(pt.includes('Target score ' + Math.round(ip.target) + ', ' + WORD[ip.band]) && pt.includes('Pace ' + pace(ip)[0].toUpperCase() + pace(ip).slice(1))
+    && pt.includes('Objective score ' + Math.round(ip.objective) + ', ' + WORD[RD.band(ip.objective)]) && pt.includes('Colored by Its target, against its planned dates'), 'its details name both scores and its pace: ' + pt.slice(0, 400));
+  await pop.getByRole('button', { name: 'Close details' }).click();
+  await p.waitForFunction(() => !document.querySelector('[data-k="gantt-details"]'), null, { timeout: 5000 });
+  /* Structure: the target score, its objectives' under it */
+  await p.getByRole('button', { name: 'Structure', exact: true }).click();
+  await waitText(r, 'target score; objectives');
+  T.ok((await text(r)).includes('target score; objectives ' + Math.round(ip.objective)), 'Structure: its objectives\' ' + Math.round(ip.objective) + ' under its target score');
+  /* Export image opens with its preview, and no page fetched an unfilled address */
+  await p.getByRole('button', { name: 'Gantt', exact: true }).click();
+  await p.getByRole('button', { name: 'Export image' }).click();
+  await p.waitForFunction(() => { const i = document.querySelector('img.pex-img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  T.eq('Planning fetched no unfilled address, the export preview open', await unfilled(r), []);
+  T.eq('Planning wrote nothing', stateWrites(r).map((x) => x.method + ' ' + x.path), []);
+  T.eq('Planning: no errors', clean(r), []);
+  await r.close();
+  /* ---- a reading on the broker: 30 of 75 is 40 */
+  await broker.saveAs('portfolio', (doc) => { doc.kpiUpdates = (doc.kpiUpdates || []).concat([{ id: 'UPD-E2E-TERA', kpiId: 'KPI-EL-01-1', value: 30, timestamp: Date.now(), note: '' }]); });
+  w = await world();
+  const ip2 = RD.initiativeScoreParts(TERA, w.P, w.em, today);
+  T.eq('the engine: 40 now', Math.round(ip2.target), 40);
+  r = await page(FILES.planning + '?tab=gantt');
+  await r.page.waitForLoadState('networkidle');
+  p = r.page;
+  await bar().waitFor({ timeout: 20000 });
+  g = await geo();
+  T.ok(g.cls.split(/\s+/).includes(TONE[ip2.band]) && Math.abs(parseFloat(g.tf) - 40) < 0.01, 'the Gantt follows: ' + WORD[ip2.band] + ', filled to 40: ' + g.cls + ' ' + g.tf);
+  T.eq('Planning wrote nothing (after the reading)', stateWrites(r).length, 0);
+  T.eq('Planning: no errors (after the reading)', clean(r), []);
+  await r.close();
+  /* ---- My Projects: the project by its target, its bar and tick, both scores in its caption */
+  r = await page(FILES.mine + '?view=team&quarter=all', { hubSession: CTO });
+  p = r.page;
+  await p.waitForFunction(() => /: \d+ projects? and \d+ objectives?\./.test(((document.querySelector('.mine-head .sub') || {}).textContent) || ''), null, { timeout: 20000 });
+  const aria = 'Target score 40, ' + WORD[ip2.band] + ', ' + pace(ip2);
+  const mbar = p.locator('.mine-bar[role="img"][aria-label="' + aria + '"]');
+  T.eq('My Projects: Tera’s bar says its target score and pace', await mbar.count(), 1);
+  T.eq('…filled to it, ticked at the time used', await mbar.evaluate((el) => [el.querySelector('.track span').getAttribute('style').replace(/;\s*$/, ''), !!el.querySelector('.tick'), el.querySelector('.tick') ? el.querySelector('.tick').getAttribute('style').replace(/;\s*$/, '') : '']),
+    ['width: 40%', ip2.elapsed != null, ip2.elapsed != null ? 'left: ' + Math.round(ip2.elapsed) + '%' : '']);
+  T.ok((await text(r)).includes('Scored by its target: ' + pace(ip2) + '. Its objectives: ' + Math.round(ip2.objective) + ', '), 'its caption names both scores');
+  T.eq('My Projects fetched no unfilled address', await unfilled(r), []);
+  T.eq('My Projects wrote nothing', stateWrites(r).length, 0);
+  T.eq('My Projects: no errors', clean(r), []);
+  await r.close();
+});
+
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');
   await waitText(r, 'Loaded Electrolyzer.');

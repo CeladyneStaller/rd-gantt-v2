@@ -1143,7 +1143,7 @@ function pedLineageVM(C, ctx, s) {
   const bandTone = (ent, rid) => {
     if (ent === 'milestone') return ctx.paused(rid) ? 'none' : PLAN.tone(ctx.msBand(rid));
     if (ent === 'objective') return PLAN.tone(ctx.objBand(rid));
-    if (ent === 'initiative') return PLAN.tone(RD.band(RD.rollupInitiative(rid, P, ctx.em)));
+    if (ent === 'initiative') { const ip = ISCORE.of(C, rid, P, ctx.em, ctx.today); return PLAN.tone(ip ? ip.band : RD.band(RD.rollupInitiative(rid, P, ctx.em))); }   // its leading score's band (December 15)
     if (ent === 'division') return PLAN.tone(RD.band(RD.rollupDivision(rid, P, ctx.em)));
     return '';
   };

@@ -177,6 +177,43 @@ const TENT = {
   hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
 
+/* --------------------------------------------------------------- initiative scores (December 15) */
+/* An initiative with targets is scored by them once one has a reading, and its status is its pace through its own
+   planned dates (the key result's rule); until then, or with none, by its objectives (rdcore.js,
+   RD.initiativeScoreParts). Both scores are kept. Planning (the Gantt, its details and card, Structure, the lineage,
+   the technical export) and My Projects show them; this works them out once per drawing and says them the same way. */
+const ISCORE = {
+  /* an initiative's parts, once per drawing: a page reads every initiative against one documents map in a drawing
+     (Planning's ctx.em; My Projects' every division's documents). null if the engine can't say. */
+  of(C, id, P, em, today) {
+    const work = () => { try { return typeof RD.initiativeScoreParts === 'function' ? RD.initiativeScoreParts(id, P, em, today) : null; } catch (e) { return null; } };
+    return C && typeof C.memo === 'function' ? C.memo('iscore:' + id, work) : work();
+  },
+  /* scored by its targets */
+  byTargets(ip) { return !!ip && ip.lead === 'targets'; },
+  tone(band) { return { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[band] || 'none'; },
+  word(band) { return F.bandWord(ISCORE.tone(band)); },
+  /* how it stands against its planned dates: "57% of the way through, 41 points ahead of pace" */
+  pace(ip) {
+    if (!ISCORE.byTargets(ip)) return '';
+    if (ip.target >= 100) return ip.targets === 1 ? 'its target met' : 'its targets met';
+    if (!ip.dated) return 'no planned dates, so by its score alone';
+    if (ip.elapsed == null) return '';
+    if (ip.past) return 'its planned end reached, not met';
+    const g = Math.round(ip.gap);
+    return Math.round(ip.elapsed) + '% of the way through, ' + (g < 0 ? F.plural(-g, 'point') + ' ahead of pace' : g === 0 ? 'on pace' : F.plural(g, 'point') + ' behind pace');
+  },
+  /* its targets when they don't lead: "No targets", "1 target, no reading yet" */
+  unread(ip) { return !ip || !ip.targets ? 'No targets' : F.plural(ip.targets, 'target') + ', no reading yet'; },
+  /* what colors it: "Its target, against its planned dates" */
+  basis(ip) {
+    if (!ip) return '';
+    if (ISCORE.byTargets(ip)) return (ip.targets === 1 ? 'Its target' : 'Its ' + ip.targets + ' targets') + (ip.dated ? ', against its planned dates' : ': no planned dates, so by its score alone');
+    if (ip.targets) return 'Its objectives, until ' + (ip.targets === 1 ? 'its target has' : 'a target has') + ' a reading';
+    return 'Its objectives: no targets';
+  }
+};
+
 /* The engine memo (December 9): on while a page draws, off otherwise. An engine without it (calm/engine's copy, if older)
    simply works everything out. */
 function memoOn(stamp) { if (typeof RD !== 'undefined' && typeof RD.cacheOn === 'function') RD.cacheOn(stamp); }
@@ -396,6 +433,7 @@ class Component extends DCLogic {
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
   componentDidUpdate() {
     memoOff();   // the drawing is done: event handlers work everything out, as before
+    if (typeof HELP !== 'undefined' && HELP.fitDrawn && typeof document !== 'undefined') HELP.fitDrawn(document);   // an item card taller than guessed stays in the window
     if (!this._drawFrom) return;
     const ms = clockNow() - this._drawFrom;
     this._drawFrom = 0;

@@ -137,7 +137,7 @@
               </td>
               <td>{{r.div}}</td>
               <td class="num">{{r.when}}<sc-if value="{{r.hasDec}}" hint-placeholder-val="{{false}}"><span class="{{r.decCls}}">{{r.decText}}</span></sc-if></td>
-              <td><span class="row g12"><span class="{{r.stCls}}"><span class="dot"></span>{{r.stWord}}</span><sc-if value="{{r.hasScore}}" hint-placeholder-val="{{false}}"><span class="{{r.scoreCls}}">{{r.score}}</span></sc-if></span></td>
+              <td><span class="row g12"><span class="{{r.stCls}}"><span class="dot"></span>{{r.stWord}}</span><sc-if value="{{r.hasScore}}" hint-placeholder-val="{{false}}"><span class="{{r.scoreCls}}">{{r.score}}</span></sc-if><sc-if value="{{r.isInit}}" hint-placeholder-val="{{false}}"><sc-if value="{{r.hasScoreSub}}" hint-placeholder-val="{{false}}"><span class="sub pst-ssub">{{r.scoreSub}}</span></sc-if></sc-if></span></td>
               <td class="pst-act">
                 <div class="{{r.menuWrap}}">
                   <button data-help="pst.menu" data-hid="{{r.id}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{r.menuExp}}" aria-label="{{r.menuLabel}}" onClick="{{r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>

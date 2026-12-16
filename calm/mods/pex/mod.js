@@ -1050,7 +1050,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
     return r;
   });
   const rowsBottom = ry;
-  const legendNeeded = { gates: rows.some((n) => n.entity === 'stagegate'), ms: rows.some((n) => n.entity === 'milestone' || n.entity === 'mstep'), slip: false, derived: false, tent: false };
+  const legendNeeded = { gates: rows.some((n) => n.entity === 'stagegate'), ms: rows.some((n) => n.entity === 'milestone' || n.entity === 'mstep'), slip: false, derived: false, tent: false, tfill: false };
   ax.qs.forEach((q, i) => {
     const qx = ax.X(q.day);
     body.push(PX.line(qx, axTop, qx, rowsBottom, q.jan && i > 0 ? pal.yr : pal.line, 1));
@@ -1099,7 +1099,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
       let score = null;
       try {
         if (ent === 'objective') score = RD.rollupObjective(rec.id, P, ctx.em);
-        else if (ent === 'initiative') score = RD.rollupInitiative(rec.id, P, ctx.em);
+        else if (ent === 'initiative') { const ip = ISCORE.of(C, rec.id, P, ctx.em, ctx.today); score = ip ? ip.score : RD.rollupInitiative(rec.id, P, ctx.em); }   // its leading score (December 15)
         else if (ent === 'division') score = RD.rollupDivision(rec.id, P, ctx.em);
         else if (ent === 'milestone') score = RD.milestoneScore(rec.id, ctx.em);
       } catch (e) { score = null; }
@@ -1128,6 +1128,15 @@ function pexTechnical(C, ctx, o, pal, frame) {
       if (g.derived && (ent === 'objective' || ent === 'initiative')) legendNeeded.derived = true;
       if (t2 === 'tent') legendNeeded.tent = true;
       body.push(PX.bar(bx1, bx2, midY - bh / 2, bh, 4, fill, g.ds < ax.lo, g.de > ax.hi, (pal.bw || t2 === 'tent' ? '' : ' fill-opacity=".3"') + ' stroke="' + c + '" stroke-width="1.5"' + (g.derived || g.set ? ' stroke-dasharray="5 3"' : '')));
+      /* an initiative scored by its targets (December 15, I-4 B): filled to its target score, with a tick at today when it
+         has planned dates and today falls within them, as on the Gantt */
+      const ipx = ent === 'initiative' && !tent && !ctxRow ? ISCORE.of(C, rec.id, P, ctx.em, ctx.today) : null;
+      if (ISCORE.byTargets(ipx) && fin(g.ds) && fin(g.de) && g.de > g.ds) {
+        legendNeeded.tfill = true;
+        const fx2 = X(g.ds + (g.de - g.ds) * K.clamp(ipx.target, 0, 100) / 100);
+        if (fx2 > bx1 + 1) body.push(PX.rect(bx1, midY - bh / 2, fx2 - bx1, bh, 4, pal.bw ? pal.ink2 : c, ''));
+        if (ipx.dated && ctx.today >= g.ds && ctx.today <= g.de) body.push(PX.rect(X(ctx.today) - 2, midY - bh / 2 - 3, 4, bh + 6, 1.5, pal.bg, '') + PX.rect(X(ctx.today) - 1, midY - bh / 2 - 3, 2, bh + 6, 1, pal.ink, ''));
+      }
       if (ent === 'objective' && g.ended && fin(g.ended.endedDay)) body.push(PX.rect(X(g.ended.endedDay) - 1.5, midY - 11, 3, 22, 1.5, g.ended.status === 'abandoned' ? pal.bad : pal.ok));
     } else if (fin(g.planned)) {
       const isGate = !!g.gate;
@@ -1165,6 +1174,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
   if (legendNeeded.tent) lg1.push({ k: 'tent', t: 'Tentative' });
   if (Tq.today) lg1.push({ k: 'today', t: 'As of ' + F.day(td) });
   if (legendNeeded.ms) lg2.push({ k: 'mk', t: 'Milestone: planned (dashed), then done or forecast' });
+  if (legendNeeded.tfill) lg2.push({ k: 'tfill', t: 'Initiative with targets: filled to its target score, ticked at today' });
   if (legendNeeded.gates) {
     lg2.push({ k: 'sq', st: 'passed', t: 'Stage-gate passed' }, { k: 'sq', st: 'passed-late', t: 'Passed late' }, { k: 'sq', st: 'overdue', t: 'Overdue' }, { k: 'sq', st: 'pending', t: 'Pending' });
   }
@@ -1182,6 +1192,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
       else if (it.k === 'slip') { over.push(PX.rect(lx, ly - 7, 24, 14, 3, pal.bw ? 'url(#pxBadBW)' : pal.bad, pal.bw ? ' stroke="#333"' : ' opacity=".85"')); lx += 32; }
       else if (it.k === 'tent') { over.push(PX.rect(lx, ly - 7, 30, 14, 4, 'url(#pxTent)', ' stroke="' + pal.accent + '" stroke-width="1.2" stroke-dasharray="3 2"')); lx += 38; }
       else if (it.k === 'today') { over.push(PX.line(lx + 5, ly - 10, lx + 5, ly + 10, pal.ink2, 1.5, ' stroke-dasharray="4 3"')); lx += 16; }
+      else if (it.k === 'tfill') { over.push(PX.rect(lx, ly - 7, 30, 14, 4, pal.bw ? pal.okT : pal.ok, (pal.bw ? '' : ' fill-opacity=".3"') + ' stroke="' + (pal.bw ? pal.ink2 : pal.ok) + '" stroke-width="1.5"') + PX.rect(lx, ly - 7, 18, 14, 4, pal.bw ? pal.ink2 : pal.ok, '') + PX.rect(lx + 10, ly - 10, 4, 20, 1.5, pal.bg, '') + PX.rect(lx + 11, ly - 10, 2, 20, 1, pal.ink, '')); lx += 38; }
       else if (it.k === 'mk') { over.push('<polygon points="' + (lx + 7) + ',' + (ly - 6.5) + ' ' + (lx + 13.5) + ',' + ly + ' ' + (lx + 7) + ',' + (ly + 6.5) + ' ' + (lx + 0.5) + ',' + ly + '" fill="none" stroke="' + pal.muted + '" stroke-width="1.5" stroke-dasharray="3 2"/>' + PX.line(lx + 14, ly, lx + 34, ly, pal.muted, 2, ' opacity=".55"') + '<polygon points="' + (lx + 41) + ',' + (ly - 6.5) + ' ' + (lx + 47.5) + ',' + ly + ' ' + (lx + 41) + ',' + (ly + 6.5) + ' ' + (lx + 34.5) + ',' + ly + '" fill="' + pal.ok + '" stroke="' + pal.ok + '" stroke-width="1.5"/>'); lx += 56; }
       else if (it.k === 'sq') { const f = pal.bw ? ({ passed: '#1A1A1A', 'passed-late': 'url(#pxWarnBW)', overdue: 'url(#pxBadBW)' }[it.st] || pal.bg) : ({ passed: pal.ok, 'passed-late': pal.warn, overdue: pal.bad }[it.st] || pal.bg); over.push(PX.rect(lx, ly - 6, 12, 12, 2, f, ' stroke="' + (it.st === 'pending' || pal.bw ? pal.ink2 : f) + '" stroke-width="1.6"')); lx += 20; }
       over.push(PX.text(lx, ly + 5, it.t, 14, 400, pal.ink2));

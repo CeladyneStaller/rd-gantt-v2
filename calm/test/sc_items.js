@@ -146,8 +146,18 @@ if (APP === 'plan') s.step('Planning: a milestone, an initiative, a division, a 
   has('a milestone', 'ms', 'MS-FC-01-01', ['HP-01 Pilot line ready for customer audit', 'Roll-to-roll membrane scale-up, for HP membrane HP6-12', 'score: 64 Off track | Pending, in 59 days',
     'Planned: Dec 11, effective Dec 18, 7 days later', 'TRL / MRL: 5 / 4', 'rows: KPI | ', '  Continuous run length = 32 m (≥ 50 m)']);
   s.eq('for the CTO it opens in the editor; for a viewer its lineage', [I.card(s.c, 'ms', 'MS-FC-01-01', { key: 'pms.edit' }).act], [s.c.ctx.ro ? 'Click to see its lineage' : 'Click to open in the editor']);
-  has('an initiative', 'init', 'INIT-FC-01', ['INIT-FC-01 Roll-to-roll membrane scale-up', 'Initiative in Fuel Cell, Jul 1 to Mar 31, 2027', 'score: 89 On track | Projected end Mar 31, 2027',
+  /* an initiative with a target read (December 15): its target score leads, by its pace; both scores; a bar to it, ticked */
+  has('an initiative', 'init', 'INIT-FC-01', ['INIT-FC-01 Roll-to-roll membrane scale-up', 'Initiative in Fuel Cell, Jul 1 to Mar 31, 2027',
+    'score: 58 On track | From its target: 38% of the way through, 20 points ahead of pace / Its objectives: 89, on track / Projected end Mar 31, 2027',
+    'bar: Today, 38% of the time used | Planned Mar 31, 2027',
     'rows: 3 objectives, 2 milestones | ', '  Qualify HP6-12 at 80 °C = Achieved', '  Run full roll-to-roll membrane production = 79', '  Scale coated MEA to 300 cm² = Not started', '  HP-01 Pilot line ready for customer audit = 64 (+7 days)']);
+  has('an initiative its target leads though its objectives are red', 'init', 'INIT-EL-01', ['INIT-EL-01 Tera component lock', 'Initiative in Electrolyzer, Jul 1 to Dec 31',
+    'score: 97 On track | From its target: 57% of the way through, 41 points ahead of pace / Its objectives: 63, off track / Projected end Dec 31', 'bar: Today, 57% of the time used | Planned Dec 31']);
+  const bar = (id) => { const c = I.card(s.c, 'init', id, { key: '', page: '', app: APP }); return c ? I.shape(c, { kind: 'Initiative' }).parts.find((p) => p.isBar) || null : null; };
+  const tb = bar('INIT-EL-01'), ipT = RD.initiativeScoreParts('INIT-EL-01', s.c.ctx.P, s.c.ctx.em, s.c.ctx.today);
+  s.eq('its bar is the target score, its tick the time used', tb && [tb.fillCls, tb.fillStyle, tb.hasTick, tb.tickStyle], ['fill t-ok', 'width:' + Math.round(ipT.target) + '%', true, 'left:calc(' + Math.round(ipT.elapsed * 10) / 10 + '% - 1px)']);
+  has('an initiative with no targets: its objectives, as before', 'init', 'INIT-FC-02', ['INIT-FC-02 Low-humidity durability', 'score: 35 Off track | From its objectives: no targets / Projected end Jun 30, 2027']);
+  s.eq('…and no bar', bar('INIT-FC-02'), null);
   has('a division', 'div', 'DIV-FC', ['DIV-FC Fuel Cell', 'R&D division in Technical', 'score: 62 Off track | Overall, every quarter', 'By quarter: Q3 2026 100, Q4 2026 50, Q1 2027 —', 'Holds: 2 initiatives, 5 objectives, 2 milestones']);
   has('a unit', 'unit', 'UNIT-TECHNI', ['UNIT-TECHNI Technical', 'rows: Divisions | Score']);
   has('a model', 'model', 'MDL-FC-1-1', ['MDL-FC-1-1 HP6-12', 'Model of HP membrane, Prototype', 'score: 75 At risk | Spec conformance, the mean of 5 specifications', '  S3 Low-humidity performance = 40', 'Objectives: Overall 62 · Q3 2026 100 · Q4 2026 50']);

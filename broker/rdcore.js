@@ -1589,6 +1589,37 @@
   function rollupObjective(id, portfolio, execDocs) { return score('objective', id, portfolio, execDocs); }
   function rollupInitiative(id, portfolio, execDocs) { return score('initiative', id, portfolio, execDocs); }
   function rollupDivision(id, portfolio, execDocs) { return score('division', id, portfolio, execDocs); }
+  // initiativeScoreParts(initId, portfolio, execDocs, today) -> an initiative's two scores, which one leads, and its band
+  // (December 15). Its targets are the KPIs hosted on it that have a target. Once one of them has a reading, the
+  // initiative is scored by them, as a key result is by its KPIs (meanScorable: the mean over every target, an unread
+  // one counting 0), and banded by its pace through its own planned dates (keyResultPaceBand: met is on track; no dates,
+  // the score bands; at or past its planned end unmet, off track; else how far the score trails the time used). Until
+  // then, or with no targets, it is scored and banded by its objectives, as rollupInitiative always was. Both scores
+  // are kept for the screens that show both. Rollups above it (division, unit, company) still read its objectives.
+  //   { targets, target, objective, lead: 'targets' | 'objectives', score, band, dated, elapsed, gap, past }
+  //   targets   how many of its KPIs are targets; target: their score, or null until one has a reading
+  //   objective rollupInitiative; score and band: the leading one's
+  //   dated     it has planned dates (start before end); elapsed: the share of them used by today, 0 to 100, else null
+  //   gap       points the target score trails that share (negative: ahead), when it leads and is dated
+  //   past      dated, and today is at or past its planned end
+  function initiativeScoreParts(initId, portfolio, execDocs, today) {
+    var inits = (portfolio && portfolio.initiatives) || [], init = null;
+    for (var i = 0; i < inits.length; i++) if (inits[i] && inits[i].id === initId) { init = inits[i]; break; }
+    var all = allKpis(execDocs), ks = kpisFor('initiative', initId, execDocs), n = 0;
+    for (var j = 0; j < ks.length; j++) if (hasTarget(ks[j], all)) n++;
+    var ts = n ? meanScorable(ks, execDocs) : null;
+    var os = rollupInitiative(initId, portfolio, execDocs);
+    var ps = init ? init.plannedStart : null, pe = init ? init.plannedEnd : null;
+    var dated = ps != null && pe != null && isFinite(ps) && isFinite(pe) && pe > ps;
+    var paced = dated && today != null && isFinite(today);
+    var elapsed = paced ? Math.max(0, Math.min(1, (today - ps) / (pe - ps))) * 100 : null;
+    var by = ts != null;
+    return {
+      targets: n, target: ts, objective: os, lead: by ? 'targets' : 'objectives', score: by ? ts : os,
+      band: by ? keyResultPaceBand(ts, paced ? ps : null, paced ? pe : null, today) : band(os),
+      dated: dated, elapsed: elapsed, gap: by && elapsed != null ? elapsed - ts : null, past: elapsed != null && elapsed >= 100
+    };
+  }
   // Unit score: FLAT mean of every objective in the unit — "how is the work going in general". A larger
   // division therefore weighs more in its unit's score. Reuses the score() primitive via the 'unit' scope.
   function rollupUnit(id, portfolio, execDocs, quarter) { return score('unit', id, portfolio, execDocs, quarter); }
@@ -5170,6 +5201,7 @@
     band: band,
     rollupObjective: rollupObjective,
     rollupInitiative: rollupInitiative,
+    initiativeScoreParts: initiativeScoreParts,
     rollupDivision: rollupDivision,
     rollupCompany: rollupCompany,
     withPortfolio: withPortfolio,

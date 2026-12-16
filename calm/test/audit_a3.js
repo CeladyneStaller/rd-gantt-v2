@@ -50,7 +50,7 @@ const nodeBand = (entity, id) => {
   const e = em();
   if (entity === 'milestone') { const ms = byId('milestones', id); if (ms && RD.milestoneAchieved(ms, e)) return 'on-track'; return RD.band(RD.milestoneScore(id, e)); }
   if (entity === 'division') return RD.band(RD.rollupDivision(id, P(), e));
-  if (entity === 'initiative') return RD.band(RD.rollupInitiative(id, P(), e));
+  if (entity === 'initiative') return RD.initiativeScoreParts(id, P(), e, D().today).band;   // since December 15: its target's pace once one is read
   return RD.band(RD.rollupObjective(id, P(), e));
 };
 /* L1648 effProductOf / objMatches (with a filter object f: unit, division, product, quarter, status) */
@@ -96,7 +96,7 @@ s.step('Shell: home link to CeladyneHQ', () => {
   const a = s.all('All apps')[0];
   s.ok(!!a && a.tag === 'a', 'All apps is a link');
   s.eq('hub address', a.attrs.href, 'https://celadynestaller.github.io/CeladyneHQ/');
-  s.eq('tooltip', a.attrs.title, 'Back to all apps');
+  s.eq('its card says where it goes (help’s patch 2: no title)', [a.attrs.title, a.attrs['data-help'], s.ns.HELP.word('plan.allApps').does], [undefined, 'plan.allApps', 'Back to the Celadyne Hub, where every app and your sign-in live.']);
 });
 s.step('Shell: tabs (Structure is portfolio)', () => {
   ['Overview', 'Structure', 'Gantt', 'Milestones'].forEach((t) => s.ok(s.has(t, { tag: 'button', within: 'Views' }), 'view ' + t));
@@ -1513,7 +1513,7 @@ s.step('Targets: click to record a value (Enter, Escape, leaving the field)', ()
   menu('Tera component lock', 'Edit');
   const lab = 'Record a value for Stack voltage efficiency (HHV)';
   const n0 = (P().kpiUpdates || []).length;
-  s.ok(s.all(lab)[0].attrs.title === 'Click to record a value', 'tooltip');
+  s.ok(s.all(lab)[0].attrs['data-help'] === 'ped.targetValue' && /^Record a new reading/.test(s.ns.HELP.word('ped.targetValue').does) && !('title' in s.all(lab)[0].attrs), 'its card says click to record (help’s patch 2: no title)');
   s.click(lab); s.type(lab, '74.2'); s.key(lab, 'Enter');
   const u = P().kpiUpdates[P().kpiUpdates.length - 1];
   s.eq('Enter records a reading', [u.kpiId, u.value, u.note, typeof u.timestamp, u.id === 'UPD-KPI-EL-01-1-' + u.timestamp], ['KPI-EL-01-1', 74.2, '', 'number', true]);
@@ -1785,7 +1785,7 @@ s.step('Milestones: a row click opens the editor', () => {
   closeSheets();
   s.c.setState({ ro: true }); s.render();
   s.ok(!msr('MS-FC-01-02').rowClick, 'read-only: no editor');
-  s.click('Show lineage', { within: 'MS-FC-01-02' });
+  s.click('key:pms.edit@MS-FC-01-02');   // the name (its note says Show lineage here; help's patch 2 took its title)
   s.eq('the name opens the lineage instead', top().kind, 'ped.lineage');
   closeSheets();
 });
@@ -2276,9 +2276,9 @@ s.step('Gantt: Collapse to levels and Expand all', () => {
 fresh();
 s.step('Gantt: Active only, N paused (saved), Timeframe', () => {
   go('Gantt');
-  s.eq('Active only tooltip', s.all('Active only')[0].attrs.title, 'Hide completed work and anything outside its planned window. An initiative disappears once none of its objectives are active.');
+  s.eq('Active only: its card says what it hides (help’s patch 2: no title)', [s.all('Active only')[0].attrs.title, s.ns.HELP.word(s.all('Active only')[0].attrs['data-help']).does], [undefined, 'Hide completed work and anything outside its planned window. An initiative disappears once none of its objectives are active.']);
   s.eq('paused count', s.vals.pgt.pausedLabel, RD.pausedMilestoneIds(P().milestoneState, P().milestones).length + ' paused');
-  s.ok(/^Limit the chart to the quarters selected below/.test(s.all('Timeframe')[0].attrs.title), 'Timeframe tooltip');
+  s.ok(/^Limit the chart to the quarters picked below/.test(s.ns.HELP.word(s.all('Timeframe')[0].attrs['data-help']).does) && !('title' in s.all('Timeframe')[0].attrs), 'Timeframe: its card says so (help’s patch 2: no title)');
   s.c.mutate((DD) => { DD.portfolio.milestoneState.push({ milestoneId: 'MS-EL-02-01', status: 'active', day: 2477, note: '' }); }, { quiet: true }); s.render();
   s.ok(!s.vals.pgt.hasPaused, 'no paused milestones: no button');
 });
@@ -2482,7 +2482,10 @@ s.step('Computed: initiative, division, unit and company rollups (overall and qu
   go('Overview');
   s.eq('ended objectives still count in the shown division score', s.vals.pov.units[0].divs[0].score, sc(flat(P().objectives.filter((o) => o.divisionId === 'DIV-FC'))));
   go('Structure');
-  s.eq('initiative score in Structure', s.vals.pst.h.inits.find((r) => r.id === 'INIT-FC-01').score, sc(flat(P().objectives.filter((o) => o.initiativeId === 'INIT-FC-01'))));
+  /* since December 15 Roll-to-roll leads by its target (line yield); its objectives' score, ended ones counted, is under it */
+  const irFC = s.vals.pst.h.inits.find((r) => r.id === 'INIT-FC-01');
+  s.eq('initiative score in Structure: its target score', irFC.score, sc(RD.initiativeScoreParts('INIT-FC-01', P(), e, D().today).target));
+  s.eq('…and under it its objectives\' score, ended objectives counted', irFC.scoreSub, 'target score; objectives\u00a0' + sc(flat(P().objectives.filter((o) => o.initiativeId === 'INIT-FC-01'))));
 });
 s.step('Computed: milestone achieved (completed date, or a score of 100)', () => {
   const e = em();
@@ -2567,7 +2570,7 @@ s.step('Design: no glyph icons, no caps, no dotted meta strings; icon buttons la
   const tpl = files.filter((f) => /\.html$/.test(f));
   const unlabelled = [];
   /* help (December 8): a keyed folder's icon-only buttons carry aria-label and data-help, and no title (the card is
-     the tooltip); the folders patch 2 keys keep their titles until then */
+     the tooltip); patch 2 keyed Planning's folders too */
   const keyed = (f) => fs.readFileSync(path.join(root, f), 'utf8').indexOf('data-help="') >= 0;
   tpl.forEach((f) => { const src = fs.readFileSync(path.join(root, f), 'utf8'); const re = /<(button|a)\b([^>]*)>([\s\S]*?)<\/\1>/g; let m; while ((m = re.exec(src))) { const inner = m[3].replace(/<[^>]+>/g, '').replace(/\{\{[^}]+\}\}/g, 'X').trim(); if (!inner && (!/aria-label=/.test(m[2]) || (!/data-help="[^"]+"/.test(m[2]) && (keyed(f) || (!/title=/.test(m[2]) && !/scrim/.test(m[2])))))) unlabelled.push(f + ': ' + m[2].trim().slice(0, 60)); } });
   s.eq('every icon-only button has an aria-label and a key (a title until help keys its folder)', unlabelled, []);
@@ -2577,7 +2580,7 @@ s.step('Design: no glyph icons, no caps, no dotted meta strings; icon buttons la
   s.eq('a pending gate shows its number', [t.lanes[0].dots[2].done, t.lanes[0].dots[2].inner], [false, '3']);
   s.click('Save');
   const x = s.find('Dismiss', { handler: 'onClick' });
-  s.ok(x.attrs.title === 'Dismiss' && textOf(x) === '', 'a toast\'s dismiss is an icon button labelled Dismiss');
+  s.ok(x.attrs['aria-label'] === 'Dismiss' && x.attrs['data-help'] === 'ui.dismiss' && !('title' in x.attrs) && textOf(x) === '', 'a toast\'s dismiss is an icon button labelled Dismiss, its card the tooltip');
   s.click('Dismiss');
   s.ok(!hasToast('Saved.'), 'and it dismisses');
 });

@@ -38,8 +38,10 @@
    and a sort for the objectives in each group and the groups themselves. See "grouping and sorting".
 
    The rows (columns: a flag when a reading is due, Name, Date, Owner, Score, Status, Progress)
-     Project       its score is Planning's rollup (RD.rollupInitiative over every division's document: the mean of
-                   its objectives' scores); the next milestone and its date.
+     Project       its score is Planning's (December 15, ISCORE): its target score once one of its targets has a reading,
+                   its status its pace through its planned dates, its bar filled to it with a tick at the time used;
+                   else the mean of its objectives' scores (RD.rollupInitiative over every division's document). The
+                   caption names both. The next milestone and its date.
      Objective     score bar with the share of time used as a tick; forecast, schedule and plan revision.
      Key results   no score, so the objective's isn't repeated; a diagram counting every measure under its key
                    results by status, each like a KPI: a KPI by its status (Met, On track, Near, Below, No reading),
@@ -597,13 +599,16 @@ function mineGrpCmp(C, ctx, sort, fx) {
   if (sort === 'name') return (a, b) => (a.dim === 'quarter' || a.dim === 'owner' ? 0 : (none(a) ? 1 : 0) - (none(b) ? 1 : 0) || mineCollate(mineGrpLabel(C, ctx, a).name, mineGrpLabel(C, ctx, b).name));
   return null;
 }
-/* a group's score as its row shows it: a project's is Planning's (RD.rollupInitiative; "No project" has none),
+/* a project's scores, Planning's (December 15): its target score leading once a target has a reading, else its
+   objectives' (ISCORE, RD.initiativeScoreParts over every division's document) */
+function mineProjParts(C, ctx, init) { return init ? ISCORE.of(C, init.id, ctx.P, mineEmAll(C), ctx.today) : null; }
+/* a group's score as its row shows it: a project's is Planning's (its leading score; "No project" has none),
    another group's the mean of its objectives' scores (those that show one: not ended) */
 function mineGrpScore(C, ctx, g, fx) {
   return C.memo('mine.gsc:' + g.key, () => {
     if (g.dim === 'project') {
       if (!g.init) return null;
-      try { return RD.rollupInitiative(g.init.id, ctx.P, mineEmAll(C)); } catch (e) { return null; }
+      try { const ip = mineProjParts(C, ctx, g.init); return ip ? ip.score : RD.rollupInitiative(g.init.id, ctx.P, mineEmAll(C)); } catch (e) { return null; }
     }
     return mineMean(g.entries.map((e) => fx.get(e)).filter(mineLive).map((f) => f.sc));
   });
@@ -985,9 +990,11 @@ function mineProjNode(C, ctx, g) {
   if (g.init) {
     const init = g.init;
     const em = mineEmAll(C);
-    let sc = null;
-    try { sc = RD.rollupInitiative(init.id, P, em); } catch (e) { sc = null; }
-    const b = MINE.bandOf(sc);
+    let sc = null, ip = null;
+    try { ip = mineProjParts(C, ctx, init); sc = ip ? ip.score : RD.rollupInitiative(init.id, P, em); } catch (e) { sc = null; }
+    /* scored by its targets (December 15): its status is its pace through its planned dates */
+    const byT = ISCORE.byTargets(ip);
+    const b = byT ? { tone: ISCORE.tone(ip.band), word: ISCORE.word(ip.band) } : MINE.bandOf(sc);
     const objs = (P.objectives || []).filter((o) => o && o.initiativeId === init.id);
     const order = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Abandoned'];
     const cnt = {};
@@ -997,6 +1004,10 @@ function mineProjNode(C, ctx, g) {
     const own = objs.filter((o) => MINE.owns(D, o, me)).length;
     let cap = F.plural(objs.length, 'objective') + (words.length ? ': ' + words.join(', ') : '');
     if (ctx.view !== 'team' && own < objs.length) cap += '. ' + (own === 1 ? '1 is yours' : own ? own + ' are yours' : 'None is yours');
+    /* how it's scored (December 15): by its target, its objectives' score named too, or by its objectives until a target
+       has a reading */
+    if (byT) cap += '. Scored by its target' + (ip.targets > 1 ? 's' : '') + (ISCORE.pace(ip) ? ': ' + ISCORE.pace(ip) : '') + '. Its objectives: ' + (ip.objective == null ? 'no score yet' : F.score(ip.objective) + ', ' + MINE.bandOf(ip.objective).word.toLowerCase());
+    else if (ip && ip.targets) cap += '. Scored by its objectives until ' + (ip.targets === 1 ? 'its target has' : 'a target has') + ' a reading';
     /* tentative goals (December 4): a project Planning marks tentative or dropped is tagged, and the roll-up leaves it out */
     const tc = TENT.of(P, 'initiative', init.id);
     if (tc.status === 'tentative') {
@@ -1015,7 +1026,8 @@ function mineProjNode(C, ctx, g) {
       date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) : '',
       score: F.score(sc), hasScore: sc != null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
-      barAria: sc == null ? 'No score yet' : 'Score ' + Math.round(sc) + ', ' + b.word.toLowerCase()
+      barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + Math.round(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
+      hasTick: byT && ip.elapsed != null, tickStyle: byT && ip.elapsed != null ? 'left: ' + Math.round(ip.elapsed) + '%' : ''
     });
     mineStatus(row, sc == null ? 'none' : b.tone, sc == null ? 'No score yet' : b.word);
     mineCap(row, cap);
@@ -2116,6 +2128,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
       if (e.ent.full && !e.ended && e.slip != null && e.slip > slip) slip = e.slip;
     });
     const gsc = mineGrpScore(C, ctx, g, fx);
+    const gip = isP && g.init ? mineProjParts(C, ctx, g.init) : null;   // a project scored by its targets: its own pace (December 15)
     const bar = !open && !!win;
     rows.push({
       k: 'tlp:' + g.key, item: 'group:' + g.key, kindText: lab.tag || '', cls: 'mine-tlrow is-grp ' + (isP ? 'is-proj' : 'is-set') + (depth ? '' : ' is-top'), isGrp: true, isProj: isP, isObj: false, name: name,
@@ -2129,7 +2142,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
         const got = RD.milestoneAchieved(m, em);
         return { k: m.id, cls: 'mine-ms' + (got ? ' got' : m.plannedDate < td ? ' late' : ''), style: 'left: ' + at(m.plannedDate), title: (m.name || m.id) + ', ' + F.dayAuto(m.plannedDate, td) + (got ? ', achieved' : m.plannedDate < td ? ', missed' : ', ahead') };
       }),
-      hasBar: bar, barCls: 'mine-tbar ' + F.tone(minePace(clock, gsc)),
+      hasBar: bar, barCls: 'mine-tbar ' + F.tone(ISCORE.byTargets(gip) ? ISCORE.tone(gip.band) : minePace(clock, gsc)),
       barStyle: bar ? 'left: ' + at(win[0]) + '; width: ' + (x(win[1]) - x(win[0])).toFixed(2) + '%' : '',
       barTitle: bar ? name + ': its objectives here run ' + F.dayAuto(win[0], td) + ' to ' + F.dayAuto(win[1], td) : '',
       gates: [], hasFc: false, fcStyle: '', fcTitle: '',

@@ -347,6 +347,18 @@ const HELP = (function () {
       return { top: r.y - gap - h, left: left, width: w, above: true, beside: false };
     },
     style(p) { return 'top:' + Math.round(p.top) + 'px;left:' + Math.round(p.left) + 'px;width:' + Math.round(p.width) + 'px'; },
+    /* after each drawing (kit/core.js, componentDidUpdate; December 15): an item card is placed by a guess at its height
+       (ITEMS.height), so one that comes out taller and runs past the window's bottom moves up into the window, as a card
+       with room on neither side is placed (8 px from the edge). It is the card's own drawn height that counts. */
+    fitDrawn(doc) {
+      try {
+        if (!doc || typeof window === 'undefined' || !window.innerHeight) return;
+        const el = doc.querySelector('.itc');
+        if (!el || !el.style || !el.style.top) return;
+        const r = el.getBoundingClientRect(), vh = window.innerHeight;
+        if (r.height > 0 && r.bottom > vh - 8) el.style.top = Math.max(8, Math.round(vh - r.height - 8)) + 'px';
+      } catch (e) { /* no layout here (the boards' harness) */ }
+    },
 
     /* ------------------------------------------------------------------ the practice copies (patch 2) */
     PAGE: PAGE, PRACTICE: PRACTICE,

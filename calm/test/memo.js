@@ -66,7 +66,7 @@ function battery(RD, w, em) {
   Object.keys(em).forEach((d) => ((em[d] || {}).stageGates || []).forEach((g) => { out['g:' + d + ':' + g.id] = [RD.stageGateScore(g.id, em), RD.gateAtTarget(g.id, em), RD.hostSample('stageGate', g.id, em)]; }));
   (P.divisions || []).forEach((d) => { out['d:' + d.id] = RD.rollupDivision(d.id, P, em); });
   (P.units || []).forEach((u) => { out['u:' + u.id] = [RD.rollupUnit(u.id, P, em), RD.rollupUnit(u.id, P, em, '2026Q4')]; });
-  (P.initiatives || []).forEach((x) => { out['i:' + x.id] = RD.rollupInitiative(x.id, P, em); });
+  (P.initiatives || []).forEach((x) => { out['i:' + x.id] = [RD.rollupInitiative(x.id, P, em), RD.initiativeScoreParts(x.id, P, em, TODAY)]; });
   out.company = [RD.rollupCompany(P, em), RD.rollupCompany(P, em, '2026Q4')];
   out.cascade = RD.cascade(P, em, TODAY);
   return out;

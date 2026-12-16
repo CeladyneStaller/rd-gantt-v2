@@ -568,7 +568,9 @@ s.step('tentative goals only, technical: their rows and everything under them; t
   const fcName = byId('divisions', 'DIV-FC').name, r2r = byId('initiatives', 'INIT-FC-01').name, tera = byId('initiatives', 'INIT-EL-01').name;
   const said = (o, n) => onRow(o, n).filter(Boolean);
   s.eq('the rows above them: names and dates only', [said(out, fcName), said(out, r2r)], [[fcName, 'Jul 1, 2026', 'Mar 31, 2027'], [r2r, 'Jul 1, 2026', 'Mar 31, 2027']]);
-  s.eq('where the full image gives them a score and a status', [said(full, fcName), said(full, r2r)], [[fcName, 'Jul 1, 2026', 'Mar 31, 2027', '62%', 'Off track'], [r2r, 'Jul 1, 2026', 'Mar 31, 2027', '89%', 'On track']]);
+  /* Roll-to-roll's score is its target score (line yield, December 15), not its objectives' 89 */
+  s.eq('where the full image gives them a score and a status', [said(full, fcName), said(full, r2r)], [[fcName, 'Jul 1, 2026', 'Mar 31, 2027', '62%', 'Off track'], [r2r, 'Jul 1, 2026', 'Mar 31, 2027', '58%', 'On track']]);
+  s.eq('…Roll-to-roll’s is its target score', said(full, r2r)[3], Math.round(RD.initiativeScoreParts('INIT-FC-01', C.ctx.P, C.ctx.em, TODAY).target) + '%');
   s.eq('their bars plain grey, where the full image colours them', [barStroke(out, r2r), barStroke(out, tera), barStroke(full, r2r) === barStroke(out, r2r)], [barStroke(full, byId('objectives', 'OBJ-FC-2027Q1-01').statement), barStroke(full, byId('objectives', 'OBJ-FC-2027Q1-01').statement), false]);
   /* a late task under Fuel Cell: Roll-to-roll slips in the full image, a row above a tentative goal in this one */
   change((D) => { D.docs['EXEC-DIV-FC'].tasks.push({ id: 'TSK-PEX-SOAK', objectiveId: 'OBJ-FC-2027Q1-01', name: 'Long soak test', plannedStart: TODAY - 200, plannedEnd: TODAY + 250, percentComplete: 2, actualStart: TODAY - 200, actualEnd: null }); });
@@ -1143,6 +1145,63 @@ s.step('technical: its columns, slips (none for a milestone its KPIs reached), t
   s.eq('Columns unticked: none', ['Owner', 'Start', 'End', 'Slip', 'Score', 'Status'].filter((h) => has(nc, h)), []);
   s.eq('the legend: what the marks mean', out.legend.slice(0, 5), ['On track', 'At risk', 'Off track', 'No score yet', 'Planned dates']);
   s.ok(out.legend.indexOf('Milestone: planned (dashed), then done or forecast') >= 0 && out.legend.indexOf('Stage-gate passed') >= 0, 'milestones and stage-gates explained');
+});
+
+/* an initiative scored by its target (December 15, I-3 A and I-4 B): the technical image's Score and Status are its target's,
+   its bar filled to the target score and ticked at today, as on the Gantt; the key says so; the general image never shows it */
+const rectsOf = (svg) => [...svg.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"(?: rx="([\d.]+)")? fill="([^"]+)"([^>]*)\/>/g)]
+  .map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[6], plain: !m[7] }));
+const asOfX = (svg) => { const m = /<line x1="([-\d.]+)" y1="[-\d.]+" x2="[-\d.]+" y2="[-\d.]+" stroke="[^"]+" stroke-width="1.5" stroke-dasharray="6 4"\/>/.exec(svg); return m ? +m[1] : null; };
+/* the solid fill and the tick on a row: plain rects 16 tall (the fill) and 2 wide (the tick) between its text's line and 30 above it */
+const marksOn = (out, name, fillColor, inkColor) => {
+  const ty = rowY(out, name), rs = rectsOf(out.svg).filter((r) => r.plain && r.y > ty - 30 && r.y < ty);
+  return { fill: rs.find((r) => r.h === 16 && r.fill === fillColor) || null, tick: rs.find((r) => r.w === 2 && r.h === 22 && r.fill === inkColor) || null };
+};
+s.step('technical: an initiative scored by its target: its score and status, its bar filled and ticked, the key', () => {
+  const out = R({ aud: 'technical' });
+  const P = ctx().P, em = ctx().em, ip = (id) => RD.initiativeScoreParts(id, P, em, TODAY);
+  const tera = byId('initiatives', 'INIT-EL-01').name, util = byId('initiatives', 'INIT-BD-01').name, lhd = byId('initiatives', 'INIT-FC-02').name;
+  s.eq('Score and Status: Tera component lock by its target, 97% on track; Utility pilot program 33% on track; Low-humidity durability by its objectives',
+    [onRow(out, tera).slice(-2), onRow(out, util).slice(-2), onRow(out, lhd).slice(-2)], [['97%', 'On track'], ['33%', 'On track'], ['35%', 'Off track']]);
+  const ok = '#12784A', ink = '#17202C';
+  const m = marksOn(out, tera, ok, ink), tx = asOfX(out.svg);
+  s.ok(!!m.fill && !!m.tick, 'Tera: a solid fill and a tick on its bar');
+  s.ok(Math.abs(m.tick.x + 1 - tx) < 0.06, 'the tick at today, on the As of line: ' + (m.tick.x + 1) + ' vs ' + tx);
+  s.ok(Math.abs(m.fill.w / (m.tick.x + 1 - m.fill.x) - ip('INIT-EL-01').target / ip('INIT-EL-01').elapsed) < 0.003, 'filled to its target score, against the time used: ' + (m.fill.w / (m.tick.x + 1 - m.fill.x)).toFixed(4) + ' vs ' + (ip('INIT-EL-01').target / ip('INIT-EL-01').elapsed).toFixed(4));
+  const mu = marksOn(out, util, ok, ink);
+  s.ok(!!mu.fill && !!mu.tick && Math.abs(mu.fill.w / (mu.tick.x + 1 - mu.fill.x) - ip('INIT-BD-01').target / ip('INIT-BD-01').elapsed) < 0.01, 'Utility pilot program: filled to 33, ticked at 7% of its time');
+  const ml = marksOn(out, lhd, '#B4352A', ink);
+  s.eq('Low-humidity durability, no targets: neither', [ml.fill, ml.tick], [null, null]);
+  s.eq('the key names it, once', out.legend.filter((t) => t === 'Initiative with targets: filled to its target score, ticked at today').length, 1);
+  /* past its planned end: filled, no tick (today is past its bar) */
+  const keepT = C.D.today;
+  try {
+    C.D.today = TODAY + 100; C.D.version++; s.render();
+    const late = R({ aud: 'technical' }), mp = marksOn(late, tera, '#B4352A', ink);
+    s.eq('Tera past its end, not met: off track, filled, no tick', [onRow(late, tera).slice(-1)[0], !!mp.fill, mp.tick], ['Off track', true, null]);
+  } finally { C.D.today = keepT; C.D.version++; s.render(); }
+  /* black and white: the fill in dark gray, the tick still on it */
+  const bw = R({ aud: 'technical', colors: 'bw' }), mb = marksOn(bw, tera, '#333333', '#111111');
+  s.ok(!!mb.fill && !!mb.tick && Math.abs(mb.tick.x + 1 - asOfX(bw.svg)) < 0.06, 'black and white: a dark gray fill and the tick');
+  const halo = rectsOf(bw.svg).find((r) => r.plain && r.w === 4 && r.h === 22 && r.fill === '#FFFFFF' && Math.abs(r.x + 2 - (mb.tick.x + 1)) < 0.06);
+  s.ok(!!halo, 'a white edge around the tick keeps it seen on the fill');
+  /* targets not read: no fill, no tick, no key line; every score is the objectives' again */
+  const keepU = clone(ctx().P.kpiUpdates || []), keepC = clone(ctx().P.commitState || []);
+  try {
+    change((D) => { D.portfolio.kpiUpdates = (D.portfolio.kpiUpdates || []).filter((u) => !/^KPI-(EL|FC|BD)-01-1$/.test(u.kpiId)); });
+    const un = R({ aud: 'technical' });
+    s.eq('no target read: the objectives\' scores, no fill, no key line', [onRow(un, tera).slice(-2), marksOn(un, tera, '#B4352A', ink).fill, un.legend.indexOf('Initiative with targets: filled to its target score, ticked at today')],
+      [[Math.round(RD.rollupInitiative('INIT-EL-01', ctx().P, ctx().em)) + '%', 'Off track'], null, -1]);
+    /* the general image draws no initiative score: the same with targets read or not */
+    const gen0 = R();
+    change((D) => { D.portfolio.kpiUpdates = clone(keepU); });
+    s.eq('the general image is the same, read or not', R().svg === gen0.svg, true);
+    /* a tentative initiative: hatched, no fill */
+    change((D) => { D.portfolio.commitState = [{ id: 'CMT-INIT-EL-01-1', kind: 'initiative', itemId: 'INIT-EL-01', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'grant' }]; });
+    const te = R({ aud: 'technical' }), mt = marksOn(te, tera, ok, ink);
+    s.eq('a tentative initiative: no fill, no tick; its own score, Tentative', [mt.fill, mt.tick, onRow(te, tera).slice(-2)], [null, null, ['97%', 'Tentative']]);
+  } finally { change((D) => { D.portfolio.kpiUpdates = keepU; D.portfolio.commitState = keepC; }); }
+  s.eq('put back', R({ aud: 'technical' }).svg, out.svg);
 });
 
 /* ---------------------------------------------------------------- the words, the file */

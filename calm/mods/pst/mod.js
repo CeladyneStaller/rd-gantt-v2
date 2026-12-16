@@ -25,14 +25,28 @@ function pstOrdTag(o) {
   const t = f.takes ? 'Takes orders' : f.delivers ? 'Delivers orders' : '';
   return { hasOrd: !!t, ordText: t };
 }
+/* each menu item's help key (CONTRACT.md §10), by its label: the items layered OKRs (PLYR) and tentative goals (PTG) add
+   are this menu's too */
+const PST_MI_HKEYS = {
+  'Edit': 'pst.miEdit', 'Add objective under this one': 'pst.miAddUnder', 'Change link…': 'pst.miChangeLink',
+  'Link to the objective above…': 'pst.miLinkAbove', 'Unlink from the key results above': 'pst.miUnlink', 'Move to the top level': 'pst.miToTop',
+  'Put it under another objective…': 'pst.miPutUnder', 'Add initiative': 'pst.miAddInit', 'Add product': 'pst.miAddProduct',
+  'Add model': 'pst.miAddModel', 'Add objective': 'pst.miAddObj', 'Add milestone': 'pst.miAddMs', 'Resume': 'pst.miResume',
+  'Pause': 'pst.miPause', 'Deprioritize': 'pst.miDeprioritize', 'Mark achieved': 'pst.miAchieved', 'Reopen milestone': 'pst.miReopen',
+  'Open in Sales': 'pst.miOpenApp', 'Open in Execution': 'pst.miOpenApp', 'Open in Product spec': 'pst.miOpenSpec',
+  'Commit as a real goal…': 'pst.miCommit', 'Drop…': 'pst.miDrop', 'Reopen as tentative…': 'pst.miReopenTent', 'Make tentative…': 'pst.miMakeTent',
+  'Show lineage': 'pst.miLineage', 'Delete': 'pst.miDelete'
+};
+/* a group's Add buttons (the custom grouping) */
+const PST_ADD_HKEYS = { 'Add objective': 'pst.grpAddObj', 'Add initiative': 'pst.grpAddInit', 'Add model': 'pst.grpAddModel', 'Add milestone': 'pst.grpAddMs' };
 /* the "…" menu of one row */
 function pstMenu(C, ctx, ent, rec, where) {
   const id = rec.id;
   const mid = 'pst:' + ent + ':' + id + (where ? ':' + where : '');   // an objective listed twice (layered OKRs) has a menu per row
   const open = C.isMenu(mid);
   const items = [];
-  const btn = (label, fn, bad) => items.push({ label: label, isLink: false, cls: bad ? 'mi bad' : 'mi', fn: () => { C.closeMenus(); fn(); }, href: '', go: null });
-  const link = (label, href, go) => items.push({ label: label, isLink: true, cls: 'mi', fn: null, href: href, go: () => { C.closeMenus(); go(); } });
+  const btn = (label, fn, bad) => items.push({ label: label, help: PST_MI_HKEYS[label] || '', isLink: false, cls: bad ? 'mi bad' : 'mi', fn: () => { C.closeMenus(); fn(); }, href: '', go: null });
+  const link = (label, href, go) => items.push({ label: label, help: PST_MI_HKEYS[label] || '', isLink: true, cls: 'mi', fn: null, href: href, go: () => { C.closeMenus(); go(); } });
   if (!ctx.ro) btn('Edit', () => PED.open(C, ctx, ent, id));
   if (ent === 'objective' && typeof PLYR !== 'undefined') PLYR.menuItems(C, ctx, rec, (label, fn) => btn(label, fn));   // layered OKRs
   if (!ctx.ro) {
@@ -181,8 +195,11 @@ function pstHier(C, ctx) {
   const initList = PLAN.byOrder((P.initiatives || []).filter(initShows));
   initList.forEach((i) => {
     const dv = PLAN.byId(P, 'division', i.divisionId);
-    const sc = RD.rollupInitiative(i.id, P, ctx.em);
-    const b = RD.band(sc);
+    /* its leading score (December 15, I-3 A): the target score once a target has a reading, banded by its pace; else its
+       objectives' score. The other one is named under it. */
+    const ip = ISCORE.of(C, i.id, P, ctx.em, ctx.today);
+    const sc = ip ? ip.score : RD.rollupInitiative(i.id, P, ctx.em);
+    const b = ip ? ip.band : RD.band(sc);
     const kids = objsOf(i).length + (P.milestones || []).filter((m) => m.initiativeId === i.id).length;
     const t = tog('i:' + i.id, i.name || i.id, kids > 0);
     irows.push(Object.assign({
@@ -190,6 +207,8 @@ function pstHier(C, ctx) {
       div: dv ? dv.name : 'No division',
       when: i.plannedStart != null || i.plannedEnd != null ? F.dayAuto(i.plannedStart, ctx.today) + ' to ' + F.dayAuto(i.plannedEnd, ctx.today) : '—',
       hasScore: sc != null, score: F.score(sc), scoreCls: 'num strong tx-' + PLAN.tone(b),
+      hasScoreSub: !!ip && (ISCORE.byTargets(ip) || ip.targets > 0),
+      scoreSub: !ip ? '' : ISCORE.byTargets(ip) ? 'target score; objectives\u00a0' + (ip.objective == null ? 'none yet' : F.score(ip.objective)) : ip.targets ? 'objectives; no target reading yet' : '',
       lineage: lineage('initiative', i.id),
       dmdCls: '', hasEnd: false, endText: '', endCls: '', endTitle: '', hasX: false, xText: '', xTitle: ''
     }, pstBandCell(b), pstTent(C, ctx, 'initiative', i, 'pst-prow'), t, pstMenu(C, ctx, 'initiative', i)));
@@ -305,13 +324,13 @@ function pstCustom(C, ctx) {
       const label = PLAN.dimLabel(P, n.dim, n.key);
       const adds = [];
       if (!ctx.ro) {
-        adds.push({ label: 'Add objective', aria: 'Add an objective to ' + label, go: () => PED.open(C, ctx, 'objective', null, { prefill: pre }) });
-        if (n.dim === 'division') adds.push({ label: 'Add initiative', aria: 'Add an initiative to ' + label, go: () => PED.open(C, ctx, 'initiative', null, { prefill: pre }) });
-        else if (n.dim === 'product') adds.push({ label: 'Add model', aria: 'Add a model to ' + label, go: () => PED.open(C, ctx, 'model', null, { prefill: pre }) });
-        else if (n.dim === 'initiative') adds.push({ label: 'Add milestone', aria: 'Add a milestone to ' + label, go: () => PED.open(C, ctx, 'milestone', null, { prefill: pre }) });
+        adds.push({ label: 'Add objective', help: PST_ADD_HKEYS['Add objective'], aria: 'Add an objective to ' + label, go: () => PED.open(C, ctx, 'objective', null, { prefill: pre }) });
+        if (n.dim === 'division') adds.push({ label: 'Add initiative', help: PST_ADD_HKEYS['Add initiative'], aria: 'Add an initiative to ' + label, go: () => PED.open(C, ctx, 'initiative', null, { prefill: pre }) });
+        else if (n.dim === 'product') adds.push({ label: 'Add model', help: PST_ADD_HKEYS['Add model'], aria: 'Add a model to ' + label, go: () => PED.open(C, ctx, 'model', null, { prefill: pre }) });
+        else if (n.dim === 'initiative') adds.push({ label: 'Add milestone', help: PST_ADD_HKEYS['Add milestone'], aria: 'Add a milestone to ' + label, go: () => PED.open(C, ctx, 'milestone', null, { prefill: pre }) });
       }
       rows.push({
-        isGroup: true, isObj: false, key: gk, pad: pad(depth), id: '', name: '',
+        isGroup: true, isObj: false, key: gk, pad: pad(depth), id: gk, name: '',   // id: the group's own key (data-hid)
         label: label, dimWord: PLAN.dimWord(n.dim), count: F.plural(under.length, 'objective'),
         dotCls: 'dot ' + F.tone(PLAN.tone(RD.band(gs))), word: PLAN.word(RD.band(gs)), score: F.score(gs),
         open: open ? 'true' : 'false', toggleLabel: (open ? 'Collapse ' : 'Expand ') + label,

@@ -1093,7 +1093,20 @@ function planItemInit(C, id) {
     const slip = !got && m.plannedDate != null && eff != null && isFinite(eff) ? eff - m.plannedDate : 0;
     return { tone: got ? 'ok' : t, code: PMS.number(P, m), name: m.name || m.id, value: got ? 'Achieved' : F.score(s), vtone: got ? 'ok' : s == null ? 'mut' : t, small: slip > 0 ? '+' + F.plural(slip, 'day') : '' };
   }));
-  const parts = [planItemScore(T, sc, null, pe != null && isFinite(pe) ? 'Projected end ' + F.dayAuto(pe, td) : 'No projected end')];
+  /* its leading score, a line for each score, and with its target leading a bar to the target score ticked at the time used
+     (December 15, ISCORE) */
+  const ip = ISCORE.of(C, i.id, P, em, td);
+  const peLine = pe != null && isFinite(pe) ? 'Projected end ' + F.dayAuto(pe, td) : 'No projected end';
+  const parts = [];
+  if (!ip) parts.push(planItemScore(T, sc, null, peLine));
+  else {
+    const byT = ISCORE.byTargets(ip), pace = ISCORE.pace(ip);
+    parts.push(T.score(F.score(ip.score), PLAN.tone(ip.band), PLAN.word(ip.band), [
+      byT ? 'From its target' + (ip.targets > 1 ? 's' : '') + (pace ? ': ' + pace : '') : ip.targets ? 'From its objectives: ' + (ip.targets === 1 ? 'its target has no reading yet' : 'no target has a reading yet') : 'From its objectives: no targets',
+      byT ? 'Its objectives: ' + (ip.objective == null ? 'no score yet' : F.score(ip.objective) + ', ' + PLAN.word(RD.band(ip.objective)).toLowerCase()) : '',
+      peLine], true));
+    if (byT && ip.elapsed != null) parts.push(T.bar(K.clamp(ip.target, 0, 100), PLAN.tone(ip.band), { tick: ip.elapsed, left: ip.past ? 'Time is up' : 'Today, ' + Math.round(ip.elapsed) + '% of the time used', right: 'Planned ' + F.dayAuto(i.plannedEnd, td) }));
+  }
   if (rows.length) parts.push(T.rows(F.plural(objs.length, 'objective') + ', ' + F.plural(mss.length, 'milestone'), rows));
   const tc = TENT.of(P, 'initiative', i.id);
   if (tc.status !== 'committed') parts.unshift(T.status([], [tc.status === 'dropped' ? 'Dropped' : 'Tentative']));

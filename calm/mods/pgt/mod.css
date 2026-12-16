@@ -143,6 +143,11 @@ div.pgt-mk{cursor:default}
 .pgt-lgmk{display:inline-block;width:9px;height:9px;border:1.5px solid var(--muted);border-radius:1px;transform:rotate(45deg)}
 .pgt-lgmk.ghost{border-style:dashed;opacity:.6}
 .pgt-lgbar.tent{border:1.5px dashed var(--accent);background:repeating-linear-gradient(135deg,var(--accent-line) 0 2px,transparent 2px 5px)}
+/* an initiative scored by its targets (December 15, I-4 B): solid to its target score, the rest as any bar; a tick at today */
+.pgt-bar.tfill{background:linear-gradient(to right,currentColor 0 var(--tf),transparent var(--tf))}
+.pgt-bar.ttick::after{content:"";position:absolute;top:0;bottom:0;left:var(--tt);width:2px;margin-left:-1px;background:var(--ink);opacity:.9}
+.pgt-lgbar.tfill{position:relative;border-color:var(--ok);background:linear-gradient(to right,var(--ok) 0 60%,var(--track) 60%)}
+.pgt-lgbar.tfill::after{content:"";position:absolute;top:0;bottom:0;left:40%;width:2px;margin-left:-1px;background:var(--ink)}
 .pgt-lgmk.tent{border:1.5px dashed var(--accent);background:repeating-linear-gradient(135deg,var(--accent) 0 1.5px,transparent 1.5px 3px)}
 .pgt-lgdec{display:inline-block;position:relative;width:10px;height:12px;border-left:1.5px dashed var(--accent-ink);margin-left:5px}
 .pgt-lgdec::after{content:"";position:absolute;top:-2px;left:-5px;width:7px;height:7px;border:1.5px solid var(--accent-ink);border-radius:50%;background:var(--surface)}

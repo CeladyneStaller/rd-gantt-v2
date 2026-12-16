@@ -1321,7 +1321,7 @@ const LIVE = true;
 const PRACTICE = false;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:a04b0cbcc0957e27 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:1d6ea3863af914eb — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -2913,6 +2913,37 @@ const RD = (function () { var module = { exports: {} };
   function rollupObjective(id, portfolio, execDocs) { return score('objective', id, portfolio, execDocs); }
   function rollupInitiative(id, portfolio, execDocs) { return score('initiative', id, portfolio, execDocs); }
   function rollupDivision(id, portfolio, execDocs) { return score('division', id, portfolio, execDocs); }
+  // initiativeScoreParts(initId, portfolio, execDocs, today) -> an initiative's two scores, which one leads, and its band
+  // (December 15). Its targets are the KPIs hosted on it that have a target. Once one of them has a reading, the
+  // initiative is scored by them, as a key result is by its KPIs (meanScorable: the mean over every target, an unread
+  // one counting 0), and banded by its pace through its own planned dates (keyResultPaceBand: met is on track; no dates,
+  // the score bands; at or past its planned end unmet, off track; else how far the score trails the time used). Until
+  // then, or with no targets, it is scored and banded by its objectives, as rollupInitiative always was. Both scores
+  // are kept for the screens that show both. Rollups above it (division, unit, company) still read its objectives.
+  //   { targets, target, objective, lead: 'targets' | 'objectives', score, band, dated, elapsed, gap, past }
+  //   targets   how many of its KPIs are targets; target: their score, or null until one has a reading
+  //   objective rollupInitiative; score and band: the leading one's
+  //   dated     it has planned dates (start before end); elapsed: the share of them used by today, 0 to 100, else null
+  //   gap       points the target score trails that share (negative: ahead), when it leads and is dated
+  //   past      dated, and today is at or past its planned end
+  function initiativeScoreParts(initId, portfolio, execDocs, today) {
+    var inits = (portfolio && portfolio.initiatives) || [], init = null;
+    for (var i = 0; i < inits.length; i++) if (inits[i] && inits[i].id === initId) { init = inits[i]; break; }
+    var all = allKpis(execDocs), ks = kpisFor('initiative', initId, execDocs), n = 0;
+    for (var j = 0; j < ks.length; j++) if (hasTarget(ks[j], all)) n++;
+    var ts = n ? meanScorable(ks, execDocs) : null;
+    var os = rollupInitiative(initId, portfolio, execDocs);
+    var ps = init ? init.plannedStart : null, pe = init ? init.plannedEnd : null;
+    var dated = ps != null && pe != null && isFinite(ps) && isFinite(pe) && pe > ps;
+    var paced = dated && today != null && isFinite(today);
+    var elapsed = paced ? Math.max(0, Math.min(1, (today - ps) / (pe - ps))) * 100 : null;
+    var by = ts != null;
+    return {
+      targets: n, target: ts, objective: os, lead: by ? 'targets' : 'objectives', score: by ? ts : os,
+      band: by ? keyResultPaceBand(ts, paced ? ps : null, paced ? pe : null, today) : band(os),
+      dated: dated, elapsed: elapsed, gap: by && elapsed != null ? elapsed - ts : null, past: elapsed != null && elapsed >= 100
+    };
+  }
   // Unit score: FLAT mean of every objective in the unit — "how is the work going in general". A larger
   // division therefore weighs more in its unit's score. Reuses the score() primitive via the 'unit' scope.
   function rollupUnit(id, portfolio, execDocs, quarter) { return score('unit', id, portfolio, execDocs, quarter); }
@@ -6494,6 +6525,7 @@ const RD = (function () { var module = { exports: {} };
     band: band,
     rollupObjective: rollupObjective,
     rollupInitiative: rollupInitiative,
+    initiativeScoreParts: initiativeScoreParts,
     rollupDivision: rollupDivision,
     rollupCompany: rollupCompany,
     withPortfolio: withPortfolio,
@@ -6762,6 +6794,43 @@ const TENT = {
   hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
 
+/* --------------------------------------------------------------- initiative scores (December 15) */
+/* An initiative with targets is scored by them once one has a reading, and its status is its pace through its own
+   planned dates (the key result's rule); until then, or with none, by its objectives (rdcore.js,
+   RD.initiativeScoreParts). Both scores are kept. Planning (the Gantt, its details and card, Structure, the lineage,
+   the technical export) and My Projects show them; this works them out once per drawing and says them the same way. */
+const ISCORE = {
+  /* an initiative's parts, once per drawing: a page reads every initiative against one documents map in a drawing
+     (Planning's ctx.em; My Projects' every division's documents). null if the engine can't say. */
+  of(C, id, P, em, today) {
+    const work = () => { try { return typeof RD.initiativeScoreParts === 'function' ? RD.initiativeScoreParts(id, P, em, today) : null; } catch (e) { return null; } };
+    return C && typeof C.memo === 'function' ? C.memo('iscore:' + id, work) : work();
+  },
+  /* scored by its targets */
+  byTargets(ip) { return !!ip && ip.lead === 'targets'; },
+  tone(band) { return { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[band] || 'none'; },
+  word(band) { return F.bandWord(ISCORE.tone(band)); },
+  /* how it stands against its planned dates: "57% of the way through, 41 points ahead of pace" */
+  pace(ip) {
+    if (!ISCORE.byTargets(ip)) return '';
+    if (ip.target >= 100) return ip.targets === 1 ? 'its target met' : 'its targets met';
+    if (!ip.dated) return 'no planned dates, so by its score alone';
+    if (ip.elapsed == null) return '';
+    if (ip.past) return 'its planned end reached, not met';
+    const g = Math.round(ip.gap);
+    return Math.round(ip.elapsed) + '% of the way through, ' + (g < 0 ? F.plural(-g, 'point') + ' ahead of pace' : g === 0 ? 'on pace' : F.plural(g, 'point') + ' behind pace');
+  },
+  /* its targets when they don't lead: "No targets", "1 target, no reading yet" */
+  unread(ip) { return !ip || !ip.targets ? 'No targets' : F.plural(ip.targets, 'target') + ', no reading yet'; },
+  /* what colors it: "Its target, against its planned dates" */
+  basis(ip) {
+    if (!ip) return '';
+    if (ISCORE.byTargets(ip)) return (ip.targets === 1 ? 'Its target' : 'Its ' + ip.targets + ' targets') + (ip.dated ? ', against its planned dates' : ': no planned dates, so by its score alone');
+    if (ip.targets) return 'Its objectives, until ' + (ip.targets === 1 ? 'its target has' : 'a target has') + ' a reading';
+    return 'Its objectives: no targets';
+  }
+};
+
 /* The engine memo (December 9): on while a page draws, off otherwise. An engine without it (calm/engine's copy, if older)
    simply works everything out. */
 function memoOn(stamp) { if (typeof RD !== 'undefined' && typeof RD.cacheOn === 'function') RD.cacheOn(stamp); }
@@ -6981,6 +7050,7 @@ class Component extends DCLogic {
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
   componentDidUpdate() {
     memoOff();   // the drawing is done: event handlers work everything out, as before
+    if (typeof HELP !== 'undefined' && HELP.fitDrawn && typeof document !== 'undefined') HELP.fitDrawn(document);   // an item card taller than guessed stays in the window
     if (!this._drawFrom) return;
     const ms = clockNow() - this._drawFrom;
     this._drawFrom = 0;
@@ -14309,6 +14379,18 @@ const HELP = (function () {
       return { top: r.y - gap - h, left: left, width: w, above: true, beside: false };
     },
     style(p) { return 'top:' + Math.round(p.top) + 'px;left:' + Math.round(p.left) + 'px;width:' + Math.round(p.width) + 'px'; },
+    /* after each drawing (kit/core.js, componentDidUpdate; December 15): an item card is placed by a guess at its height
+       (ITEMS.height), so one that comes out taller and runs past the window's bottom moves up into the window, as a card
+       with room on neither side is placed (8 px from the edge). It is the card's own drawn height that counts. */
+    fitDrawn(doc) {
+      try {
+        if (!doc || typeof window === 'undefined' || !window.innerHeight) return;
+        const el = doc.querySelector('.itc');
+        if (!el || !el.style || !el.style.top) return;
+        const r = el.getBoundingClientRect(), vh = window.innerHeight;
+        if (r.height > 0 && r.bottom > vh - 8) el.style.top = Math.max(8, Math.round(vh - r.height - 8)) + 'px';
+      } catch (e) { /* no layout here (the boards' harness) */ }
+    },
 
     /* ------------------------------------------------------------------ the practice copies (patch 2) */
     PAGE: PAGE, PRACTICE: PRACTICE,

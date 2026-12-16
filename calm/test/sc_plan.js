@@ -468,7 +468,10 @@ s.step('a target inherited from Product spec counts in the scores Planning shows
     s.eq('without Product spec’s documents KR3 had none', RD.keyResultScore(KR3, bare()), null);
     s.c.setState({ tab: 'structure' }); s.render();
     const ir = s.vals.pst.h.inits.find((r) => r.isInit && r.id === INI);
-    s.eq('Structure: the initiative’s score', ir.score, String(Math.round(RD.rollupInitiative(INI, P(), em()))));
+    /* since December 15 its target leads (Stack voltage efficiency, read); its objectives' score, under it, takes the
+       inherited target in */
+    s.eq('Structure: the initiative’s score is its target score', ir.score, String(Math.round(RD.initiativeScoreParts(INI, P(), em(), s.c.D.today).target)));
+    s.eq('…its objectives’ score under it', ir.scoreSub, 'target score; objectives\u00a0' + Math.round(RD.rollupInitiative(INI, P(), em())));
     s.ok(Math.round(RD.rollupInitiative(INI, P(), em())) !== Math.round(RD.rollupInitiative(INI, P(), bare())), 'and it moved');
   } finally {
     s.c.D.docs['EXEC-DIV-EL'] = JSON.parse(keep);
@@ -921,6 +924,30 @@ s.step('milestone list in the initiative editor', () => {
   s.clean('milestone list');
 });
 
+/* ------------------------------------------------------------------ initiative scores (December 15, I-3 A) */
+s.step('Structure and the lineage: an initiative scored by its target, its objectives\' score under it', () => {
+  s.c.closeAllSheets(); s.c.setState({ tab: 'structure' }); s.render();
+  const r = (id) => s.vals.pst.h.inits.find((x) => x.isInit && x.id === id);
+  const row = (id) => [r(id).score, r(id).scoreCls, r(id).stWord, r(id).hasScoreSub, r(id).hasScoreSub ? r(id).scoreSub : ''];
+  s.eq('Tera component lock: its target, 97, on track; its objectives\' 63 under it', row('INIT-EL-01'), ['97', 'num strong tx-ok', 'On track', true, 'target score; objectives 63']);
+  s.eq('Utility pilot program: 33, on track by its pace; its objectives\' 48', row('INIT-BD-01'), ['33', 'num strong tx-ok', 'On track', true, 'target score; objectives 48']);
+  s.eq('Roll-to-roll: 58, its objectives\' 89', row('INIT-FC-01'), ['58', 'num strong tx-ok', 'On track', true, 'target score; objectives 89']);
+  s.eq('Low-humidity durability, no targets: its objectives, nothing under it', row('INIT-FC-02'), ['35', 'num strong tx-bad', 'Off track', false, '']);
+  s.eq('Stack cost-down: no score at all', [r('INIT-EL-02').hasScore, r('INIT-EL-02').hasScoreSub], [false, false]);
+  const keep = JSON.stringify(P().kpis);
+  try {
+    P().kpis.push({ id: 'KPI-T-FC-02', objectiveId: null, hostType: 'initiative', hostId: 'INIT-FC-02', name: 'Cell voltage at 1 A/cm², 30% RH', targetType: 'demonstration', direction: 'up', target: 0.62, unit: 'V', isDefiner: true, groupId: null });
+    s.c.D.version++; s.render();
+    s.eq('a target not read yet: its objectives, and said so', row('INIT-FC-02'), ['35', 'num strong tx-bad', 'Off track', true, 'objectives; no target reading yet']);
+  } finally { P().kpis = JSON.parse(keep); s.c.D.version++; s.render(); }
+  /* the lineage's dots: Tera by its target's pace, green; Stack cost-down no score */
+  s.click('Tera component lock', { within: 'Initiatives' });
+  s.click('Electrolyzer', { within: 'Where this sits' });
+  const L = s.vals.ped.lineage, dot = (name) => (L.rows.find((x) => x.label === name) || {}).dotCls;
+  s.eq('the lineage: Tera green by its target, Stack cost-down no score', [dot('Tera component lock'), dot('Stack cost-down')], ['dot t-ok', 'dot t-none']);
+  s.c.closeAllSheets(); s.render();   // on Structure, where the lineage step starts
+  s.clean('initiative scores');
+});
 /* ------------------------------------------------------------------ lineage */
 s.step('lineage', () => {
   s.click('Tera component lock', { within: 'Initiatives' });
@@ -1004,7 +1031,7 @@ s.step('delete an initiative and its items', () => {
 s.step('delete a product only: models lose the link', () => {
   menu('Tera system', 'Delete');
   s.expect('This product contains 1 model. Delete those too, or keep them?');
-  s.ok(s.all('Delete product only')[0].attrs.title === 'Keep the nested items; they lose their product link', 'tooltip');
+  s.ok(s.all('Delete product only')[0].attrs['data-note'] === 'Keep the nested items; they lose their product link', 'its note, on its card (help’s patch 2: no title)');
   s.click('Delete product only');
   s.ok(hasToast('Product deleted.'), 'Product deleted.');
   s.eq('model kept, link cleared (fixed)', byId('models', 'MDL-EL-2-1').productId, null);

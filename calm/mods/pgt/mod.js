@@ -95,9 +95,11 @@ const PGT = {
         return RD.band(RD.milestoneScore(id, em));
       }
       if (entity === 'objective' && typeof ctx.objBand === 'function') return ctx.objBand(id);
+      /* an initiative (December 15): its target score's pace through its planned dates once a target has a reading, else
+         its objectives' score band (ISCORE, RD.initiativeScoreParts) */
+      if (entity === 'initiative') { const ip = ISCORE.of(C, id, P, em, ctx.today); return ip ? ip.band : 'no-band'; }
       let s = null;
       if (entity === 'division') s = RD.rollupDivision(id, P, em);
-      else if (entity === 'initiative') s = RD.rollupInitiative(id, P, em);
       else if (entity === 'objective') s = RD.rollupObjective(id, P, em);
       return RD.band(s);
     });
@@ -927,9 +929,15 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     if (g.slip > 0 && fin(g.pe) && !tent && !dropped) bits.push('projected ' + PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')');
     if (g.derived && (n.entity === 'objective' || n.entity === 'initiative')) bits.push('dates inferred');
     if (n.ptr) bits.push('drawn under “' + M.nameOf(n.ptr) + '”');
+    /* an initiative scored by its targets (December 15, I-4 B): the bar filled to its target score, with a tick at today
+       when it has planned dates and today falls within them */
+    const ip = n.entity === 'initiative' && !tent && !dropped ? ISCORE.of(C, n.rec.id, ctx.P, ctx.em, ctx.today) : null;
+    const tfill = ISCORE.byTargets(ip);
+    const tick = tfill && ip.dated && fin(ds) && fin(de) && de > ds && ctx.today >= ds && ctx.today <= de;
+    if (tfill) bits.push('target score ' + F.score(ip.target) + (ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''));
     hit = {
-      cls: 'pgt-bar t-' + tone + (g.derived ? ' derived' : '') + (g.set ? ' set' : '') + (cancelled ? ' cancelled' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : '') + (n.ptr ? ' ptr' : ''),
-      style: 'left: ' + X(ds) + '%; width: ' + pw(X(de) - X(ds)),
+      cls: 'pgt-bar t-' + tone + (g.derived ? ' derived' : '') + (g.set ? ' set' : '') + (cancelled ? ' cancelled' : '') + (tent ? ' tent' : '') + (dropped ? ' dropped' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : '') + (n.ptr ? ' ptr' : '') + (tfill ? ' tfill' : '') + (tick ? ' ttick' : ''),
+      style: 'left: ' + X(ds) + '%; width: ' + pw(X(de) - X(ds)) + (tfill ? '; --tf: ' + PGT.r3(K.clamp(ip.target, 0, 100)) + '%' : '') + (tick ? '; --tt: ' + PGT.r3((ctx.today - ds) / (de - ds) * 100) + '%' : ''),
       label: nameText + ', ' + bits.join(', '), title: F.cap(bits.join(', '))
     };
     if (tent && !tc.inherited) pgtDecPin(ctx, tc.rec, sh, X);
@@ -1094,7 +1102,15 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     else if (fin(g.pe) && g.slip > 0) fact('Projected end', PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')', 'tx-bad');
     else if (fin(g.pe)) fact('Projected end', PGT.date(g.pe, ctx));
     if (g.container) fact('Bar ends', 'With its work: no targets of its own');
-    fact('Score', scoreFact(RD.rollupInitiative(i.id, P, em)));
+    /* both scores, and which one colors it (December 15); a tentative or dropped one's own scores show uncolored */
+    const ip = ISCORE.of(C, i.id, P, em, ctx.today);
+    const tcls = (b) => (committed ? 'tx-' + ISCORE.tone(b) : '');
+    if (ISCORE.byTargets(ip)) {
+      fact('Target score', F.score(ip.target) + ', ' + ISCORE.word(ip.band).toLowerCase(), tcls(ip.band));
+      fact('Pace', F.cap(ISCORE.pace(ip)));
+    } else fact('Target score', ISCORE.unread(ip));
+    fact('Objective score', scoreFact(ip ? ip.objective : RD.rollupInitiative(i.id, P, em)), ISCORE.byTargets(ip) || !ip || ip.objective == null ? '' : tcls(ip.band));
+    if (committed) fact('Colored by', ISCORE.basis(ip));   // a tentative or dropped bar is hatched, colored by nothing
     const nObj = (P.objectives || []).filter((o) => o.initiativeId === i.id).length;
     const mils = (P.milestones || []).filter((m) => m.initiativeId === i.id);
     const nP = mils.filter((m) => PGT.paused(P, m)).length;
@@ -1325,6 +1341,8 @@ MODS.pgt = {
     const none = !picked.length;
     /* ---- chart ---- */
     const rowsN = PGT.flatRows(C, M);
+    /* the legend's line for a bar filled to its target score (December 15): while one is drawn */
+    const hasTfill = rowsN.some((n) => !n.synthetic && n.entity === 'initiative' && PTG.committed(P, 'initiative', n.rec.id) && ISCORE.byTargets(ISCORE.of(C, n.rec.id, P, ctx.em, ctx.today)));
     const lo = M.lo, hi = M.hi;
     const x = (d) => (d - lo) / (hi - lo) * 100;
     const pw = (v) => 'max(' + PGT.r3(v) + '%, 2px)';
@@ -1367,6 +1385,7 @@ MODS.pgt = {
       hasPaused: nPaused > 0, pausedLabel: nPaused + ' paused',
       /* tentative goals (December 4): shown by default (they are real planning), dropped ones hidden, like paused */
       hasTent: nTent > 0, tentLabel: nTent + ' tentative',
+      hasTfill: hasTfill,
       tentOn: S.pg_hideTent ? 'false' : 'true', tentCls: 'chip' + (S.pg_hideTent ? '' : ' on'),
       tentTitle: (S.pg_hideTent ? 'Show' : 'Hide') + ' tentative goals: hatched, outside every score until committed.',
       toggleTent: () => C.setState({ pg_hideTent: !C.state.pg_hideTent, pg_sel: '', menu: '' }),

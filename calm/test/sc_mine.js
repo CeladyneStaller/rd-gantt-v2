@@ -350,7 +350,10 @@ s.step('a target inherited from Product spec counts in the key result’s, the o
   s.eq('the objective', row('o:' + QUAL).score, String(Math.round(RD.objectiveScore(QUAL, emOf('DIV-EL')))));
   s.ok(Math.round(RD.objectiveScore(QUAL, emOf('DIV-EL'))) !== Math.round(RD.objectiveScore(QUAL, bareOf())), 'and it moved');
   const pr = row('p:' + INI);
-  s.eq('the project', pr && pr.score, String(Math.round(RD.rollupInitiative(INI, P(), emAll()))));
+  /* since December 15 its target leads (Stack voltage efficiency, read); its objectives' score, named in its caption,
+     takes the inherited target in */
+  s.eq('the project: its target score', pr && pr.score, String(Math.round(RD.initiativeScoreParts(INI, P(), emAll(), s.c.D.today).target)));
+  s.ok(!!pr && pr.cap.indexOf('. Its objectives: ' + Math.round(RD.rollupInitiative(INI, P(), emAll())) + ', ') >= 0, 'its caption names its objectives’ score: ' + (pr && pr.cap));
   s.ok(Math.round(RD.rollupInitiative(INI, P(), emAll())) !== Math.round(RD.rollupInitiative(INI, P(), bareAll())), 'and it moved');
   s.clean('inherited from Product spec');
 });
@@ -381,9 +384,11 @@ s.step('scores and statuses against the engine', () => {
     n++;
   });
   s.ok(n >= 9, 'every objective checked');
+  /* a project: Planning's leading score (December 15: its target's once read, else its objectives'), its status by it */
   rows().filter((r) => /k-proj/.test(r.cls) && r.k !== 'p:~' && r.hasScore).forEach((r) => {
-    const id = r.k.slice(2);
-    s.eq('project score ' + id, r.score, String(Math.round(RD.rollupInitiative(id, P(), emAll()))));
+    const id = r.k.slice(2), ip = RD.initiativeScoreParts(id, P(), emAll(), D.today);
+    s.eq('project score ' + id, r.score, String(Math.round(ip.score)));
+    s.eq('project status ' + id, r.stWord, { 'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Off track' }[ip.band]);
   });
   rows().filter((r) => r.k.indexOf(':kr:') > 0 && r.k[0] === 'i').forEach((r) => {
     const krId = r.k.split(':kr:')[1];
@@ -773,6 +778,8 @@ const gateWord = (g, td) => { const k = RD.classifyGate(g, td); return k === 'pa
 /* pace on a quarter's clock, worked out here from the engine's rule: the quarter's first and last day */
 const dayOf = (iso) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(2020, 0, 1)) / 864e5);
 const qDays = (q) => { const m = /^(\d{4})Q([1-4])$/.exec(q); const y = +m[1], n = +m[2]; return [dayOf(y + '-' + String((n - 1) * 3 + 1).padStart(2, '0') + '-01'), Math.round((Date.UTC(y, n * 3, 1) - Date.UTC(2020, 0, 1)) / 864e5) - 1]; };
+/* a project's folded bar (December 15): by its own pace when its target leads, else its objectives' score by the quarter's */
+const projTone = (id) => { const ip = RD.initiativeScoreParts(id, P(), emAll(), s.c.D.today); return ip.lead === 'targets' ? ({ 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[ip.band] || 'none') : paceTone(ip.objective); };
 const paceTone = (v, q, td) => { if (v == null) return 'none'; const w = qDays(q || '2026Q4'); return { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[RD.keyResultPaceBand(v, w[0], w[1], td == null ? s.c.D.today : td)] || 'none'; };
 const elapsed = (q, td) => { const w = qDays(q || '2026Q4'); return Math.max(0, Math.min(1, ((td == null ? s.c.D.today : td) - w[0]) / (w[1] - w[0]))) * 100; };
 
@@ -891,7 +898,7 @@ s.step('the timeline: a row per project and objective, its marks from the engine
   s.eq('folded: its objectives leave the timeline', [roll().tl.rows.length, p.caretExp, p.count], [n - 2, 'false', '2 objectives']);
   const kids = T.rows.filter((r) => r.k === 'tlo:' + QUAL || r.k === 'tlo:' + LOCK).map((r) => [pctOf(r.barStyle, 'left'), pctOf(r.barStyle, 'left') + pctOf(r.barStyle, 'width')]);
   s.eq('one bar over their windows', [pctOf(p.barStyle, 'left'), Number((pctOf(p.barStyle, 'left') + pctOf(p.barStyle, 'width')).toFixed(1))], [Math.min(...kids.map((k) => k[0])), Number(Math.max(...kids.map((k) => k[1])).toFixed(1))]);
-  s.eq('in the project’s score, by pace', p.barCls, 'mine-tbar t-' + paceTone(RD.rollupInitiative('INIT-EL-01', P(), emAll())));
+  s.eq('in the project’s score, by pace (its own, its target leading)', p.barCls, 'mine-tbar t-' + projTone('INIT-EL-01'));
   s.ok(objIds().indexOf(QUAL) >= 0 && objIds().indexOf(LOCK) >= 0, 'the tree keeps its rows');
   const fc = roll().tl.rows.find((r) => r.k === 'tlp:INIT-FC-02');
   s.click('Fold Low-humidity durability');
@@ -1205,7 +1212,7 @@ s.step('pace, week 9: the mark, the shading, the dots, the status and the facts 
   s.ok(q.hasSlip && q.hasFc && pctOf(q.slipStyle, 'left') > pctOf(q.fcStyle, 'left'), 'a slip label clears the forecast mark (' + q.slip + ')');
   s.click('Fold Tera component lock');
   const p = roll().tl.rows.find((r) => r.k === 'tlp:INIT-EL-01');
-  s.eq('a folded project by its Planning score, by pace', p.barCls, 'mine-tbar t-' + paceTone(RD.rollupInitiative('INIT-EL-01', P(), emAll())));
+  s.eq('a folded project by its Planning score, by pace (its own, its target leading)', p.barCls, 'mine-tbar t-' + projTone('INIT-EL-01'));
   s.clean('pace week 9');
 });
 s.step('pace at its edges: within 10 points is on track, past 30 off track; 100 is on track', () => {
@@ -1518,7 +1525,7 @@ s.step('Sort by: objectives inside their groups, groups by what their rows show'
   const fx = {};
   engineFacts().forEach((f) => { fx[f.e.o.id] = f; });
   const slipOf = (id) => (fx[id].slip > 0 ? fx[id].slip : 0);
-  const projScore = (k) => { const id = k.replace(/^p:/, ''); return id[0] === '~' ? null : RD.rollupInitiative(id, P(), emAll()); };
+  const projScore = (k) => { const id = k.replace(/^p:/, ''); return id[0] === '~' ? null : RD.initiativeScoreParts(id, P(), emAll(), s.c.D.today).score; };   // Planning's leading score (December 15)
   const lastEnd = (g) => Math.max(...g.objs.map((id) => objOf(id).plannedEnd));
   gsType('Sort by', 'score');
   s.eq('stored', JSON.parse(store.rd_mine_arrange), { gb: ['project'], sort: 'score' });
@@ -1550,14 +1557,14 @@ s.step('Sort by: objectives inside their groups, groups by what their rows show'
   G = groupsNow();
   s.ok(G.every((g) => inOrder(g.objs, nullsLast(scoreOf, -1))) && inOrder(G.map((g) => g.k), nullsLast(projScore, -1)), 'highest first; unscored still last');
   /* the first project in Planning order without a score: it goes last, however the sort meets it */
-  const roll0 = E.rollupInitiative;
+  const parts0 = E.initiativeScoreParts;
   try {
-    E.rollupInitiative = function (id) { return id === 'INIT-FC-01' ? null : roll0.apply(this, arguments); };
+    E.initiativeScoreParts = function (id) { const ip = parts0.apply(this, arguments); return id === 'INIT-FC-01' ? Object.assign({}, ip, { target: null, objective: null, lead: 'objectives', score: null, band: 'no-band' }) : ip; };
     ['score', 'score-desc'].forEach((so) => {
       gsType('Sort by', so);
       s.eq(so + ': a project with no score after every scored one', groupsNow().slice(-2).map((g) => g.k), ['p:INIT-FC-01', 'p:INIT-EL-02']);
     });
-  } finally { E.rollupInitiative = roll0; s.render(); }
+  } finally { E.initiativeScoreParts = parts0; s.render(); }
   gsType('Sort by', 'slip');
   G = groupsNow();
   s.ok(G.every((g) => inOrder(g.objs, (a, b) => slipOf(b) - slipOf(a))), 'most behind first in each project');
@@ -1711,6 +1718,55 @@ s.step('a lead opens on Owned Projects when something of theirs is in this quart
   s.type('Quarter', '');
   s.eq('the quarter picked doesn’t choose the view', viewOn(), ['false', 'true']);
   s.clean('lead opens');
+});
+
+/* ================================================================ initiative scores (December 15, I-1 A to I-4 B) */
+s.step('a project scored by its target: its target score and its pace, its bar filled and ticked, both scores in its caption', () => {
+  fresh('corey@celadyne.com');
+  teamScope('~Every division');
+  s.click('Team Projects');
+  /* Tera component lock: Stack voltage efficiency 73.1 of 75 (97.5); 104 of its 183 planned days used (56.8%) */
+  const t = row('p:INIT-EL-01');
+  s.eq('Tera component lock: its target score, on track by its pace', [t.score, t.stWord], ['97', 'On track']);
+  s.eq('its bar to the target score, the tick at the time used', [t.barCls, t.barStyle, t.hasTick, t.tickStyle], ['fill t-ok', 'width: 97%', true, 'left: 57%']);
+  s.eq('read out', t.barAria, 'Target score 97, on track, 57% of the way through, 41 points ahead of pace');
+  s.ok(/^2 objectives: [^.]+\. Scored by its target: 57% of the way through, 41 points ahead of pace\. Its objectives: 63, off track$/.test(t.cap), 'its caption names both: ' + t.cap);
+  s.eq('the objectives’ 63 is rollupInitiative', Math.round(RD.rollupInitiative('INIT-EL-01', P(), emAll())), 63);
+  s.eq('on the timeline, open, no bar of its own', roll().tl.rows.find((r) => r.k === 'tlp:INIT-EL-01').hasBar, false);
+  /* Low-humidity durability: no targets, so its objectives, as before */
+  const l = row('p:INIT-FC-02');
+  s.eq('Low-humidity durability, no targets: by its objectives, no tick, nothing said', [l.score, l.stWord, l.hasTick, /Scored by/.test(l.cap), l.barAria],
+    [String(Math.round(RD.rollupInitiative('INIT-FC-02', P(), emAll()))), 'Off track', false, false, 'Score ' + Math.round(RD.rollupInitiative('INIT-FC-02', P(), emAll())) + ', off track']);
+  const P0 = JSON.stringify({ k: P().kpis, u: P().kpiUpdates });
+  try {
+    /* a target, not read yet: still by its objectives, and said so */
+    P().kpis.push({ id: 'KPI-T-FC-02', objectiveId: null, hostType: 'initiative', hostId: 'INIT-FC-02', name: 'Cell voltage at 1 A/cm², 30% RH', targetType: 'demonstration', direction: 'up', target: 0.62, unit: 'V', isDefiner: true, groupId: null });
+    s.c.D.version++; s.render();
+    const l2 = row('p:INIT-FC-02');
+    s.eq('a target not read yet: its objectives still, said so', [l2.score, l2.stWord, l2.hasTick, l2.cap.split('. ').slice(-1)[0]], [l.score, 'Off track', false, 'Scored by its objectives until its target has a reading']);
+    /* read at half: its target leads; 12 of its 272 days used, so on track by its pace */
+    P().kpiUpdates.push({ id: 'UPD-T-FC-02', kpiId: 'KPI-T-FC-02', value: 0.31, timestamp: s.c.now(), note: '' });
+    s.c.D.version++; s.render();
+    const l3 = row('p:INIT-FC-02');
+    s.eq('read at half: 50, on track by its pace, filled to 50, ticked at 4%', [l3.score, l3.stWord, l3.barCls, l3.barStyle, l3.hasTick, l3.tickStyle], ['50', 'On track', 'fill t-ok', 'width: 50%', true, 'left: 4%']);
+    s.ok(/\. Scored by its target: 4% of the way through, 46 points ahead of pace\. Its objectives: 35, off track$/.test(l3.cap), 'said: ' + l3.cap);
+    /* Tera at 45 of 75 (60) on December 1: 84% of its days used, 24 points behind its pace, at risk; by the quarter's
+       clock (67% gone) 60 would be on track. The tree and its folded bar both go by its own pace. */
+    P().kpiUpdates.find((u) => u.id === 'UPD-KPI-EL-01-1-a').value = 45;
+    s.c.D.today = dayOf('2026-12-01');
+    s.c.D.version++; s.render();
+    const t2 = row('p:INIT-EL-01');
+    s.eq('Tera at 60 on December 1: at risk by its pace', [t2.score, t2.stWord, t2.barCls, t2.tickStyle], ['60', 'At risk', 'fill t-warn', 'left: 84%']);
+    s.ok(/\. Scored by its target: 84% of the way through, 24 points behind pace\. /.test(t2.cap), 'said: ' + t2.cap);
+    s.click('Fold Tera component lock');
+    const f = roll().tl.rows.find((r) => r.k === 'tlp:INIT-EL-01');
+    s.eq('folded: its bar by its own pace, not the quarter’s', [f.hasBar, f.barCls, 'mine-tbar t-' + paceTone(60)], [true, 'mine-tbar t-warn', 'mine-tbar t-ok']);
+    s.eq('…the same as the tree', f.barCls.replace('mine-tbar', 'fill'), t2.barCls);
+  } finally {
+    const was = JSON.parse(P0);
+    P().kpis = was.k; P().kpiUpdates = was.u; s.c.D.today = dayOf('2026-10-13'); s.c.D.version++; s.render();
+  }
+  s.clean('a project scored by its target');
 });
 
 done();

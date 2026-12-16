@@ -96,8 +96,10 @@ s.step('Make tentative needs a reason and shows what it costs the score', () => 
 s.step('Structure: the tag and decision on the goal, its work follows it', () => {
   const r = srow('INIT-FC-01');
   s.eq('initiative row', [r.stWord, r.stCls, r.hasTent, r.tentTag, r.hasDec, r.decText, r.decCls], ['Tentative', 'st t-tent', true, 'Tentative', true, 'Decide by Dec 15', 'ptg-dec']);
-  s.eq('its own score still shows, muted', [r.hasScore, r.score, r.scoreCls], [true, fmt(RD.rollupInitiative('INIT-FC-01', P(), em())), 'num strong tx-none']);
-  s.eq('the row reads its tag and decision', rowText('INIT-FC-01'), 'Roll-to-roll membrane scale-up INIT-FC-01 Tentative Fuel Cell Jul 1 to Mar 31, 2027 Decide by Dec 15 Tentative ' + r.score);
+  /* its own leading score (December 15: its target's, line yield, once read) still shows, muted, the objectives' under it */
+  s.eq('its own score still shows, muted', [r.hasScore, r.score, r.scoreCls], [true, fmt(RD.initiativeScoreParts('INIT-FC-01', P(), em(), s.c.D.today).score), 'num strong tx-none']);
+  s.eq('…its target score, the objectives\' under it', [r.score, r.scoreSub], [fmt(RD.initiativeScoreParts('INIT-FC-01', P(), em(), s.c.D.today).target), 'target score; objectives\u00a0' + fmt(RD.rollupInitiative('INIT-FC-01', P(), em()))]);
+  s.eq('the row reads its tag and decision', rowText('INIT-FC-01'), 'Roll-to-roll membrane scale-up INIT-FC-01 Tentative Fuel Cell Jul 1 to Mar 31, 2027 Decide by Dec 15 Tentative ' + r.score + ' ' + r.scoreSub.replace(/\u00a0/g, ' '));
   FC01_OBJS.forEach((id) => { const o = srow(id); s.eq(id + ' follows it', [o.stWord, o.hasTent, o.hasDec], ['Tentative', false, false]); });
   ['MS-FC-01-01', 'MS-FC-01-02'].forEach((id) => { const m = srow(id); s.eq(id + ' follows it', [m.stWord, m.hasTent, m.dmdCls], ['Tentative', false, 'ped-dmd tent']); });
   const oi = menuItems('Run full roll-to-roll membrane production');

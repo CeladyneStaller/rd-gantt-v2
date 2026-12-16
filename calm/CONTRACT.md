@@ -168,6 +168,11 @@ MODS.kr = {
   "1.84 V", `F.score(s)` "73"/"—", `F.pct`, `F.plural(n,'gate')`, `F.list([...])`, `F.ago(ms, now)`,
   `F.stamp(ms)`, `F.name(email)`, `F.first(email)`, `F.initials(email)`, `F.people(emails)`,
   `F.band(score)` → 'ok'|'warn'|'bad'|'none' (engine thresholds), `F.bandWord(tone)`, `F.tone(t)` → 't-ok'.
+- `ISCORE` (December 15): an initiative's scores, `ISCORE.of(C, id, P, em, today)` once per drawing
+  (`RD.initiativeScoreParts`: its target score leading once a target has a reading, its band its pace through its
+  planned dates; else its objectives'), and its words: `ISCORE.pace(ip)` "57% of the way through, 41 points ahead of
+  pace", `ISCORE.basis(ip)` what colors it, `ISCORE.unread(ip)`, `ISCORE.tone(band)`, `ISCORE.word(band)`. Show an
+  initiative's or a project's score through it, never `RD.rollupInitiative` alone.
 - `K` utils: `K.clone`, `K.byOrder`, `K.uniq`, `K.sum`, `K.mean`, `K.clamp`, `K.idx`, `K.move`,
   `K.num(text)` (strict number parse, null when not a number), `K.setPath`, `K.getPath`.
 - `APP` is `'exec' | 'sales' | 'plan' | 'spec'`. Execution and Sales are built from the same modules;

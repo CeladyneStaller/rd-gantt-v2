@@ -25,7 +25,7 @@ HELP.words({
   'pgt.rowAddMs': { label: 'Add milestone here', does: 'Add a milestone to this initiative.', who: 'admin' },
   'pgt.rowAddUnder': { label: 'Add objective under this one', does: 'Add an objective that sits under this one and can count toward its key results.', who: 'admin' },
   'pgt.rowDel': { label: 'Delete', does: 'Delete it, after saying what happens to what’s under it.', who: 'admin' },
-  'pgt.bar': { act: 'Click for details', drag: 'or drag to move its dates', label: 'A bar', does: 'Its planned window. Click for its details; the CTO and CEO drag it to move its dates. A locked objective’s bar doesn’t drag.', page: 'gantt', group: 'A row' },
+  'pgt.bar': { act: 'Click for details', drag: 'or drag to move its dates', label: 'A bar', does: 'Its planned window. An initiative with a target read is filled to its target score, with a tick at today. Click for its details; the CTO and CEO drag it to move its dates. A locked objective’s bar doesn’t drag.', page: 'gantt', group: 'A row' },
 
   /* a bar's details */
   'pgt.popClose': { label: 'Close details', does: 'Close the details.' },

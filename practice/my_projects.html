@@ -2883,7 +2883,7 @@ const LIVE = false;
 const PRACTICE = true;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:a04b0cbcc0957e27 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:1d6ea3863af914eb — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -4475,6 +4475,37 @@ const RD = (function () { var module = { exports: {} };
   function rollupObjective(id, portfolio, execDocs) { return score('objective', id, portfolio, execDocs); }
   function rollupInitiative(id, portfolio, execDocs) { return score('initiative', id, portfolio, execDocs); }
   function rollupDivision(id, portfolio, execDocs) { return score('division', id, portfolio, execDocs); }
+  // initiativeScoreParts(initId, portfolio, execDocs, today) -> an initiative's two scores, which one leads, and its band
+  // (December 15). Its targets are the KPIs hosted on it that have a target. Once one of them has a reading, the
+  // initiative is scored by them, as a key result is by its KPIs (meanScorable: the mean over every target, an unread
+  // one counting 0), and banded by its pace through its own planned dates (keyResultPaceBand: met is on track; no dates,
+  // the score bands; at or past its planned end unmet, off track; else how far the score trails the time used). Until
+  // then, or with no targets, it is scored and banded by its objectives, as rollupInitiative always was. Both scores
+  // are kept for the screens that show both. Rollups above it (division, unit, company) still read its objectives.
+  //   { targets, target, objective, lead: 'targets' | 'objectives', score, band, dated, elapsed, gap, past }
+  //   targets   how many of its KPIs are targets; target: their score, or null until one has a reading
+  //   objective rollupInitiative; score and band: the leading one's
+  //   dated     it has planned dates (start before end); elapsed: the share of them used by today, 0 to 100, else null
+  //   gap       points the target score trails that share (negative: ahead), when it leads and is dated
+  //   past      dated, and today is at or past its planned end
+  function initiativeScoreParts(initId, portfolio, execDocs, today) {
+    var inits = (portfolio && portfolio.initiatives) || [], init = null;
+    for (var i = 0; i < inits.length; i++) if (inits[i] && inits[i].id === initId) { init = inits[i]; break; }
+    var all = allKpis(execDocs), ks = kpisFor('initiative', initId, execDocs), n = 0;
+    for (var j = 0; j < ks.length; j++) if (hasTarget(ks[j], all)) n++;
+    var ts = n ? meanScorable(ks, execDocs) : null;
+    var os = rollupInitiative(initId, portfolio, execDocs);
+    var ps = init ? init.plannedStart : null, pe = init ? init.plannedEnd : null;
+    var dated = ps != null && pe != null && isFinite(ps) && isFinite(pe) && pe > ps;
+    var paced = dated && today != null && isFinite(today);
+    var elapsed = paced ? Math.max(0, Math.min(1, (today - ps) / (pe - ps))) * 100 : null;
+    var by = ts != null;
+    return {
+      targets: n, target: ts, objective: os, lead: by ? 'targets' : 'objectives', score: by ? ts : os,
+      band: by ? keyResultPaceBand(ts, paced ? ps : null, paced ? pe : null, today) : band(os),
+      dated: dated, elapsed: elapsed, gap: by && elapsed != null ? elapsed - ts : null, past: elapsed != null && elapsed >= 100
+    };
+  }
   // Unit score: FLAT mean of every objective in the unit — "how is the work going in general". A larger
   // division therefore weighs more in its unit's score. Reuses the score() primitive via the 'unit' scope.
   function rollupUnit(id, portfolio, execDocs, quarter) { return score('unit', id, portfolio, execDocs, quarter); }
@@ -8056,6 +8087,7 @@ const RD = (function () { var module = { exports: {} };
     band: band,
     rollupObjective: rollupObjective,
     rollupInitiative: rollupInitiative,
+    initiativeScoreParts: initiativeScoreParts,
     rollupDivision: rollupDivision,
     rollupCompany: rollupCompany,
     withPortfolio: withPortfolio,
@@ -10172,6 +10204,43 @@ const TENT = {
   hidden(P, objId) { return (APP === 'exec' || APP === 'sales') && TENT.of(P, 'objective', objId).status !== 'committed'; }
 };
 
+/* --------------------------------------------------------------- initiative scores (December 15) */
+/* An initiative with targets is scored by them once one has a reading, and its status is its pace through its own
+   planned dates (the key result's rule); until then, or with none, by its objectives (rdcore.js,
+   RD.initiativeScoreParts). Both scores are kept. Planning (the Gantt, its details and card, Structure, the lineage,
+   the technical export) and My Projects show them; this works them out once per drawing and says them the same way. */
+const ISCORE = {
+  /* an initiative's parts, once per drawing: a page reads every initiative against one documents map in a drawing
+     (Planning's ctx.em; My Projects' every division's documents). null if the engine can't say. */
+  of(C, id, P, em, today) {
+    const work = () => { try { return typeof RD.initiativeScoreParts === 'function' ? RD.initiativeScoreParts(id, P, em, today) : null; } catch (e) { return null; } };
+    return C && typeof C.memo === 'function' ? C.memo('iscore:' + id, work) : work();
+  },
+  /* scored by its targets */
+  byTargets(ip) { return !!ip && ip.lead === 'targets'; },
+  tone(band) { return { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[band] || 'none'; },
+  word(band) { return F.bandWord(ISCORE.tone(band)); },
+  /* how it stands against its planned dates: "57% of the way through, 41 points ahead of pace" */
+  pace(ip) {
+    if (!ISCORE.byTargets(ip)) return '';
+    if (ip.target >= 100) return ip.targets === 1 ? 'its target met' : 'its targets met';
+    if (!ip.dated) return 'no planned dates, so by its score alone';
+    if (ip.elapsed == null) return '';
+    if (ip.past) return 'its planned end reached, not met';
+    const g = Math.round(ip.gap);
+    return Math.round(ip.elapsed) + '% of the way through, ' + (g < 0 ? F.plural(-g, 'point') + ' ahead of pace' : g === 0 ? 'on pace' : F.plural(g, 'point') + ' behind pace');
+  },
+  /* its targets when they don't lead: "No targets", "1 target, no reading yet" */
+  unread(ip) { return !ip || !ip.targets ? 'No targets' : F.plural(ip.targets, 'target') + ', no reading yet'; },
+  /* what colors it: "Its target, against its planned dates" */
+  basis(ip) {
+    if (!ip) return '';
+    if (ISCORE.byTargets(ip)) return (ip.targets === 1 ? 'Its target' : 'Its ' + ip.targets + ' targets') + (ip.dated ? ', against its planned dates' : ': no planned dates, so by its score alone');
+    if (ip.targets) return 'Its objectives, until ' + (ip.targets === 1 ? 'its target has' : 'a target has') + ' a reading';
+    return 'Its objectives: no targets';
+  }
+};
+
 /* The engine memo (December 9): on while a page draws, off otherwise. An engine without it (calm/engine's copy, if older)
    simply works everything out. */
 function memoOn(stamp) { if (typeof RD !== 'undefined' && typeof RD.cacheOn === 'function') RD.cacheOn(stamp); }
@@ -10391,6 +10460,7 @@ class Component extends DCLogic {
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
   componentDidUpdate() {
     memoOff();   // the drawing is done: event handlers work everything out, as before
+    if (typeof HELP !== 'undefined' && HELP.fitDrawn && typeof document !== 'undefined') HELP.fitDrawn(document);   // an item card taller than guessed stays in the window
     if (!this._drawFrom) return;
     const ms = clockNow() - this._drawFrom;
     this._drawFrom = 0;
@@ -17719,6 +17789,18 @@ const HELP = (function () {
       return { top: r.y - gap - h, left: left, width: w, above: true, beside: false };
     },
     style(p) { return 'top:' + Math.round(p.top) + 'px;left:' + Math.round(p.left) + 'px;width:' + Math.round(p.width) + 'px'; },
+    /* after each drawing (kit/core.js, componentDidUpdate; December 15): an item card is placed by a guess at its height
+       (ITEMS.height), so one that comes out taller and runs past the window's bottom moves up into the window, as a card
+       with room on neither side is placed (8 px from the edge). It is the card's own drawn height that counts. */
+    fitDrawn(doc) {
+      try {
+        if (!doc || typeof window === 'undefined' || !window.innerHeight) return;
+        const el = doc.querySelector('.itc');
+        if (!el || !el.style || !el.style.top) return;
+        const r = el.getBoundingClientRect(), vh = window.innerHeight;
+        if (r.height > 0 && r.bottom > vh - 8) el.style.top = Math.max(8, Math.round(vh - r.height - 8)) + 'px';
+      } catch (e) { /* no layout here (the boards' harness) */ }
+    },
 
     /* ------------------------------------------------------------------ the practice copies (patch 2) */
     PAGE: PAGE, PRACTICE: PRACTICE,
@@ -17812,7 +17894,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
+const HELP_NOTES = [{"id": "2026-12-15:initiatives-scored-by-their-targets", "date": "2026-12-15", "title": "Initiatives scored by their targets", "apps": ["planning", "my projects"], "show": [], "quiet": false, "text": "An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -38800,8 +38882,10 @@ MODS.plk = {
    and a sort for the objectives in each group and the groups themselves. See "grouping and sorting".
 
    The rows (columns: a flag when a reading is due, Name, Date, Owner, Score, Status, Progress)
-     Project       its score is Planning's rollup (RD.rollupInitiative over every division's document: the mean of
-                   its objectives' scores); the next milestone and its date.
+     Project       its score is Planning's (December 15, ISCORE): its target score once one of its targets has a reading,
+                   its status its pace through its planned dates, its bar filled to it with a tick at the time used;
+                   else the mean of its objectives' scores (RD.rollupInitiative over every division's document). The
+                   caption names both. The next milestone and its date.
      Objective     score bar with the share of time used as a tick; forecast, schedule and plan revision.
      Key results   no score, so the objective's isn't repeated; a diagram counting every measure under its key
                    results by status, each like a KPI: a KPI by its status (Met, On track, Near, Below, No reading),
@@ -39359,13 +39443,16 @@ function mineGrpCmp(C, ctx, sort, fx) {
   if (sort === 'name') return (a, b) => (a.dim === 'quarter' || a.dim === 'owner' ? 0 : (none(a) ? 1 : 0) - (none(b) ? 1 : 0) || mineCollate(mineGrpLabel(C, ctx, a).name, mineGrpLabel(C, ctx, b).name));
   return null;
 }
-/* a group's score as its row shows it: a project's is Planning's (RD.rollupInitiative; "No project" has none),
+/* a project's scores, Planning's (December 15): its target score leading once a target has a reading, else its
+   objectives' (ISCORE, RD.initiativeScoreParts over every division's document) */
+function mineProjParts(C, ctx, init) { return init ? ISCORE.of(C, init.id, ctx.P, mineEmAll(C), ctx.today) : null; }
+/* a group's score as its row shows it: a project's is Planning's (its leading score; "No project" has none),
    another group's the mean of its objectives' scores (those that show one: not ended) */
 function mineGrpScore(C, ctx, g, fx) {
   return C.memo('mine.gsc:' + g.key, () => {
     if (g.dim === 'project') {
       if (!g.init) return null;
-      try { return RD.rollupInitiative(g.init.id, ctx.P, mineEmAll(C)); } catch (e) { return null; }
+      try { const ip = mineProjParts(C, ctx, g.init); return ip ? ip.score : RD.rollupInitiative(g.init.id, ctx.P, mineEmAll(C)); } catch (e) { return null; }
     }
     return mineMean(g.entries.map((e) => fx.get(e)).filter(mineLive).map((f) => f.sc));
   });
@@ -39747,9 +39834,11 @@ function mineProjNode(C, ctx, g) {
   if (g.init) {
     const init = g.init;
     const em = mineEmAll(C);
-    let sc = null;
-    try { sc = RD.rollupInitiative(init.id, P, em); } catch (e) { sc = null; }
-    const b = MINE.bandOf(sc);
+    let sc = null, ip = null;
+    try { ip = mineProjParts(C, ctx, init); sc = ip ? ip.score : RD.rollupInitiative(init.id, P, em); } catch (e) { sc = null; }
+    /* scored by its targets (December 15): its status is its pace through its planned dates */
+    const byT = ISCORE.byTargets(ip);
+    const b = byT ? { tone: ISCORE.tone(ip.band), word: ISCORE.word(ip.band) } : MINE.bandOf(sc);
     const objs = (P.objectives || []).filter((o) => o && o.initiativeId === init.id);
     const order = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Abandoned'];
     const cnt = {};
@@ -39759,6 +39848,10 @@ function mineProjNode(C, ctx, g) {
     const own = objs.filter((o) => MINE.owns(D, o, me)).length;
     let cap = F.plural(objs.length, 'objective') + (words.length ? ': ' + words.join(', ') : '');
     if (ctx.view !== 'team' && own < objs.length) cap += '. ' + (own === 1 ? '1 is yours' : own ? own + ' are yours' : 'None is yours');
+    /* how it's scored (December 15): by its target, its objectives' score named too, or by its objectives until a target
+       has a reading */
+    if (byT) cap += '. Scored by its target' + (ip.targets > 1 ? 's' : '') + (ISCORE.pace(ip) ? ': ' + ISCORE.pace(ip) : '') + '. Its objectives: ' + (ip.objective == null ? 'no score yet' : F.score(ip.objective) + ', ' + MINE.bandOf(ip.objective).word.toLowerCase());
+    else if (ip && ip.targets) cap += '. Scored by its objectives until ' + (ip.targets === 1 ? 'its target has' : 'a target has') + ' a reading';
     /* tentative goals (December 4): a project Planning marks tentative or dropped is tagged, and the roll-up leaves it out */
     const tc = TENT.of(P, 'initiative', init.id);
     if (tc.status === 'tentative') {
@@ -39777,7 +39870,8 @@ function mineProjNode(C, ctx, g) {
       date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) : '',
       score: F.score(sc), hasScore: sc != null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
-      barAria: sc == null ? 'No score yet' : 'Score ' + Math.round(sc) + ', ' + b.word.toLowerCase()
+      barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + Math.round(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
+      hasTick: byT && ip.elapsed != null, tickStyle: byT && ip.elapsed != null ? 'left: ' + Math.round(ip.elapsed) + '%' : ''
     });
     mineStatus(row, sc == null ? 'none' : b.tone, sc == null ? 'No score yet' : b.word);
     mineCap(row, cap);
@@ -40878,6 +40972,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
       if (e.ent.full && !e.ended && e.slip != null && e.slip > slip) slip = e.slip;
     });
     const gsc = mineGrpScore(C, ctx, g, fx);
+    const gip = isP && g.init ? mineProjParts(C, ctx, g.init) : null;   // a project scored by its targets: its own pace (December 15)
     const bar = !open && !!win;
     rows.push({
       k: 'tlp:' + g.key, item: 'group:' + g.key, kindText: lab.tag || '', cls: 'mine-tlrow is-grp ' + (isP ? 'is-proj' : 'is-set') + (depth ? '' : ' is-top'), isGrp: true, isProj: isP, isObj: false, name: name,
@@ -40891,7 +40986,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
         const got = RD.milestoneAchieved(m, em);
         return { k: m.id, cls: 'mine-ms' + (got ? ' got' : m.plannedDate < td ? ' late' : ''), style: 'left: ' + at(m.plannedDate), title: (m.name || m.id) + ', ' + F.dayAuto(m.plannedDate, td) + (got ? ', achieved' : m.plannedDate < td ? ', missed' : ', ahead') };
       }),
-      hasBar: bar, barCls: 'mine-tbar ' + F.tone(minePace(clock, gsc)),
+      hasBar: bar, barCls: 'mine-tbar ' + F.tone(ISCORE.byTargets(gip) ? ISCORE.tone(gip.band) : minePace(clock, gsc)),
       barStyle: bar ? 'left: ' + at(win[0]) + '; width: ' + (x(win[1]) - x(win[0])).toFixed(2) + '%' : '',
       barTitle: bar ? name + ': its objectives here run ' + F.dayAuto(win[0], td) + ' to ' + F.dayAuto(win[1], td) : '',
       gates: [], hasFc: false, fcStyle: '', fcTitle: '',

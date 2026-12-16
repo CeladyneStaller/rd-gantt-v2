@@ -70,6 +70,11 @@ holds the minimum, words giving way the least lost first, and the warning is lef
 - [x] Technical: the Gantt's rows at the chosen detail (PGT.model, PGT.collapseMap); owner, start, end, slip, score
       and status columns; the Gantt's marks; a two-line legend of the marks used; the exporter named in the footer.
 - [x] A milestone its KPIs reached is drawn reached at its planned date, with no forecast or slip.
+- [x] An initiative with a target read (December 15, claude/initiative-scores.md): the technical image's Score and
+      Status are its target score and its pace through its planned dates (RD.initiativeScoreParts, through ISCORE),
+      as on the Gantt; its bar is filled to the target score, with a tick at today edged in white when today falls in
+      its planned dates; the key's second line says so. Tentative ones are hatched and never filled. A general image
+      shows no initiative score; a lone initiative's status word follows the same band.
 - [x] Status is never color alone; black and white puts a patterned cap at each bar's start.
 - [x] Scale, for Slide, Letter, A4 and Custom (not Fit the rows): Fill (the default) or Fit, one choice for both
       audiences, kept in this browser; anything else stored reads as Fill.
@@ -101,3 +106,4 @@ holds the minimum, words giving way the least lost first, and the warning is lef
 - test/sc_pex.js: the dialog on Planning's board, clicking its real controls.
 - test/live/e2e.js "Planning: Export image": real downloads and the print tab in a browser; the held minimum's words
   measured on the downloaded PNG's own pixels and dpi.
+- test/live/e2e.js "Initiative scores": the export's preview opens with no request for an unfilled address.

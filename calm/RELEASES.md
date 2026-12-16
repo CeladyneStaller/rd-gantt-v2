@@ -1,6 +1,10 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-15 · Initiatives scored by their targets
+apps: planning, my projects
+An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives.
+
 ## 2026-12-14 · Export image: the minimum text size, held
 apps: planning
 A roadmap image now keeps to your Minimum text size. Words under it are raised to it, and a label too long for its bar sits beside the bar. If the plan then needs more room than the slide or page has, the spacing closes up, then the least needed words give way: the lanes’ spans, the milestones’ dates, then the status words and dates on the bars. A note under the preview says what was left out. A plan too big even so is drawn as large as it fits, and the warning says so. Off gives the image as before, and the technical image is flagged, as before.

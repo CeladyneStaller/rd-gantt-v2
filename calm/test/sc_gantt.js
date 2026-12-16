@@ -999,4 +999,135 @@ const selVals = (s) => s.all((el) => el.tag === 'select', { within: 'pgt-years' 
   });
 })();
 
+/* ---------------------------------------------------------------- initiative scores (December 15, I-1 A to I-4 B) */
+(function () {
+  const s = fresh('Gantt');
+  const P = () => s.c.D.portfolio;
+  const parts = (id) => RD.initiativeScoreParts(id, P(), emOf(s), s.c.D.today);
+  s.step('a target read: colored by its pace through its planned dates, filled to its target score, ticked at today', () => {
+    s.click('Expand all', { within: 'Collapse to' });
+    const t = row(s, 'initiative:INIT-EL-01'), ip = parts('INIT-EL-01');
+    s.eq('Tera component lock: on track by its target (97, 57% through), though its objectives score 63, off track',
+      [ip.lead, Math.round(ip.target), Math.round(ip.elapsed), ip.band, Math.round(ip.objective), RD.band(ip.objective)], ['targets', 97, 57, 'on-track', 63, 'off-track']);
+    s.ok(/ t-ok /.test(t.hit.cls + ' ') && / tfill( |$)/.test(t.hit.cls) && / ttick( |$)/.test(t.hit.cls), 'its bar: green, filled, ticked: ' + t.hit.cls);
+    s.ok(near(num(t.hit.style, '--tf'), ip.target, 0.001), 'filled to its target score: ' + t.hit.style);
+    s.ok(near(num(t.hit.style, '--tt'), ip.elapsed, 0.001), 'ticked at the share of its planned dates used');
+    const L = num(t.hit.style, 'left'), W = num(t.hit.style, 'width'), T = num(s.vals.pgt.todayStyle, 'left');
+    s.ok(near(L + W * num(t.hit.style, '--tt') / 100, T, 0.01), 'the tick sits on the today line: ' + (L + W * num(t.hit.style, '--tt') / 100).toFixed(3) + ' vs ' + T);
+    s.ok(/, target score 97, 57% of the way through, 41 points ahead of pace$/.test(t.hit.label), 'said: ' + t.hit.label);
+    const u = row(s, 'initiative:INIT-BD-01'), ipu = parts('INIT-BD-01');
+    s.eq('Utility pilot program: 33 with 7% of its time used is on track by its pace (red by its objectives before)', [Math.round(ipu.target), ipu.band, RD.band(ipu.objective), / t-ok /.test(u.hit.cls + ' '), near(num(u.hit.style, '--tf'), ipu.target, 0.001)], [33, 'on-track', 'off-track', true, true]);
+    const r2 = row(s, 'initiative:INIT-FC-01');
+    s.eq('Roll-to-roll: 58 (a short sample), filled to 58', [Math.round(parts('INIT-FC-01').target), / t-ok /.test(r2.hit.cls + ' '), Math.round(num(r2.hit.style, '--tf'))], [58, true, 58]);
+    /* no targets: colored by its objectives as before, no fill, no tick */
+    ['INIT-FC-02', 'INIT-EL-02'].forEach((id) => {
+      const r = row(s, 'initiative:' + id), ipn = parts(id);
+      s.eq(id + ': no targets, its objectives\' band, no fill', [ipn.targets, r.hit.cls.indexOf('tfill') < 0, r.hit.cls.indexOf('ttick') < 0, /--t[ft]/.test(r.hit.style), / t-(ok|warn|bad|none) /.exec(r.hit.cls + ' ')[1]],
+        [0, true, true, false, { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad', 'no-band': 'none' }[RD.band(ipn.objective)]]);
+    });
+    s.eq('the legend says so', s.vals.pgt.hasTfill, true);
+    s.expect('Initiative with targets: filled to its target score, ticked at today');
+  });
+  s.step('its details: both scores, the pace, and what colors it', () => {
+    s.fire(hitEl(s, 'initiative:INIT-EL-01'), 'onClick');
+    const f = popFacts(s), cls = {};
+    (s.vals.pgt.pop.facts || []).forEach((x) => { cls[x.k] = x.cls; });
+    s.eq('Tera component lock', [f['Target score'], f.Pace, f['Objective score'], f['Colored by'], f.Score], ['97, on track', '57% of the way through, 41 points ahead of pace', '63, off track', 'Its target, against its planned dates', undefined]);
+    s.eq('the target score in its band\'s color; the objectives\' plain', [cls['Target score'], cls['Objective score']], ['tx-ok', '']);
+    s.c.closeMenus(); s.render();
+    s.fire(hitEl(s, 'initiative:INIT-EL-02'), 'onClick');
+    const g = popFacts(s);
+    s.eq('Stack cost-down, no targets', [g['Bar ends'], g['Target score'], g['Objective score'], g['Colored by'], g.Pace], ['With its work: no targets of its own', 'No targets', 'No score yet', 'Its objectives: no targets', undefined]);
+    s.c.closeMenus(); s.render();
+    s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+    const h = popFacts(s), hc = {};
+    (s.vals.pgt.pop.facts || []).forEach((x) => { hc[x.k] = x.cls; });
+    s.eq('Low-humidity durability, no targets: its objectives, in their band\'s color', [h['Target score'], h['Objective score'], hc['Objective score'], h['Colored by']], ['No targets', '35, off track', 'tx-bad', 'Its objectives: no targets']);
+    s.c.closeMenus(); s.render();
+    s.clean('details');
+  });
+  s.step('a target not read yet, then read: its objectives until it is', () => {
+    const P0 = JSON.stringify({ k: P().kpis, u: P().kpiUpdates });
+    try {
+      P().kpis.push({ id: 'KPI-T-FC-02', objectiveId: null, hostType: 'initiative', hostId: 'INIT-FC-02', name: 'Cell voltage at 1 A/cm², 30% RH', targetType: 'demonstration', direction: 'up', target: 0.62, unit: 'V', isDefiner: true, groupId: null });
+      s.c.D.version++; s.render();
+      const r = row(s, 'initiative:INIT-FC-02');
+      s.eq('unread: no fill, off track by its objectives', [r.hit.cls.indexOf('tfill') < 0, / t-bad /.test(r.hit.cls + ' ')], [true, true]);
+      s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+      s.eq('said', [popFacts(s)['Target score'], popFacts(s)['Colored by']], ['1 target, no reading yet', 'Its objectives, until its target has a reading']);
+      s.c.closeMenus(); s.render();
+      /* read at a tenth: 10 with 4% of its 272 days used is 6 points ahead of its pace, on track */
+      P().kpiUpdates.push({ id: 'UPD-T-FC-02', kpiId: 'KPI-T-FC-02', value: 0.062, timestamp: s.c.now(), note: '' });
+      s.c.D.version++; s.render();
+      const r2 = row(s, 'initiative:INIT-FC-02');
+      s.eq('read: filled to 10, ticked, on track by its pace though its objectives are off track', [/ tfill( |$)/.test(r2.hit.cls), / ttick( |$)/.test(r2.hit.cls), / t-ok /.test(r2.hit.cls + ' '), Math.round(num(r2.hit.style, '--tf'))], [true, true, true, 10]);
+      s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+      s.eq('said', [popFacts(s)['Target score'], popFacts(s).Pace], ['10, on track', '4% of the way through, 6 points ahead of pace']);
+      s.c.closeMenus(); s.render();
+      /* past its planned end, not met: off track, no tick (today is past the bar) */
+      s.c.D.today = D('2027-07-15'); s.c.D.version++; s.render();
+      const r3 = row(s, 'initiative:INIT-FC-02');
+      s.eq('past its planned end, not met: off track, filled, no tick', [/ t-bad /.test(r3.hit.cls + ' '), / tfill( |$)/.test(r3.hit.cls), / ttick( |$)/.test(r3.hit.cls)], [true, true, false]);
+      s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+      const pc = {};
+      (s.vals.pgt.pop.facts || []).forEach((x) => { pc[x.k] = x.cls; });
+      s.eq('said, in the off-track color', [popFacts(s).Pace, popFacts(s)['Target score'], pc['Target score']], ['Its planned end reached, not met', '10, off track', 'tx-bad']);
+      s.c.closeMenus(); s.render();
+      /* met, even past its end: on track */
+      P().kpiUpdates.push({ id: 'UPD-T-FC-02-b', kpiId: 'KPI-T-FC-02', value: 0.62, timestamp: s.c.now() + 1000, note: '' });
+      s.c.D.version++; s.render();
+      s.eq('met past its end: on track', / t-ok /.test(row(s, 'initiative:INIT-FC-02').hit.cls + ' '), true);
+      s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+      s.eq('said', [popFacts(s)['Target score'], popFacts(s).Pace], ['100, on track', 'Its target met']);
+      s.c.closeMenus(); s.render();
+      /* a second target, not read: counted as 0 once the first is read; two targets named */
+      s.c.D.today = TODAY;
+      P().kpis.push({ id: 'KPI-T-FC-02-2', objectiveId: null, hostType: 'initiative', hostId: 'INIT-FC-02', name: 'Hours at 30% RH', targetType: 'demonstration', direction: 'up', target: 500, unit: 'h', isDefiner: true, groupId: null });
+      s.c.D.version++; s.render();
+      s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+      s.eq('two targets, one read at 100: 50', [popFacts(s)['Target score'], popFacts(s)['Colored by']], ['50, on track', 'Its 2 targets, against its planned dates']);
+      s.c.closeMenus(); s.render();
+      P().kpiUpdates = P().kpiUpdates.filter((u) => u.kpiId !== 'KPI-T-FC-02');
+      s.c.D.version++; s.render();
+      s.fire(hitEl(s, 'initiative:INIT-FC-02'), 'onClick');
+      s.eq('neither read: its objectives, both targets named', [popFacts(s)['Target score'], popFacts(s)['Colored by']], ['2 targets, no reading yet', 'Its objectives, until a target has a reading']);
+      s.c.closeMenus(); s.render();
+    } finally {
+      const was = JSON.parse(P0);
+      P().kpis = was.k; P().kpiUpdates = was.u; s.c.D.today = TODAY; s.c.D.version++; s.render();
+    }
+    s.clean('unread then read');
+  });
+  s.step('no planned dates: by its target score alone, the score bands', () => {
+    const i = P().initiatives.find((x) => x.id === 'INIT-BD-01'), keep = [i.plannedStart, i.plannedEnd];
+    try {
+      i.plannedStart = null; i.plannedEnd = null;
+      s.c.D.version++; s.render();
+      const u = row(s, 'initiative:INIT-BD-01');
+      s.eq('Utility pilot program undated: 33 is off track by the score bands, filled, no tick', [/ t-bad /.test(u.hit.cls + ' '), / tfill( |$)/.test(u.hit.cls), / ttick( |$)/.test(u.hit.cls)], [true, true, false]);
+      s.fire(hitEl(s, 'initiative:INIT-BD-01'), 'onClick');
+      s.eq('said', [popFacts(s)['Target score'], popFacts(s).Pace, popFacts(s)['Colored by']], ['33, off track', 'No planned dates, so by its score alone', 'Its target: no planned dates, so by its score alone']);
+      s.c.closeMenus(); s.render();
+    } finally { i.plannedStart = keep[0]; i.plannedEnd = keep[1]; s.c.D.version++; s.render(); }
+    s.clean('undated');
+  });
+  s.step('tentative: hatched, no fill, its own scores uncolored; the legend line only while a bar is filled', () => {
+    P().commitState = [{ id: 'CMT-INIT-EL-01-1', kind: 'initiative', itemId: 'INIT-EL-01', status: 'tentative', act: 'made', day: TODAY, by: 'corey@celadyne.com', basis: 'grant' }];
+    s.c.D.version++; s.render();
+    const t = row(s, 'initiative:INIT-EL-01');
+    s.eq('Tera, tentative: hatched, not filled', [/ tent( |$)/.test(t.hit.cls), t.hit.cls.indexOf('tfill') < 0, /--tf/.test(t.hit.style)], [true, true, false]);
+    s.fire(hitEl(s, 'initiative:INIT-EL-01'), 'onClick');
+    const cls = {};
+    (s.vals.pgt.pop.facts || []).forEach((x) => { cls[x.k] = x.cls; });
+    s.eq('its own target score, uncolored, and nothing colors it', [popFacts(s)['Target score'], cls['Target score'], popFacts(s)['Colored by']], ['97, on track', '', undefined]);
+    s.c.closeMenus();
+    P().commitState = [];
+    s.click('Divisions', { within: 'Collapse to' });
+    s.eq('collapsed to divisions: no initiative bar drawn, no legend line', s.vals.pgt.hasTfill, false);
+    s.click('Initiatives', { within: 'Collapse to' });
+    s.eq('initiatives again: the line is back', s.vals.pgt.hasTfill, true);
+    s.clean('tentative');
+  });
+})();
+
 done();
