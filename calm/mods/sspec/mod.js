@@ -929,7 +929,7 @@ function sspecSubMeta(s) {
     if (tp === 'binary') parts.push('binary, ' + (k.current != null ? (Number(k.current) >= 1 ? 'met' : 'not met') : 'unmeasured'));
     else {
       parts.push(tp + (k.target != null && k.target !== '' ? ' ' + (k.direction === 'down' ? '≤' : '≥') + ' ' + F.u(k.target, k.unit) : ''));
-      if (k.current != null) { const sc = RD.scoreEmbeddedKpi(k); parts.push('now ' + F.u(k.current, k.unit) + (sc != null ? ' (' + Math.round(sc) + '%)' : '')); }
+      if (k.current != null) { const sc = RD.scoreEmbeddedKpi(k); parts.push('now ' + F.u(k.current, k.unit) + (sc != null ? ' (' + F.score(sc) + '%)' : '')); }
       else parts.push('unmeasured');
     }
   }

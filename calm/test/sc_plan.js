@@ -17,6 +17,17 @@ const em = () => {
   Object.keys(s.c.D.docs).forEach((k) => { m[k.replace(/^(EXEC|BIZ)-/, '')] = s.c.D.docs[k]; });
   return RD.withPortfolio(P(), Object.assign(m, s.c.D.spec || {}));
 };
+/* a model scored as Product spec's model page scores it (December 16): the portfolio, its division's Product spec
+   document and Execution's documents */
+const modelEm = (mid) => {
+  const m = byId('models', mid), p = m ? byId('products', m.productId) : null;
+  const docs = { DOC: (p && s.c.D.spec['SPEC-' + p.divisionId]) || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] } };
+  Object.keys(s.c.D.docs).forEach((k) => { if (/^EXEC-/.test(k)) docs[k] = s.c.D.docs[k]; });
+  return RD.withPortfolio(P(), docs);
+};
+/* a score's whole number: never rounded up across a band edge (65, 80) or to 100 (December 16) */
+const whole = (v) => { if (v == null || !isFinite(v)) return '—'; const r = Math.round(v); return String(v < 100 && r >= 100 ? 99 : v < 80 && r >= 80 ? 79 : v < 65 && r >= 65 ? 64 : r); };
+const LINKED = require('./linked_kpis');
 const toasts = () => (s.c.state.toasts || []).map((t) => t.text);
 const lastToast = () => { const t = toasts(); return t[t.length - 1] || ''; };
 const hasToast = (txt) => toasts().some((t) => t.indexOf(txt) >= 0);
@@ -434,13 +445,13 @@ fresh();
 s.step('overview numbers match the engine', () => {
   const E = em();
   const comp = RD.rollupCompany(P(), E);
-  s.eq('company', s.vals.pov.company.score, String(Math.round(comp)));
+  s.eq('company', s.vals.pov.company.score, whole(comp));
   s.expect('Mean of division scores');
   const tech = s.vals.pov.units.find((u) => u.id === 'UNIT-TECHNI');
-  s.eq('unit score', tech.score, String(Math.round(RD.rollupUnit('UNIT-TECHNI', P(), E))));
+  s.eq('unit score', tech.score, whole(RD.rollupUnit('UNIT-TECHNI', P(), E)));
   const fc = tech.divs.find((d) => d.id === 'DIV-FC');
-  s.eq('division overall', fc.score, String(Math.round(RD.rollupDivision('DIV-FC', P(), E))));
-  s.eq('per quarter', fc.qs.map((q) => q.q + ' ' + q.score), RD.boundsOf('division', 'DIV-FC', P()).map((q) => { const v = RD.score('division', 'DIV-FC', P(), E, q); return q.replace(/^(\d{4})Q(\d)$/, 'Q$2 $1') + ' ' + (v == null ? '—' : String(Math.round(v))); }));
+  s.eq('division overall', fc.score, whole(RD.rollupDivision('DIV-FC', P(), E)));
+  s.eq('per quarter', fc.qs.map((q) => q.q + ' ' + q.score), RD.boundsOf('division', 'DIV-FC', P()).map((q) => { const v = RD.score('division', 'DIV-FC', P(), E, q); return q.replace(/^(\d{4})Q(\d)$/, 'Q$2 $1') + ' ' + whole(v); }));
   const c = { 'on-track': 0, 'at-risk': 0, 'off-track': 0, 'no-band': 0 };
   P().objectives.filter((o) => o.divisionId === 'DIV-FC').forEach((o) => { c[RD.band(RD.objectiveScore(o.id, E))]++; });
   s.eq('status mix', fc.mix.map((x) => x.n), [c['on-track'], c['at-risk'], c['off-track'], c['no-band']].map(String));
@@ -494,7 +505,7 @@ s.step('overview active work', () => {
   s.eq('milestone targets defined in Planning show (fixed)', ms.kpis.map((k) => k.name + ' ' + k.cur), ['Continuous run length 32 m']);
   const el = g[1];
   s.eq('EL blocks: own products', el.blocks.map((b) => b.label), ['Tera stack', 'Tera system']);
-  s.eq('model tile conformance', el.blocks[0].models[0].conf, Math.round(RD.objectiveScore('MDL-EL-1-1', s.c.D.spec)) + '%');
+  s.eq('model tile conformance', el.blocks[0].models[0].conf, whole(RD.objectiveScore('MDL-EL-1-1', modelEm('MDL-EL-1-1'))) + '%');
   const lock = el.blocks[0].objs.find((o) => o.id === 'OBJ-EL-2026Q4-02');
   s.eq('behind count', lock.behind, '1 behind');
   s.eq('BD unclassified', g[2].blocks.map((b) => b.label), ['Unclassified']);
@@ -521,7 +532,7 @@ s.step('overview detail sheets', () => {
   const d = s.vals.pov.detail;
   s.eq('objective detail', d.title, 'Qualify the 10-cell short stack for durability testing');
   s.eq('gates head', d.gateHead, 'Stage-gates, 1 of 5 passed');
-  s.ok(d.gateRows.some((g) => g.isGate && g.kpi.indexOf('Leak test at 30 bar') === 0), 'gate KPI text');
+  s.ok(d.gateRows.some((g) => g.isGate && g.kpis.some((t) => t.text === 'Leak test at 30 bar: Pass')), 'gate KPI text: a pass/fail target reads Pass');
   s.eq('schedule planned end', d.sched[0].v, 'Dec 18, 2026');
   s.expect('Open in Execution');
   s.ok(s.all('Open in Execution')[0].attrs.href === 'Main.dc.html', 'links to Execution');
@@ -543,7 +554,7 @@ s.step('overview detail sheets', () => {
   s.expect('No initiatives are running late.');
   s.c.closeAllSheets(); s.render();
   s.click('Open details for model Tera 25-30-R5');
-  s.eq('model detail', s.vals.pov.detail.specHead, 'Product specifications, ' + Math.round(RD.objectiveScore('MDL-EL-1-1', s.c.D.spec)) + '% conformance');
+  s.eq('model detail', s.vals.pov.detail.specHead, 'Product specifications, ' + whole(RD.objectiveScore('MDL-EL-1-1', modelEm('MDL-EL-1-1'))) + '% conformance');
   s.ok(s.vals.pov.detail.comps.length === 4, 'components');
   s.click('Open in Product spec');
   s.ok(s.c.takeHandoff('spec').model === 'MDL-EL-1-1', 'hands off the model');
@@ -555,6 +566,128 @@ s.step('overview detail sheets', () => {
   s.eq('editor from the detail', s.c.sheet().kind, 'ped.edit');
   s.c.closeAllSheets(); s.render();
   s.clean('details');
+});
+
+/* ------------------------------------------------------------------ December 16: models and KPIs as their own pages read them */
+s.step('linked KPIs: a model and its product score on the Overview, Structure and the sheets as Product spec scores them (December 16)', () => {
+  ['chain', 'inherit', 'down', 'sources', 'direct'].forEach((name) => {
+    const L = LINKED[name];
+    fresh();
+    s.c.mutate((D) => L.apply(D), { quiet: true }); s.render();
+    const conf = RD.objectiveScore(L.model, modelEm(L.model)), was = RD.objectiveScore(L.model, s.c.D.spec);
+    s.ok(whole(conf) !== whole(was), name + ': it moves the model (' + whole(was) + ' over the Product spec documents alone, ' + whole(conf) + ' as Product spec scores it)');
+    const tile = s.vals.pov.groups.reduce((a, g) => a.concat(g.blocks.reduce((b, x) => b.concat(x.models), [])), []).find((t) => t.id === L.model);
+    s.eq(name + ': the model’s tile, and the linked specification on it', [tile.conf, tile.specs.find((x) => x.name === L.spec).score], [whole(conf) + '%', String(L.specScore)]);
+    const rows = s.vals.pov.slices.rows;
+    const pc = P().models.filter((m) => m.productId === L.product).map((m) => RD.objectiveScore(m.id, modelEm(m.id))).filter((v) => v != null);
+    s.eq(name + ': Scores by product and model, the model and its product', [rows.find((r) => r.id === L.model).conf.v, rows.find((r) => r.id === L.product).conf.v], [whole(conf) + '%', whole(pc.reduce((a, b) => a + b, 0) / pc.length) + '%']);
+    s.click('Open details for model ' + byId('models', L.model).name);
+    s.eq(name + ': the model’s sheet', [s.vals.pov.detail.specHead, s.vals.pov.detail.specs.find((x) => x.name === L.spec).score], ['Product specifications, ' + whole(conf) + '% conformance', String(L.specScore)]);
+    s.c.closeAllSheets(); s.render();
+    s.click('Open details for ' + byId('divisions', L.div).name);
+    const dm = s.vals.pov.detail.models.find((x) => x.name.indexOf(byId('models', L.model).name) >= 0);
+    s.eq(name + ': the division’s sheet', dm.conf, 'Conformance ' + whole(conf) + '%');
+    s.c.closeAllSheets(); s.render();
+    go('Structure');
+    s.eq(name + ': the Structure tab', s.vals.pst.h.prods.find((r) => r.isModel && r.id === L.model).conf, whole(conf) + '% conformance');
+    /* and Product spec's own page, on its own board, with the same data */
+    const sp = new Sim(FILE.replace('Plan-A', 'Spec-A'));
+    sp.c.mutate((D) => L.apply(D), { quiet: true });
+    sp.c.setState({ divId: L.div, productId: L.product, modelId: L.model }); sp.render();
+    s.eq(name + ': Product spec’s model page says the same', sp.vals.sh.head.score, whole(conf));
+  });
+});
+s.step('Sales readings stay out of a model’s score, as they do in Product spec (December 16)', () => {
+  const L = LINKED.sales;
+  fresh();
+  s.c.mutate((D) => L.apply(D), { quiet: true }); s.render();
+  const tile = s.vals.pov.groups.reduce((a, g) => a.concat(g.blocks.reduce((b, x) => b.concat(x.models), [])), []).find((t) => t.id === L.model);
+  const sp = new Sim(FILE.replace('Plan-A', 'Spec-A'));
+  sp.c.mutate((D) => L.apply(D), { quiet: true });
+  sp.c.setState({ divId: L.div, productId: L.product, modelId: L.model }); sp.render();
+  s.eq('the specification unread, the model where Product spec puts it', [tile.specs.find((x) => x.name === L.spec).score, tile.conf], ['—', sp.vals.sh.head.score + '%']);
+  const spk = s.c.D.spec['SPEC-DIV-EL'].kpis.find((k) => k.id === 'KPI-EL-1-1-9-1'), E = em(), all = [];
+  Object.keys(E).forEach((k) => ((E[k] && E[k].kpis) || []).forEach((x) => all.push(x)));
+  s.eq('…though Sales holds 30 kW for it, which a map with Sales’ documents reads', RD.effValue(spk, all, E), 30);
+});
+s.step('components score on their own targets; a sub-product reads its model’s conformance (December 16)', () => {
+  fresh();
+  s.c.mutate((D) => LINKED.chain.apply(D), { quiet: true }); s.render();
+  s.click('Open details for model Tera 25-30-R5');
+  const E = modelEm('MDL-EL-1-1');
+  const comps = s.c.D.spec['SPEC-DIV-EL'].stageGates.filter((g) => g.objectiveId === 'MDL-EL-1-1' && !g.refModel);
+  s.eq('every component scored as Product spec scores it (they read “—”)', s.vals.pov.detail.comps.map((x) => x.name + ' ' + x.score), comps.map((g) => g.name + ' ' + whole(RD.hostScore('component', g.id, E))));
+  s.eq('…the sample’s four', s.vals.pov.detail.comps.map((x) => x.score), ['96', '100', '80', '48']);
+  s.c.closeAllSheets(); s.render();
+  s.click('Open details for model Tera 250 kW skid');
+  s.eq('a sub-product, its model’s conformance with the linked specification', s.vals.pov.detail.subs.map((x) => x.score), [whole(RD.objectiveScore('MDL-EL-1-1', E)) + '%']);
+  s.c.closeAllSheets(); s.render();
+});
+s.step('every KPI under its key result and gate, in its own pages’ words (December 16)', () => {
+  fresh();
+  const el = () => s.vals.pov.groups.find((g) => g.id === 'DIV-EL').blocks.reduce((a, b) => a.concat(b.objs), []).find((o) => o.id === 'OBJ-EL-2026Q4-01');
+  /* KR1 has two KPIs, each on 4 of its 10 samples: the row showed the first, at target, beside a red dot */
+  const kr1 = el().krs[0];
+  s.eq('a key result with two KPIs: the count on its row, each KPI under it', [kr1.tgt, kr1.cur, kr1.hasKpis, kr1.kpis.map((k) => k.name)], ['2 KPIs', '', true, ['Cell voltage at 2 A/cm²', 'High-frequency resistance']]);
+  s.eq('…each with its target, value, band and samples', kr1.kpis.map((k) => [k.tgt, k.cur, k.dotCls, k.note].join(' | ')), ['≤ 1.85 V | 1.83 V | dot t-bad | 4 of 10 samples', '≤ 60 mΩ·cm² | 80 mΩ·cm² | dot t-bad | 4 of 10 samples']);
+  s.eq('a key result with one KPI keeps it on its row', [el().krs[2].tgt, el().krs[2].cur, el().krs[2].hasKpis], ['≤ 1%', '0.62%', false]);
+  s.expect('High-frequency resistance');
+  s.expect('4 of 10 samples');
+  /* a linked KPI: its direction and name are its definer's (Stack cost, ≤) */
+  s.c.mutate((D) => {
+    LINKED.down.apply(D);
+    const ex = D.docs['EXEC-DIV-EL'];
+    ex.keyResults.push({ id: 'KR-EL-2026Q4-01-9', objectiveId: 'OBJ-EL-2026Q4-01', statement: 'Stack cost at volume', trackingType: 'kpi' });
+    ex.kpis.push({ id: 'KPI-EL-X-2', objectiveId: 'OBJ-EL-2026Q4-01', hostType: 'keyResult', hostId: 'KR-EL-2026Q4-01-9', linkParent: 'KPI-EL-1-1-8-1', linkType: 'contribute', linkPriority: 0, name: null, direction: null, unit: null, target: null, order: 0 });
+    ex.kpiUpdates.push({ id: 'U-X-2', kpiId: 'KPI-EL-X-2', value: 300, timestamp: (D.today - 1) * 86400000, note: '' });
+    ex.kpis.unshift({ id: 'KPI-EL-X-3', objectiveId: 'OBJ-EL-2026Q4-01', hostType: 'stageGate', hostId: 'SG-EL-2026Q4-01-1', linkParent: 'KPI-PRD-EL-1-2', linkType: 'contribute', linkPriority: 0, name: null, direction: null, unit: null, target: null, order: -1 });
+    ex.kpiUpdates.push({ id: 'U-X-3', kpiId: 'KPI-EL-X-3', value: 380, timestamp: (D.today - 1) * 86400000, note: '' });
+  }, { quiet: true });
+  s.render();
+  const kr9 = el().krs.find((r) => r.name === 'Stack cost at volume');
+  s.eq('a linked KPI with no direction of its own: its definer’s, ≤', [kr9.tgt, kr9.cur, kr9.dotCls], ['≤ 450 $/kW', '300 $/kW', 'dot t-ok']);
+  s.click('Open details for Qualify the 10-cell short stack for durability testing');
+  const rows = s.vals.pov.detail.gateRows.filter((g) => g.isGate);
+  s.eq('a gate’s targets, every one: a linked one by its definer’s name, a pass/fail one Pass', rows.find((g) => g.label === 'Build and leak-test the stack').kpis.map((t) => t.text), ['Stack cost: 380 $/kW against ≤ 400 $/kW', 'Leak test at 30 bar: Pass']);
+  s.eq('…both targets of the durability screen, with its samples', rows.find((g) => g.label === 'Durability screen, 500 h').kpis.map((t) => t.text), ['Voltage decay rate: 8.43 µV/h against ≤ 10 µV/h, 3 of 6 samples', 'H₂ in O₂ after 500 h: 0.71% against ≤ 1%']);
+  s.eq('the sheet’s key results as the tile’s', s.vals.pov.detail.krs.map((r) => r.tgt), el().krs.map((r) => r.tgt));
+  s.expect('Stack cost: 380 $/kW against ≤ 400 $/kW');
+  s.c.closeAllSheets(); s.render();
+});
+s.step('a score never reads as a better band, or as met, than it is (December 16)', () => {
+  fresh();
+  /* a key result at 79.8% done: the objective with it alone reads 79 at risk, not 80 */
+  s.c.mutate((D) => {
+    const ex = D.docs['EXEC-DIV-EL'];
+    ex.keyResults = ex.keyResults.filter((r) => r.objectiveId !== 'OBJ-EL-2026Q4-02' || r.id === 'KR-EL-2026Q4-02-1');
+    ex.keyResults.find((r) => r.id === 'KR-EL-2026Q4-02-1').progress = 79.8;
+  }, { quiet: true });
+  s.render();
+  const sc = RD.objectiveScore('OBJ-EL-2026Q4-02', em());
+  const o = s.vals.pov.groups.find((g) => g.id === 'DIV-EL').blocks.reduce((a, b) => a.concat(b.objs), []).find((x) => x.id === 'OBJ-EL-2026Q4-02');
+  s.eq('79.8 reads 79, at risk', [Math.round(sc * 10) / 10, o.score, o.word, o.pct], [79.8, '79', 'At risk', '79%']);
+  /* a model at 79.6% conformance reads 79 on its tile, its rows, its sheets, Structure and its lineage */
+  fresh();
+  s.c.mutate((D) => {
+    const sp = D.spec['SPEC-DIV-EL'], keep = sp.keyResults.find((k) => k.objectiveId === 'MDL-EL-1-1');
+    sp.keyResults = sp.keyResults.filter((k) => k.objectiveId !== 'MDL-EL-1-1' || k === keep);
+    Object.assign(keep, { trackingType: 'percentage', progress: 79.6 });
+  }, { quiet: true });
+  s.render();
+  const mname = byId('models', 'MDL-EL-1-1').name;
+  const mt = s.vals.pov.groups.reduce((a, g) => a.concat(g.blocks.reduce((b, x) => b.concat(x.models), [])), []).find((t) => t.id === 'MDL-EL-1-1');
+  s.eq('a model at 79.6: its tile and its row in Scores by product and model', [Math.round(RD.objectiveScore('MDL-EL-1-1', modelEm('MDL-EL-1-1')) * 10) / 10, mt.conf, s.vals.pov.slices.rows.find((r) => r.id === 'MDL-EL-1-1').conf.v], [79.6, '79%', '79%']);
+  s.click('Open details for model ' + mname);
+  s.eq('…its sheet', s.vals.pov.detail.specHead, 'Product specifications, 79% conformance');
+  s.c.closeAllSheets(); s.render();
+  s.click('Open details for ' + byId('divisions', 'DIV-EL').name);
+  s.eq('…its division’s sheet', s.vals.pov.detail.models.find((x) => x.name.indexOf(mname) >= 0).conf, 'Conformance 79%');
+  s.c.closeAllSheets(); s.render();
+  go('Structure');
+  s.eq('…the Structure tab', s.vals.pst.h.prods.find((r) => r.isModel && r.id === 'MDL-EL-1-1').conf, '79% conformance');
+  s.click('Tera stack', { within: 'Products' });
+  s.expect('Pilot, 79% conformance, used in 1 model');
+  s.c.closeAllSheets(); s.render();
 });
 
 /* ------------------------------------------------------------------ editor: every entity */

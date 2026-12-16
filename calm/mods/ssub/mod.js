@@ -75,7 +75,9 @@ const SSUB = {
       const kr = (rd.doc.keyResults || []).find((r) => r.id === member.refKr);
       if (kr) {
         name = kr.statement || name;
-        const RAK = SSUB.akOf(rd.doc, P), REM = RD.withPortfolio(P, { REF: rd.doc });
+        /* with Execution's documents and KPIs, as the model's own page reads them (December 16): a reading that reaches
+           the specification from a key result or a gate read "No reading" here while its page scored it */
+        const RAK = SSUB.akOf(rd.doc, P).concat(C.execKpis()), REM = RD.withPortfolio(P, Object.assign({ REF: rd.doc }, C.execDocs()));
         const pk = SSUB.primary(rd.doc, kr.id, RAK);
         if (pk) {
           dir = RD.kpiDirection(pk, RAK) || 'up'; unit = RD.kpiUnit(pk, RAK) || '';

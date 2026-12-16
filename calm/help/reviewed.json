@@ -5,8 +5,8 @@
     "words": "c7ddac0c0151288c"
   },
   "apps/mine": {
-    "code": "e613fa9a75d28cc8",
-    "day": "2026-12-15",
+    "code": "fecb183881169555",
+    "day": "2026-12-16",
     "words": "31aa1bfbc3ff0eda"
   },
   "apps/orders": {
@@ -15,13 +15,13 @@
     "words": "ea131cf19b96b1ce"
   },
   "apps/plan": {
-    "code": "15a7e0411a000340",
-    "day": "2026-12-15",
+    "code": "5c6fc33c36d3037e",
+    "day": "2026-12-16",
     "words": "7f4009530afb24d0"
   },
   "apps/spec": {
-    "code": "dc83e9e8e24f83dc",
-    "day": "2026-12-09",
+    "code": "9b05ec5ba06ee81b",
+    "day": "2026-12-16",
     "words": "376e3214f243d0f3"
   },
   "apps/usage": {
@@ -40,8 +40,8 @@
     "words": "0322939ab68a4918"
   },
   "mods/gates": {
-    "code": "13a3859976be6a4c",
-    "day": "2026-12-09",
+    "code": "c6dda9528d831c41",
+    "day": "2026-12-16",
     "words": "05b30986a9457160"
   },
   "mods/help": {
@@ -60,13 +60,13 @@
     "words": "128867a35eb24449"
   },
   "mods/kpi": {
-    "code": "a6cccd05d96fcb19",
-    "day": "2026-12-09",
+    "code": "4744599519ac61ef",
+    "day": "2026-12-16",
     "words": "677c4ac78e94e605"
   },
   "mods/kr": {
-    "code": "d4119045f7f0e2d6",
-    "day": "2026-12-09",
+    "code": "99691c43b39bc162",
+    "day": "2026-12-16",
     "words": "fe7fc1c4df5958a8"
   },
   "mods/okrl": {
@@ -75,18 +75,18 @@
     "words": "dba8b4a48288f341"
   },
   "mods/ord": {
-    "code": "126ddccbeec901d4",
-    "day": "2026-12-09",
+    "code": "0731df3489066f5b",
+    "day": "2026-12-16",
     "words": "e5d58f3792ba93a7"
   },
   "mods/ped": {
-    "code": "d9c9bb3111a6118f",
-    "day": "2026-12-15",
+    "code": "9a1cd734e0b13d82",
+    "day": "2026-12-16",
     "words": "47e0f1c1eb17da69"
   },
   "mods/pex": {
-    "code": "5b6159e1a3851904",
-    "day": "2026-12-15",
+    "code": "e34af06d378be1ba",
+    "day": "2026-12-16",
     "words": "20cb58ae4582d887"
   },
   "mods/pgt": {
@@ -105,13 +105,13 @@
     "words": "a67e9c8935bd9db8"
   },
   "mods/pov": {
-    "code": "4f0f652143befe74",
-    "day": "2026-12-09",
+    "code": "600ee9643b5a007f",
+    "day": "2026-12-16",
     "words": "282cdd1cb6b71e25"
   },
   "mods/pst": {
-    "code": "97bba63d90720bf8",
-    "day": "2026-12-15",
+    "code": "bc6f689049e3ac10",
+    "day": "2026-12-16",
     "words": "365aab124c89100d"
   },
   "mods/ptg": {
@@ -130,8 +130,8 @@
     "words": "ca8ed3a18b190deb"
   },
   "mods/review": {
-    "code": "69a53803099ed285",
-    "day": "2026-12-09",
+    "code": "607abb00e36c2106",
+    "day": "2026-12-16",
     "words": "085f97c458c9ede2"
   },
   "mods/scomp": {
@@ -140,8 +140,8 @@
     "words": "e7d0e09ae95e3b5d"
   },
   "mods/sspec": {
-    "code": "fac236eedfc33e08",
-    "day": "2026-12-09",
+    "code": "61d93ddaa8c586f4",
+    "day": "2026-12-16",
     "words": "20527c319cef855a"
   },
   "mods/ssrc": {
@@ -150,8 +150,8 @@
     "words": "2a79fd1457ed0b14"
   },
   "mods/ssub": {
-    "code": "ba0bbf9b02797a8d",
-    "day": "2026-12-09",
+    "code": "007a264a8fb72418",
+    "day": "2026-12-16",
     "words": "a268504d8cebb033"
   },
   "mods/step": {

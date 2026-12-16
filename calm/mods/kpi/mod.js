@@ -706,7 +706,7 @@ const KPI = (function () {
       borrowed, borrowText: borrowed ? 'This KPI borrows the sample of “' + (srcK ? RD.kpiName(srcK, P) : src) + '”. Readings added here go to that sample.' : '',
       partial: !!pp.partial,
       pt: pp.partial ? {
-        score: String(Math.round(s)), scoreCls: 'strong tx-' + F.band(s),
+        score: F.score(s), scoreCls: 'strong tx-' + F.band(s),
         raw: Math.round(pp.raw) + ' without discount',
         fill: 'width: ' + Math.max(0, Math.min(100, s)) + '%', fillCls: 'fill ' + F.tone(F.band(s)),
         hatch: 'left: ' + Math.max(0, Math.min(100, s)) + '%; width: ' + hatchW + '%',

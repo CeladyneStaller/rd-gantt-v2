@@ -179,7 +179,7 @@ function krBase(C, ctx, kr, tag) {
     capText = 'No objective dates, score only'; capTone = 'none';
   }
   const statement = kr.statement || kr.id;
-  const score = att == null ? '—' : String(Math.round(att));
+  const score = att == null ? '—' : F.score(att);
   return {
     id: kr.id, k: kr.id, tag: tag, statement: statement,
     att: att, el: el, band: band, tone: tone, smp: smp, raw: raw,
@@ -346,7 +346,7 @@ function krDrawer(C, ctx, kr, ro) {
   const lo = kr.leftOut && typeof kr.leftOut === 'object' ? Object.keys(kr.leftOut) : [];
   return {
     orders: orders, plain: !orders,
-    progress: score == null ? '—' : Math.round(score) + '%',
+    progress: score == null ? '—' : F.score(score) + '%',
     ordNote: orders ? 'Each step from an order is done when its order ' + (same && fm ? fm.atWords : 'reaches its step') + (partial ? (at === 'paid' && same ? ', with credit by the share paid' : at === 'shipped' && same ? ', with credit by units shipped' : ', with partial credit as it gets there') : '') +
       '. These steps follow their orders and can’t be ticked by hand; on the Gantt they sit on their due dates.' + (kr.orderWeight === 'value' ? ' Weighed by the orders’ value.' : '') : '',
     leftOut: lo.map((id) => ({ k: 'lo-' + id, text: ((typeof ORDERS !== 'undefined' && C.D.orders && C.D.orders.orders && C.D.orders.orders[id] && typeof ORD !== 'undefined') ? ORD.label(C.D.orders.orders[id]) : 'An order') + ' left out: ' + (kr.leftOut[id].reason || 'by hand') })),

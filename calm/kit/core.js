@@ -123,7 +123,13 @@ const F = (function () {
     },
     /* value with unit: 1.84 'V' -> '1.84 V'; '%' and '°C' attach without a space */
     u(v, unit) { const s = F.n(v); if (s === '—') return s; if (!unit) return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; },
-    score(s) { return s == null || !isFinite(s) ? '—' : String(Math.round(s)); },
+    /* a score as a whole number (December 16): never rounded up into a better band or to 100, so the number agrees with
+       its band and with "met". 79.8 reads 79 (at risk), 64.6 reads 64 (off track), 99.7 reads 99 */
+    score(s) {
+      if (s == null || !isFinite(s)) return '—';
+      const r = Math.round(s);
+      return String(r > s && (r >= 100 || RD.band(r) !== RD.band(s)) ? r - 1 : r);
+    },
     pct(x) { return x == null || !isFinite(x) ? '—' : Math.round(x) + '%'; },
     plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); },
     list(items) { const a = items.filter(Boolean); if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; },
@@ -540,6 +546,26 @@ class Component extends DCLogic {
     this._ems.push({ P: P, spec: spec, ks: ks, docs: Object.assign({}, d), em: em });
     if (this._ems.length > 8) this._ems.shift();
     return em;
+  }
+  /* Execution's documents (EXEC-…, by id) and their KPIs, as Product spec reads them (December 4): read only, kept while
+     the data is unchanged. Sales' documents are not among them: Product spec reads none. */
+  execDocs() {
+    return this.keep('kit.execDocs', () => {
+      const D = this.D, out = {};
+      Object.keys(D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id) && D.docs[id]) out[id] = D.docs[id]; });
+      return out;
+    });
+  }
+  execKpis() { return this.keep('kit.execKpis', () => { const ex = this.execDocs(); return [].concat.apply([], Object.keys(ex).map((id) => ex[id].kpis || [])); }); }
+  /* The map a model of division divId is scored over, in Planning and Product spec alike (December 16): the portfolio,
+     that division's Product spec document and Execution's documents, as Product spec's model page reads them. A
+     specification's target, unit and direction from a product KPI, and the readings that reach it from key results,
+     gates and objective KPIs, all count. Planning used the Product spec documents alone, which saw none of them. */
+  modelMap(divId) {
+    return this.keep('kit.modelMap:' + (divId || ''), () => {
+      const D = this.D, doc = (D.spec || {})['SPEC-' + divId] || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] };
+      return RD.withPortfolio(D.portfolio, Object.assign({ DOC: doc }, this.execDocs()));
+    });
   }
   /* The engine memo's stamp: this data object, its version (every change bumps it: C.mutate, every document NET
      installs, a gate passed) and today. A new stamp drops everything the memo kept. */

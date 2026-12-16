@@ -161,7 +161,7 @@ function pstHier(C, ctx) {
     }, t, pstMenu(C, ctx, 'product', p)));
     if (!t.isOpen) return;
     models.forEach((m) => {
-      const conf = pedModelConf(D, m.id);
+      const conf = pedModelConf(C, m.id);
       prows.push(Object.assign({
         isProd: false, isModel: true, id: m.id, name: m.name || m.id, cls: 'pst-crow',
         div: '', code: '', order: PLAN.ord(m) === 1e9 ? '—' : String(m.order),
@@ -170,7 +170,7 @@ function pstHier(C, ctx) {
         typeCls: !ORD.modelKind(P, m.id) ? 'sub' : ORD.isByModel(P, p.id) ? 'tag pst-ty' : 'sub pst-inh',
         typeTitle: ORD.isByModel(P, p.id) ? 'Its own type' : 'From its product, ' + (p.name || p.id),
         lineage: lineage('model', m.id),
-        hasConf: conf != null, conf: conf != null ? Math.round(conf) + '% conformance' : '', confCls: 'sub tx-' + PLAN.tone(RD.band(conf))
+        hasConf: conf != null, conf: conf != null ? F.score(conf) + '% conformance' : '', confCls: 'sub tx-' + PLAN.tone(RD.band(conf))
       }, pstMenu(C, ctx, 'model', m)));
     });
   });

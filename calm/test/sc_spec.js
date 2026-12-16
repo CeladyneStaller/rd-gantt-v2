@@ -23,7 +23,8 @@ const emOf = (s, k) => RD.withPortfolio(s.c.D.portfolio, Object.assign({ DOC: do
 const akOf = (s, k) => { const d = docOf(s, k); const pk = s.c.D.portfolio.kpis || []; const ex = execOf(s); return (pk.length ? d.kpis.concat(pk) : d.kpis).concat(...Object.keys(ex).map((id) => ex[id].kpis || [])); };
 const toasts = (s) => s.vals.ui.toasts.map((t) => t.text);
 const saw = (s, text) => toasts(s).some((t) => t.indexOf(text) >= 0);
-const R = (v) => (v == null ? '—' : String(Math.round(v)));
+/* a whole number, never rounded up across a band edge (65, 80) or to 100 (December 16) */
+const R = (v) => { if (v == null) return '—'; const r = Math.round(v); return String(v < 100 && r >= 100 ? 99 : v < 80 && r >= 80 ? 79 : v < 65 && r >= 65 ? 64 : r); };
 const kpi = (s, id, k) => docOf(s, k).kpis.find((x) => x.id === id);
 const kr = (s, id, k) => docOf(s, k).keyResults.find((x) => x.id === id);
 const top = (s) => { const sh = s.c.state.sheets || []; return sh.length ? sh[sh.length - 1] : null; };
@@ -34,7 +35,8 @@ const sheetKind = (s) => (top(s) ? top(s).kind : '');
   const s = fresh();
   s.step('header, tree and breadcrumb', () => {
     s.clean('initial render');
-    s.ok(s.all((el) => el.tag === 'a' && el.attrs.href === 'https://celadynestaller.github.io/CeladyneHQ/' && el.attrs.title === 'Back to all apps').length === 1, 'hub link goes to CeladyneHQ, titled "Back to all apps"');
+    s.ok(s.all((el) => el.tag === 'a' && el.attrs.href === 'https://celadynestaller.github.io/CeladyneHQ/' && el.attrs['aria-label'] === 'Back to all apps' && el.attrs['data-help'] === 'spec.home' && !('title' in el.attrs)).length === 1,
+      'hub link goes to CeladyneHQ, labelled "Back to all apps", its card the tooltip (help’s patch 2)');
     const crumb = s.all((el) => el.tag === 'nav' && el.attrs['aria-label'] === 'Breadcrumb')[0];
     s.ok(/Electrolyzer \/ Tera stack \/ Tera 25-30-R5/.test(require('./dc').textOf(crumb)), 'breadcrumb shows Division / Product / Model');
     const tree = require('./dc').textOf(s.all((el) => el.tag === 'nav' && el.attrs['aria-label'] === 'Products')[0]);
@@ -498,7 +500,7 @@ const sheetKind = (s) => (top(s) ? top(s).kind : '');
     s.clean('after linking');
   });
 }
-function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k = ctx.doc.kpis.find((x) => x.id === kpiId); s.c.openSheet('sspec.metric', { hostType: k.hostType, hostId: k.hostId, kpiId }, {}); s.render(); s.c.closeSheet(); s.render(); s.find((el) => el.tag === 'tr' && el.attrs['data-k'] === kpiId); s.click((el) => el.attrs.title === 'Edit metric' && el.parent && el.parent.parent && el.parent.parent.parent && el.parent.parent.parent.attrs['data-k'] === kpiId); }
+function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k = ctx.doc.kpis.find((x) => x.id === kpiId); s.c.openSheet('sspec.metric', { hostType: k.hostType, hostId: k.hostId, kpiId }, {}); s.render(); s.c.closeSheet(); s.render(); s.find((el) => el.tag === 'tr' && el.attrs['data-k'] === kpiId); s.click('key:sspec.metricOpen@' + kpiId); }
 
 /* ====================================================================== linking: anchors, imports, range overrides, empty */
 {
@@ -561,7 +563,7 @@ function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k =
     const mem = docOf(s, 'SPEC-DIV-FC').kpis.find((k) => k.hostId === 'KR-FC-1-1-5' && k.linkParent === 'KPI-FC-1-1-2-1');
     s.ok(!!mem, 'range member made');
     s.click('More actions for Membrane thickness on the coated roll', { within: mem.id });
-    s.click('Edit link', { within: mem.id, tag: 'button', nth: 1 });
+    s.click('key:sspec.metricEdit@' + mem.id);   // the menu's Edit link (the name's title went to its card: help's patch 2)
     s.eq('range override fields', s.vals.sspec.overrideSheet.isRange, true);
     s.type('Override low', '11.8');
     s.type('Override high', '12.2');
@@ -966,7 +968,7 @@ function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k =
     s.click('Unlink', { within: m.id });
     s.eq('unlinked', kpi(s, m.id).linkParent, null);
     s.click('More actions for Rated stack power', { within: m.id });
-    s.click('Edit metric', { within: m.id, nth: 1 });
+    s.click('key:sspec.metricEdit@' + m.id);   // the menu's Edit metric (the name's title went to its card: help's patch 2)
     s.eq('now edits as a plain metric', sheetKind(s), 'sspec.metric');
     s.c.closeAllSheets(); s.render();
   });
@@ -1198,6 +1200,36 @@ function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k =
     s.eq('back to the component sheet', s.c.state.sheets.length, 1);
     s.c.closeAllSheets(); s.render();
     s.clean('component tables');
+  });
+}
+{
+  /* December 16: Product spec read another division's models, its item cards for them and its sub-product rows over its
+     documents and the portfolio alone, so a reading that reaches a specification from Execution counted on the model's
+     own page and nowhere else: Tera 25-30-R5 read 95 with Electrolyzer picked and 75 with Fuel Cell */
+  const LINKED = require('./linked_kpis');
+  const s = fresh();
+  s.step('another division’s models, the item cards and the sub-product rows read Execution’s documents too (December 16)', () => {
+    s.c.mutate((D) => LINKED.chain.apply(D), { quiet: true });
+    s.c.setState({ divId: 'DIV-EL', productId: 'PRD-EL-1', modelId: 'MDL-EL-1-1' }); s.render();
+    const page = s.vals.sh.head.score;
+    s.eq('the model’s page: the linked specification counts', page, R(RD.objectiveScore('MDL-EL-1-1', emOf(s, 'SPEC-DIV-EL'))));
+    const side = (div) => {
+      s.c.setState({ divId: div, productId: '', modelId: '' }); s.render();
+      const m = s.vals.sh.tree.reduce((a, g) => a.concat(...g.products.map((p) => p.models)), []).find((x) => x.id === 'MDL-EL-1-1');
+      return m.meta;
+    };
+    s.eq('the sidebar says the same whichever division is picked', [side('DIV-EL'), side('DIV-FC')], [page, page]);
+    const I = s.ns.ITEMS;
+    const card = I.card(s.c, 'model', 'MDL-EL-1-1', { key: '', page: '', app: 'spec' });
+    s.eq('…and its item card, with Fuel Cell picked', card.parts[0].num, page);
+    s.c.setState({ divId: 'DIV-EL', productId: 'PRD-EL-2', modelId: 'MDL-EL-2-1' }); s.render();
+    s.ok(s.see('Stack power at rated load ≥ 100% 100% Inherits 100'), 'a sub-product row: the specification’s score from Execution’s reading (it said “No reading”)');
+  });
+  s.step('a sub-product row reads an Execution KPI linked straight to its specification (December 16)', () => {
+    const d = fresh();
+    d.c.mutate((D) => LINKED.direct.apply(D), { quiet: true });
+    d.c.setState({ divId: 'DIV-EL', productId: 'PRD-EL-2', modelId: 'MDL-EL-2-1' }); d.render();
+    s.ok(d.see('Stack power at rated load ≥ 25 kW 26.5 kW Inherits 100'), 'the reading posted in Execution, 26.5 kW, against its own target (it said “No reading”)');
   });
 }
 function SSPEC_link(s) { const b = s.all((el) => el.on.onClick && /Link a metric/.test((el.attrs['aria-label'] || '') + ' ' + textOf(el)), { within: 'Editor' })[0]; if (b) s.fire(b, 'onClick'); }

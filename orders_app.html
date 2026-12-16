@@ -7402,7 +7402,13 @@ const F = (function () {
     },
     /* value with unit: 1.84 'V' -> '1.84 V'; '%' and '°C' attach without a space */
     u(v, unit) { const s = F.n(v); if (s === '—') return s; if (!unit) return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; },
-    score(s) { return s == null || !isFinite(s) ? '—' : String(Math.round(s)); },
+    /* a score as a whole number (December 16): never rounded up into a better band or to 100, so the number agrees with
+       its band and with "met". 79.8 reads 79 (at risk), 64.6 reads 64 (off track), 99.7 reads 99 */
+    score(s) {
+      if (s == null || !isFinite(s)) return '—';
+      const r = Math.round(s);
+      return String(r > s && (r >= 100 || RD.band(r) !== RD.band(s)) ? r - 1 : r);
+    },
     pct(x) { return x == null || !isFinite(x) ? '—' : Math.round(x) + '%'; },
     plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); },
     list(items) { const a = items.filter(Boolean); if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; },
@@ -7819,6 +7825,26 @@ class Component extends DCLogic {
     this._ems.push({ P: P, spec: spec, ks: ks, docs: Object.assign({}, d), em: em });
     if (this._ems.length > 8) this._ems.shift();
     return em;
+  }
+  /* Execution's documents (EXEC-…, by id) and their KPIs, as Product spec reads them (December 4): read only, kept while
+     the data is unchanged. Sales' documents are not among them: Product spec reads none. */
+  execDocs() {
+    return this.keep('kit.execDocs', () => {
+      const D = this.D, out = {};
+      Object.keys(D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id) && D.docs[id]) out[id] = D.docs[id]; });
+      return out;
+    });
+  }
+  execKpis() { return this.keep('kit.execKpis', () => { const ex = this.execDocs(); return [].concat.apply([], Object.keys(ex).map((id) => ex[id].kpis || [])); }); }
+  /* The map a model of division divId is scored over, in Planning and Product spec alike (December 16): the portfolio,
+     that division's Product spec document and Execution's documents, as Product spec's model page reads them. A
+     specification's target, unit and direction from a product KPI, and the readings that reach it from key results,
+     gates and objective KPIs, all count. Planning used the Product spec documents alone, which saw none of them. */
+  modelMap(divId) {
+    return this.keep('kit.modelMap:' + (divId || ''), () => {
+      const D = this.D, doc = (D.spec || {})['SPEC-' + divId] || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] };
+      return RD.withPortfolio(D.portfolio, Object.assign({ DOC: doc }, this.execDocs()));
+    });
   }
   /* The engine memo's stamp: this data object, its version (every change bumps it: C.mutate, every document NET
      installs, a gate passed) and today. A new stamp drops everything the memo kept. */
@@ -14655,7 +14681,7 @@ const ITEMS = (function () {
     if (passed) parts.push(part.bar(100, st === 'passed-late' ? 'warn' : 'ok', { left: [{ t: word, b: true }, { t: ' ' + F.dayAuto(g.actualDate, td) }], right: planned }));
     else if (tks.length) {
       parts.push(part.bar(sc == null ? 0 : sc, sc == null ? 'none' : F.band(sc), { hatch: raw,
-        left: [{ t: 'Readiness ' + (sc == null ? '—' : Math.round(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
+        left: [{ t: 'Readiness ' + (sc == null ? '—' : F.score(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
         right: planned }));
     } else parts.push(part.facts([{ k: 'Planned', v: g.plannedDate != null ? F.dayAuto(g.plannedDate, td) : 'No planned date' }, { k: 'Targets', v: 'None yet' }]));
     if (tks.length) parts.push(part.rows('Targets', tks.map((k) => kpiRow(k, pl, em))));
@@ -15146,7 +15172,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-09:hover-help-in-planning-orders-and-product-spec", "date": "2026-12-09", "title": "Hover help in Planning, Orders and Product spec", "apps": ["planning", "orders", "product spec"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do."}, {"id": "2026-12-08:product-types-by-model", "date": "2026-12-08", "title": "Product types by model", "apps": ["planning", "orders", "execution", "sales"], "show": [], "quiet": false, "text": "A product’s type can vary by model, so HP membrane can be sold as membrane, CCM and MEA. An order line takes its model’s type, and Planning’s Structure has a Type column."}, {"id": "2026-12-02:how-an-order-line-was-made", "date": "2026-12-02", "title": "How an order line was made", "apps": ["orders", "execution"], "show": ["exec.tab.orders"], "quiet": false, "text": "The technical update records each CCM, unitized CCM and MEA line’s build: base membrane, coatings, decal presses and catalyst tapes, a row per unit. It writes the line’s production notes as you type."}];
+const HELP_NOTES = [{"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-09:hover-help-in-planning-orders-and-product-spec", "date": "2026-12-09", "title": "Hover help in Planning, Orders and Product spec", "apps": ["planning", "orders", "product spec"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do."}, {"id": "2026-12-08:product-types-by-model", "date": "2026-12-08", "title": "Product types by model", "apps": ["planning", "orders", "execution", "sales"], "show": [], "quiet": false, "text": "A product’s type can vary by model, so HP membrane can be sold as membrane, CCM and MEA. An order line takes its model’s type, and Planning’s Structure has a Type column."}, {"id": "2026-12-02:how-an-order-line-was-made", "date": "2026-12-02", "title": "How an order line was made", "apps": ["orders", "execution"], "show": ["exec.tab.orders"], "quiet": false, "text": "The technical update records each CCM, unitized CCM and MEA line’s build: base membrane, coatings, decal presses and catalyst tapes, a row per unit. It writes the line’s production notes as you type."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -17417,7 +17443,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     stCls: 'st ' + F.tone(stTone), stWord: word,
     hasPartialTag: !!smp.partial,
     hasNote: !!note, note: note, noteCls: noteCls,
-    ready: sc == null ? '—' : Math.round(sc) + '%',
+    ready: sc == null ? '—' : F.score(sc) + '%',
     fillCls: 'fill ' + F.tone(tone), fillStyle: 'width: ' + (sc == null ? 0 : Math.round(K.clamp(sc, 0, 100))) + '%',
     hasHatch: raw != null && sc != null && raw > sc,
     hatchStyle: raw != null && sc != null ? 'left: ' + K.clamp(sc, 0, 100) + '%; width: ' + (K.clamp(raw, 0, 100) - K.clamp(sc, 0, 100)) + '%' : '',
@@ -17654,7 +17680,7 @@ function gxSheetEdit(C, ctx, sh) {
   const sc = RD.stageGateScore(g.id, em);
   const smp = RD.hostSample('stageGate', g.id, em);
   base.kt = gxKT(C, ctx, g.id, { key: 'gsheet:' + g.id, planLocked: plk });
-  base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + Math.round(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
+  base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + F.score(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
   /* commit baseline / release (today's gateSchedRow) */
   const committed = g.baselineDate != null;
   const draftPlanned = gxTxt(v.planned) ? F.fromIso(v.planned) : null;
@@ -19448,7 +19474,7 @@ const ORDERS = (function () {
         return { k: 'uk-' + (x.orderId || x.id), name: ms ? ms.name : (x.name || 'Unnamed step'), due: dd != null ? dW(C, dd) : '—', now: ms ? ms.now : c >= 100 ? 'Done' : c > 0 ? Math.round(c) + '% done' : 'Not done',
           weight: Math.round(eff[i].w) + '%', credit: Math.round(credit === 'partial' ? c : c >= 100 ? 100 : 0) + '%', cls: list.some((o) => o.id === x.orderId) ? 'ord-ukn' : '' };
       });
-      vm.progress = score == null ? '—' : Math.round(score) + '%';
+      vm.progress = score == null ? '—' : F.score(score) + '%';
       const ps = ob ? ob.plannedStart : null, pe = ob ? ob.plannedEnd : null;
       const el = ps != null && pe != null && pe > ps ? Math.max(0, Math.min(1, (today - ps) / (pe - ps))) * 100 : null;
       const b = RD.keyResultPaceBand(score, ps, pe, today);

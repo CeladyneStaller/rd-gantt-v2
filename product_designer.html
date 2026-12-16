@@ -6886,7 +6886,13 @@ const F = (function () {
     },
     /* value with unit: 1.84 'V' -> '1.84 V'; '%' and '°C' attach without a space */
     u(v, unit) { const s = F.n(v); if (s === '—') return s; if (!unit) return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; },
-    score(s) { return s == null || !isFinite(s) ? '—' : String(Math.round(s)); },
+    /* a score as a whole number (December 16): never rounded up into a better band or to 100, so the number agrees with
+       its band and with "met". 79.8 reads 79 (at risk), 64.6 reads 64 (off track), 99.7 reads 99 */
+    score(s) {
+      if (s == null || !isFinite(s)) return '—';
+      const r = Math.round(s);
+      return String(r > s && (r >= 100 || RD.band(r) !== RD.band(s)) ? r - 1 : r);
+    },
     pct(x) { return x == null || !isFinite(x) ? '—' : Math.round(x) + '%'; },
     plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); },
     list(items) { const a = items.filter(Boolean); if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; },
@@ -7303,6 +7309,26 @@ class Component extends DCLogic {
     this._ems.push({ P: P, spec: spec, ks: ks, docs: Object.assign({}, d), em: em });
     if (this._ems.length > 8) this._ems.shift();
     return em;
+  }
+  /* Execution's documents (EXEC-…, by id) and their KPIs, as Product spec reads them (December 4): read only, kept while
+     the data is unchanged. Sales' documents are not among them: Product spec reads none. */
+  execDocs() {
+    return this.keep('kit.execDocs', () => {
+      const D = this.D, out = {};
+      Object.keys(D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id) && D.docs[id]) out[id] = D.docs[id]; });
+      return out;
+    });
+  }
+  execKpis() { return this.keep('kit.execKpis', () => { const ex = this.execDocs(); return [].concat.apply([], Object.keys(ex).map((id) => ex[id].kpis || [])); }); }
+  /* The map a model of division divId is scored over, in Planning and Product spec alike (December 16): the portfolio,
+     that division's Product spec document and Execution's documents, as Product spec's model page reads them. A
+     specification's target, unit and direction from a product KPI, and the readings that reach it from key results,
+     gates and objective KPIs, all count. Planning used the Product spec documents alone, which saw none of them. */
+  modelMap(divId) {
+    return this.keep('kit.modelMap:' + (divId || ''), () => {
+      const D = this.D, doc = (D.spec || {})['SPEC-' + divId] || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] };
+      return RD.withPortfolio(D.portfolio, Object.assign({ DOC: doc }, this.execDocs()));
+    });
   }
   /* The engine memo's stamp: this data object, its version (every change bumps it: C.mutate, every document NET
      installs, a gate passed) and today. A new stamp drops everything the memo kept. */
@@ -14139,7 +14165,7 @@ const ITEMS = (function () {
     if (passed) parts.push(part.bar(100, st === 'passed-late' ? 'warn' : 'ok', { left: [{ t: word, b: true }, { t: ' ' + F.dayAuto(g.actualDate, td) }], right: planned }));
     else if (tks.length) {
       parts.push(part.bar(sc == null ? 0 : sc, sc == null ? 'none' : F.band(sc), { hatch: raw,
-        left: [{ t: 'Readiness ' + (sc == null ? '—' : Math.round(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
+        left: [{ t: 'Readiness ' + (sc == null ? '—' : F.score(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
         right: planned }));
     } else parts.push(part.facts([{ k: 'Planned', v: g.plannedDate != null ? F.dayAuto(g.plannedDate, td) : 'No planned date' }, { k: 'Targets', v: 'None yet' }]));
     if (tks.length) parts.push(part.rows('Targets', tks.map((k) => kpiRow(k, pl, em))));
@@ -14630,7 +14656,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-09:hover-help-in-planning-orders-and-product-spec", "date": "2026-12-09", "title": "Hover help in Planning, Orders and Product spec", "apps": ["planning", "orders", "product spec"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-04:chains-of-linked-kpis", "date": "2026-12-04", "title": "Chains of linked KPIs", "apps": ["execution", "sales", "product spec"], "show": ["gates.addLink"], "quiet": false, "text": "Link a gate’s target to a key result’s KPI, and that KPI to a model’s or product’s: a reading posted on the gate now reaches the product. The Linked badge names the whole path."}];
+const HELP_NOTES = [{"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-09:hover-help-in-planning-orders-and-product-spec", "date": "2026-12-09", "title": "Hover help in Planning, Orders and Product spec", "apps": ["planning", "orders", "product spec"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-04:chains-of-linked-kpis", "date": "2026-12-04", "title": "Chains of linked KPIs", "apps": ["execution", "sales", "product spec"], "show": ["gates.addLink"], "quiet": false, "text": "Link a gate’s target to a key result’s KPI, and that KPI to a model’s or product’s: a reading posted on the gate now reaches the product. The Linked badge names the whole path."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -16657,7 +16683,7 @@ function sspecSubMeta(s) {
     if (tp === 'binary') parts.push('binary, ' + (k.current != null ? (Number(k.current) >= 1 ? 'met' : 'not met') : 'unmeasured'));
     else {
       parts.push(tp + (k.target != null && k.target !== '' ? ' ' + (k.direction === 'down' ? '≤' : '≥') + ' ' + F.u(k.target, k.unit) : ''));
-      if (k.current != null) { const sc = RD.scoreEmbeddedKpi(k); parts.push('now ' + F.u(k.current, k.unit) + (sc != null ? ' (' + Math.round(sc) + '%)' : '')); }
+      if (k.current != null) { const sc = RD.scoreEmbeddedKpi(k); parts.push('now ' + F.u(k.current, k.unit) + (sc != null ? ' (' + F.score(sc) + '%)' : '')); }
       else parts.push('unmeasured');
     }
   }
@@ -17396,7 +17422,9 @@ const SSUB = {
       const kr = (rd.doc.keyResults || []).find((r) => r.id === member.refKr);
       if (kr) {
         name = kr.statement || name;
-        const RAK = SSUB.akOf(rd.doc, P), REM = RD.withPortfolio(P, { REF: rd.doc });
+        /* with Execution's documents and KPIs, as the model's own page reads them (December 16): a reading that reaches
+           the specification from a key result or a gate read "No reading" here while its page scored it */
+        const RAK = SSUB.akOf(rd.doc, P).concat(C.execKpis()), REM = RD.withPortfolio(P, Object.assign({ REF: rd.doc }, C.execDocs()));
         const pk = SSUB.primary(rd.doc, kr.id, RAK);
         if (pk) {
           dir = RD.kpiDirection(pk, RAK) || 'up'; unit = RD.kpiUnit(pk, RAK) || '';
@@ -18628,7 +18656,9 @@ function APP_SHELL(C, ctx) {
   const tree = ctx.divs.map((dv, gi) => {
     const prods = (P0.products || []).filter((p) => p.divisionId === dv.id).slice().sort(K.byOrder);
     const sdoc = D.spec['SPEC-' + dv.id] || specBlankDoc();
-    const em2 = dv.id === ctx.divId ? ctx.em : RD.withPortfolio(P0, { DOC: sdoc });
+    /* another division's models, scored as their own pages score them (December 16: without Execution's documents
+       the same model read 95 with its division picked and 75 with another) */
+    const em2 = dv.id === ctx.divId ? ctx.em : C.modelMap(dv.id);
     return {
       name: dv.name, cls: gi ? 'grp gap' : 'grp',
       noProducts: !prods.length,
@@ -19179,7 +19209,8 @@ function specItemDoc(C, divId) {
   if (divId && divId === ctx.divId) return { doc: ctx.doc, em: ctx.em, AK: ctx.AK };
   const doc = (C.D.spec || {})['SPEC-' + divId] || specBlankDoc();
   const pk = (ctx.P && ctx.P.kpis) || [];
-  return { doc: doc, em: C.memo('spec.itemEm:' + divId, () => RD.withPortfolio(ctx.P, { DOC: doc })), AK: pk.length ? (doc.kpis || []).concat(pk) : (doc.kpis || []) };
+  /* scored as the sidebar and the model's own page score it, with Execution's documents (December 16) */
+  return { doc: doc, em: C.modelMap(divId), AK: pk.length ? (doc.kpis || []).concat(pk) : (doc.kpis || []) };
 }
 function specItemModelOf(C, modelId) {
   const P = C.ctx.P, m = (P.models || []).find((x) => x.id === modelId);
@@ -19212,8 +19243,8 @@ function specItemProduct(C, id) {
   const scores = models.map((m) => RD.objectiveScore(m.id, d.em));
   const got = scores.filter((s) => s != null);
   const parts = [];
-  if (models.length) parts.push(T.rows('Models', models.map((m, i) => { const s = scores[i], meta = (d.doc.modelSpec && d.doc.modelSpec[m.id]) || {}; return { tone: F.band(s), name: (m.name || m.id) + (meta.maturity ? ' · ' + meta.maturity : ''), value: s == null ? '—' : Math.round(s) + '%', vtone: s == null ? 'mut' : F.band(s), small: 'conformance' }; })));
-  parts.push(T.facts([{ k: 'Objectives', v: specItemObjectives(C, 'product', p.id) }, { k: 'Spec conformance', v: got.length ? Math.round(K.mean(got)) + '%, the mean of its models' : 'No model scored yet' }]));
+  if (models.length) parts.push(T.rows('Models', models.map((m, i) => { const s = scores[i], meta = (d.doc.modelSpec && d.doc.modelSpec[m.id]) || {}; return { tone: F.band(s), name: (m.name || m.id) + (meta.maturity ? ' · ' + meta.maturity : ''), value: s == null ? '—' : F.score(s) + '%', vtone: s == null ? 'mut' : F.band(s), small: 'conformance' }; })));
+  parts.push(T.facts([{ k: 'Objectives', v: specItemObjectives(C, 'product', p.id) }, { k: 'Spec conformance', v: got.length ? F.score(K.mean(got)) + '%, the mean of its models' : 'No model scored yet' }]));
   return { kindLabel: 'Product', code: p.id, name: p.name || p.id, sub: 'Product in ' + (dv ? dv.name || dv.id : 'no division') + ' · ' + F.plural(models.length, 'model'), parts: parts };
 }
 /* a specification of the model on the page: 'spec:<id>'; one of its sub-specifications: 'subspec:<id>|<n>' */

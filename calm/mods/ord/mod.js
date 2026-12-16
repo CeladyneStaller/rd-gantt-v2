@@ -1264,7 +1264,7 @@ const ORDERS = (function () {
         return { k: 'uk-' + (x.orderId || x.id), name: ms ? ms.name : (x.name || 'Unnamed step'), due: dd != null ? dW(C, dd) : '—', now: ms ? ms.now : c >= 100 ? 'Done' : c > 0 ? Math.round(c) + '% done' : 'Not done',
           weight: Math.round(eff[i].w) + '%', credit: Math.round(credit === 'partial' ? c : c >= 100 ? 100 : 0) + '%', cls: list.some((o) => o.id === x.orderId) ? 'ord-ukn' : '' };
       });
-      vm.progress = score == null ? '—' : Math.round(score) + '%';
+      vm.progress = score == null ? '—' : F.score(score) + '%';
       const ps = ob ? ob.plannedStart : null, pe = ob ? ob.plannedEnd : null;
       const el = ps != null && pe != null && pe > ps ? Math.max(0, Math.min(1, (today - ps) / (pe - ps))) * 100 : null;
       const b = RD.keyResultPaceBand(score, ps, pe, today);

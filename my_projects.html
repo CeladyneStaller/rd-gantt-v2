@@ -8335,7 +8335,13 @@ const F = (function () {
     },
     /* value with unit: 1.84 'V' -> '1.84 V'; '%' and '°C' attach without a space */
     u(v, unit) { const s = F.n(v); if (s === '—') return s; if (!unit) return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; },
-    score(s) { return s == null || !isFinite(s) ? '—' : String(Math.round(s)); },
+    /* a score as a whole number (December 16): never rounded up into a better band or to 100, so the number agrees with
+       its band and with "met". 79.8 reads 79 (at risk), 64.6 reads 64 (off track), 99.7 reads 99 */
+    score(s) {
+      if (s == null || !isFinite(s)) return '—';
+      const r = Math.round(s);
+      return String(r > s && (r >= 100 || RD.band(r) !== RD.band(s)) ? r - 1 : r);
+    },
     pct(x) { return x == null || !isFinite(x) ? '—' : Math.round(x) + '%'; },
     plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); },
     list(items) { const a = items.filter(Boolean); if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; },
@@ -8752,6 +8758,26 @@ class Component extends DCLogic {
     this._ems.push({ P: P, spec: spec, ks: ks, docs: Object.assign({}, d), em: em });
     if (this._ems.length > 8) this._ems.shift();
     return em;
+  }
+  /* Execution's documents (EXEC-…, by id) and their KPIs, as Product spec reads them (December 4): read only, kept while
+     the data is unchanged. Sales' documents are not among them: Product spec reads none. */
+  execDocs() {
+    return this.keep('kit.execDocs', () => {
+      const D = this.D, out = {};
+      Object.keys(D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id) && D.docs[id]) out[id] = D.docs[id]; });
+      return out;
+    });
+  }
+  execKpis() { return this.keep('kit.execKpis', () => { const ex = this.execDocs(); return [].concat.apply([], Object.keys(ex).map((id) => ex[id].kpis || [])); }); }
+  /* The map a model of division divId is scored over, in Planning and Product spec alike (December 16): the portfolio,
+     that division's Product spec document and Execution's documents, as Product spec's model page reads them. A
+     specification's target, unit and direction from a product KPI, and the readings that reach it from key results,
+     gates and objective KPIs, all count. Planning used the Product spec documents alone, which saw none of them. */
+  modelMap(divId) {
+    return this.keep('kit.modelMap:' + (divId || ''), () => {
+      const D = this.D, doc = (D.spec || {})['SPEC-' + divId] || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] };
+      return RD.withPortfolio(D.portfolio, Object.assign({ DOC: doc }, this.execDocs()));
+    });
   }
   /* The engine memo's stamp: this data object, its version (every change bumps it: C.mutate, every document NET
      installs, a gate passed) and today. A new stamp drops everything the memo kept. */
@@ -15588,7 +15614,7 @@ const ITEMS = (function () {
     if (passed) parts.push(part.bar(100, st === 'passed-late' ? 'warn' : 'ok', { left: [{ t: word, b: true }, { t: ' ' + F.dayAuto(g.actualDate, td) }], right: planned }));
     else if (tks.length) {
       parts.push(part.bar(sc == null ? 0 : sc, sc == null ? 'none' : F.band(sc), { hatch: raw,
-        left: [{ t: 'Readiness ' + (sc == null ? '—' : Math.round(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
+        left: [{ t: 'Readiness ' + (sc == null ? '—' : F.score(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
         right: planned }));
     } else parts.push(part.facts([{ k: 'Planned', v: g.plannedDate != null ? F.dayAuto(g.plannedDate, td) : 'No planned date' }, { k: 'Targets', v: 'None yet' }]));
     if (tks.length) parts.push(part.rows('Targets', tks.map((k) => kpiRow(k, pl, em))));
@@ -16079,7 +16105,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-15:initiatives-scored-by-their-targets", "date": "2026-12-15", "title": "Initiatives scored by their targets", "apps": ["planning", "my projects"], "show": [], "quiet": false, "text": "An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
+const HELP_NOTES = [{"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-15:initiatives-scored-by-their-targets", "date": "2026-12-15", "title": "Initiatives scored by their targets", "apps": ["planning", "my projects"], "show": [], "quiet": false, "text": "An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -18393,7 +18419,7 @@ const KPI = (function () {
       borrowed, borrowText: borrowed ? 'This KPI borrows the sample of “' + (srcK ? RD.kpiName(srcK, P) : src) + '”. Readings added here go to that sample.' : '',
       partial: !!pp.partial,
       pt: pp.partial ? {
-        score: String(Math.round(s)), scoreCls: 'strong tx-' + F.band(s),
+        score: F.score(s), scoreCls: 'strong tx-' + F.band(s),
         raw: Math.round(pp.raw) + ' without discount',
         fill: 'width: ' + Math.max(0, Math.min(100, s)) + '%', fillCls: 'fill ' + F.tone(F.band(s)),
         hatch: 'left: ' + Math.max(0, Math.min(100, s)) + '%; width: ' + hatchW + '%',
@@ -21498,7 +21524,7 @@ function krBase(C, ctx, kr, tag) {
     capText = 'No objective dates, score only'; capTone = 'none';
   }
   const statement = kr.statement || kr.id;
-  const score = att == null ? '—' : String(Math.round(att));
+  const score = att == null ? '—' : F.score(att);
   return {
     id: kr.id, k: kr.id, tag: tag, statement: statement,
     att: att, el: el, band: band, tone: tone, smp: smp, raw: raw,
@@ -21665,7 +21691,7 @@ function krDrawer(C, ctx, kr, ro) {
   const lo = kr.leftOut && typeof kr.leftOut === 'object' ? Object.keys(kr.leftOut) : [];
   return {
     orders: orders, plain: !orders,
-    progress: score == null ? '—' : Math.round(score) + '%',
+    progress: score == null ? '—' : F.score(score) + '%',
     ordNote: orders ? 'Each step from an order is done when its order ' + (same && fm ? fm.atWords : 'reaches its step') + (partial ? (at === 'paid' && same ? ', with credit by the share paid' : at === 'shipped' && same ? ', with credit by units shipped' : ', with partial credit as it gets there') : '') +
       '. These steps follow their orders and can’t be ticked by hand; on the Gantt they sit on their due dates.' + (kr.orderWeight === 'value' ? ' Weighed by the orders’ value.' : '') : '',
     leftOut: lo.map((id) => ({ k: 'lo-' + id, text: ((typeof ORDERS !== 'undefined' && C.D.orders && C.D.orders.orders && C.D.orders.orders[id] && typeof ORD !== 'undefined') ? ORD.label(C.D.orders.orders[id]) : 'An order') + ' left out: ' + (kr.leftOut[id].reason || 'by hand') })),
@@ -23613,7 +23639,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     stCls: 'st ' + F.tone(stTone), stWord: word,
     hasPartialTag: !!smp.partial,
     hasNote: !!note, note: note, noteCls: noteCls,
-    ready: sc == null ? '—' : Math.round(sc) + '%',
+    ready: sc == null ? '—' : F.score(sc) + '%',
     fillCls: 'fill ' + F.tone(tone), fillStyle: 'width: ' + (sc == null ? 0 : Math.round(K.clamp(sc, 0, 100))) + '%',
     hasHatch: raw != null && sc != null && raw > sc,
     hatchStyle: raw != null && sc != null ? 'left: ' + K.clamp(sc, 0, 100) + '%; width: ' + (K.clamp(raw, 0, 100) - K.clamp(sc, 0, 100)) + '%' : '',
@@ -23850,7 +23876,7 @@ function gxSheetEdit(C, ctx, sh) {
   const sc = RD.stageGateScore(g.id, em);
   const smp = RD.hostSample('stageGate', g.id, em);
   base.kt = gxKT(C, ctx, g.id, { key: 'gsheet:' + g.id, planLocked: plk });
-  base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + Math.round(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
+  base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + F.score(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
   /* commit baseline / release (today's gateSchedRow) */
   const committed = g.baselineDate != null;
   const draftPlanned = gxTxt(v.planned) ? F.fromIso(v.planned) : null;
@@ -26628,7 +26654,7 @@ const ORDERS = (function () {
         return { k: 'uk-' + (x.orderId || x.id), name: ms ? ms.name : (x.name || 'Unnamed step'), due: dd != null ? dW(C, dd) : '—', now: ms ? ms.now : c >= 100 ? 'Done' : c > 0 ? Math.round(c) + '% done' : 'Not done',
           weight: Math.round(eff[i].w) + '%', credit: Math.round(credit === 'partial' ? c : c >= 100 ? 100 : 0) + '%', cls: list.some((o) => o.id === x.orderId) ? 'ord-ukn' : '' };
       });
-      vm.progress = score == null ? '—' : Math.round(score) + '%';
+      vm.progress = score == null ? '—' : F.score(score) + '%';
       const ps = ob ? ob.plannedStart : null, pe = ob ? ob.plannedEnd : null;
       const el = ps != null && pe != null && pe > ps ? Math.max(0, Math.min(1, (today - ps) / (pe - ps))) * 100 : null;
       const b = RD.keyResultPaceBand(score, ps, pe, today);
@@ -34984,7 +35010,7 @@ const REVIEW = (function () {
     } else {
       const sc = f.pp.score;
       o.pgBar = true; o.barStyle = 'width: ' + (sc == null ? 0 : pct(sc)) + '%'; o.barCls = 'fill ' + F.tone(F.band(sc));
-      o.barVal = cur; o.barAria = f.name + ': ' + cur + ', ' + f.crit.toLowerCase() + (sc == null ? '' : ', scores ' + Math.round(sc));
+      o.barVal = cur; o.barAria = f.name + ': ' + cur + ', ' + f.crit.toLowerCase() + (sc == null ? '' : ', scores ' + F.score(sc));
     }
     postInto(o, C, ctx, k, itemKey);
     return kidRow(o);
@@ -35114,14 +35140,14 @@ const REVIEW = (function () {
       const nounOne = tt === 'milestone' && !kk.length ? 'step' : tt === 'subkr' ? 'sub-key result' : kk.length && !steps.length ? 'KPI' : 'row';
       return item({
         key: 'kr:' + kr.id, id: kr.id, type: 'kr', status: status,
-        reason: att == null ? 'no score yet' : 'score ' + Math.round(att) + (smp.partial ? ', partial' : ''),
+        reason: att == null ? 'no score yet' : 'score ' + F.score(att) + (smp.partial ? ', partial' : ''),
         day: day, kids: kids, nounOne: nounOne,
         row: {
           k: 'review:' + kr.id, tid: tag, name: txt(kr.statement) || kr.id, sub: sub,
           pgBar: true, barStyle: 'width: ' + (att == null ? 0 : pct(att)) + '%', barCls: 'fill ' + F.tone(F.band(att)),
-          barVal: att == null ? '—' : Math.round(att) + '%',
+          barVal: att == null ? '—' : F.score(att) + '%',
           hasTick: used != null, tickStyle: used != null ? 'left: ' + (Math.round(used * 10) / 10) + '%' : '',
-          barAria: (att == null ? 'No score yet' : 'Score ' + Math.round(att)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : ''),
+          barAria: (att == null ? 'No score yet' : 'Score ' + F.score(att)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : ''),
           pgSub: paceText,
           date: dayText(day, td), dateSub: day == null ? 'No date' : relCap(day, td),
           note: note
@@ -35199,7 +35225,7 @@ const REVIEW = (function () {
           const smp = RD.hostSample('stageGate', g.id, em);
           const met = tks.filter((k) => { const s = RD.kpiScoreResolved(k, P, em); return s != null && s >= 100; }).length;
           r.pgBar = true; r.barStyle = 'width: ' + (sc == null ? 0 : pct(sc)) + '%'; r.barCls = 'fill ' + F.tone(F.band(sc));
-          r.barVal = sc == null ? '—' : Math.round(sc) + '%'; r.barAria = 'Readiness ' + (sc == null ? 'not measured yet' : Math.round(sc) + '%');
+          r.barVal = sc == null ? '—' : F.score(sc) + '%'; r.barAria = 'Readiness ' + (sc == null ? 'not measured yet' : F.score(sc) + '%');
           r.pgSub = 'Ready, ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '');
         } else { r.pgText = true; r.pgTxt = 'No targets yet'; r.pgTxtCls = 'sub'; }
         r.date = dayText(g.plannedDate, td); r.dateSub = g.plannedDate == null ? 'No date' : relCap(g.plannedDate, td);
@@ -38055,7 +38081,7 @@ function mineProjNode(C, ctx, g) {
       date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) : '',
       score: F.score(sc), hasScore: sc != null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
-      barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + Math.round(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
+      barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + F.score(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
       hasTick: byT && ip.elapsed != null, tickStyle: byT && ip.elapsed != null ? 'left: ' + Math.round(ip.elapsed) + '%' : ''
     });
     mineStatus(row, sc == null ? 'none' : b.tone, sc == null ? 'No score yet' : b.word);
@@ -38082,7 +38108,7 @@ function mineSetNode(C, ctx, g, fx) {
     owners: lab.emails ? mineAvatars(C, lab.emails) : [],
     score: F.score(sc), hasScore: sc != null,
     pBar: true, barCls: 'fill ' + F.tone(sc == null ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
-    barAria: sc == null ? 'No score yet' : 'Mean score ' + Math.round(sc) + ', ' + b.word.toLowerCase()
+    barAria: sc == null ? 'No score yet' : 'Mean score ' + F.score(sc) + ', ' + b.word.toLowerCase()
   };
   row.hasOwners = row.owners.length > 0;
   mineStatus(row, sc == null ? 'none' : b.tone, sc == null ? 'No score yet' : b.word);
@@ -38174,7 +38200,7 @@ function mineObjNode(C, ctx, ent) {
     score: F.score(sc), hasScore: sc != null && !es,
     pBar: true, barCls: 'fill ' + F.tone(sc == null ? 'none' : w.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
     hasTick: used != null, tickStyle: used != null ? 'left: ' + used + '%' : '',
-    barAria: (sc == null ? 'No score yet' : 'Score ' + Math.round(sc)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : '')
+    barAria: (sc == null ? 'No score yet' : 'Score ' + F.score(sc)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : '')
   };
   row.hasOwners = row.owners.length > 0;
   mineStatus(row, w.tone, w.word);
@@ -38271,7 +38297,7 @@ function mineKrNode(C, ctx, ent, octx, it, P) {
   const row = {
     hasTid: !!r.tid, tid: r.tid || '', name: r.name, sub: r.sub, hasSub: !!r.sub,
     date: r.date, hasDate: !!r.date, dateSub: r.dateSub, hasDateSub: !!r.dateSub,
-    score: att == null ? '' : String(Math.round(att)), hasScore: att != null,
+    score: att == null ? '' : F.score(att), hasScore: att != null,
     pLine: true, lineCls: r.barCls, lineStyle: r.barStyle, lineTick: !!r.hasTick, lineTickStyle: r.tickStyle || '', lineAria: r.barAria || ''
   };
   mineStatus(row, MINE_REVIEW_TONE[it.status] || 'none', REVIEW.STATUS[it.status] ? REVIEW.STATUS[it.status].label : '');
@@ -38340,7 +38366,7 @@ function mineKpiNode(C, ctx, ent, octx, rv, P, keep) {
   const row = {
     iconGauge: !isGate, iconTarget: isGate, name: rv.name, sub: sub, hasSub: true,
     date: rv.date, hasDate: !!rv.date, dateSub: rv.dateSub, hasDateSub: !!rv.dateSub,
-    score: pp && pp.score != null ? String(Math.round(pp.score)) : '', hasScore: !!(pp && pp.score != null),
+    score: pp && pp.score != null ? F.score(pp.score) : '', hasScore: !!(pp && pp.score != null),
     pLine: !!rv.pgBar, lineCls: rv.barCls, lineStyle: rv.barStyle, lineAria: rv.barAria || '',
     lineStatic: !!rv.pgBar && !!rv.barValStatic, lineVal: rv.barVal || '',
     lineBtn: !!rv.valInBar, btnCls: rv.vCls, btnAria: rv.vAria, btnTitle: rv.vTitle, btnExp: rv.vExp, btnClick: click, btnText: rv.vText, valItem: kp ? 'kpi:' + kp.id : '',
@@ -38449,7 +38475,7 @@ function mineWsNode(C, ctx, ent, octx, sg, P, byId) {
   const bits = [mineNoStop(s.meta) + (over ? ', ' + over + ' overdue' : '')];
   if (next) {
     const sc = RD.stageGateScore(next.id, octx.em);
-    bits.push('Next: ' + (mineTxt(next.name) || next.id) + (sc != null ? ', ' + Math.round(sc) + '% ready' : '') + ', ' + F.dayAuto(next.plannedDate, td));
+    bits.push('Next: ' + (mineTxt(next.name) || next.id) + (sc != null ? ', ' + F.score(sc) + '% ready' : '') + ', ' + F.dayAuto(next.plannedDate, td));
   }
   const row = { isGroup: true, isPlain: false, gname: name, gcount: String(items.length), name: name, pSeg: t.total > 0, segs: mineSegs(t), segAria: name + ', gates by status: ' + t.text };
   mineCap(row, bits.filter(Boolean).join('. '));
@@ -39009,7 +39035,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
     /* the mean's status by pace, the same rule as the dots */
     word: mu != null ? F.bandWord(tone) : live.length ? 'No score yet' : 'Nothing under way',
     cls: 'st ' + F.tone(tone),
-    sub: scored.length > 1 ? 'Mean of ' + scored.length + ' scored objectives, median ' + Math.round(md)
+    sub: scored.length > 1 ? 'Mean of ' + scored.length + ' scored objectives, median ' + F.score(md)
       : scored.length ? 'The only objective here with a score'
       : live.length > 1 ? 'None of these ' + live.length + ' objectives has a score yet'
       : live.length ? 'This objective has no score yet' : 'Every objective here has ended: ' + objWords,
@@ -39026,7 +39052,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
       ? 'One dot per scored objective; the mark is how much of ' + clock.label + ' has passed. Status follows pace: within ' + rule.ok + ' points of it is on track, within ' + rule.risk + ' at risk. The rows below keep the score bands.'
       : 'One dot per scored objective.',
     hasCaption: scored.length > 0,
-    aria: (scored.length ? 'Objective scores ' + scored.map((e) => Math.round(e.sc)).join(', ') + '; mean ' + Math.round(mu) + ', median ' + Math.round(md) : 'No scores yet') + clockAria,
+    aria: (scored.length ? 'Objective scores ' + scored.map((e) => F.score(e.sc)).join(', ') + '; mean ' + F.score(mu) + ', median ' + F.score(md) : 'No scores yet') + clockAria,
     facts: [
       fact('objs', 'Objectives', full.length, '', objWords || 'None yet'),
       fact('krs', 'Key results', krN, '', krN ? krOn + (clock ? ' on track by pace' : ' on track by score') : 'None yet'),

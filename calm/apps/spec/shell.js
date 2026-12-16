@@ -370,7 +370,9 @@ function APP_SHELL(C, ctx) {
   const tree = ctx.divs.map((dv, gi) => {
     const prods = (P0.products || []).filter((p) => p.divisionId === dv.id).slice().sort(K.byOrder);
     const sdoc = D.spec['SPEC-' + dv.id] || specBlankDoc();
-    const em2 = dv.id === ctx.divId ? ctx.em : RD.withPortfolio(P0, { DOC: sdoc });
+    /* another division's models, scored as their own pages score them (December 16: without Execution's documents
+       the same model read 95 with its division picked and 75 with another) */
+    const em2 = dv.id === ctx.divId ? ctx.em : C.modelMap(dv.id);
     return {
       name: dv.name, cls: gi ? 'grp gap' : 'grp',
       noProducts: !prods.length,
@@ -921,7 +923,8 @@ function specItemDoc(C, divId) {
   if (divId && divId === ctx.divId) return { doc: ctx.doc, em: ctx.em, AK: ctx.AK };
   const doc = (C.D.spec || {})['SPEC-' + divId] || specBlankDoc();
   const pk = (ctx.P && ctx.P.kpis) || [];
-  return { doc: doc, em: C.memo('spec.itemEm:' + divId, () => RD.withPortfolio(ctx.P, { DOC: doc })), AK: pk.length ? (doc.kpis || []).concat(pk) : (doc.kpis || []) };
+  /* scored as the sidebar and the model's own page score it, with Execution's documents (December 16) */
+  return { doc: doc, em: C.modelMap(divId), AK: pk.length ? (doc.kpis || []).concat(pk) : (doc.kpis || []) };
 }
 function specItemModelOf(C, modelId) {
   const P = C.ctx.P, m = (P.models || []).find((x) => x.id === modelId);
@@ -954,8 +957,8 @@ function specItemProduct(C, id) {
   const scores = models.map((m) => RD.objectiveScore(m.id, d.em));
   const got = scores.filter((s) => s != null);
   const parts = [];
-  if (models.length) parts.push(T.rows('Models', models.map((m, i) => { const s = scores[i], meta = (d.doc.modelSpec && d.doc.modelSpec[m.id]) || {}; return { tone: F.band(s), name: (m.name || m.id) + (meta.maturity ? ' · ' + meta.maturity : ''), value: s == null ? '—' : Math.round(s) + '%', vtone: s == null ? 'mut' : F.band(s), small: 'conformance' }; })));
-  parts.push(T.facts([{ k: 'Objectives', v: specItemObjectives(C, 'product', p.id) }, { k: 'Spec conformance', v: got.length ? Math.round(K.mean(got)) + '%, the mean of its models' : 'No model scored yet' }]));
+  if (models.length) parts.push(T.rows('Models', models.map((m, i) => { const s = scores[i], meta = (d.doc.modelSpec && d.doc.modelSpec[m.id]) || {}; return { tone: F.band(s), name: (m.name || m.id) + (meta.maturity ? ' · ' + meta.maturity : ''), value: s == null ? '—' : F.score(s) + '%', vtone: s == null ? 'mut' : F.band(s), small: 'conformance' }; })));
+  parts.push(T.facts([{ k: 'Objectives', v: specItemObjectives(C, 'product', p.id) }, { k: 'Spec conformance', v: got.length ? F.score(K.mean(got)) + '%, the mean of its models' : 'No model scored yet' }]));
   return { kindLabel: 'Product', code: p.id, name: p.name || p.id, sub: 'Product in ' + (dv ? dv.name || dv.id : 'no division') + ' · ' + F.plural(models.length, 'model'), parts: parts };
 }
 /* a specification of the model on the page: 'spec:<id>'; one of its sub-specifications: 'subspec:<id>|<n>' */

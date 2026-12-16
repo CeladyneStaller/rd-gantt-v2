@@ -924,7 +924,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     stCls: 'st ' + F.tone(stTone), stWord: word,
     hasPartialTag: !!smp.partial,
     hasNote: !!note, note: note, noteCls: noteCls,
-    ready: sc == null ? '—' : Math.round(sc) + '%',
+    ready: sc == null ? '—' : F.score(sc) + '%',
     fillCls: 'fill ' + F.tone(tone), fillStyle: 'width: ' + (sc == null ? 0 : Math.round(K.clamp(sc, 0, 100))) + '%',
     hasHatch: raw != null && sc != null && raw > sc,
     hatchStyle: raw != null && sc != null ? 'left: ' + K.clamp(sc, 0, 100) + '%; width: ' + (K.clamp(raw, 0, 100) - K.clamp(sc, 0, 100)) + '%' : '',
@@ -1161,7 +1161,7 @@ function gxSheetEdit(C, ctx, sh) {
   const sc = RD.stageGateScore(g.id, em);
   const smp = RD.hostSample('stageGate', g.id, em);
   base.kt = gxKT(C, ctx, g.id, { key: 'gsheet:' + g.id, planLocked: plk });
-  base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + Math.round(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
+  base.readyText = sc == null ? 'Readiness: no readings yet' : 'Readiness ' + F.score(sc) + '%' + (smp.partial ? ', partial: ' + smp.n + ' of ' + smp.expected + ' samples' : '');
   /* commit baseline / release (today's gateSchedRow) */
   const committed = g.baselineDate != null;
   const draftPlanned = gxTxt(v.planned) ? F.fromIso(v.planned) : null;

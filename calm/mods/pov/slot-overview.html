@@ -110,7 +110,7 @@
                   <sc-if value="{{o.hasKrs}}" hint-placeholder-val="{{false}}">
                     <div class="pov-kt">
                       <div class="pov-kh"><span></span><span>Key result</span><span>Target</span><span>Now</span></div>
-                      <sc-for list="{{o.krs}}" as="x" hint-placeholder-count="2"><div class="pov-kr4"><span class="{{x.dotCls}}"></span><span class="ellip" title="{{x.name}}">{{x.name}}</span><span class="pov-ktgt">{{x.tgt}}</span><span class="{{x.curCls}}">{{x.cur}}</span></div></sc-for>
+                      <sc-for list="{{o.krs}}" as="x" hint-placeholder-count="2"><div class="pov-kr4"><span class="{{x.dotCls}}"></span><span class="pov-kname"><span class="ellip" title="{{x.name}}">{{x.name}}</span></span><span class="pov-ktgt">{{x.tgt}}</span><span class="{{x.curCls}}">{{x.cur}}</span><sc-if value="{{x.hasNote}}" hint-placeholder-val="{{false}}"><span class="pov-knote tx-warn">{{x.note}}</span></sc-if></div><sc-for list="{{x.kpis}}" as="k" hint-placeholder-count="2"><div class="pov-kr4 pov-ksub"><span class="{{k.dotCls}}"></span><span class="pov-kname"><span class="ellip" title="{{k.name}}">{{k.name}}</span></span><span class="pov-ktgt">{{k.tgt}}</span><span class="{{k.curCls}}">{{k.cur}}</span><sc-if value="{{k.hasNote}}" hint-placeholder-val="{{false}}"><span class="pov-knote tx-warn">{{k.note}}</span></sc-if></div></sc-for></sc-for>
                     </div>
                   </sc-if>
                   <div class="row g12"><span class="track sm grow"><span class="{{o.fillCls}}" style="{{o.fill}}"></span></span><span class="sub num">{{o.pct}}</span></div>
@@ -141,7 +141,7 @@
                   <sc-if value="{{m.hasKpis}}" hint-placeholder-val="{{false}}">
                     <div class="pov-kt">
                       <div class="pov-kh"><span></span><span>KPI</span><span>Target</span><span>Now</span></div>
-                      <sc-for list="{{m.kpis}}" as="x" hint-placeholder-count="1"><div class="pov-kr4"><span class="{{x.dotCls}}"></span><span class="ellip" title="{{x.name}}">{{x.name}}</span><span class="pov-ktgt">{{x.tgt}}</span><span class="{{x.curCls}}">{{x.cur}}</span></div></sc-for>
+                      <sc-for list="{{m.kpis}}" as="x" hint-placeholder-count="1"><div class="pov-kr4"><span class="{{x.dotCls}}"></span><span class="pov-kname"><span class="ellip" title="{{x.name}}">{{x.name}}</span></span><span class="pov-ktgt">{{x.tgt}}</span><span class="{{x.curCls}}">{{x.cur}}</span><sc-if value="{{x.hasNote}}" hint-placeholder-val="{{false}}"><span class="pov-knote tx-warn">{{x.note}}</span></sc-if></div></sc-for>
                     </div>
                   </sc-if>
                   <div class="row g12"><span class="track sm grow"><span class="{{m.fillCls}}" style="{{m.fill}}"></span></span><span class="sub num">{{m.pct}}</span></div>

@@ -685,7 +685,17 @@ s.step('Grouping: items with no value sit above the groups, with no header', () 
 });
 
 /* ============================================================== OVERVIEW */
-const sc = (v) => (v == null || !isFinite(v) ? '—' : String(Math.round(v)));
+/* a whole number, never rounded up across a band edge (65, 80) or to 100 (December 16) */
+const sc = (v) => { if (v == null || !isFinite(v)) return '—'; const r = Math.round(v); return String(v < 100 && r >= 100 ? 99 : v < 80 && r >= 80 ? 79 : v < 65 && r >= 65 ? 64 : r); };
+/* a model scored as Product spec's model page scores it (December 16): the portfolio, its division's Product spec
+   document and Execution's documents (it was the Product spec documents alone) */
+const modelEm = (mid) => {
+  const m = byId('models', mid), p = m ? byId('products', m.productId) : null;
+  const docs = { DOC: (p && D().spec['SPEC-' + p.divisionId]) || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] } };
+  Object.keys(D().docs).forEach((k) => { if (/^EXEC-/.test(k)) docs[k] = D().docs[k]; });
+  return RD.withPortfolio(P(), docs);
+};
+const mconf = (mid) => RD.objectiveScore(mid, modelEm(mid));
 const bandWord = (b) => ({ 'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Off track' }[b] || 'No score yet');
 const qLabel = (q) => 'Q' + q.slice(-1) + ' ' + q.slice(0, 4);
 const plural = (n, w) => n + ' ' + (n === 1 ? w : w + 's');
@@ -822,10 +832,10 @@ s.step('Overview: model tiles', () => {
   tiles.forEach((t) => {
     const m = byId('models', t.id), p = byId('products', m.productId);
     const sd = D().spec['SPEC-' + p.divisionId];
-    const conf = RD.objectiveScore(m.id, D().spec);
-    s.eq(t.id + ' conformance', t.conf, conf == null ? '—' : Math.round(conf) + '%');
+    const conf = mconf(m.id);
+    s.eq(t.id + ' conformance', t.conf, conf == null ? '—' : sc(conf) + '%');
     s.eq(t.id + ' maturity', t.maturity, ((sd.modelSpec || {})[m.id] || {}).maturity || '');
-    s.eq(t.id + ' specs', t.specs.map((x) => x.name + ' ' + x.score), (sd.keyResults || []).filter((k) => k.objectiveId === m.id).map((k) => (k.statement || k.id) + ' ' + sc(RD.keyResultScore(k.id, D().spec))));
+    s.eq(t.id + ' specs', t.specs.map((x) => x.name + ' ' + x.score), (sd.keyResults || []).filter((k) => k.objectiveId === m.id).map((k) => (k.statement || k.id) + ' ' + sc(RD.keyResultScore(k.id, modelEm(m.id)))));
     const gs = (sd.stageGates || []).filter((g) => g.objectiveId === m.id);
     s.eq(t.id + ' components and sub-products', t.parts, plural(gs.filter((g) => !g.refModel).length, 'component') + ', ' + plural(gs.filter((g) => g.refModel).length, 'sub-product'));
     s.eq(t.id + ' rollup', t.rollup, 'Overall ' + sc(RD.sliceScore('model', m.id, P(), em(), null)));
@@ -912,8 +922,11 @@ s.step('Overview: detail sheets (objective, milestone, model, division)', () => 
   const gp = gates.filter((g) => /passed/.test(RD.classifyGate(g, TODAY))).length;
   s.eq('stage-gate header', d.gateHead, 'Stage-gates, ' + gp + ' of ' + gates.length + ' passed');
   s.eq('every gate listed with its state', d.gateRows.filter((r) => r.isGate).map((r) => r.label + ': ' + r.state).sort(), gates.map((g) => (g.name || g.id) + ': ' + ({ passed: 'Passed', 'passed-late': 'Passed late', overdue: 'Overdue' }[RD.classifyGate(g, TODAY)] || 'Pending')).sort());
-  const gk = gates.map((g) => (doc.kpis || []).find((k) => k.hostType === 'stageGate' && k.hostId === g.id)).filter(Boolean)[0];
-  if (gk) s.ok(d.gateRows.some((r) => r.kpi && r.kpi.indexOf(gk.name + ': ') === 0 && / against /.test(r.kpi)), 'gate KPI as "name: current against target"');
+  /* every target of every gate, by its name, a measured one "current against target", a pass/fail one Pass, Fail or —
+     (December 16: the first stood for all, and a linked one had no name) */
+  const gpool = poolOf(em());
+  const gwant = gates.map((g) => (g.name || g.id) + ' | ' + (doc.kpis || []).filter((k) => k.hostType === 'stageGate' && k.hostId === g.id).map((k) => RD.kpiName(k, gpool) + (RD.definerOf(k, gpool).targetType === 'binary' ? '' : ' against')).join(' + ')).sort();
+  s.eq('each gate’s targets, named, a measured one "current against target"', d.gateRows.filter((r) => r.isGate).map((r) => r.label + ' | ' + r.kpis.map((t) => t.text.slice(0, t.text.indexOf(': ')) + (/ against /.test(t.text) ? ' against' : '')).join(' + ')).sort(), gwant);
   /* FMEA (L3218-3219 ovObjRisks) */
   const rows = [];
   (doc.risks || []).filter((r) => r.objectiveId === o.id).forEach((r) => (r.modes || []).forEach((m) => (m.effects || []).forEach((ef) => (ef.causes || []).forEach((cz) => { const sv = Number(cz.severity) || 0, oc = Number(cz.occurrence) || 0, dt = Number(cz.detection) || 0; rows.push({ mode: m.mode || r.problem || '—', rpn: sv * oc * dt, s: sv, o: oc, d: dt }); }))));
@@ -944,13 +957,13 @@ s.step('Overview: detail sheets (objective, milestone, model, division)', () => 
   /* model */
   s.c.openSheet('pov.detail', { type: 'model', id: 'MDL-EL-2-1' }, {}); s.render();
   d = s.vals.pov.detail;
-  const conf = RD.objectiveScore('MDL-EL-2-1', D().spec);
+  const conf = mconf('MDL-EL-2-1');
   s.eq('model badges: product, maturity', d.badges.map((b) => b.text), ['Tera system', D().spec['SPEC-DIV-EL'].modelSpec['MDL-EL-2-1'].maturity]);
-  s.eq('specifications header with conformance', d.specHead, 'Product specifications, ' + Math.round(conf) + '% conformance');
-  s.eq('sub-products with their conformance', d.subs.map((x) => x.name + ' ' + x.score), D().spec['SPEC-DIV-EL'].stageGates.filter((g) => g.objectiveId === 'MDL-EL-2-1' && g.refModel).map((g) => g.name + ' ' + Math.round(RD.objectiveScore(g.refModel, D().spec)) + '%'));
+  s.eq('specifications header with conformance', d.specHead, 'Product specifications, ' + sc(conf) + '% conformance');
+  s.eq('sub-products with their conformance', d.subs.map((x) => x.name + ' ' + x.score), D().spec['SPEC-DIV-EL'].stageGates.filter((g) => g.objectiveId === 'MDL-EL-2-1' && g.refModel).map((g) => g.name + ' ' + sc(mconf(g.refModel)) + '%'));
   s.c.openSheet('pov.detail', { type: 'model', id: 'MDL-EL-1-1' }, {}); s.render();
   d = s.vals.pov.detail;
-  s.eq('components and readiness', d.comps.map((x) => x.name + ' ' + x.score), D().spec['SPEC-DIV-EL'].stageGates.filter((g) => g.objectiveId === 'MDL-EL-1-1' && !g.refModel).map((g) => g.name + ' ' + sc(RD.stageGateScore(g.id, D().spec))));
+  s.eq('components and readiness', d.comps.map((x) => x.name + ' ' + x.score), D().spec['SPEC-DIV-EL'].stageGates.filter((g) => g.objectiveId === 'MDL-EL-1-1' && !g.refModel).map((g) => g.name + ' ' + sc(RD.hostScore('component', g.id, modelEm('MDL-EL-1-1')))));   // a component's targets are hosted on it (December 16)
   s.eq('objective rollup', d.rollup, 'Overall ' + sc(RD.sliceScore('model', 'MDL-EL-1-1', P(), e, null)));
   /* division */
   s.c.mutate((DD) => { DD.portfolio.initiatives.find((i) => i.id === 'INIT-EL-01').plannedEnd = 2520; DD.portfolio.initiatives.find((i) => i.id === 'INIT-EL-02').plannedEnd = 2600; }, { quiet: true });
@@ -964,7 +977,7 @@ s.step('Overview: detail sheets (objective, milestone, model, division)', () => 
   const cnt = statusCounts('DIV-EL');
   const aObj = P().objectives.filter((x) => x.divisionId === 'DIV-EL' && isActiveObjective(x)).length, aMs = P().milestones.filter((m) => ovMsDiv(m) === 'DIV-EL' && isActiveMilestone(m)).length;
   s.eq('summary', d.sum.map((x) => x.k + ': ' + x.v), ['Overall: ' + sc(ov) + ', ' + bandWord(RD.band(ov)).toLowerCase(), 'Active now: ' + plural(aObj, 'objective') + ', ' + plural(aMs, 'milestone'), 'In the plan: 3 objectives, 3 milestones', 'Status mix: ' + cnt['on-track'] + ' on track, ' + cnt['at-risk'] + ' at risk, ' + cnt['off-track'] + ' off track, ' + cnt['no-band'] + ' no score', 'Worst slip: +' + plural(Math.round(delayed[0].slip), 'day')]);
-  s.eq('models with rollup and conformance', d.models.map((x) => x.name + ' | ' + x.rollup + ' | ' + x.conf), ['Tera stack, Tera 25-30-R5 | Rollup ' + sc(RD.sliceScore('model', 'MDL-EL-1-1', P(), e, null)) + ' | Conformance ' + Math.round(RD.objectiveScore('MDL-EL-1-1', D().spec)) + '%', 'Tera system, Tera 250 kW skid | Rollup ' + sc(RD.sliceScore('model', 'MDL-EL-2-1', P(), e, null)) + ' | Conformance ' + Math.round(RD.objectiveScore('MDL-EL-2-1', D().spec)) + '%']);
+  s.eq('models with rollup and conformance', d.models.map((x) => x.name + ' | ' + x.rollup + ' | ' + x.conf), ['Tera stack, Tera 25-30-R5 | Rollup ' + sc(RD.sliceScore('model', 'MDL-EL-1-1', P(), e, null)) + ' | Conformance ' + sc(mconf('MDL-EL-1-1')) + '%', 'Tera system, Tera 250 kW skid | Rollup ' + sc(RD.sliceScore('model', 'MDL-EL-2-1', P(), e, null)) + ' | Conformance ' + sc(mconf('MDL-EL-2-1')) + '%']);
   s.c.openSheet('pov.detail', { type: 'division', id: 'DIV-BD' }, {}); s.render();
   s.ok(s.vals.pov.detail.noDelayed && s.see('No initiatives are running late.'), 'nothing late message');
   closeSheets();
@@ -988,8 +1001,8 @@ fresh();
 s.step('Overview: the unreachable Slices table, built (dead code §18)', () => {
   const rows = s.vals.pov.slices.rows;
   s.eq('products then their models', rows.map((r) => r.id), ['PRD-FC-1', 'MDL-FC-1-1', 'PRD-EL-1', 'MDL-EL-1-1', 'PRD-EL-2', 'MDL-EL-2-1']);
-  const pc = (pid) => { const v = P().models.filter((m) => m.productId === pid).map((m) => RD.objectiveScore(m.id, D().spec)).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  s.eq('product conformance = mean of its models', rows.filter((r) => r.isProd).map((r) => r.conf.v), ['PRD-FC-1', 'PRD-EL-1', 'PRD-EL-2'].map((p) => pc(p) == null ? '—' : Math.round(pc(p)) + '%'));
+  const pc = (pid) => { const v = P().models.filter((m) => m.productId === pid).map((m) => mconf(m.id)).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  s.eq('product conformance = mean of its models', rows.filter((r) => r.isProd).map((r) => r.conf.v), ['PRD-FC-1', 'PRD-EL-1', 'PRD-EL-2'].map((p) => pc(p) == null ? '—' : sc(pc(p)) + '%'));
   s.eq('per quarter slice scores', rows[0].qs.map((c) => c.v), ['2026Q3', '2026Q4', '2027Q1'].map((q) => sc(RD.sliceScore('product', 'PRD-FC-1', P(), em(), q))));
 });
 

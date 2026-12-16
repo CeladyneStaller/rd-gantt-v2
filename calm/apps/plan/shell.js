@@ -1154,8 +1154,8 @@ function planItemModel(C, id) {
   const T = ITEMS.part, D = C.D;
   const prod = PLAN.byId(P, 'product', m.productId);
   const meta = pedSpecMeta(D, m.id);
-  const sp = povModelSpecs(D, m);
-  const conf = pedModelConf(D, m.id);
+  const sp = povModelSpecs(C, m);
+  const conf = pedModelConf(C, m.id);
   const parts = [planItemScore(T, conf, null, sp.specs.length ? 'Spec conformance, the mean of ' + F.plural(sp.specs.length, 'specification') : 'No specifications yet')];
   if (sp.specs.length) parts.push(T.rows('Specifications', sp.specs.map((x, i) => ({ tone: x.dotCls.replace(/^dot t-/, ''), code: 'S' + (i + 1), name: x.name, value: x.score, vtone: x.score === '—' ? 'mut' : x.dotCls.replace(/^dot t-/, '') })), 'Score'));
   parts.push(T.facts([{ k: 'Components', v: sp.comps.length ? F.plural(sp.comps.length, 'component') + (sp.subs.length ? ', ' + F.plural(sp.subs.length, 'sub-product') : '') : '' },
@@ -1169,11 +1169,11 @@ function planItemProd(C, id) {
   const T = ITEMS.part, D = C.D;
   const div = PLAN.byId(P, 'division', p.divisionId);
   const models = PLAN.byOrder((P.models || []).filter((m) => m.productId === p.id));
-  const confs = models.map((m) => pedModelConf(D, m.id)).filter((x) => x != null);
+  const confs = models.map((m) => pedModelConf(C, m.id)).filter((x) => x != null);
   const parts = [];
-  if (models.length) parts.push(T.rows('Models', models.map((m) => { const c = pedModelConf(D, m.id), t = PLAN.tone(RD.band(c)); const meta = pedSpecMeta(D, m.id); return { tone: t, name: (m.name || m.id) + (meta.maturity ? ', ' + meta.maturity : ''), value: c == null ? '—' : Math.round(c) + '%', vtone: c == null ? 'mut' : t, small: 'conformance' }; })));
+  if (models.length) parts.push(T.rows('Models', models.map((m) => { const c = pedModelConf(C, m.id), t = PLAN.tone(RD.band(c)); const meta = pedSpecMeta(D, m.id); return { tone: t, name: (m.name || m.id) + (meta.maturity ? ', ' + meta.maturity : ''), value: c == null ? '—' : F.score(c) + '%', vtone: c == null ? 'mut' : t, small: 'conformance' }; })));
   parts.push(T.facts([{ k: 'Objectives', v: ITEMS.slices(P, em, 'product', p.id) },
-    { k: 'Spec conformance', v: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) + '%, the mean of its models' : 'No model scored yet' }]));
+    { k: 'Spec conformance', v: confs.length ? F.score(confs.reduce((a, b) => a + b, 0) / confs.length) + '%, the mean of its models' : 'No model scored yet' }]));
   return { kindLabel: 'Product', code: p.id, name: p.name || p.id, sub: 'Product in ' + (div ? div.name || div.id : 'no division') + ', ' + F.plural(models.length, 'model'), parts: parts };
 }
 ITEMS.kind('ms', { label: 'Milestone', build: planItemMs });

@@ -1151,7 +1151,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
       put('start', fin(start) ? F.dayY(start) : '');
       put('end', fin(end) ? F.dayY(end) : '');
       put('slip', slipD && !ctxRow ? '+' + slipD + ' d' : '', pal.badInk, 600);
-      put('score', fin(score) && !ctxRow ? Math.round(score) + '%' : '');
+      put('score', fin(score) && !ctxRow ? F.score(score) + '%' : '');
       if (colBy.status && !ctxRow && (ent === 'division' || ent === 'initiative' || ent === 'objective' || ent === 'milestone')) {
         const t2 = tent ? 'tent' : tone, c = colBy.status;
         over.push(PX.icon(t2, c.x + 8, midY, 15, pal) + PX.text(c.x + 22, tb, PEX_WORD[t2], 14, 400, pal.ink2));

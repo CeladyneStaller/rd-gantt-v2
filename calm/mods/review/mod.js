@@ -258,7 +258,7 @@ const REVIEW = (function () {
     } else {
       const sc = f.pp.score;
       o.pgBar = true; o.barStyle = 'width: ' + (sc == null ? 0 : pct(sc)) + '%'; o.barCls = 'fill ' + F.tone(F.band(sc));
-      o.barVal = cur; o.barAria = f.name + ': ' + cur + ', ' + f.crit.toLowerCase() + (sc == null ? '' : ', scores ' + Math.round(sc));
+      o.barVal = cur; o.barAria = f.name + ': ' + cur + ', ' + f.crit.toLowerCase() + (sc == null ? '' : ', scores ' + F.score(sc));
     }
     postInto(o, C, ctx, k, itemKey);
     return kidRow(o);
@@ -388,14 +388,14 @@ const REVIEW = (function () {
       const nounOne = tt === 'milestone' && !kk.length ? 'step' : tt === 'subkr' ? 'sub-key result' : kk.length && !steps.length ? 'KPI' : 'row';
       return item({
         key: 'kr:' + kr.id, id: kr.id, type: 'kr', status: status,
-        reason: att == null ? 'no score yet' : 'score ' + Math.round(att) + (smp.partial ? ', partial' : ''),
+        reason: att == null ? 'no score yet' : 'score ' + F.score(att) + (smp.partial ? ', partial' : ''),
         day: day, kids: kids, nounOne: nounOne,
         row: {
           k: 'review:' + kr.id, tid: tag, name: txt(kr.statement) || kr.id, sub: sub,
           pgBar: true, barStyle: 'width: ' + (att == null ? 0 : pct(att)) + '%', barCls: 'fill ' + F.tone(F.band(att)),
-          barVal: att == null ? '—' : Math.round(att) + '%',
+          barVal: att == null ? '—' : F.score(att) + '%',
           hasTick: used != null, tickStyle: used != null ? 'left: ' + (Math.round(used * 10) / 10) + '%' : '',
-          barAria: (att == null ? 'No score yet' : 'Score ' + Math.round(att)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : ''),
+          barAria: (att == null ? 'No score yet' : 'Score ' + F.score(att)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : ''),
           pgSub: paceText,
           date: dayText(day, td), dateSub: day == null ? 'No date' : relCap(day, td),
           note: note
@@ -473,7 +473,7 @@ const REVIEW = (function () {
           const smp = RD.hostSample('stageGate', g.id, em);
           const met = tks.filter((k) => { const s = RD.kpiScoreResolved(k, P, em); return s != null && s >= 100; }).length;
           r.pgBar = true; r.barStyle = 'width: ' + (sc == null ? 0 : pct(sc)) + '%'; r.barCls = 'fill ' + F.tone(F.band(sc));
-          r.barVal = sc == null ? '—' : Math.round(sc) + '%'; r.barAria = 'Readiness ' + (sc == null ? 'not measured yet' : Math.round(sc) + '%');
+          r.barVal = sc == null ? '—' : F.score(sc) + '%'; r.barAria = 'Readiness ' + (sc == null ? 'not measured yet' : F.score(sc) + '%');
           r.pgSub = 'Ready, ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '');
         } else { r.pgText = true; r.pgTxt = 'No targets yet'; r.pgTxtCls = 'sub'; }
         r.date = dayText(g.plannedDate, td); r.dateSub = g.plannedDate == null ? 'No date' : relCap(g.plannedDate, td);

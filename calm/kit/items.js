@@ -470,7 +470,7 @@ const ITEMS = (function () {
     if (passed) parts.push(part.bar(100, st === 'passed-late' ? 'warn' : 'ok', { left: [{ t: word, b: true }, { t: ' ' + F.dayAuto(g.actualDate, td) }], right: planned }));
     else if (tks.length) {
       parts.push(part.bar(sc == null ? 0 : sc, sc == null ? 'none' : F.band(sc), { hatch: raw,
-        left: [{ t: 'Readiness ' + (sc == null ? '—' : Math.round(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
+        left: [{ t: 'Readiness ' + (sc == null ? '—' : F.score(sc) + '%'), b: true }, { t: ': ' + met + ' of ' + F.plural(tks.length, 'target') + ' met' + (smp.partial ? ', ' + smp.partialCount + ' partial' : '') }],
         right: planned }));
     } else parts.push(part.facts([{ k: 'Planned', v: g.plannedDate != null ? F.dayAuto(g.plannedDate, td) : 'No planned date' }, { k: 'Targets', v: 'None yet' }]));
     if (tks.length) parts.push(part.rows('Targets', tks.map((k) => kpiRow(k, pl, em))));

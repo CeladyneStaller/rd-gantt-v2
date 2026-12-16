@@ -14,25 +14,40 @@ function povNum(v) {
   return (Math.abs(n) >= 100 || Number.isInteger(n)) ? String(Math.round(n)) : String(Math.round(n * 100) / 100);
 }
 function povUnit(u) { return u ? (/^(%|°)/.test(u) ? '' : ' ') + u : ''; }
-function povTgt(k, tv, unit) {
+function povTgt(dir, tv, unit) {
   if (tv == null) return '—';
-  if (k.direction === 'range' || (typeof tv === 'object')) return povNum(tv) + povUnit(unit);
-  return (k.direction === 'down' ? '≤ ' : '≥ ') + povNum(tv) + povUnit(unit);
+  if (dir === 'range' || (typeof tv === 'object')) return povNum(tv) + povUnit(unit);
+  return (dir === 'down' ? '≤ ' : '≥ ') + povNum(tv) + povUnit(unit);
 }
+/* a KPI's row, read as its own pages read it (December 16): a linked KPI's name, unit and direction are its definer's
+   (it showed ≥ for a ≤ target, and no name), a pass/fail target reads Pass or Fail, and a score discounted for a short
+   sample says so ("4 of 10 samples") */
 function povKpiRow(k, pool, em) {
-  const sc = RD.kpiScoreResolved(k, pool, em);
+  const pp = RD.kpiScoreParts(k, pool, em), sc = pp.score;
   const u = RD.kpiUnit(k, pool) || k.unit || '';
-  const tv = RD.effTarget(k, pool, em), cv = RD.effValue(k, pool, em);
-  return { name: k.name || k.id, tgt: povTgt(k, tv, u), cur: cv != null ? povNum(cv) + povUnit(u) : '—', dotCls: 'dot ' + F.tone(PLAN.tone(RD.band(sc))), curCls: 'pov-kcur tx-' + PLAN.tone(RD.band(sc)), score: sc };
+  const bin = RD.definerOf(k, pool).targetType === 'binary';
+  const tv = RD.effTarget(k, pool), cv = RD.effValue(k, pool, em);
+  const t = PLAN.tone(RD.band(sc));
+  const note = pp.partial && pp.expected ? Math.min(pp.n || 0, pp.expected) + ' of ' + pp.expected + ' samples' : '';
+  return {
+    name: RD.kpiName(k, pool) || k.name || k.id, tgt: bin ? 'Pass' : povTgt(RD.kpiDirection(k, pool), tv, u),
+    cur: cv == null ? '—' : bin ? (Number(cv) >= 1 ? 'Pass' : 'Fail') : povNum(cv) + povUnit(u),
+    note: note, hasNote: !!note, dotCls: 'dot ' + F.tone(t), curCls: 'pov-kcur tx-' + t, score: sc
+  };
 }
+/* a key result's row: its one KPI's target and value on it; two or more each get a row under it (December 16: the
+   first stood for all of them) */
 function povKrRows(objId, doc, pool, em) {
   return (doc.keyResults || []).filter((k) => k.objectiveId === objId).map((kr) => {
     const sc = RD.keyResultScore(kr.id, em);
-    const kk = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id)[0];
-    let tgt = '—', cur = '—';
-    if (kk) { const r = povKpiRow(kk, pool, em); tgt = r.tgt; cur = r.cur; }
+    const ks = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id).map((k) => povKpiRow(k, pool, em));
+    const one = ks.length === 1 ? ks[0] : null;
     const t = PLAN.tone(RD.band(sc));
-    return { name: kr.statement || kr.id, tgt: tgt, cur: cur, dotCls: 'dot ' + F.tone(t), curCls: 'pov-kcur tx-' + t };
+    return {
+      name: kr.statement || kr.id, tgt: one ? one.tgt : ks.length ? F.plural(ks.length, 'KPI') : '—', cur: one ? one.cur : ks.length ? '' : '—',
+      note: one ? one.note : '', hasNote: !!(one && one.note), dotCls: 'dot ' + F.tone(t), curCls: 'pov-kcur tx-' + t,
+      kpis: ks.length > 1 ? ks : [], hasKpis: ks.length > 1
+    };
   });
 }
 /* milestone KPIs: the targets defined here in Planning (portfolio) plus any in the division's doc */
@@ -84,16 +99,19 @@ function povCounts(P, divId, em) {
 function povMix(c) {
   return [['on-track', 'ok', 'on track'], ['at-risk', 'warn', 'at risk'], ['off-track', 'bad', 'off track'], ['no-band', 'none', 'no score']].map((x) => ({ n: String(c[x[0]]), cls: 'st ' + F.tone(x[1]), label: c[x[0]] + ' ' + x[2] }));
 }
-function povModelSpecs(D, m) {
-  const P = D.portfolio, p = PLAN.byId(P, 'product', m.productId);
+/* a model's specifications, components and sub-products, scored as Product spec scores them (December 16): over its
+   division's model map (C.modelMap), and a component on the targets hosted on it as a component (scored as a
+   stage-gate, it found none and read "—") */
+function povModelSpecs(C, m) {
+  const D = C.D, P = D.portfolio, p = PLAN.byId(P, 'product', m.productId);
   const sd = p ? (D.spec || {})['SPEC-' + p.divisionId] : null;
   if (!sd) return { specs: [], comps: [], subs: [] };
-  const sm = D.spec || {};
+  const sm = C.modelMap(p.divisionId);
   const specs = (sd.keyResults || []).filter((k) => k.objectiveId === m.id).map((sp) => { const sc = RD.keyResultScore(sp.id, sm); return { name: sp.statement || sp.id, score: F.score(sc), dotCls: 'dot ' + F.tone(PLAN.tone(RD.band(sc))), scoreCls: 'num strong tx-' + PLAN.tone(RD.band(sc)) }; });
   const comps = [], subs = [];
   (sd.stageGates || []).filter((g) => g.objectiveId === m.id).forEach((g) => {
-    if (g.refModel) { const rc = pedModelConf(D, g.refModel); const rm = PLAN.byId(P, 'model', g.refModel); subs.push({ name: g.name || (rm ? rm.name : g.id), score: rc != null ? Math.round(rc) + '%' : '—', scoreCls: 'num strong tx-' + PLAN.tone(RD.band(rc)) }); }
-    else { const sc = RD.stageGateScore(g.id, sm); comps.push({ name: g.name || g.id, score: F.score(sc), dotCls: 'dot ' + F.tone(PLAN.tone(RD.band(sc))), scoreCls: 'num strong tx-' + PLAN.tone(RD.band(sc)) }); }
+    if (g.refModel) { const rc = pedModelConf(C, g.refModel); const rm = PLAN.byId(P, 'model', g.refModel); subs.push({ name: g.name || (rm ? rm.name : g.id), score: rc != null ? F.score(rc) + '%' : '—', scoreCls: 'num strong tx-' + PLAN.tone(RD.band(rc)) }); }
+    else { const sc = RD.hostScore('component', g.id, sm); comps.push({ name: g.name || g.id, score: F.score(sc), dotCls: 'dot ' + F.tone(PLAN.tone(RD.band(sc))), scoreCls: 'num strong tx-' + PLAN.tone(RD.band(sc)) }); }
   });
   return { specs: specs, comps: comps, subs: subs };
 }
@@ -106,8 +124,8 @@ function povKey(fn) { return (e) => { if (e && (e.key === 'Enter' || e.key === '
 
 function povModelTile(C, ctx, m) {
   const D = C.D;
-  const conf = pedModelConf(D, m.id);
-  const sp = povModelSpecs(D, m);
+  const conf = pedModelConf(C, m.id);
+  const sp = povModelSpecs(C, m);
   const roll = RD.sliceScore('model', m.id, ctx.P, ctx.em, null);
   const meta = pedSpecMeta(D, m.id);
   const open = povOpen(C, 'model', m.id);
@@ -115,7 +133,7 @@ function povModelTile(C, ctx, m) {
   return {
     id: m.id, prod: PLAN.nameOf(PLAN.byId(ctx.P, 'product', m.productId)), name: m.name || m.id,
     maturity: meta.maturity || '', hasMaturity: !!meta.maturity,
-    conf: conf != null ? Math.round(conf) + '%' : '—', confCls: 'pov-conf tx-' + t, barCls: 'pov-bar ' + F.tone(t),
+    conf: conf != null ? F.score(conf) + '%' : '—', confCls: 'pov-conf tx-' + t, barCls: 'pov-bar ' + F.tone(t),
     specs: sp.specs, hasSpecs: sp.specs.length > 0, noSpecs: !sp.specs.length,
     parts: F.plural(sp.comps.length, 'component') + ', ' + F.plural(sp.subs.length, 'sub-product'),
     rollup: 'Overall ' + F.score(roll), rollCls: 'strong tx-' + PLAN.tone(RD.band(roll)),
@@ -145,7 +163,7 @@ function povObjTile(C, ctx, o, casc) {
     hasEnd: !!es, endText: es ? (es.status === 'abandoned' ? 'Abandoned' : 'Achieved') : '', endCls: 'st ' + (es && es.status === 'abandoned' ? 't-bad' : 't-ok'),
     stCls: 'st ' + F.tone(t), word: PLAN.word(b), score: F.score(score), scoreCls: 'pov-score tx-' + t,
     krs: povKrRows(o.id, doc, ctx.pool, em), hasKrs: (doc.keyResults || []).some((k) => k.objectiveId === o.id),
-    pct: score == null ? '0%' : Math.round(K.clamp(score, 0, 100)) + '%',
+    pct: score == null ? '0%' : F.score(K.clamp(score, 0, 100)) + '%',
     fill: 'width: ' + (score == null ? 0 : Math.round(K.clamp(score, 0, 100))) + '%', fillCls: 'fill ' + F.tone(t),
     hasGates: gates.length > 0, gates: 'Gates ' + gp + ' of ' + gates.length + ' passed', hasBehind: behind > 0, behind: behind + ' behind',
     lanes: groups.map((g, gi) => ({ hasLabel: groups.length > 1, label: String.fromCharCode(65 + gi), title: g.set.name || 'Set', dots: povGateDots(g.gates, today) })),
@@ -169,7 +187,7 @@ function povMsTile(C, ctx, m, casc) {
     hasSlip: slip != null && slip > 0, slip: slip != null && slip > 0 ? F.plural(slip, 'day') + ' slip' : '',
     stCls: 'st ' + F.tone(t), word: achieved ? 'Achieved' : PLAN.word(b), score: F.score(score), scoreCls: 'pov-score tx-' + t,
     kpis: kpis, hasKpis: kpis.length > 0,
-    pct: score == null ? '0%' : Math.round(K.clamp(score, 0, 100)) + '%',
+    pct: score == null ? '0%' : F.score(K.clamp(score, 0, 100)) + '%',
     fill: 'width: ' + (score == null ? 0 : Math.round(K.clamp(score, 0, 100))) + '%', fillCls: 'fill ' + F.tone(t),
     barCls: 'pov-bar ' + F.tone(t),
     open: open, key: povKey(open), aria: 'Open details for milestone ' + (m.name || m.id)
@@ -283,10 +301,12 @@ function povDetailVM(C, ctx, s) {
       if (groups.length > 1) gateRows.push({ isSet: true, isGate: false, label: String.fromCharCode(65 + gi) + '. ' + (g.set.name || 'Set') });
       g.gates.forEach((gt, i) => {
         const st = povGState(gt, today), v = POV_GATE[st];
-        const kk = (doc.kpis || []).filter((x) => x.hostType === 'stageGate' && x.hostId === gt.id)[0];
-        let kpi = '';
-        if (kk) { const r = povKpiRow(kk, pool, em); kpi = (kk.name || '') + ': ' + r.cur + ' against ' + r.tgt; }
-        gateRows.push({ isSet: false, isGate: true, label: gt.name || gt.id, dot: 'pov-gd ' + F.tone(v[0]), done: st === 'passed' || st === 'passed-late', inner: (st === 'passed' || st === 'passed-late') ? '' : String(i + 1), stCls: 'st ' + F.tone(v[0]), state: v[1], kpi: kpi, hasKpi: !!kpi, date: gt.plannedDate != null ? F.dayAuto(gt.plannedDate, today) : '' });
+        /* each of its targets (December 16: the first stood for all of them, named by its own name, none when linked) */
+        const tks = (doc.kpis || []).filter((x) => x.hostType === 'stageGate' && x.hostId === gt.id).map((x) => {
+          const r = povKpiRow(x, pool, em);
+          return { text: r.name + ': ' + r.cur + (r.tgt === 'Pass' ? '' : ' against ' + r.tgt) + (r.note ? ', ' + r.note : '') };
+        });
+        gateRows.push({ isSet: false, isGate: true, label: gt.name || gt.id, dot: 'pov-gd ' + F.tone(v[0]), done: st === 'passed' || st === 'passed-late', inner: (st === 'passed' || st === 'passed-late') ? '' : String(i + 1), stCls: 'st ' + F.tone(v[0]), state: v[1], kpis: tks, hasKpi: tks.length > 0, date: gt.plannedDate != null ? F.dayAuto(gt.plannedDate, today) : '' });
       });
     });
     const risks = povRisks(doc, rec.id);
@@ -336,15 +356,15 @@ function povDetailVM(C, ctx, s) {
     });
   }
   if (type === 'model') {
-    const conf = pedModelConf(D, rec.id);
+    const conf = pedModelConf(C, rec.id);
     const meta = pedSpecMeta(D, rec.id);
-    const sp = povModelSpecs(D, rec);
+    const sp = povModelSpecs(C, rec);
     const roll = RD.sliceScore('model', rec.id, P, em, null);
     const badges = [badge(PLAN.nameOf(PLAN.byId(P, 'product', rec.productId)))];
     if (meta.maturity) badges.push(badge(meta.maturity));
     return Object.assign(blank, {
       isModel: true, title: rec.name || rec.id, sub: 'Model', badges: badges,
-      specHead: 'Product specifications' + (conf != null ? ', ' + Math.round(conf) + '% conformance' : ''),
+      specHead: 'Product specifications' + (conf != null ? ', ' + F.score(conf) + '% conformance' : ''),
       specs: sp.specs, hasSpecs: sp.specs.length > 0, noSpecs: !sp.specs.length,
       comps: sp.comps, hasComps: sp.comps.length > 0, subs: sp.subs, hasSubs: sp.subs.length > 0,
       rollup: 'Overall ' + F.score(roll), rollCls: 'strong tx-' + PLAN.tone(RD.band(roll)), qs: povQuarterScores(ctx, 'model', rec.id),
@@ -367,8 +387,8 @@ function povDetailVM(C, ctx, s) {
       .sort((a, b) => b.slip - a.slip).slice(0, 3)
       .map((r) => ({ name: r.i.name || r.i.id, due: 'Due ' + F.dayY(r.i.plannedEnd), slip: '+' + F.plural(Math.round(r.slip), 'day'), to: r.pe != null && isFinite(r.pe) ? 'Now ' + F.dayY(r.pe) : '' }));
     const models = PLAN.byOrder((P.models || []).filter((m) => { const p = PLAN.byId(P, 'product', m.productId); return p && p.divisionId === rec.id; })).map((m) => {
-      const r = RD.sliceScore('model', m.id, P, em, null), cf = pedModelConf(D, m.id);
-      return { name: PLAN.nameOf(PLAN.byId(P, 'product', m.productId)) + ', ' + m.name, rollup: 'Rollup ' + F.score(r), rollCls: 'strong tx-' + PLAN.tone(RD.band(r)), conf: 'Conformance ' + (cf != null ? Math.round(cf) + '%' : '—') };
+      const r = RD.sliceScore('model', m.id, P, em, null), cf = pedModelConf(C, m.id);
+      return { name: PLAN.nameOf(PLAN.byId(P, 'product', m.productId)) + ', ' + m.name, rollup: 'Rollup ' + F.score(r), rollCls: 'strong tx-' + PLAN.tone(RD.band(r)), conf: 'Conformance ' + (cf != null ? F.score(cf) + '%' : '—') };
     });
     return Object.assign(blank, {
       isDiv: true, title: rec.name || rec.id, sub: 'Division, ' + rec.id, badges: [badge(PLAN.word(RD.band(overall)), PLAN.tone(RD.band(overall)))],
@@ -390,16 +410,16 @@ function povDetailVM(C, ctx, s) {
 function povSlices(C, ctx) {
   const P = ctx.P, D = C.D, em = ctx.em;
   const qs = PLAN.quarters(P);
-  const cell = (v, pct) => ({ v: v == null ? '—' : Math.round(v) + (pct ? '%' : ''), cls: 'num strong tx-' + PLAN.tone(RD.band(v)) });
+  const cell = (v, pct) => ({ v: v == null ? '—' : F.score(v) + (pct ? '%' : ''), cls: 'num strong tx-' + PLAN.tone(RD.band(v)) });
   const rows = [];
   PLAN.byOrder((P.products || []).filter(ctx.prodShows)).forEach((p) => {
     const ms = (P.models || []).filter((m) => m.productId === p.id);
-    const confs = ms.map((m) => pedModelConf(D, m.id)).filter((v) => v != null);
+    const confs = ms.map((m) => pedModelConf(C, m.id)).filter((v) => v != null);
     const pc = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : null;
     rows.push({ isProd: true, name: p.name || p.id, id: p.id, maturity: '', hasMaturity: false, conf: cell(pc, true), overall: cell(RD.sliceScore('product', p.id, P, em, null)), qs: qs.map((q) => cell(RD.sliceScore('product', p.id, P, em, q))) });
     PLAN.byOrder(ms).forEach((m) => {
       const meta = pedSpecMeta(D, m.id);
-      rows.push({ isProd: false, name: m.name || m.id, id: m.id, maturity: meta.maturity || '', hasMaturity: !!meta.maturity, conf: cell(pedModelConf(D, m.id), true), overall: cell(RD.sliceScore('model', m.id, P, em, null)), qs: qs.map((q) => cell(RD.sliceScore('model', m.id, P, em, q))) });
+      rows.push({ isProd: false, name: m.name || m.id, id: m.id, maturity: meta.maturity || '', hasMaturity: !!meta.maturity, conf: cell(pedModelConf(C, m.id), true), overall: cell(RD.sliceScore('model', m.id, P, em, null)), qs: qs.map((q) => cell(RD.sliceScore('model', m.id, P, em, q))) });
     });
   });
   return { heads: qs.map((q) => ({ q: F.q(q) })), rows: rows, has: rows.length > 0, none: !rows.length };

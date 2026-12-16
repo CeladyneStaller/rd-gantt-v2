@@ -1518,6 +1518,26 @@ function commonScenarios() {
 
 const S = SALES ? salesScenarios() : execScenarios();
 const S2 = commonScenarios();
+/* December 16: a gate's readiness never rounds up into a better band */
+function bandEdge() {
+  const s = new Sim(FILE);
+  s.step('a gate 79.6% ready reads 79%, never 80% (December 16)', () => {
+    const objId = s.c.ctx.objId, g = (doc(s).stageGates || []).find((x) => x.objectiveId === objId);
+    s.ok(!!g, 'a gate on ' + objId);
+    s.c.mutate((D) => {
+      const d = D.docs[KEY];
+      d.kpis = d.kpis.filter((k) => !(k.hostType === 'stageGate' && k.hostId === g.id));
+      d.kpis.push({ id: 'KPI-EDGE-1', objectiveId: objId, hostType: 'stageGate', hostId: g.id, name: 'Edge reading', targetType: 'measured', direction: 'up', target: 100, baseline: 0, unit: '%', order: 0 });
+      d.kpiUpdates.push({ id: 'U-EDGE-1', kpiId: 'KPI-EDGE-1', value: 79.6, timestamp: (D.today - 1) * 86400000, note: '' });
+    }, { quiet: true });
+    s.render();
+    gotoGates(s);
+    s.eq('the engine, its row', [Math.round(RD.stageGateScore(g.id, em(s)) * 10) / 10, rowOf(s, g.id).ready], [79.6, '79%']);
+  });
+  return s;
+}
+const S3 = bandEdge();
+
 
 /* ---- handler sites in mods/gates/*.html never fired by these scenarios ---- */
 (function coverage() {

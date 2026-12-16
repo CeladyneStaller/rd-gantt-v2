@@ -177,4 +177,36 @@ if (APP === 'mine') s.step('My Projects: the kit’s objective card, the same as
   has('KR1 of it, by score', 'kr', 'KR-FC-2026Q4-02-1', ['KR1 Identify the dominant degradation mechanism', '% completion, set by hand · due Dec 11, in 59 days', 'score: 45 Off track | 33 pts ahead of pace, 12% of time elapsed', 'Counts for: All of the objective’s score'], 'mine.rowValue');
 });
 
+/* December 16: a model and its product with a linked specification (26.5 kW posted in Execution reaches it), as Product
+   spec's model page scores them. In Product spec, another division picked, the cards read the same */
+if (APP === 'plan' || APP === 'spec') s.step('a model and its product with a linked specification, as Product spec’s model page scores them (December 16)', () => {
+  const LINKED = require('./linked_kpis');
+  s.c.mutate((D) => LINKED.chain.apply(D), { quiet: true });
+  if (APP === 'spec') s.c.setState({ divId: 'DIV-FC', productId: '', modelId: '' });
+  s.render();
+  has('the model', 'model', 'MDL-EL-1-1', ['score: 95 On track | Spec conformance, the mean of 5 specifications', '  S5 Stack power at rated load = 100']);
+  has('its product', 'prod', 'PRD-EL-1', ['Spec conformance: 95%, the mean of its models']);
+});
+/* December 16: a whole number never rounds up into a better band: a model at 79.6% conformance, a gate 79.6% ready */
+if (APP === 'plan' || APP === 'spec') s.step('a model at 79.6% conformance reads 79, at risk (December 16)', () => {
+  s.c.mutate((D) => {
+    const sp = D.spec['SPEC-DIV-EL'], keep = sp.keyResults.find((k) => k.objectiveId === 'MDL-EL-1-1');
+    sp.keyResults = sp.keyResults.filter((k) => k.objectiveId !== 'MDL-EL-1-1' || k === keep);
+    Object.assign(keep, { trackingType: 'percentage', progress: 79.6 });
+  }, { quiet: true });
+  s.render();
+  has('the model', 'model', 'MDL-EL-1-1', ['score: 79 At risk | Spec conformance, the mean of 1 specification']);
+  has('its product, its one model', 'prod', 'PRD-EL-1', ['Spec conformance: 79%, the mean of its models']);
+});
+if (APP !== 'usage') s.step('a gate 79.6% ready reads 79% (December 16)', () => {
+  s.c.mutate((D) => {
+    const d = D.docs['EXEC-DIV-EL'];
+    d.kpis = d.kpis.filter((k) => !(k.hostType === 'stageGate' && k.hostId === 'SG-EL-2026Q4-01-2'));
+    d.kpis.push({ id: 'KPI-EDGE-1', objectiveId: 'OBJ-EL-2026Q4-01', hostType: 'stageGate', hostId: 'SG-EL-2026Q4-01-2', name: 'Edge reading', targetType: 'measured', direction: 'up', target: 100, baseline: 0, unit: '%', order: 0 });
+    d.kpiUpdates.push({ id: 'U-EDGE-1', kpiId: 'KPI-EDGE-1', value: 79.6, timestamp: (D.today - 1) * 86400000, note: '' });
+  }, { quiet: true });
+  s.render();
+  has('SG-A2', 'gate', 'SG-EL-2026Q4-01-2', ['bar: Readiness 79%: 0 of 1 target met | Planned Nov 13']);
+});
+
 done();

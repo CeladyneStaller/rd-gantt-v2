@@ -1172,6 +1172,20 @@ T.localFuzz = () => {
 };
 
 /* -------------------------------------------------------------- run all */
+/* ===================================================== December 16: a whole number never rounds up into a better band or to 100 */
+T.bandEdge = () => {
+  const s = sim();
+  tab(s);
+  s.step('a key result at 79.6% reads 79, at 99.6% reads 99 and not “Target met” (December 16)', () => {
+    const k = (doc(s).keyResults || []).find((x) => x.objectiveId === ctx(s).objId && x.trackingType !== 'milestone');
+    const set = (v) => { s.c.mutate((D) => { Object.assign(D.docs[ctx(s).docKey].keyResults.find((x) => x.id === k.id), { trackingType: 'percentage', progress: v }); }, { quiet: true }); tab(s); };
+    set(79.6);
+    s.eq('79.6', [Math.round(RD.keyResultScore(k.id, em(s)) * 10) / 10, row(s, k.id).score, row(s, k.id).scoreTitle], [79.6, '79', 'Attainment 79%']);
+    set(99.6);
+    s.eq('99.6', [row(s, k.id).score, row(s, k.id).capText === 'Target met'], ['99', false]);
+  });
+};
+
 Object.keys(T).forEach((name) => {
   try { T[name](); } catch (e) { console.log('FAIL scenario ' + name + ': ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n   ')); process.exitCode = 1; }
 });

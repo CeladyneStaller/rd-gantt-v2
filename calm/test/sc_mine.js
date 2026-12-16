@@ -1769,4 +1769,12 @@ s.step('a project scored by its target: its target score and its pace, its bar f
   s.clean('a project scored by its target');
 });
 
+s.step('a key result at 79.6% reads 79, at risk, never 80 (December 16)', () => {
+  fresh('priya@celadyne.com');
+  s.c.mutate((D) => { D.docs['EXEC-DIV-EL'].keyResults.find((x) => x.id === 'KR-EL-2026Q4-02-1').progress = 79.6; }, { quiet: true });
+  s.render();
+  const r = row('i:' + LOCK + ':kr:KR-EL-2026Q4-02-1');
+  s.eq('the engine, its row', [Math.round(RD.keyResultScore('KR-EL-2026Q4-02-1', emOf('DIV-EL')) * 10) / 10, r.score, r.stWord], [79.6, '79', 'At risk']);
+});
+
 done();

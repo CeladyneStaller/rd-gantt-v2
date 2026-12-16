@@ -1026,7 +1026,7 @@ function mineProjNode(C, ctx, g) {
       date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) : '',
       score: F.score(sc), hasScore: sc != null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
-      barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + Math.round(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
+      barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + F.score(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
       hasTick: byT && ip.elapsed != null, tickStyle: byT && ip.elapsed != null ? 'left: ' + Math.round(ip.elapsed) + '%' : ''
     });
     mineStatus(row, sc == null ? 'none' : b.tone, sc == null ? 'No score yet' : b.word);
@@ -1053,7 +1053,7 @@ function mineSetNode(C, ctx, g, fx) {
     owners: lab.emails ? mineAvatars(C, lab.emails) : [],
     score: F.score(sc), hasScore: sc != null,
     pBar: true, barCls: 'fill ' + F.tone(sc == null ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
-    barAria: sc == null ? 'No score yet' : 'Mean score ' + Math.round(sc) + ', ' + b.word.toLowerCase()
+    barAria: sc == null ? 'No score yet' : 'Mean score ' + F.score(sc) + ', ' + b.word.toLowerCase()
   };
   row.hasOwners = row.owners.length > 0;
   mineStatus(row, sc == null ? 'none' : b.tone, sc == null ? 'No score yet' : b.word);
@@ -1145,7 +1145,7 @@ function mineObjNode(C, ctx, ent) {
     score: F.score(sc), hasScore: sc != null && !es,
     pBar: true, barCls: 'fill ' + F.tone(sc == null ? 'none' : w.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
     hasTick: used != null, tickStyle: used != null ? 'left: ' + used + '%' : '',
-    barAria: (sc == null ? 'No score yet' : 'Score ' + Math.round(sc)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : '')
+    barAria: (sc == null ? 'No score yet' : 'Score ' + F.score(sc)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : '')
   };
   row.hasOwners = row.owners.length > 0;
   mineStatus(row, w.tone, w.word);
@@ -1242,7 +1242,7 @@ function mineKrNode(C, ctx, ent, octx, it, P) {
   const row = {
     hasTid: !!r.tid, tid: r.tid || '', name: r.name, sub: r.sub, hasSub: !!r.sub,
     date: r.date, hasDate: !!r.date, dateSub: r.dateSub, hasDateSub: !!r.dateSub,
-    score: att == null ? '' : String(Math.round(att)), hasScore: att != null,
+    score: att == null ? '' : F.score(att), hasScore: att != null,
     pLine: true, lineCls: r.barCls, lineStyle: r.barStyle, lineTick: !!r.hasTick, lineTickStyle: r.tickStyle || '', lineAria: r.barAria || ''
   };
   mineStatus(row, MINE_REVIEW_TONE[it.status] || 'none', REVIEW.STATUS[it.status] ? REVIEW.STATUS[it.status].label : '');
@@ -1311,7 +1311,7 @@ function mineKpiNode(C, ctx, ent, octx, rv, P, keep) {
   const row = {
     iconGauge: !isGate, iconTarget: isGate, name: rv.name, sub: sub, hasSub: true,
     date: rv.date, hasDate: !!rv.date, dateSub: rv.dateSub, hasDateSub: !!rv.dateSub,
-    score: pp && pp.score != null ? String(Math.round(pp.score)) : '', hasScore: !!(pp && pp.score != null),
+    score: pp && pp.score != null ? F.score(pp.score) : '', hasScore: !!(pp && pp.score != null),
     pLine: !!rv.pgBar, lineCls: rv.barCls, lineStyle: rv.barStyle, lineAria: rv.barAria || '',
     lineStatic: !!rv.pgBar && !!rv.barValStatic, lineVal: rv.barVal || '',
     lineBtn: !!rv.valInBar, btnCls: rv.vCls, btnAria: rv.vAria, btnTitle: rv.vTitle, btnExp: rv.vExp, btnClick: click, btnText: rv.vText, valItem: kp ? 'kpi:' + kp.id : '',
@@ -1420,7 +1420,7 @@ function mineWsNode(C, ctx, ent, octx, sg, P, byId) {
   const bits = [mineNoStop(s.meta) + (over ? ', ' + over + ' overdue' : '')];
   if (next) {
     const sc = RD.stageGateScore(next.id, octx.em);
-    bits.push('Next: ' + (mineTxt(next.name) || next.id) + (sc != null ? ', ' + Math.round(sc) + '% ready' : '') + ', ' + F.dayAuto(next.plannedDate, td));
+    bits.push('Next: ' + (mineTxt(next.name) || next.id) + (sc != null ? ', ' + F.score(sc) + '% ready' : '') + ', ' + F.dayAuto(next.plannedDate, td));
   }
   const row = { isGroup: true, isPlain: false, gname: name, gcount: String(items.length), name: name, pSeg: t.total > 0, segs: mineSegs(t), segAria: name + ', gates by status: ' + t.text };
   mineCap(row, bits.filter(Boolean).join('. '));
@@ -1980,7 +1980,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
     /* the mean's status by pace, the same rule as the dots */
     word: mu != null ? F.bandWord(tone) : live.length ? 'No score yet' : 'Nothing under way',
     cls: 'st ' + F.tone(tone),
-    sub: scored.length > 1 ? 'Mean of ' + scored.length + ' scored objectives, median ' + Math.round(md)
+    sub: scored.length > 1 ? 'Mean of ' + scored.length + ' scored objectives, median ' + F.score(md)
       : scored.length ? 'The only objective here with a score'
       : live.length > 1 ? 'None of these ' + live.length + ' objectives has a score yet'
       : live.length ? 'This objective has no score yet' : 'Every objective here has ended: ' + objWords,
@@ -1997,7 +1997,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
       ? 'One dot per scored objective; the mark is how much of ' + clock.label + ' has passed. Status follows pace: within ' + rule.ok + ' points of it is on track, within ' + rule.risk + ' at risk. The rows below keep the score bands.'
       : 'One dot per scored objective.',
     hasCaption: scored.length > 0,
-    aria: (scored.length ? 'Objective scores ' + scored.map((e) => Math.round(e.sc)).join(', ') + '; mean ' + Math.round(mu) + ', median ' + Math.round(md) : 'No scores yet') + clockAria,
+    aria: (scored.length ? 'Objective scores ' + scored.map((e) => F.score(e.sc)).join(', ') + '; mean ' + F.score(mu) + ', median ' + F.score(md) : 'No scores yet') + clockAria,
     facts: [
       fact('objs', 'Objectives', full.length, '', objWords || 'None yet'),
       fact('krs', 'Key results', krN, '', krN ? krOn + (clock ? ' on track by pace' : ' on track by score') : 'None yet'),

@@ -648,7 +648,13 @@ function pedHasKids(D, ent, id) {
   }
   return false;
 }
-function pedModelConf(D, modelId) { return RD.objectiveScore(modelId, D.spec || {}); }
+/* a model's conformance, the mean of its specifications, as Product spec's model page scores it (December 16): over
+   C.modelMap, the portfolio, its division's Product spec document and Execution's documents */
+function pedModelDiv(D, modelId) {
+  const P = D.portfolio, m = PLAN.byId(P, 'model', modelId), p = m ? PLAN.byId(P, 'product', m.productId) : null;
+  return p ? p.divisionId : null;
+}
+function pedModelConf(C, modelId) { return RD.objectiveScore(modelId, C.modelMap(pedModelDiv(C.D, modelId))); }
 function pedSpecMeta(D, modelId) {
   const P = D.portfolio;
   const m = PLAN.byId(P, 'model', modelId);
@@ -1187,7 +1193,7 @@ function pedLineageVM(C, ctx, s) {
     const k = ent + ':' + r.id;
     const open = !col[k];
     const tone = bandTone(ent, r.id);
-    const meta = ent === 'model' ? pedModelMeta(D, r) : pedSubCount(D, ent, r);
+    const meta = ent === 'model' ? pedModelMeta(C, r) : pedSubCount(D, ent, r);
     add({
       key: k, pad: pad(depth), tag: PED_TAG[ent], label: PLAN.nameOf(r), sub: meta,
       hasDot: ent !== 'milestone' && !!tone, dotCls: 'dot ' + F.tone(tone || 'none'),
@@ -1224,7 +1230,7 @@ function pedLineageVM(C, ctx, s) {
   };
   children(type, id, 0);
 
-  const item = (e, r) => ({ tag: PED_TAG[e], name: PLAN.nameOf(r), sub: e === 'model' ? pedModelMeta(D, r) : pedSubCount(D, e, r), go: go(e, r.id) });
+  const item = (e, r) => ({ tag: PED_TAG[e], name: PLAN.nameOf(r), sub: e === 'model' ? pedModelMeta(C, r) : pedSubCount(D, e, r), go: go(e, r.id) });
   const groups = [];
   const classOf = (r) => { const c = []; if (r && r.productId) { const p = PLAN.byId(P, 'product', r.productId); if (p) c.push(item('product', p)); } if (r && r.modelId) { const m = PLAN.byId(P, 'model', r.modelId); if (m) c.push(item('model', m)); } return c; };
   const compItem = (mid) => { const m = PLAN.byId(P, 'model', mid); if (!m) return null; const p = PLAN.byId(P, 'product', m.productId); const dv = p ? PLAN.byId(P, 'division', p.divisionId) : null; return { tag: 'Model', name: (p ? p.name + ', ' : '') + m.name, sub: dv ? dv.name : '', go: go('model', mid) }; };
@@ -1268,14 +1274,14 @@ function pedLineageVM(C, ctx, s) {
     openSpec: () => C.handoff({ app: 'spec', model: id })
   };
 }
-function pedModelMeta(D, m) {
-  const P = D.portfolio;
-  const sc = pedModelConf(D, m.id), meta = pedSpecMeta(D, m.id);
+function pedModelMeta(C, m) {
+  const D = C.D, P = D.portfolio;
+  const sc = pedModelConf(C, m.id), meta = pedSpecMeta(D, m.id);
   const comp = P.composition || [];
   const nKids = RD.compositionChildren(m.id, comp).length, nPar = RD.compositionParents(m.id, comp).length;
   const bits = [];
   if (meta.maturity) bits.push(meta.maturity);
-  if (sc != null) bits.push(Math.round(sc) + '% conformance');
+  if (sc != null) bits.push(F.score(sc) + '% conformance');
   if (nKids) bits.push(F.plural(nKids, 'sub-product'));
   if (nPar) bits.push('used in ' + F.plural(nPar, 'model'));
   return bits.join(', ');

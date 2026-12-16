@@ -711,4 +711,15 @@ s.step('every handler site in mods/review fired', () => {
   s.eq('not fired', sites.filter((x) => !fired.has(x.key)).map((x) => x.what), []);
 });
 
+/* December 16: a whole number never rounds up into a better band */
+s.step('a key result at 79.6% reads 79% in the review table (December 16)', () => {
+  fresh(); s.render();
+  const objId = s.c.ctx.objId, docKey = s.c.ctx.docKey;
+  const k = s.c.D.docs[docKey].keyResults.find((x) => x.objectiveId === objId && x.trackingType !== 'milestone');
+  s.c.mutate((D) => { Object.assign(D.docs[docKey].keyResults.find((x) => x.id === k.id), { trackingType: 'percentage', progress: 79.6 }); }, { quiet: true });
+  nav({ tab: 'overview' });
+  const it = items().find((x) => x.id === k.id);
+  s.eq('its bar and the words read aloud', [it.row.barVal, /^Score 79(,|$)/.test(it.row.barAria)], ['79%', true]);
+});
+
 done();

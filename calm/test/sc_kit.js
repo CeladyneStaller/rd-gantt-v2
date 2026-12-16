@@ -58,4 +58,11 @@ s.step('usage: the canvas counts nothing', () => {
   s.render();
   s.eq('the counter stays off on a sample board, with nothing waiting', [s.ns.USAGE.peek().on, s.ns.USAGE.peek().n], [false, 0]);
 });
+s.step('a score’s whole number never rounds up into a better band or to 100; a model’s map (December 16)', () => {
+  const F = s.ns.F;
+  s.eq('band edges and met', [79.4, 79.8, 80, 64.6, 65, 99.6, 100, 0.6, null].map((v) => F.score(v)), ['79', '79', '80', '64', '65', '99', '100', '1', '—']);
+  const mm = s.c.modelMap('DIV-EL'), keys = Object.keys(mm);
+  s.eq('a model’s map: the portfolio, its Product spec document, Execution’s documents; no Sales', [keys.filter((k) => /^EXEC-/.test(k)).sort(), keys.some((k) => /^BIZ-/.test(k)), mm.DOC === ((s.c.D.spec || {})['SPEC-DIV-EL'] || mm.DOC)], [Object.keys(s.c.D.docs || {}).filter((k) => /^EXEC-/.test(k)).sort(), false, true]);
+  s.eq('the same map while the data is unchanged', s.c.modelMap('DIV-EL') === mm, true);
+});
 done();
