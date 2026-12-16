@@ -700,7 +700,7 @@ s.step('custom: the chart laid out for the shape: narrower columns, words wrappe
   s.ok(g219.svg.indexOf('<g transform="translate(' + Math.round((2200 - 2200 * g219.scale) / 2 * 10) / 10 + ' 0) scale(' + Math.round(g219.scale * 10000) / 10000 + ')">') >= 0, 'evenly, centered');
 });
 
-s.step('custom: milestones take up to four lines above their bars, so labels never touch', () => {
+s.step('custom: milestones on one day take a line each above their bars, so labels never touch', () => {
   const MS = byId('milestones', 'MS-BD-01-01');
   change((D) => { ['A', 'B', 'C'].forEach((k) => D.portfolio.milestones.push({ id: 'MS-PEX-T' + k, initiativeId: 'INIT-BD-01', name: 'Site ' + k + ' energized', plannedDate: MS.plannedDate, completedDate: null })); });
   const out = R();
@@ -1080,6 +1080,133 @@ s.step('minimum: names and titles cut short are flagged, held or not; dates and 
   const tc = rulesOf({ aud: 'technical', size: { technical: 'slide' }, technical: { level: 'objective' } }), tf = tc.flags.find((f) => /row name/.test(f.title));
   s.ok(!!tf && tf.title === 'A row name is cut short' && /^“Qualify the ten-cell stack for durability & leak[^”]*…”\.$/.test(tf.line) && tf.more === 'Shorter names fit their column whole.', 'a technical row name too long for its column: flagged as a row name, quoted as written: ' + (tf ? tf.line : 'none'));
   change((D) => { D.portfolio.objectives.find((x) => x.id === oid).name = owas; });
+});
+
+s.step('milestone label lines, placed directly (December 15): the search up to four, then the first line with room, paired', () => {
+  const it = (x, w, ext) => ({ x: x, w: w, ext: !!ext });
+  const at = (items, xL, xR) => { const a = PEX.msTracks(items, xL == null ? 0 : xL, xR == null ? 1000 : xR, 1); return [a.map((v) => v.t + v.side).join(' '), !!a.fell]; };
+  s.eq('two far apart: one line, each right of its diamond', at([it(100, 80), it(500, 80)]), ['0R 0R', false]);
+  s.eq('four on one day: four lines, the search’s answer', at([it(300, 80), it(300, 80), it(300, 80), it(300, 80)]), ['0R 1R 2R 3R', false]);
+  s.eq('five on one day: past four, a line each, each left of its diamond, an empty line’s first choice', at([it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(300, 80)]), ['0L 1L 2L 3L 4L', false]);
+  s.eq('…and one far off with room either side: right of its diamond on the first line, as on any line in use', at([it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(700, 100)]), ['0L 1L 2L 3L 4L 0R', false]);
+  s.eq('…and one close by: right of its own diamond, beside the one left of its own, 12 apart', at([it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(340, 100)]), ['0L 1L 2L 3L 4L 0R', false]);
+  s.eq('…a little closer, short of 12 apart: a line of its own', at([it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(300, 80), it(330, 100)]), ['0L 1L 2L 3L 4L 5L', false]);
+  s.eq('one near the left edge on an empty line: right of its diamond, left has no room', at([it(20, 80), it(20, 80), it(20, 80), it(20, 80), it(20, 80)]), ['0R 1R 2R 3R 4R', false]);
+  s.eq('one near the right edge: left of its diamond', at([it(980, 80), it(100, 80)].sort((a, b) => a.x - b.x)), ['0R 0L', false]);
+  s.eq('a label with no room either side, even alone: it falls, for the caller to cut, and still has a line', at([it(100, 50), it(500, 600)]), ['0L 0R', true]);
+  s.eq('an external one’s outline takes more room: the first of two moves left of its diamond to keep them on one line', [at([it(100, 60), it(198, 60)])[0], at([it(100, 60, true), it(198, 60, true)])[0]], ['0R 0R', '0L 0R']);
+});
+
+s.step('many milestones close together (December 15): as many lines as they need, each label whole beside its own diamond, none touching, held or not', () => {
+  /* one initiative's eleven milestones, 8 or 9 days apart from a week before today, two of them a partner's. Its Export
+     timeline drew eight of their labels over each other on its third line: past the four lines the search tries, every
+     label from the third on went on that one */
+  const NAMES = ['Coater commissioned', 'First 10 m roll', 'Web tension tuned', 'Dryer profile locked', '50 m continuous run', 'Thickness map across the roll', 'Defect rate under 2 per m²', 'Customer audit dry run', 'Pilot line ready for customer audit', 'Second shift trained', 'First 300 cm² MEA shipped'];
+  let was;
+  change((D) => {
+    const P = D.portfolio;
+    was = clone({ ms: P.milestones, objs: P.objectives });
+    P.milestones = P.milestones.filter((m) => m.initiativeId !== 'INIT-FC-01');
+    P.objectives.forEach((o) => { if (o.milestoneIds) o.milestoneIds = o.milestoneIds.filter((x) => P.milestones.some((m) => m.id === x)); });
+    NAMES.forEach((n, i) => {
+      const d = TODAY - 8 + Math.round(i * 8.5);
+      P.milestones.push({ id: 'MS-PEX-D' + String(i + 1).padStart(2, '0'), initiativeId: 'INIT-FC-01', name: n, plannedDate: d, completedDate: i < 2 ? d : null, external: i === 4 || i === 9, partner: i === 4 ? 'Kestrel Metals' : i === 9 ? 'Apex Test Systems' : undefined });
+    });
+  });
+  try {
+    const TL = { init: { id: 'INIT-FC-01', dates: 'whole', title: { general: '', technical: '' } } };
+    const lane = (out) => out.lanes.find((l) => l.id === 'INIT-FC-01');
+    const mine = (out) => out.boxes.filter((b) => b.kind === 'ms' && /^MS-PEX-D/.test(b.id));
+    /* each label on its diamond's line, its own diamond the nearest there to it; along a line, in date order */
+    function placed(label, out) {
+      const dia = out.boxes.filter((b) => b.kind === 'dia'), bad = [], byLine = {};
+      mine(out).forEach((b) => {
+        const own = dia.find((d) => d.id === b.id), cy = (own.y1 + own.y2) / 2;
+        if (!(cy > b.y1 && cy < b.y2)) bad.push(b.id + ' off its diamond’s line');
+        const near = dia.filter((d) => (d.y1 + d.y2) / 2 > b.y1 && (d.y1 + d.y2) / 2 < b.y2)
+          .map((d) => ({ id: d.id, gap: d.x2 <= b.x1 ? b.x1 - d.x2 : d.x1 >= b.x2 ? d.x1 - b.x2 : -1 })).filter((d) => d.gap >= 0)
+          .sort((a, c) => a.gap - c.gap)[0];
+        if (!near || near.id !== b.id) bad.push(b.id + ' nearest the diamond of ' + (near ? near.id : 'none'));
+        (byLine[b.track] = byLine[b.track] || []).push(b);
+      });
+      const ln = lane(out), own = ln.objs.concat(ln.ms);
+      out.boxes.filter((b) => own.indexOf(b.id) >= 0).forEach((b) => { if (b.y1 < ln.top - 0.01 || b.y2 > ln.bottom + 0.01) bad.push(b.kind + ' ' + b.id + ' outside its lane'); });
+      Object.keys(byLine).forEach((k) => {
+        const ids = byLine[k].slice().sort((a, c) => a.x1 - c.x1).map((b) => b.id);
+        if (ids.join() !== ids.slice().sort().join()) bad.push('line ' + k + ' out of date order: ' + ids.join(' '));
+      });
+      s.eq(label + ': each label beside its own diamond, each line in date order, all of it inside its lane', bad, []);
+    }
+    /* the Export timeline on a slide, no minimum: the image that was drawn over itself */
+    const tl = R(TL);
+    s.eq('Export timeline on a slide: all eleven, on six lines (they were on three)', [lane(tl).ms.length, lane(tl).tracks], [11, 6]);
+    noOverlaps('Export timeline, eleven milestones close together', tl);
+    placed('Export timeline', tl);
+    const words = T(tl);
+    s.eq('every name whole, with its date', NAMES.concat(['reached Oct 5', 'reached Oct 14', 'by Kestrel Metals, Nov 8', 'by Apex Test Systems, Dec 21', 'Dec 29']).filter((w) => words.indexOf(w) < 0), []);
+    const firsts = {};
+    mine(tl).forEach((b) => { if (!firsts[b.track] || b.x1 < firsts[b.track].x1) firsts[b.track] = b; });
+    s.eq('each line’s first label left of its diamond, so the next can sit right of its own',
+      Object.keys(firsts).map((k) => firsts[k].x2 <= tl.boxes.find((d) => d.kind === 'dia' && d.id === firsts[k].id).x1), [true, true, true, true, true, true]);
+    const held = R(Object.assign({ min: { screen: 10 } }, TL));
+    s.eq('held at 10 pt: the six lines fit, nothing gives way, nothing cut (the dates gave way before)', [lane(held).tracks, held.hold.fits, held.hold.tight, held.dropped, held.msFell], [6, true, false, 0, false]);
+    /* the whole roadmap: where four lines hold them, the fewest, found as before */
+    const all = R();
+    s.eq('the whole roadmap on a slide: the same eleven on four lines', [lane(all).ms.length, lane(all).tracks], [11, 4]);
+    noOverlaps('the whole roadmap, eleven close together', all);
+    placed('the whole roadmap', all);
+    /* every size, the minimum off and held, the whole roadmap and the timeline */
+    [['a slide', {}], ['Letter', { size: { general: 'letter' } }], ['A4', { size: { general: 'a4' } }], ['Fit the rows', { size: { general: 'fit' } }],
+      ['2:3', { size: { general: 'custom' }, ratio: { w: 2, h: 3 } }], ['1:2', { size: { general: 'custom' }, ratio: { w: 1, h: 2 } }]].forEach(([name, p]) => {
+      [false, true].forEach((min) => [false, true].forEach((one) => {
+        const out = R(Object.assign({}, p, one ? TL : {}, min ? { min: { screen: 10, paper: 8 } } : {}));
+        const label = (one ? 'Export timeline, ' : 'the whole roadmap, ') + name + (min ? ', minimum held' : '');
+        noOverlaps(label, out);
+        placed(label, out);
+        s.eq(label + ': every milestone name whole', [out.msFell, (out.cutWords || []).filter((c) => c.kind === 'a milestone name')], [false, []]);
+      }));
+    });
+    /* the spacing closed up (a held minimum): lines 22 apart; where an external one's outline meets what's on the next
+       line across, that line lower, by what keeps 2 between them, and no lower. 30 apart as usual */
+    function spacing(out) {
+      const b0 = mine(out)[0], k = (b0.y2 - b0.y1) / 17, ids = lane(out).ms, line = {}, mid = {}, bad = [], gaps = [];
+      out.boxes.filter((b) => b.kind === 'ms' && ids.indexOf(b.id) >= 0).forEach((b) => { line[b.id] = b.track; mid[b.track] = b.y1 + 11 * k; });
+      const marks = out.boxes.filter((b) => (b.kind === 'ms' || b.kind === 'dia') && b.id in line);
+      for (let t = 1; t < lane(out).tracks; t++) {
+        let ring = false;
+        marks.filter((m) => line[m.id] === t - 1).forEach((a) => marks.filter((m) => line[m.id] === t).forEach((b) => {
+          if (!(b.x1 < a.x2 + 2 && a.x1 < b.x2 + 2)) return;
+          if (b.y1 - a.y2 < 2 * k - 0.01) bad.push(a.kind + ' ' + a.id + ' within 2 of ' + b.kind + ' ' + b.id);
+          if ([a, b].some((m) => m.kind === 'dia' && m.y2 - m.y1 > 22 * k)) ring = true;
+        }));
+        gaps.push((ring ? 'outline ' : '') + Math.round((mid[t] - mid[t - 1]) / k * 100) / 100);
+      }
+      return { bad: bad, gaps: gaps };
+    }
+    const tight = R({ min: { screen: 10 } }), st = spacing(tight);
+    s.eq('held at 10 pt, the whole roadmap: the spacing closed up, two partners’ milestones among the eleven', [tight.hold.tight, tight.legend.some((x) => /External/.test(x.t || x))], [true, true]);
+    s.eq('nothing on a line within 2 of what it meets across on the line above (an outline reached the label under it)', st.bad, []);
+    s.eq('22 apart, also over an outline; 26 under an outline that meets a label across', st.gaps, ['outline 22', 'outline 26', 'outline 26']);
+    s.eq('30 apart as usual, outlines and all', spacing(tl).gaps.map((g) => g.replace('outline ', '')), ['30', '30', '30', '30', '30']);
+    change((D) => { D.portfolio.milestones.filter((x) => x.external).forEach((m) => { m.wasPartner = m.partner; delete m.external; }); });
+    const plain = R({ min: { screen: 10 } });
+    s.eq('with no partner’s milestone: 22 apart throughout', [plain.hold.tight, spacing(plain).gaps.length > 1, spacing(plain).gaps.filter((g) => g !== '22')], [true, true, []]);
+    change((D) => { D.portfolio.milestones.filter((x) => 'wasPartner' in x).forEach((m) => { m.external = true; m.partner = m.wasPartner; delete m.wasPartner; }); });
+    /* a label with no room either side of its diamond even on a line of its own: its name cut to the wider side's room
+       and flagged, held or not (with no minimum it was drawn past the page's edge) */
+    change((D) => { D.portfolio.milestones.find((x) => x.id === 'MS-PEX-D09').name = 'Pilot line ready for the customer audit, with the line qualified and signed off by quality'; });
+    [['no minimum', {}], ['held at 10 pt', { min: { screen: 10 } }]].forEach(([name, mp]) => {
+      const p = Object.assign({ size: { general: 'custom' }, ratio: { w: 1, h: 2 } }, mp), out = R(p), r = rulesOf(p, out);
+      const cut = (out.cutWords || []).filter((c) => c.kind === 'a milestone name');
+      s.eq('a milestone name too long for either side at 1:2, ' + name + ': cut to its room and flagged', [out.msFell, cut.length, /^Pilot line ready for the .*…$/.test(cut.length && cut[0].t), r.flags.filter((f) => /milestone/i.test(f.title)).map((f) => f.title)],
+        [true, 1, true, ['A milestone name is cut short']]);
+      noOverlaps('a milestone name cut to its room, ' + name, out);
+      placed('a milestone name cut to its room, ' + name, out);
+    });
+  } finally {
+    change((D) => { D.portfolio.milestones = was.ms; D.portfolio.objectives = was.objs; });
+  }
+  s.eq('the sample’s own milestones again', R().lanes.find((l) => l.id === 'INIT-FC-01').ms, ['MS-FC-01-01', 'MS-FC-01-02']);
 });
 
 s.step('black and white: status by pattern, icon and word, never by color', () => {

@@ -47,9 +47,9 @@ holds the minimum, words giving way the least lost first, and the warning is lef
       the least lost first: the lanes' spans, the milestones' dates, both, the status words and dates on the bars (the
       icons and the timeline carry them), with the spans, with the dates, all three. Owners, when ticked, stay. Under
       Fill each step is laid out as narrow as it fits; under Fit at the page's own width. A note under the preview
-      names what was left out. Steps keep every milestone label whole first; failing that, one with no room beside its
-      diamond is cut short and flagged. A drawing whose words already meet the minimum (within 0.05 pt), or with the
-      minimum Off, comes out exactly as before; a technical image is never held.
+      names what was left out. Steps keep every milestone label whole first; failing that, one with no room either side
+      of its diamond is cut short and flagged, as on any image. A drawing whose words already meet the minimum (within
+      0.05 pt), or with the minimum Off, comes out exactly as before; a technical image is never held.
 - [x] The flags: a general image too big to hold its minimum even with all three left out is drawn as large as it
       fits (never smaller than it was), and an amber note under the preview says how small, what gave way, and what
       would help: each division alone, measured from its own held drawing as far as its ticks go, and given at the
@@ -79,11 +79,19 @@ holds the minimum, words giving way the least lost first, and the warning is lef
 ## The images
 - [x] General: a lane per initiative, grouped by division; objectives as bars with their name, status word and icon,
       and dates, wrapped to two even lines inside the bar when they fit, else beside it; bars packed into rows so no
-      bar or words touch; milestones on the fewest lines above the bars, each label left or right of its diamond;
+      bar or words touch; milestones on lines above the bars, each label left or right of its diamond, no two touching;
       slip hatched with "now ends"; counts by status; the As of line under the bars; How to read it; the source line.
 - [x] Technical: the Gantt's rows at the chosen detail (PGT.model, PGT.collapseMap); owner, start, end, slip, score
       and status columns; the Gantt's marks; a two-line legend of the marks used; the exporter named in the footer.
 - [x] A milestone its KPIs reached is drawn reached at its planned date, with no forecast or slip.
+- [x] Milestone lines (December 15: many milestones close together, whose labels were drawn over each other): up to
+      four, the fewest that hold every label, found by search; past four, as many as they need, each label in date
+      order on the first line with room, on an empty line left of its diamond when it fits so the next can sit right
+      of its own (`PEX.msTracks`). Along a line they keep their dates' order. A label with no room either side of its
+      diamond even on a line of its own (a long name on a narrow shape) is cut to the wider side's room and flagged,
+      held or not. Lines are 30 apart, 22 with the spacing closed up; there, where an external one's outline meets a
+      label or diamond on the next line across, that line sits lower by what keeps 2 between them, and no lower
+      (`lanes[].tracks`, `lanes[].top` and `bottom`).
 - [x] An external milestone (December 15, E-2 and E-3 A): its diamond inside a second outline (`PX.ring`) in both images;
       the general image's label reads "by <partner>, <date>", set clear of the outline, and the key adds "External: a
       partner delivers it"; the technical image rings it in its row and on the chart, gives its partner as its Owner, and

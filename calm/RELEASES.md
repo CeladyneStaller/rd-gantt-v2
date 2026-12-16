@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-15 · Export image: milestone labels never overlap
+apps: planning
+quiet: yes
+Milestones close together on an export image now take as many lines as they need above their bars, so no label is drawn over another; past four lines they had been put on one. A milestone name with no room either side of its diamond is cut short and flagged, with or without a minimum text size. When a minimum closes up the spacing, an external milestone’s outline stays clear of the label under it.
+
 ## 2026-12-15 · Export timeline, and external milestones
 apps: planning
 show: pgt.popExport

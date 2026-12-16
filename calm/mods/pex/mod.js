@@ -553,9 +553,17 @@ function pexPlace(it, x0, x1, T) {
   return it;
 }
 
-/* milestone labels: the fewest tracks that hold them all, each label right of its diamond or else left of it */
+/* milestone labels: each label right of its diamond or else left of it, on tracks, so no two touch. Up to four tracks,
+   the fewest that hold them all, found by search. Past four (December 15: an initiative with many milestones close
+   together, whose labels were drawn over each other on the third track), as many as it takes, each label in turn on
+   the first track with room: on an empty track left of its diamond when it fits there, so the next can sit right of
+   its own, else right of it; on a track in use, right of its diamond, else left. Along a track, labels keep their
+   dates' order. A label with no room either side even on a track of its own falls: the caller cuts it. */
 function pexMsTracks(items, xL, xR, k) {
   k = k || 1;   // the milestones' words over their usual 15
+  const span = (it, side) => { const g = (it.ext ? 19 : 14) * k, p = (it.ext ? 13 : 10) * k; return side === 'R' ? [it.x - p, it.x + g + it.w] : [it.x - g - it.w, it.x + p]; };   // an external one's outline needs more room
+  const room = (iv, side) => !((side === 'R' && iv[1] > xR) || (side === 'L' && iv[0] < xL));
+  const clear = (track, iv) => !track.some((v) => !(iv[1] + 12 <= v[0] || iv[0] >= v[1] + 12));
   for (let maxT = 1; maxT <= 4; maxT++) {
     const tracks = [];
     for (let t = 0; t < maxT; t++) tracks.push([]);
@@ -565,10 +573,8 @@ function pexMsTracks(items, xL, xR, k) {
       const it = items[i];
       for (let t = 0; t < maxT; t++) {
         for (const side of ['R', 'L']) {
-          const g = (it.ext ? 19 : 14) * k, p = (it.ext ? 13 : 10) * k;   // an external one's outline needs more room
-          const iv = side === 'R' ? [it.x - p, it.x + g + it.w] : [it.x - g - it.w, it.x + p];
-          if ((side === 'R' && iv[1] > xR) || (side === 'L' && iv[0] < xL)) continue;
-          if (tracks[t].some((v) => !(iv[1] + 12 <= v[0] || iv[0] >= v[1] + 12))) continue;
+          const iv = span(it, side);
+          if (!room(iv, side) || !clear(tracks[t], iv)) continue;
           tracks[t].push(iv); asg[i] = { t: t, side: side };
           if (dfs(i + 1)) return true;
           tracks[t].pop();
@@ -578,9 +584,18 @@ function pexMsTracks(items, xL, xR, k) {
     })(0);
     if (ok) return asg;
   }
-  const fb = items.map((it, i) => ({ t: Math.min(i, 2), side: 'R' }));
-  fb.fell = true;   // no placing held them all apart
-  return fb;
+  const tracks = [], asg = [];
+  items.forEach((it, i) => {
+    let sides = ['R', 'L'].filter((sd) => room(span(it, sd), sd));
+    if (!sides.length) { asg.fell = true; sides = ['R']; }   // no room either side: the caller cuts its name and places them again
+    for (let t = 0; ; t++) {
+      if (t === tracks.length) tracks.push([]);
+      const order = tracks[t].length ? sides : sides.slice().reverse();
+      const sd = order.find((x) => clear(tracks[t], span(it, x)));
+      if (sd) { tracks[t].push(span(it, sd)); asg[i] = { t: t, side: sd }; return; }
+    }
+  });
+  return asg;
 }
 
 /* ================================================================ the general image: a roadmap of lanes */
@@ -736,7 +751,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
       return { m: m, ext: !!m.external, x: X(when), state: state, parts: parts, w: PX.runW(parts), out: cut(when, 'l') || cut(when, 'r') };
     }).filter((it) => !it.out).sort((a, b) => a.x - b.x);
     let asg = pexMsTracks(msItems, x0 - 8, W - PADX + 8, kM);
-    if (asg.fell && T.held) {   // held: a label that fits neither side of its diamond, cut to the wider side's room
+    if (asg.fell) {   // a label with no room either side of its diamond, even on a track of its own: its name, cut to the wider side's room
       msFell = true;
       msItems.forEach((it) => {
         const g = (it.ext ? 19 : 14) * kM, room = Math.max(W - PADX + 8 - (it.x + g), it.x - g - (x0 - 8)) - 2;
@@ -749,6 +764,19 @@ function pexGeneral(C, ctx, o, pal, frame) {
     }
     asg.forEach((a, i) => { const it = msItems[i], g = (it.ext ? 19 : 14) * kM; it.track = a.t; it.lx = a.side === 'R' ? it.x + g : it.x - g - it.w; });
     const nTracks = msItems.length ? Math.max.apply(null, msItems.map((it) => it.track)) + 1 : 0;
+    /* the lines 30 apart, 22 with the spacing closed up. There an external one's outline, 13 above and below its
+       middle, can reach what's on the next line (December 15): a line sits lower by what keeps 2 between anything on
+       it and anything on the line above that it meets across (a label 11 above its middle and 6 below, a diamond 9,
+       an outline 13), and no lower; 30 apart never needs it. msX: each line's drop past the usual, in the
+       milestones' units */
+    const marks = (t) => [].concat.apply([], msItems.filter((it) => it.track === t).map((it) => { const h = it.ext ? 13 : 9; return [{ x1: it.lx, x2: it.lx + it.w, up: 11, down: 6 }, { x1: it.x - h * kM, x2: it.x + h * kM, up: h, down: h }]; }));
+    const msX = [];
+    let drop = 0;
+    for (let t = 0; t < nTracks; t++) {
+      if (t) marks(t - 1).forEach((a) => marks(t).forEach((b) => { if (b.x1 < a.x2 + 2 && a.x1 < b.x2 + 2) drop = Math.max(drop, msX[t - 1] + a.down + b.up + 2 - (TG ? 22 : 30)); }));
+      msX.push(drop);
+    }
+    const msArea = nTracks * MS_H + (nTracks ? msX[nTracks - 1] : 0) * kM;   // the milestones' lines, with their drops
     const labelLines = PX.wrap(l.init.name || l.init.id, T.name, 600, LABW - 8, 2);
     labelLines.forEach((t) => { if (/…$/.test(t)) cutLanes.push({ kind: 'a lane name', t: t }); });
     const span = pexSpanMY(l.node ? l.node.g.ds : null, l.node ? (fin(l.node.g.pe) && G.slip ? Math.max(l.node.g.de, l.node.g.pe) : l.node.g.de) : null);
@@ -757,10 +785,10 @@ function pexGeneral(C, ctx, o, pal, frame) {
     const labelH = labelLines.length * 25 * kN + (sub ? 24 * kS : 0);
     const nRows = rows.length;
     const rowY = []; let acc = 0; rows.forEach((rw) => { rowY.push(acc); acc += rw.h + SUB_GAP; });
-    const trackH = nTracks * MS_H + (nTracks && nRows ? 4 : 0) + (nRows ? acc - SUB_GAP : 0);
+    const trackH = msArea + (nTracks && nRows ? 4 : 0) + (nRows ? acc - SUB_GAP : 0);
     msItems.forEach((it) => { if (it.cutName) cutLate.push({ kind: 'a milestone name', t: it.cutName }); });
     items.forEach((it) => { if (it.rec) it.lines.forEach((t) => { if (/…$/.test(t)) cutLate.push({ kind: 'an objective name', t: t }); }); });
-    return { l: l, items: items, ms: msItems, nTracks: nTracks, nRows: nRows, rowY: rowY, labelLines: labelLines, sub: sub, h: Math.max(labelH, trackH) + LANE_PAD };
+    return { l: l, items: items, ms: msItems, nTracks: nTracks, msX: msX, msArea: msArea, nRows: nRows, rowY: rowY, labelLines: labelLines, sub: sub, h: Math.max(labelH, trackH) + LANE_PAD };
   });
 
   /* header: the title keeps its size; the line under it and the counts hold a minimum's floor */
@@ -891,14 +919,14 @@ function pexGeneral(C, ctx, o, pal, frame) {
     if (lv.sub) body.push(PX.text(PADX + 14, lt + 20 * kN + (lv.labelLines.length - 1) * 25 * kN + 7 * kN + 20 * kS, lv.sub, T.sub, 400, pal.muted));
     const top0 = r.y + LANE_TOP + (lv.pad || 0);
     lv.ms.forEach((it) => {
-      const cy = top0 + it.track * MS_H + (TG ? 11 : 13) * kM;
+      const cy = top0 + it.track * MS_H + (TG ? 11 : 13) * kM + lv.msX[it.track] * kM;
       body.push(PX.diamond(it.state, it.x, cy, 17 * kM, pal, it.ext));
       over.push(PX.run(it.lx, cy + 5.5 * kM, it.parts, pal.bg));
       const dh = (it.ext ? 13 : 9) * kM;
       boxes.push({ kind: 'dia', id: it.m.id, x1: it.x - dh, x2: it.x + dh, y1: cy - dh, y2: cy + dh });
       boxes.push({ kind: 'ms', id: it.m.id, x1: it.lx, x2: it.lx + it.w, y1: cy - 11 * kM, y2: cy + 6 * kM, track: it.track });
     });
-    const barsTop = top0 + lv.nTracks * MS_H + (lv.nTracks ? 4 : 0);
+    const barsTop = top0 + lv.msArea + (lv.nTracks ? 4 : 0);
     lv.items.forEach((it) => {
       const by = barsTop + lv.rowY[it.row];
       const BH = T.held && !it.inside ? Math.min(it.h, T.bt * T.kB + T.bb) : it.h;   // held: words beside it, the bar one line tall
@@ -961,7 +989,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
     held: T.held ? { floor: FL, tight: TG, give: GV, beside: laneVM.reduce((a, lv) => a + lv.items.filter((it) => !it.inside).length, 0) } : null,
     cut: (inner.match(/…<\/text>/g) || []).length,   /* words cut short to fit: titles, names, labels */
     legend: legend.map((it) => it.t), axis: ax.qs.map((q) => q.label),
-    lanes: laneVM.map((lv) => ({ id: lv.l.init.id, div: lv.l.divId, objs: lv.items.filter((it) => it.rec).map((it) => it.rec.id), ms: lv.ms.map((it) => it.m.id), rows: lv.nRows, tracks: lv.nTracks })) };
+    lanes: laneVM.map((lv) => ({ id: lv.l.init.id, div: lv.l.divId, objs: lv.items.filter((it) => it.rec).map((it) => it.rec.id), ms: lv.ms.map((it) => it.m.id), rows: lv.nRows, tracks: lv.nTracks, top: laneRows.find((r) => r.lane === lv).y, bottom: laneRows.find((r) => r.lane === lv).y + lv.h })) };
 }
 
 /* the frame a drawing ends in. Fit (or Fit the rows): the drawing's own width, shrunk evenly if it must be. Fill: laid
@@ -1482,6 +1510,7 @@ const PEX = {
   drawAt(C, ctx, o, layoutW, extra) { const d = pexDrawer(C, ctx, o); return d.draw(Object.assign({}, d.sz, { width: d.sz.width || (o.aud === 'technical' ? 2400 : 1920), layoutW: layoutW }, extra || {})); },
   tree(P, unit) { return pexTree(P, unit); },
   effective(tree, picks) { return pexEff(tree, picks); },
+  msTracks(items, xL, xR, k) { return pexMsTracks(items, xL, xR, k); },   // the milestone labels' lines (December 15)
   /* the PNG: the SVG drawn on a canvas at the file's pixels, on white, with its dpi written in */
   pngBlob(svg, w, h, dpi) {
     return new Promise((resolve, reject) => {
