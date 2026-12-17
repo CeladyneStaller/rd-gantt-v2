@@ -62,20 +62,15 @@ function povGateDots(gates, today) {
     return { cls: 'pov-gd ' + F.tone(v[0]), done: done, inner: done ? '' : String(i + 1), title: (g.name || g.id) + ': ' + v[1].toLowerCase() };
   });
 }
-function povObjProd(P, o) {
-  const c = RD.effClass(o, P);
-  const ini = PLAN.byId(P, 'initiative', o.initiativeId);
-  const mid = c.kind === 'model' ? c.modelId : (ini && ini.modelId) || null;
-  if (mid) { const m = PLAN.byId(P, 'model', mid); if (m) return m.productId || null; }
-  if (c.kind === 'product') return c.productId;
-  return (ini && ini.productId) || null;
-}
-function povMsProd(P, ms) {
-  const i = PLAN.byId(P, 'initiative', ms.initiativeId);
-  if (i && i.modelId) { const m = PLAN.byId(P, 'model', i.modelId); if (m) return m.productId || null; }
-  return (i && i.productId) || null;
-}
+/* an objective's product: its own, else its initiative's, else the nearest one above that (December 17, P-1 A) */
+function povObjProd(P, o) { return RD.effProduct(o, P) || null; }
 function povMsDiv(P, ms) { const i = PLAN.byId(P, 'initiative', ms.initiativeId); return (i && i.divisionId) || null; }
+/* a milestone in several initiatives (December 16) counts and shows in every division it is in, once a division, and in
+   the product block of each of its initiatives there, a product reaching down through the layers (December 17, O-1 A) */
+function povMsDivs(P, ms) { return K.uniq(RD.msInitIds(ms).map((id) => PLAN.byId(P, 'initiative', id)).filter(Boolean).map((i) => i.divisionId || null)); }
+function povMsProds(P, ms, divId) {
+  return K.uniq(RD.msInitIds(ms).map((id) => PLAN.byId(P, 'initiative', id)).filter((i) => i && i.divisionId === divId).map((i) => RD.effProduct(i, P) || null));
+}
 /* tentative goals (December 4): the cards, the slips and Active this quarter count committed work only */
 function povWorstSlip(P, divId, casc) {
   let w = null;
@@ -199,7 +194,7 @@ function povDivCard(C, ctx, d, casc) {
   const t = PLAN.tone(RD.band(overall));
   const qCells = RD.boundsOf('division', d.id, P).map((q) => { const s = RD.score('division', d.id, P, em, q); return { q: F.q(q), score: F.score(s), cls: 'num strong tx-' + PLAN.tone(RD.band(s)) }; });
   const nObj = (P.objectives || []).filter((o) => o.divisionId === d.id && PTG.committed(P, 'objective', o.id)).length;
-  const nMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === d.id && PTG.committed(P, 'milestone', m.id)).length;
+  const nMs = (P.milestones || []).filter((m) => povMsDivs(P, m).indexOf(d.id) >= 0 && PTG.committed(P, 'milestone', m.id)).length;
   const slip = povSlipText(povWorstSlip(P, d.id, casc));
   const tentLine = PTG.divLine(P, d.id);
   const open = povOpen(C, 'division', d.id);
@@ -221,16 +216,16 @@ function povActive(C, ctx, divs, casc) {
   const out = [];
   divs.forEach((d) => {
     const dObjs = activeObjs.filter((o) => o.divisionId === d.id);
-    const dMs = activeMs.filter((m) => povMsDiv(P, m) === d.id);
+    const dMs = activeMs.filter((m) => povMsDivs(P, m).indexOf(d.id) >= 0);
     const dProdIds = (P.products || []).filter((p) => p.divisionId === d.id && ctx.prodShows(p)).map((p) => p.id);
     if (!dObjs.length && !dMs.length && !dProdIds.length) return;
     const own = (pid) => pid != null && dProdIds.indexOf(pid) >= 0;
     const objProd = (o) => povObjProd(P, o) || null;
-    const msProd = (m) => povMsProd(P, m) || null;
+    const msProds = (m) => povMsProds(P, m, d.id);
     const prodIds = dProdIds.slice();
     dObjs.forEach((o) => { const p = objProd(o); if (p && prodIds.indexOf(p) < 0) prodIds.push(p); });
-    dMs.forEach((m) => { const p = msProd(m); if (p && prodIds.indexOf(p) < 0) prodIds.push(p); });
-    if (dObjs.some((o) => objProd(o) == null) || dMs.some((m) => msProd(m) == null)) prodIds.push(null);
+    dMs.forEach((m) => msProds(m).forEach((p) => { if (p && prodIds.indexOf(p) < 0) prodIds.push(p); }));
+    if (dObjs.some((o) => objProd(o) == null) || dMs.some((m) => msProds(m).indexOf(null) >= 0)) prodIds.push(null);
     const pname = (pid) => PLAN.nameOf(PLAN.byId(P, 'product', pid));
     prodIds.sort((a, b) => {
       if (!a && b) return 1;
@@ -243,7 +238,7 @@ function povActive(C, ctx, divs, casc) {
     prodIds.forEach((pid) => {
       const rank = (o) => { const s = RD.rollupObjective(o.id, P, em); return s == null ? 101 : s; };
       const objs = dObjs.filter((o) => objProd(o) === pid).sort((a, b) => rank(a) - rank(b));
-      const mss = dMs.filter((m) => msProd(m) === pid);
+      const mss = dMs.filter((m) => msProds(m).indexOf(pid) >= 0);
       const foreign = pid != null && !own(pid);
       if (!objs.length && !mss.length && (pid == null || foreign)) return;
       const models = pid && !foreign ? PLAN.byOrder((P.models || []).filter((m) => m.productId === pid)) : [];
@@ -340,11 +335,11 @@ function povDetailVM(C, ctx, s) {
     const paused = !achieved && !!(st && (st.status === 'paused' || st.status === 'deprioritized'));
     const kpis = povMsKpis(P, doc, rec.id).map((k) => povKpiRow(k, pool, em));
     const eff = casc.milestoneEffective[rec.id];
-    const pn = PLAN.byId(P, 'product', povMsProd(P, rec));
+    const prods = K.uniq(RD.msInitIds(rec).map((x) => RD.effProduct(PLAN.byId(P, 'initiative', x) || {}, P)).filter(Boolean));
     const hasPms = typeof PMS !== 'undefined' && PMS && typeof PMS.openReport === 'function';
     return Object.assign(blank, {
-      isMs: true, title: rec.name || rec.id, sub: 'Milestone, ' + PLAN.nameOf(PLAN.byId(P, 'initiative', rec.initiativeId)),
-      badges: [badge(achieved ? 'Achieved' : paused ? (st.status === 'paused' ? 'Paused' : 'Deprioritized') : PLAN.word(RD.band(score)), achieved ? 'ok' : paused ? 'none' : PLAN.tone(RD.band(score))), badge(pn ? pn.name : 'No product')],
+      isMs: true, title: rec.name || rec.id, sub: 'Milestone, ' + F.list(RD.msInitIds(rec).map((x) => PLAN.nameOf(PLAN.byId(P, 'initiative', x)))),   // each initiative it is in (O-1 A)
+      badges: [badge(achieved ? 'Achieved' : paused ? (st.status === 'paused' ? 'Paused' : 'Deprioritized') : PLAN.word(RD.band(score)), achieved ? 'ok' : paused ? 'none' : PLAN.tone(RD.band(score)))].concat(prods.length ? prods.map((x) => badge(PLAN.nameOf(PLAN.byId(P, 'product', x)))) : [badge('No product')]),   // each of its products (O-1 A)
       kpis: kpis, hasKpis: kpis.length > 0, noKpis: !kpis.length,
       sched: [
         { k: 'Planned', v: rec.plannedDate != null ? F.dayY(rec.plannedDate) : '—', cls: '' },
@@ -377,15 +372,17 @@ function povDetailVM(C, ctx, s) {
     const worst = povWorstSlip(P, rec.id, casc);
     const real = (kind, x) => PTG.committed(P, kind, x.id);   // tentative goals (December 4): committed work only
     const nObj = (P.objectives || []).filter((o) => o.divisionId === rec.id && real('objective', o)).length;
-    const nMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === rec.id && real('milestone', m)).length;
+    const nMs = (P.milestones || []).filter((m) => povMsDivs(P, m).indexOf(rec.id) >= 0 && real('milestone', m)).length;
     const aObj = (P.objectives || []).filter((o) => o.divisionId === rec.id && ctx.isActiveObj(o) && real('objective', o)).length;
-    const aMs = (P.milestones || []).filter((m) => povMsDiv(P, m) === rec.id && ctx.isActiveMs(m) && real('milestone', m)).length;
+    const aMs = (P.milestones || []).filter((m) => povMsDivs(P, m).indexOf(rec.id) >= 0 && ctx.isActiveMs(m) && real('milestone', m)).length;
     const tentLine = PTG.divLine(P, rec.id);
     const delayed = (P.initiatives || []).filter((i) => i.divisionId === rec.id && i.plannedEnd != null && real('initiative', i))
       .map((i) => ({ i: i, slip: casc.longTermSlip[i.id], pe: casc.initiativeProjectedEnd[i.id] }))
       .filter((r) => r.slip != null && isFinite(r.slip) && r.slip > 0)
       .sort((a, b) => b.slip - a.slip).slice(0, 3)
-      .map((r) => ({ name: r.i.name || r.i.id, due: 'Due ' + F.dayY(r.i.plannedEnd), slip: '+' + F.plural(Math.round(r.slip), 'day'), to: r.pe != null && isFinite(r.pe) ? 'Now ' + F.dayY(r.pe) : '' }));
+      .map((r) => { const ef = casc.initiativeEndFrom && casc.initiativeEndFrom[r.i.id];
+        const src = ef ? 'From ' + PLAN.nameOf(PLAN.byId(P, 'initiative', ef.id)) + (ef.by === 'work' ? '’s work, under it' : '’s planned end, under it') : '';
+        return { name: r.i.name || r.i.id, due: 'Due ' + F.dayY(r.i.plannedEnd), slip: '+' + F.plural(Math.round(r.slip), 'day'), to: r.pe != null && isFinite(r.pe) ? 'Now ' + F.dayY(r.pe) : '', src: src, hasSrc: !!src }; });
     const models = PLAN.byOrder((P.models || []).filter((m) => { const p = PLAN.byId(P, 'product', m.productId); return p && p.divisionId === rec.id; })).map((m) => {
       const r = RD.sliceScore('model', m.id, P, em, null), cf = pedModelConf(C, m.id);
       return { name: PLAN.nameOf(PLAN.byId(P, 'product', m.productId)) + ', ' + m.name, rollup: 'Rollup ' + F.score(r), rollCls: 'strong tx-' + PLAN.tone(RD.band(r)), conf: 'Conformance ' + (cf != null ? F.score(cf) + '%' : '—') };

@@ -34,6 +34,8 @@ SUITES.push(['okr_layers.js', '']);   // layered OKRs: what a key result scores 
 SUITES.push(['init_scores.js', '']);   // an initiative scored by its targets, against its planned dates: the engine (December 15)
 SUITES.push(['ms_waits.js', ''], ['sc_tl_ext.js', B('Plan-A.dc.html')]);   // objectives that start after milestones: the engine; Export timeline and external milestones in Planning (December 15)
 SUITES.push(['init_layers.js', ''], ['sc_layers.js', B('Plan-A.dc.html')]);   // layered initiatives and shared milestones: the engine; and Planning's screens (December 16)
+SUITES.push(['init_class.js', '']);   // products and models through the layers, a slip's source, a project's pulled KPIs: the engine (December 17)
+SUITES.push(['sc_lx_plan.js', B('Plan-A.dc.html')], ['sc_lx_exec.js', B('Main.dc.html')], ['sc_lx_mine.js', B('Mine-A.dc.html')]);   // the same on Planning's, Execution's and My Projects' screens; Link a metric's chips; the Gantt's Milestones chip and add buttons (December 17)
 SUITES.push(['sources.js', '']);   // product KPIs and model specifications that read objective KPIs: the engine (December 8)
 SUITES.push(['sc_ssrc.js', B('Spec-A.dc.html')]);   // and Product spec's screens for them
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_okr.js', B(b + '.dc.html')]); });   // and their screens

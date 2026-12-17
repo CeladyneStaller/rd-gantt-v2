@@ -336,10 +336,36 @@ const MINE = (function () {
         }
         g.entries.push(e);
       });
+      /* a project under another sits inside the one above it, after its own objectives; the one above shows whenever one
+         under it does (December 17, M-1 A) */
+      if (dim === 'project') {
+        const byInit = {};
+        out.forEach((g) => { if (g.init) byInit[g.init.id] = g; });
+        out.slice().forEach((g) => {
+          let cur = g, n = 0;
+          while (cur.init && n++ < 64) {
+            const up = RD.initParentOf(P, cur.init);
+            if (!up) break;
+            let pg = byInit[up.id];
+            if (!pg) {   // the one above, with none of these objectives of its own
+              const seg = up.id;
+              pg = byInit[up.id] = { dim: dim, val: up.id, path: path.concat([seg]), key: path.concat([seg]).join('/'), entries: [], kids: null, init: up, divId: up.divisionId || g.divId };
+              out.push(pg);
+            }
+            pg.subs = pg.subs || [];
+            if (pg.subs.indexOf(cur) < 0) pg.subs.push(cur);
+            cur.nested = true;
+            cur = pg;
+          }
+        });
+      }
       out.forEach((g) => { if (i + 1 < dims.length) g.kids = level(g.entries, i + 1, g.path); else g.entries.sort(cmpObj); });
       const nat = grpOrder(D, dim, me);
-      out.sort((a, b) => (opt.cmpGrp ? opt.cmpGrp(a, b) : 0) || nat(a, b));
-      return out;
+      const cmp = (a, b) => (opt.cmpGrp ? opt.cmpGrp(a, b) : 0) || nat(a, b);
+      out.forEach((g) => { if (g.subs) g.subs.sort(cmp); });
+      const tops = out.filter((g) => !g.nested);
+      tops.sort(cmp);
+      return tops;
     };
     if (!dims.length) return { groups: [], flat: entries.slice().sort(cmpObj) };
     return { groups: level(entries, 0, []), flat: [] };
@@ -995,14 +1021,16 @@ function mineProjNode(C, ctx, g) {
     /* scored by its targets (December 15): its status is its pace through its planned dates */
     const byT = ISCORE.byTargets(ip);
     const b = byT ? { tone: ISCORE.tone(ip.band), word: ISCORE.word(ip.band) } : MINE.bandOf(sc);
-    const objs = (P.objectives || []).filter((o) => o && o.initiativeId === init.id);
+    const br = RD.initBranch(P, init.id, (x) => !mineOwnOut(P, x.id));   // it and the projects under it, as its score counts them (December 17, M-2 A)
+    const objs = (P.objectives || []).filter((o) => o && br[o.initiativeId]);
+    const nUnder = objs.filter((o) => o.initiativeId !== init.id).length, nProj = Object.keys(br).length - 1;
     const order = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Abandoned'];
     const cnt = {};
     objs.forEach((o) => { const doc = (D.docs || {})[MINE.docKey(P, o.divisionId)] || mineBlankDoc(); const w = mineObjWord(C, o, doc, em).word; cnt[w] = (cnt[w] || 0) + 1; });
     const words = order.filter((w) => cnt[w]).map((w) => cnt[w] + ' ' + w.toLowerCase());
     const me = ctx.me ? ctx.me.email : '';
     const own = objs.filter((o) => MINE.owns(D, o, me)).length;
-    let cap = F.plural(objs.length, 'objective') + (words.length ? ': ' + words.join(', ') : '');
+    let cap = F.plural(objs.length, 'objective') + (nUnder ? ', ' + nUnder + ' in the ' + (nProj === 1 ? 'project' : 'projects') + ' under it' : '') + (words.length ? ': ' + words.join(', ') : '');
     if (ctx.view !== 'team' && own < objs.length) cap += '. ' + (own === 1 ? '1 is yours' : own ? own + ' are yours' : 'None is yours');
     /* how it's scored (December 15): by its target, its objectives' score named too, or by its objectives until a target
        has a reading */
@@ -1019,11 +1047,11 @@ function mineProjNode(C, ctx, g) {
     }
     const win = init.plannedStart != null && init.plannedEnd != null ? F.dayAuto(init.plannedStart, td) + ' to ' + F.dayAuto(init.plannedEnd, td) : '';
     /* the next milestone: the first by date not achieved and not paused */
-    const ms = (P.milestones || []).filter((m) => m && m.initiativeId === init.id && m.plannedDate != null && !RD.milestoneAchieved(m, em) && !RD.milestonePaused(P.milestoneState, m.id) && TENT.of(P, 'milestone', m.id).status !== 'dropped')
+    const ms = (P.milestones || []).filter((m) => m && RD.msInitIds(m).some((x) => br[x]) && m.plannedDate != null && !RD.milestoneAchieved(m, em) && !RD.milestonePaused(P.milestoneState, m.id) && TENT.of(P, 'milestone', m.id).status !== 'dropped')
       .sort((a, b2) => a.plannedDate - b2.plannedDate)[0] || null;
     Object.assign(row, {
-      name: init.name || init.id, sub: [divName, win].filter(Boolean).join(', '),
-      date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) : '',
+      name: init.name || init.id, sub: [RD.initParentOf(P, init) ? 'Under ' + (RD.initParentOf(P, init).name || '') : divName, win].filter(Boolean).join(', '),
+      date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) + (RD.msInInit(ms, init.id) ? '' : ', in ' + mineInitName(P, RD.msInitIds(ms).find((x) => br[x]))) : '',
       score: F.score(sc), hasScore: sc != null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
       barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + F.score(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
@@ -1064,7 +1092,7 @@ function mineSetNode(C, ctx, g, fx) {
 function mineArrNodes(C, ctx, A, fx) {
   const walk = (g) => {
     const n = g.dim === 'project' ? mineProjNode(C, ctx, g) : mineSetNode(C, ctx, g, fx);
-    n.kids = g.kids ? g.kids.map(walk) : g.entries.map((e) => mineObjNode(C, ctx, e));
+    n.kids = (g.kids ? g.kids.map(walk) : g.entries.map((e) => mineObjNode(C, ctx, e))).concat((g.subs || []).map(walk));   // then the projects under it (December 17, M-1 A)
     return n;
   };
   return A.dims.length ? A.groups.map(walk) : A.flat.map((e) => mineObjNode(C, ctx, e));
@@ -2119,9 +2147,11 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     const isP = g.dim === 'project';
     const lab = mineGrpLabel(C, ctx, g);
     const name = lab.name;
-    const gents = g.entries.map((ent) => fx.get(ent)).filter(Boolean);
-    const open = Object.prototype.hasOwnProperty.call(fold, g.key) ? !!fold[g.key] : !(foldFirst && !g.kids);
-    const ms = isP && g.init ? (P.milestones || []).filter((m) => m && m.initiativeId === g.init.id && m.plannedDate != null && m.plannedDate >= start && m.plannedDate < end) : [];
+    const open = Object.prototype.hasOwnProperty.call(fold, g.key) ? !!fold[g.key] : !(foldFirst && !g.kids && !g.subs);
+    const allOf = (x) => x.entries.concat(...(x.subs || []).map(allOf));   // folded, what is under it too (December 17, M-1 A)
+    const gents = (open ? g.entries : allOf(g)).map((ent) => fx.get(ent)).filter(Boolean);
+    const brT = isP && g.init ? (open ? { [g.init.id]: 1 } : RD.initBranch(P, g.init.id)) : null;
+    const ms = isP && g.init ? (P.milestones || []).filter((m) => m && RD.msInitIds(m).some((x) => brT[x]) && m.plannedDate != null && m.plannedDate >= start && m.plannedDate < end) : [];
     let win = null, slip = 0;
     gents.forEach((e) => {
       if (e.o.plannedStart != null && e.o.plannedEnd != null && e.o.plannedEnd > e.o.plannedStart) win = win ? [Math.min(win[0], e.o.plannedStart), Math.max(win[1], e.o.plannedEnd)] : [e.o.plannedStart, e.o.plannedEnd];
@@ -2153,6 +2183,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     if (!open) return;
     if (g.kids) g.kids.forEach((k) => grpRow(k, depth + 1));
     else gents.forEach(objRow);
+    (g.subs || []).forEach((s) => grpRow(s, depth + 1));   // the projects under it (M-1 A)
   };
   if (L) A.groups.forEach((g) => grpRow(g, 0));
   else A.flat.forEach((ent) => { const f = fx.get(ent); if (f) objRow(f); });
@@ -2452,3 +2483,8 @@ function mineSettingsVM(C, ctx) {
    their card is the first line only (H-5); objectives, key results, KPIs, gates, tiles, risks, orders and
    experiments read through their own kinds */
 ITEMS.kind('group', { label: 'Group' });
+
+/* December 17 (M-2 A): an initiative's name by id, and whether it is tentative or dropped by a record of its own (its
+   score leaves it out, with every initiative under it) */
+function mineInitName(P, id) { const i = (P.initiatives || []).find((x) => x && x.id === id); return i ? i.name || i.id : id || ''; }
+function mineOwnOut(P, id) { const t = TENT.of(P, 'initiative', id); return !t.inherited && (t.status === 'tentative' || t.status === 'dropped'); }

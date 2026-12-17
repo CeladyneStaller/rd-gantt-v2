@@ -1362,7 +1362,8 @@ s.step('Editor: moving to another division warns, then "Move anyway"', () => {
   menu('Tera component lock', 'Edit');
   typeIn('Division', 'DIV-FC');
   s.click('Save initiative');
-  s.eq('initiative warning', s.vals.ped.edit.warn, 'Moving this initiative from Electrolyzer to Fuel Cell. Its 1 objective stay in Electrolyzer. They’ll show under Fuel Cell here but remain in Electrolyzer in the execution app. Select Move anyway to go ahead.'.replace('Its 1 objective stay', 'Its 1 objective stay'));
+  /* December 17: "stays" for one objective; P-3 A: its Electrolyzer model is cleared by the move */
+  s.eq('initiative warning', s.vals.ped.edit.warn, 'Moving this initiative from Electrolyzer to Fuel Cell. Its 1 objective stays in Electrolyzer. It’ll show under Fuel Cell here but remain in Electrolyzer in the execution app. Its model, Tera 25-30-R5, is an Electrolyzer one, so it will be cleared. Select Move anyway to go ahead.');
   s.click('Move anyway');
   s.eq('initiative moved, its objectives stay', [byId('initiatives', 'INIT-EL-01').divisionId, byId('objectives', 'OBJ-EL-2026Q4-02').divisionId], ['DIV-FC', 'DIV-EL']);
   /* nothing stranded: no warning */

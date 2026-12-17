@@ -1,13 +1,13 @@
 <sc-if value="{{sspec.specSheet}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
     <div class="sh-title"><h2>{{sspec.specSheet.title}}</h2><span class="sub">{{sspec.specSheet.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{sspec.specSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{sspec.specSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec">
       <label class="fld">Specification<input class="in" value="{{sspec.specSheet.statement}}" placeholder="e.g. Peak power density ≥ 1.2 W/cm²" onChange="{{sspec.specSheet.onStatement}}" onKeyDown="{{sspec.specSheet.onKey}}" autoFocus=""></label>
       <div class="fld"><span class="lab">Tracking type</span>
-        <div class="seg" role="group" aria-label="Tracking type"><sc-for list="{{sspec.specSheet.tracks}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+        <div class="seg" role="group" aria-label="Tracking type"><sc-for list="{{sspec.specSheet.tracks}}" as="t" hint-placeholder-count="3"><button data-help="sspec.trackingType" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
       </div>
     </section>
     <sc-if value="{{sspec.specSheet.isPct}}" hint-placeholder-val="{{true}}">
@@ -22,7 +22,7 @@
         <div class="hint">{{sspec.specSheet.kpiHint}}</div>
         <sc-if value="{{sspec.specSheet.hasLinkedNote}}" hint-placeholder-val="{{false}}"><div class="note t-info">{{sspec.specSheet.linkedNote}}</div></sc-if>
         <div class="fld"><span class="lab">Target type</span>
-          <div class="seg" role="group" aria-label="Target type"><sc-for list="{{sspec.specSheet.types}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Target type"><sc-for list="{{sspec.specSheet.types}}" as="t" hint-placeholder-count="3"><button data-help="sspec.targetType" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
         </div>
         <sc-if value="{{sspec.specSheet.isStat}}" hint-placeholder-val="{{false}}">
           <div class="grid2">
@@ -32,7 +32,7 @@
         </sc-if>
         <sc-if value="{{sspec.specSheet.notBin}}" hint-placeholder-val="{{true}}">
           <div class="fld"><span class="lab">Direction</span>
-            <div class="seg" role="group" aria-label="Direction"><sc-for list="{{sspec.specSheet.dirs}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+            <div class="seg" role="group" aria-label="Direction"><sc-for list="{{sspec.specSheet.dirs}}" as="t" hint-placeholder-count="3"><button data-help="sspec.direction" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
           </div>
           <div class="grid3">
             <sc-if value="{{sspec.specSheet.showTarget}}" hint-placeholder-val="{{true}}"><label class="fld">Target<input class="in num" inputMode="decimal" placeholder="e.g. 1.2" value="{{sspec.specSheet.target}}" onChange="{{sspec.specSheet.onTarget}}" onKeyDown="{{sspec.specSheet.onKey}}"></label></sc-if>
@@ -48,19 +48,19 @@
       <sc-if value="{{sspec.specSheet.readsKpi.hasReads}}" hint-placeholder-val="{{false}}">
         <section class="sh-sec" aria-label="Reads from objective KPIs">
           <div class="fld"><span class="lab">Reads from objective KPIs</span>
-            <div class="row g8 top"><span class="grow sspec-reads">{{sspec.specSheet.readsKpi.readsText}}</span><button class="btn sm" type="button" onClick="{{sspec.specSheet.readsKpi.reads}}">{{sspec.specSheet.readsKpi.readsLabel}}</button></div>
+            <div class="row g8 top"><span class="grow sspec-reads">{{sspec.specSheet.readsKpi.readsText}}</span><button data-help="sspec.readsKpi" class="btn sm" type="button" onClick="{{sspec.specSheet.readsKpi.reads}}">{{sspec.specSheet.readsKpi.readsLabel}}</button></div>
           </div>
         </section>
       </sc-if>
     </sc-if>
     <sc-if value="{{sspec.specSheet.isSub}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec">
-        <div class="row"><h3 class="grow">Sub-specifications</h3><span class="sub">{{sspec.specSheet.subScore}}</span><button class="btn sm" type="button" onClick="{{sspec.specSheet.addSub}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add sub-spec</button></div>
+        <div class="row"><h3 class="grow">Sub-specifications</h3><span class="sub">{{sspec.specSheet.subScore}}</span><button data-help="sspec.addSub" class="btn sm" type="button" onClick="{{sspec.specSheet.addSub}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add sub-spec</button></div>
         <sc-if value="{{sspec.specSheet.noSubs}}" hint-placeholder-val="{{false}}"><div class="sub">None yet. Add a weighted sub-specification.</div></sc-if>
         <sc-if value="{{sspec.specSheet.hasSubs}}" hint-placeholder-val="{{true}}">
           <div class="tbox">
             <sc-for list="{{sspec.specSheet.subs}}" as="x" hint-placeholder-count="2">
-              <div class="li"><div class="col g2 grow"><button class="lnk ink" type="button" title="Edit sub-specification" aria-label="{{x.editLabel}}" onClick="{{x.edit}}">{{x.name}}</button><span class="sub">{{x.meta}}</span></div><button class="btn xs q" type="button" aria-label="{{x.removeLabel}}" onClick="{{x.remove}}">Remove</button></div>
+              <div class="li"><div class="col g2 grow"><button data-help="sspec.subEdit" class="lnk ink" type="button" aria-label="{{x.editLabel}}" onClick="{{x.edit}}">{{x.name}}</button><span class="sub">{{x.meta}}</span></div><button data-help="sspec.subRemove" class="btn xs q" type="button" aria-label="{{x.removeLabel}}" onClick="{{x.remove}}">Remove</button></div>
             </sc-for>
           </div>
         </sc-if>
@@ -73,21 +73,21 @@
   </div>
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err sspec-ferr" role="alert">{{ui.sheetErr}}</div></sc-if>
-    <button class="btn pri" type="button" onClick="{{sspec.specSheet.save}}">{{sspec.specSheet.saveLabel}}</button>
-    <button class="btn q" type="button" onClick="{{sspec.specSheet.cancel}}">Cancel</button>
+    <button data-help="sspec.save" class="btn pri" type="button" onClick="{{sspec.specSheet.save}}">{{sspec.specSheet.saveLabel}}</button>
+    <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sspec.specSheet.cancel}}">Cancel</button>
   </div>
 </sc-if>
 
 <sc-if value="{{sspec.subSheet}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+    <button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
     <div class="sh-title"><h2>{{sspec.subSheet.title}}</h2><span class="sub">{{sspec.subSheet.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{sspec.subSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{sspec.subSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec">
       <div class="fld"><span class="lab">Tracking type</span>
-        <div class="seg" role="group" aria-label="Sub-spec tracking type"><sc-for list="{{sspec.subSheet.types}}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+        <div class="seg" role="group" aria-label="Sub-spec tracking type"><sc-for list="{{sspec.subSheet.types}}" as="t" hint-placeholder-count="4"><button data-help="sspec.subSpecTrackingType" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
       </div>
       <div class="grid2">
         <label class="fld">Sub-spec name<input class="in" placeholder="e.g. Achieve power density" value="{{sspec.subSheet.name}}" onChange="{{sspec.subSheet.onName}}" onKeyDown="{{sspec.subSheet.onKey}}" autoFocus=""></label>
@@ -108,7 +108,7 @@
           </div>
         </sc-if>
         <div class="fld"><span class="lab">Direction</span>
-          <div class="seg" role="group" aria-label="Sub-spec direction"><sc-for list="{{sspec.subSheet.dirs}}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Sub-spec direction"><sc-for list="{{sspec.subSheet.dirs}}" as="t" hint-placeholder-count="2"><button data-help="sspec.subSpecDirection" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
         </div>
         <div class="grid2">
           <label class="fld">Target<input class="in num" inputMode="decimal" placeholder="e.g. 1.2" value="{{sspec.subSheet.target}}" onChange="{{sspec.subSheet.onTarget}}" onKeyDown="{{sspec.subSheet.onKey}}"></label>
@@ -126,7 +126,7 @@
     <sc-if value="{{sspec.subSheet.isBin}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec">
         <div class="fld"><span class="lab">Status</span>
-          <div class="seg" role="group" aria-label="Status"><sc-for list="{{sspec.subSheet.mets}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Status"><sc-for list="{{sspec.subSheet.mets}}" as="t" hint-placeholder-count="3"><button data-help="sspec.status" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
         </div>
       </section>
     </sc-if>
@@ -134,22 +134,22 @@
   </div>
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err sspec-ferr" role="alert">{{ui.sheetErr}}</div></sc-if>
-    <button class="btn pri" type="button" onClick="{{sspec.subSheet.save}}">Save sub-spec</button>
-    <button class="btn q" type="button" onClick="{{sspec.subSheet.cancel}}">Cancel</button>
+    <button data-help="sspec.subSave" class="btn pri" type="button" onClick="{{sspec.subSheet.save}}">Save sub-spec</button>
+    <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sspec.subSheet.cancel}}">Cancel</button>
   </div>
 </sc-if>
 
 <sc-if value="{{sspec.metricSheet}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{sspec.metricSheet.title}}</h2><span class="sub">{{sspec.metricSheet.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{sspec.metricSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{sspec.metricSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec">
       <label class="fld">Name<input class="in" placeholder="{{sspec.metricSheet.namePh}}" value="{{sspec.metricSheet.name}}" onChange="{{sspec.metricSheet.onName}}" onKeyDown="{{sspec.metricSheet.onKey}}" autoFocus=""></label>
       <div class="fld"><span class="lab">Target type</span>
-        <div class="seg" role="group" aria-label="Metric target type"><sc-for list="{{sspec.metricSheet.types}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+        <div class="seg" role="group" aria-label="Metric target type"><sc-for list="{{sspec.metricSheet.types}}" as="t" hint-placeholder-count="3"><button data-help="sspec.metricTargetType" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
       </div>
       <sc-if value="{{sspec.metricSheet.isStat}}" hint-placeholder-val="{{false}}">
         <div class="grid2">
@@ -159,7 +159,7 @@
       </sc-if>
       <sc-if value="{{sspec.metricSheet.notBin}}" hint-placeholder-val="{{true}}">
         <div class="fld"><span class="lab">Direction</span>
-          <div class="seg" role="group" aria-label="Metric direction"><sc-for list="{{sspec.metricSheet.dirs}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Metric direction"><sc-for list="{{sspec.metricSheet.dirs}}" as="t" hint-placeholder-count="3"><button data-help="sspec.metricDirection" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
         </div>
         <div class="grid3">
           <sc-if value="{{sspec.metricSheet.showTarget}}" hint-placeholder-val="{{true}}"><label class="fld">Target<input class="in num" inputMode="decimal" placeholder="e.g. 0.25" value="{{sspec.metricSheet.target}}" onChange="{{sspec.metricSheet.onTarget}}" onKeyDown="{{sspec.metricSheet.onKey}}"></label></sc-if>
@@ -182,7 +182,7 @@
     <sc-if value="{{sspec.metricSheet.hasReads}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec" aria-label="Reads from objective KPIs">
         <div class="fld"><span class="lab">Reads from objective KPIs</span>
-          <div class="row g8 top"><span class="grow sspec-reads">{{sspec.metricSheet.readsText}}</span><button class="btn sm" type="button" onClick="{{sspec.metricSheet.reads}}">{{sspec.metricSheet.readsLabel}}</button></div>
+          <div class="row g8 top"><span class="grow sspec-reads">{{sspec.metricSheet.readsText}}</span><button data-help="sspec.metricReads" class="btn sm" type="button" onClick="{{sspec.metricSheet.reads}}">{{sspec.metricSheet.readsLabel}}</button></div>
         </div>
       </section>
     </sc-if>
@@ -190,28 +190,29 @@
   </div>
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err sspec-ferr" role="alert">{{ui.sheetErr}}</div></sc-if>
-    <button class="btn pri" type="button" onClick="{{sspec.metricSheet.save}}">{{sspec.metricSheet.saveLabel}}</button>
-    <button class="btn q" type="button" onClick="{{sspec.metricSheet.cancel}}">Cancel</button>
+    <button data-help="sspec.metricSave" class="btn pri" type="button" onClick="{{sspec.metricSheet.save}}">{{sspec.metricSheet.saveLabel}}</button>
+    <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sspec.metricSheet.cancel}}">Cancel</button>
   </div>
 </sc-if>
 
 <sc-if value="{{sspec.linkSheet}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{sspec.linkSheet.title}}</h2><span class="sub">{{sspec.linkSheet.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{sspec.linkSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{sspec.linkSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <sc-if value="{{sspec.linkSheet.noCands}}" hint-placeholder-val="{{false}}"><div class="note">{{sspec.linkSheet.emptyText}}</div></sc-if>
     <sc-if value="{{sspec.linkSheet.hasCands}}" hint-placeholder-val="{{true}}">
       <section class="sh-sec">
         <h3>Link to a product, specification, or another product’s KPI</h3>
+        <sc-if value="{{sspec.linkSheet.hasChips}}" hint-placeholder-val="{{true}}"><div class="sspec-lkf" role="group" aria-label="Show metrics from"><span class="sspec-lkf-l">Show</span><sc-for list="{{sspec.linkSheet.chips}}" as="sk" hint-placeholder-count="4"><button data-help="sspec.linkFilter" class="{{sk.cls}}" type="button" aria-pressed="{{sk.on}}" onClick="{{sk.pick}}">{{sk.label}}<span class="sspec-lkf-n">{{sk.n}}</span></button></sc-for></div></sc-if>
         <div class="col g10" role="radiogroup" aria-label="Metric to link to">
           <sc-for list="{{sspec.linkSheet.groups}}" as="g" hint-placeholder-count="2">
             <div class="col g2">
               <div class="mh sspec-gh">{{g.label}}</div>
               <sc-for list="{{g.items}}" as="c" hint-placeholder-count="2">
-                <button class="{{c.cls}}" type="button" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><span class="sspec-radio" aria-hidden="true"></span><span class="col g2 grow"><span class="strong">{{c.name}}</span><sc-if value="{{c.hasSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{c.sub}}</span></sc-if></span><sc-if value="{{c.defText}}" hint-placeholder-val="{{false}}"><span class="sub">{{c.defText}}</span></sc-if></button>
+                <button data-help="sspec.linkPick" class="{{c.cls}}" type="button" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><span class="sspec-radio" aria-hidden="true"></span><span class="col g2 grow"><span class="strong">{{c.name}}</span><sc-if value="{{c.hasSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{c.sub}}</span></sc-if></span><sc-if value="{{c.defText}}" hint-placeholder-val="{{false}}"><span class="sub">{{c.defText}}</span></sc-if></button>
               </sc-for>
             </div>
           </sc-for>
@@ -219,7 +220,7 @@
       </section>
       <section class="sh-sec">
         <div class="fld"><span class="lab">Relationship</span>
-          <div class="seg" role="group" aria-label="Relationship"><sc-for list="{{sspec.linkSheet.rels}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+          <div class="seg" role="group" aria-label="Relationship"><sc-for list="{{sspec.linkSheet.rels}}" as="t" hint-placeholder-count="3"><button data-help="sspec.relationship" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
         </div>
         <div class="hint">{{sspec.linkSheet.relHelp}}</div>
         <sc-if value="{{sspec.linkSheet.hasWarn}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="status">{{sspec.linkSheet.warn}}</div></sc-if>
@@ -228,16 +229,16 @@
   </div>
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err sspec-ferr" role="alert">{{ui.sheetErr}}</div></sc-if>
-    <sc-if value="{{sspec.linkSheet.hasCands}}" hint-placeholder-val="{{true}}"><button class="btn pri" type="button" onClick="{{sspec.linkSheet.save}}">Link</button></sc-if>
-    <button class="btn q" type="button" onClick="{{sspec.linkSheet.cancel}}">Cancel</button>
+    <sc-if value="{{sspec.linkSheet.hasCands}}" hint-placeholder-val="{{true}}"><button data-help="sspec.linkSave" class="btn pri" type="button" onClick="{{sspec.linkSheet.save}}">Link</button></sc-if>
+    <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sspec.linkSheet.cancel}}">Cancel</button>
   </div>
 </sc-if>
 
 <sc-if value="{{sspec.overrideSheet}}" hint-placeholder-val="{{false}}">
   <div class="sh-head">
-    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button class="btn ic q" type="button" aria-label="Back" title="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
     <div class="sh-title"><h2>{{sspec.overrideSheet.title}}</h2><span class="sub">{{sspec.overrideSheet.sub}}</span></div>
-    <button class="btn ic q" type="button" aria-label="Close" title="Close" onClick="{{sspec.overrideSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{sspec.overrideSheet.cancel}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
   </div>
   <div class="sh-body">
     <section class="sh-sec">
@@ -252,7 +253,7 @@
     </section>
     <section class="sh-sec">
       <div class="fld"><span class="lab">Relationship</span>
-        <div class="seg" role="group" aria-label="Relationship"><sc-for list="{{sspec.overrideSheet.rels}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+        <div class="seg" role="group" aria-label="Relationship"><sc-for list="{{sspec.overrideSheet.rels}}" as="t" hint-placeholder-count="3"><button data-help="sspec.relationship" type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
       </div>
       <div class="hint">{{sspec.overrideSheet.relHelp}}</div>
       <div class="grid3">
@@ -277,7 +278,7 @@
   </div>
   <div class="sh-foot">
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err sspec-ferr" role="alert">{{ui.sheetErr}}</div></sc-if>
-    <button class="btn pri" type="button" onClick="{{sspec.overrideSheet.save}}">Save link</button>
-    <button class="btn q" type="button" onClick="{{sspec.overrideSheet.cancel}}">Cancel</button>
+    <button data-help="sspec.overrideSave" class="btn pri" type="button" onClick="{{sspec.overrideSheet.save}}">Save link</button>
+    <button data-help="ui.cancel" class="btn q" type="button" onClick="{{sspec.overrideSheet.cancel}}">Cancel</button>
   </div>
 </sc-if>

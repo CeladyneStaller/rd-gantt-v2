@@ -1321,7 +1321,7 @@ const LIVE = true;
 const PRACTICE = false;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:29eb0143ef7b27bb — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:ae9ec6bb358997a7 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -3096,13 +3096,24 @@ const RD = (function () { var module = { exports: {} };
     for (var i = 0; i < inits.length; i++) if (inits[i].id === obj.initiativeId) return inits[i];
     return null;
   }
+  /* December 17 (P-1 A): an initiative with no product or model of its own takes the nearest one above it, and what is
+     in it (an objective, a milestone) takes its initiative's, so a class reaches down through the layers */
+  function initClassOf(portfolio, init) {
+    var c = ownClass(init), up = init, n = 0;
+    while (c.kind === 'agnostic' && up && n++ < 64) { up = initParentOf(portfolio, up); if (up) c = ownClass(up); }
+    return c;
+  }
+  function initClassFrom(portfolio, init) {   // the initiative whose class it is: itself, or the one above it it takes it from
+    var up = init, n = 0;
+    while (up && ownClass(up).kind === 'agnostic' && n++ < 64) up = initParentOf(portfolio, up);
+    return up || null;
+  }
   function effClass(obj, portfolio) {
     var c = ownClass(obj);
-    if (c.kind === 'agnostic') {
-      var init = initiativeOf(obj, portfolio);
-      if (init) c = ownClass(init);
-    }
-    return c;
+    if (c.kind !== 'agnostic') return c;
+    if (obj && obj.initiativeId == null && obj.parentId) return initClassOf(portfolio, obj);   // an initiative under another
+    var init = initiativeOf(obj, portfolio);
+    return init ? initClassOf(portfolio, init) : c;
   }
   function effProduct(obj, portfolio) {
     var c = effClass(obj, portfolio);
@@ -3376,7 +3387,7 @@ const RD = (function () { var module = { exports: {} };
     if (!init) return { ok: false, reason: 'objective has no initiative' };
     if (init.productId && init.modelId) return { ok: false, reason: 'initiative sets both productId and modelId' };
 
-    var io = ownClass(init);
+    var io = initClassOf(portfolio, init);   // what its initiative is for, its own or from above (December 17, P-1 A)
     var oo = ownClass(obj);
     if (oo.kind === 'agnostic') return { ok: true };           // inherits; always valid
     if (io.kind === 'agnostic') return { ok: true };           // anything allowed below agnostic
@@ -3802,23 +3813,24 @@ const RD = (function () { var module = { exports: {} };
     var drawn = {};
     function drawnEnd(I, depth) {   // [the day its bar is drawn to, whether an objective is under it]
       if (drawn[I.id]) return drawn[I.id];
-      var r = drawn[I.id] = [ownWork[I.id] != null ? ownWork[I.id] : -Infinity, !!ownObj[I.id]];
+      var r = drawn[I.id] = [ownWork[I.id] != null ? ownWork[I.id] : -Infinity, !!ownObj[I.id], I.id, 'work'];
       var kids = depth < 64 ? initChildren(portfolio, I.id) : [];
       for (var k = 0; k < kids.length; k++) {
         var x = drawnEnd(kids[k], depth + 1);
-        if (x[0] > r[0]) r[0] = x[0];
+        if (x[0] > r[0]) { r[0] = x[0]; r[2] = x[2]; r[3] = x[3]; }
         if (x[1]) r[1] = true;
       }
-      if ((hostsKpi[I.id] || !r[1]) && isFinite(I.plannedEnd) && !(r[0] >= I.plannedEnd)) r[0] = I.plannedEnd;
+      if ((hostsKpi[I.id] || !r[1]) && isFinite(I.plannedEnd) && !(r[0] >= I.plannedEnd)) { r[0] = I.plannedEnd; r[2] = I.id; r[3] = 'plan'; }
       return r;
     }
+    var endFrom = {};   // December 17 (O-2 A): { id: the initiative under it whose work or planned end set it, by: 'work' | 'plan' }
     inits.forEach(function (I) {
-      var pe = initProjEnd[I.id], kids = initChildren(portfolio, I.id);
+      var pe = initProjEnd[I.id], kids = initChildren(portfolio, I.id), via = null;
       for (var k = 0; k < kids.length; k++) {
-        var e = drawnEnd(kids[k], 1)[0];
-        if (isFinite(e) && (!isFinite(pe) || e > pe)) pe = e;
+        var dx = drawnEnd(kids[k], 1), e = dx[0];
+        if (isFinite(e) && (!isFinite(pe) || e > pe)) { pe = e; via = { id: dx[2], by: dx[3] }; }
       }
-      if (pe !== initProjEnd[I.id]) { initProjEnd[I.id] = pe; slip[I.id] = pe - I.plannedEnd; }
+      if (pe !== initProjEnd[I.id]) { initProjEnd[I.id] = pe; slip[I.id] = pe - I.plannedEnd; if (via) endFrom[I.id] = via; }
     });
 
     return {
@@ -3829,6 +3841,7 @@ const RD = (function () { var module = { exports: {} };
       objectiveScheduleSlip: objectiveScheduleSlip,
       milestoneEffective: effective,
       initiativeProjectedEnd: initProjEnd,
+      initiativeEndFrom: endFrom,
       longTermSlip: slip,
       gateEffective: gateEff,
       gateForecastEarliest: gateEarliest,
@@ -5113,7 +5126,7 @@ const RD = (function () { var module = { exports: {} };
     var todayQ = pullQuarterOf(pullTodayIso(src));
     var want = sc.quarter === 'current' ? todayQ : sc.quarter === 'next' ? pullNextQuarter(todayQ) : (sc.quarter || '');
     var owner = String(sc.owner || '').trim().toLowerCase();
-    var out = [];
+    var out = [], projBr = null;
     for (var j = 0; j < objs.length; j++) {
       var o = objs[j];
       if (!o || !o.id || !docs[o.divisionId]) continue;            // a division whose document this page doesn't have
@@ -5121,7 +5134,9 @@ const RD = (function () { var module = { exports: {} };
       else if (dv === 'rd' || dv === 'biz') { if ((kindOf[o.divisionId] || 'rd') !== dv) continue; }
       else if (dv !== 'all' && o.divisionId !== dv) continue;
       if (want && o.quarter !== want) continue;
-      if (sc.proj && o.initiativeId !== sc.proj) continue;
+      /* the project and every project under it, as its objective score reads them (December 17, E-2 A): one tentative or
+         dropped by a record of its own stays out, with all under it */
+      if (sc.proj && !(projBr || (projBr = initBranch(P, sc.proj, function (x) { return !ownOut(P, 'initiative', x.id); })))[o.initiativeId]) continue;
       if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out; a project's own, with it
       if (owner) {
         var own = ownersOf(o), hit = false;                            // one email (older records) or a list
@@ -6694,6 +6709,8 @@ const RD = (function () { var module = { exports: {} };
     withPortfolio: withPortfolio,
     PORTFOLIO_KEY: PORTFOLIO_KEY,
     ownClass: ownClass,
+    initClassOf: initClassOf,
+    initClassFrom: initClassFrom,
     effClass: effClass,
     effProduct: effProduct,
     effModel: effModel,

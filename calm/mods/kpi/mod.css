@@ -97,3 +97,9 @@ button.kpi-val:hover{border-bottom-color:var(--accent);color:var(--accent-ink)}
 .kpi-lr .row{justify-content:space-between}
 .kpi-all-host{display:flex;flex-direction:column;gap:8px}
 .kpi-all-h{display:flex;align-items:baseline;gap:8px}
+
+/* Link a metric's filter chips (December 17, K-1 A) */
+.kpi-lkf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}
+.kpi-lkf-l{font-size:12.5px;color:var(--ink-2);margin-right:2px}
+.kpi-lkf-n{font-variant-numeric:tabular-nums;opacity:.62;margin-left:1px}
+.chip.on .kpi-lkf-n{opacity:.8}

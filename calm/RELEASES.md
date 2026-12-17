@@ -1,6 +1,20 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-17 · Gantt: a Milestones chip, and marked add buttons
+apps: planning
+show: pgt.showMs
+The Gantt’s Show row has a Milestones chip, after Active only. It is on each time you open the page; turn it off and every diamond leaves the chart: the milestones, shared and external ones too, and the steps of milestone key results, with their lines in the key. Bars, projected ends, slips and scores stay as they are, and Export image starts without milestones until you tick them back. The add buttons on a row now show what they add: a circle + for an objective, a bar + for an initiative, beside the diamond + for a milestone.
+
+## 2026-12-17 · Link a metric: filter chips
+apps: execution, sales, my projects, product spec
+show: kpi.linkFilter, sspec.linkFilter
+Link a metric has a row of chips above its list, one for each kind of metric it offers, with how many: Initiatives, Milestones, Products, Models, Key results and Stage-gates. Click one to see only that kind; click it again, or All, to see every one. A metric you had picked that the chip hides is unpicked. In Product spec the chips sort by where a metric lives: Specifications, This product, Initiatives and Other products.
+
+## 2026-12-17 · Initiatives in layers, in every app
+apps: my projects, planning, execution, sales, product spec
+An initiative under another now shows everywhere it belongs. My Projects puts a project inside the one above it, counts what its score takes in and names where its next milestone is. The Overview counts a milestone shared by two initiatives in both divisions and both products, and says where a slip passed up from below comes from. Link a metric offers the targets of every initiative above the objective’s own, and a KPI pulled from a project reads the projects under it too. An initiative with no product or model of its own takes the one above it; under another it may be set to any product of its division, and a move to another division clears the old division’s product, saying so before you confirm.
+
 ## 2026-12-16 · Initiatives in layers, and shared milestones
 apps: planning, my projects
 show: pgt.popAddInitUnder

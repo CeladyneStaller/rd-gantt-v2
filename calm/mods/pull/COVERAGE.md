@@ -352,3 +352,9 @@ the POs gives.
   periods; spec amounts of every type; 13 mutants in place of 12); sc_ord.js (Execution: PO-1036 moved to September,
   PO-1042 held to January: on the POs 50 m², and made, shipped and delivered aim at 50 m²; the wording); the browser
   e2e: two sections check the target against on the POs over the broker's documents (749, from 747).
+
+## A KPI pulled from a project, through the layers (December 17, claude/layers-across-apps.md, E-2 A)
+- [x] It reads the project and every project under it, leaving out one tentative or dropped by a record of its own with
+      all under it (the engine's `pullObjectives`; `projBranch` here); the Project list is a tree (", under X"); its words
+      ("Roll-to-roll membrane scale-up and the 2 projects under it") and a hint name the projects it takes in.
+- Tests: test/sc_lx_exec.js (Main), test/init_class.js (the engine).

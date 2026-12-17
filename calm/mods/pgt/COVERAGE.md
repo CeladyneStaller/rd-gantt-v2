@@ -144,6 +144,17 @@ objectives still." Tests: `test/sc_okr.js` (Plan-A, "the Gantt" steps), the live
 - [x] Details' placement counts a fact's wrapped lines (a long one ran the details past the chart's foot).
 - Tests: test/init_layers.js (the engine), test/sc_layers.js (Plan-A), test/live/e2e.js "Layered initiatives and shared milestones".
 
+## The Milestones chip and the add buttons (December 17, claude/layers-across-apps.md)
+- [x] Milestones in the toolbar's Show group, after Active only (G-1 A, G-2 A): on at every visit (`pg_hideMs`, never
+      stored); off takes every diamond off the chart (milestones, shared and external ones included, and milestone key
+      results with their steps) and the legend's milestone lines; bars, projected ends, slips and scores as they are; the
+      paused chip greys (`pausedDis`, its `off` words). Export starts with its Milestones box unticked (mods/pex).
+- [x] Products through the layers (P-1 A): the Product filter and Custom grouping read `RD.effProduct` / `RD.effModel`,
+      so a sub-initiative with nothing of its own, and its work, show under what it inherits.
+- [x] The row's add buttons (R-1 A): Add objective here and Add objective under this one a circle +, Add initiative here
+      and Add initiative under this one a bar +, beside Add milestone here's diamond + (`addobj`, `addinit`).
+- Tests: test/sc_lx_plan.js (Plan-A), test/live/e2e.js "Layers across the apps".
+
 ## Computed values (Gantt and milestone parts of §17)
 - [x] Bands (80 / 65), objective, initiative, division and set scores — `RD.rollup*`, `RD.setScore`, `ctx.objBand` / `ctx.msBand`.
 - [x] Milestone achieved: completed date, or score ≥ 100 (`RD.milestoneAchieved`).

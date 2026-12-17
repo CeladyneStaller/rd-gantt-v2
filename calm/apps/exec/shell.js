@@ -1143,6 +1143,7 @@ function APP_SHELL(C, ctx) {
       : 'Opens this objective’s ' + shellViewLabel(ctx.tab) + ' on a page of its own: the top label, the objective’s head and a ' + shellViewLabel(ctx.tab) + ' panel, then the tab’s contents. No sidebar or tabs.',
     editOn: vlRo ? 'false' : 'true',
     roOn: vlRo ? 'true' : 'false',
+    mode: vlRo ? 'ro' : 'edit',   // data-hid of Copy link and Open: the link they act on, read-only or editable (help's exercises)
     pickEdit: () => set({ sh_vlRo: false }),
     pickRo: () => set({ sh_vlRo: true }),
     modeHint: vlRo ? 'Nothing on the page can be changed or saved. Filters and expanding rows still work.' : 'Changes made on the page save, the same as here.',
@@ -1227,7 +1228,7 @@ function APP_SHELL(C, ctx) {
       }),
       noOwners: !owners.length,
       ownersText: owners.length ? F.people(owners) : 'No owner',
-      initiative: ini ? (ini.name || ini.id) : '',
+      initiative: ini ? (ini.name || ini.id) + (RD.initParentOf(P, ini) ? ', under ' + (RD.initParentOf(P, ini).name || RD.initParentOf(P, ini).id) : '') : '',   // the one above it too (December 17)
       hasInitiative: !!ini,
       window: o.plannedStart != null && o.plannedEnd != null ? F.dayAuto(o.plannedStart, ctx.today) + ' to ' + F.dayAuto(o.plannedEnd, ctx.today) : '',
       hasWindow: o.plannedStart != null && o.plannedEnd != null

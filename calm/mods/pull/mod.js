@@ -422,6 +422,11 @@ const PULL = (function () {
     if (cur && !top.concat(...groups.map((g) => g.opts)).some((o) => o.v === cur)) top.push({ v: cur, label: scopeWords(D, cur) });   // a scope no longer listed (a division without a document here)
     return { top: top, groups: groups };
   }
+  /* a project and every project under it, as the engine reads them for a pulled KPI and the project's objective score:
+     one tentative or dropped by a record of its own stays out, with all under it (December 17, E-2 A) */
+  function projBranch(PP, id) {
+    return RD.initBranch(PP, id, (x) => { const t = TENT.of(PP, 'initiative', x.id); return !(!t.inherited && (t.status === 'tentative' || t.status === 'dropped')); });
+  }
   function scopeWords(D, dv) {
     dv = String(dv || 'all');
     if (dv === 'all') return 'every division';
@@ -493,7 +498,8 @@ const PULL = (function () {
     const parts = [scopeWords(D, sc.div)];
     const q = qOf(today);
     parts.push(sc.quarter === 'current' ? 'the current quarter (' + F.q(q) + ')' : sc.quarter === 'next' ? 'next quarter (' + F.q(qNext(q)) + ')' : sc.quarter ? F.q(sc.quarter) : 'all quarters');
-    if (sc.proj) { const i = ((D.portfolio && D.portfolio.initiatives) || []).find((x) => x.id === sc.proj); parts.push(i ? i.name : sc.proj); }
+    if (sc.proj) { const PP = D.portfolio || {}, i = (PP.initiatives || []).find((x) => x.id === sc.proj), nS = Object.keys(projBranch(PP, sc.proj)).length - 1;   // and the projects under it (December 17, E-2 A)
+      parts.push((i ? i.name : sc.proj) + (nS > 0 ? ' and the ' + (nS === 1 ? 'project' : nS + ' projects') + ' under it' : '')); }
     if (sc.owner) parts.push(F.name(sc.owner) + '’s objectives');
     if (sc.narrow) parts.push(narrowName(D, p.each, sc.narrow));
     return parts.join(', ');
@@ -1174,7 +1180,12 @@ const PULL = (function () {
     const scopeKpi = { id: '__scope__', objectiveId: sh.data.objId || null, hostType: host.type, hostId: host.id, statistic: 'count',
       pull: Object.assign({}, pl, { each: 'objective', measure: 'score', follow: true, exclude: [], scope: Object.assign({}, pl.scope, { quarter: '', proj: '', owner: '', narrow: '' }) }) };
     const scopeObjs = om ? [] : (() => { const r = result(C, scopeKpi, true); const ids = r ? r.items.map((x) => x.id) : []; return ((D.portfolio && D.portfolio.objectives) || []).filter((o) => ids.indexOf(o.id) >= 0); })();
-    const inits = []; scopeObjs.forEach((o) => { if (o.initiativeId && !inits.some((x) => x.v === o.initiativeId)) { const i = ((D.portfolio && D.portfolio.initiatives) || []).find((x) => x.id === o.initiativeId); if (i) inits.push({ v: i.id, label: i.name }); } });
+    const PP = D.portfolio || {}, has = {};   // each project with objectives here, and every project above one, as a tree (December 17, E-2 A)
+    scopeObjs.forEach((o) => { if (o.initiativeId) { has[o.initiativeId] = 1; RD.initAncestors(PP, o.initiativeId).forEach((x) => { has[x] = 1; }); } });
+    const inits = [];
+    const putI = (i, lv) => { if (!has[i.id]) return; const up = RD.initParentOf(PP, i); inits.push({ v: i.id, label: (lv ? '\u00a0\u00a0'.repeat(lv) : '') + i.name + (up ? ', under ' + up.name : '') }); RD.initChildren(PP, i.id).forEach((c) => putI(c, lv + 1)); };
+    (PP.initiatives || []).filter((i) => has[i.id] && !RD.initParentOf(PP, i)).forEach((i) => putI(i, 0));
+    const projSubs = d.proj ? Object.keys(projBranch(PP, d.proj)).filter((x) => x !== d.proj).map((x) => (PP.initiatives || []).find((i) => i.id === x)).filter(Boolean) : [];
     /* an owner may be one email (older records) or a list: RD.ownersOf reads both */
     const owners = []; scopeObjs.forEach((o) => RD.ownersOf(o).forEach((e) => { const kk = String(e).trim().toLowerCase(); if (kk && !owners.some((x) => x.v === kk)) owners.push({ v: kk, label: F.name(kk) }); }));
     const nar = NARROW[d.each];
@@ -1350,6 +1361,7 @@ const PULL = (function () {
       scoreHint: 'At least: the score is the value as a share of the target. At most: at or below the target scores 100; against a target of 0, anything above it scores 0.',
       div: Object.assign(sel(d.div, dc.top, 'div'), { groups: dc.groups }), quarter: sel(d.quarter, qOpts, 'quarter'),
       proj: sel(d.proj, [{ v: '', label: 'Any project' }].concat(inits), 'proj'), owner: sel(d.owner, [{ v: '', label: 'Anyone' }].concat(owners), 'owner'),
+      hasProjHint: projSubs.length > 0, projHint: projSubs.length ? 'Takes in the ' + (projSubs.length === 1 ? 'project' : projSubs.length + ' projects') + ' under it: ' + F.list(projSubs.map((i) => i.name)) + '. Its objective score counts ' + (projSubs.length === 1 ? 'it' : 'them') + ' too.' : '',
       hasNarrow: !!nar, narrowLabel: nar ? nar[0] : '', narrow: sel(d.narrow, narOpts, 'narrow'),
       follow: follow, onFollow: (e) => setFollow(!!e.target.checked),
       groups: groups, listHead: listHead, noItems: nItems === 0,

@@ -79,11 +79,7 @@ function pedDraftFrom(type, rec, P) {
   /* product + model: a model shows its product; an objective with neither shows what it inherits */
   if (type === 'initiative' || type === 'objective') {
     if (d.modelId && !d.productId) { const m = PLAN.byId(P, 'model', d.modelId); if (m) d.productId = m.productId || ''; }
-    if (type === 'objective' && !d.productId && !d.modelId) {
-      const ini = PLAN.byId(P, 'initiative', d.initiativeId);
-      if (ini && ini.modelId && pedHas(P, 'model', ini.modelId)) { d.modelId = ini.modelId; d.productId = (PLAN.byId(P, 'model', ini.modelId) || {}).productId || ''; d._inh = true; }
-      else if (ini && ini.productId && pedHas(P, 'product', ini.productId)) { d.productId = ini.productId; d._inh = true; }
-    }
+    if (!d.productId && !d.modelId) Object.assign(d, pedInherited(type, d, P));   // what it inherits (December 17, P-1 A)
   }
   if (type === 'milestone') d._why = '';
   if (type === 'objective' && typeof PLYR !== 'undefined') Object.assign(d, PLYR.draftFrom(rec));   // layered OKRs: Above it
@@ -155,12 +151,95 @@ function pedValidate(type, rec, P) {
   }
   return '';
 }
+/* December 17 (P-1 A): what a draft with no product or model of its own inherits, shown in the fields and marked _inh: an
+   objective, from its initiative or the nearest one above it with one; an initiative, from the one it sits under. A
+   change of initiative, Sits under or division asks again, so what is shown follows what it would inherit. */
+function pedInherited(type, d, P) {
+  const out = { productId: '', modelId: '', _inh: false };
+  const src = type === 'objective' ? PLAN.byId(P, 'initiative', d.initiativeId) : (d.parentId ? PLAN.byId(P, 'initiative', d.parentId) : null);
+  const c = src ? RD.initClassOf(P, src) : { kind: 'agnostic' };
+  if (c.kind === 'model' && pedHas(P, 'model', c.modelId)) Object.assign(out, { modelId: c.modelId, productId: (PLAN.byId(P, 'model', c.modelId) || {}).productId || '', _inh: true });
+  else if (c.kind === 'product' && pedHas(P, 'product', c.productId)) Object.assign(out, { productId: c.productId, _inh: true });
+  return out;
+}
+/* the fields' patch when what a draft inherits from changes: nothing when it has its own */
+function pedInhRedo(type, d, P) { return d._inh || (!d.productId && !d.modelId) ? pedInherited(type, d, P) : {}; }
+/* where an inherited product or model comes from, in the editor's words */
+function pedInhHint(type, d, P) {
+  const src = type === 'objective' ? PLAN.byId(P, 'initiative', d.initiativeId) : PLAN.byId(P, 'initiative', d.parentId);
+  const from = src ? RD.initClassFrom(P, src) : null;
+  if (!from) return 'Inherited. Leave it to keep inheriting.';
+  if (type === 'objective') return from.id === d.initiativeId ? 'Inherited from the initiative. Leave it to keep inheriting.'
+    : 'Inherited from ' + PLAN.nameOf(from) + ', above its initiative. Leave it to keep inheriting.';
+  const lv = from.id === d.parentId ? 1 : RD.initAncestors(P, d.parentId).indexOf(from.id) + 2;
+  const dv = PLAN.byId(P, 'division', d.divisionId);
+  return 'Inherited from ' + PLAN.nameOf(from) + (lv === 1 ? ', the initiative above it' : ', ' + (lv === 2 ? 'two' : lv === 3 ? 'three' : lv) + ' levels up') + '. Leave it to keep inheriting, or pick any ' + (dv ? dv.name : 'division') + ' product.';
+}
+/* December 17 (P-1 A, P-2): an initiative under another keeps no product or model that equals what it inherits: stored
+   blank, so it keeps inheriting. Any product of its division is its to set, with that product's models (P-2). One of
+   another division's, left there by a move (P-3 A), is cleared and it inherits. Returns words for the save's message */
+function pedFitInit(data, P) {
+  const up = data.parentId ? PLAN.byId(P, 'initiative', data.parentId) : null;
+  if (!up || (!data.productId && !data.modelId)) return '';
+  const c = RD.initClassOf(P, up), from = RD.initClassFrom(P, up);
+  if (c.kind === 'model' && data.modelId === c.modelId) { data.modelId = null; data.productId = null; return ''; }
+  if (c.kind === 'product' && !data.modelId && data.productId === c.productId) { data.productId = null; return ''; }
+  const bad = pedOtherDiv(P, data, up.divisionId);
+  if (!bad) return '';
+  data.productId = null; data.modelId = null;
+  return 'Its ' + bad.kind + ', ' + bad.name + ', is ' + bad.divA + ' one, so it was cleared' + pedInhTail(P, c, from || up, false) + '.';
+}
+/* P-3 A: x's own product or model when it belongs to another division than div, else null */
+function pedOtherDiv(P, x, div) {
+  const m = x.modelId ? PLAN.byId(P, 'model', x.modelId) : null;
+  const pr = PLAN.byId(P, 'product', m ? m.productId : x.productId);
+  if (!pr || pr.divisionId === div) return null;
+  const dv = PLAN.byId(P, 'division', pr.divisionId), dn = dv ? dv.name : 'another division';
+  return { kind: m ? 'model' : 'product', name: PLAN.nameOf(m || pr), div: dn, divA: (/^[aeiou]/i.test(dn) ? 'an ' : 'a ') + dn };
+}
+/* ": it inherits Tera stack from Stack cost-down", or '' when there is nothing above it to inherit */
+function pedInhTail(P, c, from, will) {
+  const nm = c.kind === 'model' ? PLAN.nameOf(PLAN.byId(P, 'model', c.modelId)) : c.kind === 'product' ? PLAN.nameOf(PLAN.byId(P, 'product', c.productId)) : '';
+  return nm ? ': it ' + (will ? 'will inherit ' : 'inherits ') + nm + ' from ' + PLAN.nameOf(from) : '';
+}
+/* P-3 A: what a move to another division leaves holding the old division's product or model: the initiative moved and
+   each initiative under it. Each is cleared on save, and inherits from what it sits under, if anything. */
+function pedMisfits(P, id, data) {
+  const rec = PLAN.byId(P, 'initiative', id);
+  if (!rec || !data.divisionId || data.divisionId === rec.divisionId) return [];
+  const out = [];
+  const b0 = pedOtherDiv(P, data, data.divisionId);
+  if (b0) out.push(Object.assign({ id: id, self: true, nm: PLAN.nameOf(rec) }, b0));
+  PLAN.byOrder(Object.keys(RD.initBranch(P, id)).filter((x) => x !== id).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean)).forEach((x) => {
+    const b = pedOtherDiv(P, x, data.divisionId);
+    if (b) out.push(Object.assign({ id: x.id, self: false, nm: PLAN.nameOf(x) }, b));
+  });
+  return out;
+}
+/* P-2, P-3 A: the Product field's hint on an initiative with a product or model of its own: under another, any of its
+   division's products may be set; one left from another division by a move is cleared on save */
+function pedOwnHint(P, d) {
+  const dv = PLAN.byId(P, 'division', d.divisionId), up = d.parentId ? PLAN.byId(P, 'initiative', d.parentId) : null;
+  const b = pedOtherDiv(P, d, d.divisionId);
+  if (b) return b.name + ' is ' + b.divA + ' ' + b.kind + ', so saving clears it' + (up ? pedInhTail(P, RD.initClassOf(P, up), RD.initClassFrom(P, up) || up, true) : '') + '.';
+  if (!up || (!d.productId && !d.modelId)) return '';
+  return 'Its own. Any ' + (dv ? dv.name : 'division') + ' product can be set here.';
+}
+/* P-3 A: an initiative moved to another division, sitting under nothing there, with the old division's own product or
+   model: cleared on save (under one, pedFitInit clears it). Returns words for the save's message, or '' */
+function pedFitMove(data, P, mis) {
+  const me = (mis || []).find((m) => m.self);
+  if (!me || data.parentId || (!data.productId && !data.modelId)) return '';
+  data.productId = null; data.modelId = null;
+  return 'Its ' + me.kind + ', ' + me.name + ', is ' + me.divA + ' one, so it was cleared.';
+}
 /* an objective's product/model that equals what it would inherit is stored blank, so it keeps inheriting */
 function pedCollapseInherited(data, P) {
   const init = data.initiativeId ? PLAN.byId(P, 'initiative', data.initiativeId) : null;
   if (!init) return;
-  if (data.modelId) { if (data.modelId === (init.modelId || null)) { data.modelId = null; data.productId = null; } }
-  else if (data.productId) { if (data.productId === (init.productId || null) && !init.modelId) data.productId = null; }
+  const c = RD.initClassOf(P, init);   // its initiative's own, else the nearest one above it with one (December 17, P-1 A)
+  if (data.modelId) { if (c.kind === 'model' && data.modelId === c.modelId) { data.modelId = null; data.productId = null; } }
+  else if (data.productId) { if (c.kind === 'product' && data.productId === c.productId) data.productId = null; }
 }
 /* a move that makes the objective's own class invalid clears it (it then inherits), as today */
 function pedReconcile(rec, P) {
@@ -212,7 +291,7 @@ function pedParentFix(P, id, data) {
   if (id && RD.initWouldLoop(P, id, up.id)) return 'It can’t sit under itself or an initiative under it. Pick another, or Nothing.';
   return '';
 }
-function pedMoveWarning(D, type, id, rec, data) {
+function pedMoveWarning(D, type, id, rec, data, mis) {
   if (type !== 'objective' && type !== 'initiative') return null;
   if (data.divisionId === undefined || !rec.divisionId || data.divisionId === rec.divisionId) return null;
   const P = D.portfolio;
@@ -234,9 +313,16 @@ function pedMoveWarning(D, type, id, rec, data) {
   /* the initiatives under it move with it (December 16): their objectives stay too */
   const br = RD.initBranch(P, id), nSub = Object.keys(br).length - 1;
   const stay = (P.objectives || []).filter((o) => br[o.initiativeId] && o.divisionId === rec.divisionId);
-  if (!stay.length) return null;
+  mis = mis || [];   // P-3 A: products the move clears
+  if (!stay.length && !mis.length) return null;
   const who = nSub ? 'this initiative and the ' + F.plural(nSub, 'initiative') + ' under it' : 'this initiative';
-  return { sig: sig, msg: 'Moving ' + who + ' from ' + from + ' to ' + to + '. ' + (nSub ? 'Their ' : 'Its ') + F.plural(stay.length, 'objective') + ' stay in ' + from + '. They’ll show under ' + to + ' here but remain in ' + from + ' in the execution app. Select Move anyway to go ahead.' };
+  const one = stay.length === 1;
+  const objs = !stay.length ? '' : (nSub ? 'Their ' : 'Its ') + F.plural(stay.length, 'objective') + (one ? ' stays in ' : ' stay in ') + from + '. ' + (one ? 'It’ll' : 'They’ll') + ' show under ' + to + ' here but remain in ' + from + ' in the execution app. ';
+  const up = data.parentId ? PLAN.byId(P, 'initiative', data.parentId) : null;
+  let prods = '';
+  if (mis.length === 1 && mis[0].self) prods = 'Its ' + mis[0].kind + ', ' + mis[0].name + ', is ' + mis[0].divA + ' one, so it will be cleared' + (up ? pedInhTail(P, RD.initClassOf(P, up), RD.initClassFrom(P, up) || up, true) : '') + '. ';
+  else if (mis.length) prods = 'Their ' + from + ' products will be cleared, and they inherit from above: ' + F.list(mis.map((m) => (m.self ? 'its own ' : m.nm + '’s ') + m.kind + ' ' + m.name)) + '. ';
+  return { sig: sig, msg: 'Moving ' + who + ' from ' + from + ' to ' + to + '. ' + objs + prods + 'Select Move anyway to go ahead.' };
 }
 /* read the draft like today's readEditor, with plain errors instead of silent zeros */
 function pedRead(type, d, P) {
@@ -290,6 +376,8 @@ function pedSave(C, ctx) {
   if (r.err) { C.sheetErr(r.err); return; }
   const data = r.data;
   if (type === 'objective') pedCollapseInherited(data, P);
+  const misPre = type === 'initiative' && id ? pedMisfits(P, id, Object.assign({}, PLAN.byId(P, 'initiative', id) || {}, data)) : [];   // P-3 A, before the fit clears its own
+  const fitMsg = type === 'initiative' ? pedFitInit(data, P) || pedFitMove(data, P, misPre) : '';   // P-1 A, P-2, P-3 A (December 17)
   if (type === 'initiative') { const bad = pedParentFix(P, id, data); if (bad) { C.sheetErr(bad); return; } }   // layered initiatives (December 16)
   let cleared = false, msg;
   pedDropUnset(data, id ? PLAN.byId(P, type, id) : null);
@@ -326,9 +414,11 @@ function pedSave(C, ctx) {
     if (type === 'objective' && pedReconcile(merged, P)) { data.productId = null; data.modelId = null; cleared = true; }
     const v = pedValidate(type, merged, P);
     if (v) { C.sheetErr(v); return; }
-    const warn = pedMoveWarning(D, type, id, rec, data);
+    const warn = pedMoveWarning(D, type, id, rec, data, misPre);
     if (warn && s.data.moveSig !== warn.sig) { C.setSheetData({ moveSig: warn.sig, moveMsg: warn.msg }); return; }
-    msg = !cleared ? PLAN.ENT[type] + ' saved.' : (data.initiativeId !== rec.initiativeId
+    const subMis = misPre.filter((m) => !m.self);   // P-3 A: the initiatives under it that the move cleared
+    if (subMis.length) msg = 'Initiative saved. ' + (fitMsg ? fitMsg + ' ' : '') + F.list(subMis.map((m) => m.nm)) + (subMis.length > 1 ? ' now inherit' : ' now inherits') + ' from above.';
+    else msg = fitMsg ? 'Initiative saved. ' + fitMsg : !cleared ? PLAN.ENT[type] + ' saved.' : (data.initiativeId !== rec.initiativeId
       ? 'Objective saved. Its product and model were cleared to match the new initiative.'
       : 'Objective saved. Its product and model didn\u2019t fit its initiative, so they were cleared and it inherits the initiative\u2019s again.');
     /* a product switching to Varies by model (December 7): its models and the order lines that read its type keep it */
@@ -342,7 +432,7 @@ function pedSave(C, ctx) {
       /* an initiative moved to another division takes the initiatives under it along (December 16) */
       const moved = type === 'initiative' && data.divisionId !== undefined && data.divisionId !== r2.divisionId ? RD.initBranch(DD.portfolio, id) : null;
       Object.assign(r2, data);
-      if (moved) (DD.portfolio.initiatives || []).forEach((x) => { if (moved[x.id] && x.id !== id) x.divisionId = data.divisionId; });
+      if (moved) (DD.portfolio.initiatives || []).forEach((x) => { if (moved[x.id] && x.id !== id) { x.divisionId = data.divisionId; if (misPre.some((m) => m.id === x.id)) { x.productId = null; x.modelId = null; } } });   // P-3 A
       if (okrParent !== undefined) { if (okrParent) r2.parent = okrParent; else delete r2.parent; }
       PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today);
       if (plkChk) PLK.objAfter(C, DD, plkChk, id);
@@ -851,6 +941,7 @@ function pedFieldsVM(C, ctx, s) {
         return { v: x.id, label: (x.name || x.id) + (up ? ', under ' + (up.name || up.id) : '') };
       }));
       fl.hasHint = true; fl.hint = 'Drawn under that initiative on the Gantt, with one ring more. Its dates and objectives count toward each initiative above it.';
+      fl.on = (e) => { const v = e && e.target ? e.target.value : ''; set(Object.assign({ parentId: v }, pedInhRedo(type, Object.assign({}, C.draft(), { parentId: v }), P))); };   // what it inherits follows (December 17)
     } else if (kind === 'alsoIn') {
       /* a milestone in more than one initiative (December 16, S-1 A, S-4 A): the others it is in, of any division */
       fl.isChecks = true; fl.cls = 'ped-f wide';
@@ -906,16 +997,28 @@ function pedFieldsVM(C, ctx, s) {
       const opt = /\?$/.test(kind);
       let list = PLAN.list(P, ent);
       if (ent === 'model' && d.productId) list = list.filter((m) => m.productId === d.productId);
+      /* P-2 (December 17): under another initiative, any product of its division (the one it sits under is in it), and their models */
+      const subDiv = type === 'initiative' && d.parentId && (ent === 'product' || ent === 'model') ? d.divisionId : null;
+      if (subDiv) list = list.filter((r) => { const p = ent === 'product' ? r : PLAN.byId(P, 'product', r.productId); return !!p && p.divisionId === subDiv; });
+      /* P-3 A: one of another division's, left by a move, shows as cleared when saved */
+      const rec0 = type === 'initiative' && s.data.id && (ent === 'product' || ent === 'model') ? PLAN.byId(P, 'initiative', s.data.id) : null;
+      const moving = !!(rec0 && d.divisionId && rec0.divisionId !== d.divisionId);
+      const stale = (subDiv || moving) && d[k] && !d._inh && pedOtherDiv(P, ent === 'product' ? { productId: d[k] } : { modelId: d[k] }, d.divisionId) ? PLAN.byId(P, ent, d[k]) : null;
+      if (stale) list = list.filter((r) => r.id !== stale.id);
+      const upC = subDiv && k === 'productId' ? RD.initClassOf(P, PLAN.byId(P, 'initiative', d.parentId) || {}) : null;
+      const upNm = upC && upC.kind === 'model' ? PLAN.nameOf(PLAN.byId(P, 'model', upC.modelId)) : upC && upC.kind === 'product' ? PLAN.nameOf(PLAN.byId(P, 'product', upC.productId)) : '';
       const lab = (r) => {
         if (ent === 'initiative') { const dv = PLAN.byId(P, 'division', r.divisionId); return r.name + (dv ? ' (' + dv.name + ')' : ''); }
         if (ent === 'model') { const p = PLAN.byId(P, 'product', r.productId); return (p ? p.name + ', ' : '') + r.name; }
         return PLAN.nameOf(r);
       };
-      fl.opts = (opt ? [{ v: '', label: 'None' }] : []).concat(list.map((r) => ({ v: r.id, label: lab(r) })));
+      fl.opts = (opt ? [{ v: '', label: upNm ? 'None: inherit ' + upNm : 'None' }] : []).concat(list.map((r) => ({ v: r.id, label: lab(r) })))
+        .concat(stale ? [{ v: stale.id, label: lab(stale) + ', cleared when saved' }] : []);
       if (!opt && !list.length) { fl.opts = [{ v: '', label: 'No ' + ent + 's yet' }]; fl.disabled = true; fl.hasHint = true; fl.hint = 'Add ' + pedA(ent) + ' first.'; }
       if (k === 'productId' || k === 'modelId') {
         fl.hasTag = true;
-        if (d._inh) { fl.hasHint = true; fl.hint = k === 'productId' ? 'Inherited from the initiative. Leave it to keep inheriting.' : ''; fl.hasHint = !!fl.hint; }
+        if (d._inh) { fl.hasHint = true; fl.hint = k === 'productId' ? pedInhHint(type, d, P) : ''; fl.hasHint = !!fl.hint; }
+        else if ((subDiv || moving) && k === 'productId') { fl.hint = pedOwnHint(P, d); fl.hasHint = !!fl.hint; }   // P-2, P-3 A
       }
       if (k === 'productId') fl.on = (e) => {
         const v = e && e.target ? e.target.value : '';
@@ -928,11 +1031,14 @@ function pedFieldsVM(C, ctx, s) {
         const m = PLAN.byId(P, 'model', v);
         set(m && m.productId ? { modelId: v, productId: m.productId, _inh: false } : { modelId: v, _inh: false });
       };
-      if (k === 'initiativeId' && type === 'objective') fl.hasHint = false;
+      if (k === 'initiativeId' && type === 'objective') {
+        fl.hasHint = false;
+        fl.on = (e) => { const v = e && e.target ? e.target.value : ''; set(Object.assign({ initiativeId: v }, pedInhRedo(type, Object.assign({}, C.draft(), { initiativeId: v }), P))); };   // what it inherits follows (December 17)
+      }
       if (k === 'divisionId' && type === 'initiative') fl.on = (e) => {   // layered initiatives: Sits under is its own division's
         const v = e && e.target ? e.target.value : '';
         const up = PLAN.byId(P, 'initiative', C.draft().parentId);
-        set(up && up.divisionId === v ? { divisionId: v } : { divisionId: v, parentId: '' });
+        set(up && up.divisionId === v ? { divisionId: v } : Object.assign({ divisionId: v, parentId: '' }, pedInhRedo(type, Object.assign({}, C.draft(), { parentId: '' }), P)));
       };
     }
     fl.hasHint = !!fl.hint && fl.hasHint;

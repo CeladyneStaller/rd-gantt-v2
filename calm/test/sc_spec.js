@@ -1232,6 +1232,32 @@ function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k =
     s.ok(d.see('Stack power at rated load ≥ 25 kW 26.5 kW Inherits 100'), 'the reading posted in Execution, 26.5 kW, against its own target (it said “No reading”)');
   });
 }
+/* ====================================================================== Link a metric's filter chips (December 17, K-1 A) */
+{
+  const s = fresh();
+  const SHOW = { within: 'Show metrics from' };
+  s.step('Link a metric: chips by where a metric lives, with counts; one at a time; a chip that hides the pick clears it', () => {
+    s.c.setState({ divId: 'DIV-EL', productId: 'PRD-EL-1', modelId: 'MDL-EL-1-1' }); s.render();
+    s.click('Link a metric to S1');
+    const ls = () => s.vals.sspec.linkSheet;
+    const chips = () => ls().chips.map((c) => c.label + ' ' + c.n + (c.on === 'true' ? '*' : ''));
+    const groups = () => ls().groups.map((g) => g.label);
+    s.eq('the chips', chips(), ['All 10*', 'Specifications 3', 'This product 6', 'Initiatives 1']);
+    s.eq('every group', groups(), ['Product specifications', 'This product’s metrics', 'Division initiatives']);
+    s.eq('the first metric picked', top(s).d.pick, ls().groups[0].items[0].id);
+    s.click('Specifications 3', SHOW);
+    s.eq('Specifications: its groups only, the pick kept', [groups(), !!top(s).d.pick], [['Product specifications'], true]);
+    s.click('Initiatives 1', SHOW);
+    s.eq('Initiatives: one, the pick cleared', [groups(), ls().groups[0].items.map((x) => x.name), top(s).d.pick, chips()[3]], [['Division initiatives'], ['Stack voltage efficiency (HHV)'], '', 'Initiatives 1*']);
+    s.click('Initiatives 1', SHOW);
+    s.eq('the lit chip again: every group', [groups().length, chips()[0]], [3, 'All 10*']);
+    s.click('This product 6', SHOW);
+    s.eq('This product', [groups(), ls().groups[0].items.length], [['This product’s metrics'], 6]);
+    s.click('All 10', SHOW);
+    s.eq('All', groups().length, 3);
+    s.c.closeAllSheets(); s.render();
+  });
+}
 function SSPEC_link(s) { const b = s.all((el) => el.on.onClick && /Link a metric/.test((el.attrs['aria-label'] || '') + ' ' + textOf(el)), { within: 'Editor' })[0]; if (b) s.fire(b, 'onClick'); }
 {
   const s0 = fresh();

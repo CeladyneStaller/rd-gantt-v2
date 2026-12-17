@@ -211,6 +211,17 @@ start from the same data, so the story agrees across apps.
   under a tentative or dropped one it is so with it. A milestone may carry `alsoIn`, the other initiatives it is in, of
   any division (`RD.msInitIds`, its own `initiativeId` first; `RD.msInInit`). It counts in each one's projected end;
   list it under each, once in a list of milestones, naming them all. The sample has neither.
+- Products and models through the layers (December 17, claude/layers-across-apps.md, P-1 A, P-2, P-3 A): an initiative
+  with no product or model of its own takes the nearest one above it (`RD.initClassOf`; `RD.initClassFrom` names the
+  initiative it comes from), and what is in it takes it through it, so read an objective's or a milestone's with
+  `RD.effClass`, `RD.effProduct` or `RD.effModel`, never from its initiative's fields. Under another initiative, any
+  product of the division is its to set, with that product's models; one equal to the inherited one is stored blank.
+  Moving an initiative to another division clears every product or model in the moved branch that belongs to the old
+  division. A shared milestone counts and shows in every division it is in, and in the product block of each of its
+  initiatives. The cascade's `initiativeEndFrom` says, for an initiative whose projected end one under it moved, which
+  one and whether by its work or its planned end ({ id, by: 'work' | 'plan' }). A KPI pulled from a project
+  (`pull.scope.proj`) reads the project and every project under it, leaving out one tentative or dropped by a record of
+  its own with all under it.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with

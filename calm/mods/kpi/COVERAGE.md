@@ -86,3 +86,12 @@ Files: `mods/kpi/mod.js` (KPI.* API + MODS.kpi), `part-table.html` (the KPI tabl
 
 ## Worked-out KPIs (November 12; mods/ord)
 - [x] A KPI with `calc` (an order's area or volume, `kpi.calc` = the sizes it multiplies) is worked out by the orders module inside every change: its row has the "Worked out" tag; nobody adds or removes its readings (`addReading` and `removeReading` refuse, the drawer has no Add reading or Remove and says "Worked out: each unit's length × width, from their readings. Post those instead."); its value opens the drawer to look at, in Execution, Sales, the Overview's review table and My Projects; it is no Connect data target, and an experiment's key read can't link to it (mods/etb).
+
+## Layers in Link a metric, and its filter chips (December 17, claude/layers-across-apps.md)
+- [x] E-1 A: its objective's initiative and every initiative above it, each above one under a heading of its own
+      ("Initiative above it", "Initiative above that"), with their milestones' targets; a milestone shared into one is
+      offered, saying where else it is ("also in Low-humidity durability").
+- [x] K-1 A: chips above the list, one for each kind it offers, with counts (All, Initiatives, Milestones, Products,
+      Models with their components, Key results, Stage-gates); one at a time; the lit chip again, or All, shows every
+      one; a chip that hides the pick clears it; one kind alone gets no chips (`LINK_KINDS`, `linkKind`).
+- Tests: test/sc_lx_exec.js (Main), test/live/e2e.js "Layers across the apps".

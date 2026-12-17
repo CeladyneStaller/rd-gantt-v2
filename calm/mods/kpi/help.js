@@ -51,6 +51,7 @@ HELP.words({
     off: 'Read-only view: open the app without ?readonly to change it.' },
 
   /* linking to a metric higher up */
+  'kpi.linkFilter': { label: 'Show metrics from', does: 'Show one kind of metric at a time: initiatives, milestones, products, models, key results or stage-gates. Click the lit chip again, or All, to see every one. A pick the chip hides is cleared.' },
   'kpi.relationship': { label: 'Relationship', does: 'Contribute rolls readings up into the metric. Direct mirrors it: its target is inherited and readings roll up. Specification measures against it without rolling up.' },
   'kpi.lkLink': { label: 'Link', does: 'Link this KPI to the metric you picked, with the relationship you chose.', who: 'edit',
     off: 'Pick the metric to link to first. A read-only view links nothing.' },

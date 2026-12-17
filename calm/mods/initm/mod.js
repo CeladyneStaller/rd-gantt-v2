@@ -62,8 +62,12 @@
     vm(C, ctx) {
       const open = !!C.state.initm_open;
       const P = ctx.P || {};
-      const inits = ctx.divId ? (P.initiatives || []).filter((i) => i.divisionId === ctx.divId) : [];
+      const inits0 = ctx.divId ? (P.initiatives || []).filter((i) => i.divisionId === ctx.divId) : [];
+      const inits = [], lvOf = {};   // the division's initiatives as a tree, each after the one it sits under (December 17)
+      const putI = (i, lv) => { inits.push(i); lvOf[i.id] = lv; RD.initChildren(P, i.id).forEach((c) => putI(c, lv + 1)); };
+      inits0.filter((i) => !RD.initParentOf(P, i)).forEach((i) => putI(i, 0));
       const mine = ctx.obj ? ctx.obj.initiativeId : null;
+      const above = mine ? RD.initAncestors(P, mine) : [];
       const docKpis = (ctx.doc && ctx.doc.kpis) || [];
       const api = kpiApi();
       let nTargets = 0;
@@ -84,6 +88,9 @@
           id: I.id,
           name: I.name || I.id,
           mine: !!mine && I.id === mine,
+          above: above.indexOf(I.id) >= 0, aboveText: 'This objective counts toward it',
+          lvStyle: lvOf[I.id] ? 'margin-left: ' + (lvOf[I.id] * 24) + 'px' : '',
+          hasUnder: !!RD.initParentOf(P, I), underText: RD.initParentOf(P, I) ? 'Under ' + RD.initParentOf(P, I).name : '',
           countText: F.plural(n, 'target'),
           has: n > 0,
           empty: n === 0,

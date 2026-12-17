@@ -647,10 +647,10 @@ function sspecLinkGroups(ctx, host, cands) {
     else mine.push(d);
   });
   const groups = [];
-  if (specs.length) groups.push({ label: 'Product specifications', items: specs });
-  if (mine.length) groups.push({ label: 'This product’s metrics', items: mine });
-  if (inits.length) groups.push({ label: 'Division initiatives', items: inits });
-  order.forEach((pid) => { const dv = sspecDivOfProduct(ctx, pid); groups.push({ label: 'Import from ' + sspecProductName(ctx, pid) + (dv ? ' (' + dv + ')' : ''), items: others[pid] }); });
+  if (specs.length) groups.push({ kind: 'spec', label: 'Product specifications', items: specs });   // kind: the filter chips' (December 17, K-1 A)
+  if (mine.length) groups.push({ kind: 'mine', label: 'This product’s metrics', items: mine });
+  if (inits.length) groups.push({ kind: 'init', label: 'Division initiatives', items: inits });
+  order.forEach((pid) => { const dv = sspecDivOfProduct(ctx, pid); groups.push({ kind: 'other', label: 'Import from ' + sspecProductName(ctx, pid) + (dv ? ' (' + dv + ')' : ''), items: others[pid] }); });
   const first = specs[0] || mine[0] || inits[0] || (order.length ? others[order[0]][0] : null) || cands[0] || null;
   return { groups, first, thisProd };
 }
@@ -711,7 +711,14 @@ function sspecLinkSheetVM(C, ctx, sh) {
   const g = sspecLinkGroups(ctx, host, cands);
   const d = sh.d;
   const picked = cands.find((x) => x.id === d.pick) || null;
-  const groups = g.groups.map((gr, gi) => ({
+  /* filter chips by where a metric lives, one at a time; the lit chip again, or All, shows every one (December 17, K-1 A) */
+  const SK = [{ k: 'spec', label: 'Specifications' }, { k: 'mine', label: 'This product' }, { k: 'init', label: 'Initiatives' }, { k: 'other', label: 'Other products' }];
+  const kinds = SK.map((x) => Object.assign({ n: g.groups.filter((gr) => gr.kind === x.k).reduce((n, gr) => n + gr.items.length, 0) }, x)).filter((x) => x.n);
+  const kf0 = (sh.data || {}).kf, kf = kinds.length > 1 && kinds.some((x) => x.k === kf0) ? kf0 : '';
+  const chip = (k, label, n) => ({ label: label, n: String(n), on: kf === k ? 'true' : 'false', cls: 'chip' + (kf === k ? ' on' : ''),
+    pick: () => { const nk = kf === k ? '' : k; C.setSheetData({ kf: nk }); if (nk && d.pick && !g.groups.some((gr) => gr.kind === nk && gr.items.some((x) => x.id === d.pick))) C.setDraft({ pick: '' }); } });   // a chip that hides the pick clears it
+  const chips = kinds.length > 1 ? [chip('', 'All', cands.length)].concat(kinds.map((x) => chip(x.k, x.label, x.n))) : [];
+  const groups = g.groups.filter((gr) => !kf || gr.kind === kf).map((gr, gi) => ({
     label: gr.label,
     gid: 'sspec-lg-' + gi,
     items: gr.items.map((x) => {
@@ -744,6 +751,7 @@ function sspecLinkSheetVM(C, ctx, sh) {
     sub: (host.type === 'keyResult' ? 'To specification ' : 'To component ') + hostName,
     hasCands: cands.length > 0,
     noCands: !cands.length,
+    chips: chips, hasChips: chips.length > 0,
     emptyText: 'No linkable metric in scope — define a specification metric here, or a product KPI, first.',
     groups,
     rels: SSPEC_REL.map((r) => ({ label: r[1], on: d.rel === r[0] ? 'true' : 'false', pick: () => C.setDraft({ rel: r[0] }) })),

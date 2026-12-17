@@ -306,6 +306,7 @@ const PGT = {
     const activeOnly = !!S.pg_active && !ctx.pexWhole;   // Export timeline's whole timeline lifts Active only and the Timeframe (X-3 A)
     const showPaused = !!S.pg_showPaused;
     const hideTent = !!S.pg_hideTent, showDropped = !!S.pg_showDropped;   // tentative goals (December 4)
+    const hideMs = !!S.pg_hideMs;   // the Milestones chip off (December 17, G-1 A): every diamond off the chart; bars, dates and scores as they are
     const qWin = ctx.pexWhole ? null : PGT.window(C, ctx);
     const todayIso = F.iso(td);
     const objById = {};
@@ -585,6 +586,7 @@ const PGT = {
     function build(entity, r, depth, at) {
       if (entity === 'objective' && anyFilter && !objMatch(r)) return null;
       if (entity === 'objective' && activeOnly && !PGT.isActiveObj(C, ctx, r)) return null;
+      if (hideMs && (entity === 'milestone' || entity === 'milestonekr' || entity === 'mstep')) return null;   // G-1 A
       const g = geom(entity, r);
       if (!visible(g)) return null;
       if (entity === 'objective' && !objInWin(r, g)) return null;
@@ -917,13 +919,13 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
         r.acts.push({ label: 'Edit ' + word, help: 'pgt.rowEdit', icon: 'edit', isEdit: true, isAdd: false, isDel: false, fn: () => PGT.ped.edit(C, ctx, e, n.rec.id) });
       }
-      if (e === 'division') r.acts.push({ label: 'Add initiative here', help: 'pgt.rowAddInit', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'initiative', n.rec.id) });
+      if (e === 'division') r.acts.push({ label: 'Add initiative here', help: 'pgt.rowAddInit', icon: 'addinit', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'initiative', n.rec.id) });
       if (e === 'initiative') {
-        r.acts.push({ label: 'Add objective here', help: 'pgt.rowAddObj', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'objective', n.rec.id) });
+        r.acts.push({ label: 'Add objective here', help: 'pgt.rowAddObj', icon: 'addobj', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'objective', n.rec.id) });
         r.acts.push({ label: 'Add milestone here', help: 'pgt.rowAddMs', icon: 'addms', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'milestone', n.rec.id) });
-        r.acts.push({ label: 'Add initiative under this one', help: 'pgt.rowAddInitUnder', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addInitUnder(C, ctx, n.rec) });   // layered initiatives (I-1 A)
+        r.acts.push({ label: 'Add initiative under this one', help: 'pgt.rowAddInitUnder', icon: 'addinit', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addInitUnder(C, ctx, n.rec) });   // layered initiatives (I-1 A)
       }
-      if (e === 'objective') r.acts.push({ label: 'Add objective under this one', help: 'pgt.rowAddUnder', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addUnder(C, ctx, n.rec) });   // layered OKRs
+      if (e === 'objective') r.acts.push({ label: 'Add objective under this one', help: 'pgt.rowAddUnder', icon: 'addobj', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addUnder(C, ctx, n.rec) });   // layered OKRs
       if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
         /* a milestone in more than one initiative: its row's initiative goes with it, so the delete can offer to take it out of that one */
         r.acts.push({ label: 'Delete ' + word, help: 'pgt.rowDel', icon: 'del', isEdit: false, isAdd: false, isDel: true, fn: () => PGT.ped.del(C, ctx, e, n.rec.id, e === 'milestone' ? n.at : null) });
@@ -931,7 +933,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     }
   }
   pgtMarks(C, ctx, n, r);   // what the row is, its level, and a shared milestone's link mark (December 16)
-  r.acts.forEach((a) => { a.isAddMs = a.icon === 'addms'; a.isAdd = a.icon === 'add'; });
+  r.acts.forEach((a) => { a.isAddMs = a.icon === 'addms'; a.isAdd = a.icon === 'add'; a.isAddObj = a.icon === 'addobj'; a.isAddInit = a.icon === 'addinit'; });   // the mark of what each adds (December 17, R-1 A)
   r.hasActs = r.acts.length > 0;
 
   /* ---- track ---- */
@@ -1475,6 +1477,9 @@ MODS.pgt = {
       activeOn: S.pg_active ? 'true' : 'false', activeCls: 'chip' + (S.pg_active ? ' on' : ''),
       toggleActive: () => C.setState({ pg_active: !C.state.pg_active, pg_sel: '', menu: '' }),
       hasPaused: nPaused > 0, pausedLabel: nPaused + ' paused',
+      /* Milestones (December 17, G-1 A, G-2 A): on at every visit; off, the paused chip has nothing to show */
+      msOn: S.pg_hideMs ? 'false' : 'true', msCls: 'chip' + (S.pg_hideMs ? '' : ' on'), pausedDis: !!S.pg_hideMs, msShown: !S.pg_hideMs,
+      toggleMs: () => C.setState({ pg_hideMs: !C.state.pg_hideMs, pg_sel: '', menu: '' }),
       /* tentative goals (December 4): shown by default (they are real planning), dropped ones hidden, like paused */
       hasTent: nTent > 0, tentLabel: nTent + ' tentative',
       hasTfill: hasTfill,

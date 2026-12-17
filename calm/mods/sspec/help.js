@@ -52,6 +52,7 @@ HELP.words({
   'sspec.metricReads': { label: 'Read from objective KPIs…', does: 'Have this metric read the value of KPIs in Execution’s objectives.', who: 'edit' },
   'sspec.metricSave': { label: 'Save', does: 'Save the metric: its name, target, direction and how it’s judged.', who: 'edit' },
   'sspec.linkPick': { label: 'A metric to link', does: 'Pick the metric to measure this with.', who: 'edit' },
+  'sspec.linkFilter': { label: 'Show metrics from', does: 'Show one kind of metric at a time: this model’s specifications, this product’s metrics, the division’s initiatives or other products. Click the lit chip again, or All, to see every one. A pick the chip hides is cleared.' },
   'sspec.relationship': { label: 'Relationship', does: 'How the linked metric relates to this one: the same measure, or one that defines it.', who: 'edit' },
   'sspec.linkSave': { label: 'Link', does: 'Link the metric picked.', who: 'edit' },
   'sspec.overrideSave': { label: 'Save link', does: 'Save the linked metric’s target here, and how it relates.', who: 'edit' }

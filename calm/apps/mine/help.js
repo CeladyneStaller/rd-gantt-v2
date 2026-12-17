@@ -14,7 +14,7 @@ HELP.words({
   'mine.settings': { label: 'Settings', does: 'Light or dark theme, which divisions Team Projects covers, and who you’re signed in as.', page: ['mine', 'owned', 'team'], group: 'Around the page' },
   'mine.online': { label: 'Back online', does: 'Try the broker again. Readings posted while offline save as soon as it answers.' },
   'mine.scope': { label: 'Change divisions', does: 'Choose the divisions Team Projects covers. Kept in this browser.', who: 'lead', page: 'team', group: 'Around the page' },
-  'mine.view.owned': { label: 'Owned Projects', does: 'The projects you own, and only those.', who: 'lead', page: ['owned', 'team'], group: 'Around the page' },
+  'mine.view.owned': { label: 'Owned Projects', does: 'The projects you own, and only those. One under another project sits inside it, so the one above shows too.', who: 'lead', page: ['owned', 'team'], group: 'Around the page' },
   'mine.view.team': { label: 'Team Projects', does: 'Every project in the divisions you lead, whoever owns it.', who: 'lead', page: ['owned', 'team'], group: 'Around the page' },
 
   /* grouping and sorting */

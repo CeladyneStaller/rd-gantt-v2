@@ -44,3 +44,9 @@
 .sspec-subname{text-align:left;font-weight:500}
 /* December 8 (mods/ssrc): an editor's Reads from objective KPIs line */
 .sspec-reads{font-size:13.5px;line-height:1.5;color:var(--ink-2);padding-top:5px}
+
+/* Link a metric's filter chips (December 17, K-1 A) */
+.sspec-lkf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}
+.sspec-lkf-l{font-size:12.5px;color:var(--ink-2);margin-right:2px}
+.sspec-lkf-n{font-variant-numeric:tabular-nums;opacity:.62;margin-left:1px}
+.chip.on .sspec-lkf-n{opacity:.8}

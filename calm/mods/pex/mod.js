@@ -601,7 +601,8 @@ function pexMsTracks(items, xL, xR, k) {
 /* ================================================================ the general image: a roadmap of lanes */
 function pexGeneral(C, ctx, o, pal, frame) {
   const P = ctx.P, td = ctx.today, fin = PGT.fin, S = C.state;
-  const G = o.general;
+  /* the Gantt's Milestones chip off (December 17, G-1 A): the image leaves them out too, unless ticked in this dialog */
+  const G = PEX.msOff(C) ? Object.assign({}, o.general, { ms: false }) : o.general;
   const M = PEX.model(C, ctx);
   const notes = [];
   /* the objectives the Gantt shows (any grouping), each once */
@@ -1443,7 +1444,7 @@ const PEX = {
   /* how many objectives each division, product and model holds in view (the other filters, Timeframe, Active only) */
   counts(C, ctx) {
     const S = C.state;
-    const key = JSON.stringify([ctx.f || {}, ctx.group || {}, !!S.pg_active, !!S.pg_showPaused, !!S.pg_hideTent, !!S.pg_showDropped, !!S.pg_timeframe, PGT.chosen(C, ctx), typeof C.dataStamp === 'function' ? C.dataStamp() : '']);
+    const key = JSON.stringify([ctx.f || {}, ctx.group || {}, !!S.pg_active, !!S.pg_showPaused, !!S.pg_hideTent, !!S.pg_showDropped, !!S.pg_timeframe, !!S.pg_hideMs, PGT.chosen(C, ctx), typeof C.dataStamp === 'function' ? C.dataStamp() : '']);
     if (C._pexCounts && C._pexCounts.key === key) return C._pexCounts.out;
     const P = ctx.P, gx = PEX.gctx(C, ctx, { picks: [] }), M = PEX.model(C, gx);
     const seen = {}, out = {};
@@ -1455,9 +1456,11 @@ const PEX = {
     C._pexCounts = { key: key, out: out };
     return out;
   },
-  open(C) { C.openSheet('pex.dlg', {}, {}); },
+  open(C) { C.setState({ pex_msTick: false }); C.openSheet('pex.dlg', {}, {}); },
   /* Export timeline (December 15, X-1 A): the same dialog for one initiative, from its details on the Gantt */
-  openFor(C, initId) { C.openSheet('pex.dlg', { init: initId }, {}); },
+  openFor(C, initId) { C.setState({ pex_msTick: false }); C.openSheet('pex.dlg', { init: initId }, {}); },
+  /* milestones left out because the Gantt hides them: each opening starts so; ticking the box brings them back for it */
+  msOff(C) { return !!C.state.pg_hideMs && !C.state.pex_msTick; },
   /* the words the image carries: its title, the line under it, and where it came from */
   words(C, ctx, o) {
     const td = ctx.today;
@@ -1502,7 +1505,7 @@ const PEX = {
   /* one drawing per set of inputs: the options, the Gantt's view of the plan, the viewer and the data's stamp */
   cached(C, ctx, o) {
     const S = C.state;
-    const key = JSON.stringify([o, ctx.f || {}, ctx.group || {}, !!S.pg_active, !!S.pg_showPaused, !!S.pg_hideTent, !!S.pg_showDropped, !!S.pg_timeframe,
+    const key = JSON.stringify([o, ctx.f || {}, ctx.group || {}, !!S.pg_active, !!S.pg_showPaused, !!S.pg_hideTent, !!S.pg_showDropped, !!S.pg_timeframe, !!S.pg_hideMs, !!S.pex_msTick,
       PGT.chosen(C, ctx), PEX.me(C), typeof C.dataStamp === 'function' ? C.dataStamp() : '']);
     const hit = C._pexOut;
     if (hit && hit.key === key) return hit.out;
@@ -1602,8 +1605,15 @@ MODS.pex = {
     try { out = PEX.cached(C, ctx, o); } catch (e) { err = String((e && e.message) || e); }
     const aud = (id, label, desc) => ({ label: label, desc: desc, on: A === id ? 'true' : 'false', cls: 'pex-aud' + (A === id ? ' on' : ''), pick: () => PEX.set(C, { aud: id }) });
     const chk = (key, label, hint) => ({ label: label, hint: hint || '', hasHint: !!hint, on: !!o[A][key], toggle: (e) => PEX.setAud(C, A, { [key]: e && e.target ? !!e.target.checked : !o[A][key] }) });
+    /* Milestones follows the Gantt's chip (December 17, G-1 A): off there, it starts unticked; ticking it brings them back
+       for this dialog and keeps the choice for when the Gantt shows them */
+    const msChk = () => {
+      const off = PEX.msOff(C), on = !off && !!o.general.ms;
+      return { label: 'Milestones, with their dates', hint: off ? 'Unticked because the Gantt hides milestones. Tick to put them in this image.' : '', hasHint: off, on: on,
+        toggle: (e) => { const v = e && e.target ? !!e.target.checked : !on; if (C.state.pg_hideMs) C.setState({ pex_msTick: v }); if (v || !C.state.pg_hideMs) PEX.setAud(C, 'general', { ms: v }); } };
+    };
     const checks = A === 'general' ? [
-      chk('ms', 'Milestones, with their dates'),
+      msChk(),
       chk('status', 'How each objective is doing, in words'),
       chk('slip', 'Work running late', 'The forecast past the planned end, hatched.'),
       chk('owners', 'Owners'),

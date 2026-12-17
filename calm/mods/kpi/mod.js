@@ -319,7 +319,8 @@ const KPI = (function () {
     const O = host.type === 'initiative' ? null : objId;
     const o = objById(Pf, O);
     const initId = o ? o.initiativeId : null;
-    const msIds = new Set((Pf.milestones || []).filter((m) => m.initiativeId === initId).map((m) => m.id));
+    const upSet = new Set(initId ? [initId].concat(RD.initAncestors(Pf, initId)) : []);   // its initiative and every one above it (December 17, E-1 A)
+    const msIds = new Set((Pf.milestones || []).filter((m) => RD.msInitIds(m).some((x) => upSet.has(x))).map((m) => m.id));
     const srcRank = rankOf(Pf, host.type, O);
     const fam = familyOf(C, O);
     const taken = new Set();
@@ -329,7 +330,7 @@ const KPI = (function () {
       if (seen.has(k.id)) return;
       seen.add(k.id);
       if (RD.definerOf(k, P).pull) return;                            // a pulled KPI is not a metric to link to
-      const inScope = (k.objectiveId === O) || (k.hostType === 'initiative' && k.hostId === initId) ||
+      const inScope = (k.objectiveId === O) || (k.hostType === 'initiative' && upSet.has(k.hostId)) ||
         (k.hostType === 'milestone' && msIds.has(k.hostId)) || isFamilial(C, k, fam);
       if (!inScope) return;
       if (rankOf(Pf, k.hostType, k.objectiveId) <= srcRank) return;
@@ -1264,6 +1265,11 @@ const KPI = (function () {
   }
   function linkTree(C, ctx, host, objId, cands, P) {
     const Pf = pf(C), doc = docOf(C, ctx);
+    /* where a milestone sits for this objective: its own initiative when the milestone is in it, else the nearest one
+       above it that it is in (December 17) */
+    const oo = objById(Pf, host.type === 'initiative' ? null : objId), myInit = oo ? oo.initiativeId : null;
+    const chain = myInit ? [myInit].concat(RD.initAncestors(Pf, myInit)) : [];
+    const msHome = (m) => { if (!m) return null; const ids = RD.msInitIds(m); return chain.find((x) => ids.indexOf(x) >= 0) || ids[0]; };
     const items = [];
     const pad = (n) => 'padding-left: ' + (10 + n * 18) + 'px';
     const hdr = (depth, label) => items.push({ isHead: true, label, pad: pad(depth), id: '', sub: '', on: false, pick: null, cls: 'kpi-th' });
@@ -1273,7 +1279,8 @@ const KPI = (function () {
       const isBin = def.targetType === 'binary';
       const ms = k.hostType === 'milestone' ? (Pf.milestones || []).find((m) => m.id === k.hostId) : null;
       const up = chainText(C, ctx, k, P);
-      const sub = critText(RD.kpiDirection(k, P), RD.effTarget(k, P), u, isBin) + (k.hostType === 'milestone' ? ', milestone ' + (ms ? ms.name : k.hostId) : '') +
+      const also = ms && RD.msInitIds(ms).length > 1 ? RD.msInitIds(ms).filter((x) => x !== msHome(ms)).map((x) => { const ii = (Pf.initiatives || []).find((i) => i.id === x); return ii ? ii.name : x; }) : [];
+      const sub = critText(RD.kpiDirection(k, P), RD.effTarget(k, P), u, isBin) + (k.hostType === 'milestone' ? ', milestone ' + (ms ? ms.name : k.hostId) + (also.length ? ', also in ' + F.list(also) : '') : '') +
         (up ? ', links to ' + up : '');
       items.push({ isHead: false, id: k.id, label: (RD.kpiName(k, P) || k.id) + (u ? ' (' + u + ')' : ''), sub, pad: pad(depth), on: false, pick: null, cls: 'kpi-opt' });
     };
@@ -1305,7 +1312,17 @@ const KPI = (function () {
     const hasAny = byInit.length || productIds.length || looseModels.length || Object.keys(byKr).length || Object.keys(bySg).length;
     let base = 0;
     if (initId && hasAny) { hdr(0, 'Initiative: ' + (ini ? ini.name : initId)); base = 1; }
-    byInit.forEach((d) => opt(d, base));
+    /* its initiative's, then each initiative's above it, under a heading of its own (December 17, E-1 A) */
+    const ups = initId ? RD.initAncestors(Pf, initId) : [];
+    const whose = (d) => d.hostType === 'initiative' ? d.hostId : msHome((Pf.milestones || []).find((m) => m.id === d.hostId));
+    byInit.filter((d) => ups.indexOf(whose(d)) < 0).forEach((d) => opt(d, base));
+    ups.forEach((uid, n) => {
+      const list = byInit.filter((d) => whose(d) === uid);
+      if (!list.length) return;
+      const u = (Pf.initiatives || []).find((i) => i.id === uid);
+      hdr(base, (n === 0 ? 'Initiative above it: ' : 'Initiative above that: ') + (u ? u.name : uid));
+      list.forEach((d) => opt(d, base + 1));
+    });
     productIds.forEach((pid) => {
       const p = productById(Pf, pid);
       hdr(base, 'Product: ' + (p ? p.name : pid));
@@ -1328,13 +1345,27 @@ const KPI = (function () {
     }
     return items;
   }
+  /* the kinds of metric the sheet offers, each a filter chip when two or more are offered (December 17, K-1 A) */
+  const LINK_KINDS = [{ k: 'initiative', label: 'Initiatives' }, { k: 'milestone', label: 'Milestones' }, { k: 'product', label: 'Products' },
+    { k: 'model', label: 'Models' }, { k: 'keyResult', label: 'Key results' }, { k: 'stageGate', label: 'Stage-gates' }];
+  function linkKind(Pf, d) {
+    if (d.hostType === 'component' || (d.hostType === 'keyResult' && modelById(Pf, d.objectiveId))) return 'model';   // a model's specifications and its components
+    return d.hostType;
+  }
   function linkVM(C, ctx) {
     const sh = C.sheet();
     if (!sh || sh.kind !== 'kpi.link') return null;
     const data = sh.data || {}, d = sh.d || {}, host = data.host || {};
     const P = pool(C, ctx), Pf = pf(C), doc = docOf(C, ctx);
     const cands = linkCandidates(C, ctx, host, data.objId, P);
-    const items = linkTree(C, ctx, host, data.objId, cands, P).map((it) => {
+    /* one kind at a time; the lit chip again, or All, shows every one (K-1 A) */
+    const kinds = LINK_KINDS.map((x) => Object.assign({ n: cands.filter((c) => linkKind(Pf, c) === x.k).length }, x)).filter((x) => x.n);
+    const kf = kinds.length > 1 && kinds.some((x) => x.k === data.kf) ? data.kf : '';
+    /* a chip that hides the pick clears it: Link waits for a pick in view */
+    const chip = (k, label, n) => ({ label: label, n: String(n), on: kf === k ? 'true' : 'false', cls: 'chip' + (kf === k ? ' on' : ''),
+      pick: () => { const nk = kf === k ? '' : k, pk = d.pick; C.setSheetData({ kf: nk }); if (nk && pk && !cands.some((c) => c.id === pk && linkKind(Pf, c) === nk)) C.setDraft({ pick: '' }); } });
+    const chips = kinds.length > 1 ? [chip('', 'All', cands.length)].concat(kinds.map((x) => chip(x.k, x.label, x.n))) : [];
+    const items = linkTree(C, ctx, host, data.objId, kf ? cands.filter((c) => linkKind(Pf, c) === kf) : cands, P).map((it) => {
       if (it.isHead) return it;
       const on = d.pick === it.id;
       return Object.assign({}, it, {
@@ -1353,7 +1384,7 @@ const KPI = (function () {
     return {
       title: 'Link a metric',
       sub: hostTitle(C, ctx, host),
-      items, none: !cands.length, has: cands.length > 0,
+      items, none: !cands.length, has: cands.length > 0, chips, hasChips: chips.length > 0,
       rels: ['contribute', 'direct', 'specification'].map((t) => ({ label: F.cap(t), on: rel === t ? 'true' : 'false', pick: () => C.setDraft({ rel: t }) })),
       relHint: REL_HINT[rel] || '',
       prio: picked ? 'This link gets priority ' + prio + ': when several linked KPIs report into the same metric, the newest link wins ties.' : '',

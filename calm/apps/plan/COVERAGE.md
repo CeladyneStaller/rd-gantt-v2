@@ -193,6 +193,21 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
       take in the initiatives under it.
 - Tests: test/sc_layers.js (Plan-A), test/init_layers.js, test/audit_a3.js (the field lists), test/live/e2e.js "Layered initiatives and shared milestones".
 
+## Products and models through the layers (December 17, claude/layers-across-apps.md)
+- [x] Edit initiative under another (P-1 A, P-2): shows what it inherits and from where ("Inherited from X, two levels
+      up. Leave it to keep inheriting, or pick any Fuel Cell product."); its Product and Model lists hold its division's
+      products and their models, None reading "None: inherit HP6-12"; one equal to the inherited one is stored blank;
+      what is shown as inherited follows a change of Sits under, Division or (an objective's) Initiative
+      (`pedInherited`, `pedInhRedo`); an objective's equal to what it inherits through the layers is stored blank.
+- [x] A move to another division (P-3 A): every product or model of the old division in the moved branch is cleared and
+      inherits (`pedMisfits`, `pedFitInit`, `pedFitMove`); the editor shows it as "…, cleared when saved" with a hint, the
+      move warning names it before Move anyway, and the save's message says what was cleared. The warning reads "Its 1
+      objective stays" for one.
+- [x] The Overview (O-1 A, O-2 A, mods/pov): a shared milestone counts in each division it is in and shows in the product
+      block of each of its initiatives; its details name every initiative and product; Most delayed initiatives says
+      where a passed-up slip comes from (the cascade's `initiativeEndFrom`). A division's hover card counts it too.
+- Tests: test/sc_lx_plan.js (Plan-A), test/init_class.js (the engine), test/audit_a3.js, test/live/e2e.js "Layers across the apps".
+
 ## For other modules
 - `ctx` contract documented at the top of `apps/plan/shell.js` (filters, rules, cascade, docs by kind).
 - `PED.open / lineage / del / milestoneStatus` documented at the top of `mods/ped/mod.js`.

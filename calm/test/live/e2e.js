@@ -865,7 +865,7 @@ add('Export timeline and external milestones: External and its partner reach the
   await closePop();
   /* E-3 A: the Milestones tab and Structure */
   const ringed = (sel) => p.locator(sel).first().evaluate((el) => getComputedStyle(el).boxShadow);
-  await p.getByRole('button', { name: 'Milestones', exact: true }).click();
+  await p.locator('button[data-help="plan.tab.milestones"]').click();   // the tab (the Gantt's Show row has a Milestones chip since December 17)
   await p.locator('.pms-extl').first().waitFor({ timeout: 10000 });
   T.ok((await ringed('.pms-dia.ext')) !== 'none' && /External\s*Ridgeline Utility/.test(await p.locator('.pms-extl').first().innerText()), 'the Milestones tab: ringed, External and its partner');
   await p.getByRole('button', { name: 'Structure', exact: true }).click();
@@ -996,6 +996,103 @@ add('Layered initiatives and shared milestones: Sits under and Also in reach the
   T.eq('Planning wrote only the portfolio', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/portfolio']);
   T.eq('no errors', clean(r), []);
   await r.close();
+});
+
+/* Layers across the apps (December 17; claude/layers-across-apps.md, P-2, P-3 A, G-1 A, G-2 A, R-1 A, K-1 A), in the
+   browser: Edit initiative offers its division's products under another initiative and says what it inherits; a move
+   to another division clears the old division's product, named first, and reaches the broker; the Gantt's Milestones
+   chip takes the diamonds and the key's milestone line away and back, writing nothing; the add buttons wear the mark
+   of what they add; Link a metric's chips narrow the list in Execution and in Product spec, writing nothing. */
+add('Layers across the apps: inherited products and a division move; the Milestones chip; the add buttons; Link a metric’s chips', async () => {
+  const D = (iso) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(2020, 0, 1)) / 86400000);
+  await broker.saveAs('portfolio', (d) => {
+    d.initiatives.push(
+      { id: 'INIT-FC-01-A', divisionId: 'DIV-FC', parentId: 'INIT-FC-01', name: 'Coating line commissioning', desc: '', plannedStart: D('2026-10-01'), plannedEnd: D('2027-02-26'), productId: null, modelId: null, order: 3 },
+      { id: 'INIT-FC-01-B', divisionId: 'DIV-FC', parentId: 'INIT-FC-01-A', name: 'Inline thickness gauge', desc: '', plannedStart: D('2026-11-02'), plannedEnd: D('2027-03-19'), productId: null, modelId: null, order: 4 },
+      { id: 'INIT-FC-03', divisionId: 'DIV-FC', name: 'Edge seal redesign', desc: '', plannedStart: D('2026-11-02'), plannedEnd: D('2027-02-26'), productId: 'PRD-FC-1', modelId: null, order: 5 });
+    d.objectives.push({ id: 'OBJ-FC-2026Q4-07', divisionId: 'DIV-FC', initiativeId: 'INIT-FC-03', quarter: '2026Q4', statement: 'Halve the edge-seal leak rate', owner: ['erin@celadyne.com'], plannedStart: D('2026-11-09'), plannedEnd: D('2026-12-18'), milestoneIds: [], productId: null, modelId: null, order: 9 });
+  });
+  const r = await page(FILES.planning + '?tab=gantt');
+  await r.page.waitForLoadState('networkidle');
+  const p = r.page, editor = p.locator('[aria-label="Editor"]'), pop = p.locator('[data-k="gantt-details"]');
+  const rowOf = (key) => p.locator('.pgt-row[data-k="' + key + '"]');
+  const bar = (item) => p.locator('button.pgt-bar[data-item="' + item + '"]');
+  const port = async () => (await broker.get('portfolio')).doc;
+  const field = (re) => editor.locator('label.fld', { hasText: re }).locator('select');
+  await bar('init:INIT-FC-01').waitFor({ timeout: 20000 });
+  await p.getByRole('group', { name: 'Collapse to' }).getByRole('button', { name: 'Objectives', exact: true }).click();
+  const writes0 = r.log.broker.length;
+  /* G-1 A, G-2 A: the Milestones chip */
+  const msChip = p.locator('[data-help="pgt.showMs"]');
+  const nMs = () => p.locator('.pgt-row[data-k^="milestone:"], .pgt-row[data-k^="milestonekr:"], .pgt-row[data-k^="mstep:"]').count();
+  T.eq('Milestones: on at first', await msChip.getAttribute('aria-pressed'), 'true');
+  T.ok(await nMs() > 0 && /Milestone: planned date, then effective date/.test(await p.locator('.pgt-legend').first().innerText()), 'the diamonds and their key');
+  await msChip.click();
+  await p.waitForFunction(() => !document.querySelector('.pgt-row[data-k^="milestone:"]'), null, { timeout: 10000 });
+  T.eq('off: no diamond rows, the paused chip greyed', [await nMs(), await msChip.getAttribute('aria-pressed'), await p.locator('[data-help="pgt.showPaused"]').isDisabled()], [0, 'false', true]);
+  T.ok(!/Milestone: planned date/.test(await p.locator('.pgt-legend').first().innerText()), 'nor in the key');
+  await msChip.click();
+  await rowOf('milestone:MS-FC-01-01').waitFor({ timeout: 10000 });
+  T.eq('back on; the chip wrote nothing', [await msChip.getAttribute('aria-pressed'), stateWrites(r, writes0).length], ['true', 0]);
+  /* R-1 A: the add buttons */
+  const marks = (key, name) => rowOf(key).getByRole('button', { name: name, exact: true }).locator('svg > *').evaluateAll((els) => els.map((e) => e.tagName.toLowerCase()).join(' '));
+  await rowOf('initiative:INIT-FC-01').hover();
+  T.eq('an initiative’s: circle +, diamond +, bar +', [await marks('initiative:INIT-FC-01', 'Add objective here'), await marks('initiative:INIT-FC-01', 'Add milestone here'), await marks('initiative:INIT-FC-01', 'Add initiative under this one')], ['circle path', 'path path', 'rect path']);
+  await rowOf('division:DIV-FC').hover();
+  T.eq('a division’s Add initiative here: bar +', await marks('division:DIV-FC', 'Add initiative here'), 'rect path');
+  /* P-2: Inline thickness gauge, two levels under HP6-12 */
+  await bar('init:INIT-FC-01-B').click();
+  await pop.getByRole('button', { name: 'Edit initiative' }).click();
+  T.eq('its Product choices', await field(/^Product/).locator('option').allInnerTexts(), ['None: inherit HP6-12', 'HP membrane']);
+  T.ok(await editor.getByText('Inherited from Roll-to-roll membrane scale-up, two levels up. Leave it to keep inheriting, or pick any Fuel Cell product.').isVisible(), 'where it comes from');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  /* P-3 A: Edge seal redesign to Electrolyzer, under Stack cost-down */
+  await bar('init:INIT-FC-03').click();
+  await pop.getByRole('button', { name: 'Edit initiative' }).click();
+  await field(/^Division/).selectOption('DIV-EL');
+  await field(/^Sits under/).selectOption('INIT-EL-02');
+  T.eq('HP membrane, until saved', (await field(/^Product/).locator('option:checked').innerText()).trim(), 'HP membrane, cleared when saved');
+  await editor.getByRole('button', { name: 'Save initiative', exact: true }).click();
+  await editor.getByText(/Its product, HP membrane, is a Fuel Cell one, so it will be cleared: it will inherit Tera stack from Stack cost-down\./).waitFor({ timeout: 10000 });
+  T.eq('nothing moved yet', ((await port()).initiatives.find((x) => x.id === 'INIT-FC-03') || {}).divisionId, 'DIV-FC');
+  await editor.getByRole('button', { name: 'Move anyway', exact: true }).click();
+  await live.waitFor(async () => { const i = ((await port()).initiatives || []).find((x) => x.id === 'INIT-FC-03'); return !!i && i.divisionId === 'DIV-EL'; }, { timeout: 10000, what: 'the move on the broker' });
+  const i3 = (await port()).initiatives.find((x) => x.id === 'INIT-FC-03');
+  T.eq('under Stack cost-down, its product cleared', [i3.parentId, i3.productId || null, i3.modelId || null], ['INIT-EL-02', null, null]);
+  T.eq('Planning wrote only the portfolio', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/portfolio']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+  /* K-1 A: Execution's Link a metric */
+  const x = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01&tab=krs');
+  await waitText(x, 'Loaded ');
+  const q = x.page, ed = q.locator('aside[aria-label="Editor"]');
+  await q.locator('[data-k="KR-EL-2026Q4-01-1"] button.kr-main').click();
+  await q.locator('[data-k="kpi-t:keyResult:KR-EL-2026Q4-01-1"]').getByRole('button', { name: 'Link a metric' }).click();
+  const show = ed.locator('[aria-label="Show metrics from"]');
+  const n0 = await ed.locator('label.kpi-opt').count();
+  T.eq('All, lit, counts every metric', [(await show.getByRole('button').first().innerText()).replace(/\s+/g, ' ').trim(), await show.getByRole('button').first().getAttribute('aria-pressed')], ['All ' + n0, 'true']);
+  await show.getByRole('button', { name: /^Milestones/ }).click();
+  const n1 = await ed.locator('label.kpi-opt').count();
+  T.ok(n1 > 0 && n1 < n0 && (await ed.locator('label.kpi-opt').allInnerTexts()).every((t) => /milestone /.test(t)), 'Milestones: their targets only (' + n1 + ' of ' + n0 + ')');
+  await show.getByRole('button', { name: /^Milestones/ }).click();
+  T.eq('the lit chip again: every one', await ed.locator('label.kpi-opt').count(), n0);
+  T.eq('Execution wrote nothing', stateWrites(x).length, 0);
+  T.eq('no errors', clean(x), []);
+  await x.close();
+  /* K-1 A: Product spec's Link a metric */
+  const sp = await page(FILES.spec + '?division=DIV-EL');
+  await waitText(sp, 'Loaded ');
+  const sq = sp.page, sed = sq.locator('aside[aria-label="Editor"]');
+  await sq.getByRole('button', { name: 'Link a metric to S1', exact: true }).click();
+  const sshow = sed.locator('[aria-label="Show metrics from"]');
+  T.eq('its chips', (await sshow.getByRole('button').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['All 10', 'Specifications 3', 'This product 6', 'Initiatives 1']);
+  await sshow.getByRole('button', { name: /^Initiatives/ }).click();
+  T.eq('Initiatives: one', await sed.locator('button.sspec-cand').count(), 1);
+  await sshow.getByRole('button', { name: /^All/ }).click();
+  T.eq('All: ten', await sed.locator('button.sspec-cand').count(), 10);
+  T.eq('Product spec wrote nothing', stateWrites(sp).length, 0);
+  T.eq('no errors', clean(sp), []);
+  await sp.close();
 });
 
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
@@ -5946,7 +6043,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 9: Writing experiments. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 9: writing experiments)');
+    T.ok(await has(r, 'Updated December 17: Link a metric: filter chips. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 17: Link a metric’s filter chips)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();

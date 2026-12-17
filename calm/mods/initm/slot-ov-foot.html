@@ -9,10 +9,12 @@
     <div class="sec">
       <sc-if value="{{initm.none}}" hint-placeholder-val="{{false}}"><div class="empty">This division has no initiatives yet. Initiatives are planned in the <a data-help="initm.plan" href="Plan-A.dc.html">Planning app</a>.</div></sc-if>
       <sc-for list="{{initm.blocks}}" as="b" hint-placeholder-count="2">
-        <div class="initm-ini" data-k="{{b.id}}" aria-label="{{b.name}}">
+        <div class="initm-ini" data-k="{{b.id}}" aria-label="{{b.name}}" style="{{b.lvStyle}}">
           <div class="row wrap g12">
             <h3 class="h3">{{b.name}}</h3>
             <sc-if value="{{b.mine}}" hint-placeholder-val="{{false}}"><span class="tag">This objective's initiative</span></sc-if>
+            <sc-if value="{{b.above}}" hint-placeholder-val="{{false}}"><span class="tag">{{b.aboveText}}</span></sc-if>
+            <sc-if value="{{b.hasUnder}}" hint-placeholder-val="{{false}}"><span class="sub">{{b.underText}}</span></sc-if>
             <span class="sub">{{b.countText}}</span>
           </div>
           <sc-if value="{{b.useKpi}}" hint-placeholder-val="{{true}}">

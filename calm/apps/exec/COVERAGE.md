@@ -143,3 +143,7 @@ by division, but show them all. Default the sales app to all." Checked by `test/
 - [x] Settings › Maintenance in All divisions scans every business division ("This scans every business division and moves any stranded execution data to the division its objective belongs to now."); each row says where it goes ("… stranded in Partnerships; it moves to Business Development"); "Move it all" moves each objective's data into its own division's document (live: that document first, then the source, one objective at a time); "No stranded execution data found for any business division's objectives."; a failed source write says "Moved to Business Development, but still in Partnerships …". Switching between All divisions and one division drops a report.
 - [x] Never on a view page: a view shows one objective, so `ctx.all` is false there.
 - [~] The header search's module groups (stage-gates, tiles, risks, KPIs, experiments) still search the division of the objective on screen, as before; objectives and key results are searched in every division.
+
+## Layered initiatives (December 17, claude/layers-across-apps.md)
+- [x] The objective's header names the initiative above its own ("Inline thickness gauge, under Coating line commissioning").
+- Tests: test/sc_lx_exec.js (Main).

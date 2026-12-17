@@ -46,3 +46,8 @@ covers that work.
   and the KPI edited or deleted; the KPI search opens the Overview and Readings for them (there is no task
   tab to open).
 - [x] A link or hand-off naming the Tasks tab opens the Overview (the shell only accepts its own tabs).
+
+## Layered initiatives (December 17, claude/layers-across-apps.md)
+- [x] The division's initiatives as a tree, one indent a level, "Under X" on each one under another; the ones above the
+      objective's own say "This objective counts toward it".
+- Tests: test/sc_lx_exec.js (Main).

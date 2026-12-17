@@ -840,6 +840,12 @@ button.kpi-val:hover{border-bottom-color:var(--accent);color:var(--accent-ink)}
 .kpi-all-host{display:flex;flex-direction:column;gap:8px}
 .kpi-all-h{display:flex;align-items:baseline;gap:8px}
 
+/* Link a metric's filter chips (December 17, K-1 A) */
+.kpi-lkf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}
+.kpi-lkf-l{font-size:12.5px;color:var(--ink-2);margin-right:2px}
+.kpi-lkf-n{font-variant-numeric:tabular-nums;opacity:.62;margin-left:1px}
+.chip.on .kpi-lkf-n{opacity:.8}
+
 /* ---- mods/pull/mod.css */
 /* pulled KPIs: the value's dropdown button, the readings drawer's pulled lines, and the sheet that adds or edits a pulled KPI */
 
@@ -2883,7 +2889,7 @@ const LIVE = false;
 const PRACTICE = true;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:29eb0143ef7b27bb — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:ae9ec6bb358997a7 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -4658,13 +4664,24 @@ const RD = (function () { var module = { exports: {} };
     for (var i = 0; i < inits.length; i++) if (inits[i].id === obj.initiativeId) return inits[i];
     return null;
   }
+  /* December 17 (P-1 A): an initiative with no product or model of its own takes the nearest one above it, and what is
+     in it (an objective, a milestone) takes its initiative's, so a class reaches down through the layers */
+  function initClassOf(portfolio, init) {
+    var c = ownClass(init), up = init, n = 0;
+    while (c.kind === 'agnostic' && up && n++ < 64) { up = initParentOf(portfolio, up); if (up) c = ownClass(up); }
+    return c;
+  }
+  function initClassFrom(portfolio, init) {   // the initiative whose class it is: itself, or the one above it it takes it from
+    var up = init, n = 0;
+    while (up && ownClass(up).kind === 'agnostic' && n++ < 64) up = initParentOf(portfolio, up);
+    return up || null;
+  }
   function effClass(obj, portfolio) {
     var c = ownClass(obj);
-    if (c.kind === 'agnostic') {
-      var init = initiativeOf(obj, portfolio);
-      if (init) c = ownClass(init);
-    }
-    return c;
+    if (c.kind !== 'agnostic') return c;
+    if (obj && obj.initiativeId == null && obj.parentId) return initClassOf(portfolio, obj);   // an initiative under another
+    var init = initiativeOf(obj, portfolio);
+    return init ? initClassOf(portfolio, init) : c;
   }
   function effProduct(obj, portfolio) {
     var c = effClass(obj, portfolio);
@@ -4938,7 +4955,7 @@ const RD = (function () { var module = { exports: {} };
     if (!init) return { ok: false, reason: 'objective has no initiative' };
     if (init.productId && init.modelId) return { ok: false, reason: 'initiative sets both productId and modelId' };
 
-    var io = ownClass(init);
+    var io = initClassOf(portfolio, init);   // what its initiative is for, its own or from above (December 17, P-1 A)
     var oo = ownClass(obj);
     if (oo.kind === 'agnostic') return { ok: true };           // inherits; always valid
     if (io.kind === 'agnostic') return { ok: true };           // anything allowed below agnostic
@@ -5364,23 +5381,24 @@ const RD = (function () { var module = { exports: {} };
     var drawn = {};
     function drawnEnd(I, depth) {   // [the day its bar is drawn to, whether an objective is under it]
       if (drawn[I.id]) return drawn[I.id];
-      var r = drawn[I.id] = [ownWork[I.id] != null ? ownWork[I.id] : -Infinity, !!ownObj[I.id]];
+      var r = drawn[I.id] = [ownWork[I.id] != null ? ownWork[I.id] : -Infinity, !!ownObj[I.id], I.id, 'work'];
       var kids = depth < 64 ? initChildren(portfolio, I.id) : [];
       for (var k = 0; k < kids.length; k++) {
         var x = drawnEnd(kids[k], depth + 1);
-        if (x[0] > r[0]) r[0] = x[0];
+        if (x[0] > r[0]) { r[0] = x[0]; r[2] = x[2]; r[3] = x[3]; }
         if (x[1]) r[1] = true;
       }
-      if ((hostsKpi[I.id] || !r[1]) && isFinite(I.plannedEnd) && !(r[0] >= I.plannedEnd)) r[0] = I.plannedEnd;
+      if ((hostsKpi[I.id] || !r[1]) && isFinite(I.plannedEnd) && !(r[0] >= I.plannedEnd)) { r[0] = I.plannedEnd; r[2] = I.id; r[3] = 'plan'; }
       return r;
     }
+    var endFrom = {};   // December 17 (O-2 A): { id: the initiative under it whose work or planned end set it, by: 'work' | 'plan' }
     inits.forEach(function (I) {
-      var pe = initProjEnd[I.id], kids = initChildren(portfolio, I.id);
+      var pe = initProjEnd[I.id], kids = initChildren(portfolio, I.id), via = null;
       for (var k = 0; k < kids.length; k++) {
-        var e = drawnEnd(kids[k], 1)[0];
-        if (isFinite(e) && (!isFinite(pe) || e > pe)) pe = e;
+        var dx = drawnEnd(kids[k], 1), e = dx[0];
+        if (isFinite(e) && (!isFinite(pe) || e > pe)) { pe = e; via = { id: dx[2], by: dx[3] }; }
       }
-      if (pe !== initProjEnd[I.id]) { initProjEnd[I.id] = pe; slip[I.id] = pe - I.plannedEnd; }
+      if (pe !== initProjEnd[I.id]) { initProjEnd[I.id] = pe; slip[I.id] = pe - I.plannedEnd; if (via) endFrom[I.id] = via; }
     });
 
     return {
@@ -5391,6 +5409,7 @@ const RD = (function () { var module = { exports: {} };
       objectiveScheduleSlip: objectiveScheduleSlip,
       milestoneEffective: effective,
       initiativeProjectedEnd: initProjEnd,
+      initiativeEndFrom: endFrom,
       longTermSlip: slip,
       gateEffective: gateEff,
       gateForecastEarliest: gateEarliest,
@@ -6675,7 +6694,7 @@ const RD = (function () { var module = { exports: {} };
     var todayQ = pullQuarterOf(pullTodayIso(src));
     var want = sc.quarter === 'current' ? todayQ : sc.quarter === 'next' ? pullNextQuarter(todayQ) : (sc.quarter || '');
     var owner = String(sc.owner || '').trim().toLowerCase();
-    var out = [];
+    var out = [], projBr = null;
     for (var j = 0; j < objs.length; j++) {
       var o = objs[j];
       if (!o || !o.id || !docs[o.divisionId]) continue;            // a division whose document this page doesn't have
@@ -6683,7 +6702,9 @@ const RD = (function () { var module = { exports: {} };
       else if (dv === 'rd' || dv === 'biz') { if ((kindOf[o.divisionId] || 'rd') !== dv) continue; }
       else if (dv !== 'all' && o.divisionId !== dv) continue;
       if (want && o.quarter !== want) continue;
-      if (sc.proj && o.initiativeId !== sc.proj) continue;
+      /* the project and every project under it, as its objective score reads them (December 17, E-2 A): one tentative or
+         dropped by a record of its own stays out, with all under it */
+      if (sc.proj && !(projBr || (projBr = initBranch(P, sc.proj, function (x) { return !ownOut(P, 'initiative', x.id); })))[o.initiativeId]) continue;
       if (sc.proj ? ownOut(P, 'objective', o.id) : !isCommitted(P, 'objective', o.id)) continue;   // tentative goals stay out; a project's own, with it
       if (owner) {
         var own = ownersOf(o), hit = false;                            // one email (older records) or a list
@@ -8256,6 +8277,8 @@ const RD = (function () { var module = { exports: {} };
     withPortfolio: withPortfolio,
     PORTFOLIO_KEY: PORTFOLIO_KEY,
     ownClass: ownClass,
+    initClassOf: initClassOf,
+    initClassFrom: initClassFrom,
     effClass: effClass,
     effProduct: effProduct,
     effModel: effModel,
@@ -18083,7 +18106,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-16:initiatives-in-layers-and-shared-milestones", "date": "2026-12-16", "title": "Initiatives in layers, and shared milestones", "apps": ["planning", "my projects"], "show": ["pgt.popAddInitUnder"], "quiet": false, "text": "Each row on the Gantt now says what it is: layers for a unit or another group, a square for a division, a bar for an initiative, a circle for an objective and the diamond for a milestone, with a ring for each level an initiative or objective sits under another of its kind. A Rows line in the legend says so. An initiative can now sit under another in its own division, as many levels deep as needed: choose Sits under in Edit initiative, or Add initiative under this one on its row, in its details or in Structure. The one above stretches its bar and projected end to cover the ones under it, counts their objectives in its objective score, here and in My Projects, and takes them into its Export timeline; its target score stays its own. Deleting it moves the ones under it up a level, and moving it to another division takes them along. A milestone can now be in more than one initiative, in any division: tick them under Also in these initiatives in Edit milestone. It is listed under each, with a link mark, and counts in each one’s projected end and Export timeline. Delete on one of its rows takes it out of that initiative or deletes it everywhere."}, {"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-15:initiatives-scored-by-their-targets", "date": "2026-12-15", "title": "Initiatives scored by their targets", "apps": ["planning", "my projects"], "show": [], "quiet": false, "text": "An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
+const HELP_NOTES = [{"id": "2026-12-17:link-a-metric-filter-chips", "date": "2026-12-17", "title": "Link a metric: filter chips", "apps": ["execution", "sales", "my projects", "product spec"], "show": ["kpi.linkFilter", "sspec.linkFilter"], "quiet": false, "text": "Link a metric has a row of chips above its list, one for each kind of metric it offers, with how many: Initiatives, Milestones, Products, Models, Key results and Stage-gates. Click one to see only that kind; click it again, or All, to see every one. A metric you had picked that the chip hides is unpicked. In Product spec the chips sort by where a metric lives: Specifications, This product, Initiatives and Other products."}, {"id": "2026-12-17:initiatives-in-layers-in-every-app", "date": "2026-12-17", "title": "Initiatives in layers, in every app", "apps": ["my projects", "planning", "execution", "sales", "product spec"], "show": [], "quiet": false, "text": "An initiative under another now shows everywhere it belongs. My Projects puts a project inside the one above it, counts what its score takes in and names where its next milestone is. The Overview counts a milestone shared by two initiatives in both divisions and both products, and says where a slip passed up from below comes from. Link a metric offers the targets of every initiative above the objective’s own, and a KPI pulled from a project reads the projects under it too. An initiative with no product or model of its own takes the one above it; under another it may be set to any product of its division, and a move to another division clears the old division’s product, saying so before you confirm."}, {"id": "2026-12-16:initiatives-in-layers-and-shared-milestones", "date": "2026-12-16", "title": "Initiatives in layers, and shared milestones", "apps": ["planning", "my projects"], "show": ["pgt.popAddInitUnder"], "quiet": false, "text": "Each row on the Gantt now says what it is: layers for a unit or another group, a square for a division, a bar for an initiative, a circle for an objective and the diamond for a milestone, with a ring for each level an initiative or objective sits under another of its kind. A Rows line in the legend says so. An initiative can now sit under another in its own division, as many levels deep as needed: choose Sits under in Edit initiative, or Add initiative under this one on its row, in its details or in Structure. The one above stretches its bar and projected end to cover the ones under it, counts their objectives in its objective score, here and in My Projects, and takes them into its Export timeline; its target score stays its own. Deleting it moves the ones under it up a level, and moving it to another division takes them along. A milestone can now be in more than one initiative, in any division: tick them under Also in these initiatives in Edit milestone. It is listed under each, with a link mark, and counts in each one’s projected end and Export timeline. Delete on one of its rows takes it out of that initiative or deletes it everywhere."}, {"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-15:initiatives-scored-by-their-targets", "date": "2026-12-15", "title": "Initiatives scored by their targets", "apps": ["planning", "my projects"], "show": [], "quiet": false, "text": "An initiative with targets is now scored by them once one has a reading, and its status is its pace through its planned dates, as a key result’s is: on track while its target score is no more than 10 points behind the share of its time used. On the Gantt its bar fills to its target score, with a tick at today. Its details, its card and Structure give both scores, its target’s and its objectives’; My Projects shows a project the same way, and so does a technical export image. Without targets, or until one has a reading, it’s scored by its objectives, as before. Division, unit and company scores still come from objectives."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-08:hover-help-and-the-help-button", "date": "2026-12-08", "title": "Hover help and the Help button", "apps": ["execution", "sales", "my projects"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, guides, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-08:key-results-score-targets-from-product-spec", "date": "2026-12-08", "title": "Key results score targets from Product spec", "apps": ["execution", "sales", "my projects", "planning"], "show": [], "quiet": false, "text": "A key result KPI that takes its target from a model or product in Product spec now scores on the key result, the objective and the sidebar, and a gate linked to it passes only once that target is met."}, {"id": "2026-12-07:my-projects-opens-on-this-quarter", "date": "2026-12-07", "title": "My Projects opens on this quarter", "apps": ["my projects"], "show": [], "quiet": false, "text": "My Projects opens on the current quarter. The quarter menu still offers this quarter and later, and every quarter."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -18150,7 +18173,7 @@ HELP.words({
   'mine.settings': { label: 'Settings', does: 'Light or dark theme, which divisions Team Projects covers, and who you’re signed in as.', page: ['mine', 'owned', 'team'], group: 'Around the page' },
   'mine.online': { label: 'Back online', does: 'Try the broker again. Readings posted while offline save as soon as it answers.' },
   'mine.scope': { label: 'Change divisions', does: 'Choose the divisions Team Projects covers. Kept in this browser.', who: 'lead', page: 'team', group: 'Around the page' },
-  'mine.view.owned': { label: 'Owned Projects', does: 'The projects you own, and only those.', who: 'lead', page: ['owned', 'team'], group: 'Around the page' },
+  'mine.view.owned': { label: 'Owned Projects', does: 'The projects you own, and only those. One under another project sits inside it, so the one above shows too.', who: 'lead', page: ['owned', 'team'], group: 'Around the page' },
   'mine.view.team': { label: 'Team Projects', does: 'Every project in the divisions you lead, whoever owns it.', who: 'lead', page: ['owned', 'team'], group: 'Around the page' },
 
   /* grouping and sorting */
@@ -18292,6 +18315,7 @@ HELP.words({
     off: 'Read-only view: open the app without ?readonly to change it.' },
 
   /* linking to a metric higher up */
+  'kpi.linkFilter': { label: 'Show metrics from', does: 'Show one kind of metric at a time: initiatives, milestones, products, models, key results or stage-gates. Click the lit chip again, or All, to see every one. A pick the chip hides is cleared.' },
   'kpi.relationship': { label: 'Relationship', does: 'Contribute rolls readings up into the metric. Direct mirrors it: its target is inherited and readings roll up. Specification measures against it without rolling up.' },
   'kpi.lkLink': { label: 'Link', does: 'Link this KPI to the metric you picked, with the relationship you chose.', who: 'edit',
     off: 'Pick the metric to link to first. A read-only view links nothing.' },
@@ -20010,7 +20034,8 @@ const KPI = (function () {
     const O = host.type === 'initiative' ? null : objId;
     const o = objById(Pf, O);
     const initId = o ? o.initiativeId : null;
-    const msIds = new Set((Pf.milestones || []).filter((m) => m.initiativeId === initId).map((m) => m.id));
+    const upSet = new Set(initId ? [initId].concat(RD.initAncestors(Pf, initId)) : []);   // its initiative and every one above it (December 17, E-1 A)
+    const msIds = new Set((Pf.milestones || []).filter((m) => RD.msInitIds(m).some((x) => upSet.has(x))).map((m) => m.id));
     const srcRank = rankOf(Pf, host.type, O);
     const fam = familyOf(C, O);
     const taken = new Set();
@@ -20020,7 +20045,7 @@ const KPI = (function () {
       if (seen.has(k.id)) return;
       seen.add(k.id);
       if (RD.definerOf(k, P).pull) return;                            // a pulled KPI is not a metric to link to
-      const inScope = (k.objectiveId === O) || (k.hostType === 'initiative' && k.hostId === initId) ||
+      const inScope = (k.objectiveId === O) || (k.hostType === 'initiative' && upSet.has(k.hostId)) ||
         (k.hostType === 'milestone' && msIds.has(k.hostId)) || isFamilial(C, k, fam);
       if (!inScope) return;
       if (rankOf(Pf, k.hostType, k.objectiveId) <= srcRank) return;
@@ -20955,6 +20980,11 @@ const KPI = (function () {
   }
   function linkTree(C, ctx, host, objId, cands, P) {
     const Pf = pf(C), doc = docOf(C, ctx);
+    /* where a milestone sits for this objective: its own initiative when the milestone is in it, else the nearest one
+       above it that it is in (December 17) */
+    const oo = objById(Pf, host.type === 'initiative' ? null : objId), myInit = oo ? oo.initiativeId : null;
+    const chain = myInit ? [myInit].concat(RD.initAncestors(Pf, myInit)) : [];
+    const msHome = (m) => { if (!m) return null; const ids = RD.msInitIds(m); return chain.find((x) => ids.indexOf(x) >= 0) || ids[0]; };
     const items = [];
     const pad = (n) => 'padding-left: ' + (10 + n * 18) + 'px';
     const hdr = (depth, label) => items.push({ isHead: true, label, pad: pad(depth), id: '', sub: '', on: false, pick: null, cls: 'kpi-th' });
@@ -20964,7 +20994,8 @@ const KPI = (function () {
       const isBin = def.targetType === 'binary';
       const ms = k.hostType === 'milestone' ? (Pf.milestones || []).find((m) => m.id === k.hostId) : null;
       const up = chainText(C, ctx, k, P);
-      const sub = critText(RD.kpiDirection(k, P), RD.effTarget(k, P), u, isBin) + (k.hostType === 'milestone' ? ', milestone ' + (ms ? ms.name : k.hostId) : '') +
+      const also = ms && RD.msInitIds(ms).length > 1 ? RD.msInitIds(ms).filter((x) => x !== msHome(ms)).map((x) => { const ii = (Pf.initiatives || []).find((i) => i.id === x); return ii ? ii.name : x; }) : [];
+      const sub = critText(RD.kpiDirection(k, P), RD.effTarget(k, P), u, isBin) + (k.hostType === 'milestone' ? ', milestone ' + (ms ? ms.name : k.hostId) + (also.length ? ', also in ' + F.list(also) : '') : '') +
         (up ? ', links to ' + up : '');
       items.push({ isHead: false, id: k.id, label: (RD.kpiName(k, P) || k.id) + (u ? ' (' + u + ')' : ''), sub, pad: pad(depth), on: false, pick: null, cls: 'kpi-opt' });
     };
@@ -20996,7 +21027,17 @@ const KPI = (function () {
     const hasAny = byInit.length || productIds.length || looseModels.length || Object.keys(byKr).length || Object.keys(bySg).length;
     let base = 0;
     if (initId && hasAny) { hdr(0, 'Initiative: ' + (ini ? ini.name : initId)); base = 1; }
-    byInit.forEach((d) => opt(d, base));
+    /* its initiative's, then each initiative's above it, under a heading of its own (December 17, E-1 A) */
+    const ups = initId ? RD.initAncestors(Pf, initId) : [];
+    const whose = (d) => d.hostType === 'initiative' ? d.hostId : msHome((Pf.milestones || []).find((m) => m.id === d.hostId));
+    byInit.filter((d) => ups.indexOf(whose(d)) < 0).forEach((d) => opt(d, base));
+    ups.forEach((uid, n) => {
+      const list = byInit.filter((d) => whose(d) === uid);
+      if (!list.length) return;
+      const u = (Pf.initiatives || []).find((i) => i.id === uid);
+      hdr(base, (n === 0 ? 'Initiative above it: ' : 'Initiative above that: ') + (u ? u.name : uid));
+      list.forEach((d) => opt(d, base + 1));
+    });
     productIds.forEach((pid) => {
       const p = productById(Pf, pid);
       hdr(base, 'Product: ' + (p ? p.name : pid));
@@ -21019,13 +21060,27 @@ const KPI = (function () {
     }
     return items;
   }
+  /* the kinds of metric the sheet offers, each a filter chip when two or more are offered (December 17, K-1 A) */
+  const LINK_KINDS = [{ k: 'initiative', label: 'Initiatives' }, { k: 'milestone', label: 'Milestones' }, { k: 'product', label: 'Products' },
+    { k: 'model', label: 'Models' }, { k: 'keyResult', label: 'Key results' }, { k: 'stageGate', label: 'Stage-gates' }];
+  function linkKind(Pf, d) {
+    if (d.hostType === 'component' || (d.hostType === 'keyResult' && modelById(Pf, d.objectiveId))) return 'model';   // a model's specifications and its components
+    return d.hostType;
+  }
   function linkVM(C, ctx) {
     const sh = C.sheet();
     if (!sh || sh.kind !== 'kpi.link') return null;
     const data = sh.data || {}, d = sh.d || {}, host = data.host || {};
     const P = pool(C, ctx), Pf = pf(C), doc = docOf(C, ctx);
     const cands = linkCandidates(C, ctx, host, data.objId, P);
-    const items = linkTree(C, ctx, host, data.objId, cands, P).map((it) => {
+    /* one kind at a time; the lit chip again, or All, shows every one (K-1 A) */
+    const kinds = LINK_KINDS.map((x) => Object.assign({ n: cands.filter((c) => linkKind(Pf, c) === x.k).length }, x)).filter((x) => x.n);
+    const kf = kinds.length > 1 && kinds.some((x) => x.k === data.kf) ? data.kf : '';
+    /* a chip that hides the pick clears it: Link waits for a pick in view */
+    const chip = (k, label, n) => ({ label: label, n: String(n), on: kf === k ? 'true' : 'false', cls: 'chip' + (kf === k ? ' on' : ''),
+      pick: () => { const nk = kf === k ? '' : k, pk = d.pick; C.setSheetData({ kf: nk }); if (nk && pk && !cands.some((c) => c.id === pk && linkKind(Pf, c) === nk)) C.setDraft({ pick: '' }); } });
+    const chips = kinds.length > 1 ? [chip('', 'All', cands.length)].concat(kinds.map((x) => chip(x.k, x.label, x.n))) : [];
+    const items = linkTree(C, ctx, host, data.objId, kf ? cands.filter((c) => linkKind(Pf, c) === kf) : cands, P).map((it) => {
       if (it.isHead) return it;
       const on = d.pick === it.id;
       return Object.assign({}, it, {
@@ -21044,7 +21099,7 @@ const KPI = (function () {
     return {
       title: 'Link a metric',
       sub: hostTitle(C, ctx, host),
-      items, none: !cands.length, has: cands.length > 0,
+      items, none: !cands.length, has: cands.length > 0, chips, hasChips: chips.length > 0,
       rels: ['contribute', 'direct', 'specification'].map((t) => ({ label: F.cap(t), on: rel === t ? 'true' : 'false', pick: () => C.setDraft({ rel: t }) })),
       relHint: REL_HINT[rel] || '',
       prio: picked ? 'This link gets priority ' + prio + ': when several linked KPIs report into the same metric, the newest link wins ties.' : '',
@@ -22215,6 +22270,11 @@ const PULL = (function () {
     if (cur && !top.concat(...groups.map((g) => g.opts)).some((o) => o.v === cur)) top.push({ v: cur, label: scopeWords(D, cur) });   // a scope no longer listed (a division without a document here)
     return { top: top, groups: groups };
   }
+  /* a project and every project under it, as the engine reads them for a pulled KPI and the project's objective score:
+     one tentative or dropped by a record of its own stays out, with all under it (December 17, E-2 A) */
+  function projBranch(PP, id) {
+    return RD.initBranch(PP, id, (x) => { const t = TENT.of(PP, 'initiative', x.id); return !(!t.inherited && (t.status === 'tentative' || t.status === 'dropped')); });
+  }
   function scopeWords(D, dv) {
     dv = String(dv || 'all');
     if (dv === 'all') return 'every division';
@@ -22286,7 +22346,8 @@ const PULL = (function () {
     const parts = [scopeWords(D, sc.div)];
     const q = qOf(today);
     parts.push(sc.quarter === 'current' ? 'the current quarter (' + F.q(q) + ')' : sc.quarter === 'next' ? 'next quarter (' + F.q(qNext(q)) + ')' : sc.quarter ? F.q(sc.quarter) : 'all quarters');
-    if (sc.proj) { const i = ((D.portfolio && D.portfolio.initiatives) || []).find((x) => x.id === sc.proj); parts.push(i ? i.name : sc.proj); }
+    if (sc.proj) { const PP = D.portfolio || {}, i = (PP.initiatives || []).find((x) => x.id === sc.proj), nS = Object.keys(projBranch(PP, sc.proj)).length - 1;   // and the projects under it (December 17, E-2 A)
+      parts.push((i ? i.name : sc.proj) + (nS > 0 ? ' and the ' + (nS === 1 ? 'project' : nS + ' projects') + ' under it' : '')); }
     if (sc.owner) parts.push(F.name(sc.owner) + '’s objectives');
     if (sc.narrow) parts.push(narrowName(D, p.each, sc.narrow));
     return parts.join(', ');
@@ -22967,7 +23028,12 @@ const PULL = (function () {
     const scopeKpi = { id: '__scope__', objectiveId: sh.data.objId || null, hostType: host.type, hostId: host.id, statistic: 'count',
       pull: Object.assign({}, pl, { each: 'objective', measure: 'score', follow: true, exclude: [], scope: Object.assign({}, pl.scope, { quarter: '', proj: '', owner: '', narrow: '' }) }) };
     const scopeObjs = om ? [] : (() => { const r = result(C, scopeKpi, true); const ids = r ? r.items.map((x) => x.id) : []; return ((D.portfolio && D.portfolio.objectives) || []).filter((o) => ids.indexOf(o.id) >= 0); })();
-    const inits = []; scopeObjs.forEach((o) => { if (o.initiativeId && !inits.some((x) => x.v === o.initiativeId)) { const i = ((D.portfolio && D.portfolio.initiatives) || []).find((x) => x.id === o.initiativeId); if (i) inits.push({ v: i.id, label: i.name }); } });
+    const PP = D.portfolio || {}, has = {};   // each project with objectives here, and every project above one, as a tree (December 17, E-2 A)
+    scopeObjs.forEach((o) => { if (o.initiativeId) { has[o.initiativeId] = 1; RD.initAncestors(PP, o.initiativeId).forEach((x) => { has[x] = 1; }); } });
+    const inits = [];
+    const putI = (i, lv) => { if (!has[i.id]) return; const up = RD.initParentOf(PP, i); inits.push({ v: i.id, label: (lv ? '\u00a0\u00a0'.repeat(lv) : '') + i.name + (up ? ', under ' + up.name : '') }); RD.initChildren(PP, i.id).forEach((c) => putI(c, lv + 1)); };
+    (PP.initiatives || []).filter((i) => has[i.id] && !RD.initParentOf(PP, i)).forEach((i) => putI(i, 0));
+    const projSubs = d.proj ? Object.keys(projBranch(PP, d.proj)).filter((x) => x !== d.proj).map((x) => (PP.initiatives || []).find((i) => i.id === x)).filter(Boolean) : [];
     /* an owner may be one email (older records) or a list: RD.ownersOf reads both */
     const owners = []; scopeObjs.forEach((o) => RD.ownersOf(o).forEach((e) => { const kk = String(e).trim().toLowerCase(); if (kk && !owners.some((x) => x.v === kk)) owners.push({ v: kk, label: F.name(kk) }); }));
     const nar = NARROW[d.each];
@@ -23143,6 +23209,7 @@ const PULL = (function () {
       scoreHint: 'At least: the score is the value as a share of the target. At most: at or below the target scores 100; against a target of 0, anything above it scores 0.',
       div: Object.assign(sel(d.div, dc.top, 'div'), { groups: dc.groups }), quarter: sel(d.quarter, qOpts, 'quarter'),
       proj: sel(d.proj, [{ v: '', label: 'Any project' }].concat(inits), 'proj'), owner: sel(d.owner, [{ v: '', label: 'Anyone' }].concat(owners), 'owner'),
+      hasProjHint: projSubs.length > 0, projHint: projSubs.length ? 'Takes in the ' + (projSubs.length === 1 ? 'project' : projSubs.length + ' projects') + ' under it: ' + F.list(projSubs.map((i) => i.name)) + '. Its objective score counts ' + (projSubs.length === 1 ? 'it' : 'them') + ' too.' : '',
       hasNarrow: !!nar, narrowLabel: nar ? nar[0] : '', narrow: sel(d.narrow, narOpts, 'narrow'),
       follow: follow, onFollow: (e) => setFollow(!!e.target.checked),
       groups: groups, listHead: listHead, noItems: nItems === 0,
@@ -39369,10 +39436,36 @@ const MINE = (function () {
         }
         g.entries.push(e);
       });
+      /* a project under another sits inside the one above it, after its own objectives; the one above shows whenever one
+         under it does (December 17, M-1 A) */
+      if (dim === 'project') {
+        const byInit = {};
+        out.forEach((g) => { if (g.init) byInit[g.init.id] = g; });
+        out.slice().forEach((g) => {
+          let cur = g, n = 0;
+          while (cur.init && n++ < 64) {
+            const up = RD.initParentOf(P, cur.init);
+            if (!up) break;
+            let pg = byInit[up.id];
+            if (!pg) {   // the one above, with none of these objectives of its own
+              const seg = up.id;
+              pg = byInit[up.id] = { dim: dim, val: up.id, path: path.concat([seg]), key: path.concat([seg]).join('/'), entries: [], kids: null, init: up, divId: up.divisionId || g.divId };
+              out.push(pg);
+            }
+            pg.subs = pg.subs || [];
+            if (pg.subs.indexOf(cur) < 0) pg.subs.push(cur);
+            cur.nested = true;
+            cur = pg;
+          }
+        });
+      }
       out.forEach((g) => { if (i + 1 < dims.length) g.kids = level(g.entries, i + 1, g.path); else g.entries.sort(cmpObj); });
       const nat = grpOrder(D, dim, me);
-      out.sort((a, b) => (opt.cmpGrp ? opt.cmpGrp(a, b) : 0) || nat(a, b));
-      return out;
+      const cmp = (a, b) => (opt.cmpGrp ? opt.cmpGrp(a, b) : 0) || nat(a, b);
+      out.forEach((g) => { if (g.subs) g.subs.sort(cmp); });
+      const tops = out.filter((g) => !g.nested);
+      tops.sort(cmp);
+      return tops;
     };
     if (!dims.length) return { groups: [], flat: entries.slice().sort(cmpObj) };
     return { groups: level(entries, 0, []), flat: [] };
@@ -40028,14 +40121,16 @@ function mineProjNode(C, ctx, g) {
     /* scored by its targets (December 15): its status is its pace through its planned dates */
     const byT = ISCORE.byTargets(ip);
     const b = byT ? { tone: ISCORE.tone(ip.band), word: ISCORE.word(ip.band) } : MINE.bandOf(sc);
-    const objs = (P.objectives || []).filter((o) => o && o.initiativeId === init.id);
+    const br = RD.initBranch(P, init.id, (x) => !mineOwnOut(P, x.id));   // it and the projects under it, as its score counts them (December 17, M-2 A)
+    const objs = (P.objectives || []).filter((o) => o && br[o.initiativeId]);
+    const nUnder = objs.filter((o) => o.initiativeId !== init.id).length, nProj = Object.keys(br).length - 1;
     const order = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Abandoned'];
     const cnt = {};
     objs.forEach((o) => { const doc = (D.docs || {})[MINE.docKey(P, o.divisionId)] || mineBlankDoc(); const w = mineObjWord(C, o, doc, em).word; cnt[w] = (cnt[w] || 0) + 1; });
     const words = order.filter((w) => cnt[w]).map((w) => cnt[w] + ' ' + w.toLowerCase());
     const me = ctx.me ? ctx.me.email : '';
     const own = objs.filter((o) => MINE.owns(D, o, me)).length;
-    let cap = F.plural(objs.length, 'objective') + (words.length ? ': ' + words.join(', ') : '');
+    let cap = F.plural(objs.length, 'objective') + (nUnder ? ', ' + nUnder + ' in the ' + (nProj === 1 ? 'project' : 'projects') + ' under it' : '') + (words.length ? ': ' + words.join(', ') : '');
     if (ctx.view !== 'team' && own < objs.length) cap += '. ' + (own === 1 ? '1 is yours' : own ? own + ' are yours' : 'None is yours');
     /* how it's scored (December 15): by its target, its objectives' score named too, or by its objectives until a target
        has a reading */
@@ -40052,11 +40147,11 @@ function mineProjNode(C, ctx, g) {
     }
     const win = init.plannedStart != null && init.plannedEnd != null ? F.dayAuto(init.plannedStart, td) + ' to ' + F.dayAuto(init.plannedEnd, td) : '';
     /* the next milestone: the first by date not achieved and not paused */
-    const ms = (P.milestones || []).filter((m) => m && m.initiativeId === init.id && m.plannedDate != null && !RD.milestoneAchieved(m, em) && !RD.milestonePaused(P.milestoneState, m.id) && TENT.of(P, 'milestone', m.id).status !== 'dropped')
+    const ms = (P.milestones || []).filter((m) => m && RD.msInitIds(m).some((x) => br[x]) && m.plannedDate != null && !RD.milestoneAchieved(m, em) && !RD.milestonePaused(P.milestoneState, m.id) && TENT.of(P, 'milestone', m.id).status !== 'dropped')
       .sort((a, b2) => a.plannedDate - b2.plannedDate)[0] || null;
     Object.assign(row, {
-      name: init.name || init.id, sub: [divName, win].filter(Boolean).join(', '),
-      date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) : '',
+      name: init.name || init.id, sub: [RD.initParentOf(P, init) ? 'Under ' + (RD.initParentOf(P, init).name || '') : divName, win].filter(Boolean).join(', '),
+      date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) + (RD.msInInit(ms, init.id) ? '' : ', in ' + mineInitName(P, RD.msInitIds(ms).find((x) => br[x]))) : '',
       score: F.score(sc), hasScore: sc != null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
       barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + F.score(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
@@ -40097,7 +40192,7 @@ function mineSetNode(C, ctx, g, fx) {
 function mineArrNodes(C, ctx, A, fx) {
   const walk = (g) => {
     const n = g.dim === 'project' ? mineProjNode(C, ctx, g) : mineSetNode(C, ctx, g, fx);
-    n.kids = g.kids ? g.kids.map(walk) : g.entries.map((e) => mineObjNode(C, ctx, e));
+    n.kids = (g.kids ? g.kids.map(walk) : g.entries.map((e) => mineObjNode(C, ctx, e))).concat((g.subs || []).map(walk));   // then the projects under it (December 17, M-1 A)
     return n;
   };
   return A.dims.length ? A.groups.map(walk) : A.flat.map((e) => mineObjNode(C, ctx, e));
@@ -41152,9 +41247,11 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     const isP = g.dim === 'project';
     const lab = mineGrpLabel(C, ctx, g);
     const name = lab.name;
-    const gents = g.entries.map((ent) => fx.get(ent)).filter(Boolean);
-    const open = Object.prototype.hasOwnProperty.call(fold, g.key) ? !!fold[g.key] : !(foldFirst && !g.kids);
-    const ms = isP && g.init ? (P.milestones || []).filter((m) => m && m.initiativeId === g.init.id && m.plannedDate != null && m.plannedDate >= start && m.plannedDate < end) : [];
+    const open = Object.prototype.hasOwnProperty.call(fold, g.key) ? !!fold[g.key] : !(foldFirst && !g.kids && !g.subs);
+    const allOf = (x) => x.entries.concat(...(x.subs || []).map(allOf));   // folded, what is under it too (December 17, M-1 A)
+    const gents = (open ? g.entries : allOf(g)).map((ent) => fx.get(ent)).filter(Boolean);
+    const brT = isP && g.init ? (open ? { [g.init.id]: 1 } : RD.initBranch(P, g.init.id)) : null;
+    const ms = isP && g.init ? (P.milestones || []).filter((m) => m && RD.msInitIds(m).some((x) => brT[x]) && m.plannedDate != null && m.plannedDate >= start && m.plannedDate < end) : [];
     let win = null, slip = 0;
     gents.forEach((e) => {
       if (e.o.plannedStart != null && e.o.plannedEnd != null && e.o.plannedEnd > e.o.plannedStart) win = win ? [Math.min(win[0], e.o.plannedStart), Math.max(win[1], e.o.plannedEnd)] : [e.o.plannedStart, e.o.plannedEnd];
@@ -41186,6 +41283,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     if (!open) return;
     if (g.kids) g.kids.forEach((k) => grpRow(k, depth + 1));
     else gents.forEach(objRow);
+    (g.subs || []).forEach((s) => grpRow(s, depth + 1));   // the projects under it (M-1 A)
   };
   if (L) A.groups.forEach((g) => grpRow(g, 0));
   else A.flat.forEach((ent) => { const f = fx.get(ent); if (f) objRow(f); });
@@ -41485,6 +41583,11 @@ function mineSettingsVM(C, ctx) {
    their card is the first line only (H-5); objectives, key results, KPIs, gates, tiles, risks, orders and
    experiments read through their own kinds */
 ITEMS.kind('group', { label: 'Group' });
+
+/* December 17 (M-2 A): an initiative's name by id, and whether it is tentative or dropped by a record of its own (its
+   score leaves it out, with every initiative under it) */
+function mineInitName(P, id) { const i = (P.initiatives || []).find((x) => x && x.id === id); return i ? i.name || i.id : id || ''; }
+function mineOwnOut(P, id) { const t = TENT.of(P, 'initiative', id); return !t.inherited && (t.status === 'tentative' || t.status === 'dropped'); }
 
 const MOD_ORDER = ["help", "kpi", "pull", "kr", "gates", "kb", "ord", "fmea", "step", "etb", "review", "plk"];
 

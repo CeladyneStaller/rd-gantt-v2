@@ -1132,7 +1132,7 @@ function planItemDiv(C, id) {
   const unit = PLAN.byId(P, 'unit', d.unitId);
   const inits = (P.initiatives || []).filter((i) => i.divisionId === d.id);
   const objs = (P.objectives || []).filter((o) => o.divisionId === d.id);
-  const mss = (P.milestones || []).filter((m) => povMsDiv(P, m) === d.id);
+  const mss = (P.milestones || []).filter((m) => povMsDivs(P, m).indexOf(d.id) >= 0);   // a shared one in each of its divisions (December 17, O-1 A)
   const q = planItemQuarters(P, em, 'division', d.id);
   return {
     kindLabel: 'Division', code: d.id, name: d.name || d.id,

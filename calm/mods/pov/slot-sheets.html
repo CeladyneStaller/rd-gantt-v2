@@ -96,7 +96,7 @@
       <section class="sh-sec" aria-label="Most delayed initiatives">
         <h3>Most delayed initiatives</h3>
         <sc-if value="{{pov.detail.noDelayed}}" hint-placeholder-val="{{false}}"><span class="sub">No initiatives are running late.</span></sc-if>
-        <sc-for list="{{pov.detail.delayed}}" as="x" hint-placeholder-count="2"><div class="row wrap g12 pov-grow"><div class="col g2 grow"><span>{{x.name}}</span><span class="sub">{{x.due}}</span></div><span class="strong tx-bad">{{x.slip}}</span><span class="sub">{{x.to}}</span></div></sc-for>
+        <sc-for list="{{pov.detail.delayed}}" as="x" hint-placeholder-count="2"><div class="row wrap g12 pov-grow"><div class="col g2 grow"><span>{{x.name}}</span><span class="sub">{{x.due}}</span><sc-if value="{{x.hasSrc}}" hint-placeholder-val="{{false}}"><span class="sub">{{x.src}}</span></sc-if></div><span class="strong tx-bad">{{x.slip}}</span><span class="sub">{{x.to}}</span></div></sc-for>
       </section>
       <sc-if value="{{pov.detail.hasModels}}" hint-placeholder-val="{{false}}">
         <section class="sh-sec" aria-label="Models">

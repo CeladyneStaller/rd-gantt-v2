@@ -184,3 +184,6 @@ div.pgt-mk{cursor:default}
 /* a milestone in more than one initiative (December 16, S-1 A): the link mark beside its diamond */
 .pgt-share{display:inline-flex;flex:none;color:var(--muted)}
 .pgt-share svg{display:block}
+
+/* the paused chip while milestones are off (December 17, G-1 A) */
+.pgt-tools .chip:disabled{opacity:.45;cursor:default;border-color:var(--line);color:var(--ink-2)}
