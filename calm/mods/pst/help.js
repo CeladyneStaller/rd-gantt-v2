@@ -35,6 +35,7 @@ HELP.words({
   'pst.miToTop': { label: 'Move to the top level', does: 'Take this objective out from under the one above, so it stands on its own in its initiative.', who: 'admin' },
   'pst.miPutUnder': { label: 'Put it under another objective…', does: 'Pick the objective this one sits under, so it can count toward that objective’s key results.', who: 'admin' },
   'pst.miAddInit': { label: 'Add initiative', does: 'Add an initiative in this division, with its planned window.', who: 'admin' },
+  'pst.miAddInitUnder': { label: 'Add initiative under this one', does: 'Add an initiative that sits under this one, in its division. This one’s dates and objective score take in its work.', who: 'admin' },
   'pst.miAddProduct': { label: 'Add product', does: 'Add a product to this division.', who: 'admin' },
   'pst.miAddModel': { label: 'Add model', does: 'Add a model of this product. Its specifications are set in Product spec.', who: 'admin' },
   'pst.miAddObj': { label: 'Add objective', does: 'Add an objective to this initiative: its statement, quarter and owners.', who: 'admin' },

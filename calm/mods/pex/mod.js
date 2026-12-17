@@ -502,7 +502,7 @@ function pexIn(P, eff) {
   return {
     obj: (o) => test(o.divisionId, o),
     init: (i) => test(i.divisionId, i),
-    ms: (m) => { const i = ini[m.initiativeId]; return test(i ? i.divisionId : null, m); }
+    ms: (m) => RD.msInitIds(m).some((iid) => { const i = ini[iid]; return test(i ? i.divisionId : null, iid === m.initiativeId ? m : Object.assign({}, m, { initiativeId: iid })); })   // in any of its initiatives (December 16)
   };
 }
 /* the picks' names, in the tree's order: "Tera 25-30-R5 and Business Development" */
@@ -631,7 +631,11 @@ function pexGeneral(C, ctx, o, pal, frame) {
   Object.keys(initN).forEach(addLane);
   Object.keys(objN).forEach((id) => addLane(objN[id].rec.initiativeId));
   const divOrder = (P.divisions || []).slice().sort(K.byOrder).map((d) => d.id);
-  const initIdx = {}; (P.initiatives || []).forEach((i, k) => { initIdx[i.id] = k; });
+  /* the plan's order, with an initiative under another right after it (layered initiatives, December 16) */
+  const initIdx = {}; let nIdx = 0;
+  const putIdx = (i) => { if (initIdx[i.id] != null) return; initIdx[i.id] = nIdx++; RD.initChildren(P, i.id).forEach(putIdx); };
+  (P.initiatives || []).filter((i) => !RD.initParentOf(P, i)).forEach(putIdx);
+  (P.initiatives || []).forEach(putIdx);
   const initById = {}; (P.initiatives || []).forEach((i) => { initById[i.id] = i; });
   const lanes = [];
   laneIds.filter((id) => initById[id]).sort((a, b) => (divOrder.indexOf(initById[a].divisionId) - divOrder.indexOf(initById[b].divisionId)) || (initIdx[a] - initIdx[b])).forEach((id) => {
@@ -640,7 +644,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
     /* tentative goals only: a committed initiative stays as the lane that holds its tentative objectives or milestones */
     if (TM === 'only' ? initSt === 'dropped' : !keepTent('initiative', id)) return;
     const objs = Object.keys(objN).map((k) => objN[k]).filter((n) => n.rec.initiativeId === id && keepTent('objective', n.rec.id));
-    const mss = !G.ms ? [] : (P.milestones || []).filter((m) => m.initiativeId === id).filter((m) => {
+    const mss = !G.ms ? [] : (P.milestones || []).filter((m) => RD.msInInit(m, id)).filter((m) => {   // each initiative it is in (December 16, S-1 A)
       if (typeof ctx.msMatch === 'function' && ctx.anyFilter && !ctx.msMatch(m)) return false;
       if (PGT.paused(P, m) && !S.pg_showPaused) return false;
       if (!keepTent('milestone', m.id)) return false;
@@ -1294,20 +1298,25 @@ function pexDpi(bytes, dpi) {
    only (X-3 A), or the Gantt's timeframe, as the Gantt shows it. The Status filter and the paused, tentative and
    dropped settings apply either way; the Unit, Division and Product filters don't (it is one initiative). For a
    general audience each objective has a row of its own (X-4 A). claude/timeline-export-external-milestones.md */
+/* one initiative and every initiative under it (December 16, I-4 A): their objectives, their work and their milestones */
 function pexInitCtx(C, ctx, ini) {
   const P = ctx.P, id = ini.id, whole = ini.dates === 'whole';
+  const br = RD.initBranch(P, id);
   const f2 = Object.assign({}, ctx.f || {}, { unit: '', div: '', prod: '', picks: [], init: id }, whole ? { q: '' } : {});
   const base = typeof ctx.matchFor === 'function' ? ctx.matchFor(f2) : ctx;
-  const objMatch = (x) => !!x && x.initiativeId === id && (!base.objMatch || base.objMatch(x));
-  const initMatch = (i) => !!i && i.id === id && (!base.initMatch || base.initMatch(i));
-  const msMatch = (m) => !!m && m.initiativeId === id && (!base.msMatch || base.msMatch(m));
-  const initHasMatch = (i) => { if (!i || i.id !== id) return false; const os = (P.objectives || []).filter((x) => x.initiativeId === i.id); return os.length ? os.some(objMatch) : initMatch(i); };
+  const objMatch = (x) => !!x && !!br[x.initiativeId] && (!base.objMatch || base.objMatch(x));
+  const initMatch = (i) => !!i && !!br[i.id] && (!base.initMatch || base.initMatch(i));
+  const msMatch = (m) => !!m && RD.msInitIds(m).some((x) => br[x]) && (!base.msMatch || base.msMatch(m));
+  const initHasMatch = (i) => { if (!i || !br[i.id]) return false; const os = (P.objectives || []).filter((x) => x.initiativeId === i.id); return os.length ? os.some(objMatch) : initMatch(i); };
   return Object.assign({}, ctx, { f: f2, anyFilter: true, objMatch: objMatch, initMatch: initMatch, initHasMatch: initHasMatch, msMatch: msMatch, pexPicks: [], pexInit: id, pexWhole: whole });
 }
 function pexInitRec(P, o) { return (P.initiatives || []).find((x) => x.id === o.init.id) || { id: o.init.id, name: o.init.id }; }
 /* its title until one is typed: the initiative's name (", full Gantt" for a technical audience) */
 function pexInitDef(P, o) { const n = pexInitRec(P, o).name || o.init.id; return o.aud === 'technical' ? n + ', full Gantt' : n; }
-function pexInitScope(P, o) { return 'Only “' + (pexInitRec(P, o).name || o.init.id) + '”: its objectives, their work and its milestones. The Gantt’s Status filter and its paused and tentative settings still apply.'; }
+function pexInitScope(P, o) {
+  const nSub = Object.keys(RD.initBranch(P, o.init.id)).length - 1;   // the initiatives under it come too (December 16, I-4 A)
+  return 'Only “' + (pexInitRec(P, o).name || o.init.id) + '”' + (nSub ? ' and the ' + F.plural(nSub, 'initiative') + ' under it: their objectives, their work and their milestones.' : ': its objectives, their work and its milestones.') + ' The Gantt’s Status filter and its paused and tentative settings still apply.';
+}
 /* what a choice of dates holds: its objectives and milestones, and the months its rows run */
 function pexInitCount(C, ctx, o, dates) {
   const M = PEX.model(C, pexInitCtx(C, ctx, { id: o.init.id, dates: dates }));

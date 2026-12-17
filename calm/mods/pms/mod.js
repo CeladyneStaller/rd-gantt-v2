@@ -320,7 +320,8 @@ function pmsRows(C, ctx) {
       nameTitle: ro ? 'Show lineage' : 'Edit milestone',
       edit: (e) => { stop(e); if (ro) PGT.ped.lineage(C, ctx, 'milestone', ms.id); else PGT.ped.edit(C, ctx, 'milestone', ms.id); },
       rowClick: ro ? null : () => PGT.ped.edit(C, ctx, 'milestone', ms.id),
-      init: ini ? (ini.name || ini.id) : '—',
+      /* listed once, naming every initiative it is in (December 16, S-1 A) */
+      init: RD.msInitIds(ms).length > 1 ? F.list(RD.msInitIds(ms).map((x) => (P.initiatives || []).find((i) => i.id === x)).filter(Boolean).map((i) => i.name || i.id)) : ini ? (ini.name || ini.id) : '—',
       prod: prod ? (prod.name || prod.id) : '—',
       planned: fin(ms.plannedDate) ? date(ms.plannedDate) : '—',
       eff: effDay == null ? '—' : date(effDay),

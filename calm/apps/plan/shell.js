@@ -705,16 +705,20 @@ function APP_CTX(C) {
       const os = (P.objectives || []).filter((o) => o.initiativeId === i.id);
       return os.length ? os.some(objMatch) : initMatch(i);
     };
+    /* a milestone passes when it would under one of the initiatives it is in (December 16, S-2 A) */
     const msMatch = (m) => {
       if (!m) return false;
-      const ini = PLAN.byId(P, 'initiative', m.initiativeId);
-      const div = ini ? ini.divisionId : null;
-      if (f.unit && unitOf(div) !== f.unit) return false;
-      if (f.div && div !== f.div) return false;
-      if (f.prod && PLAN.msProduct(P, m) !== f.prod) return false;
       if (f.q && PLAN.msQuarter(m) !== f.q) return false;
       if (f.status && msBand(m.id) !== f.status) return false;
-      return true;
+      const ids = RD.msInitIds(m);
+      return (ids.length ? ids : [null]).some((iid) => {
+        const ini = PLAN.byId(P, 'initiative', iid);
+        const div = ini ? ini.divisionId : null;
+        if (f.unit && unitOf(div) !== f.unit) return false;
+        if (f.div && div !== f.div) return false;
+        if (f.prod && PLAN.msProduct(P, iid === m.initiativeId ? m : Object.assign({}, m, { initiativeId: iid })) !== f.prod) return false;
+        return true;
+      });
     };
     return { objMatch: objMatch, initMatch: initMatch, initHasMatch: initHasMatch, msMatch: msMatch };
   };
@@ -1058,6 +1062,8 @@ function planItemMs(C, id, at) {
   const tc = TENT.of(P, 'milestone', m.id);
   if (tc.status !== 'committed') tags.push(tc.status === 'dropped' ? 'Dropped' : 'Tentative');
   if (m.external) tags.push('External');   // external milestones (December 15)
+  const inis = RD.msInitIds(m).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean);   // in more than one initiative (December 16, S-1 A)
+  if (inis.length > 1) tags.push('In ' + inis.length + ' initiatives');
   const parts = [];
   if (tags.length) parts.push(T.status([], tags));
   parts.push(planItemScore(T, sc, achieved ? 'Achieved' : null, achieved ? (m.completedDate != null ? 'Done ' + F.dayAuto(m.completedDate, td) : 'Achieved') : m.plannedDate != null ? 'Pending, ' + (m.plannedDate === td ? 'due today' : F.rel(m.plannedDate, td)) : 'No planned date'));
@@ -1072,7 +1078,7 @@ function planItemMs(C, id, at) {
   return {
     kindLabel: 'Milestone', act: at.key === 'pms.edit' ? (ctx.ro ? 'Click to see its lineage' : 'Click to open in the editor') : '',
     code: PMS.number(P, m), name: m.name || m.id,
-    sub: (init ? init.name : 'No initiative') + (prod || model ? ', for ' + [prod ? prod.name : '', model ? model.name : ''].filter(Boolean).join(' ') : ''), parts: parts
+    sub: (inis.length > 1 ? F.list(inis.map((x) => x.name || x.id)) : init ? init.name : 'No initiative') + (prod || model ? ', for ' + [prod ? prod.name : '', model ? model.name : ''].filter(Boolean).join(' ') : ''), parts: parts
   };
 }
 function planItemInit(C, id) {
@@ -1084,7 +1090,7 @@ function planItemInit(C, id) {
   const sc = RD.rollupInitiative(i.id, P, em);
   const pe = casc && casc.initiativeProjectedEnd ? casc.initiativeProjectedEnd[i.id] : null;
   const objs = PLAN.byOrder((P.objectives || []).filter((o) => o.initiativeId === i.id));
-  const mss = (P.milestones || []).filter((m) => m.initiativeId === i.id).sort((a, b) => (a.plannedDate == null ? 1e9 : a.plannedDate) - (b.plannedDate == null ? 1e9 : b.plannedDate));
+  const mss = (P.milestones || []).filter((m) => RD.msInInit(m, i.id)).sort((a, b) => (a.plannedDate == null ? 1e9 : a.plannedDate) - (b.plannedDate == null ? 1e9 : b.plannedDate));   // shared ones too (December 16)
   const rows = objs.map((o) => {
     const es = PLAN.objEnd(C.D, o), s = RD.rollupObjective(o.id, P, em), t = PLAN.tone(RD.band(s));
     const started = o.plannedStart == null || o.plannedStart <= td;
@@ -1112,8 +1118,11 @@ function planItemInit(C, id) {
   if (rows.length) parts.push(T.rows(F.plural(objs.length, 'objective') + ', ' + F.plural(mss.length, 'milestone'), rows));
   const tc = TENT.of(P, 'initiative', i.id);
   if (tc.status !== 'committed') parts.unshift(T.status([], [tc.status === 'dropped' ? 'Dropped' : 'Tentative']));
+  /* layered initiatives (December 16): the ones under it, whose dates and objectives it takes in */
+  const subs = RD.initChildren(P, i.id), up = RD.initParentOf(P, i);
+  if (subs.length) parts.push(T.facts([{ k: 'Under it', v: F.list(subs.map((x) => x.name || x.id)) + '. ' + (subs.length > 1 ? 'Their' : 'Its') + ' dates and objectives count here too.' }]));
   const win = i.plannedStart != null && i.plannedEnd != null ? F.dayAuto(i.plannedStart, td) + ' to ' + F.dayAuto(i.plannedEnd, td) : '';
-  return { kindLabel: 'Initiative', code: i.id, name: i.name || i.id, sub: ['Initiative in ' + (div ? div.name || div.id : 'no division'), win].filter(Boolean).join(', '), parts: parts };
+  return { kindLabel: 'Initiative', code: i.id, name: i.name || i.id, sub: [(up ? 'Initiative under ' + (up.name || up.id) + ', in ' : 'Initiative in ') + (div ? div.name || div.id : 'no division'), win].filter(Boolean).join(', '), parts: parts };
 }
 function planItemDiv(C, id) {
   const ctx = C.ctx, P = ctx.P, em = ctx.em, td = ctx.today;

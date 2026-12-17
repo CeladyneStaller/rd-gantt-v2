@@ -175,6 +175,24 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
 - [x] Each list of checks in the editor names itself (`data-k="ped-<field>"`).
 - Tests: test/sc_tl_ext.js (Plan-A), test/audit_a3.js (the field lists), test/live/e2e.js "Export timeline and external milestones".
 
+## Layered initiatives and shared milestones (December 16, claude/gantt-marks-shared-milestones.md)
+- [x] Edit initiative: Sits under (`parentId`), the initiatives of its division as a tree, never itself or one under it
+      (`pedParentFix`); changing its Division drops it unless the new division holds it, and a save that moves it takes
+      the initiatives under it along (their objectives stay, the move warning says so).
+- [x] Edit milestone: Also in these initiatives (`alsoIn`), any division, never its own Initiative.
+- [x] Delete an initiative: the ones under it move up a level (`pedDeleteData`); its milestones shared with initiatives
+      that stay are kept, moved to the next one when it was theirs (`pedMsAllGone`). A shared milestone deleted from one of
+      its rows (Gantt, Structure, Edit initiative's list): Take it out of that one, or Delete it everywhere (`pedTakeOut`).
+- [x] Structure: an initiative under another nested under it, one indent a level, after its objectives and milestones;
+      a shared milestone under each initiative it is in, tagged In N initiatives; Add initiative under this one.
+- [x] Lineage: the initiatives above in the crumbs, the ones under among its children; a shared milestone's initiatives.
+- [x] Item cards: a milestone's every initiative (tag In N initiatives); an initiative under another says so, and Under it.
+- [x] Filters: a milestone shows wherever one of its initiatives does (S-2 A, `msMatch`); the Milestones tab lists it once,
+      naming every initiative it is in.
+- [x] Tentative goals: an initiative under a tentative or dropped one is so with it; commit, drop and their date shift
+      take in the initiatives under it.
+- Tests: test/sc_layers.js (Plan-A), test/init_layers.js, test/audit_a3.js (the field lists), test/live/e2e.js "Layered initiatives and shared milestones".
+
 ## For other modules
 - `ctx` contract documented at the top of `apps/plan/shell.js` (filters, rules, cascade, docs by kind).
 - `PED.open / lineage / del / milestoneStatus` documented at the top of `mods/ped/mod.js`.

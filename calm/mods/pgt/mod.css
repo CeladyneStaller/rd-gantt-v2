@@ -166,3 +166,21 @@ div.pgt-mk{cursor:default}
 .pgt-mk.ghost.ext::after{opacity:.7}
 .pgt-dot.dia.ext{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink);margin:0 2px}
 .pgt-lgmk.ext{background:var(--surface);box-shadow:0 0 0 2.5px var(--surface),0 0 0 4px var(--ink);margin:0 3px}
+/* What a row is (December 16, L-1): layers for a unit or another group, a square for a division, a bar for an initiative, a
+   circle for an objective, the diamond for a milestone, each in its status color; a ring for each level an initiative or an
+   objective sits under another of its kind (three at most), drawn like an external milestone's ring */
+.pgt-dot.k-div{width:9px;height:9px;border-radius:2px}
+.pgt-dot.k-init{width:15px;height:7px;border-radius:4px}
+.pgt-dot.t-gray{background:var(--muted)}
+.pgt-dot.lv2{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink);margin:0 3.5px}
+.pgt-dot.lv3{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink),0 0 0 5.5px var(--surface),0 0 0 7px var(--ink);margin:0 7px}
+.pgt-dot.lv4{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink),0 0 0 5.5px var(--surface),0 0 0 7px var(--ink),0 0 0 9px var(--surface),0 0 0 10.5px var(--ink);margin:0 10.5px}
+.pgt-dot.t-tent.lv2{box-shadow:inset 0 0 0 1.2px var(--accent),0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.pgt-dot.t-tent.lv3{box-shadow:inset 0 0 0 1.2px var(--accent),0 0 0 2px var(--surface),0 0 0 3.5px var(--ink),0 0 0 5.5px var(--surface),0 0 0 7px var(--ink)}
+.pgt-dot.t-tent.lv4{box-shadow:inset 0 0 0 1.2px var(--accent),0 0 0 2px var(--surface),0 0 0 3.5px var(--ink),0 0 0 5.5px var(--surface),0 0 0 7px var(--ink),0 0 0 9px var(--surface),0 0 0 10.5px var(--ink)}
+.pgt-ico{display:inline-flex;flex:none;width:15px;height:15px;color:var(--none)}
+.pgt-ico svg{display:block}
+.pgt-ico.t-ok{color:var(--ok)}.pgt-ico.t-warn{color:var(--warn)}.pgt-ico.t-bad{color:var(--bad)}.pgt-ico.t-none{color:var(--none)}.pgt-ico.t-tent{color:var(--accent)}.pgt-ico.t-gray{color:var(--muted)}
+/* a milestone in more than one initiative (December 16, S-1 A): the link mark beside its diamond */
+.pgt-share{display:inline-flex;flex:none;color:var(--muted)}
+.pgt-share svg{display:block}

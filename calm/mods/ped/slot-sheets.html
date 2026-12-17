@@ -347,9 +347,19 @@
     </sc-if>
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert">{{ui.sheetErr}}</div></sc-if>
   </div>
-  <div class="sh-foot">
-    <button data-help="ped.delAll" class="btn danger solid" type="button" onClick="{{ped.del.all}}">{{ped.del.allLabel}}</button>
-    <sc-if value="{{ped.del.hasOnly}}" hint-placeholder-val="{{true}}"><button data-help="ped.delOnly" class="btn danger" type="button" data-note="{{ped.del.onlyTitle}}" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button></sc-if>
-    <button data-help="ui.cancel" class="btn push" type="button" onClick="{{ped.del.cancel}}">Cancel</button>
-  </div>
+  <sc-if value="{{!ped.del.isShared}}" hint-placeholder-val="{{true}}">
+    <div class="sh-foot">
+      <button data-help="ped.delAll" class="btn danger solid" type="button" onClick="{{ped.del.all}}">{{ped.del.allLabel}}</button>
+      <sc-if value="{{ped.del.hasOnly}}" hint-placeholder-val="{{true}}"><button data-help="ped.delOnly" class="btn danger" type="button" data-note="{{ped.del.onlyTitle}}" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button></sc-if>
+      <button data-help="ui.cancel" class="btn push" type="button" onClick="{{ped.del.cancel}}">Cancel</button>
+    </div>
+  </sc-if>
+  <!-- a milestone in more than one initiative, deleted from one of its rows (December 16, S-1 A): out of that one, or everywhere -->
+  <sc-if value="{{ped.del.isShared}}" hint-placeholder-val="{{false}}">
+    <div class="sh-foot" data-k="ped-del-shared">
+      <button data-help="ped.delTakeOut" class="btn pri" type="button" onClick="{{ped.del.only}}">{{ped.del.onlyLabel}}</button>
+      <button data-help="ped.delEverywhere" class="btn danger" type="button" onClick="{{ped.del.all}}">{{ped.del.allLabel}}</button>
+      <button data-help="ui.cancel" class="btn push" type="button" onClick="{{ped.del.cancel}}">Cancel</button>
+    </div>
+  </sc-if>
 </sc-if>

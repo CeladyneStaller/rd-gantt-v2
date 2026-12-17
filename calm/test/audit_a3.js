@@ -1200,8 +1200,8 @@ s.step('Editor: fields per entity', () => {
     division: ['Name', 'Unit', 'Kind', 'Order'],
     product: ['Name', 'Division', 'Code', 'Product type', 'Order process', 'Order'],   // Order process: November 9; Product type: November 13
     model: ['Name', 'Product', 'Type', 'Order'],   // Type: December 7 (product types by model)
-    initiative: ['Name', 'Division', 'Description', 'Planned start', 'Planned end', 'Product', 'Model', 'Order'],
-    milestone: ['Name', 'Initiative', 'Planned date', 'Completed date', 'External', 'TRL achieved', 'MRL achieved', 'Order'],   // External: December 15
+    initiative: ['Name', 'Division', 'Sits under', 'Description', 'Planned start', 'Planned end', 'Product', 'Model', 'Order'],   // Sits under: December 16
+    milestone: ['Name', 'Initiative', 'Also in these initiatives', 'Planned date', 'Completed date', 'External', 'TRL achieved', 'MRL achieved', 'Order'],   // External: December 15; Also in: December 16
     objective: ['Statement', 'Division', 'Initiative', 'Quarter', 'Owners', 'Planned start', 'Planned end', 'Linked milestones', 'Starts after milestones', 'Product', 'Model', 'Customer orders', 'Order']   // Customer orders: November 9; Starts after milestones: December 15
   };
   Object.keys(want).forEach((t) => { NS.PED.open(s.c, s.c.ctx, t, null); s.render(); s.eq(t + ' fields', fieldLabels(), want[t]); closeSheets(); });
@@ -2398,7 +2398,7 @@ s.step('Gantt: hover actions (edit, add initiative, add objective, add milestone
   go('Gantt');
   const acts = (k) => s.vals.pgt.rows.find((r) => r.key === k).acts.map((a) => a.label);
   s.eq('division', acts('division:DIV-EL'), ['Edit division', 'Add initiative here', 'Delete division']);
-  s.eq('initiative', acts('initiative:INIT-EL-02'), ['Edit initiative', 'Add objective here', 'Add milestone here', 'Delete initiative']);
+  s.eq('initiative', acts('initiative:INIT-EL-02'), ['Edit initiative', 'Add objective here', 'Add milestone here', 'Add initiative under this one', 'Delete initiative']);   // Add initiative under this one: December 16
   s.eq('objective (Add objective under this one: layered OKRs, December 7)', acts('objective:OBJ-EL-2027Q1-01'), ['Edit objective', 'Add objective under this one', 'Delete objective']);
   s.eq('gates get none (Execution owns them)', acts('stagegate:SG-EL-2026Q4-01-1'), []);
   s.click('Add objective here', { within: 'initiative:INIT-EL-02' });

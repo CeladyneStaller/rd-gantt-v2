@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-16 · Initiatives in layers, and shared milestones
+apps: planning, my projects
+show: pgt.popAddInitUnder
+Each row on the Gantt now says what it is: layers for a unit or another group, a square for a division, a bar for an initiative, a circle for an objective and the diamond for a milestone, with a ring for each level an initiative or objective sits under another of its kind. A Rows line in the legend says so. An initiative can now sit under another in its own division, as many levels deep as needed: choose Sits under in Edit initiative, or Add initiative under this one on its row, in its details or in Structure. The one above stretches its bar and projected end to cover the ones under it, counts their objectives in its objective score, here and in My Projects, and takes them into its Export timeline; its target score stays its own. Deleting it moves the ones under it up a level, and moving it to another division takes them along. A milestone can now be in more than one initiative, in any division: tick them under Also in these initiatives in Edit milestone. It is listed under each, with a link mark, and counts in each one’s projected end and Export timeline. Delete on one of its rows takes it out of that initiative or deletes it everywhere.
+
 ## 2026-12-16 · Planning scores models as Product spec does
 apps: planning, product spec, execution, sales, my projects, orders
 quiet: yes

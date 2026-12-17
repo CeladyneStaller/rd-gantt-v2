@@ -1950,7 +1950,7 @@ const LIVE = false;
 const PRACTICE = true;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:8a06905b746278d9 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:29eb0143ef7b27bb — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -3358,6 +3358,94 @@ const RD = (function () { var module = { exports: {} };
   }
   // putting childId under parentId would make it sit under itself
   function okrWouldLoop(portfolio, childId, parentId) { return !!parentId && (parentId === childId || okrAncestors(portfolio, parentId).indexOf(childId) >= 0); }
+
+  // ---- layered initiatives (December 16) ------------------------------------
+  // An initiative can sit under another initiative of its own division: initiative.parentId (I-1 A). One whose
+  // parentId names itself, no initiative, or an initiative of another division sits directly under its division, and
+  // so does every initiative on a loop (data no editor makes), so the initiatives always form trees.
+  //   I-2 A: an initiative's projected end takes in the initiatives under it as the Gantt draws them (cascade, Stage 5).
+  //   I-3 A: its objective score takes in their objectives (objectivesInScope); its target score stays its own.
+  // An initiative under a tentative or dropped one is tentative or dropped with it (commitOf), as its objectives are.
+  function initByIdScan(portfolio, id) {
+    var inits = (portfolio && portfolio.initiatives) || [];
+    for (var i = 0; i < inits.length; i++) if (inits[i] && inits[i].id === id) return inits[i];
+    return null;
+  }
+  function initRawParent(portfolio, init, byId) {
+    if (!init || !init.parentId) return null;   // one under itself is on a loop of one (initParentScan)
+    var up = byId ? byId(init.parentId) : initByIdScan(portfolio, init.parentId);
+    return up && up.divisionId === init.divisionId ? up : null;
+  }
+  function initParentScan(portfolio, init, byId) {
+    var up = initRawParent(portfolio, init, byId);
+    if (!up) return null;
+    var seen = {}, cur = up;
+    while (cur && !seen[cur.id]) { if (cur.id === init.id) return null; seen[cur.id] = 1; cur = initRawParent(portfolio, cur, byId); }
+    return up;
+  }
+  // while a page draws (the engine memo), each initiative's parent is worked out once per list of initiatives
+  function initIndex(portfolio) {
+    var inits = (portfolio && portfolio.initiatives) || [], bg = bagOf(inits);
+    if (!bg) return null;
+    if (bg.initIdx) return bg.initIdx;
+    var ix = { byId: {}, par: {} }, byId = function (id) { return ix.byId[id] || null; };
+    for (var i = 0; i < inits.length; i++) if (inits[i] && inits[i].id != null && !ix.byId[inits[i].id]) ix.byId[inits[i].id] = inits[i];
+    for (var j = 0; j < inits.length; j++) { var x = inits[j]; if (x && x.id != null) { var up = initParentScan(portfolio, x, byId); ix.par[x.id] = up ? up.id : null; } }
+    return (bg.initIdx = ix);
+  }
+  function initById(portfolio, id) {
+    if (id == null || id === '') return null;
+    var ix = initIndex(portfolio);
+    return ix ? ix.byId[id] || null : initByIdScan(portfolio, id);
+  }
+  // the initiative it sits under, or null (directly under its division)
+  function initParentOf(portfolio, init) {
+    if (!init) return null;
+    var ix = initIndex(portfolio);
+    if (ix && ix.byId[init.id] === init) { var pid = ix.par[init.id]; return pid ? ix.byId[pid] : null; }
+    return initParentScan(portfolio, init);
+  }
+  // the ids of the initiatives above it, nearest first
+  function initAncestors(portfolio, id) {
+    var out = [], seen = {}, cur = initById(portfolio, id);
+    if (cur) seen[cur.id] = 1;
+    while (cur) { var up = initParentOf(portfolio, cur); if (!up || seen[up.id]) break; seen[up.id] = 1; out.push(up.id); cur = up; }   // parents never loop: the guard only keeps it safe
+    return out;
+  }
+  // 1 directly under its division, 2 under an initiative, 3 under one under an initiative, …
+  function initLevel(portfolio, id) { return initById(portfolio, id) ? initAncestors(portfolio, id).length + 1 : 0; }
+  // the initiatives directly under it, in the plan's own order
+  function initChildren(portfolio, id) {
+    var out = [], inits = (portfolio && portfolio.initiatives) || [];
+    for (var i = 0; i < inits.length; i++) { var up = initParentOf(portfolio, inits[i]); if (up && up.id === id && inits[i].id !== id) out.push(inits[i]); }
+    return out;
+  }
+  // it and every initiative under it, at any depth: { id: true }. keep(initiative) false leaves one out with all under it.
+  function initBranch(portfolio, id, keep) {
+    var out = {}, stack = [id];
+    if (id == null || id === '') return out;
+    out[id] = true;
+    while (stack.length) {
+      var kids = initChildren(portfolio, stack.pop());
+      for (var i = 0; i < kids.length; i++) { var k = kids[i]; if (!out[k.id] && (!keep || keep(k))) { out[k.id] = true; stack.push(k.id); } }
+    }
+    return out;
+  }
+  // putting childId under parentId would make it sit under itself
+  function initWouldLoop(portfolio, childId, parentId) { return !!parentId && (parentId === childId || initAncestors(portfolio, parentId).indexOf(childId) >= 0); }
+
+  // ---- a milestone in more than one initiative (December 16, S-1 A) -----------
+  // milestone.initiativeId is its home, the initiative it was made in (its number, its place in the Milestones tab);
+  // milestone.alsoIn lists the others it is in, of any division (S-4 A). It counts in each one's projected end (S-2 A).
+  function msInitIds(m) {
+    var out = [];
+    if (!m) return out;
+    if (m.initiativeId) out.push(m.initiativeId);
+    var a = Array.isArray(m.alsoIn) ? m.alsoIn : [];
+    for (var i = 0; i < a.length; i++) if (a[i] && typeof a[i] === 'string' && out.indexOf(a[i]) < 0) out.push(a[i]);
+    return out;
+  }
+  function msInInit(m, initId) { return !!m && !!initId && (m.initiativeId === initId || (Array.isArray(m.alsoIn) && m.alsoIn.indexOf(initId) >= 0)); }
   // a feeding KPI's weight: its target when that is a non-zero number, else 1
   function okrFeedWeight(kpi, kpis) {
     if (!kpi) return 1;
@@ -3479,7 +3567,14 @@ const RD = (function () { var module = { exports: {} };
   function commitOf(portfolio, kind, itemId) {
     var own = commitRecord(portfolio, kind, itemId);
     var st = own && (own.status === 'tentative' || own.status === 'dropped') ? own.status : 'committed';
-    if (kind !== 'initiative') {
+    if (kind === 'initiative') {
+      /* layered initiatives (December 16): under a tentative or dropped initiative, with it, as its objectives are */
+      var up = initParentOf(portfolio, initById(portfolio, itemId));
+      if (up) {
+        var pu = commitOf(portfolio, 'initiative', up.id);
+        if (pu.status === 'dropped' || (pu.status === 'tentative' && st !== 'dropped')) return { status: pu.status, rec: pu.rec, inherited: true, from: up.id };
+      }
+    } else {
       var list = (portfolio && (kind === 'milestone' ? portfolio.milestones : portfolio.objectives)) || [], parent = null;
       for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === itemId) { parent = list[j].initiativeId || null; break; }
       if (parent) {
@@ -3501,7 +3596,11 @@ const RD = (function () { var module = { exports: {} };
     var real = function (o) { return isCommitted(portfolio, 'objective', o.id); };   // tentative goals stay out (December 4)
     switch (entityType) {
       case 'objective':  return objs.filter(function (o) { return o.id === entityId; });
-      case 'initiative': return objs.filter(function (o) { return o.initiativeId === entityId && !ownOut(portfolio, 'objective', o.id); });
+      case 'initiative': {
+        /* with every initiative under it (I-3 A); one tentative or dropped by a record of its own stays out, with all under it */
+        var br = initBranch(portfolio, entityId, function (x) { return !ownOut(portfolio, 'initiative', x.id); });
+        return objs.filter(function (o) { return !!br[o.initiativeId] && !ownOut(portfolio, 'objective', o.id); });
+      }
       case 'division':   return objs.filter(function (o) { return o.divisionId === entityId && real(o); });
       case 'unit':       return objs.filter(function (o) { return unitIdOfDivision(o.divisionId, portfolio) === entityId && real(o); });
       case 'company':    return objs.filter(real);
@@ -4309,18 +4408,46 @@ const RD = (function () { var module = { exports: {} };
     miles.forEach(function (m) { liftMilestone(m.id); });
 
     // Stage 5: initiative projected end + headline slip
-    var initProjEnd = {}, slip = {};
+    var initProjEnd = {}, slip = {}, ownWork = {}, ownObj = {};
     inits.forEach(function (I) {
-      var vals = [I.plannedEnd];
-      miles.forEach(function (m) { if (m.initiativeId === I.id) vals.push(effective[m.id]); });
+      var vals = [I.plannedEnd], work = -Infinity;
+      var add = function (v) { vals.push(v); if (isFinite(v) && v > work) work = v; };
+      miles.forEach(function (m) { if (msInInit(m, I.id)) add(effective[m.id]); });   // every initiative it is in (S-2 A)
       objs.forEach(function (o) {
-        if (o.initiativeId === I.id && (!o.milestoneIds || o.milestoneIds.length === 0)) {
-          vals.push(projEnd[o.id]);
-        }
+        if (o.initiativeId !== I.id) return;
+        ownObj[I.id] = true;
+        if (!o.milestoneIds || o.milestoneIds.length === 0) add(projEnd[o.id]);
       });
       var pe = Math.max.apply(null, vals);
       initProjEnd[I.id] = pe;
       slip[I.id] = pe - I.plannedEnd;
+      ownWork[I.id] = work;   // the end of its own work, its planned end left out
+    });
+    /* layered initiatives (December 16, I-2 A): an initiative ends no sooner than the initiatives under it, as the Gantt
+       draws their bars. One with objectives under it and no KPIs of its own ends with its work, however far its planned
+       end runs; one with KPIs of its own, or no objectives under it, keeps its planned end too. */
+    var hostsKpi = {};
+    ((portfolio && portfolio.kpis) || []).forEach(function (k) { if (k && k.hostType === 'initiative' && k.hostId != null) hostsKpi[k.hostId] = 1; });
+    var drawn = {};
+    function drawnEnd(I, depth) {   // [the day its bar is drawn to, whether an objective is under it]
+      if (drawn[I.id]) return drawn[I.id];
+      var r = drawn[I.id] = [ownWork[I.id] != null ? ownWork[I.id] : -Infinity, !!ownObj[I.id]];
+      var kids = depth < 64 ? initChildren(portfolio, I.id) : [];
+      for (var k = 0; k < kids.length; k++) {
+        var x = drawnEnd(kids[k], depth + 1);
+        if (x[0] > r[0]) r[0] = x[0];
+        if (x[1]) r[1] = true;
+      }
+      if ((hostsKpi[I.id] || !r[1]) && isFinite(I.plannedEnd) && !(r[0] >= I.plannedEnd)) r[0] = I.plannedEnd;
+      return r;
+    }
+    inits.forEach(function (I) {
+      var pe = initProjEnd[I.id], kids = initChildren(portfolio, I.id);
+      for (var k = 0; k < kids.length; k++) {
+        var e = drawnEnd(kids[k], 1)[0];
+        if (isFinite(e) && (!isFinite(pe) || e > pe)) pe = e;
+      }
+      if (pe !== initProjEnd[I.id]) { initProjEnd[I.id] = pe; slip[I.id] = pe - I.plannedEnd; }
     });
 
     return {
@@ -7130,6 +7257,8 @@ const RD = (function () { var module = { exports: {} };
     keyResultOwnScore: keyResultOwnScore,
     okrParentOf: okrParentOf, okrIsLinked: okrIsLinked, okrKrLinks: okrKrLinks, okrKrParts: okrKrParts, okrFeedWeight: okrFeedWeight,
     okrChildren: okrChildren, okrAncestors: okrAncestors, okrWouldLoop: okrWouldLoop, okrDropLinks: okrDropLinks,
+    initParentOf: initParentOf, initAncestors: initAncestors, initLevel: initLevel, initChildren: initChildren, initBranch: initBranch,
+    initWouldLoop: initWouldLoop, msInitIds: msInitIds, msInInit: msInInit,
     milestoneEffectiveWeights: milestoneEffectiveWeights,
     milestoneStepContribution: milestoneStepContribution,
     milestoneKrScore: milestoneKrScore,

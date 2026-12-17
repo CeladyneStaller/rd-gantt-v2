@@ -30,7 +30,7 @@ function pstOrdTag(o) {
 const PST_MI_HKEYS = {
   'Edit': 'pst.miEdit', 'Add objective under this one': 'pst.miAddUnder', 'Change link…': 'pst.miChangeLink',
   'Link to the objective above…': 'pst.miLinkAbove', 'Unlink from the key results above': 'pst.miUnlink', 'Move to the top level': 'pst.miToTop',
-  'Put it under another objective…': 'pst.miPutUnder', 'Add initiative': 'pst.miAddInit', 'Add product': 'pst.miAddProduct',
+  'Put it under another objective…': 'pst.miPutUnder', 'Add initiative': 'pst.miAddInit', 'Add initiative under this one': 'pst.miAddInitUnder', 'Add product': 'pst.miAddProduct',
   'Add model': 'pst.miAddModel', 'Add objective': 'pst.miAddObj', 'Add milestone': 'pst.miAddMs', 'Resume': 'pst.miResume',
   'Pause': 'pst.miPause', 'Deprioritize': 'pst.miDeprioritize', 'Mark achieved': 'pst.miAchieved', 'Reopen milestone': 'pst.miReopen',
   'Open in Sales': 'pst.miOpenApp', 'Open in Execution': 'pst.miOpenApp', 'Open in Product spec': 'pst.miOpenSpec',
@@ -52,7 +52,10 @@ function pstMenu(C, ctx, ent, rec, where) {
   if (!ctx.ro) {
     if (ent === 'division') { btn('Add initiative', () => PED.open(C, ctx, 'initiative', null, { parentId: id })); btn('Add product', () => PED.open(C, ctx, 'product', null, { parentId: id })); }
     if (ent === 'product') btn('Add model', () => PED.open(C, ctx, 'model', null, { parentId: id }));
-    if (ent === 'initiative') { btn('Add objective', () => PED.open(C, ctx, 'objective', null, { parentId: id })); btn('Add milestone', () => PED.open(C, ctx, 'milestone', null, { parentId: id })); }
+    if (ent === 'initiative') {
+      btn('Add objective', () => PED.open(C, ctx, 'objective', null, { parentId: id })); btn('Add milestone', () => PED.open(C, ctx, 'milestone', null, { parentId: id }));
+      btn('Add initiative under this one', () => PED.open(C, ctx, 'initiative', null, { parentId: rec.divisionId, prefill: { divisionId: rec.divisionId, parentId: id } }));   // layered initiatives (December 16)
+    }
     if (ent === 'milestone') {
       const st = PLAN.msState(ctx.P, id);
       const paused = !!(st && (st.status === 'paused' || st.status === 'deprioritized'));
@@ -69,7 +72,9 @@ function pstMenu(C, ctx, ent, rec, where) {
   if (ent === 'model') link('Open in Product spec', 'Spec-A.dc.html', () => C.handoff({ app: 'spec', model: id }));
   PTG.menuItems(C, ctx, ent, id).forEach((x) => btn(x[0], x[1]));   // tentative goals (December 4)
   btn('Show lineage', () => PED.lineage(C, ctx, ent, id));
-  if (!ctx.ro) btn('Delete', () => PED.del(C, ctx, ent, id), true);
+  /* a milestone in more than one initiative is listed under each ('in:<initiative>'): its Delete offers to take it out of that one */
+  const at = ent === 'milestone' && where && where.indexOf('in:') === 0 ? where.slice(3) : null;
+  if (!ctx.ro) btn('Delete', () => PED.del(C, ctx, ent, id, at ? { at: at } : undefined), true);
   return {
     menuOpen: open, menuExp: open ? 'true' : 'false', menuWrap: open ? 'anchor above' : 'anchor',
     menuLabel: 'More actions for ' + PLAN.nameOf(rec), toggleMenu: () => C.toggleMenu(mid), items: items
@@ -191,19 +196,31 @@ function pstHier(C, ctx) {
     }
     return true;
   };
+  /* layered initiatives (December 16): an initiative under another is nested under it, after its objectives and
+     milestones, one indent a level; it shows when it, or one under it, does. One whose initiative above doesn't show
+     is listed at the top. */
+  const showsMemo = {};
+  const showsDeep = (i) => {
+    if (Object.prototype.hasOwnProperty.call(showsMemo, i.id)) return showsMemo[i.id];
+    showsMemo[i.id] = false;   // a loop stops here
+    return (showsMemo[i.id] = initShows(i) || RD.initChildren(P, i.id).some(showsDeep));
+  };
   const irows = [];
-  const initList = PLAN.byOrder((P.initiatives || []).filter(initShows));
-  initList.forEach((i) => {
+  const initList = PLAN.byOrder((P.initiatives || []).filter((i) => showsDeep(i) && !(RD.initParentOf(P, i) && showsDeep(RD.initParentOf(P, i)))));
+  const initRow = (i, lv) => {
     const dv = PLAN.byId(P, 'division', i.divisionId);
     /* its leading score (December 15, I-3 A): the target score once a target has a reading, banded by its pace; else its
        objectives' score. The other one is named under it. */
     const ip = ISCORE.of(C, i.id, P, ctx.em, ctx.today);
     const sc = ip ? ip.score : RD.rollupInitiative(i.id, P, ctx.em);
     const b = ip ? ip.band : RD.band(sc);
-    const kids = objsOf(i).length + (P.milestones || []).filter((m) => m.initiativeId === i.id).length;
+    const subs = PLAN.byOrder(RD.initChildren(P, i.id).filter(showsDeep));
+    const kids = objsOf(i).length + (P.milestones || []).filter((m) => RD.msInInit(m, i.id)).length + subs.length;
     const t = tog('i:' + i.id, i.name || i.id, kids > 0);
+    const off = lv * 30;   // its level's indent
     irows.push(Object.assign({
       isInit: true, isObj: false, isMs: false, id: i.id, name: i.name || i.id, cls: 'pst-prow',
+      iNested: lv > 0, iStyle: lv > 0 ? 'padding-left: ' + off + 'px' : '', msStyle: '', hasShared: false, sharedTag: '', sharedTitle: '',
       div: dv ? dv.name : 'No division',
       when: i.plannedStart != null || i.plannedEnd != null ? F.dayAuto(i.plannedStart, ctx.today) + ' to ' + F.dayAuto(i.plannedEnd, ctx.today) : '—',
       hasScore: sc != null, score: F.score(sc), scoreCls: 'num strong tx-' + PLAN.tone(b),
@@ -218,9 +235,10 @@ function pstHier(C, ctx) {
     const objRow = (o, depth, upO, extra) => {
       const ob = ctx.objBand(o.id);
       const nest = typeof PLYR !== 'undefined' ? PLYR.nestCell(C, ctx, o, depth, upO, i.divisionId) : { indStyle: 'gap: 4px 10px', div: '' };
+      if (off) nest.indStyle = 'gap: 4px 10px; padding-left: ' + (34 + depth * 30 + off) + 'px';   // under an initiative under another
       const cls = 'pst-crow' + (depth ? ' pst-nest' : '') + (extra ? ' ' + extra : '');
       irows.push(Object.assign({
-        isInit: false, isObj: true, isMs: false, id: o.id, name: o.statement || o.id, cls: cls,
+        isInit: false, isObj: true, isMs: false, id: o.id, name: o.statement || o.id, cls: cls, iNested: false, iStyle: '', msStyle: '', hasShared: false, sharedTag: '', sharedTitle: '',
         when: o.quarter ? F.q(o.quarter) : 'No quarter', hasScore: false, score: '', scoreCls: '',
         lineage: lineage('objective', o.id), dmdCls: ''
       }, pstBandCell(ob), pstTent(C, ctx, 'objective', o, cls), pstEndBadge(ctx, o), pstXDiv(ctx, o), pstOrdTag(o), nest, pstMenu(C, ctx, 'objective', o, extra === 'pst-ptr' ? 'ptr' : depth ? 'in:' + upO.id : '')));
@@ -236,7 +254,8 @@ function pstHier(C, ctx) {
       if (typeof PLYR !== 'undefined' && PLYR.pointer(ctx, o, shownIds)) { objRow(o, 0, null, 'pst-ptr'); return; }
       nestFrom(o, 0, null, { [o.id]: 1 });
     });
-    PLAN.byOrder((P.milestones || []).filter((m) => m.initiativeId === i.id)).forEach((m) => {
+    PLAN.byOrder((P.milestones || []).filter((m) => RD.msInInit(m, i.id))).forEach((m) => {   // a milestone under each initiative it is in (S-1 A)
+      const inis = RD.msInitIds(m).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean);
       const st = PLAN.msState(P, m.id);
       const done = RD.milestoneAchieved(m, ctx.em);
       const paused = !done && !!(st && (st.status === 'paused' || st.status === 'deprioritized'));
@@ -244,17 +263,21 @@ function pstHier(C, ctx) {
       const cell = done ? { stCls: 'st t-ok', stWord: 'Achieved' } : paused ? { stCls: 'st t-none', stWord: st.status === 'paused' ? 'Paused' : 'Deprioritized' } : pstBandCell(mb);
       irows.push(Object.assign({
         isInit: false, isObj: false, isMs: true, id: m.id, name: m.name || m.id, cls: 'pst-crow' + (paused ? ' pst-dim' : ''),
+        iNested: false, iStyle: '', msStyle: off ? 'padding-left: ' + (34 + off) + 'px' : '',
+        hasShared: inis.length > 1, sharedTag: 'In ' + inis.length + ' initiatives', sharedTitle: 'In ' + F.list(inis.map((x) => x.name || x.id)) + '. One milestone: its date and status are the same in each.',
         div: '', when: m.plannedDate != null ? F.dayAuto(m.plannedDate, ctx.today) : 'No date', hasScore: false, score: '', scoreCls: '',
         lineage: lineage('milestone', m.id), dmdCls: 'ped-dmd ' + F.tone(paused ? 'none' : PLAN.tone(mb)) + (m.external ? ' ext' : ''),
         hasExt: !!m.external,   // external milestones (December 15): tagged; the partner is in its card
         hasEnd: false, endText: '', endCls: '', endTitle: '', hasX: false, xText: '', xTitle: ''
-      }, cell, done ? pstTentNone() : pstTent(C, ctx, 'milestone', m, 'pst-crow'), pstMenu(C, ctx, 'milestone', m)));
+      }, cell, done ? pstTentNone() : pstTent(C, ctx, 'milestone', m, 'pst-crow'), pstMenu(C, ctx, 'milestone', m, inis.length > 1 ? 'in:' + i.id : '')));
     });
-  });
+    subs.forEach((x) => initRow(x, lv + 1));   // the initiatives under it
+  };
+  initList.forEach((i) => initRow(i, 0));
   const canEdit = !ctx.ro;
   const nPaused = RD.pausedMilestoneIds(P.milestoneState, P.milestones || []).length;
   const prodIds = prodList.filter((p) => (P.models || []).some((m) => m.productId === p.id)).map((p) => p.id);
-  const initIds = initList.map((i) => i.id);
+  const initIds = (P.initiatives || []).filter(showsDeep).map((i) => i.id);   // every initiative shown, those under others too
   const prodAllClosed = prodIds.length > 0 && prodIds.every((id) => col['p:' + id]);
   const initAllClosed = initIds.length > 0 && initIds.every((id) => col['i:' + id]);
   return {

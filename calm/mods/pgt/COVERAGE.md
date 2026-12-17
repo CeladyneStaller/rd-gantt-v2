@@ -126,6 +126,24 @@ objectives still." Tests: `test/sc_okr.js` (Plan-A, "the Gantt" steps), the live
 - [x] Cascade: an objective starts no sooner than the milestones it starts after are in hand (rdcore.js; test/ms_waits.js).
 - Tests: test/sc_tl_ext.js (Plan-A), test/ms_waits.js, test/live/e2e.js "Export timeline and external milestones".
 
+## Row marks, layered initiatives and shared milestones (December 16, claude/gantt-marks-shared-milestones.md)
+- [x] Row marks (L-1, Corey's): layers for a unit or another group, a square for a division (or a group by division), a
+      bar for an initiative (or a group by initiative), a circle for an objective, the diamond for a milestone; a ring for
+      each level an initiative sits under another initiative (`RD.initLevel`) or an objective under another objective
+      (`RD.okrAncestors`), three at most (`pgtMarks`, `.pgt-dot.k-div|k-init|lv2..lv4`, `.pgt-ico`). A Rows line in the
+      legend (L-2 A: the label column and the legend only).
+- [x] Layered initiatives (I-1 A): a division lists the initiatives directly under it; an initiative lists the ones under
+      it after its own work. Its bar covers theirs as they are drawn (I-2 A: geometry over `RD.initBranch`, then each one
+      under it, which ends with its work, or on its own dates when it has KPIs of its own or no objectives; the cascade
+      the same); a filtered initiative shows while one under it does, and one whose objectives are all under others
+      shows only through them. Collapse to Initiatives keeps every level in view ('work'). Row: Add initiative under
+      this one; details: Initiative under X, Above it, Under it (with counts), Add initiative under it.
+- [x] Shared milestones (S-1 A): listed under each initiative it is in (`RD.msInInit`), keyed `milestone:<id>@<init>`
+      after its home row; a link mark naming the others; the mark's title and its details name them all (In); a legend
+      line while one is drawn; Delete on one of its rows offers to take it out of that initiative or delete it everywhere.
+- [x] Details' placement counts a fact's wrapped lines (a long one ran the details past the chart's foot).
+- Tests: test/init_layers.js (the engine), test/sc_layers.js (Plan-A), test/live/e2e.js "Layered initiatives and shared milestones".
+
 ## Computed values (Gantt and milestone parts of §17)
 - [x] Bands (80 / 65), objective, initiative, division and set scores — `RD.rollup*`, `RD.setScore`, `ctx.objBand` / `ctx.msBand`.
 - [x] Milestone achieved: completed date, or score ≥ 100 (`RD.milestoneAchieved`).

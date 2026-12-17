@@ -919,6 +919,85 @@ add('Export timeline and external milestones: External and its partner reach the
   await r.close();
 });
 
+/* Row marks, layered initiatives and shared milestones (December 16, claude/gantt-marks-shared-milestones.md): every row's
+   mark as drawn; Sits under and Add initiative under this one through the real editor to the broker, the rings and the
+   nesting they draw; Also in these initiatives to the broker, the milestone listed under both with its link mark; taken
+   out of one from its row there; after a reload, all of it read back from the broker. */
+add('Layered initiatives and shared milestones: Sits under and Also in reach the broker; the marks, rings, nesting and link mark drawn; one taken out of an initiative', async () => {
+  const r = await page(FILES.planning + '?tab=gantt');
+  await r.page.waitForLoadState('networkidle');
+  const p = r.page;
+  const pop = p.locator('[data-k="gantt-details"]'), editor = p.locator('[aria-label="Editor"]');
+  const bar = (item) => p.locator('button.pgt-bar[data-item="' + item + '"]');
+  const rowOf = (key) => p.locator('.pgt-row[data-k="' + key + '"]');
+  const dotOf = (key) => rowOf(key).locator('.pgt-lab .pgt-dot').first();
+  const port = async () => (await broker.get('portfolio')).doc;
+  const order = () => p.evaluate(() => [...document.querySelectorAll('.pgt-row[data-k]')].map((el) => el.getAttribute('data-k')));
+  const sitsUnder = editor.locator('label.fld', { hasText: /^Sits under/ }).locator('select');   // its name reads the choice too
+  await bar('init:INIT-FC-02').waitFor({ timeout: 20000 });
+  /* L-1: what each row is, as drawn */
+  T.eq('a unit: layers, no dot', [await rowOf('grp:unit:UNIT-TECHNI').locator('.pgt-ico svg').count(), await rowOf('grp:unit:UNIT-TECHNI').locator('.pgt-dot').count()], [1, 0]);
+  const box = (loc) => loc.evaluate((el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height), getComputedStyle(el).borderTopLeftRadius, getComputedStyle(el).boxShadow]; });
+  T.eq('a division: a square', (await box(dotOf('division:DIV-FC'))).slice(0, 3), [9, 9, '2px']);
+  T.eq('an initiative: a bar, no ring', await box(dotOf('initiative:INIT-FC-02')), [15, 7, '4px', 'none']);
+  T.eq('an objective: a circle', (await box(dotOf('objective:OBJ-FC-2026Q4-02'))).slice(0, 3), [8, 8, '50%']);
+  T.ok(await p.locator('[data-k="gantt-rows-legend"]').isVisible() && /Initiative: one ring for each level under another/.test(await p.locator('[data-k="gantt-rows-legend"]').innerText()), 'the legend’s Rows line');
+  /* I-1 A: Low-humidity durability under Roll-to-roll membrane scale-up, through Edit initiative */
+  await bar('init:INIT-FC-02').click();
+  await pop.getByRole('button', { name: 'Edit initiative' }).click();
+  await sitsUnder.selectOption('INIT-FC-01');
+  await editor.getByRole('button', { name: 'Save initiative', exact: true }).click();
+  await live.waitFor(async () => { const i = ((await port()).initiatives || []).find((x) => x.id === 'INIT-FC-02'); return !!i && i.parentId === 'INIT-FC-01'; }, { timeout: 10000, what: 'Sits under on the broker' });
+  T.eq('portfolio PUTs only, accepted', [...new Set(puts(r).map((x) => x.path + ' ' + x.status))], ['/state/portfolio 200']);
+  await p.waitForFunction(() => { const d = document.querySelector('.pgt-row[data-k="initiative:INIT-FC-02"] .pgt-lab .pgt-dot'); return d && d.classList.contains('lv2'); }, null, { timeout: 10000 });
+  const one = (await box(dotOf('initiative:INIT-FC-02')))[3];
+  T.ok(/0px 0px 0px 2px, .*0px 0px 0px 3\.5px$/.test(one), 'one ring, as an external milestone’s: ' + one);
+  let k = await order();
+  T.ok(k.indexOf('initiative:INIT-FC-01') < k.indexOf('initiative:INIT-FC-02') && k.indexOf('initiative:INIT-FC-02') < k.indexOf('division:DIV-EL'), 'drawn under Roll-to-roll, in Fuel Cell');
+  /* Add initiative under this one, on its row: a third level, two rings */
+  await rowOf('initiative:INIT-FC-02').hover();
+  await rowOf('initiative:INIT-FC-02').getByRole('button', { name: 'Add initiative under this one', exact: true }).click();
+  T.eq('the editor: under Low-humidity durability', await sitsUnder.inputValue(), 'INIT-FC-02');
+  await editor.getByLabel('Name', { exact: true }).fill('Humidity chamber upgrade');
+  await editor.getByLabel('Planned start', { exact: true }).fill('2026-11-02');
+  await editor.getByLabel('Planned end', { exact: true }).fill('2027-01-29');
+  await editor.getByRole('button', { name: 'Add initiative', exact: true }).click();
+  let added = null;
+  await live.waitFor(async () => { added = ((await port()).initiatives || []).find((x) => x.name === 'Humidity chamber upgrade'); return !!added; }, { timeout: 10000, what: 'the new initiative on the broker' });
+  T.eq('saved under it, in Fuel Cell', [added.parentId, added.divisionId], ['INIT-FC-02', 'DIV-FC']);
+  await p.waitForFunction((id) => { const d = document.querySelector('.pgt-row[data-k="initiative:' + id + '"] .pgt-lab .pgt-dot'); return d && d.classList.contains('lv3'); }, added.id, { timeout: 10000 });
+  const two = (await box(dotOf('initiative:' + added.id)))[3];
+  T.ok((two.match(/0px 0px 0px/g) || []).length === 4, 'two rings: ' + two);
+  /* S-1 A: Pilot line ready for customer audit also in Tera component lock, through Edit milestone */
+  const PILOT = 'MS-FC-01-01';
+  await p.locator('button.pgt-mk[data-item="ms:' + PILOT + '"]').first().click();
+  await pop.getByRole('button', { name: 'Edit milestone' }).click();
+  await editor.locator('[data-k="ped-alsoIn"]').getByRole('checkbox', { name: /^Tera component lock/ }).check();
+  await editor.getByRole('button', { name: 'Save milestone', exact: true }).click();
+  await live.waitFor(async () => { const m = ((await port()).milestones || []).find((x) => x.id === PILOT); return !!m && JSON.stringify(m.alsoIn) === JSON.stringify(['INIT-EL-01']); }, { timeout: 10000, what: 'Also in on the broker' });
+  await rowOf('milestone:' + PILOT + '@INIT-EL-01').waitFor({ timeout: 10000 });
+  k = await order();
+  T.ok(k.indexOf('milestone:' + PILOT) > k.indexOf('initiative:INIT-FC-01') && k.indexOf('milestone:' + PILOT + '@INIT-EL-01') > k.indexOf('initiative:INIT-EL-01'), 'listed under both initiatives');
+  T.eq('its link marks', [await rowOf('milestone:' + PILOT).locator('.pgt-share').getAttribute('aria-label'), await rowOf('milestone:' + PILOT + '@INIT-EL-01').locator('.pgt-share').getAttribute('aria-label')], ['Also in Tera component lock', 'Also in Roll-to-roll membrane scale-up']);
+  await waitText(r, 'Milestone in more than one initiative, listed under each');
+  /* from Tera component lock's row: take it out of that one */
+  await rowOf('milestone:' + PILOT + '@INIT-EL-01').hover();
+  await rowOf('milestone:' + PILOT + '@INIT-EL-01').getByRole('button', { name: 'Delete milestone', exact: true }).click();
+  await editor.getByRole('button', { name: 'Take it out of Tera component lock', exact: true }).click();
+  await live.waitFor(async () => { const m = ((await port()).milestones || []).find((x) => x.id === PILOT); return !!m && m.initiativeId === 'INIT-FC-01' && (m.alsoIn || []).length === 0; }, { timeout: 10000, what: 'taken out on the broker' });
+  await p.waitForFunction((key) => !document.querySelector('.pgt-row[data-k="' + key + '"]'), 'milestone:' + PILOT + '@INIT-EL-01', { timeout: 10000 });
+  T.ok(await rowOf('milestone:' + PILOT).count() === 1, 'still under Roll-to-roll');
+  /* read back from the broker */
+  await p.reload();
+  await p.waitForLoadState('networkidle');
+  await bar('init:INIT-FC-02').waitFor({ timeout: 20000 });
+  await p.waitForFunction((id) => { const d = document.querySelector('.pgt-row[data-k="initiative:' + id + '"] .pgt-lab .pgt-dot'); return d && d.classList.contains('lv3'); }, added.id, { timeout: 10000 });
+  T.ok(true, 'after a reload: the third level, two rings');
+  T.eq('Planning wrote only the portfolio', [...new Set(stateWrites(r).map((x) => x.path))], ['/state/portfolio']);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
 add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   const r = await page(FILES.execution + '?division=DIV-FC&objective=OBJ-EL-2026Q4-01');
   await waitText(r, 'Loaded Electrolyzer.');

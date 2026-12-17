@@ -26,8 +26,8 @@ const PED_SCHEMA = {
   division: [['name', 'Name', 'text'], ['unitId', 'Unit', 'ref:unit?'], ['kind', 'Kind', 'kind'], ['order', 'Order', 'number']],
   product: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['code', 'Code', 'code'], ['kind', 'Product type', 'ptype'], ['orderProcessId', 'Order process', 'process'], ['order', 'Order', 'number']],
   model: [['name', 'Name', 'text'], ['productId', 'Product', 'ref:product'], ['kind', 'Type', 'mtype'], ['order', 'Order', 'number']],
-  initiative: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['desc', 'Description', 'area'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['order', 'Order', 'number']],
-  milestone: [['name', 'Name', 'text'], ['initiativeId', 'Initiative', 'ref:initiative'], ['plannedDate', 'Planned date', 'date'], ['completedDate', 'Completed date', 'date'], ['external', 'External', 'external'], ['trl', 'TRL achieved', 'number'], ['mrl', 'MRL achieved', 'number'], ['order', 'Order', 'number']],
+  initiative: [['name', 'Name', 'text'], ['divisionId', 'Division', 'ref:division'], ['parentId', 'Sits under', 'parentInit'], ['desc', 'Description', 'area'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['order', 'Order', 'number']],
+  milestone: [['name', 'Name', 'text'], ['initiativeId', 'Initiative', 'ref:initiative'], ['alsoIn', 'Also in these initiatives', 'alsoIn'], ['plannedDate', 'Planned date', 'date'], ['completedDate', 'Completed date', 'date'], ['external', 'External', 'external'], ['trl', 'TRL achieved', 'number'], ['mrl', 'MRL achieved', 'number'], ['order', 'Order', 'number']],
   objective: [['statement', 'Statement', 'text'], ['divisionId', 'Division', 'ref:division'], ['initiativeId', 'Initiative', 'ref:initiative'], ['quarter', 'Quarter', 'quarter'], ['owner', 'Owners', 'owners'], ['plannedStart', 'Planned start', 'date'], ['plannedEnd', 'Planned end', 'date'], ['milestoneIds', 'Linked milestones', 'milestones'], ['waitsFor', 'Starts after milestones', 'waits'], ['productId', 'Product', 'ref:product?'], ['modelId', 'Model', 'ref:model?'], ['orders', 'Customer orders', 'orders'], ['order', 'Order', 'number']]
 };
 const PED_STATS = [['average', 'Average'], ['median', 'Median'], ['stddev', 'Std dev'], ['cv', 'CV %'], ['range', 'Range'], ['max', 'Max'], ['min', 'Min']];
@@ -62,6 +62,8 @@ function pedDraftFrom(type, rec, P) {
     else if (kind === 'owners') d[k] = RD.ownersOf(rec).slice();
     else if (kind === 'milestones') d[k] = Array.isArray(v) ? v.slice() : [];
     else if (kind === 'waits') d[k] = Array.isArray(v) ? v.slice() : [];
+    else if (kind === 'alsoIn') d[k] = RD.msInitIds({ alsoIn: v }).filter((x) => pedHas(P, 'initiative', x) && x !== rec.initiativeId);   // December 16, S-1 A
+    else if (kind === 'parentInit') d[k] = typeof v === 'string' && pedHas(P, 'initiative', v) ? v : '';   // December 16, I-1 A
     else if (kind === 'external') { d.external = !!rec.external; d.partner = typeof rec.partner === 'string' ? rec.partner : ''; }
     else if (kind === 'kind') d[k] = v === 'biz' ? 'biz' : 'rd';
     else if (kind === 'orders') d[k] = ORD.flags(rec);
@@ -194,6 +196,22 @@ function pedAllocError(type, data) {
   }
   return 'A new id could not be made for this ' + type + '. Check its ' + (type === 'model' ? 'product' : type === 'milestone' ? 'initiative' : 'division') + '.';
 }
+/* layered initiatives (December 16): a division's initiatives as its tree, each after the one it sits under */
+function pedInitTree(P, divId) {
+  const out = [], seen = {};
+  const go = (x) => { if (seen[x.id]) return; seen[x.id] = 1; out.push(x); PLAN.byOrder(RD.initChildren(P, x.id)).forEach(go); };
+  PLAN.byOrder((P.initiatives || []).filter((x) => x.divisionId === divId && !RD.initParentOf(P, x))).forEach(go);
+  return out;
+}
+/* the initiative it is to sit under: one of its own division's, never itself or one under it. Another division's (the
+   Division changed) is left: it sits directly under its new division, and the ones under it go with it (I-1 A). */
+function pedParentFix(P, id, data) {
+  if (!data.parentId) { data.parentId = null; return ''; }
+  const up = PLAN.byId(P, 'initiative', data.parentId);
+  if (!up || up.divisionId !== data.divisionId) { data.parentId = null; return ''; }
+  if (id && RD.initWouldLoop(P, id, up.id)) return 'It can’t sit under itself or an initiative under it. Pick another, or Nothing.';
+  return '';
+}
 function pedMoveWarning(D, type, id, rec, data) {
   if (type !== 'objective' && type !== 'initiative') return null;
   if (data.divisionId === undefined || !rec.divisionId || data.divisionId === rec.divisionId) return null;
@@ -213,9 +231,12 @@ function pedMoveWarning(D, type, id, rec, data) {
     const what = bits.length ? F.list(bits) : 'execution data, if any,';
     return { sig: sig, msg: 'Moving this objective from ' + from + ' to ' + to + '. Its ' + what + ' live in ' + from + '’s execution bin and will not move. They’ll disappear from view until the division is set back. Select Move anyway to go ahead.' };
   }
-  const stay = (P.objectives || []).filter((o) => o.initiativeId === id && o.divisionId === rec.divisionId);
+  /* the initiatives under it move with it (December 16): their objectives stay too */
+  const br = RD.initBranch(P, id), nSub = Object.keys(br).length - 1;
+  const stay = (P.objectives || []).filter((o) => br[o.initiativeId] && o.divisionId === rec.divisionId);
   if (!stay.length) return null;
-  return { sig: sig, msg: 'Moving this initiative from ' + from + ' to ' + to + '. Its ' + F.plural(stay.length, 'objective') + ' stay in ' + from + '. They’ll show under ' + to + ' here but remain in ' + from + ' in the execution app. Select Move anyway to go ahead.' };
+  const who = nSub ? 'this initiative and the ' + F.plural(nSub, 'initiative') + ' under it' : 'this initiative';
+  return { sig: sig, msg: 'Moving ' + who + ' from ' + from + ' to ' + to + '. ' + (nSub ? 'Their ' : 'Its ') + F.plural(stay.length, 'objective') + ' stay in ' + from + '. They’ll show under ' + to + ' here but remain in ' + from + ' in the execution app. Select Move anyway to go ahead.' };
 }
 /* read the draft like today's readEditor, with plain errors instead of silent zeros */
 function pedRead(type, d, P) {
@@ -232,6 +253,10 @@ function pedRead(type, d, P) {
       if (!raw) data[k] = null;
       else { const day = F.fromIso(raw); if (day == null) return { err: label + ' must be a date.' }; data[k] = day; }
     } else if (kind === 'owners' || kind === 'milestones' || kind === 'waits') data[k] = (d[k] || []).slice();
+    /* the other initiatives a milestone is in (December 16, S-1 A): any that still exist, never its own Initiative */
+    else if (kind === 'alsoIn') data[k] = RD.msInitIds({ alsoIn: d[k] || [] }).filter((x) => x !== d.initiativeId && pedHas(P, 'initiative', x));
+    /* the initiative it sits under (I-1 A): one of its own division's, checked on save (pedParentProblem) */
+    else if (kind === 'parentInit') data[k] = d[k] ? String(d[k]) : null;
     else if (kind === 'external') { data.external = !!d.external; data.partner = d.external && String(d.partner || '').trim() ? String(d.partner).trim() : null; }
     else if (kind === 'kind') data[k] = d[k] === 'biz' ? 'biz' : 'rd';
     else if (kind === 'orders') data[k] = pedOrdersOf(d, P);
@@ -265,6 +290,7 @@ function pedSave(C, ctx) {
   if (r.err) { C.sheetErr(r.err); return; }
   const data = r.data;
   if (type === 'objective') pedCollapseInherited(data, P);
+  if (type === 'initiative') { const bad = pedParentFix(P, id, data); if (bad) { C.sheetErr(bad); return; } }   // layered initiatives (December 16)
   let cleared = false, msg;
   pedDropUnset(data, id ? PLAN.byId(P, type, id) : null);
   /* layered OKRs, Above it: an objective keeps its link unless this sheet changed it (the link sheet may have changed
@@ -313,7 +339,10 @@ function pedSave(C, ctx) {
       const r2 = PLAN.byId(DD.portfolio, type, id); if (!r2) return false;
       if (sw) sw.apply(DD);
       if (plkChk) PLK.objBefore(C, DD, plkChk, r2);   // the plan as it locked first, if not recorded yet
+      /* an initiative moved to another division takes the initiatives under it along (December 16) */
+      const moved = type === 'initiative' && data.divisionId !== undefined && data.divisionId !== r2.divisionId ? RD.initBranch(DD.portfolio, id) : null;
       Object.assign(r2, data);
+      if (moved) (DD.portfolio.initiatives || []).forEach((x) => { if (moved[x.id] && x.id !== id) x.divisionId = data.divisionId; });
       if (okrParent !== undefined) { if (okrParent) r2.parent = okrParent; else delete r2.parent; }
       PTG.afterSave(DD, type, id, s.d || {}, PTG.who(C), ctx.today);
       if (plkChk) PLK.objAfter(C, DD, plkChk, id);
@@ -404,7 +433,8 @@ function pedOrdersOf(d, P) {
 }
 /* a field the record never had stays off it when the editor leaves it empty (additive: no new null keys) */
 function pedDropUnset(data, rec) {
-  ['orders', 'orderProcessId', 'kind'].forEach((k) => { if (k in data && data[k] == null && !(rec && Object.prototype.hasOwnProperty.call(rec, k))) delete data[k]; });
+  ['orders', 'orderProcessId', 'kind', 'parentId'].forEach((k) => { if (k in data && data[k] == null && !(rec && Object.prototype.hasOwnProperty.call(rec, k))) delete data[k]; });
+  if ('alsoIn' in data && !(data.alsoIn || []).length && !(rec && Object.prototype.hasOwnProperty.call(rec, 'alsoIn'))) delete data.alsoIn;   // December 16
 }
 /* unticking waits until the objective has no open orders on that side */
 function pedOrdersStuck(D, rec, data) {
@@ -456,30 +486,40 @@ function pedCascadeSet(P, ent, id) {
   if (ent === 'unit') return out;
   if (ent === 'product') (P.models || []).filter((m) => m.productId === id).forEach((m) => out.push({ ent: 'model', id: m.id }));
   else if (ent === 'initiative') {
+    /* the initiatives under it aren't deleted with it: they move up a level (December 16) */
     (P.objectives || []).filter((o) => o.initiativeId === id).forEach((o) => out.push({ ent: 'objective', id: o.id }));
-    (P.milestones || []).filter((m) => m.initiativeId === id).forEach((m) => out.push({ ent: 'milestone', id: m.id }));
+    (P.milestones || []).filter((m) => m.initiativeId === id && pedMsAllGone(m, { [id]: 1 })).forEach((m) => out.push({ ent: 'milestone', id: m.id }));
   } else if (ent === 'division') {
     (P.products || []).filter((p) => p.divisionId === id).forEach((p) => {
       out.push({ ent: 'product', id: p.id });
       (P.models || []).filter((m) => m.productId === p.id).forEach((m) => out.push({ ent: 'model', id: m.id }));
     });
     const inits = (P.initiatives || []).filter((i) => i.divisionId === id);
+    const goneI = {}; inits.forEach((i) => { goneI[i.id] = 1; });
     inits.forEach((i) => {
       out.push({ ent: 'initiative', id: i.id });
       (P.objectives || []).filter((o) => o.initiativeId === i.id).forEach((o) => out.push({ ent: 'objective', id: o.id }));
-      (P.milestones || []).filter((m) => m.initiativeId === i.id).forEach((m) => out.push({ ent: 'milestone', id: m.id }));
+      (P.milestones || []).filter((m) => m.initiativeId === i.id && pedMsAllGone(m, goneI)).forEach((m) => out.push({ ent: 'milestone', id: m.id }));
     });
     (P.objectives || []).filter((o) => o.divisionId === id && !inits.some((i) => i.id === o.initiativeId)).forEach((o) => out.push({ ent: 'objective', id: o.id }));
   }
   const seen = {};
   return out.filter((x) => { const k = x.ent + ':' + x.id; if (seen[k]) return false; seen[k] = 1; return true; });
 }
+/* a milestone goes with its initiatives only when every initiative it is in goes (December 16, S-1 A); one it shares
+   with another stays in that one */
+function pedMsAllGone(m, goneInits) { return RD.msInitIds(m).every((x) => !!goneInits[x]); }
 /* remove the records, then clean every reference to them (today left targets, readings, pause
    records, edges and dangling parent ids behind) */
 function pedDeleteData(P, targets) {
   const del = {};
   targets.forEach((t) => { (del[t.ent] = del[t.ent] || {})[t.id] = 1; });
   const gone = (ent, v) => v != null && !!(del[ent] && del[ent][v]);
+  /* layered initiatives (December 16): one under a deleted initiative moves up a level, under the nearest initiative above
+     it that stays, else directly under its division */
+  const upOf = {};
+  (P.initiatives || []).forEach((i) => { if (gone('initiative', i.id)) { const up = RD.initParentOf(P, i); upOf[i.id] = up ? up.id : null; } });
+  const keptUp = (pid) => { const seen = {}; while (pid && gone('initiative', pid) && !seen[pid]) { seen[pid] = 1; pid = upOf[pid]; } return pid && !gone('initiative', pid) ? pid : null; };
   Object.keys(del).forEach((ent) => { const key = PLAN.KEY[ent]; if (P[key]) P[key] = P[key].filter((r) => !del[ent][r.id]); });
   (P.divisions || []).forEach((d) => { if (gone('unit', d.unitId)) d.unitId = null; });
   (P.products || []).forEach((p) => { if (gone('division', p.divisionId)) p.divisionId = null; });
@@ -488,8 +528,16 @@ function pedDeleteData(P, targets) {
     if (gone('division', i.divisionId)) i.divisionId = null;
     if (gone('product', i.productId)) i.productId = null;
     if (gone('model', i.modelId)) i.modelId = null;
+    if (i.parentId && gone('initiative', i.parentId)) i.parentId = keptUp(i.parentId);   // up a level
   });
-  (P.milestones || []).forEach((m) => { if (gone('initiative', m.initiativeId)) m.initiativeId = null; });
+  /* a milestone keeps the initiatives it is in that stay; one whose own initiative goes moves to the first of them */
+  (P.milestones || []).forEach((m) => {
+    if (Array.isArray(m.alsoIn) && m.alsoIn.some((x) => gone('initiative', x))) m.alsoIn = m.alsoIn.filter((x) => !gone('initiative', x));
+    if (gone('initiative', m.initiativeId)) {
+      const next = (m.alsoIn || []).find((x) => x && x !== m.initiativeId);
+      if (next) { m.initiativeId = next; m.alsoIn = m.alsoIn.filter((x) => x !== next); } else m.initiativeId = null;
+    }
+  });
   (P.objectives || []).forEach((o) => {
     if (gone('division', o.divisionId)) o.divisionId = null;
     if (gone('initiative', o.initiativeId)) o.initiativeId = null;
@@ -548,13 +596,33 @@ function pedRunDelete(C, type, id, cascade, reason) {
   });
   C.setState({ sheets: live, menu: '' });
 }
-function pedDel(C, ctx, type, id) {
+/* take a milestone out of one of the initiatives it is in (December 16, S-1 A): out of its own, it moves to the next */
+function pedTakeOut(C, msId, initId) {
+  const P = C.D.portfolio, m = PLAN.byId(P, 'milestone', msId), ini = PLAN.byId(P, 'initiative', initId);
+  if (!m || RD.msInitIds(m).length < 2 || !RD.msInInit(m, initId)) return;
+  const ok = C.mutate((D) => {
+    const r = PLAN.byId(D.portfolio, 'milestone', msId);
+    if (!r) return false;
+    const rest = RD.msInitIds(r).filter((x) => x !== initId);
+    r.initiativeId = rest[0];
+    r.alsoIn = rest.slice(1);
+  }, { msg: 'Milestone taken out of ' + PLAN.nameOf(ini) + '.' });
+  if (ok) C.setState({ sheets: (C.state.sheets || []).filter((s) => s.kind !== 'ped.delete'), menu: '' });
+}
+function pedDel(C, ctx, type, id, opts) {
   if (!PED_SCHEMA[type]) return;
   if (!C.guard()) return;
   const P = C.D.portfolio;
   const rec = PLAN.byId(P, type, id);
   if (!rec) return;
   const name = PLAN.nameOf(rec);
+  /* a milestone in more than one initiative, deleted from one of its rows: out of that one, or everywhere */
+  const at = opts && opts.at;
+  if (type === 'milestone' && at && RD.msInitIds(rec).length > 1 && RD.msInInit(rec, at)) {
+    const data = { type: type, id: id, at: at };
+    if (C.sheet()) C.pushSheet('ped.delete', data, {}); else C.openSheet('ped.delete', data, {});
+    return;
+  }
   if (type === 'unit') {
     const members = (P.divisions || []).filter((d) => (d.unitId || null) === id);
     C.confirm({
@@ -567,7 +635,7 @@ function pedDel(C, ctx, type, id) {
   const kids = pedCascadeSet(P, type, id);
   const data = { type: type, id: id };
   if (!kids.length && !(type === 'objective' && pedLocked(C, [id]).length)) {
-    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id), ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
+    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id) + pedSharedNote(P, type, id), ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
     return;
   }
   /* nested items to delete or keep, or a locked objective (the sheet asks why) */
@@ -606,7 +674,10 @@ function pedSubCount(D, ent, r) {
   if (ent === 'division') return F.list([F.plural((P.products || []).filter((p) => p.divisionId === r.id).length, 'product'), F.plural((P.initiatives || []).filter((i) => i.divisionId === r.id).length, 'initiative'), F.plural((P.objectives || []).filter((o) => o.divisionId === r.id).length, 'objective')]);
   if (ent === 'product') return F.plural((P.models || []).filter((m) => m.productId === r.id).length, 'model') + ', ' + F.plural((P.objectives || []).filter((o) => o.productId === r.id).length, 'objective');
   if (ent === 'model') return F.plural((P.objectives || []).filter((o) => o.modelId === r.id).length, 'objective');
-  if (ent === 'initiative') return F.plural((P.milestones || []).filter((m) => m.initiativeId === r.id).length, 'milestone') + ', ' + F.plural((P.objectives || []).filter((o) => o.initiativeId === r.id).length, 'objective');
+  if (ent === 'initiative') {
+    const nSub = RD.initChildren(P, r.id).length;   // layered initiatives (December 16)
+    return F.plural((P.milestones || []).filter((m) => RD.msInInit(m, r.id)).length, 'milestone') + ', ' + F.plural((P.objectives || []).filter((o) => o.initiativeId === r.id).length, 'objective') + (nSub ? ', ' + F.plural(nSub, 'initiative') + ' under it' : '');
+  }
   if (ent === 'milestone') return F.plural((P.objectives || []).filter((o) => (o.milestoneIds || []).indexOf(r.id) >= 0).length, 'objective') + ' linked';
   if (ent === 'objective') {
     const doc = PLAN.docOf(D, r.divisionId);
@@ -638,7 +709,7 @@ function pedGateGroups(doc, objId) {
 function pedHasKids(D, ent, id) {
   const P = D.portfolio;
   if (ent === 'division') return (P.initiatives || []).some((i) => i.divisionId === id) || (P.products || []).some((p) => p.divisionId === id);
-  if (ent === 'initiative') return (P.milestones || []).some((m) => m.initiativeId === id) || (P.objectives || []).some((o) => o.initiativeId === id);
+  if (ent === 'initiative') return (P.milestones || []).some((m) => RD.msInInit(m, id)) || (P.objectives || []).some((o) => o.initiativeId === id) || RD.initChildren(P, id).length > 0;
   if (ent === 'product') return (P.models || []).some((m) => m.productId === id);
   if (ent === 'objective') {
     const o = PLAN.byId(P, 'objective', id);
@@ -767,6 +838,39 @@ function pedFieldsVM(C, ctx, s) {
       });
       fl.noChecks = !fl.checks.length; fl.emptyChecks = 'No milestones to wait on yet.';
       fl.hasHint = true; fl.hint = 'It can’t start before these are in hand: its start, and so its projected end, moves with them.';
+    } else if (kind === 'parentInit') {
+      /* layered initiatives (December 16, I-1 A): under another initiative of its division, as many levels deep as needed;
+         never under itself or one under it. Listed as the division's tree, each with the one it sits under. */
+      fl.isSel = true; fl.cls = 'ped-f wide';
+      const me = s.data && s.data.id, br = me ? RD.initBranch(P, me) : {};
+      const dv = PLAN.byId(P, 'division', d.divisionId);
+      const tree = pedInitTree(P, d.divisionId).filter((x) => !br[x.id]);
+      if (d.parentId && !tree.some((x) => x.id === d.parentId)) fl.v = '';   // another division's (Division changed): none
+      fl.opts = [{ v: '', label: 'Nothing: directly under ' + (dv ? dv.name : 'its division') }].concat(tree.map((x) => {
+        const up = RD.initParentOf(P, x);
+        return { v: x.id, label: (x.name || x.id) + (up ? ', under ' + (up.name || up.id) : '') };
+      }));
+      fl.hasHint = true; fl.hint = 'Drawn under that initiative on the Gantt, with one ring more. Its dates and objectives count toward each initiative above it.';
+    } else if (kind === 'alsoIn') {
+      /* a milestone in more than one initiative (December 16, S-1 A, S-4 A): the others it is in, of any division */
+      fl.isChecks = true; fl.cls = 'ped-f wide';
+      const cur = (d.alsoIn || []).slice();
+      fl.checks = (P.initiatives || []).filter((i) => i.id !== d.initiativeId).map((i) => {
+        const dv = PLAN.byId(P, 'division', i.divisionId);
+        return {
+          label: i.name || i.id,
+          sub: (dv ? dv.name || dv.id : 'No division') + (i.plannedStart != null && i.plannedEnd != null ? ', ' + F.dayY(i.plannedStart) + ' to ' + F.dayY(i.plannedEnd) : ''),
+          on: cur.indexOf(i.id) >= 0,
+          toggle: (e) => {
+            const on = !!(e && e.target ? e.target.checked : cur.indexOf(i.id) < 0);
+            const now = (C.draft().alsoIn || []).filter((x) => x !== i.id);
+            if (on) now.push(i.id);
+            set({ alsoIn: now });
+          }
+        };
+      });
+      fl.noChecks = !fl.checks.length; fl.emptyChecks = 'No other initiatives yet.';
+      fl.hasHint = true; fl.hint = 'One milestone, listed under each of these too, with the same date, status and partner. It counts in each one’s dates and Export timeline.';
     } else if (kind === 'external') {
       /* external milestones (December 15, E-1 A): the tick, and the partner's name once ticked */
       fl.isExt = true; fl.cls = 'ped-f wide';
@@ -778,13 +882,13 @@ function pedFieldsVM(C, ctx, s) {
       fl.isChecks = true; fl.cls = 'ped-f wide';
       const cur = (d.milestoneIds || []).slice();
       const waits = d.waitsFor || [];   // the milestones it starts after aren't offered: a loop (December 15)
-      const mine = (P.milestones || []).filter((m) => m.initiativeId === d.initiativeId && waits.indexOf(m.id) < 0);
-      const rest = (P.milestones || []).filter((m) => m.initiativeId !== d.initiativeId && waits.indexOf(m.id) < 0);
+      const mine = (P.milestones || []).filter((m) => RD.msInInit(m, d.initiativeId) && waits.indexOf(m.id) < 0);
+      const rest = (P.milestones || []).filter((m) => !RD.msInInit(m, d.initiativeId) && waits.indexOf(m.id) < 0);
       fl.checks = mine.concat(rest).map((m) => {
-        const ini = PLAN.byId(P, 'initiative', m.initiativeId);
+        const inis = RD.msInitIds(m).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean);   // every initiative it is in (December 16)
         return {
           label: m.name || m.id,
-          sub: (m.external ? 'External, ' + (m.partner || 'a partner') + ', ' : '') + (ini ? ini.name : 'No initiative') + ', ' + (m.plannedDate != null ? F.dayY(m.plannedDate) : 'no date'),
+          sub: (m.external ? 'External, ' + (m.partner || 'a partner') + ', ' : '') + (inis.length ? F.list(inis.map((x) => x.name)) : 'No initiative') + ', ' + (m.plannedDate != null ? F.dayY(m.plannedDate) : 'no date'),
           on: cur.indexOf(m.id) >= 0,
           toggle: (e) => {
             const on = !!(e && e.target ? e.target.checked : cur.indexOf(m.id) < 0);
@@ -825,6 +929,11 @@ function pedFieldsVM(C, ctx, s) {
         set(m && m.productId ? { modelId: v, productId: m.productId, _inh: false } : { modelId: v, _inh: false });
       };
       if (k === 'initiativeId' && type === 'objective') fl.hasHint = false;
+      if (k === 'divisionId' && type === 'initiative') fl.on = (e) => {   // layered initiatives: Sits under is its own division's
+        const v = e && e.target ? e.target.value : '';
+        const up = PLAN.byId(P, 'initiative', C.draft().parentId);
+        set(up && up.divisionId === v ? { divisionId: v } : { divisionId: v, parentId: '' });
+      };
     }
     fl.hasHint = !!fl.hint && fl.hasHint;
     fl.first = fl.isText && !fields.length;
@@ -1082,7 +1191,7 @@ function pedPauseVM(C, ctx, ms, d) {
 }
 function pedMsListVM(C, ctx, initId) {
   const P = ctx.P;
-  const list = (P.milestones || []).filter((m) => m.initiativeId === initId).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  const list = (P.milestones || []).filter((m) => RD.msInInit(m, initId)).slice().sort((a, b) => (a.order || 0) - (b.order || 0));   // shared ones too (December 16)
   return {
     rows: list.map((m) => {
       const b = ctx.msBand(m.id), paused = ctx.paused(m.id);
@@ -1092,7 +1201,8 @@ function pedMsListVM(C, ctx, initId) {
         edit: () => PED.open(C, ctx, 'milestone', m.id, { push: true }),
         editLabel: 'Edit milestone ' + (m.name || m.id),
         removeLabel: 'Remove milestone ' + (m.name || m.id),
-        remove: () => C.confirm({
+        /* one it shares with another initiative: out of this one, or everywhere (December 16, S-1 A) */
+        remove: RD.msInitIds(m).length > 1 ? () => pedDel(C, ctx, 'milestone', m.id, { at: initId }) : () => C.confirm({
           title: 'Delete ' + (m.name || 'this milestone') + '?',
           body: 'It is removed from the initiative and from every objective that links it. This can’t be undone.',
           ok: 'Delete milestone', danger: true,
@@ -1172,9 +1282,11 @@ function pedLineageVM(C, ctx, s) {
   const crumb = (t, i) => { const r = PLAN.byId(P, t, i); if (r) crumbs.push({ label: PLAN.nameOf(r), go: go(t, i) }); };
   if (type === 'product') crumb('division', rec.divisionId);
   else if (type === 'model') { const p = PLAN.byId(P, 'product', rec.productId); if (p) { crumb('division', p.divisionId); crumb('product', p.id); } }
-  else if (type === 'initiative') crumb('division', rec.divisionId);
-  else if (type === 'milestone') { const i = PLAN.byId(P, 'initiative', rec.initiativeId); if (i) { crumb('division', i.divisionId); crumb('initiative', i.id); } }
-  else if (type === 'objective') { if (rec.divisionId) crumb('division', rec.divisionId); if (rec.initiativeId) crumb('initiative', rec.initiativeId); }
+  /* layered initiatives (December 16): the initiatives above, top first */
+  const ups = (iid) => RD.initAncestors(P, iid).slice().reverse().forEach((x) => crumb('initiative', x));
+  if (type === 'initiative') { crumb('division', rec.divisionId); ups(rec.id); }
+  else if (type === 'milestone') { const i = PLAN.byId(P, 'initiative', rec.initiativeId); if (i) { crumb('division', i.divisionId); ups(i.id); crumb('initiative', i.id); } }
+  else if (type === 'objective') { if (rec.divisionId) crumb('division', rec.divisionId); if (rec.initiativeId) { const io = PLAN.byId(P, 'initiative', rec.initiativeId); if (io && io.divisionId === rec.divisionId) ups(io.id); crumb('initiative', rec.initiativeId); } }
   else if (type === 'division' && rec.unitId) { const u = PLAN.byId(P, 'unit', rec.unitId); if (u) crumbs.push({ label: u.name, go: go('unit', u.id) }); }
 
   const rows = [];
@@ -1205,11 +1317,12 @@ function pedLineageVM(C, ctx, s) {
   };
   const children = (ent, rid, depth) => {
     if (ent === 'division') {
-      (P.initiatives || []).filter((i) => i.divisionId === rid).forEach((i) => node('initiative', i, depth));
+      (P.initiatives || []).filter((i) => i.divisionId === rid && !RD.initParentOf(P, i)).forEach((i) => node('initiative', i, depth));   // those under another, under it
       (P.products || []).filter((p) => p.divisionId === rid).forEach((p) => node('product', p, depth));
     } else if (ent === 'initiative') {
-      (P.milestones || []).filter((m) => m.initiativeId === rid).forEach((m) => node('milestone', m, depth));
+      (P.milestones || []).filter((m) => RD.msInInit(m, rid)).forEach((m) => node('milestone', m, depth));
       (P.objectives || []).filter((o) => o.initiativeId === rid).forEach((o) => node('objective', o, depth));
+      RD.initChildren(P, rid).forEach((i) => node('initiative', i, depth));
     } else if (ent === 'product') {
       (P.models || []).filter((m) => m.productId === rid).forEach((m) => node('model', m, depth));
     } else if (ent === 'objective') {
@@ -1241,6 +1354,8 @@ function pedLineageVM(C, ctx, s) {
   } else if (type === 'initiative') {
     const cls = classOf(rec); if (cls.length) groups.push({ title: 'Classification', items: cls });
   } else if (type === 'milestone') {
+    const inis = RD.msInitIds(rec).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean);   // December 16, S-1 A
+    if (inis.length > 1) groups.push({ title: 'Initiatives it’s in', items: inis.map((i) => item('initiative', i)) });
     const objs = (P.objectives || []).filter((o) => (o.milestoneIds || []).indexOf(id) >= 0);
     if (objs.length) groups.push({ title: 'Objectives linking this', items: objs.map((o) => item('objective', o)) });
   } else if (type === 'product' || type === 'model') {
@@ -1286,8 +1401,29 @@ function pedModelMeta(C, m) {
   if (nPar) bits.push('used in ' + F.plural(nPar, 'model'));
   return bits.join(', ');
 }
+/* layered initiatives (December 16): the initiatives under one deleted move up a level */
+function pedInitUnderNote(P, id) {
+  const i = PLAN.byId(P, 'initiative', id), kids = RD.initChildren(P, id);
+  if (!i || !kids.length) return '';
+  const up = RD.initParentOf(P, i), dv = PLAN.byId(P, 'division', i.divisionId);
+  const to = up ? 'under ' + PLAN.nameOf(up) : 'directly under ' + (dv ? PLAN.nameOf(dv) : 'its division');
+  return ' ' + (kids.length === 1 ? '“' + PLAN.nameOf(kids[0]) + '” sits under it and moves' : F.plural(kids.length, 'initiative') + ' sit under it (' + F.list(kids.map((k) => '“' + PLAN.nameOf(k) + '”')) + ') and move') + ' up a level, ' + to + '.';
+}
+/* a milestone in more than one initiative (December 16): deleting it takes it out of every one; deleting one of its
+   initiatives keeps it in the others */
+function pedSharedNote(P, type, id) {
+  if (type === 'milestone') {
+    const m = PLAN.byId(P, 'milestone', id), inis = m ? RD.msInitIds(m).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean) : [];
+    return inis.length > 1 ? ' It’s in ' + F.list(inis.map((x) => PLAN.nameOf(x))) + '; deleting it takes it out of ' + (inis.length === 2 ? 'both' : 'all of them') + '.' : '';
+  }
+  if (type !== 'initiative') return '';
+  const kept = (P.milestones || []).filter((m) => RD.msInInit(m, id) && RD.msInitIds(m).length > 1);
+  if (!kept.length) return '';
+  return ' ' + (kept.length === 1 ? '“' + PLAN.nameOf(kept[0]) + '” is in another initiative too and stays there' : F.plural(kept.length, 'milestone') + ' it shares with other initiatives stay in them') + '.';
+}
 /* layered OKRs: the objectives under one deleted move to the top level */
 function pedUnderNote(P, type, id) {
+  if (type === 'initiative') return pedInitUnderNote(P, id);
   const under = type === 'objective' && typeof PLYR !== 'undefined' ? PLYR.orphans(P, [id]) : [];
   return under.length ? ' ' + (under.length === 1 ? '“' + under[0].statement + '” sits under it and moves' : F.plural(under.length, 'objective') + ' sit under it (' + F.list(under.map((o) => '“' + o.statement + '”')) + ') and move') + ' to the top level.' : '';
 }
@@ -1301,13 +1437,27 @@ function pedDeleteVM(C, ctx, s) {
   const P = ctx.P, type = s.data.type, id = s.data.id;
   const rec = PLAN.byId(P, type, id);
   if (!rec) return { title: 'Delete ' + type, lead: 'Already deleted.', body: '', hasOnly: false, onlyHint: '', only: () => C.closeSheet(), all: () => C.closeSheet(), onlyLabel: 'Close', allLabel: 'Close', onlyTitle: '', plk: null, cancel: () => C.closeSheet() };
+  /* a milestone in more than one initiative, deleted from one of its rows (December 16, S-1 A) */
+  if (type === 'milestone' && s.data.at && RD.msInitIds(rec).length > 1 && RD.msInInit(rec, s.data.at)) {
+    const here = PLAN.byId(P, 'initiative', s.data.at), inis = RD.msInitIds(rec).map((x) => PLAN.byId(P, 'initiative', x)).filter(Boolean);
+    const others = inis.filter((x) => x.id !== s.data.at);
+    return {
+      title: 'Delete milestone', isShared: true,
+      lead: 'Take ' + PLAN.nameOf(rec) + ' out of ' + PLAN.nameOf(here) + ', or delete it everywhere?',
+      body: 'It’s in ' + F.list(inis.map((x) => PLAN.nameOf(x))) + '. Taken out of ' + PLAN.nameOf(here) + ', it stays in ' + F.list(others.map((x) => PLAN.nameOf(x))) + ', with its date, status and report. Deleted, it’s gone from all of them, and that can’t be undone.',
+      hasOnly: false, onlyHint: '', onlyTitle: '',
+      onlyLabel: 'Take it out of ' + PLAN.nameOf(here), only: () => pedTakeOut(C, id, s.data.at),
+      allLabel: 'Delete it everywhere', all: () => pedRunDelete(C, type, id, false),
+      plk: null, cancel: () => C.closeSheet()
+    };
+  }
   const kids = pedCascadeSet(P, type, id);
   const why = () => ((C.sheet() || {}).d || {}).plkReason;
   if (!kids.length) {
     /* nothing nested: a locked objective (the plan lock), its note and a reason */
     const locked = type === 'objective' ? pedLocked(C, [id]) : [];
     return {
-      title: 'Delete ' + type, lead: 'Delete ' + PLAN.nameOf(rec) + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id),
+      title: 'Delete ' + type, lead: 'Delete ' + PLAN.nameOf(rec) + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id) + pedSharedNote(P, type, id),
       hasOnly: false, onlyLabel: '', onlyTitle: '', onlyHint: '', only: () => C.closeSheet(),
       allLabel: 'Delete ' + type, all: () => pedRunDelete(C, type, id, false, why()),
       plk: locked.length ? PLK.delVM(C, s.d, locked, true) : null,
@@ -1321,7 +1471,7 @@ function pedDeleteVM(C, ctx, s) {
   return {
     title: 'Delete ' + type,
     lead: 'Delete ' + PLAN.nameOf(rec) + '?',
-    body: 'This ' + type + ' contains ' + summary + '. Delete those too, or keep them?' + pedOrphanNote(P, kids),
+    body: 'This ' + type + ' contains ' + summary + '. Delete those too, or keep them?' + pedOrphanNote(P, kids) + (type === 'initiative' ? pedInitUnderNote(P, id) + pedSharedNote(P, type, id) : ''),
     onlyLabel: 'Delete ' + type + ' only',
     onlyTitle: 'Keep the nested items; they lose their ' + type + ' link',
     onlyHint: 'Keeps the nested items. They lose their link to this ' + type + '.',
@@ -1337,7 +1487,7 @@ function pedDeleteVM(C, ctx, s) {
 const PED = {
   open: (C, ctx, type, id, opts) => pedOpen(C, ctx, type, id, opts),
   lineage: (C, ctx, type, id) => pedLineage(C, ctx, type, id),
-  del: (C, ctx, type, id) => pedDel(C, ctx, type, id),
+  del: (C, ctx, type, id, opts) => pedDel(C, ctx, type, id, opts),
   milestoneStatus: (C, ctx, msId, status, note) => pedMilestoneStatus(C, ctx, msId, status, note)
 };
 

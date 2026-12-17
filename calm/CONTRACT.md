@@ -202,6 +202,15 @@ start from the same data, so the story agrees across apps.
   `external: true` and `partner` (a name, or null), delivered by someone outside the team; an objective may carry
   `waitsFor`, the milestone ids it can't start before (rdcore.js's cascade moves its start, and so its projected end).
   Show an external milestone ringed, as Planning does (`.pgt-mk.ext`, `PX.ring`). The sample has none.
+- Layered initiatives and shared milestones (December 16, claude/gantt-marks-shared-milestones.md): an initiative may
+  carry `parentId`, the initiative of its own division it sits under (`RD.initParentOf` reads it, and ignores one in
+  another division, itself or on a loop; `RD.initBranch` gives it and every initiative under it). The one above takes
+  in their ends as the Gantt draws their bars (the cascade, Stage 5: one with objectives under it and no KPIs of its own
+  ends with its work; one with KPIs of its own, or no objectives, keeps its planned end too) and their objectives (its
+  objective score); its target score stays its own;
+  under a tentative or dropped one it is so with it. A milestone may carry `alsoIn`, the other initiatives it is in, of
+  any division (`RD.msInitIds`, its own `initiativeId` first; `RD.msInInit`). It counts in each one's projected end;
+  list it under each, once in a list of milestones, naming them all. The sample has neither.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with

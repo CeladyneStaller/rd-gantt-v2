@@ -209,9 +209,10 @@ const PGT = {
       if (PGT.ped.has('lineage')) return PED.lineage(C, ctx, entity, id);
       C.toast('Lineage is not available in this build yet.', 'info');
     },
-    del(C, ctx, entity, id) {
+    /* at: the initiative whose row a milestone in more than one initiative was deleted from (December 16) */
+    del(C, ctx, entity, id, at) {
       if (!C.guard()) return;
-      if (PGT.ped.has('del')) return PED.del(C, ctx, entity, id);
+      if (PGT.ped.has('del')) return PED.del(C, ctx, entity, id, at ? { at: at } : undefined);
       C.toast('Deleting is not available in this build yet.', 'info');
     }
   },
@@ -222,6 +223,10 @@ const PGT = {
     else if (child === 'objective') { const i = (ctx.P.initiatives || []).find((x) => x.id === parentId); prefill = { initiativeId: parentId, divisionId: i ? i.divisionId : '' }; }
     else if (child === 'milestone') prefill = { initiativeId: parentId };
     PGT.ped.add(C, ctx, child, parentId, prefill);
+  },
+  /* "Add initiative under this one" (layered initiatives, December 16): the editor, in its division, under it */
+  addInitUnder(C, ctx, i) {
+    PGT.ped.add(C, ctx, 'initiative', i.divisionId, { divisionId: i.divisionId, parentId: i.id });
   },
   /* "Add objective under this one" (layered OKRs): the editor, with this objective above */
   addUnder(C, ctx, o) {
@@ -411,8 +416,10 @@ const PGT = {
         return { kind: 'bar', ds: ds, de: de, pe: pe, slip: slip, slipFrom: r.plannedEnd, derived: derived };
       }
       if (entity === 'initiative') {
-        const objs = (P.objectives || []).filter((o) => o.initiativeId === r.id);
-        const mils = (P.milestones || []).filter((m) => m.initiativeId === r.id && !PGT.paused(P, m));
+        /* its own work and the work of every initiative under it (December 16, I-2 A); a milestone it shares counts in it */
+        const br = RD.initBranch(P, r.id);
+        const objs = (P.objectives || []).filter((o) => br[o.initiativeId]);
+        const mils = (P.milestones || []).filter((m) => RD.msInitIds(m).some((x) => br[x]) && !PGT.paused(P, m));
         const starts = [];
         objs.forEach((o) => { const g = geom('objective', o); if (fin(g.ds)) starts.push(g.ds); });
         mils.forEach((m) => { if (fin(m.plannedDate)) starts.push(m.plannedDate); });
@@ -434,6 +441,12 @@ const PGT = {
           });
           if (gEnds.length) cands.push(max(gEnds));
           if (cands.length) kidEnd = min(cands);
+          /* the initiatives under it (December 16, I-2 A): its bar covers theirs, one on its own dates too (KPIs of its
+             own, or no objectives); the cascade's projected end does the same for one with KPIs */
+          RD.initChildren(P, r.id).forEach((c) => {
+            const cg = geom('initiative', c), e = fin(cg.pe) ? cg.pe : cg.de;
+            if (fin(e) && kidEnd != null && e > kidEnd) kidEnd = e;
+          });
         }
         const ds = fin(r.plannedStart) ? r.plannedStart : (starts.length ? min(starts) : null);
         const base = fin(r.plannedEnd) ? r.plannedEnd : pe;
@@ -453,8 +466,11 @@ const PGT = {
       return { kind: 'bar', ds: ds, de: de, pe: de, slip: 0, derived: true };
     }
     function childRefs(entity, r) {
-      if (entity === 'division') return (P.initiatives || []).filter((i) => i.divisionId === r.id).map((i) => ({ entity: 'initiative', rec: i }));
-      if (entity === 'initiative') return (P.milestones || []).filter((m) => m.initiativeId === r.id).map((m) => ({ entity: 'milestone', rec: m }))
+      /* a division lists the initiatives directly under it; one under another initiative is drawn under that one, after
+         its work (December 16, I-1 A) */
+      if (entity === 'division') return (P.initiatives || []).filter((i) => i.divisionId === r.id && !RD.initParentOf(P, i)).map((i) => ({ entity: 'initiative', rec: i }));
+      /* a milestone is listed under each initiative it is in (S-1 A); at: the initiative this row is under */
+      if (entity === 'initiative') return (P.milestones || []).filter((m) => RD.msInInit(m, r.id)).map((m) => ({ entity: 'milestone', rec: m, at: r.id }))
         .concat(objRefs((P.objectives || []).filter((o) => o.initiativeId === r.id), 'i:' + r.id));
       if (entity === 'objective') {
         const doc = docOf(r.divisionId);
@@ -561,10 +577,12 @@ const PGT = {
       return out;
     }
     function buildRef(c, depth) {
-      if (!c.ptr) return build(c.entity, c.rec, depth);
+      if (!c.ptr) return build(c.entity, c.rec, depth, c.at);
       return { entity: 'objective', rec: c.rec, depth: depth, g: geom('objective', c.rec), kids: [], key: 'objptr:' + c.rec.id + '@' + c.where, ptr: c.ptr };
     }
-    function build(entity, r, depth) {
+    /* at: for a milestone, the initiative whose row it is listed under (a milestone in more than one initiative has a row
+       under each, keyed by the initiative after its first) */
+    function build(entity, r, depth, at) {
       if (entity === 'objective' && anyFilter && !objMatch(r)) return null;
       if (entity === 'objective' && activeOnly && !PGT.isActiveObj(C, ctx, r)) return null;
       const g = geom(entity, r);
@@ -580,16 +598,20 @@ const PGT = {
       childRefs(entity, r).forEach((c) => { const n = buildRef(c, depth + 1); if (n) kids.push(n); });
       if (entity === 'objective') (subsOf[r.id] || []).forEach((o) => { const n = build('objective', o, depth + 1); if (n) kids.push(n); });   // the objectives under it, after its own work
       sortObjKids(kids);
+      if (entity === 'initiative') RD.initChildren(P, r.id).forEach((x) => { const n = build('initiative', x, depth + 1); if (n) kids.push(n); });   // the initiatives under it, after its own work, in the plan's order like a division's (I-1 A)
       if ((anyFilter || activeOnly || qWin) && (entity === 'division' || entity === 'initiative')
         && !kids.some((k) => k.entity === 'objective' || k.entity === 'initiative')) {
+        const br = entity === 'initiative' ? RD.initBranch(P, r.id) : null;
         const standalone = entity === 'initiative'
-          && !(P.objectives || []).some((o) => o.initiativeId === r.id)
+          && !(P.objectives || []).some((o) => br[o.initiativeId])
           && barInWin(g)
           && (!anyFilter || initMatch(r))
           && (!activeOnly || initActive(r));
         if (!standalone) return null;
       }
-      return { entity: entity, rec: r, depth: depth, g: g, kids: kids, key: keyOf(entity, r) };
+      const n = { entity: entity, rec: r, depth: depth, g: g, kids: kids, key: keyOf(entity, r) };
+      if (entity === 'milestone' && at) { n.at = at; if (at !== r.initiativeId) n.key += '@' + at; }
+      return n;
     }
     /* the scores of the objectives shown under a group (today the group dot calls the roll-up
        with the wrong arguments and is always grey) */
@@ -699,7 +721,8 @@ const PGT = {
 
   /* collapse map for "Collapse to <level>" (null = expand all). Boards start folded; once the
      viewer has used these buttons they open like everything else, as today. Layered OKRs (December 7): at
-     Objectives, an objective with objectives under it keeps them in view and folds only its own work ('work'). */
+     Objectives, an objective with objectives under it keeps them in view and folds only its own work ('work').
+     Layered initiatives (December 16): at Initiatives, likewise an initiative with initiatives under it. */
   collapseMap(M, level) {
     const map = {};
     const lvl = (n) => (n.synthetic ? n.dim : n.entity);
@@ -709,7 +732,7 @@ const PGT = {
       list.forEach((n) => {
         if (lvl(n) === level) {
           if (!n.kids.length) return;
-          const subs = level === 'objective' ? n.kids.filter((k) => k.entity === 'objective') : [];
+          const subs = !n.synthetic && (level === 'objective' || level === 'initiative') ? n.kids.filter((k) => k.entity === level) : [];
           if (!subs.length) { map[n.key] = true; return; }
           map[n.key] = subs.length < n.kids.length ? 'work' : false;
           walk(subs);
@@ -718,7 +741,7 @@ const PGT = {
     })(M.roots);
     return map;
   },
-  /* false: open; true: folded; 'work': its work folded, the objectives under it in view */
+  /* false: open; true: folded; 'work': its work folded, the objectives (or initiatives) under it in view */
   colState(C, n) {
     const m = C.state.pg_col || {};
     if (Object.prototype.hasOwnProperty.call(m, n.key)) return m[n.key] === 'work' ? 'work' : !!m[n.key];
@@ -732,7 +755,7 @@ const PGT = {
         rows.push(n);
         const st = PGT.colState(C, n);
         if (st === false) go(n.kids);
-        else if (st === 'work') go(n.kids.filter((k) => k.entity === 'objective'));
+        else if (st === 'work') go(n.kids.filter((k) => k.entity === (n.entity === 'initiative' ? 'initiative' : 'objective')));
       });
     })(M.roots);
     return rows;
@@ -768,7 +791,7 @@ const PGT = {
 /* tentative goals (December 4): the decision pin on a goal's own row, amber once the day has passed */
 /* the detail popover's actions, by their label (help keys, CONTRACT.md §10) */
 const PGT_POP_HKEYS = {
-  'Week earlier': 'pgt.popEarlier', 'Week later': 'pgt.popLater', 'Show lineage': 'pgt.popLineage', 'Add initiative': 'pgt.popAddInit',
+  'Week earlier': 'pgt.popEarlier', 'Week later': 'pgt.popLater', 'Show lineage': 'pgt.popLineage', 'Add initiative': 'pgt.popAddInit', 'Add initiative under it': 'pgt.popAddInitUnder',
   'Add objective': 'pgt.popAddObj', 'Add milestone': 'pgt.popAddMs', 'Add objective under it': 'pgt.popAddUnder',
   'Edit division': 'pgt.popEdit', 'Edit initiative': 'pgt.popEdit', 'Edit milestone': 'pgt.popEdit', 'Edit objective': 'pgt.popEdit',
   'Mark achieved': 'pgt.popAchieved', 'Reopen milestone': 'pgt.popReopen', 'Resume milestone': 'pgt.popResume',
@@ -786,7 +809,7 @@ function pgtTentFacts(C, ctx, kind, id, fact, act, ro) {
   if (c.status === 'committed') return;
   const r = c.rec || {};
   const out = kind === 'objective' ? ' and out of ' + PTG.appWord(ctx.P, PTG.divOf(ctx.P, kind, id)) : '';
-  if (c.inherited) { fact(c.status === 'dropped' ? 'Dropped' : 'Tentative', 'With its initiative, ' + PTG.nameOf(ctx.P, 'initiative', c.from) + '. Outside every score' + out); return; }
+  if (c.inherited) { fact(c.status === 'dropped' ? 'Dropped' : 'Tentative', (kind === 'initiative' ? 'With the initiative above it, ' : 'With its initiative, ') + PTG.nameOf(ctx.P, 'initiative', c.from) + '. Outside every score' + out); return; }
   if (c.status === 'dropped') { fact('Dropped', (PGT.fin(r.day) ? PGT.date(r.day, ctx) : '') + (r.note ? (PGT.fin(r.day) ? ': ' : '') + r.note : ''), 'tx-none'); return; }
   const dec = PTG.decision(r, ctx.today);
   fact('Tentative', PTG.restsOn(r) + '. Outside every score' + out + ' until committed');
@@ -795,6 +818,37 @@ function pgtTentFacts(C, ctx, kind, id, fact, act, ro) {
 }
 function pgtCut(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n - 1).replace(/[\s,;:]+$/, '') + '…' : t; }
 function pgtGateWord(st) { return { passed: 'Passed', 'passed-late': 'Passed late', overdue: 'Overdue', pending: 'Pending', done: 'Done', 'passed-ontime': 'Passed' }[st] || F.cap(st || ''); }
+/* the initiatives a milestone is in, its home first (December 16, S-1 A) */
+function pgtMsInits(P, ms) { return RD.msInitIds(ms).map((id) => (P.initiatives || []).find((i) => i.id === id)).filter(Boolean); }
+/* What a row is (December 16, L-1, Corey's marks): layers for a unit or any other group, a square for a division (or a group
+   by division), a bar for an initiative (or a group by initiative), a circle for an objective, the diamond for a milestone,
+   each in its status color. A ring for each level an initiative sits under another initiative, or an objective under
+   another objective, drawn like an external milestone's; three at most, as many as a row's height holds. A milestone in
+   more than one initiative has a link mark beside it, naming the others (S-1 A). */
+const PGT_RINGS_MAX = 3;
+function pgtMarks(C, ctx, n, r) {
+  r.hasIco = false; r.icoCls = ''; r.lv = 1; r.hasShare = false; r.shareTitle = '';
+  if (r.hasDot) {
+    const kind = n.synthetic ? (n.dim === 'division' ? 'div' : n.dim === 'initiative' ? 'init' : 'grp')
+      : n.entity === 'division' ? 'div' : n.entity === 'initiative' ? 'init' : n.entity === 'objective' ? 'obj' : '';
+    if (kind === 'grp') {
+      r.hasDot = false; r.hasIco = true;
+      r.icoCls = 'pgt-ico ' + ((r.dotCls.match(/\bt-[a-z]+\b/) || ['t-none'])[0]);
+    } else if (kind === 'div' || kind === 'init') r.dotCls += ' k-' + kind;
+    if (!n.synthetic && (kind === 'init' || kind === 'obj')) {
+      const P = ctx.P, id = n.rec.id;
+      if (kind === 'init') r.lv = RD.initLevel(P, id) || 1;
+      else { const a = RD.okrAncestors(P, id); r.lv = a.indexOf(id) >= 0 ? 1 : a.length + 1; }
+      if (r.lv > 1) r.dotCls += ' lv' + (Math.min(r.lv - 1, PGT_RINGS_MAX) + 1);
+    }
+  }
+  if (!n.synthetic && n.entity === 'milestone' && RD.msInitIds(n.rec).length > 1) {
+    const here = n.at || n.rec.initiativeId;
+    const others = pgtMsInits(ctx.P, n.rec).filter((i) => i.id !== here);
+    r.hasShare = true;
+    r.shareTitle = 'Also in ' + F.list(others.map((i) => i.name || i.id));
+  }
+}
 
 function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
   const fin = PGT.fin, ro = !!ctx.ro, present = !!ctx.present;
@@ -867,13 +921,16 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       if (e === 'initiative') {
         r.acts.push({ label: 'Add objective here', help: 'pgt.rowAddObj', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'objective', n.rec.id) });
         r.acts.push({ label: 'Add milestone here', help: 'pgt.rowAddMs', icon: 'addms', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addHere(C, ctx, 'milestone', n.rec.id) });
+        r.acts.push({ label: 'Add initiative under this one', help: 'pgt.rowAddInitUnder', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addInitUnder(C, ctx, n.rec) });   // layered initiatives (I-1 A)
       }
       if (e === 'objective') r.acts.push({ label: 'Add objective under this one', help: 'pgt.rowAddUnder', icon: 'add', isEdit: false, isAdd: true, isDel: false, fn: () => PGT.addUnder(C, ctx, n.rec) });   // layered OKRs
       if (e === 'division' || e === 'initiative' || e === 'objective' || e === 'milestone') {
-        r.acts.push({ label: 'Delete ' + word, help: 'pgt.rowDel', icon: 'del', isEdit: false, isAdd: false, isDel: true, fn: () => PGT.ped.del(C, ctx, e, n.rec.id) });
+        /* a milestone in more than one initiative: its row's initiative goes with it, so the delete can offer to take it out of that one */
+        r.acts.push({ label: 'Delete ' + word, help: 'pgt.rowDel', icon: 'del', isEdit: false, isAdd: false, isDel: true, fn: () => PGT.ped.del(C, ctx, e, n.rec.id, e === 'milestone' ? n.at : null) });
       }
     }
   }
+  pgtMarks(C, ctx, n, r);   // what the row is, its level, and a shared milestone's link mark (December 16)
   r.acts.forEach((a) => { a.isAddMs = a.icon === 'addms'; a.isAdd = a.icon === 'add'; });
   r.hasActs = r.acts.length > 0;
 
@@ -1000,6 +1057,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       if (tent && !tc.inherited) pgtDecPin(ctx, tc.rec, sh, X);
     }
     if (ms.external) t += '. External: ' + (ms.partner || 'a partner') + ' delivers it';   // external milestones (December 15, E-2 A)
+    if (RD.msInitIds(ms).length > 1) t += '. In ' + F.list(pgtMsInits(ctx.P, ms).map((i) => M.nameOf(i)));   // in more than one initiative (December 16, S-1 A)
     hit = { cls: 'pgt-mk ' + (tentMs ? (tent ? 'tent' : 'dropped') : pausedMs ? 'ghost paused' : st) + (ms.external ? ' ext' : '') + (drag ? ' drag' : '') + (sel ? ' sel' : ''), style: 'left: ' + ex + '%', label: nameText + ': ' + t, title: t };
   }
   if (hit) {
@@ -1096,7 +1154,8 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     act('Show lineage', () => PGT.ped.lineage(C, ctx, 'division', d.id), 'q');
   } else if (n.entity === 'initiative') {
     const i = n.rec;
-    where = 'Initiative, ' + divName(i.divisionId);
+    const upI = RD.initParentOf(P, i);   // layered initiatives (December 16)
+    where = (upI ? 'Initiative under ' + M.nameOf(upI) + ', ' : 'Initiative, ') + divName(i.divisionId);
     const committed = PTG.committed(P, 'initiative', i.id);
     fact('Planned', fin(i.plannedStart) || fin(i.plannedEnd) ? PGT.span(i.plannedStart, i.plannedEnd, ctx) : 'No dates yet');
     if (!committed) { /* tentative goals: no projection or slip until committed (December 4) */ }
@@ -1113,15 +1172,24 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     fact('Objective score', scoreFact(ip ? ip.objective : RD.rollupInitiative(i.id, P, em)), ISCORE.byTargets(ip) || !ip || ip.objective == null ? '' : tcls(ip.band));
     if (committed) fact('Colored by', ISCORE.basis(ip));   // a tentative or dropped bar is hatched, colored by nothing
     const nObj = (P.objectives || []).filter((o) => o.initiativeId === i.id).length;
-    const mils = (P.milestones || []).filter((m) => m.initiativeId === i.id);
+    const mils = (P.milestones || []).filter((m) => RD.msInInit(m, i.id));
     const nP = mils.filter((m) => PGT.paused(P, m)).length;
     fact('Contains', F.plural(nObj, 'objective') + ', ' + F.plural(mils.length, 'milestone') + (nP ? ' (' + nP + ' paused)' : ''));
+    {   /* the initiatives above and under it (December 16, I-1 A to I-3 A) */
+      const subs = RD.initChildren(P, i.id);
+      if (upI) fact('Above it', '“' + M.nameOf(upI) + '”, which takes in its dates and objectives');
+      if (subs.length) fact('Under it', subs.map((x) => {
+        const b = RD.initBranch(P, x.id);
+        return '“' + M.nameOf(x) + '” (' + F.plural((P.objectives || []).filter((o) => b[o.initiativeId]).length, 'objective') + ', ' + F.plural((P.milestones || []).filter((m) => RD.msInitIds(m).some((y) => b[y])).length, 'milestone') + ')';
+      }).join('; ') + '. ' + (subs.length > 1 ? 'Their' : 'Its') + ' dates and objectives count here too.');
+    }
     pgtTentFacts(C, ctx, 'initiative', i.id, fact, act, ro);
     shiftActs();
     if (!ro) {
       act('Edit initiative', () => PGT.ped.edit(C, ctx, 'initiative', i.id));
       act('Add objective', () => PGT.addHere(C, ctx, 'objective', i.id));
       act('Add milestone', () => PGT.addHere(C, ctx, 'milestone', i.id));
+      act('Add initiative under it', () => PGT.addInitUnder(C, ctx, i));
     }
     act('Show lineage', () => PGT.ped.lineage(C, ctx, 'initiative', i.id), 'q');
     if (!ctx.present && typeof PEX !== 'undefined') act('Export timeline', () => PEX.openFor(C, i.id), 'q');   // its own image (December 15, X-1 A)
@@ -1170,11 +1238,13 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     handoff = () => PGT.openIn(C, ctx, o.id); handoffObj = o.id;
   } else if (n.entity === 'milestone') {
     const ms = n.rec, ini = initOf(ms.initiativeId);
-    where = (ms.external ? 'External milestone, ' : 'Milestone, ') + (ini ? M.nameOf(ini) : 'no initiative');
+    const inits = pgtMsInits(P, ms), shared = inits.length > 1;   // in more than one initiative (December 16, S-1 A)
+    where = (ms.external ? 'External milestone, ' : 'Milestone, ') + (shared ? F.list(inits.map((x) => M.nameOf(x))) : ini ? M.nameOf(ini) : 'no initiative');
     const pausedMs = PGT.paused(P, ms);
     const stt = pausedMs ? (RD.milestoneState(P.milestoneState, ms.id) || {}) : null;
     const achieved = RD.milestoneAchieved(ms, em);
     if (ms.external) fact('Delivered by', (ms.partner || 'A partner') + ', outside the team');   // external milestones (December 15)
+    if (shared) fact('In', inits.map((x) => M.nameOf(x) + ' (' + divName(x.divisionId) + ')').join(', ') + '. One milestone: its date and status are the same in each.');
     fact('Planned', PGT.date(ms.plannedDate, ctx));
     if (fin(ms.completedDate)) fact('Completed', PGT.date(ms.completedDate, ctx) + (fin(ms.plannedDate) && ms.completedDate !== ms.plannedDate ? ' (' + (ms.completedDate > ms.plannedDate ? '+' : '') + F.plural(ms.completedDate - ms.plannedDate, 'day') + ')' : ''));
     else if (!pausedMs && fin(g.eff) && fin(ms.plannedDate) && g.eff > ms.plannedDate && !achieved) fact('Effective', PGT.date(g.eff, ctx) + ' (+' + F.plural(g.eff - ms.plannedDate, 'day') + ')', 'tx-bad');
@@ -1254,7 +1324,8 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
   if (handoff && !PTG.committed(P, 'objective', handoffObj)) handoff = null;   // a tentative or dropped objective isn't in Execution or Sales
   /* placement: below the row when there is room, else above; horizontally at the bar */
   const actRows = Math.ceil((acts.length + (handoff ? 1 : 0)) / 3);
-  const popH = 66 + facts.length * 22 + actRows * 38;
+  /* a fact wraps past about 36 characters (December 16: a long one used to run the details past the chart's foot) */
+  const popH = 66 + facts.reduce((h, x) => h + 4 + 18 * Math.max(1, Math.ceil(x.v.length / 36)), 0) + actRows * 38;
   const below = row.y + row.h + 4 + popH <= rowsH + 8 || row.y - 4 < popH;
   const lx = (d) => (PGT.fin(d) ? Math.max(0, Math.min(1, (d - M.lo) / (M.hi - M.lo))) : 0);
   let f0 = 0, f1 = 0;
@@ -1408,6 +1479,7 @@ MODS.pgt = {
       hasTent: nTent > 0, tentLabel: nTent + ' tentative',
       hasTfill: hasTfill,
       hasExt: rowsN.some((n) => !n.synthetic && n.entity === 'milestone' && n.rec && n.rec.external),   // external milestones (December 15)
+      hasShared: rows.some((r) => r.hasShare),   // a milestone in more than one initiative (December 16, S-1 A)
       tentOn: S.pg_hideTent ? 'false' : 'true', tentCls: 'chip' + (S.pg_hideTent ? '' : ' on'),
       tentTitle: (S.pg_hideTent ? 'Show' : 'Hide') + ' tentative goals: hatched, outside every score until committed.',
       toggleTent: () => C.setState({ pg_hideTent: !C.state.pg_hideTent, pg_sel: '', menu: '' }),
