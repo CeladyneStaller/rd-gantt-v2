@@ -359,7 +359,9 @@ step('offline while saving: kept here, said so, and saved when the broker answer
   s.click('Load from the broker');
   s.expect('You are offline with unsaved changes in 1 document. They save when the connection returns; load again after that.');
   closeSheets(s);
-  s.click('Try again');
+  /* the banner counts down to the page's next check, and Try now checks at once (December 17) */
+  s.ok(/^Checking again in \d+ s$/.test(s.vals.ui.offlineNext), 'the next check: ' + s.vals.ui.offlineNext);
+  s.click('Try now', { within: 'offline' });
   await settle(s, 40);
   await saveNow(s);
   s.eq('saved once the broker answers', B.doc(EL).keyResults.find((k) => k.id === KR1).progress, 75);

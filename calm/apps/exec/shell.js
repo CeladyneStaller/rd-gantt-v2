@@ -223,6 +223,13 @@ function shellSideObjs(D, divId) {
 function shellLoadedText(C, d) {
   return shellAllMode(C) ? 'Loaded all ' + shellKindWord() + ' divisions.' : 'Loaded ' + (d ? d.name || d.id : '') + '.';
 }
+/* the loading card's last step (December 17, kit/load.js): the division the page opens on */
+function APP_LOAD_LAST(C) {
+  if (shellAllMode(C)) return 'Opening all ' + shellKindWord() + ' divisions';
+  const divs = shellDivs(C.D);
+  const d = divs.find((x) => x.id === C.state.divId) || divs[0];
+  return d ? 'Opening ' + (d.name || d.id) : '';
+}
 function shellOwnerKey(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
 /* today's myObjectives(): ?owner= narrows the list to that person's objectives, case-insensitive */
 function shellMine(objs, owner) {
@@ -975,7 +982,8 @@ function APP_LIVE_STATUS(C, s) {
     if (!divs.length) { C.setState({ sh_load: 'ok', sh_banner: { tone: 'bad', text: shellNoDivsMsg(), load: true } }); return; }
     C.setState({ sh_load: 'ok', sh_banner: keep });
     const d = divs.find((x) => x.id === C.state.divId) || divs[0];
-    C.toast(shellLoadedText(C, d), 'ok');
+    /* a first load says so as the loading card leaves, for screen readers (December 17); a later one is a toast */
+    if (s.first) C.announce(shellLoadedText(C, d)); else C.toast(shellLoadedText(C, d), 'ok');
     return;
   }
   const vw = !!C.state.view;
@@ -1246,6 +1254,7 @@ function APP_SHELL(C, ctx) {
        "Try again" saves what is pending and checks for changes now instead of at the next 25 s poll */
     offline: !!(S.sim && S.sim.offline) && (!LIVE || loaded),
     goOnline: () => { if (LIVE) NET.poll(C); else shellGoOnline(C, false); },
+    checking: !!(S.netBusy && S.netBusy.check),   // live: Try now waits while the page checks the broker (December 17)
     hubUrl: SHELL_HUB_URL,
     toPlanning: () => shellHandoffPlanning(C, ctx),
     openSettings: () => C.openSheet('shell.settings', {}, {}),

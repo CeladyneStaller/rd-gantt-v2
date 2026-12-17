@@ -1,18 +1,18 @@
-<div class="cw" data-theme="{{theme}}" onPointerMove="{{help.root.move}}" onMouseLeave="{{help.root.leave}}" onPointerDown="{{help.root.down}}" onFocus="{{help.root.focus}}" onBlur="{{help.root.blur}}" onKeyDown="{{help.root.key}}">
-<sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
+<div class="{{ui.rootCls}}" data-theme="{{theme}}" onPointerMove="{{help.root.move}}" onMouseLeave="{{help.root.leave}}" onPointerDown="{{help.root.down}}" onFocus="{{help.root.focus}}" onBlur="{{help.root.blur}}" onKeyDown="{{help.root.key}}">
+<sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button data-help="none" class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
 <div class="app">
   <aside class="side" aria-label="Navigation">
-    <a class="brand" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" title="Back to all apps" aria-label="Back to all apps (the Celadyne hub)">
-      <span class="brand-mark"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg></span>
+    <a data-help="usage.home" class="brand" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" aria-label="Back to all apps (the Celadyne hub)">
+      <span class="{{ui.logoCls}}"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"></rect><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"></path><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"></path><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"></path><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"></path></g></svg></span>
       <span class="brand-name"><b>Usage</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->Celadyne<!--@endif--></span></span>
     </a>
     <nav aria-label="Usage pages" class="side-sec" data-k="us-pages">
-      <button class="{{sh.nav.overview.cls}}" type="button" aria-current="{{sh.nav.overview.cur}}" data-k="us-nav-overview" onClick="{{sh.nav.overview.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>Overview</button>
-      <button class="{{sh.nav.people.cls}}" type="button" aria-current="{{sh.nav.people.cur}}" data-k="us-nav-people" onClick="{{sh.nav.people.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2"></path></svg>People</button>
-      <button class="{{sh.nav.apps.cls}}" type="button" aria-current="{{sh.nav.apps.cur}}" data-k="us-nav-apps" onClick="{{sh.nav.apps.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 4.5-9 4.5-9-4.5z"></path><path d="M3 12l9 4.5 9-4.5"></path><path d="M3 16.5l9 4.5 9-4.5"></path></svg>Apps and features</button>
+      <button data-help="usage.nav.overview" class="{{sh.nav.overview.cls}}" type="button" aria-current="{{sh.nav.overview.cur}}" data-k="us-nav-overview" onClick="{{sh.nav.overview.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>Overview</button>
+      <button data-help="usage.nav.people" class="{{sh.nav.people.cls}}" type="button" aria-current="{{sh.nav.people.cur}}" data-k="us-nav-people" onClick="{{sh.nav.people.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2"></path></svg>People</button>
+      <button data-help="usage.nav.apps" class="{{sh.nav.apps.cls}}" type="button" aria-current="{{sh.nav.apps.cur}}" data-k="us-nav-apps" onClick="{{sh.nav.apps.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 4.5-9 4.5-9-4.5z"></path><path d="M3 12l9 4.5 9-4.5"></path><path d="M3 16.5l9 4.5 9-4.5"></path></svg>Apps and features</button>
     </nav>
     <nav aria-label="Settings" class="side-sec">
-      <button class="{{sh.nav.settings.cls}}" type="button" aria-current="{{sh.nav.settings.cur}}" data-k="us-nav-settings" onClick="{{sh.nav.settings.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg>Settings</button>
+      <button data-help="usage.nav.settings" class="{{sh.nav.settings.cls}}" type="button" aria-current="{{sh.nav.settings.cur}}" data-k="us-nav-settings" onClick="{{sh.nav.settings.go}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg>Settings</button>
     </nav>
     <div class="me">
       <div class="avatar">{{sh.me.initials}}</div>
@@ -24,15 +24,17 @@
     <header class="top">
       <nav aria-label="Breadcrumb" class="crumb"><span>Usage</span><span class="sep" aria-hidden="true">/</span><span class="us-ink">{{sh.crumb}}</span><sc-if value="{{sh.hasPerson}}" hint-placeholder-val="{{false}}"><span class="sep" aria-hidden="true">/</span><span class="us-ink">{{sh.crumbPerson}}</span></sc-if></nav>
       <div class="row g12 wrap push">
-        <sc-if value="{{sh.upd}}" hint-placeholder-val="{{false}}"><span class="row g4" data-k="us-updw"><span class="{{sh.upd.cls}}" data-k="us-upd">{{sh.upd.text}}</span><button class="btn sm q ic" type="button" aria-label="Refresh" title="Refresh now" disabled="{{sh.upd.busy}}" data-k="us-refresh" onClick="{{sh.upd.go}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path></svg></button></span></sc-if>
-        <sc-if value="{{sh.per.show}}" hint-placeholder-val="{{true}}"><div class="seg" role="group" aria-label="Period" data-k="us-period"><sc-for list="{{sh.per.opts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.pressed}}" data-k="{{o.k}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></sc-if>
-        <sc-if value="{{sh.incl.show}}" hint-placeholder-val="{{true}}"><button class="us-sw" type="button" role="switch" aria-checked="{{sh.incl.on}}" data-k="us-incl" onClick="{{sh.incl.toggle}}"><span class="knob"></span>Include me</button></sc-if>
+        <sc-if value="{{sh.upd}}" hint-placeholder-val="{{false}}"><span class="row g4" data-k="us-updw"><span class="{{sh.upd.cls}}" data-k="us-upd">{{sh.upd.text}}</span><button data-help="usage.refresh" class="btn sm q ic" type="button" aria-label="Refresh" disabled="{{sh.upd.busy}}" data-k="us-refresh" onClick="{{sh.upd.go}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path></svg></button></span></sc-if>
+        <sc-if value="{{sh.per.show}}" hint-placeholder-val="{{true}}"><div class="seg" role="group" aria-label="Period" data-k="us-period"><sc-for list="{{sh.per.opts}}" as="o" hint-placeholder-count="3"><button data-help="usage.period" type="button" aria-pressed="{{o.pressed}}" data-k="{{o.k}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></sc-if>
+        <sc-if value="{{sh.incl.show}}" hint-placeholder-val="{{true}}"><button data-help="usage.includeMe" class="us-sw" type="button" role="switch" aria-checked="{{sh.incl.on}}" data-k="us-incl" onClick="{{sh.incl.toggle}}"><span class="knob"></span>Include me</button></sc-if>
+        <!--@slot help-top-->
       </div>
     </header>
     <sc-if value="{{sh.banner}}" hint-placeholder-val="{{false}}">
-      <div class="banner t-warn" role="status" data-k="us-banner"><span>{{sh.banner.text}}</span><button class="btn sm q push" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="banner t-warn" role="status" data-k="us-banner"><span>{{sh.banner.text}}</span><button data-help="ui.dismiss" class="btn sm q push" type="button" aria-label="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
     </sc-if>
 
+    <!--@slot help-banner-->
     <main class="page us-page">
       <sc-if value="{{sh.slots}}" hint-placeholder-val="{{false}}"><div class="hint" role="status" data-k="us-slots">{{sh.slots}}</div></sc-if>
       <!-- ====================================================== the key (board 5) -->
@@ -42,10 +44,10 @@
           <div class="col g4"><h1 class="h2">Usage needs its key</h1><div class="muted">{{sh.gate.hint}}</div></div>
           <label class="fld"><span class="lab">Usage key</span><input class="in" type="password" autoComplete="off" placeholder="Paste the key" value="{{sh.gate.draft}}" onChange="{{sh.gate.onDraft}}" onKeyDown="{{sh.gate.onKey}}" autoFocus=""></label>
           <sc-if value="{{sh.gate.hasErr}}" hint-placeholder-val="{{false}}"><div class="note t-bad" role="alert" data-k="us-gate-err">{{sh.gate.err}}</div></sc-if>
-          <div class="row g8"><button class="btn pri" type="button" disabled="{{sh.gate.busy}}" data-k="us-gate-open" onClick="{{sh.gate.open}}">Open usage</button></div>
+          <div class="row g8"><button data-help="usage.gateOpen" class="btn pri" type="button" disabled="{{sh.gate.busy}}" data-k="us-gate-open" onClick="{{sh.gate.open}}">Open usage</button></div>
         </section>
       </sc-if>
-      <sc-if value="{{sh.loading}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty" role="status">{{sh.loading.text}}<sc-if value="{{sh.loading.retry}}" hint-placeholder-val="{{false}}"> <button class="btn sm" type="button" data-k="us-retry" onClick="{{sh.loading.retry}}">Try again</button></sc-if></div></div></sc-if>
+      <sc-if value="{{sh.loading}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty" role="status">{{sh.loading.text}}<sc-if value="{{sh.loading.retry}}" hint-placeholder-val="{{false}}"> <button data-help="usage.retry" class="btn sm" type="button" data-k="us-retry" onClick="{{sh.loading.retry}}">Try again</button></sc-if></div></div></sc-if>
 
       <!-- ====================================================== Overview (board 1) -->
       <sc-if value="{{sh.isOverview}}" hint-placeholder-val="{{true}}">
@@ -73,7 +75,7 @@
               <td><div class="us-mtr"><span class="track"><span class="fill" style="{{a.fill}}"></span></span><span class="num">{{a.people}}</span></div></td>
               <td><svg class="us-spark" width="132" height="30" viewBox="0 0 132 30" role="img" aria-label="{{a.sparkAria}}"><line x1="4" y1="26" x2="128" y2="26" class="us-sbase"></line><polyline points="{{a.pts}}" class="us-sline"></polyline><circle cx="{{a.ex}}" cy="{{a.ey}}" r="4" class="us-sdot"></circle></svg></td>
               <td class="r num">{{a.time}}</td><td class="r num">{{a.saves}}</td>
-              <td class="r"><button class="lnk" type="button" aria-label="{{a.openAria}}" onClick="{{a.open}}">Open</button></td>
+              <td class="r"><button data-help="usage.appOpen" class="lnk" type="button" aria-label="{{a.openAria}}" onClick="{{a.open}}">Open</button></td>
             </tr></sc-for></tbody>
           </table></div>
         </section>
@@ -84,7 +86,7 @@
             <sc-for list="{{sh.ov.quiet}}" as="q" hint-placeholder-count="1"><div class="us-row sec" data-k="{{q.k}}">
               <span class="avatar">{{q.initials}}</span><div class="col g2 grow"><b>{{q.name}}</b><span class="sub">{{q.sub}}</span></div>
               <span class="pill t-warn"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4l9 16H3z"></path><path d="M12 10v4M12 17v.5"></path></svg>{{q.pill}}</span>
-              <button class="btn sm" type="button" onClick="{{q.open}}">{{q.openLabel}}</button>
+              <button data-help="usage.quietOpen" class="btn sm" type="button" onClick="{{q.open}}">{{q.openLabel}}</button>
             </div></sc-for>
           </section>
           <section class="panel" aria-label="New since it shipped" data-k="us-new">
@@ -92,7 +94,7 @@
             <sc-if value="{{!sh.ov.hasRels}}" hint-placeholder-val="{{false}}"><div class="empty">Nothing has shipped in the last 30 days.</div></sc-if>
             <sc-for list="{{sh.ov.rels}}" as="r" hint-placeholder-count="4"><div class="us-rel sec" data-k="{{r.k}}">
               <div class="col g2 grow"><b>{{r.name}}</b><span class="sub">{{r.text}}</span></div><span class="tag">{{r.day}}</span>
-              <button class="btn sm q" type="button" aria-label="{{r.openAria}}" onClick="{{r.open}}">Who</button>
+              <button data-help="usage.relWho" class="btn sm q" type="button" aria-label="{{r.openAria}}" onClick="{{r.open}}">Who</button>
             </div></sc-for>
           </section>
         </div>
@@ -103,13 +105,13 @@
         <div class="us-ph"><div class="col g2"><h1 class="h1">People</h1><span class="sub">{{sh.pp.sub}}</span></div></div>
         <div class="row wrap g12">
           <label class="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><input type="search" aria-label="Find a person" placeholder="Find a person" value="{{sh.pp.q}}" onChange="{{sh.pp.onQ}}"></label>
-          <div class="row wrap g6" role="group" aria-label="Show"><sc-for list="{{sh.pp.chips}}" as="c" hint-placeholder-count="4"><button class="{{c.cls}}" type="button" aria-pressed="{{c.pressed}}" data-k="{{c.k}}" onClick="{{c.pick}}">{{c.label}}<span class="cnt">{{c.n}}</span></button></sc-for></div>
+          <div class="row wrap g6" role="group" aria-label="Show"><sc-for list="{{sh.pp.chips}}" as="c" hint-placeholder-count="4"><button data-help="usage.show" class="{{c.cls}}" type="button" aria-pressed="{{c.pressed}}" data-k="{{c.k}}" onClick="{{c.pick}}">{{c.label}}<span class="cnt">{{c.n}}</span></button></sc-for></div>
         </div>
         <section class="panel" aria-label="{{sh.pp.aria}}" data-k="us-people">
           <div class="tbox"><table class="tbl">
             <thead><tr><th scope="col">Person</th><th scope="col">{{sh.pp.activeCol}}</th><th scope="col">{{sh.pp.appsCol}}</th><th scope="col" class="r">Time</th><th scope="col" class="r">Readings posted</th></tr></thead>
             <tbody><sc-for list="{{sh.pp.rows}}" as="p" hint-placeholder-count="7"><tr class="hov" data-k="{{p.k}}">
-              <td><div class="us-who"><span class="avatar">{{p.initials}}</span><div class="col g2"><button class="lnk ink" type="button" aria-label="{{p.openAria}}" onClick="{{p.open}}">{{p.name}}</button><span class="sub">{{p.sub}}</span>
+              <td><div class="us-who"><span class="avatar">{{p.initials}}</span><div class="col g2"><button data-help="usage.personOpen" class="lnk ink" type="button" aria-label="{{p.openAria}}" onClick="{{p.open}}">{{p.name}}</button><span class="sub">{{p.sub}}</span>
                 <sc-if value="{{p.quiet}}" hint-placeholder-val="{{false}}"><span><span class="pill t-warn">{{p.quietText}}</span></span></sc-if><sc-if value="{{p.left}}" hint-placeholder-val="{{false}}"><span><span class="pill">Left</span></span></sc-if></div></div></td>
               <td><div class="us-stripwrap"><span class="us-heat" role="img" aria-label="{{p.stripAria}}"><sc-for list="{{p.strip}}" as="c" hint-placeholder-count="28"><span class="{{c.cls}}" onMouseEnter="{{c.hover}}" onMouseLeave="{{c.leave}}"></span></sc-for></span><span class="num strong">{{p.days}}</span>
                 <sc-if value="{{p.hasTip}}" hint-placeholder-val="{{false}}"><div class="us-tip" role="status" style="{{p.tip.style}}"><b>{{p.tip.title}}</b><span class="t2">{{p.tip.text}}</span></div></sc-if></div></td>
@@ -125,10 +127,10 @@
 
       <!-- ====================================================== one person (board 3) -->
       <sc-if value="{{sh.isPerson}}" hint-placeholder-val="{{false}}">
-        <sc-if value="{{sh.pr.missing}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty">{{sh.pr.text}}</div><div class="us-foot"><button class="btn sm" type="button" onClick="{{sh.pr.back}}">All people</button></div></div></sc-if>
+        <sc-if value="{{sh.pr.missing}}" hint-placeholder-val="{{false}}"><div class="panel"><div class="empty">{{sh.pr.text}}</div><div class="us-foot"><button data-help="usage.back" class="btn sm" type="button" onClick="{{sh.pr.back}}">All people</button></div></div></sc-if>
         <sc-if value="{{!sh.pr.missing}}" hint-placeholder-val="{{true}}">
           <div class="us-ph"><div class="row g12"><span class="avatar us-big">{{sh.pr.initials}}</span><div class="col g2"><h1 class="h1">{{sh.pr.name}}</h1><span class="sub">{{sh.pr.sub}}</span></div></div>
-            <div class="act"><sc-if value="{{sh.pr.left}}" hint-placeholder-val="{{false}}"><span class="pill">Left</span></sc-if><button class="btn sm" type="button" data-k="us-back" onClick="{{sh.pr.back}}">All people</button></div></div>
+            <div class="act"><sc-if value="{{sh.pr.left}}" hint-placeholder-val="{{false}}"><span class="pill">Left</span></sc-if><button data-help="usage.back" class="btn sm" type="button" data-k="us-back" onClick="{{sh.pr.back}}">All people</button></div></div>
           <section class="panel" aria-label="Twelve weeks in figures" data-k="us-ptiles"><div class="us-tiles"><sc-for list="{{sh.pr.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div></section>
           <div class="grid2">
             <section class="panel" aria-label="Day by day" data-k="us-cal">
@@ -178,15 +180,15 @@
       <sc-if value="{{sh.isApps}}" hint-placeholder-val="{{false}}">
         <div class="us-ph"><div class="col g2"><h1 class="h1">Apps and features</h1><span class="sub">The last 28 days. Sheets also show twelve weeks.</span></div>
           <div class="act">
-            <sc-if value="{{sh.ap.isExec}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Main.dc.html">Open Execution</a></sc-if>
-            <sc-if value="{{sh.ap.isSales}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Sales-A.dc.html">Open Sales</a></sc-if>
-            <sc-if value="{{sh.ap.isPlan}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Plan-A.dc.html">Open Planning</a></sc-if>
-            <sc-if value="{{sh.ap.isSpec}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Spec-A.dc.html">Open Product Designer</a></sc-if>
-            <sc-if value="{{sh.ap.isMine}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Mine-A.dc.html">Open My Projects</a></sc-if>
-            <sc-if value="{{sh.ap.isOrders}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="Orders-A.dc.html">Open Orders</a></sc-if>
-            <sc-if value="{{sh.ap.isPortal}}" hint-placeholder-val="{{false}}"><a class="btn sm" href="https://analysis-portal-production.up.railway.app/">Open the Analysis Portal</a></sc-if>
+            <sc-if value="{{sh.ap.isExec}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.exec" class="btn sm" href="Main.dc.html">Open Execution</a></sc-if>
+            <sc-if value="{{sh.ap.isSales}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.sales" class="btn sm" href="Sales-A.dc.html">Open Sales</a></sc-if>
+            <sc-if value="{{sh.ap.isPlan}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.plan" class="btn sm" href="Plan-A.dc.html">Open Planning</a></sc-if>
+            <sc-if value="{{sh.ap.isSpec}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.spec" class="btn sm" href="Spec-A.dc.html">Open Product Designer</a></sc-if>
+            <sc-if value="{{sh.ap.isMine}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.mine" class="btn sm" href="Mine-A.dc.html">Open My Projects</a></sc-if>
+            <sc-if value="{{sh.ap.isOrders}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.orders" class="btn sm" href="Orders-A.dc.html">Open Orders</a></sc-if>
+            <sc-if value="{{sh.ap.isPortal}}" hint-placeholder-val="{{false}}"><a data-help="usage.go.portal" class="btn sm" href="https://analysis-portal-production.up.railway.app/">Open the Analysis Portal</a></sc-if>
           </div></div>
-        <div class="tabs" role="tablist" aria-label="App" data-k="us-apptabs"><sc-for list="{{sh.ap.appTabs}}" as="t" hint-placeholder-count="6"><button class="{{t.cls}}" type="button" role="tab" aria-selected="{{t.sel}}" data-k="{{t.k}}" onClick="{{t.pick}}">{{t.label}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
+        <div class="tabs" role="tablist" aria-label="App" data-k="us-apptabs"><sc-for list="{{sh.ap.appTabs}}" as="t" hint-placeholder-count="6"><button data-help="usage.appTab" class="{{t.cls}}" type="button" role="tab" aria-selected="{{t.sel}}" data-k="{{t.k}}" onClick="{{t.pick}}">{{t.label}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
         <section class="panel" aria-label="The app in figures" data-k="us-atiles"><div class="us-tiles"><sc-for list="{{sh.ap.tiles}}" as="t" hint-placeholder-count="5"><div class="us-tile" data-k="{{t.k}}"><span class="k">{{t.label}}</span><span class="v">{{t.value}}<sc-if value="{{t.hasOf}}" hint-placeholder-val="{{false}}"> <small>{{t.of}}</small></sc-if></span><span class="sub">{{t.sub}}</span></div></sc-for></div></section>
         <sc-if value="{{sh.ap.note}}" hint-placeholder-val="{{false}}"><div class="hint" data-k="us-anote">{{sh.ap.note}}</div></sc-if>
         <section class="panel" aria-label="Tabs" data-k="us-atabs">
@@ -199,7 +201,7 @@
           <sc-if value="{{sh.ap.noSheets}}" hint-placeholder-val="{{false}}"><div class="empty">This app opens no sheets on the list.</div></sc-if>
           <div class="tbox"><table class="tbl"><thead><tr><th scope="col">{{sh.ap.sheetCol}}</th><th scope="col" class="r">{{sh.ap.peopleCol}}</th><th scope="col" class="r">{{sh.ap.usesCol}}</th><th scope="col" class="r">Uses, 12 weeks</th><th scope="col">Last used</th></tr></thead>
             <tbody><sc-for list="{{sh.ap.sheets}}" as="s" hint-placeholder-count="8"><tr data-k="{{s.k}}"><td>{{s.name}}<sc-if value="{{s.never}}" hint-placeholder-val="{{false}}"> <span class="pill t-warn">Never</span></sc-if><sc-if value="{{s.hasCode}}" hint-placeholder-val="{{false}}"><div class="sub">{{s.code}}</div></sc-if></td><td class="r num">{{s.people}}</td><td class="r num">{{s.uses}}</td><td class="r num">{{s.usesAll}}</td><td class="num">{{s.last}}</td></tr></sc-for></tbody></table></div>
-          <sc-if value="{{sh.ap.sheetsMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-sheets-more" aria-expanded="{{sh.ap.sheetsMore.open}}" onClick="{{sh.ap.sheetsMore.toggle}}">{{sh.ap.sheetsMore.text}}</button></div></sc-if>
+          <sc-if value="{{sh.ap.sheetsMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button data-help="usage.sheetsMore" class="btn sm q" type="button" data-k="us-sheets-more" aria-expanded="{{sh.ap.sheetsMore.open}}" onClick="{{sh.ap.sheetsMore.toggle}}">{{sh.ap.sheetsMore.text}}</button></div></sc-if>
         </section>
         <h2 class="h2 us-h">Across the apps</h2>
         <div class="grid2">
@@ -207,7 +209,7 @@
             <div class="ph"><div class="col g2"><h2 class="h2">Not used in twelve weeks</h2><span class="sub">{{sh.ap.neverSub}}</span></div><span class="cnt">{{sh.ap.neverN}}</span></div>
             <sc-if value="{{!sh.ap.hasNever}}" hint-placeholder-val="{{false}}"><div class="empty">Every sheet on the list was opened.</div></sc-if>
             <div class="us-list"><sc-for list="{{sh.ap.never}}" as="x" hint-placeholder-count="3"><div class="us-li" data-k="{{x.k}}"><span class="grow">{{x.name}}</span><span class="sub">{{x.apps}}</span></div></sc-for></div>
-            <sc-if value="{{sh.ap.neverMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button class="btn sm q" type="button" data-k="us-never-more" aria-expanded="{{sh.ap.neverMore.open}}" onClick="{{sh.ap.neverMore.toggle}}">{{sh.ap.neverMore.text}}</button></div></sc-if>
+            <sc-if value="{{sh.ap.neverMore}}" hint-placeholder-val="{{false}}"><div class="us-more"><button data-help="usage.neverMore" class="btn sm q" type="button" data-k="us-never-more" aria-expanded="{{sh.ap.neverMore.open}}" onClick="{{sh.ap.neverMore.toggle}}">{{sh.ap.neverMore.text}}</button></div></sc-if>
           </section>
           <section class="panel" aria-label="Picked up since it shipped" data-k="us-pick">
             <sc-if value="{{sh.ap.hasPick}}" hint-placeholder-val="{{true}}">
@@ -229,7 +231,7 @@
         <div class="us-ph"><div class="col g2"><h1 class="h1">Settings</h1><span class="sub">The usage key in this browser, and what the broker keeps</span></div></div>
         <section class="panel" aria-label="Your key" data-k="us-skey">
           <div class="ph"><h2 class="h2">Your key</h2></div>
-          <div class="sec us-srow"><span class="pill t-ok">{{sh.st.keyText}}</span><span class="sub grow">To change it, set a new USAGE_KEY on Railway, then forget this one and paste the new one.</span><button class="btn sm" type="button" data-k="us-forget-key" onClick="{{sh.st.forgetKey}}">Forget it here</button></div>
+          <div class="sec us-srow"><span class="pill t-ok">{{sh.st.keyText}}</span><span class="sub grow">To change it, set a new USAGE_KEY on Railway, then forget this one and paste the new one.</span><button data-help="usage.forgetKey" class="btn sm" type="button" data-k="us-forget-key" onClick="{{sh.st.forgetKey}}">Forget it here</button></div>
         </section>
         <section class="panel" aria-label="Time" data-k="us-stime">
           <div class="ph"><h2 class="h2">Time</h2></div>
@@ -242,15 +244,21 @@
           <div class="ph"><h2 class="h2">Keeping</h2></div>
           <div class="sec us-sgrid">
             <label class="fld"><span class="lab">Keep usage for</span><select class="sel" aria-label="Keep usage for" value="{{sh.st.keep.v}}" onChange="{{sh.st.keep.on}}"><sc-for list="{{sh.st.keep.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
-            <div class="fld"><span class="lab">Include me</span><button class="us-sw" type="button" role="switch" aria-checked="{{sh.st.incl.on}}" aria-label="{{sh.st.incl.aria}}" data-k="us-incl-default" onClick="{{sh.st.incl.toggle}}"><span class="knob"></span>{{sh.st.incl.label}}</button></div>
+            <div class="fld"><span class="lab">Include me</span><button data-help="usage.inclDefault" class="us-sw" type="button" role="switch" aria-checked="{{sh.st.incl.on}}" aria-label="{{sh.st.incl.aria}}" data-k="us-incl-default" onClick="{{sh.st.incl.toggle}}"><span class="knob"></span>{{sh.st.incl.label}}</button></div>
             <div class="fld"><span class="lab">The store</span><span class="us-ink" data-k="us-store">{{sh.st.store}}</span></div>
+          </div>
+        </section>
+        <section class="panel" aria-label="Appearance" data-k="us-sappear">
+          <div class="ph"><h2 class="h2">Appearance</h2></div>
+          <div class="sec col g8">
+          <!--@slot help-appearance-->
           </div>
         </section>
         <section class="panel" aria-label="Delete a person’s history" data-k="us-sdel">
           <div class="ph"><h2 class="h2">Delete a person’s history</h2></div>
           <div class="sec us-srow">
             <label class="fld"><span class="lab">Person</span><select class="sel" aria-label="Person" value="{{sh.st.who}}" onChange="{{sh.st.onWho}}"><sc-for list="{{sh.st.people}}" as="o" hint-placeholder-count="8"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select></label>
-            <button class="btn danger" type="button" disabled="{{sh.st.noDel}}" data-k="us-del" onClick="{{sh.st.del}}">{{sh.st.delLabel}}</button>
+            <button data-help="usage.del" class="btn danger" type="button" disabled="{{sh.st.noDel}}" data-k="us-del" onClick="{{sh.st.del}}">{{sh.st.delLabel}}</button>
             <span class="sub grow">Removes every count for that person, for example when someone leaves. Readings and other work in the documents stay.</span>
           </div>
         </section>
@@ -258,8 +266,14 @@
     </main>
   </div>
 </div>
+<sc-if value="{{ui.sheetOpen}}" hint-placeholder-val="{{false}}">
+  <button data-help="none" class="sheet-scrim" type="button" aria-label="Close panel" onClick="{{ui.dismissAll}}"></button>
+  <aside class="{{ui.sheetCls}}" role="dialog" aria-modal="true" aria-label="Help" onKeyDown="{{ui.sheetKey}}">
+    <!--@slot help-sheets-->
+  </aside>
+</sc-if>
 <sc-if value="{{ui.hasDlg}}" hint-placeholder-val="{{false}}">
-  <button class="dlg-scrim" type="button" aria-label="Cancel" onClick="{{ui.dlg.cancelFn}}"></button>
+  <button data-help="ui.cancel" class="dlg-scrim" type="button" aria-label="Cancel" onClick="{{ui.dlg.cancelFn}}"></button>
   <div class="dlg" role="alertdialog" aria-modal="true" aria-label="{{ui.dlg.title}}">
     <h2>{{ui.dlg.title}}</h2>
     <sc-if value="{{ui.dlg.hasBody}}" hint-placeholder-val="{{true}}"><div class="muted">{{ui.dlg.body}}</div></sc-if>
@@ -268,15 +282,17 @@
       <sc-if value="{{ui.dlg.hasErr}}" hint-placeholder-val="{{false}}"><div class="err">{{ui.dlg.err}}</div></sc-if>
     </sc-if>
     <div class="acts">
-      <button class="btn" type="button" onClick="{{ui.dlg.cancelFn}}">{{ui.dlg.cancel}}</button>
-      <button class="{{ui.dlg.okCls}}" type="button" onClick="{{ui.dlg.okFn}}">{{ui.dlg.ok}}</button>
+      <button data-help="ui.cancel" class="btn" type="button" onClick="{{ui.dlg.cancelFn}}">{{ui.dlg.cancel}}</button>
+      <button data-help="usage.dlgOk" class="{{ui.dlg.okCls}}" type="button" onClick="{{ui.dlg.okFn}}">{{ui.dlg.ok}}</button>
     </div>
   </div>
 </sc-if>
 <!--@slot help-overlay-->
+<!--@include kit/part-load.html-->
 <div class="toasts" role="status" aria-live="polite">
+  <span class="sr-only">{{ui.said}}</span>
   <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
-    <div class="{{t.cls}}"><span>{{t.text}}</span><button class="x" type="button" aria-label="Dismiss" title="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
   </sc-for>
 </div>
 </div>

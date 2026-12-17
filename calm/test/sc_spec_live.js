@@ -142,7 +142,11 @@ function world(opts) {
   const toasts = [];
   const t0 = s.c.toast.bind(s.c);
   s.c.toast = (text, kind) => { toasts.push(String(text)); return t0(text, kind); };
-  return { s: s, B: B, ls: ls, ss: ss, toasts: toasts, assigned: assigned, C: s.c };
+  /* and every line said for screen readers: a first load's "Loaded X." (December 17) */
+  const said = [];
+  const y0 = s.c.say.bind(s.c);
+  s.c.say = (text) => { said.push(String(text)); return y0(text); };
+  return { s: s, B: B, ls: ls, ss: ss, toasts: toasts, said: said, assigned: assigned, C: s.c };
 }
 async function settle(w, n) { for (let i = 0; i < (n || 40); i++) await tick(); w.s.render(); return w; }
 async function boot(w) { w.C.componentDidMount(); return settle(w); }
@@ -151,6 +155,7 @@ async function saveCycle(w) { w.s.flush(3000); return settle(w); }
 const banner = (w) => (w.C.state.sh_banner ? w.C.state.sh_banner.text : '');
 const bannerTone = (w) => (w.C.state.sh_banner ? w.C.state.sh_banner.tone : '');
 const saw = (w, t) => w.toasts.some((x) => x.indexOf(t) >= 0);
+const heard = (w, t) => w.said.some((x) => x.indexOf(t) >= 0) && !saw(w, t);   // said as the loading card left, not a toast
 const sheetKind = (w) => { const sh = w.C.state.sheets || []; return sh.length ? sh[sh.length - 1].kind : ''; };
 const crumb = (w) => textOf(w.s.all((el) => el.tag === 'nav' && el.attrs['aria-label'] === 'Breadcrumb')[0]);
 const treeText = (w) => textOf(w.s.all((el) => el.tag === 'nav' && el.attrs['aria-label'] === 'Products')[0]);
@@ -170,7 +175,7 @@ async function main() {
       s.eq('APP_INIT picked nothing (no data yet)', [w.C.state.divId, w.C.state.productId, w.C.state.modelId], ['', '', '']);
       s.expect('Loading products and models from the broker…');
       s.expect('Loading products…');
-      s.ok(!s.has('Save now'), 'no Save button before anything is loaded');
+      s.ok(!s.has('key:spec.save'), 'no Save button before anything is loaded');
       s.clean('live board before the load');
     });
     await boot(w);
@@ -189,12 +194,12 @@ async function main() {
       s.eq('ctx resolves the first product and model', [s.c.ctx.productId, s.c.ctx.modelId], ['PRD-FC-1', 'MDL-FC-1-1']);
       s.ok(/Fuel Cell \/ HP membrane \/ HP6-12/.test(crumb(w)), 'breadcrumb');
       s.eq('rd_division stored (today L480)', w.ls.rd_division, 'DIV-FC');
-      s.ok(saw(w, 'Loaded SPEC-DIV-FC.'), 'toast: Loaded SPEC-DIV-FC.');
+      s.ok(heard(w, 'Loaded SPEC-DIV-FC.'), 'said, not a toast: Loaded SPEC-DIV-FC.');
       s.eq('loading banner cleared', w.C.state.sh_banner, null);
       s.eq('another app\'s hand-off left alone', w.ss['celadyne-calm-open'] != null, true);
       const t = treeText(w);
       s.ok(t.indexOf('Fuel Cell') >= 0 && t.indexOf('Electrolyzer') >= 0 && t.indexOf('Business Development') < 0, 'tree: product divisions only');
-      s.ok(s.has('Save now'), 'Save button once loaded');
+      s.ok(s.has('key:spec.save'), 'Save button once loaded');
       s.expect('Saved just now');
       s.clean('after the load');
     });
@@ -395,7 +400,7 @@ async function main() {
       s.eq('rd_division', w.ls.rd_division, 'DIV-EL');
       s.eq('hand-off taken', w.ss['celadyne-calm-open'], undefined);
       s.eq('the link builder starts at this division', w.C.state.sh_link.division, 'DIV-EL');
-      s.ok(saw(w, 'Loaded SPEC-DIV-EL.'), 'toast');
+      s.ok(heard(w, 'Loaded SPEC-DIV-EL.'), 'said, not a toast');
       s.eq('nothing written', w.B.puts().length, 0);
     });
     await step(s, 'a reload keeps the selection; a model that went away falls back', async () => {
@@ -475,7 +480,7 @@ async function main() {
       s.eq('banner', [banner(w), bannerTone(w)], ['No broker token in this browser yet. Open this app from the Hub, or add the token in Settings.', 'info']);
       s.expect('No broker token in this browser yet. Open this app from the Hub, or add the token in Settings.');
       s.expect('Open this app from the Hub to load products.');
-      s.ok(!s.has('Save now'), 'no Save button');
+      s.ok(!s.has('key:spec.save'), 'no Save button');
       s.clean('no token');
     });
     await step(s, 'Settings: no simulations, an empty token is refused, the saved token is never shown', async () => {
@@ -578,7 +583,8 @@ async function main() {
       w.s.flush(6000);   // NET's first retry comes 5 s later
       await settle(w);
       w.s.eq('loaded on the retry', [w.C.net.phase, w.C.state.sh_banner, w.C.state.divId], ['ok', null, 'DIV-FC']);
-      w.s.ok(saw(w, 'Loaded SPEC-DIV-FC.'), 'toast');
+      w.s.flush(0);   // the loading card had shown the failure: the words come as it leaves
+      w.s.ok(heard(w, 'Loaded SPEC-DIV-FC.'), 'said, not a toast');
     });
   }
   {
@@ -764,6 +770,34 @@ async function main() {
     await step(w.s, 'usage: Product Designer counts its opening, on its one page', async () => {
       const U = w.s.ns.USAGE;
       w.s.eq('opened once, on models', U.peek().counts.filter((c) => c[1] === 'open' || c[1] === 'tab').map((c) => c[1] + ':' + c[2] + ':' + c[4]).sort(), ['open::1', 'tab:models:1']);
+    });
+  }
+  /* ================================================================ help writes nothing (help's patch 2, CONTRACT.md §10) */
+  {
+    const w = world({ local: { hub_session_v1: JSON.stringify({ email: 'corey@celadyne.com', role: 'user', orgRole: 'cto', issuedAt: Date.now() - 1000, expiresAt: Date.now() + 8 * 3600000 }) } });
+    await boot(w);
+    const s = w.s;
+    await step(s, 'help writes nothing but this browser’s storage: no PUT, no /prefs, whatever is clicked in it; Guides links the practice copy', async () => {
+      await saveCycle(w);
+      const n0 = w.B.log.length;
+      s.click('key:help.open');
+      ['guides', 'news', 'caps', 'page'].forEach((x) => s.click('key:help.sec.' + x));
+      s.click('key:help.sec.caps'); s.click('key:help.capsMine'); s.click('key:help.capsAll');
+      s.click('key:help.sec.guides');
+      s.eq('Guides links the practice copy beside the page, and its guide gains Practice this', [s.vals.help.sheet.practice && s.vals.help.sheet.practice.href, s.vals.help.sheet.guides[0].practice],
+        ['practice/product_designer.html', 'practice/product_designer.html?guide=spec-add']);
+      s.click('key:help.guideStart', { nth: 0 });
+      s.ok(!!s.vals.help.guide, 'a guide started');
+      s.click('key:help.guideStop');
+      s.click('key:spec.settings');
+      s.click('key:help.cards'); s.click('key:help.cards');
+      w.C.closeAllSheets(); s.render();
+      s.advance(61000); await settle(w); await saveCycle(w);
+      const sent = w.B.log.slice(n0).filter((x) => !(x.method === 'GET') && !(x.method === 'POST' && x.path === '/usage'));
+      s.eq('nothing written to the broker (Help opened is only counted, like any sheet)', sent.map((x) => x.method + ' ' + x.path), []);
+      s.eq('no /prefs asked or written', w.B.log.slice(n0).filter((x) => /^\/prefs/.test(x.path)).map((x) => x.method + ' ' + x.path), []);
+      s.ok(w.ls.rd_help_seen != null && w.ls.rd_help_cards == null, 'what it keeps is this browser’s: notes read, the cards back on');
+      s.clean('help writes nothing');
     });
   }
   done();

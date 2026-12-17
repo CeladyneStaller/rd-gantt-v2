@@ -300,3 +300,110 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
   .top,.page{padding-left:16px;padding-right:16px}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ---------- loading (December 17, 2026; kit/load.js, kit/part-load.html, claude/loading-display.md) ----------
+   The Hub's loading card, in each app's colours: one card over the frosted page while nothing is loaded. The logo's
+   four blocks light in turn (Build); one line names the step; a bar fills. It fades in 0.3 s after the page
+   starts, so a quick load never shows it; a live page's HTML carries a copy from the first paint (.cl-static). */
+.cl{position:fixed;inset:0;z-index:95;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;font-size:14px}
+.cw.cl-static{min-height:0;display:grid;background:transparent}
+#calm-load-static~#dc-root .cl{display:none}   /* the page's own copy shows until the app takes it over */
+.cl-veil{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(9px) saturate(1.05);backdrop-filter:blur(9px) saturate(1.05)}
+.cl-card{position:relative;width:360px;max-width:100%;padding:40px 36px 34px;border-radius:24px;background:var(--surface);border:1px solid var(--line-2);box-shadow:0 30px 70px rgba(23,32,44,.16),0 2px 8px rgba(23,32,44,.05);display:flex;flex-direction:column;align-items:center;text-align:center;outline:none;animation:cl-in .42s cubic-bezier(.2,.8,.2,1) .3s both}
+.cw[data-theme="dark"] .cl-card,.cw[data-theme="dark"].cl .cl-card{box-shadow:0 30px 70px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3)}
+.cl.no-intro .cl-card{animation:none}
+.cl.is-slow .cl-card{width:392px}
+.cl.is-failed .cl-card{width:440px;padding:36px 32px 28px}
+@keyframes cl-in{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+.cl.is-leaving{pointer-events:none}
+.cl.is-leaving .cl-veil,.cl.is-leaving .cl-sk{animation:cl-fade .42s ease .06s both}
+.cl.is-leaving .cl-card{animation:cl-out .3s cubic-bezier(.4,0,.2,1) both}
+@keyframes cl-fade{from{opacity:1}to{opacity:0}}
+@keyframes cl-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.96) translateY(6px)}}
+.cl-mark{position:relative;display:block;width:72px;height:72px;flex:none;border-radius:34.4%;box-shadow:0 0 0 1px rgba(23,32,44,.07),0 10px 26px rgba(23,32,44,.10)}
+.cl-mark svg{display:block;width:100%;height:100%}
+/* Build: the four blocks light in turn, hold, then dim in the same order (the Hub's); slower once the broker is slow */
+.cl-mark.is-building .lg-p,.brand-mark.logo.is-building .lg-p{animation:cl-build 2.4s ease-in-out infinite}
+.cl-mark.is-building .lg-p2,.brand-mark.logo.is-building .lg-p2{animation-delay:.15s}
+.cl-mark.is-building .lg-p3,.brand-mark.logo.is-building .lg-p3{animation-delay:.3s}
+.cl-mark.is-building .lg-p4,.brand-mark.logo.is-building .lg-p4{animation-delay:.45s}
+.cl-mark.is-building.is-slow .lg-p{animation-duration:3.6s}
+.cl-mark.is-building.is-slow .lg-p2{animation-delay:.225s}
+.cl-mark.is-building.is-slow .lg-p3{animation-delay:.45s}
+.cl-mark.is-building.is-slow .lg-p4{animation-delay:.675s}
+@keyframes cl-build{0%{opacity:.14}14%{opacity:1}68%{opacity:1}86%,100%{opacity:.14}}
+.cl-mark.is-stopped .lg-p{opacity:.22}
+.cl-badge{position:absolute;right:-7px;bottom:-7px;width:26px;height:26px;border-radius:50%;background:var(--bad);color:var(--surface);display:grid;place-items:center;box-shadow:0 0 0 3px var(--surface)}
+.cl-badge.t-warn{background:var(--warn)}
+.cl-badge.t-info{background:var(--accent)}
+.cl-badge svg{width:15px;height:15px}
+.cl .cl-title{margin:24px 0 0;font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
+.cl.is-failed .cl-title{margin-top:22px}
+.cl .cl-say{margin:6px 0 0;min-height:21px;color:var(--muted);font-size:14px}
+.cl .cl-body{margin:8px 0 0;color:var(--ink-2);font-size:14.5px;line-height:1.55;text-wrap:balance}
+.cl .cl-wait{margin:16px 0 0;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.cl-bar{display:block;width:200px;max-width:100%;height:4px;margin-top:22px;border-radius:2px;background:var(--track);overflow:hidden}
+.cl-bar>span{position:relative;display:block;height:100%;border-radius:2px;background:var(--accent);overflow:hidden;transform:scaleX(.06);transform-origin:0 50%;transition:transform .5s cubic-bezier(.3,.7,.4,1)}
+.cl-bar.is-stalled{width:220px;margin-top:12px}
+.cl-bar.is-stalled>span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:cl-glint 1.8s ease-in-out infinite}
+@keyframes cl-glint{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.cl .cl-go{margin-top:26px;width:100%;height:44px;border-radius:12px;font-size:14.5px}
+.cl .cl-foot{margin:10px 0 0;color:var(--muted);font-size:12.5px;text-wrap:balance}
+.cl .cl-more{margin-top:12px;padding:0;border:0;background:transparent;color:var(--accent-ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.cl .cl-more:hover{text-decoration:underline}
+.cl-detail{margin-top:10px;width:100%;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-3);text-align:left;display:flex;flex-direction:column;gap:4px}
+.cl-detail-h{font-size:12px;font-weight:600;color:var(--ink-2)}
+.cl-detail code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:var(--ink);overflow-wrap:anywhere}
+.cl-detail .cl-hint{font-size:13px;line-height:1.5;color:var(--ink-2)}
+.cl-actions{margin-top:22px;width:100%;display:flex;gap:10px}
+.cl-actions .btn{flex:1 1 0;justify-content:center;height:44px;border-radius:12px;font-size:14.5px}
+.cw .cl-actions a.btn,.cw .cl-actions a.btn:hover{color:var(--ink)}   /* a link that is a button: the button's ink, not a link's */
+.cw .cl-actions a.btn.pri,.cw .cl-actions a.btn.pri:hover{color:var(--pri-ink)}
+.cw:has(.cl) .help-card{z-index:96}   /* a button's help card shows over the loading card too: what it does, */
+.cw:has(.cl) .help-card-f{display:none}   /* without links to Help, which would open under the card */
+/* the page behind the veil: placeholders in the main area, breathing on the card's beat (the static copy also has
+   the side column, which the app draws for real once it mounts) */
+.cl-sk{position:fixed;left:252px;top:61px;right:0;bottom:0;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;gap:22px;padding:30px 34px}
+.cl-side{position:fixed;left:0;top:0;bottom:0;width:252px;background:var(--surface);border-right:1px solid var(--line)}
+.cl-static .cl-sk{top:0;padding-top:91px}
+.cl .sk{display:block;border-radius:8px;background:var(--track);animation:cl-skel 2.2s ease-in-out infinite}
+@keyframes cl-skel{0%,100%{opacity:1}50%{opacity:.55}}
+.cl-sk-top{display:flex;flex-direction:column;gap:10px}
+.cl .sk-t1{width:340px;max-width:80%;height:26px}
+.cl .sk-t2{width:520px;max-width:95%;height:14px}
+.cl-sk-tabs{display:flex;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.cl .sk-tab{width:84px;height:14px;border-radius:6px}
+.cl-sk-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cl .sk-card{height:96px;border-radius:12px}
+.cl-sk-rows{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.cl .sk-h{width:180px;height:16px}
+.cl .sk-row{height:34px;border-radius:7px}
+.cl .sk-row.short{width:62%}
+@media (max-width: 900px){.cl-sk{left:0;padding:24px 16px}.cl-side{display:none}.cl-static .cl-sk{padding-top:85px}}
+/* the page rises into place as the card leaves */
+.cw.cl-rise .main main>*{animation:cl-rise .5s cubic-bezier(.2,.8,.2,1) both}
+.cw.cl-rise .main main>*:nth-child(2){animation-delay:.06s}
+.cw.cl-rise .main main>*:nth-child(3){animation-delay:.12s}
+.cw.cl-rise .main main>*:nth-child(4){animation-delay:.18s}
+.cw.cl-rise .main main>*:nth-child(n+5){animation-delay:.24s}
+@keyframes cl-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes cl-show{from{opacity:0}to{opacity:1}}
+/* the Celadyne logo at the top left of every app, as the Hub's header wears it; it builds while a load or a check
+   runs on a page that has data, and "Updating …" shows in the top bar while a load someone asked for runs (W-3 B) */
+.brand-mark.logo{position:relative;background:#FFFFFF;padding:0;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.brand-mark.logo svg{display:block;width:100%;height:100%}
+.upd-pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;font-weight:600;white-space:nowrap}
+.ban-next{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ban-next+.btn.push{margin-left:0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Reduce motion (W-6 B): the logo fades between full and half strength instead of building; the card fades in and
+   out, the page doesn't rise, the bar jumps */
+@keyframes cl-breathe{0%,100%{opacity:1}50%{opacity:.5}}
+@media (prefers-reduced-motion: reduce){
+  .cl-mark.is-building .lg-p,.brand-mark.logo.is-building .lg-p,.cl .sk,.cl-bar.is-stalled>span::after{animation:none}
+  .cl-mark.is-building,.brand-mark.logo.is-building{animation:cl-breathe 2.4s ease-in-out infinite}
+  .cl-card{animation-name:cl-show}
+  .cl.is-leaving .cl-card{animation:cl-fade .2s linear both}
+  .cl-bar>span{transition:none}
+  .cw.cl-rise .main main>*{animation:none}
+}

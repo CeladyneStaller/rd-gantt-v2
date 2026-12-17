@@ -23,6 +23,7 @@ HELP.words({
   'exec.settings': { label: 'Settings', does: 'Light or dark theme, the read-only preview, links that open the app at a division or objective, and who you’re signed in as.', page: 'overview', group: 'Around the page' },
   'exec.openApp': { label: 'Open in Execution', does: 'Open this objective in the full app, with the sidebar and every tab.', sales: { label: 'Open in Sales' } },
   'exec.online': { label: 'Back online', does: 'Try the broker again. Changes made while offline save as soon as it answers.' },
+  'exec.tryNow': { label: 'Try now', does: 'Check the broker now instead of at the next check. Changes made while offline save as soon as it answers.', off: 'The page is checking the broker right now.' },
   'exec.emptyAct': { label: 'Get started', does: 'Do what the message above suggests, such as clearing the filters.' },
   'exec.openPlanning': { label: 'Open Planning', does: 'Open Planning, where objectives are added to the portfolio. They show here once they have a division and a quarter.' },
 

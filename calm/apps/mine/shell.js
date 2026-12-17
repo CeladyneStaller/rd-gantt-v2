@@ -2371,6 +2371,7 @@ function APP_SHELL(C, ctx) {
     banner: banner,
     offline: !!(S.sim && S.sim.offline) && (!LIVE || loaded),
     goOnline: () => { if (LIVE) NET.poll(C); else C.setState({ sim: Object.assign({}, C.state.sim, { offline: false }), save: { state: 'saved', at: C.now() } }); },
+    checking: !!(S.netBusy && S.netBusy.check),   // live: Try now waits while the page checks the broker (December 17)
     roOn: !!S.ro,
     showSave: loaded && !S.ro,
     openSettings: () => C.openSheet('mine.settings', {}, {}),

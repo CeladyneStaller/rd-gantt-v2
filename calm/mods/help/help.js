@@ -8,6 +8,13 @@ HELP.words({
   'ui.done': { label: 'Done', does: 'Close this panel. What you changed here is already saved.' },
   'ui.save': { label: 'Save', does: 'Save what you changed here and close the panel.' },
   'ui.dismiss': { label: 'Dismiss', does: 'Hide this message.' },
+  /* the loading card (December 17, kit/part-load.html): on every live app while nothing is loaded */
+  'ui.loadRetry': { label: 'Try again', does: 'Load the page again now, instead of at its own next try. The page keeps trying by itself too.', off: 'The page is trying again right now.' },
+  'ui.loadRestart': { label: 'Try again', does: 'Drop the request the broker hasn’t answered and start the load over. The page opens by itself once the data arrives.' },
+  'ui.loadSettings': { label: 'Open settings', does: 'Close this card and open Settings, where the broker token goes. Saving the token loads the page.' },
+  'ui.loadHub': { label: 'Open the Hub', does: 'Open the Celadyne Hub in a new tab. Opening this app from the Hub once brings the broker token to this browser.' },
+  'ui.loadPlanning': { label: 'Open Planning', does: 'Go to Planning, where the plan starts. Come back once it is saved.' },
+  'ui.loadDetails': { label: 'Details', does: 'Show or hide what the broker said when the load stopped, and the usual reason.' },
   'ui.up': { label: 'Move up', does: 'Move this one place up the list.', off: 'It’s already at the top.' },
   'ui.down': { label: 'Move down', does: 'Move this one place down the list.', off: 'It’s already at the bottom.' },
 

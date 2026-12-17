@@ -892,7 +892,9 @@ function APP_LIVE_STATUS(C, s) {
     specBanner(C, null);
     /* today: "Loaded SPEC-DIV-EL." after every load, or "No divisions exist yet — add one in Planning." */
     const dv = specDivs(C.D).find((d) => d.id === C.state.divId);
-    C.toast(dv ? 'Loaded SPEC-' + dv.id + '.' : 'No divisions exist yet — add one in Planning.', dv ? 'ok' : 'err');
+    /* a first load says so as the loading card leaves, for screen readers (December 17); a later one is a toast */
+    if (dv && s.first) C.announce('Loaded SPEC-' + dv.id + '.');
+    else C.toast(dv ? 'Loaded SPEC-' + dv.id + '.' : 'No divisions exist yet — add one in Planning.', dv ? 'ok' : 'err');
     return;
   }
   const M = {

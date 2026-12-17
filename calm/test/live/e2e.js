@@ -1313,6 +1313,86 @@ add('Execution: a storage error at load writes nothing and the page retries by i
   await r.close();
 });
 
+/* the loading display (December 17, kit/load.js; claude/loading-display.md): the Hub's card over the page until
+   the data is in, its failure card with the next try and Details, the slow card and its Try again, the 20 s
+   timeout, and the logo at the top left, which builds while a load you asked for runs */
+add('Loading: a first load that fails shows the card, Details and the next try; Try again loads', async () => {
+  await broker.restart();
+  await broker.fail('portfolio', { mode: 500, ops: 'read' });
+  const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
+  const card = r.page.locator('[data-k="load"]');
+  await r.page.locator('[data-k="load"].is-failed').waitFor({ timeout: 15000 });
+  T.eq('the page\'s first-paint copy is gone', await r.page.locator('#calm-load-static').count(), 0);
+  T.eq('the title', (await card.locator('.cl-title').innerText()).trim(), 'Execution couldn’t load');
+  T.ok(/^The broker answered with an error\. This page tries again in \d+ s\.$/.test((await card.locator('.cl-body').innerText()).trim()), 'what to do, and the next try');
+  T.eq('the badge, the stopped logo', [await card.locator('.cl-badge.t-bad').count(), await card.locator('.cl-mark.is-stopped').count()], [1, 1]);
+  await card.getByRole('button', { name: 'Details' }).click();
+  T.eq('what the broker said', (await card.locator('.cl-detail code').innerText()).trim(), 'GET /state/portfolio → 502 bad gateway');
+  T.eq('Details is a toggle', await card.locator('.cl-more').getAttribute('aria-expanded'), 'true');
+  await broker.recover();
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await waitText(r, 'Loaded Electrolyzer.', 15000);
+  await r.page.locator('[data-k="load"]').waitFor({ state: 'detached', timeout: 5000 });
+  T.ok(await has(r, 'Qualify the 10-cell short stack for durability testing'), 'loaded, with the link applied');
+  T.eq('the Celadyne logo at the top left', await r.page.locator('.brand-mark.logo .lg-p').count(), 4);
+  T.eq('nothing written', stateWrites(r).length, 0);
+  T.eq('no errors besides the 502', clean(r, /status of 502/), []);
+  await r.close();
+});
+
+add('Loading: a slow broker shows the slow card at 8 s; a request with no answer is given up at 20 s', async () => {
+  const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
+  await waitText(r, 'Loaded Electrolyzer.');
+  /* from here the browser holds every request for the plan unanswered (the broker itself answers its storage
+     errors within its own 20 s), and the page loads again */
+  const HELD = /\/state\/portfolio$/;
+  await r.ctx.route(HELD, () => {});
+  await r.page.reload();
+  const card = r.page.locator('[data-k="load"]');
+  await card.locator('.cl-say').waitFor({ timeout: 10000 });
+  T.eq('loading', (await card.locator('.cl-title').innerText()).trim(), 'Getting Execution ready');
+  await r.page.locator('[data-k="load"].is-slow').waitFor({ timeout: 12000 });
+  T.eq('the slow card', (await card.locator('.cl-title').innerText()).trim(), 'Still loading Execution');
+  T.ok(/^Waiting on the broker · \d+ s$/.test((await card.locator('.cl-wait').innerText()).trim()), 'what it waits on, and how long');
+  T.eq('Try again has the focus', await r.page.evaluate(() => document.activeElement && document.activeElement.textContent.trim()), 'Try again');
+  /* Try again drops the stuck request and starts over: still held, so the card is loading again */
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await r.page.locator('[data-k="load"]:not(.is-slow) .cl-say').waitFor({ timeout: 5000 });
+  T.eq('back to the loading card', (await card.locator('.cl-title').innerText()).trim(), 'Getting Execution ready');
+  /* 20 s after Try again the page gives the request up as a dropped connection, and counts down to its next try */
+  await r.page.locator('[data-k="load"].is-failed').waitFor({ timeout: 26000 });
+  T.eq('the failure card', (await card.locator('.cl-title').innerText()).trim(), 'Execution couldn’t reach the broker');
+  T.ok(/^Check your connection\. This page tries again in \d+ s\.$/.test((await card.locator('.cl-body').innerText()).trim()), 'and its next try');
+  await card.getByRole('button', { name: 'Details' }).click();
+  T.eq('what the broker said', (await card.locator('.cl-detail code').innerText()).trim(), 'GET /state/portfolio → no answer in 20 s');
+  await r.ctx.unroute(HELD);
+  await waitText(r, 'Loaded Electrolyzer.', 15000);
+  T.ok(await has(r, 'Qualify the 10-cell short stack for durability testing'), 'it loaded by itself on its next try');
+  T.eq('nothing written', stateWrites(r).length, 0);
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
+add('Loading: a load you ask for builds the logo and says "Updating the objectives" in the top bar', async () => {
+  const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
+  await waitText(r, 'Loaded Electrolyzer.');
+  T.eq('a first load says it for screen readers, not as a toast', await r.page.locator('.toast', { hasText: 'Loaded Electrolyzer.' }).count(), 0);
+  await broker.restart();
+  await broker.fail('portfolio', { mode: 'slow', delay: 2.5, ops: 'read' });
+  await r.page.getByRole('button', { name: 'Settings' }).click();
+  await r.page.getByRole('button', { name: 'Load from the broker' }).click();
+  await r.page.keyboard.press('Escape');
+  await r.page.locator('[data-k="updating"]').waitFor({ timeout: 3000 });
+  T.eq('the top bar says so', (await r.page.locator('[data-k="updating"]').first().innerText()).trim(), 'Updating the objectives');
+  T.eq('the logo builds', await r.page.locator('.brand-mark.logo.is-building').count(), 1);
+  T.eq('no card over a page that has data', await r.page.locator('[data-k="load"]').count(), 0);
+  await r.page.locator('[data-k="updating"]').waitFor({ state: 'detached', timeout: 15000 });
+  T.eq('done: the logo stops', await r.page.locator('.brand-mark.logo.is-building').count(), 0);
+  T.ok(await has(r, 'Qualify the 10-cell short stack for durability testing'), 'the page stayed');
+  T.eq('no errors', clean(r), []);
+  await r.close();
+});
+
 add('Execution: a failed reload keeps the page and its data', async () => {
   const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
   await waitText(r, 'Loaded Electrolyzer.');
@@ -1335,7 +1415,10 @@ add('Execution: no token, then a token from Settings; a refused token', async ()
   let r = await page(FILES.execution + '?objective=OBJ-FC-2026Q4-02', { token: null });
   await waitText(r, 'Open this app from the Hub, or add the token in Settings.');
   T.eq('no state request without a token', r.log.broker.filter((x) => /^\/state\//.test(x.path)).length, 0);
-  await r.page.getByRole('button', { name: 'Open settings' }).click();
+  /* the loading card says so over the page (December 17), and its Open settings steps aside for Settings */
+  await r.page.locator('[data-k="load"]').getByText('No broker token in this browser yet').waitFor();
+  await r.page.locator('[data-k="load"]').getByRole('button', { name: 'Open settings' }).click();
+  T.eq('the card stepped aside', await r.page.locator('[data-k="load"]').count(), 0);
   await r.page.getByLabel('Broker token').fill(broker.token);
   await r.page.getByRole('button', { name: 'Save token' }).click();
   await waitText(r, 'Loaded Fuel Cell.');
@@ -6043,7 +6126,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 17: Link a metric: filter chips. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 17: Link a metric’s filter chips)');
+    T.ok(await has(r, 'Updated December 17: Loading: the Hub’s card, and the Celadyne logo. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 17: the loading card)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();

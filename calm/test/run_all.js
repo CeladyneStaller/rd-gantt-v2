@@ -57,7 +57,7 @@ SUITES.push(['sc_oa.js', B('Orders-A.dc.html')]);   // the Orders app's screens 
 SUITES.push(['ptype.js', '']);   // product types by model: a model's type, a line's, the import, the engine's (December 7)
 ['Plan-A', 'Sales-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptype.js', B(b + '.dc.html')]); });   // and their screens
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_plk.js', B(b + '.dc.html')]); });   // the plan lock: its rules, then every board (December 8)
-['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
+['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js', 'sc_load_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
 
 const LIMIT = Math.max(2, Math.min(8, require('os').cpus().length));
 let pass = 0, fail = 0, bad = 0, i = 0, running = 0;

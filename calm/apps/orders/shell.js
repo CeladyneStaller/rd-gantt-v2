@@ -54,6 +54,14 @@
    ========================================================================== */
 const OA_BUILD = '2026-11-15 orders';
 const OA_KINDS = ['membrane', 'ccm', 'uccm', 'mea', 'stack', 'system'];
+/* help keys (CONTRACT.md §10): the sidebar's pages, and a row's next steps and links by their key (ORDERS.rowActs) */
+const OA_NAV_HKEYS = { overview: 'orders.nav.overview', table: 'orders.nav.table', ship: 'orders.nav.ship' };
+const OA_ACT_HKEYS = {
+  open: 'orders.act.open', answer: 'orders.act.answer', approve: 'orders.act.approve', mark: 'orders.act.mark', ship: 'orders.act.ship',
+  deliver: 'orders.act.deliver', invoice: 'orders.act.invoice', pay: 'orders.act.pay', confirm: 'orders.act.confirm', stop: 'orders.act.stop',
+  update: 'orders.act.update', change: 'orders.act.change', fix: 'orders.act.fix', again: 'orders.act.again', cancel: 'orders.act.cancel',
+  delete: 'orders.act.delete', 'ln-sales': 'orders.act.openSales', 'ln-exec': 'orders.act.openExec'
+};
 const OA_TY = { membrane: 'ty-mem', ccm: 'ty-ccm', uccm: 'ty-ucc', mea: 'ty-mea', stack: 'ty-stk', system: 'ty-sys', '': 'ty-none' };
 const OA_SHOWS = [['open', 'Open'], ['shipped', 'Shipped'], ['cancelled', 'Cancelled'], ['all', 'All']];
 const OA_ROWS = 25;   // the table's newest rows until Show all
@@ -298,8 +306,8 @@ function oaRow(C, ctx, f, opt) {
     menu: {
       on: menuOn, exp: menuOn ? 'true' : 'false', wrapCls: menuOn ? 'above' : 'anchor', aria: 'Actions for ' + f.label, toggle: () => C.toggleMenu(menuId),
       head: f.label + (ctx.me && ctx.me.email ? ' · ' + F.first(ctx.me.email) : ''),
-      acts: ra ? ra.acts.map((a) => ({ k: 'oa-a:' + a.k, label: a.label, sub: a.sub, hasSub: a.hasSub, cls: 'mi' + (a.k === 'cancel' || a.k === 'delete' ? ' bad' : ''), go: () => { C.closeMenus(); a.go(); } })) : [],
-      links: ra ? ra.links.map((x) => ({ k: 'oa-l:' + x.k, label: x.label, href: x.href, go: () => { C.closeMenus(); x.go(); } })) : [],
+      acts: ra ? ra.acts.map((a) => ({ k: 'oa-a:' + a.k, help: OA_ACT_HKEYS[a.k] || '', label: a.label, sub: a.sub, hasSub: a.hasSub, cls: 'mi' + (a.k === 'cancel' || a.k === 'delete' ? ' bad' : ''), go: () => { C.closeMenus(); a.go(); } })) : [],
+      links: ra ? ra.links.map((x) => ({ k: 'oa-l:' + x.k, help: OA_ACT_HKEYS[x.k] || '', label: x.label, href: x.href, go: () => { C.closeMenus(); x.go(); } })) : [],
       only: ra && !ra.mine ? (ctx.me ? 'Nothing for you to do on it now.' : 'Sign in to the Hub to act on it.') : '', hasOnly: !!(ra && !ra.mine)
     }
   };
@@ -415,7 +423,7 @@ function oaOverviewVM(C, ctx) {
   const att = views.slice(0, 8).map((x) => {
     const f = factOf(x.o), w = ORDERS.whereWords(C, x.o), wh = oaWhat(ctx.P, f);
     const left = f.units - f.unitsShipped;
-    return { k: 'att-' + x.o.id, cls: 'oa-ar ' + OA_TY[f.kind], swCls: 'oa-sw ' + OA_TY[f.kind], ref: f.label, customer: f.customer || 'No customer', open: () => ORDERS.open(C, x.o.id), openAria: 'Open ' + f.label + ', ' + (f.customer || 'no customer'),
+    return { k: 'att-' + x.o.id, id: x.o.id, cls: 'oa-ar ' + OA_TY[f.kind], swCls: 'oa-sw ' + OA_TY[f.kind], ref: f.label, customer: f.customer || 'No customer', open: () => ORDERS.open(C, x.o.id), openAria: 'Open ' + f.label + ', ' + (f.customer || 'no customer'),
       pillCls: 'pill ' + F.tone(x.tone), pill: x.tone === 'bad' ? 'Off track' : 'At risk', what: wh.name + (wh.sub ? ', ' + wh.sub.split(', and')[0] : ''), left: f.unitsShipped > 0 && left > 0 ? oaN(left) + ' left to ship' : '', hasLeft: f.unitsShipped > 0 && left > 0,
       status: x.why || (w.text + (w.sub ? ', ' + oaLow(w.sub) : '')), wait: w.wait };
   });
@@ -434,7 +442,7 @@ function oaOverviewVM(C, ctx) {
   /* a row per type */
   const maxV = Math.max(1, ...R.byType.map((t) => t.value));
   const types = R.byType.filter((t) => t.k || t.orders).map((t) => ({
-    k: 'tt-' + (t.k || 'none'), cls: [OA_TY[t.k], t.orders ? '' : 'oa-zero'].filter(Boolean).join(' '), swCls: 'oa-sw ' + OA_TY[t.k], word: t.word, go: () => oaGo(C, t.k || 'none'), goAria: 'Open ' + t.word,
+    k: 'tt-' + (t.k || 'none'), id: t.k || 'none', cls: [OA_TY[t.k], t.orders ? '' : 'oa-zero'].filter(Boolean).join(' '), swCls: 'oa-sw ' + OA_TY[t.k], word: t.word, go: () => oaGo(C, t.k || 'none'), goAria: 'Open ' + t.word,
     orders: String(t.orders), open: t.open ? t.open + ' open' : '', hasOpen: t.open > 0,
     value: t.orders ? ORD.money(t.value) : '—', barStyle: 'width: ' + oaR1(100 * t.value / maxV) + '%',
     shipPct: t.value > 0 ? oaPct(t.shipped, t.value) : '—', shipStyle: 'width: ' + oaR1(t.value > 0 ? 100 * t.shipped / t.value : 0) + '%', shipped: t.orders ? ORD.money(t.shipped) + ' shipped' : '',
@@ -935,7 +943,7 @@ function oaShipVM(C, ctx) {
   let gs = groupCol ? ORD.groupBy(shown, gval, groupCol.kind, own ? own.dir : 'asc') : [];
   if (groupCol && groupCol.key === 'kind') { const tw = OA_KINDS.map((k) => ORD.KIND_WORD[k]), ix = (x) => (tw.indexOf(x.label) < 0 ? tw.length : tw.indexOf(x.label)); gs = gs.slice().sort((a, b) => ix(a) - ix(b)); }
   const fv = oaFoldVM(gs.map((x, i) => ({
-    k: 'oa-sg:' + i, gk: x.k, label: x.label, span: shownCols.length + 1,
+    k: 'oa-sg:' + i, by: groupCol.key, gk: x.k, label: x.label, span: shownCols.length + 1,   // by: the column grouped by (data-hid, help's exercises)
     sub: F.plural(x.items.length, 'line') + (x.items.length > 1 ? ' in ' + F.plural(x.items.map((r) => r.id).filter((id, j, a) => a.indexOf(id) === j).length, 'order') : ''),
     rows: x.items.map(rowVM)
   })), view.fold, (f) => save({ fold: f }));
@@ -1307,7 +1315,7 @@ function APP_SHELL(C, ctx) {
   const counts = {};
   ctx.inPer.forEach((f) => { if (f.cancelled) return; f.lines.map((x) => x.kind || '').filter((k, i, a) => a.indexOf(k) === i).forEach((k) => { counts[k] = (counts[k] || 0) + 1; }); });
   const pageWord = OA_PAGE_WORD[ctx.page] || oaKindWord(ctx.page === 'none' ? '' : ctx.page);
-  const navOf = (page, label) => ({ k: 'nav-' + page, label: label, cls: 'nav' + (ctx.page === page ? ' on' : ''), cur: ctx.page === page ? 'page' : null, go: () => oaGo(C, page) });
+  const navOf = (page, label) => ({ k: 'nav-' + page, help: OA_NAV_HKEYS[page], label: label, cls: 'nav' + (ctx.page === page ? ' on' : ''), cur: ctx.page === page ? 'page' : null, go: () => oaGo(C, page) });
   const banner = S.oa_banner ? { cls: 'banner ' + F.tone(S.oa_banner.tone === 'bad' ? 'bad' : S.oa_banner.tone === 'warn' ? 'warn' : 'info'), text: S.oa_banner.text || '', dismiss: () => C.setState({ oa_banner: null }) } : null;
   const isType = OA_KINDS.indexOf(ctx.page) >= 0 || ctx.page === 'none';
   const ready = loaded && !!ctx.doc;
@@ -1317,7 +1325,7 @@ function APP_SHELL(C, ctx) {
     pages: [navOf('overview', 'Overview'), navOf('table', 'Ordered and shipped'), navOf('ship', 'Ship Out Samples')],
     types: OA_KINDS.concat(counts[''] ? ['none'] : []).map((k) => {
       const kk = k === 'none' ? '' : k;
-      return { k: 'nav-' + k, label: oaKindWord(kk), n: String(counts[kk] || 0), cls: 'nav oa-nav' + (ctx.page === k ? ' on' : ''), cur: ctx.page === k ? 'page' : null, swCls: 'oa-sw ' + OA_TY[kk], go: () => oaGo(C, k) };
+      return { k: 'nav-' + k, id: k, label: oaKindWord(kk), n: String(counts[kk] || 0), cls: 'nav oa-nav' + (ctx.page === k ? ' on' : ''), cur: ctx.page === k ? 'page' : null, swCls: 'oa-sw ' + OA_TY[kk], go: () => oaGo(C, k) };
     }),
     openSettings: () => C.openSheet('oa.settings', {}, {}),
     find: { v: S.oa_text || '', on: (e) => C.setState({ oa_text: oaVal(e), oa_page: 'table', oa_all: false, menu: '' }), key: (e) => { if (e && e.key === 'Escape') C.setState({ oa_text: '' }); } },
@@ -1325,6 +1333,7 @@ function APP_SHELL(C, ctx) {
     roOn: !!S.ro, showSave: loaded && !S.ro,
     banner: banner, offline: !!(S.sim && S.sim.offline) && (!LIVE || loaded),
     goOnline: () => { if (LIVE) NET.poll(C); else C.setState({ sim: Object.assign({}, C.state.sim, { offline: false }), save: { state: 'saved', at: C.now() } }); },
+    checking: !!(S.netBusy && S.netBusy.check),   // live: Try now waits while the page checks the broker (December 17)
     empty: ready ? null : oaEmptyVM(C, ctx),
     period: oaPeriodVM(C, ctx),
     isOverview: ready && ctx.page === 'overview', isTable: ready && ctx.page === 'table', isShip: ready && ctx.page === 'ship', isType: ready && isType,

@@ -40,6 +40,10 @@ const NET = (function () {
   const CLIENT = 'calm-1';
   const TOKEN_KEY = 'rd_broker_token';
   const POLL_MS = 25000, DEBOUNCE_MS = 700, MAXWAIT_MS = 2500;
+  /* a read the broker hasn't answered in 20 s is given up as a dropped connection (December 17, W-5 A: before this a
+     stuck request waited on the browser for good), so the page's own retries and the load card's Try again can go on.
+     Writes keep waiting: a save given up on could still land, and its retry would then meet its own change */
+  const TIMEOUT_MS = 20000;
   const warned = {};
 
   function warnOnce(t) { if (warned[t]) return; warned[t] = 1; try { console.warn('[calm] ' + t); } catch (e) { /* no console */ } }
@@ -66,34 +70,59 @@ const NET = (function () {
   function now() { return Date.now(); }
 
   /* ------------------------------------------------------------ the wire */
+  /* every failure names its request (err.method, err.path: the load card's Details). opts.watch: the load this request
+     belongs to, whose requests NET.restart drops (err.aborted); a read with no answer in TIMEOUT_MS counts as a
+     dropped connection (err.offline, err.timeout) */
   async function call(method, path, body, ifMatch, opts) {
     const headers = { Authorization: 'Bearer ' + token() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (ifMatch != null) headers['If-Match'] = String(ifMatch);
-    let res;
-    try {
-      res = await fetch(BROKER + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', keepalive: !!(opts && opts.keepalive) });
-    } catch (e) {
-      const err = new Error('offline');
-      err.offline = true;
-      throw err;
+    const named = (err) => { err.method = method; err.path = path; return err; };
+    let ctl = null;
+    try { ctl = typeof AbortController === 'function' ? new AbortController() : null; } catch (e) { ctl = null; }
+    let cut = null;
+    const stopped = new Promise((ok, no) => { cut = no; });
+    stopped.catch(() => {});
+    const stop = (why) => {
+      try { if (ctl) ctl.abort(); } catch (e) { /* already done */ }
+      const err = named(new Error(why));
+      if (why === 'timeout') { err.offline = true; err.timeout = true; } else err.aborted = true;
+      cut(err);
+    };
+    const timer = method === 'GET' ? setTimeout(() => stop('timeout'), TIMEOUT_MS) : null;
+    const watch = opts && opts.watch;
+    if (watch) watch.stops.add(stop);
+    const work = (async () => {
+      let res;
+      try {
+        res = await fetch(BROKER + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', keepalive: !!(opts && opts.keepalive), signal: ctl ? ctl.signal : undefined });
+      } catch (e) {
+        const err = named(new Error('offline'));
+        err.offline = true;
+        throw err;
+      }
+      if (res.status === 404 && method === 'GET' && /^\/state\/[^/]+$/.test(path)) return null;
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!res.ok) {
+        const err = named(new Error('HTTP ' + res.status));
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    })();
+    work.catch(() => {});
+    try { return await Promise.race([work, stopped]); } finally {
+      if (timer) clearTimeout(timer);
+      if (watch) watch.stops.delete(stop);
     }
-    if (res.status === 404 && method === 'GET' && /^\/state\/[^/]+$/.test(path)) return null;
-    let data = null;
-    try { data = await res.json(); } catch (e) { data = null; }
-    if (!res.ok) {
-      const err = new Error('HTTP ' + res.status);
-      err.status = res.status;
-      err.data = data;
-      throw err;
-    }
-    return data;
   }
   function transient(e) { return !!(e && (e.offline || !e.status || e.status >= 500)); }
 
   /* ------------------------------------------------------------ status and notices */
-  function status(C, phase, code) {
-    const s = { phase: phase, status: code || null };
+  function status(C, phase, code, extra) {
+    const s = Object.assign({ phase: phase, status: code || null }, extra || {});
     C.net.phase = phase;
     if (typeof APP_LIVE_STATUS === 'function') APP_LIVE_STATUS(C, s);
     else if (phase === 'notoken') C.toast('No broker token in this browser yet. Open this app from the Hub, or add the token in Settings.', 'info');
@@ -190,9 +219,9 @@ const NET = (function () {
       window.history.replaceState(window.history.state, '', u.pathname + (q ? '?' + q : '') + u.hash);
     } catch (e) { /* no history API */ }
   }
-  async function loadRoster(C) {
+  async function loadRoster(C, watch) {
     try {
-      const r = await call('GET', '/roster');
+      const r = await call('GET', '/roster', undefined, null, { watch: watch });
       const users = ((r && r.users) || []).filter((u) => u && typeof u.email === 'string').map((u) => {
         const email = u.email.trim().toLowerCase();
         return {
@@ -207,7 +236,7 @@ const NET = (function () {
       });
       C.D.roster = { users: users };
     } catch (e) {
-      if (e.status === 401) throw e;
+      if (e.status === 401 || e.aborted) throw e;
       warnOnce('the roster could not be read (' + (e.status || 'offline') + '); names and roles fall back to the Hub sign-in');
     }
   }
@@ -225,29 +254,59 @@ const NET = (function () {
   function retryLoad(C) {
     const n = C.net;
     n.retryMs = Math.min(60000, n.retryMs ? n.retryMs * 2 : 5000);
-    n.retry = setTimeout(() => { n.retry = null; if (!n.loaded) load(C); }, n.retryMs);
+    n.retryAt = now() + n.retryMs;   // the load card counts down to it
+    n.retry = setTimeout(() => { n.retry = null; n.retryAt = 0; if (!n.loaded) load(C); }, n.retryMs);
   }
+  /* the logo at the top left builds while a load runs on a page that has data (W-3 B), and while an offline page
+     checks the broker; a load someone asked for also says so in the top bar ("Updating the plan") */
+  function busy(C, p) {
+    const cur = C.state.netBusy || {};
+    const next = Object.assign({}, cur, p);
+    if (!!cur.load === !!next.load && !!cur.asked === !!next.asked && !!cur.check === !!next.check) return;
+    C.setState({ netBusy: { load: !!next.load, asked: !!next.asked, check: !!next.check } });
+  }
+  /* a document's division, for the card's "Loading divisions · 2 of 3": EXEC-, BIZ- and SPEC- documents */
+  function divKey(id) { return /^(EXEC|BIZ|SPEC)-/.test(String(id)) ? divOf(id) : ''; }
   async function loadOnce(C) {
     const n = C.net;
     n.plan = plan(C);
     stopPoll(C);
-    if (!token()) { n.loaded = false; status(C, 'notoken'); C.bump(); return; }
+    const first = !n.loaded;   // nothing loaded yet: the load card shows it; on a page with data, the top-left logo
+    const asked = !!n.asked;
+    n.asked = false;
+    const watch = n.watch = { stops: new Set() };
+    if (!token()) { n.loaded = false; status(C, 'notoken'); LOAD.fail(C, 'notoken'); C.bump(); return; }
+    if (first) LOAD.starting(C); else busy(C, { load: true, asked: asked });
     status(C, 'loading');
     try {
       /* the roster and the portfolio at the same time (December 9, claude/performance-audit.md): one round trip, not
          two. The roster still lands first and decides first: a 401 there stops the load as before */
-      const rosterP = n.plan.roster ? loadRoster(C) : Promise.resolve();
-      const portfolioP = call('GET', '/state/portfolio');
+      const rosterP = n.plan.roster ? loadRoster(C, watch) : Promise.resolve();
+      const portfolioP = call('GET', '/state/portfolio', undefined, null, { watch: watch });
       portfolioP.catch(() => {});   // awaited below; this only keeps a failure from showing as unhandled meanwhile
       await rosterP;
+      if (first) LOAD.step(C, 'plan');
       const pr = await portfolioP;
       /* no portfolio yet: only Planning starts one (a blank plan, created by its first save with If-Match "0") */
-      if (!pr && !n.plan.createPortfolio) { n.loaded = false; status(C, 'noportfolio'); C.bump(); return; }
+      if (!pr && !n.plan.createPortfolio) { n.loaded = false; status(C, 'noportfolio'); LOAD.fail(C, 'noportfolio', 404); busy(C, { load: false }); C.bump(); return; }
       /* read everything first, then swap it in: a load that fails halfway leaves the page as it was */
       const view = pr && pr.doc && typeof pr.doc === 'object' && !Array.isArray(pr.doc) ? JSON.parse(JSON.stringify(pr.doc)) : REPAIR.blank('portfolio');
       REPAIR.portfolio(view);
       const ids = K.uniq((n.plan.docs(view) || []).filter((id) => id && id !== 'portfolio'));
-      const got = await Promise.all(ids.map((id) => call('GET', '/state/' + enc(id)).then((r) => ({ id: id, r: r }))));
+      /* the card counts the documents in, and the divisions that have all of theirs */
+      const divs = K.uniq(ids.map(divKey).filter(Boolean));
+      const left = {};
+      ids.forEach((id) => { const d = divKey(id); if (d) left[d] = (left[d] || 0) + 1; });
+      let docsIn = 0;
+      const tally = (id) => {
+        if (!first) return;
+        docsIn++;
+        const d = divKey(id);
+        if (d) left[d]--;
+        LOAD.progress(C, docsIn, ids.length, divs.filter((x) => !left[x]).length, divs.length);
+      };
+      if (first) LOAD.progress(C, 0, ids.length, 0, divs.length);
+      const got = await Promise.all(ids.map((id) => call('GET', '/state/' + enc(id), undefined, null, { watch: watch }).then((r) => { tally(id); return { id: id, r: r }; })));
       const reg = {};
       install(C, 'portfolio', pr, n.plan, reg);
       got.forEach((x) => install(C, x.id, x.r, n.plan, reg, true));
@@ -261,24 +320,31 @@ const NET = (function () {
       if (typeof APP_LIVE_READY === 'function') APP_LIVE_READY(C, n.urlUsed ? null : n.url);   // the page's parameters apply once
       USAGE.opened();   // once a page: the first load that worked (kit/usage.js)
       n.urlUsed = true;
+      n.retryAt = 0;
       C.setState({ sim: Object.assign({}, C.state.sim, { offline: false }), save: { state: 'saved', at: now() }, rev: (C.state.rev || 0) + 1 });
-      status(C, pr ? 'ok' : 'noportfolio');
+      /* the page says it is loaded (a first load's words wait for the card to leave: LOAD.hold), then the card goes */
+      status(C, pr ? 'ok' : 'noportfolio', null, { first: first });
+      if (first) LOAD.done(C); else busy(C, { load: false, asked: false });
       if (dirty(C).length && !C.state.ro) schedule(C);
       startPoll(C);
       if (n.plan.prefs) pullPrefs(C);
     } catch (e) {
+      /* Try again dropped this load's requests (NET.restart): the next load is already on its way */
+      if (e && e.aborted) return;
       /* a reload that fails keeps what the page had, unsaved changes included, and goes on polling and saving */
       const had = n.loaded;
-      if (e.status === 401) status(C, 'badtoken', 401);
-      else if (transient(e) && !e.status) status(C, 'offline');
-      else status(C, 'fail', e.status || null);
+      const phase = e.status === 401 ? 'badtoken' : transient(e) && !e.status ? 'offline' : 'fail';
+      /* the page's own next try first, so the card can count down to it */
+      if (!had && e.status !== 401 && transient(e)) retryLoad(C);
+      status(C, phase, phase === 'badtoken' ? 401 : phase === 'fail' ? e.status || null : null);
       if (had) {
+        busy(C, { load: false, asked: false });
         if (transient(e) && !e.status) goOffline(C);
         startPoll(C);
         if (dirty(C).length && !C.state.ro) schedule(C);
       } else {
         n.loaded = false;
-        if (e.status !== 401 && transient(e)) retryLoad(C);
+        LOAD.fail(C, phase, e.status || null, e);
       }
       C.bump();
     }
@@ -429,8 +495,24 @@ const NET = (function () {
   /* ------------------------------------------------------------ connection */
   function goOffline(C) {
     const n = C.net;
+    const was = n.offline;
     n.offline = true;
     C.setState({ sim: Object.assign({}, C.state.sim, { offline: true }), save: { state: 'offline', at: now(), pending: dirty(C).length > 0 } });
+    if (!was) offlineTick(C);
+  }
+  /* while offline, the banner counts down to the next check ("Checking again in 18 s"): a redraw a second, where
+     someone sees it (the words come from the clock at each drawing) */
+  function offlineTick(C) {
+    if (typeof document === 'undefined' || !document || typeof document.querySelector !== 'function') return;
+    const n = C.net;
+    const k = (n.tickSeq || 0) + 1;
+    n.tickSeq = k;
+    const go = () => setTimeout(() => {
+      if (n.tickSeq !== k || !n.offline) return;
+      C.setState({ netTick: now() });
+      go();
+    }, 1000);
+    go();
   }
   function backOnline(C, fromSave) {
     const n = C.net;
@@ -443,6 +525,9 @@ const NET = (function () {
     const n = C.net;
     if (!n || !n.loaded || n.polling) return;
     n.polling = true;
+    n.pollAt = now() + POLL_MS;   // the next check, whether this one came from the clock or from Try now
+    const checking = !!n.offline;   // an offline page checking the broker: the top-left logo builds meanwhile
+    if (checking) busy(C, { check: true });
     try {
       if (!C.state.ro && dirty(C).length) await flush(C);
       const changedIds = [];
@@ -473,11 +558,15 @@ const NET = (function () {
         C.bump();
         if (!C.state.ro && dirty(C).length) schedule(C);   // gates that reached their targets in the update
       }
-    } finally { n.polling = false; }
+    } finally {
+      n.polling = false;
+      if (checking) busy(C, { check: false });
+    }
   }
   function startPoll(C) {
     const n = C.net;
     stopPoll(C);
+    n.pollAt = now() + POLL_MS;
     n.poll = setInterval(() => pollOnce(C), POLL_MS);
   }
   function stopPoll(C) { const n = C.net; if (n && n.poll) { clearInterval(n.poll); n.poll = null; } }
@@ -553,7 +642,8 @@ const NET = (function () {
   /* ------------------------------------------------------------ public */
   function boot(C) {
     if (C.net) return;
-    C.net = { reg: {}, plan: plan(C), loaded: false, phase: '', queue: Promise.resolve(), debounce: null, maxWait: null, poll: null, offline: false, polling: false, lastLoad: 0, url: urlParams(), urlUsed: false, loading: false, again: false, retry: null, retryMs: 0, prefsReady: false, analysisP: null, on: null };
+    C.net = { reg: {}, plan: plan(C), loaded: false, phase: '', queue: Promise.resolve(), debounce: null, maxWait: null, poll: null, offline: false, polling: false, lastLoad: 0, url: urlParams(), urlUsed: false, loading: false, again: false, retry: null, retryMs: 0, retryAt: 0, prefsReady: false, analysisP: null, on: null,
+      asked: false, watch: null, pollAt: 0, tickSeq: 0 };
     takeUrlToken();
     if (Object.prototype.hasOwnProperty.call(C.net.url, 'readonly')) C.setState({ ro: true });
     listen(C);
@@ -582,6 +672,37 @@ const NET = (function () {
       notice(C, 'bad', 'Your latest changes aren’t saved yet, so the page didn’t reload. It keeps trying to save them.');
       return false;
     }
+    n.asked = true;   // someone asked for it: "Updating …" in the top bar while it runs (W-3 B)
+    return load(C);
+  }
+  /* the offline banner's countdown (December 17, W-4: a problem once the page has data stays a banner) */
+  function offlineNext(C) {
+    const n = C.net;
+    if (!n || !n.offline) return '';
+    if (n.polling) return 'Checking now…';
+    const at = n.poll ? n.pollAt || 0 : 0;
+    return at ? 'Checking again in ' + Math.max(1, Math.ceil((at - now()) / 1000)) + ' s' : '';
+  }
+  /* the banner's Try now: check now, and count the next check from now */
+  function checkNow(C) {
+    const n = C.net;
+    if (!n || n.polling) return;
+    if (n.poll) startPoll(C);
+    return pollOnce(C);
+  }
+  /* the load card's Try again (December 17, W-5 A, W-4 A): drop the requests of a load that is stuck and start over,
+     or try a failed load now instead of at the page's next try. Only while nothing is loaded: the card's case */
+  function restart(C) {
+    const n = C.net;
+    if (!n || n.loaded) return;
+    clearTimeout(n.retry);
+    n.retry = null;
+    n.retryAt = 0;
+    if (n.loading) {
+      n.again = true;
+      if (n.watch) Array.from(n.watch.stops).forEach((stop) => stop('aborted'));
+      return;
+    }
     return load(C);
   }
   function saveToken(C, t) {
@@ -590,7 +711,8 @@ const NET = (function () {
   }
   function info(C) {
     const n = C.net || {};
-    return { loaded: !!n.loaded, phase: n.phase || '', lastLoad: n.lastLoad || 0, offline: !!n.offline, hasToken: !!token(), pending: n.loaded ? dirty(C).length : 0, docs: Object.keys(n.reg || {}) };
+    return { loaded: !!n.loaded, phase: n.phase || '', lastLoad: n.lastLoad || 0, offline: !!n.offline, hasToken: !!token(), pending: n.loaded ? dirty(C).length : 0, docs: Object.keys(n.reg || {}),
+      retryAt: n.retry ? n.retryAt || 0 : 0, nextCheck: n.poll ? n.pollAt || 0 : 0, checking: !!(n.polling && n.offline) };
   }
   /* primitives for flows that must order their writes (Sales: recover stranded data) */
   function get(C, id) { return call('GET', '/state/' + enc(id)); }
@@ -619,7 +741,7 @@ const NET = (function () {
   }
   return {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
-    boot: boot, stop: stop, reload: reload, changed: changed, flush: flush, poll: pollOnce,
+    boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
     token: token, saveToken: saveToken, info: info, dirty: dirty,
     pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient

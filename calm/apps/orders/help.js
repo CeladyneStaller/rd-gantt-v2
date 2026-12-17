@@ -20,6 +20,7 @@ HELP.words({
   'orders.add': { label: 'Add order', does: 'Add a customer’s order: who takes it and who delivers it, the customer and their PO, what they ordered, its dates and requirements.', who: 'edit',
     find: 'new order, enter an order, PO', page: 'overview', group: 'Around the page' },
   'orders.online': { label: 'Try again', does: 'Try the broker again now. This page keeps trying on its own too.' },
+  'orders.tryNow': { label: 'Try now', does: 'Check the broker now instead of at the next check. Changes made while offline save as soon as it answers.', off: 'The page is checking the broker right now.' },
   'orders.emptyAct': { label: 'Open settings', does: 'Do what the message says, such as adding the broker token in Settings.' },
 
   /* Overview */

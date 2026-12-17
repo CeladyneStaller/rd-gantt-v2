@@ -39,6 +39,27 @@ first; this file adds what changes when Calm talks to the real broker.
   source carries the Orders document too (`orders`), for key results that read the customer orders (Patch 3); a page
   without it (Product spec, the Hub) reads no value for them.
 
+- The loading display (kit/load.js, kit/part-load.html, December 17; claude/loading-display.md): the Hub's loading
+  card in every app. `C.state.cl` starts up on a live page's first frame (LOAD.initial), `LOAD.boot(C)` takes over
+  the page's own copy (`#calm-load-static`, standalone.py --live, with the saved theme) just before NET.boot, and NET
+  drives it through the first load: `LOAD.step` (after the roster: the plan), `LOAD.progress` (documents in, and
+  divisions with all of theirs), `LOAD.done` (it never shows under 0.3 s; once shown it stays 0.6 s, then leaves in
+  0.48 s as the page rises), `LOAD.fail(C, phase, code, err)` (the failure card: badge, the reason, what to do, a
+  countdown to NET's next try from `n.retryAt`, and Details with what the broker said, for anyone). At 8 s the slow
+  card; its Try again is `NET.restart(C)`, which drops the load's requests (every request of a load carries its
+  `watch`; an aborted one ends the load quietly) and loads again. Every GET is given up after `NET.TIMEOUT_MS`
+  (20 s) as a dropped connection (`err.offline`, `err.timeout`); writes keep waiting. A load once the page has data
+  never shows the card: `C.state.netBusy` ({load, asked, check}) builds the logo at the top left
+  (`ui.logoCls`), and a load someone asked for (NET.reload, NET.saveToken) shows `ui.updating` in the top bar
+  (`ui.isUpdating`); an offline check builds the logo too. `NET.offlineNext(C)` is the offline banner's "Checking
+  again in N s" (`ui.offlineNext`); `NET.poll(C)` (Try now) checks at once and counts the next check from then.
+  Every failure names its request (`err.method`, `err.path`). The status hook gets `s.first` on a first load:
+  `C.announce(text)` says "Loaded X." for screen readers (the toasts' live region, `ui.said`) as the card leaves,
+  in place of the first-load toast. `APP_LOAD_LAST(C)` (optional) words the last step ("Opening Fuel Cell").
+  Every shell includes kit/part-load.html last in its root, wears `ui.rootCls` on the root and the logo with
+  `ui.logoCls` at the top left. The redraws a second (the slow card's seconds, the countdowns) run only where a page
+  is drawn; the sims compute the same words from the clock at each render.
+
 - Usage counts (kit/usage.js, November 30): `USAGE.start(C)` on mount and `USAGE.stop(C)` on unmount (live only; not
   on the Usage page). Counted per local day with the tab, `src` (direct | embed) and `dev` (desktop | phone): `open`
   (NET's first load), `tab` (APP_USAGE_TAB changed; checked every render), `sheet` (openSheet / pushSheet, by kind),
@@ -125,7 +146,11 @@ APP_LIVE_READY(C, url)          // after every successful load. `url` = the page
 APP_LIVE_STATUS(C, s)           // s.phase: 'loading' | 'ok' | 'notoken' | 'badtoken' | 'noportfolio' | 'fail' |
                                 // 'offline' | 'outdated'; s.status = HTTP code when there is one. Show it the
                                 // way the shell already shows load states (sh_load / sh_banner), with today's
-                                // wording where it is plain.
+                                // wording where it is plain. s.first (December 17): the page's first load, which
+                                // the loading card covers; say a first load's "Loaded X." with C.announce, not
+                                // a toast.
+APP_LOAD_LAST(C)                // optional (December 17): the loading card's last step, once the data is in
+                                // (Execution and Sales: "Opening <division>"); else LOAD's word for the app.
 APP_LIVE_NOTICE(C, tone, text)  // optional; tone 'ok' | 'info' | 'bad'. Default: a toast.
 ```
 Which documents (mirror today's apps; never write a document today's app doesn't write):

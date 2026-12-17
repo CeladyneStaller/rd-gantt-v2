@@ -380,6 +380,9 @@
   /* ------------------------------------------------------------ boot */
   function fatal(root, text) {
     root.innerHTML = '';
+    /* a live page's loading card from its first paint (standalone.py --live) gives way to the reason */
+    var card = document.getElementById('calm-load-static');
+    if (card && card.parentNode) card.parentNode.removeChild(card);
     var box = document.createElement('div');
     box.className = 'calm-boot-error';
     box.setAttribute('role', 'alert');

@@ -249,7 +249,11 @@ class Component extends DCLogic {
       ro: false,              // read-only preview
       theme: 'light',         // 'light' | 'dark' | 'system'; light until a choice is saved (decided October 14; 'Match system' follows the OS)
       q: '', searchOpen: false,
-      settings: false
+      settings: false,
+      /* the loading card (December 17, kit/load.js): up from the first frame of a live page until its data is drawn;
+         netBusy: a load or a check on a page that has data (the top-left logo builds); said: "Loaded X." for screen
+         readers, where the first-load toast was */
+      cl: LOAD.initial(LIVE), netBusy: {}, said: '', cl_rise: false
     };
     MOD_ORDER.forEach((n) => {
       const m = MODS[n];
@@ -433,7 +437,7 @@ class Component extends DCLogic {
   }
 
   /* HELP (kit/help.js, December 8): the help module starts on every page (a guide in progress carries on) */
-  componentDidMount() { memoOff(); if (LIVE) { NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
+  componentDidMount() { memoOff(); if (LIVE) { LOAD.boot(this); NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
   /* how long this page takes to draw a change, from renderVals to the update that follows (December 8): the fastest
      of the last nine, as a card's own drawing is one of the light ones. Help asks for a card that much before its
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
@@ -658,6 +662,18 @@ class Component extends DCLogic {
     this.later(() => this.setState({ toasts: (this.state.toasts || []).filter((t) => t.id !== id) }), kind === 'err' ? 9000 : 4200);
   }
   dropToast(id) { this.setState({ toasts: (this.state.toasts || []).filter((t) => t.id !== id) }); }
+  /* a first load's "Loaded X." (December 17): the loading card says the page is ready, so no toast pops over it; the
+     words go to the toasts' live region for screen readers, once the card starts to leave (LOAD.hold) */
+  announce(text) {
+    if (LOAD.hold(this, text)) return;
+    this.say(text);
+  }
+  say(text) {
+    const id = (this._saidSeq || 0) + 1;
+    this._saidSeq = id;
+    this.setState({ said: String(text || '') });
+    this.later(() => { if (this._saidSeq === id) this.setState({ said: '' }); }, 4200);
+  }
   /* copy text to the clipboard and say so only once it worked: the browser can refuse (no permission, an
      embed without clipboard access), and a refusal arrives later, as a rejected promise */
   copyText(text, okMsg, failMsg) {
@@ -830,6 +846,7 @@ class Component extends DCLogic {
   }
   uiVM() {
     const S = this.state;
+    const busy = S.netBusy || {};
     const top = this.sheet();
     const sv = S.save || {};
     const saveText = sv.state === 'saving' ? 'Saving…' : sv.state === 'offline' ? 'Offline, changes kept here' : sv.state === 'conflict' ? 'Reloaded after a conflict' : sv.state === 'error' ? (sv.why || 'Not saved') : 'Saved ' + F.ago(sv.at, this.now());
@@ -864,7 +881,17 @@ class Component extends DCLogic {
       } : null,
       hasDlg: !!d,
       errors: (this._vmErrors || []).slice(),
-      hasErrors: !!(this._vmErrors && this._vmErrors.length)
+      hasErrors: !!(this._vmErrors && this._vmErrors.length),
+      /* loading (December 17, kit/load.js): the card; the logo at the top left, which builds while a load or a
+         check runs on a page that has data (W-3 B); "Updating …" in the top bar while a load someone asked for runs */
+      load: LOAD.vm(this),
+      said: S.said || '',
+      rootCls: 'cw' + (S.cl_rise ? ' cl-rise' : ''),
+      logoCls: 'brand-mark logo' + (busy.load || busy.check ? ' is-building' : ''),
+      updating: LOAD.updating(),
+      isUpdating: !!(busy.load && busy.asked),
+      notUpdating: !(busy.load && busy.asked),
+      offlineNext: LIVE && this.net && this.net.offline ? NET.offlineNext(this) : ''
     };
   }
 

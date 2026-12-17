@@ -53,6 +53,42 @@ VENDOR = [  # the canvas runtime loads exactly these builds, with these integrit
     ('standalone/vendor/react-dom.production.min.js', 'sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1'),
 ]
 STORAGE_PREFIX = '' if LIVE else 'calm-practice:' if PRACTICE else 'calm-prototype:'
+# the loading card's words on a live page's first paint (December 17, kit/load.js: the same as LOAD's, which
+# test/load.js checks): the app takes this copy over when it mounts, so nothing moves
+LOAD_TITLES = {'Execution': 'Getting Execution ready', 'Sales': 'Getting Sales ready', 'Planning': 'Getting Planning ready',
+               'Product spec': 'Getting Product spec ready', 'My Projects': 'Getting your projects ready', 'Orders': 'Getting Orders ready',
+               'Usage': 'Getting Usage ready'}
+LOAD_LOGO = ('<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" rx="33" fill="#FFFFFF"></rect>'
+             '<g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd">'
+             '<path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"></path>'
+             '<path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"></path>'
+             '<path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"></path>'
+             '<path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"></path></g></svg>')
+# the saved theme before anything draws (rd_theme, as the apps read it), on the card's copy and the page behind it
+LOAD_THEME_JS = ("(function(){var t='light';try{var v=localStorage.getItem('rd_theme');if(v==='dark'||v==='light')t=v;"
+                 "else if(v==='system')t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){}"
+                 "document.documentElement.setAttribute('data-calm-theme',t);var el=document.getElementById('calm-load-static');"
+                 "if(el)el.setAttribute('data-theme',t)})();")
+
+
+def load_static(app):
+    """A live page's loading card from its first paint (kit/part-load.html's first state; kit/load.js takes it over)."""
+    sk = ('<div class="cl-sk" aria-hidden="true"><div class="cl-sk-top"><i class="sk sk-t1"></i><i class="sk sk-t2"></i></div>'
+          '<div class="cl-sk-tabs">' + '<i class="sk sk-tab"></i>' * 5 + '</div>'
+          '<div class="cl-sk-cards">' + '<i class="sk sk-card"></i>' * 3 + '</div>'
+          '<div class="cl-sk-rows"><i class="sk sk-h"></i>' + '<i class="sk sk-row"></i>' * 4 + '<i class="sk sk-row short"></i></div></div>')
+    return ('<noscript><style>#calm-load-static{display:none}</style></noscript>\n'
+            '<div id="calm-load-static" class="cw cl cl-static" data-theme="light">'
+            '<div class="cl-side" aria-hidden="true"></div>' + sk + '<div class="cl-veil"></div>'
+            '<section class="cl-card" role="status" aria-busy="true" aria-labelledby="calm-load-static-title">'
+            '<span class="cl-mark is-building">' + LOAD_LOGO + '</span>'
+            f'<h2 class="cl-title" id="calm-load-static-title">{LOAD_TITLES[app]}</h2>'
+            '<div class="cl-say">Checking your access</div>'
+            '<span class="cl-bar" aria-hidden="true"><span style="transform: scaleX(0.120)"></span></span>'
+            '</section></div>\n'
+            f'<script>{LOAD_THEME_JS}</script>\n')
+# a live page's background from the first paint, in the saved theme (the loading card's copy sits on it)
+LIVE_PAGE_CSS = 'html{background:#F2F4F7}html[data-calm-theme="dark"]{background:#0F141A}\n'
 PAGE_CSS = """html,body{height:100%;margin:0}
 #dc-root,#dc-root>.sc-host{height:100%}
 #dc-root>.sc-host{position:relative}
@@ -123,7 +159,8 @@ def package(board, page, app, vendor_js, runtime_js):
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         + ('' if LIVE else '<meta name="robots" content="noindex">\n') +
         f'<title>{page_title}</title>\n'
-        f'{helmet}\n<style>\n{PAGE_CSS}\n</style>\n</head>\n<body>\n'
+        f'{helmet}\n<style>\n{PAGE_CSS}\n' + (LIVE_PAGE_CSS if LIVE else '') + '</style>\n</head>\n<body>\n'
+        + (load_static(app) if LIVE else '') +
         '<div id="dc-root"><noscript>This prototype needs JavaScript.</noscript></div>\n'
         + ''.join(f'<script>\n{js_}\n</script>\n' for js_ in vendor_js)
         + f'<script>\n{runtime_js}\n</script>\n'

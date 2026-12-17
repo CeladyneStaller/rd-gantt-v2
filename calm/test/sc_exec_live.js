@@ -209,6 +209,8 @@ async function saveNow(s) { s.flush(3000); await settle(s); s.flush(0); await se
 
 const toasts = (s) => (s.c.state.toasts || []).map((t) => t.text);
 const hasToast = (s, t) => s.ok(toasts(s).indexOf(t) >= 0, 'toast: ' + t + ' (got ' + JSON.stringify(toasts(s)) + ')');
+/* a first load's "Loaded X." (December 17): said for screen readers as the loading card leaves, not a toast */
+const hasSaid = (s, t) => s.eq('said, not a toast: ' + t, [s.c.state.said, toasts(s).indexOf(t) >= 0, s.vals.ui.said], [t, false, t]);
 const banner = (s) => (s.vals.sh.banner ? s.vals.sh.banner.text : '');
 const detail = (s) => (s.vals.sh.banner ? s.vals.sh.banner.detail : '');
 const settings = (s) => { s.click('Settings'); return s; };
@@ -299,7 +301,7 @@ step('plan: what each app loads and may write', async () => {
   s.ok(!!s.c.ctx.objId || !s.c.ctx.allObjs.length, 'an objective is selected when there is one');
   s.eq('Sales: All divisions', [s.c.state.divAll, s.c.ctx.all], [SALES, SALES]);
   s.eq('remembered', remembered(), REMEMBER(K_.first));
-  hasToast(s, LOADED_FIRST);
+  hasSaid(s, LOADED_FIRST);
   s.eq('no banner', banner(s), '');
   s.eq('loaded state', [s.c.state.sh_load, s.c.ctx.loaded], ['ok', true]);
   s.clean('loaded');
@@ -330,7 +332,7 @@ step('no token: says so; saving one in Settings loads', async () => {
   await settle(s);
   s.eq('kept in this browser, trimmed', W.localStorage.getItem('rd_broker_token'), TOKEN);
   s.eq('loaded', [s.c.net.loaded, s.c.state.sh_load, banner(s)], [true, 'ok', '']);
-  hasToast(s, LOADED_FIRST);
+  hasSaid(s, LOADED_FIRST);
   s.eq('the field is empty again', s.vals.sh.settings.tokenDraft, '');
   s.ok(!s.text.includes(TOKEN), 'the token is never on screen');
   s.expect('A token is saved in this browser.');
@@ -356,7 +358,7 @@ step('a refused token, a missing portfolio, a server error', async () => {
   s.click('Try again');
   await settle(s);
   s.eq('loaded after Try again', [s.c.state.sh_load, banner(s)], ['ok', '']);
-  hasToast(s, LOADED_FIRST);
+  hasSaid(s, LOADED_FIRST);
 
   s = page({});
   B.once({ method: 'GET', path: '/state/portfolio', status: 500 });
@@ -404,7 +406,10 @@ step('the broker unreachable: says so and keeps trying', async () => {
   await settle(s);
   s.eq('tried again', B.gets('portfolio').length, n + 1);
   s.eq('loaded', [s.c.net.loaded, s.c.state.sh_load, banner(s)], [true, 'ok', '']);
-  hasToast(s, LOADED_FIRST);
+  /* the loading card had shown the failure: the words come as it leaves */
+  s.eq('the card leaves first', [s.c.state.said, s.vals.ui.load.on], ['', true]);
+  s.flush(0);
+  hasSaid(s, LOADED_FIRST);
 });
 
 /* ------------------------------------------------------------------------ 3. page parameters (first load) */
@@ -931,7 +936,7 @@ step('offline while saving: kept here, Try again saves', async () => {
   await settle(s);
   s.eq('offline: no reload, the change is kept', [B.gets('portfolio').length, s.ns.NET.info(s.c).pending, s.c.ctx.loaded], [n, 1, true]);
   closeSheets(s);
-  s.click('Try again', { within: 'offline' });
+  s.click('Try now', { within: 'offline' });
   await settle(s);
   s.eq('back online and saved', [s.c.state.sim.offline, s.c.state.save.state], [false, 'saved']);
   s.ok(!!RD.objectiveEndState(B.doc(K_.key).objectiveState, K_.objA), 'the change reached the broker');

@@ -1,6 +1,14 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-17 · Loading: the Hub’s card, and the Celadyne logo
+apps: planning, execution, sales, my projects, orders, product spec
+Each app now opens as the Hub does: one card over the page until its data is in, the Celadyne logo lighting block by block, a line for each step and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again, which drops the stuck request and starts the load over; a request with no answer in 20 seconds is given up. A load that can’t finish says why and what to do, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left of every app, and lights up while a load you asked for runs, with Updating in the top bar. Offline, the banner says when the page checks again, with Try now.
+
+## 2026-12-17 · Loading: the Hub’s card on this page too
+apps: usage
+This page now opens as the Hub does: one card over the page until its figures are in, the Celadyne logo lighting block by block and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again; a load that can’t finish says why, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left.
+
 ## 2026-12-17 · Gantt: a Milestones chip, and marked add buttons
 apps: planning
 show: pgt.showMs
