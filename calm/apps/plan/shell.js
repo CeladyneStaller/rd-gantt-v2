@@ -809,7 +809,7 @@ function APP_SHELL(C, ctx) {
     present: !!S.present,
     exitPresent: () => planSetPresent(C, false),
     save: planSaveVM(C, ctx),
-    openSettings: () => C.openSheet('shell.settings', {}, {}),
+    openSettings: () => { C.openSheet('shell.settings', {}, {}); BAK.check(C); },
     fb: fb, fbCls: 'panel pl-fbar' + (C.state.pl_ff ? ' open' : ''),
     /* on a phone the filters and the Gantt's tools fold behind two buttons (December 22, S-2 A) */
     fold: !fb.show ? null : { fx: C.state.pl_ff ? 'true' : 'false', gx: C.state.pl_fg ? 'true' : 'false', label: 'Filters' + (fb.chips.length ? ', ' + fb.chips.length + ' on' : ''), chart: ctx.tab === 'gantt',
@@ -875,6 +875,7 @@ function planLiveInit(C, st) {
 function APP_LIVE_READY(C, url) {
   if (C._plReady) return;                 // a reload keeps the view the person is on
   C._plReady = true;
+  BAK.check(C);                           // the CTO and the CEO: how the nightly backups stand (mods/bak)
   const h = C.takeHandoff(APP);           // read once, now that the documents it points at are here
   const p = planParamsOf(url || C._plUrl);
   if (p.any) {

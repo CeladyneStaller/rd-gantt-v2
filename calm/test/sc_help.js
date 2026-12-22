@@ -1068,6 +1068,15 @@ const closeQuarter = (id) => {
 };
 FLOWS['close-quarter'] = () => closeQuarter('close-quarter');
 FLOWS['plan-close-quarter'] = () => closeQuarter('plan-close-quarter');
+/* a backup (December 22): five nights ago the plan still had an initiative deleted since */
+FLOWS['plan-restore'] = () => {
+  s.click('key:plan.settings'); tick(); s.eq('restore: Settings', stepsDone(), [true, false, false, false]);
+  s.click('key:bak.open'); tick(); s.eq('restore: the list', [sheetKind(), stepsDone()], ['bak.list', [true, true, false, false]]);
+  s.click('key:bak.openCopy', { within: 'bak-' + s.ns.F.iso(s.c.today() - 5) }); tick(); s.eq('restore: one of them', [sheetKind(), stepsDone()], ['bak.copy', [true, true, true, false]]);
+  const e = s.find((x) => x.tag === 'input' && x.on.onChange, { within: 'bakd-portfolio' }); s.fire(e, 'onChange', { target: { checked: true } }); tick();
+  s.eq('restore: what comes back, by name; ticking alone doesn’t end it', [s.see('Initiative “Second-source ionomer”'), stepsDone()[3]], [true, false]);
+  s.check((x) => x.tag === 'input' && x.parent && / bak-sure /.test(' ' + (x.parent.attrs.class || '') + ' '), true); s.click('key:bak.restore');
+};
 /* what a guide needs before it starts: a tentative goal to commit (the sample has none), and a quarter that is over */
 const PREP = {
   'close-quarter': january,

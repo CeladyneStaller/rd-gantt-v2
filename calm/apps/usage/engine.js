@@ -33,7 +33,7 @@ const USG = (function () {
   const APP_MODS = {
     exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc'],
     sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc'],
-    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc', 'bak'],
     spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
     mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
     orders: ['help', 'gates', 'ord', 'plk'],
@@ -71,7 +71,7 @@ const USG = (function () {
     'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'pex.dlg': 'Export image', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
-    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter',
+    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter', 'bak.list': 'Backups', 'bak.copy': 'Open a backup',
     'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
     'help.main': 'Help',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',

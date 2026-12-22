@@ -34,7 +34,8 @@
    serve({root, files, broker, prodUrl, rewrite}) -> {base, url(p), served, close()}
    open(browser, url, {token, hubSession, storage, reseed, viewport, waitFor, cdn, ...})
        -> {ctx, page, errors, log, unexpected(), text(), close()}
-   hubSession(email, orgRole, ttlMs) -> the hub_session_v1 object the Hub writes
+   hubSession(email, orgRole, ttlMs) -> the hub_session_v1 object the Hub writes; open() adds the Hub's signed token
+                                        (hubToken) when the broker was started with HUB_SESSION_SECRET
    T: ok / eq / done (prints "N passed, M failed") / section
    ========================================================================== */
 'use strict';
@@ -219,7 +220,7 @@ function startBroker(opts) {
         if (m && m[1] === 'BROKER_URL' && !done) {
           done = true;
           clearTimeout(timer);
-          const b = new Broker({ proc: proc, url: out.BROKER_URL, adminUrl: out.ADMIN_URL, fakebinUrl: out.FAKEBIN_URL, token: opts.token || TOKEN, seed: opts.seed || 'sample', errLines: errLines, exited: null });
+          const b = new Broker({ proc: proc, url: out.BROKER_URL, adminUrl: out.ADMIN_URL, fakebinUrl: out.FAKEBIN_URL, token: opts.token || TOKEN, seed: opts.seed || 'sample', errLines: errLines, exited: null, hubSecret: (opts.env || {}).HUB_SESSION_SECRET || '' });
           proc.on('exit', (code, sig) => { b.exited = { code: code, signal: sig }; });
           RUNNING.add(b);
           CURRENT = b;
@@ -311,6 +312,13 @@ function hubSession(email, orgRole, ttlMs) {
   const now = Date.now();
   return { email: email, role: 'user', orgRole: orgRole || '', issuedAt: now - 1000, expiresAt: now + (ttlMs == null ? 12 * 3600 * 1000 : ttlMs) };
 }
+/* the signed sign-in the Hub adds to it since December 3 (broker/hub_store.py sign), for a broker started with
+   HUB_SESSION_SECRET: the requests about backups carry it */
+function hubToken(s, secret) {
+  const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const signed = 'hub1.' + b64u(JSON.stringify({ e: s.email, i: s.issuedAt, x: s.expiresAt }));
+  return signed + '.' + b64u(require('crypto').createHmac('sha256', secret).update(signed).digest());
+}
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 const isLocal = (u) => LOOPBACK.has(u.hostname) || /^127\./.test(u.hostname);
 const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
@@ -352,7 +360,7 @@ async function open(browser, url, opts) {
   if (token) storage.rd_broker_token = token;
   if (opts.hubSession) {
     const h = typeof opts.hubSession === 'string' ? hubSession(opts.hubSession, '') : opts.hubSession.expiresAt ? opts.hubSession : hubSession(opts.hubSession.email, opts.hubSession.orgRole, opts.hubSession.ttlMs);
-    storage.hub_session_v1 = JSON.stringify(h);
+    storage.hub_session_v1 = JSON.stringify(CURRENT && CURRENT.hubSecret && h.email && h.token === undefined ? Object.assign({}, h, { token: hubToken(h, CURRENT.hubSecret) }) : h);
   }
   Object.keys(opts.storage || {}).forEach((k) => { const v = opts.storage[k]; storage[k] = typeof v === 'string' ? v : JSON.stringify(v); });
   if (Object.keys(storage).length) {
@@ -417,6 +425,6 @@ const T = (function () {
 })();
 
 module.exports = Object.assign({
-  startBroker, currentBroker, api, serve, open, hubSession, httpJson, waitFor, sleep, clone, T, Broker,
+  startBroker, currentBroker, api, serve, open, hubSession, hubToken, httpJson, waitFor, sleep, clone, T, Broker,
   chromium, PROD_BROKER, TOKEN, CLIENT, HERE, CALM, SEEDS: path.join(HERE, 'seeds')
 }, shortcuts);

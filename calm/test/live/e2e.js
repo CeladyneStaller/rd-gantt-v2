@@ -48,6 +48,25 @@ const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', 
 /* the broker of this run keeps usage (November 30) in a temporary SQLite file and opens it with this key */
 const USAGE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-usage-'));
 const USAGE_KEY = 'e2e-usage-key';
+/* and its nightly backups (December 22) beside it, as on the volume Railway gives it. Last night's and an older night's are
+   there from the start, kept by the broker's own code: a night with its copy is what every page finds on any day, and the
+   nightly run has nothing to read while a section counts what is asked of JSONBin */
+const BACKUPS = path.join(USAGE_DIR, 'backups');
+function keepNights(nights) {
+  execFileSync(process.env.RD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-B', '-c',
+    'import json, sys, time\nsys.path.insert(0, sys.argv[1])\nimport backup_store as b\nfor n in json.load(sys.stdin): b.write("night", n["docs"], time.time() - 86400 * n["ago"], roster=n["roster"])', path.join(REPO, 'broker')],
+  { env: Object.assign({}, process.env, { BACKUP_DIR: BACKUPS }), input: JSON.stringify(nights) });
+}
+async function firstNights() {
+  const now = {}, roster = (await broker.api('/roster')).body;
+  for (const n of Object.keys((await broker.config()).docs)) { const d = await broker.get(n).catch(() => null); if (d && d.doc) now[n] = d; }
+  const old = live.clone(now), P = old.portfolio.doc;
+  P.milestones[0].plannedDate -= 7;
+  P.initiatives.push(Object.assign(live.clone(P.initiatives[0]), { id: 'INIT-OLD-1', name: 'Second-source ionomer', order: 99 }));
+  old['EXEC-DIV-EL'].doc.keyResults.find((k) => k.trackingType === 'percentage').progress = 5;
+  ['portfolio', 'EXEC-DIV-EL'].forEach((n) => { old[n].version = 0; });
+  keepNights([{ ago: 1, docs: old, roster: roster }, { ago: 0, docs: now, roster: roster }]);
+}
 const CTO = { email: 'corey@celadyne.com', orgRole: 'cto' };
 const LEAD = { email: 'toru@celadyne.com', orgRole: 'lead' };
 const IC = { email: 'maya@celadyne.com', orgRole: 'ic' };
@@ -170,8 +189,9 @@ async function pickMeasure(ed, track, amount, stage, name) {
 
 add('Every page loads from the broker and writes nothing on load', async () => {
   const want = {
-    /* every page reads the shared Orders document too (November 9; Product spec since December 21) */
-    planning: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
+    /* every page reads the shared Orders document too (November 9; Product spec since December 21); Planning asks how the
+       nightly backups stand, for the CTO and the CEO (December 22) */
+    planning: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders', '/backups'],
     /* Execution and Sales read each other's documents too (October 19: a pulled KPI reaches any objective) */
     execution: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     sales: ['/roster', '/state/portfolio', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
@@ -1764,6 +1784,74 @@ add('January: Orders opens on the last 12 months, so what is left to ship stays 
     T.eq('This year has none yet', [await pick.inputValue(), await tile()], ['year', 'To ship $0 0 open orders']);
     T.eq('no errors, nothing written', [clean(r), stateWrites(r).length], [[], 0]);
   } finally { await r.close(); }
+});
+
+/* December 22: the nightly backups (broker/backup_routes.py, mods/bak): from the page to the broker's disk and back */
+add('Planning: a document put back from a backup, by the CTO alone, and seen by everyone', async () => {
+  const r = await page(FILES.planning), p = r.page, other = await live.open(browser, site.url(FILES.planning + '?tab=structure'), { hubSession: LEAD });
+  const key = (k) => p.locator('[data-help="' + k + '"]:visible'), said = async (k) => (await p.locator('[data-k="' + k + '"]').innerText()).replace(/\s+/g, ' ').trim();
+  const list = async (k) => (await p.locator('[data-k="' + k + '"] li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  const openAt = async (n) => { await key('bak.openCopy').nth(n).click(); await p.locator('[data-k="bak-copy"] .bak-doc, [data-k="bak-same"]').first().waitFor({ timeout: 10000 }); };
+  const inits = async () => (await broker.get('portfolio')).doc.initiatives.map((i) => i.name);
+  try {
+    await waitText(r, 'Mean of division scores'); await waitText(other, 'Structure');
+    await key('plan.settings').first().click();
+    await p.waitForFunction(() => /backup is in/.test((document.querySelector('[data-k="bak-settings"]') || {}).innerText || ''), null, { timeout: 10000 });
+    T.ok(/^Backups Last night’s backup is in: .+ Every document is copied each night at \d{1,2}:00 [AP]M, and kept 30 nights, then one a month for a year\. See backups Back up now Only .+ see this\.$/.test(await said('bak-settings')), 'Settings says last night’s is in: ' + await said('bak-settings'));
+    T.eq('and the Overview says nothing of it', await p.locator('[data-k="bak-warn"]').count(), 0);
+    await key('bak.open').click(); await p.locator('.bak-r').first().waitFor({ timeout: 10000 });
+    T.eq('two nights, and what changed in the last', [await p.locator('.bak-r').count(), await p.locator('.bak-r .bak-what').first().innerText()], [2, 'Changed since the one before: the plan and Electrolyzer’s Execution document.']);
+    /* the older one: the plan, compared with what the broker has now */
+    await openAt(1);
+    T.eq('what has changed since', await p.locator('.bak-doc').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), ['The plan', 'Electrolyzer in Execution']);
+    await p.locator('[data-k="bakd-portfolio"] input').check();
+    await p.locator('[data-k="bakd-sum-portfolio"]').waitFor({ timeout: 10000 });
+    T.eq('what would change', [await said('bakd-sum-portfolio'), await list('portfolio-back'), (await list('portfolio-was')).length], ['1 thing goes back to how it was and 1 comes back.', ['Initiative “Second-source ionomer”'], 1]);
+    /* someone saves the plan first: nothing goes back, and theirs is in what would change */
+    await broker.saveAs('portfolio', (d) => { d.objectives[0].statement = 'Saved while the CTO was looking'; });
+    await p.locator('.bak-sure input').check(); await key('bak.restore').click();
+    await waitText(r, 'while you were looking, so nothing was put back.');
+    T.eq('nothing went back', (await inits()).includes('Second-source ionomer'), false);
+    await p.locator('[data-k="portfolio-was"] li', { hasText: 'Saved while the CTO was looking' }).waitFor({ timeout: 10000 });
+    T.ok(true, 'theirs is in what would change now');
+    const v = (await broker.get('portfolio')).version;
+    await p.locator('.bak-sure input').check(); await key('bak.restore').click();
+    await waitText(r, 'What was replaced is kept as a backup too.');
+    const doc = (await broker.get('portfolio'));
+    T.eq('then the plan is as it was that night, as its next version', [doc.version, doc.doc.initiatives.some((i) => i.name === 'Second-source ionomer'), doc.doc.objectives[0].statement === 'Saved while the CTO was looking'], [v + 1, true, false]);
+    T.eq('Execution’s document isn’t touched', (await broker.get('EXEC-DIV-EL')).doc.keyResults.find((k) => k.trackingType === 'percentage').progress !== 5, true);
+    T.eq('the page wrote no document itself', stateWrites(r).length, 0);
+    await p.locator('.bak-r .bak-what', { hasText: 'Before Corey Staller restored the plan' }).first().waitFor({ timeout: 10000 });     // the list is read again after the message
+    T.eq('what it replaced is at the top of the list, by whom', await p.locator('.bak-r .bak-what').first().innerText().then((t) => t.replace(/\s+/g, ' ')), 'Before Corey Staller restored the plan Changed since the one before: the plan.');
+    /* everyone else's page has it at its next look */
+    await other.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); });
+    await other.page.waitForFunction(() => document.body.innerText.includes('Second-source ionomer'), null, { timeout: 40000 });
+    T.ok(true, 'a page open elsewhere shows the initiative again');
+    /* and back: from the backup kept just before */
+    await openAt(0);
+    await p.locator('[data-k="bakd-portfolio"] input').check(); await p.locator('[data-k="bakd-sum-portfolio"]').waitFor({ timeout: 10000 });
+    await p.locator('.bak-sure input').check(); await key('bak.restore').click();
+    await live.waitFor(async () => (await broker.get('portfolio')).doc.objectives[0].statement === 'Saved while the CTO was looking', { timeout: 15000, what: 'the plan as it stood' });
+    T.eq('undone', (await inits()).includes('Second-source ionomer'), false);
+    /* a real file: a zip with a JSON for each document */
+    await key('ui.close').first().click(); await key('plan.settings').first().click(); await key('bak.open').click();
+    const row = p.locator('.bak-r', { hasText: 'Changed since the one before: the plan and Electrolyzer’s Execution document.' });
+    const [d] = await Promise.all([p.waitForEvent('download'), row.locator('[data-help="bak.file"]').click()]);
+    const buf = fs.readFileSync(await d.path());
+    T.ok(/^rd-backup-\d{4}-\d{2}-\d{2}\.zip$/.test(d.suggestedFilename()) && buf.slice(0, 2).toString() === 'PK' && buf.includes('manifest.json') && buf.includes('portfolio.json'), 'Download gives that night’s zip: ' + d.suggestedFilename());
+    /* Back up now */
+    const n = await p.locator('.bak-r').count();
+    await key('bak.take').click(); await waitText(r, 'Backed up. It’s the newest in the list.');
+    await p.waitForFunction((k) => document.querySelectorAll('.bak-r').length === k + 1, n, { timeout: 10000 });
+    T.ok(/^Asked for by Corey Staller/.test(await p.locator('.bak-r .bak-what').first().innerText()), 'Back up now adds one, by whom');
+    /* a lead: no Backups on the page, and the broker refuses him by his own sign-in; nobody without one */
+    await other.page.locator('[data-help="plan.settings"]:visible').first().click();
+    await other.page.locator('.sheet h2', { hasText: 'Settings' }).waitFor({ timeout: 5000 });
+    T.eq('a lead’s Settings has no Backups, and his page never asked', [await other.page.locator('[data-k="bak-settings"]').count(), other.log.broker.filter((x) => /^\/backups/.test(x.path)).length], [0, 0]);
+    const as = async (h) => (await broker.api('/backups', { headers: h || {} })).status, tok = (who) => ({ 'X-Hub-Session': live.hubToken(live.hubSession(who.email, who.orgRole), HUB_SECRET) });
+    T.eq('the broker: the CTO, a lead, a forged sign-in, none', [await as(tok(CTO)), await as(tok(LEAD)), await as({ 'X-Hub-Session': tok(CTO)['X-Hub-Session'].slice(0, -4) + 'AAAA' }), await as()], [200, 403, 401, 401]);
+    T.eq('no errors', [clean(r, PROVOKED), clean(other)], [[], []]);
+  } finally { await r.close(); await other.close(); }
 });
 
 add('A phone: Menu slides the live pages’ sidebar over the page, and picking an objective closes it', async () => {
@@ -6981,16 +7069,16 @@ add('Practice copies: the six apps on the sample data; no request beyond the pag
     const card = p.locator('[data-k="practice-card"]');
     await card.waitFor({ timeout: 20000 });
     await p.waitForLoadState('networkidle');
-    T.ok((await card.innerText()).includes('0 of 6 done'), 'Planning practice: six exercises for the CTO, none done');
+    T.ok((await card.innerText()).includes('0 of 7 done'), 'Planning practice: seven exercises for the CTO, none done');
     await p.locator('[data-help="plan.tab.gantt"]').click();
     await p.locator('[data-help="pgt.timeframe"]').click();
     await p.locator('[data-help="pgt.tfQuarter"][data-hid="2027Q1"]').click();
-    await live.waitFor(async () => (await card.innerText()).includes('1 of 6 done'), { timeout: 3000, what: 'the exercise ticked' });
+    await live.waitFor(async () => (await card.innerText()).includes('1 of 7 done'), { timeout: 3000, what: 'the exercise ticked' });
     T.ok(await card.locator('[data-k="help-x-p-quarter"].done').count() === 1, 'Show only Q1 2027 on the Gantt: ticked by its rule');
     T.eq('kept in the practice store', await p.evaluate(() => localStorage.getItem('calm-practice:rd_help_practice')), JSON.stringify({ plan: ['p-quarter'] }));
     T.eq('and nothing unprefixed', await p.evaluate(() => localStorage.getItem('rd_help_practice')), null);
     await p.locator('[data-k="practice-banner"] [data-help="help.startOver"]').click();
-    await live.waitFor(async () => (await card.innerText()).includes('0 of 6 done'), { timeout: 3000, what: 'Start over' });
+    await live.waitFor(async () => (await card.innerText()).includes('0 of 7 done'), { timeout: 3000, what: 'Start over' });
     T.eq('Start over: every exercise to do again', await p.evaluate(() => localStorage.getItem('calm-practice:rd_help_practice')), null);
     T.eq('nothing to the broker', r.log.broker, []);
     T.eq('no errors', clean(r), []);
@@ -7303,7 +7391,8 @@ add('Pages first: the new pages work with the broker from before the patch', asy
     if (!fs.existsSync(path.join(PAGES, f))) { console.log('FAIL missing ' + path.join(PAGES, f) + ' (run python build.py first)'); process.exit(1); }
   }
   broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST,
-    SIGNIN_TOKEN: SIGNIN_TOKEN, HUB_SESSION_SECRET: HUB_SECRET, HUB_CONFIG_BIN: HUB_SETTINGS_BIN } });
+    SIGNIN_TOKEN: SIGNIN_TOKEN, HUB_SESSION_SECRET: HUB_SECRET, HUB_CONFIG_BIN: HUB_SETTINGS_BIN, RAILWAY_VOLUME_MOUNT_PATH: USAGE_DIR } });
+  await firstNights();
   site = await live.serve({ files: Object.fromEntries(Object.values(FILES).concat(['version.json']).map((f) => [f, path.join(PAGES, f)])
     .concat(Object.keys(PRACTICE_OF).map((a) => ['practice/' + FILES[a], path.join(PAGES, 'practice', FILES[a])]))) });
   browser = await live.chromium.launch();

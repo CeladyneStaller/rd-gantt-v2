@@ -25,6 +25,8 @@
 /* the cause table: no overflow on the wrapper so status menus can drop below it */
 .fmea-tw{border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
 .fmea-tbl{font-size:13px}
+/* where the table scrolls in its box (kit.css, .tx.mid), a status menu needs less room than a row's menu, and none further up */
+@media (max-width: 1340px){.cw .tx.mid:has(>.fmea-tbl .fmea-stm){padding-bottom:0}.cw .tx.mid:has(>.fmea-tbl tr:nth-last-child(-n+2) .fmea-stm){padding-bottom:140px}}
 .fmea-tbl th:first-child{border-top-left-radius:10px}
 .fmea-tbl th:last-child{border-top-right-radius:10px}
 .fmea-tbl td{vertical-align:top;padding:10px 12px}
@@ -36,6 +38,7 @@
 .fmea-mt{font-weight:500;color:var(--ink)}
 .fmea-ec{min-width:140px}
 .fmea-cc{min-width:190px}
+@media (max-width: 1400px){.fmea-cc{min-width:160px}}
 .fmea-ctx{color:var(--ink-2)}
 .fmea-ctx.fmea-cres{color:var(--muted)}
 .fmea-mit{padding-left:8px;border-left:2px solid var(--line);color:var(--muted);font-size:12.5px}
@@ -59,6 +62,7 @@
 .fmea-sodb .faint,.fmea-sodt .faint{font-size:11.5px;margin-left:3px}
 .fmea-sodb .faint:first-child,.fmea-sodt .faint:first-child{margin-left:0}
 .fmea-sodp{top:32px;left:-8px;width:360px}
+@media (max-width: 1340px){.fmea-sodp{left:auto;right:-8px}}   /* toward the middle of a table that scrolls in its box */
 
 /* evidence chips (Execution) */
 .fmea-xs{display:flex;flex-wrap:wrap;gap:4px}

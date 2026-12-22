@@ -1,6 +1,7 @@
 /* The deployed (standalone) calm pages in a narrow window, on a tablet and on a phone (December 22;
    claude/quarter-close-small-screens.md: S-1 A, S-2 A), in headless Chromium. What a page does with its own controls is
-   test/sc_menu.js; this is what it looks like: nothing runs past the screen, whatever is folded open.
+   test/sc_menu.js; this is what it looks like: nothing runs past the screen, whatever is folded open. Then every
+   width up to a laptop's: no page runs wide, no table is cut off, and nothing a row opens is clipped.
 
      python3 standalone.py && node test/browser_small.js [390,700,820] [page-substring]
 */
@@ -97,6 +98,54 @@ const shows = (p, q) => p.evaluate((q) => { const x = document.querySelector(q);
         ok(w === 1200 ? t.cut <= 0 : t.scrolls, 'By product type at ' + w + ': every column in reach ' + JSON.stringify(t));
         await r.ctx.close();
       }
+    }
+    /* a table that doesn't fit scrolls in its box, up to 1,340 px (kit.css, .tx and .tx.mid); wider, none does */
+    for (const f of Object.keys(APPS)) {
+      if (ONLY && f.indexOf(ONLY) < 0) continue;
+      const r = await page(browser, base, f, { viewport: { width: 1440, height: 900 } }), p = r.p, app = f.replace(/^calm-|\.html$/g, ''), bad = [], menus = [], free = [], tight = [];
+      await p.waitForTimeout(400);
+      const n = APPS[f] ? await p.evaluate((q) => document.querySelectorAll(q).length, APPS[f]) : 1;
+      for (let i = 0; i < n; i++) {
+        await p.setViewportSize({ width: 1440, height: 900 });
+        const name = APPS[f] ? await p.evaluate(([q, i]) => { const x = document.querySelectorAll(q)[i]; x.click(); return (x.getAttribute('aria-label') || x.textContent).trim().slice(0, 24); }, [APPS[f], i]) : 'page';
+        await p.waitForTimeout(150);
+        for (const w of [390, 820, 904, 960, 1100, 1104, 1200, 1280, 1400, 1440]) {
+          await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40);
+          const over = await wide(p); if (over.length) bad.push([name, w, over]);
+          const cut = await p.evaluate(() => Array.from(document.querySelectorAll('.main table')).filter((t) => t.getBoundingClientRect().width).map((t) => {
+            for (let q = t.parentElement; q && q !== document.body; q = q.parentElement) { const o = getComputedStyle(q).overflowX; if (/auto|scroll/.test(o)) return 0; if (/hidden|clip/.test(o)) return Math.round(t.getBoundingClientRect().right - q.getBoundingClientRect().right); }
+            return 0; }).filter((x) => x > 1));
+          if (cut.length) bad.push([name, w, 'cut off by ' + cut.join(', ')]);
+          if (w >= 1400 && /planning|execution|sales/.test(f)) free.push(await p.evaluate(() => Array.from(document.querySelectorAll('.main .tx')).every((b) => getComputedStyle(b).overflowX === 'visible')));
+          if (w === 1280) { const x = await p.evaluate(() => Array.from(document.querySelectorAll('.main .tx')).map((b) => b.scrollWidth - b.clientWidth).filter((x) => x > 1)); if (x.length) tight.push([name, x]); }
+          /* what each table's last rows open over it: a row's menu, a status, a panel (rescore, readings) */
+          if (w !== 904 && w !== 1104 && w !== 1200 && w < 1400) {
+            const m = await p.evaluate(async () => {
+              const out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), shut = async (b, t) => { const s = document.querySelector('.scrim'); if (s) s.click(); else if (t.querySelector('.menu,.pop')) b.click(); await wait(40); };
+              for (const t of Array.from(document.querySelectorAll('.main table')).slice(0, 8)) {
+                const last = {}; Array.from(t.querySelectorAll('tbody button[aria-haspopup],tbody button[aria-expanded]')).forEach((x) => { if (x.getBoundingClientRect().width && !x.disabled) last[x.dataset.help || x.className] = x; });
+                for (const b of Object.values(last).slice(-4)) {
+                  if (!b.isConnected) continue;
+                  b.click(); await wait(60);
+                  const m = t.querySelector('.menu,.pop'); if (!m) continue;
+                  let q = m.parentElement; while (q && q !== document.body && !/auto|scroll|hidden|clip/.test(getComputedStyle(q).overflowX)) q = q.parentElement;
+                  const a = m.getBoundingClientRect(), c = q && q !== document.body ? q.getBoundingClientRect() : null;
+                  out.push(!c || a.bottom <= c.bottom + 1 ? 0 : (b.dataset.help || b.className) + ' ' + Math.round(a.bottom - c.bottom));
+                  await shut(b, t);
+                }
+              }
+              return out;
+            });
+            m.forEach((x) => menus.push(x)); if (m.some((x) => x)) bad.push([name, w, 'a menu clipped by ' + m.join(', ')]);
+          }
+        }
+      }
+      eq(app + ', 390 to 1,440 px: every page fits, no table is cut off, and nothing a row opens is clipped', bad, []);
+      if (/planning|sales|orders|product-spec/.test(f)) ok(menus.length > 0, app + ': menus and panels looked at: ' + menus.length);
+      if (free.length) ok(free.every(Boolean), app + ' from 1,400 px: no table’s box scrolls');
+      if (!/orders|usage/.test(f)) eq(app + ' at 1,280 px: every table fits its box', tight, []);   // Ship Out Samples' grid and Usage's People are wider by design
+      eq(app + ': no errors', r.errors, []);
+      await r.ctx.close();
     }
   } catch (e) {
     ok(false, 'crashed: ' + (e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e));

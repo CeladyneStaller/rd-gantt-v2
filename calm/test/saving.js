@@ -461,5 +461,86 @@ const endO = (o) => (d) => { d.objectiveState = (d.objectiveState || []).concat(
   let r = run(DOC, [change('m')], []); ok('nobody else changed anything: this page’s', MERGE.same(r.v, r.mine));
   r = run(DOC, [], [change('t')]); ok('nothing here changed: theirs', MERGE.same(r.v, r.t));
 }
+/* ================================================================ 11. a document put back as it was (the backups, December 22) */
+{
+  const C = page(), swap = (now, then) => SAFE.swap(C, now, then), change = (fn, d) => { d = J(d || DOC); fn(d); return d; };
+  const line = (x) => [x.one, x.tag, x.name, x.of].concat(x.n > 1 ? [x.n] : []), was = (x) => [x.where, x.of].concat(x.parts.map((p) => [p.label, p.from, p.to]));
+  const stack = 'Qualify the 10-cell short stack for durability testing', parts = 'Lock Tera 25-30-R5 components';
+  eq('the same document: nothing', swap(DOC, J(DOC)), { back: [], gone: [], was: [], n: 0 });
+
+  /* what was deleted since comes back, told once by what it is: its targets and readings come with it */
+  const kr = DOC.keyResults.find((r) => r.trackingType === 'kpi' && r.objectiveId === EL1), its = DOC.kpis.filter((k) => k.hostId === kr.id).map((k) => k.id);
+  const less = change((d) => { d.keyResults = d.keyResults.filter((r) => r.id !== kr.id); d.kpis = d.kpis.filter((k) => k.hostId !== kr.id); d.kpiUpdates = d.kpiUpdates.filter((u) => its.indexOf(u.kpiId) < 0); });
+  ok('the sample’s key result has targets and readings', its.length > 0 && DOC.kpiUpdates.some((u) => its.indexOf(u.kpiId) >= 0));
+  let r = swap(less, DOC);
+  eq('a key result deleted since comes back, in one line', [r.back.map(line), r.gone, r.was, r.n], [[['key result', 'KR1', kr.statement, stack]], [], [], 1]);
+  r = swap(DOC, less);
+  eq('and one added since goes, in one line', [r.back, r.gone.map(line), r.was, r.n], [[], [['key result', 'KR1', kr.statement, stack]], [], 1]);
+
+  /* readings of a target that stays: a line a target, with how many */
+  const u0 = DOC.kpiUpdates[0], k0 = DOC.kpis.find((k) => k.id === u0.kpiId);
+  r = swap(change((d) => { d.kpiUpdates.push(Object.assign(J(u0), { id: 'KU-A' }), Object.assign(J(u0), { id: 'KU-B' })); }), DOC);
+  eq('two readings since: one line', [r.gone.map((x) => [x.one, x.list, x.name, x.n]), r.back, r.was, r.n], [[['reading', 'kpiUpdates', k0.name, 2]], [], [], 1]);
+  ok('with what the target is on', r.gone[0].of && r.gone[0].of !== r.gone[0].name);
+
+  /* fields go back to how they were: one thing, one line, each with its value now and then */
+  const pct = DOC.keyResults.find((x) => x.trackingType === 'percentage');
+  r = swap(DOC, change((d) => { const x = d.keyResults.find((y) => y.id === pct.id); x.progress = 20; x.statement = 'An older wording'; x.modified_date = 'then'; }));
+  eq('two fields of a key result', [r.was.map(was), r.back, r.gone, r.n], [[['KR2', stack, ['statement', '“' + pct.statement + '”', '“An older wording”'], ['progress', pct.progress + '%', '20%']]], [], [], 1]);
+  const b0 = DOC.boards[0], t0 = b0.tiles[0], c0 = b0.columns.find((c) => c.id !== t0.col);
+  r = swap(DOC, change((d) => { d.boards[0].tiles[0].col = c0.id; }));
+  eq('a tile’s column, by its name, whatever page is open', r.was.map(was), [['“' + t0.name + '”', parts, ['column', '“' + b0.columns.find((c) => c.id === t0.col).name + '”', '“' + c0.name + '”']]]);
+  eq('the order of a list, a stamp and a counter aren’t told', swap(DOC, change((d) => { d.keyResults.reverse(); d.keyResults[0].modified_date = 'then'; d.keyResults[0].order = 9; })).n, 0);
+  const g0 = DOC.stageGates[0];
+  r = swap(DOC, change((d) => { delete d.stageGates[0].intention; d.stageGates[0].plannedDate -= 9; }));
+  eq('a value that wasn’t there then goes back to nothing', r.was.map((x) => x.parts.map((p) => [p.label, !!p.from, p.to])), [[['intention', !!g0.intention, '']].concat([['planned date', true, F.dayAuto(g0.plannedDate - 9, S.c.D.today)]]).filter((x) => x[0] !== 'intention' || g0.intention)]);
+
+  /* an objective's logic trees, all of them at once; none with nothing in them */
+  const E1 = { schema: 2, activeTid: 't', trees: [{ tid: 't', name: 'Main', experiments: { a: { id: 'a', name: 'One' }, b: { id: 'b', name: 'Two' } } }] }, bare = change((d) => { d.etbTrees = {}; });
+  r = swap(bare, change((d) => { d.etbTrees = { [EL2]: E1 }; }));
+  eq('an objective’s logic trees come back as one', [r.back, r.gone, r.was, r.n], [[{ k: 'etbTrees.' + EL2, one: 'logic trees', list: 'etbTrees', name: '', tag: '', of: parts, n: 2 }], [], [], 1]);
+  eq('or go', swap(change((d) => { d.etbTrees = { [EL2]: E1 }; }), bare).gone.map((x) => [x.one, x.n]), [['logic trees', 2]]);
+  eq('empty ones aren’t told', swap(bare, change((d) => { d.etbTrees = { [EL2]: { schema: 2, trees: [], activeTid: null } }; })).n, 0);
+  r = swap(change((d) => { d.etbTrees = { [EL2]: E1 }; }), change((d) => { const e = J(E1); delete e.trees[0].experiments.b; e.trees[0].name = 'First'; d.etbTrees = { [EL2]: e }; }));
+  eq('one experiment of them, and a tree’s name', [r.gone.map((x) => [x.one, x.name, x.of]), r.was.map((x) => x.parts.map((p) => [p.label, p.from, p.to]))], [[['experiment', 'Two', parts]], [[['name', '“Main”', '“First”']]]]);
+
+  /* its plan history goes back too, which a merge has no need to say; the plan's own log and counters aren't told */
+  const pv = (o, v) => ({ id: 'PV-' + o + '-' + v, objectiveId: o, v: v, at: 'x', by: 'y', reason: 'z' }), hist = (list) => change((d) => { d.planVersions = list; });
+  r = swap(hist([pv(EL1, 1), pv(EL1, 2), pv(EL1, 3), pv(EL2, 1)]), hist([pv(EL1, 1)]));
+  eq('versions in each objective’s plan history, counted', r.gone.map((x) => [x.one, x.of, x.n]), [['plan version', stack, 2], ['plan version', parts, 1]]);
+  const locks = (list) => change((p) => { p.planLockLog = list.map((x, i) => ({ id: 'L' + i, objectiveId: x[0], act: x[1], day: 1, by: 'y' })); }, P);
+  eq('plans locked since, and one unlocked', swap(locks([[EL1, 'locked'], [EL2, 'locked'], [EL1, 'unlocked']]), locks([])).gone.map((x) => [x.list, x.name, x.of, x.n]), [['planLockLog', 'locked', '', 2], ['planLockLog', 'unlocked', stack, 1]]);
+  eq('an experiment’s own log of who did what: not told', (() => { const log = (l) => change((d) => { Object.values(d.etbTrees[EL1].trees[0].experiments)[0].audit_log = l; }); return swap(log([{ id: 'a', at: 'x' }, { id: 'b', at: 'y' }]), log([{ id: 'a', at: 'x' }])).n; })(), 0);
+  eq('nor an entry in the plan’s own log that says no act', swap(change((p) => { p.planLockLog = [{ id: 'L9', at: 'x' }]; }, P), P).n, 0);
+  eq('the RAID log’s next number: not told', swap(change((d) => { d.raidSeq = { [EL1]: 9 }; }), DOC).n, 0);
+
+  /* the plan and the orders */
+  r = swap(P, change((p) => { p.objectives = p.objectives.filter((o) => o.id !== EL2); p.milestones[0].plannedDate += 7; p.initiatives.push(Object.assign(J(p.initiatives[0]), { id: 'INIT-OLD', name: 'Second-source ionomer' })); }, P));
+  eq('the plan: an initiative back, an objective gone, a milestone’s date', [r.back.map(line), r.gone.map(line), r.was.map(was)],
+    [[['initiative', '', 'Second-source ionomer', '']], [['objective', '', parts, '']], [['“' + P.milestones[0].name + '”', '', ['planned date', F.dayAuto(P.milestones[0].plannedDate, S.c.D.today), F.dayAuto(P.milestones[0].plannedDate + 7, S.c.D.today)]]]]);
+  const O = J(OB.c.D.orders), ids = Object.keys(O.orders).sort(), a0 = O.orders[ids[0]], a1 = O.orders[ids[1]];
+  r = swap(O, change((o) => { delete o.orders[ids[0]]; o.orders[ids[1]].customer = 'Older name'; o.orders[ids[1]].lines[0].qty += 4; }, O));
+  eq('the orders: one gone, another’s customer and a line’s quantity', [r.gone.map((x) => [x.one, x.name]), r.back, r.was.map((x) => [x.where.split(',')[0], x.parts.map((p) => p.label).join()]).sort()],
+    [[['order', ORD.numberText ? ORD.numberText(a0) : 'PO-' + a0.no]], [], [['PO-' + a1.no, 'customer'], ['PO-' + a1.no, 'quantity']]]);
+  const SP = J(SB.c.D.spec['SPEC-DIV-FC']), m0 = Object.keys(SP.modelSpec)[0];
+  r = SAFE.swap(SB.c, SP, change((d) => { const k = d.kpis[0]; k.name = 'An older name'; }, SP));
+  eq('a specification’s KPI', [r.was.length, r.was[0].parts.map((p) => p.label), r.n], [1, ['name'], 1]);
+  ok('and a model’s own record', !!m0 && swap(SP, change((d) => { delete d.modelSpec[m0]; }, SP)).gone.length === 1);
+
+  /* anything against anything: every change is told, in words with no id in them, and the other way round it is the reverse */
+  let seed = 11, bad = 0, told = 0; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const lists = ['keyResults', 'kpis', 'stageGates', 'tasks', 'assumptions', 'risks'], f = { keyResults: 'statement', kpis: 'name', stageGates: 'intention', tasks: 'percentComplete', assumptions: 'text', risks: 'problem' };
+  for (let n = 0; n < 120; n++) {
+    const then = change((d) => { for (let i = 0; i < 3; i++) { const l = lists[rnd(lists.length)], a = d[l]; if (!a || !a.length) continue; const x = a[rnd(a.length)]; if (rnd(3) === 0) d[l] = a.filter((y) => y !== x); else x[f[l]] = l === 'tasks' ? rnd(100) : 'then ' + rnd(9999); } });
+    const x = swap(DOC, then), y = swap(then, DOC), diff = MERGE.diff(DOC, then).filter((c) => c.op !== 'order');
+    if (diff.length && !x.n) { bad++; console.log('  round ' + n + ': untold', paths(diff)); }
+    if (JSON.stringify(x.gone.map(line).sort()) !== JSON.stringify(y.back.map(line).sort()) || x.was.length !== y.was.length) { bad++; console.log('  round ' + n + ': not the reverse'); }
+    const words = JSON.stringify([x.back.map(line), x.gone.map(line), x.was.map(was)]);
+    if (/undefined|\[object|null|"[A-Z]{2,4}-[A-Z]{2}-\d{4}/.test(words)) { bad++; console.log('  round ' + n + ': ' + words.slice(0, 300)); }
+    if (x.n) told++;
+  }
+  eq('120 rounds: every change told, no id in the words, and the reverse the other way', bad, 0);
+  ok('of ' + told + ' with something to tell', told > 100);
+}
 console.log(PASS + ' passed, ' + FAIL + ' failed');
 process.exit(FAIL ? 1 : 0);

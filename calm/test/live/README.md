@@ -203,6 +203,8 @@ T.done();                                                            // "N passe
   `errors` holds every page error and console error; `unexpected()` drops the console noise from requests
   the harness blocked on purpose; `log.broker` lists the page's broker calls with their statuses.
 - `T.ok / T.eq / T.section / T.done`, `waitFor(fn, {timeout})`, `httpJson`, `hubSession(email, orgRole, ttlMs)`.
+  With a broker started with `HUB_SESSION_SECRET`, `open` adds the Hub's signed token to it (`hubToken`), as the Hub does.
+- The e2e's broker keeps nightly backups in its temporary folder, with two nights there from the start (December 22).
 
 ## portal_up.py
 

@@ -19,6 +19,7 @@
 .pms-dia.tent{background:repeating-linear-gradient(135deg,var(--accent) 0 1.5px,transparent 1.5px 3px)!important;box-shadow:inset 0 0 0 1.2px var(--accent)}   /* tentative goals (December 4) */
 .pms-row.dropped td{color:var(--faint)}
 .pms-eff{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media (max-width: 1400px){.pms-eff{flex-wrap:wrap;gap:0 6px}.pms-mcell{min-width:200px}}   /* a slip goes under its date before the table has to scroll (December 22) */
 .pms-ok{color:var(--ok)}
 .pms-slip{font-size:12.5px;font-weight:600}
 .pms-paused{color:var(--warn-ink)}

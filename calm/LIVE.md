@@ -60,6 +60,11 @@ first; this file adds what changes when Calm talks to the real broker.
   `ui.logoCls` at the top left. The redraws a second (the slow card's seconds, the countdowns) run only where a page
   is drawn; the sims compute the same words from the clock at each render.
 
+- The nightly backups (December 22, mods/bak; Planning, for the CTO and the CEO): `NET.backups(method, path, body, file)`
+  asks `/backups…` with the broker token and, as `X-Hub-Session`, the Hub's signed token from `hub_session_v1` when there
+  is one: once the broker signs people in, it checks the role itself. GET /backups once the first load is in, as Settings
+  opens and every six hours; the rest on a click. A restore is one POST: the page flushes its own changes first, sends each
+  document's etag as it was compared (412: someone saved it, compare again), and then reads those documents again. No PUT.
 - Usage counts (kit/usage.js, November 30): `USAGE.start(C)` on mount and `USAGE.stop(C)` on unmount (live only; not
   on the Usage page). Counted per local day with the tab, `src` (direct | embed) and `dev` (desktop | phone): `open`
   (NET's first load), `tab` (APP_USAGE_TAB changed; checked every render), `sheet` (openSheet / pushSheet, by kind),

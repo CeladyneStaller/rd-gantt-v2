@@ -12,6 +12,24 @@ Answers over 1 KB go compressed (`GZipMiddleware`) to a client that asks, as bro
 minutes): every page request carries the token, so each new address costs a preflight round trip. The measurements:
 the project doc claude/performance-audit.md. Checked by `broker/test_auth_gate.py` and the e2e's Speed section.
 
+## Nightly backups (December 22, 2026)
+
+A copy of every document each night at 09:00 UTC (2 AM in Boise), on this service's Railway volume: the plan, the
+Gantt view, the orders and each division's documents, with the roster (names and roles, no PINs). About 0.1 MB a night
+at November's size. Every night's copy is kept for 30 nights, then each month's first for a year. The rules:
+`backup_store.py`. The routes and the nightly run: `backup_routes.py`.
+
+- **Turning them on:** nothing to set when a volume is attached. They go in its `backups` folder. `/health` then says
+  `backups: {on: true, volume: true, last: "2026-12-23", failed: false}`; the first copy comes about 3 minutes after a
+  deploy. `on: false` means the service has no volume: attach one with the mount path `/data`, and deploy again.
+- **A night that fails** (JSONBin away, a full volume) is tried again after 10, 20, 40 and then every 60 minutes.
+  `/health` says `failed: true` meanwhile, and Planning tells the CTO and the CEO.
+- **Putting a document back:** Planning > Settings > Backups, for the CTO and the CEO. It shows what would change, and
+  keeps a copy of everything as it stands first. Once the Hub signs people in through this broker, the broker checks
+  the role itself (the page sends the Hub sign-in as `X-Hub-Session`).
+- **Without the page:** download a copy there, or with `railway volume files download /backups/2026-12-23.zip
+  ./2026-12-23.zip`. Unzip it and run `python ops/backup_docs.py --restore DIR` (what it would do), then with `--yes`.
+
 ## The Hub's sign-in (December 3, 2026)
 
 The Hub page holds no JSONBin key and never sees a PIN hash. It signs in with `POST /hub/signin` and sends the

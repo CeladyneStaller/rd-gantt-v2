@@ -1,0 +1,4 @@
+<!-- Planning's Overview: the nightly backups need someone (mods/bak). For the CTO and the CEO -->
+<sc-if value="{{bak.warn}}" hint-placeholder-val="{{false}}">
+<div class="note t-warn bak-warn" role="status" data-k="bak-warn"><span class="grow">{{bak.warn.text}}<sc-if value="{{bak.warn.hasMore}}" hint-placeholder-val="{{false}}"> {{bak.warn.more}}</sc-if></span><button data-help="bak.open" class="btn sm" type="button" onClick="{{bak.warn.open}}">See backups</button><button data-help="ui.dismiss" class="btn sm q" type="button" onClick="{{bak.warn.hide}}">Dismiss</button></div>
+</sc-if>

@@ -3,6 +3,7 @@
 .cw{--us-h1:#8BABE7;--us-h2:#5D85D6;--us-h3:#3562BF;--us-h4:#1C4192}
 .cw[data-theme="dark"]{--us-h1:#3F5893;--us-h2:#587AC7;--us-h3:#7CA0ED;--us-h4:#AECAFF}
 .us-page{max-width:1280px}
+.cw .us-page .tbox{position:relative;overflow-x:auto}   /* People needs about 1,340 px: narrower, it scrolls in its box instead of losing its last columns (December 22) */
 .us-ph{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .us-ph .act{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .us-h{margin:6px 0 0}

@@ -349,10 +349,27 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
   header.top .crumb>[title^="Unit"],header.top .crumb>[title^="Unit"]+.sep{display:none}
   header.top,.page,.banner{padding-left:16px;padding-right:16px}
   .banner>.grow{flex:1 1 200px}
-  /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu has room */
+  /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu or panel has room */
   .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
-  .tx:has(.menu),.cw .tbox:has(.menu),.cw .oa-tbox:has(.menu){padding-bottom:min(340px,50vh)}
+  .tx:has(.menu,.pop),.cw .tbox:has(.menu,.pop),.cw .oa-tbox:has(.menu,.pop){padding-bottom:min(340px,50vh)}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+}
+/* half of a wide monitor, and a small laptop (December 22): a table wider than its page scrolls in its box there too. One
+   that needs most of a laptop (.tx.mid) moves its columns closer first, so it fits from 1,280 px, and scrolls under
+   1,340 at most. Wider than that nothing changes. Only a menu or a panel of one of the last rows needs room made for it:
+   a row further up has it */
+@media (min-width: 901px) and (max-width: 1100px){
+  .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
+  :is(.tx,.cw .tbox,.cw .oa-tbox):has(tbody tr:nth-last-child(-n+6) :is(.menu,.pop)){padding-bottom:min(340px,50vh)}
+}
+@media (min-width: 1101px) and (max-width: 1340px){
+  .tx.mid{position:relative;overflow-x:auto}
+  .tx.mid:has(tbody tr:nth-last-child(-n+5) .menu){padding-bottom:min(250px,50vh)}
+  .tx.mid:has(tbody tr:nth-last-child(-n+5) .pop){padding-bottom:min(320px,50vh)}
+}
+@media (min-width: 901px) and (max-width: 1400px){
+  .tx.mid .tbl :is(th,td):not(:first-child){padding-left:7px}
+  .tx.mid .tbl :is(th,td):not(:last-child){padding-right:7px}
 }
 
 /* ---------- loading (December 17, 2026; kit/load.js, kit/part-load.html, claude/loading-display.md) ----------
@@ -741,6 +758,13 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .sspec-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 14px 10px;font-size:13.5px}
 .sspec-note{white-space:pre-wrap;font-size:13px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
 .sspec-note-card{margin:0 14px 12px}
+/* its box clips nothing, so a row's menu opens over what's under it (December 22: a table's last row, often its only one,
+   had its menu cut off); the corners are rounded one by one instead */
+.sspec-mt{overflow:visible}
+.sspec-mt .tbl th:first-child{border-top-left-radius:9px}
+.sspec-mt .tbl th:last-child{border-top-right-radius:9px}
+.sspec-mt .tbl tbody tr:last-child td:first-child{border-bottom-left-radius:9px}
+.sspec-mt .tbl tbody tr:last-child td:last-child{border-bottom-right-radius:9px}
 .sspec-mt .tbl td{vertical-align:top}
 .sspec-mt .tbl th{white-space:nowrap}
 .sspec-mcell{min-width:180px}
@@ -11565,7 +11589,7 @@ const SAFE = (function () {
     if (!r || !r.rec) return path[0] === 'etbTrees' && typeof path[1] === 'string' ? path[1] : '';
     if (r.list === 'objectives') return r.rec.id;
     if (r.rec.objectiveId) return r.rec.objectiveId;
-    if (r.list === 'experiments' && path[0] === 'etbTrees') return String(path[1]);
+    if (path[0] === 'etbTrees') return String(path[1]);      // a tree, or an experiment in one
     if (r.list === 'kpiUpdates') { const k = (doc.kpis || []).find((x) => x && x.id === r.rec.kpiId); return (k && k.objectiveId) || ''; }
     return '';
   }
@@ -11804,6 +11828,55 @@ const SAFE = (function () {
     return ok ? F.cap(w.one) + ' deleted.' : false;
   }
 
+  /* ---- a document put back as it was (the backups, December 22, mods/bak) ----
+     what `then` in the place of `now` does, in words: { back: what comes back, gone: what goes, was: what goes back to how
+     it was, n: how many in all }. What is deleted or added is told once, by what it is, not by all it took with it: a key
+     result, not its targets. Fields of one thing share a line. back, gone: { k, one, list, name, tag, of: the objective or
+     model it is in (a reading: what it is on), n: how many readings, plan versions of an objective,
+     experiments in its logic trees, or plans locked (name: locked, unlocked, deleted) }; was: { k, one, name, tag, where, of, parts:
+     [{ label, from, to }] }, from and to null when a value has no short form, '' when there is none */
+  function swap(C, now, then) {
+    const X = Object.create(C);
+    X.ctx = {};                             // no objective is on screen here: each is named
+    const all = MERGE.diff(now, then).filter((c) => c.op !== 'order'), at = (p) => MERGE.pathText(p), out = { back: [], gone: [], was: [], n: 0 };
+    /* an objective's logic trees come and go as one thing; ones with nothing in them are only a page having been opened */
+    const trees = (p) => p[0] === 'etbTrees' && p.length === 2, exps = (v) => RD.etbTreesOf(v).trees.reduce((k, t) => k + Object.keys((t && t.experiments) || {}).length, 0);
+    const isRec = (p) => typeof p[p.length - 1] === 'object' || MAPS.test(at(p)) || trees(p), inLog = (p) => p.some((s, i) => QUIET[s] && typeof p[i + 1] === 'object');
+    const inIt = (doc, p) => { const o = objOf(doc, p); return !o || /^objective(s|State)$/.test(p[0]) ? '' : isSpec(doc) ? plain(idName(X, doc, o)) : objName(X, o); };
+    const list = (doc, op, lost) => {
+      const seen = {}, l = [];
+      all.filter((c) => c.op === op && isRec(c.path)).forEach((c) => {
+        /* a merge never needs to say these, but a document put back loses what was written in them since: the versions in
+           an objective's plan history, and plans locked or unlocked (name: the act) */
+        const v = (op === 'del' ? c.from : c.to) || {}, hist = c.path.length === 2 && c.path[0];
+        if (hist === 'planVersions' || (hist === 'planLockLog' && v.act)) {
+          const lock = hist === 'planLockLog', k = lock ? 'locks|' + v.act : 'versions|' + v.objectiveId;
+          if (seen[k]) { seen[k].n++; if (lock) seen[k].of = ''; } else l.push(seen[k] = { k: k, one: lock ? 'plan lock' : 'plan version', list: hist, name: lock ? v.act : '', tag: '', of: objName(X, v.objectiveId), n: 1 });
+          return;
+        }
+        if (inLog(c.path) || quiet(doc, c)) return;
+        if (trees(c.path)) { const n = exps(op === 'del' ? c.from : c.to); if (n) l.push({ k: at(c.path), one: 'logic trees', list: 'etbTrees', name: '', tag: '', of: objName(X, c.path[1]), n: n }); return; }
+        const p = headOf(doc, lost, c.path), w = named(X, doc, p), reading = w.list === 'kpiUpdates', k = reading ? 'readings|' + w.rec.kpiId : at(p);
+        if (seen[k]) { if (reading) seen[k].n++; return; }
+        const on = reading ? subject(X, doc, p) : null;
+        l.push(seen[k] = { k: k, one: w.one, list: w.list, name: w.name, tag: w.tag, of: on && on.name && on.name !== w.name ? on.name : inIt(doc, p), n: 1 });
+      });
+      return l;
+    };
+    out.gone = list(now, 'del', goneIn(now, then));
+    out.back = list(then, 'add', goneIn(then, now));
+    const held = {};
+    toTell(now, all.filter((c) => c.op === 'set' || !isRec(c.path)).map((c) => ({ path: c.path, mine: c.from, theirs: c.to }))).forEach((x) => {
+      const h = holderOf(now, x.path), k = at(h) || String(x.path[0]), label = fieldOf(now, x.path).label || '';
+      if (!held[k]) { const w = h.length ? named(X, now, h) : {}; out.was.push(held[k] = { k: k, one: w.one || '', name: w.name || '', tag: w.tag || '', where: whereOf(X, now, x.path), of: inIt(now, x.path), parts: [] }); }
+      const p = held[k].parts.find((y) => y.label === label);
+      if (p) { p.from = p.to = null; return; }        // two values under one name: said, not spelled out
+      held[k].parts.push({ label: label, from: textOf(X, now, x.path, x.mine), to: textOf(X, then, x.path, x.theirs) });
+    });
+    out.n = out.back.length + out.gone.length + out.was.length;
+    return out;
+  }
+
   /* a continued objective (mods/qc) is saved in the plan first, then in its division's document, then in the orders. When
      that second save was refused, because someone had ended the objective another way at the same moment, the plan and the
      orders let go of the new one too (December 22) */
@@ -11874,7 +11947,7 @@ const SAFE = (function () {
   /* an act's panel (an order's answer, its invoice…): what someone else recorded while it was open, by its `given` */
   const given = (label) => [label, null, (m) => (m.theirs ? F.cap(String(m.theirs)) + ', while this was open. Saving replaces it.' : 'It was taken back while this was open.')];
 
-  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
+  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, swap: swap, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
 })();
 
 /* ================= kit/orders.js */
@@ -17020,6 +17093,7 @@ const REPAIR = (function () {
      GET  /state/{id}/version    -> { version, etag }               polled every 25 s
      PUT  /state/{id}  { doc, client }   If-Match: <etag> ("0" for a new document); 412 if someone saved first
      GET  /roster   GET /analysis   GET|PATCH /prefs/{email}
+     /backups/…     the nightly copies, for the CTO and the CEO (mods/bak)
    Every call sends Authorization: Bearer <rd_broker_token>. `client` names this build so the broker can
    turn away pages that predate it (an old tab still open after the update).
 
@@ -17094,6 +17168,7 @@ const NET = (function () {
     const headers = { Authorization: 'Bearer ' + token() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (ifMatch != null) headers['If-Match'] = String(ifMatch);
+    if (opts && opts.headers) Object.assign(headers, opts.headers);
     const named = (err) => { err.method = method; err.path = path; return err; };
     let ctl = null;
     try { ctl = typeof AbortController === 'function' ? new AbortController() : null; } catch (e) { ctl = null; }
@@ -17119,6 +17194,7 @@ const NET = (function () {
         throw err;
       }
       if (res.status === 404 && method === 'GET' && /^\/state\/[^/]+$/.test(path)) return null;
+      if (opts && opts.file && res.ok) return res.blob();
       let data = null;
       try { data = await res.json(); } catch (e) { data = null; }
       if (!res.ok) {
@@ -17784,6 +17860,14 @@ const NET = (function () {
   function putAs(C, id, doc, etag) {
     return call('PUT', '/state/' + enc(id), { doc: doc, client: CLIENT }, etag || '0');
   }
+  /* the nightly backups (December 22, mods/bak), for the CTO and the CEO. The request carries the person's Hub sign-in,
+     when the Hub gave one (hub_session_v1's token, since December 3): once the broker signs people in, that is how it
+     knows who is asking. file: the answer is a file, given as a Blob */
+  function backups(method, path, body, file) {
+    let hub = '';
+    try { const s = JSON.parse(window.localStorage.getItem('hub_session_v1') || 'null'); hub = s && typeof s.token === 'string' ? s.token : ''; } catch (e) { hub = ''; }
+    return call(method, '/backups' + path, body, null, { headers: hub ? { 'X-Hub-Session': hub } : {}, file: !!file });
+  }
   /* POST /usage: a page's usage counts (kit/usage.js). Fire and forget: no retry, no toast, and the page's
      connection state is never touched, so a broker without /usage (404) or a dropped batch changes nothing */
   function usage(body, keepalive) {
@@ -17796,7 +17880,7 @@ const NET = (function () {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
     boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, mark: mark, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
     token: token, saveToken: saveToken, info: info, dirty: dirty, unsaved: unsaved,
-    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
+    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage, backups: backups,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
   };
 })();
@@ -19384,7 +19468,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-22:narrow-windows-tablets-and-phones", "date": "2026-12-22", "title": "Narrow windows, tablets and phones", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "In a narrow window, on a tablet or on a phone, the sidebar moves out of the way. Menu, at the top left, slides it over the page; picking something in it, Escape or a tap beside it closes it. On a phone the bar is one row, with the search behind its own button and Settings at the foot of the menu, and a wide table scrolls in its box instead of widening the page. In Planning the filters and the Gantt’s tools fold behind Filters and Chart options, and the Gantt opens at today."}, {"id": "2026-12-21:two-people-can-save-at-once", "date": "2026-12-21", "title": "Two people can save at once", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "When someone else saves first, your changes now go in on top of theirs, field by field, and nothing has to be typed again. If you both changed the same thing, the later save wins, and a message names both values with a button that puts the other one back; it stays until you close it. If one of you deleted what the other changed, the first save stands and the second person is told what wasn’t applied. A plan locked while you worked keeps its lock: your changes to it open, filled in, in Revise plan or Revise OKR. A panel left open takes in what someone else saves and marks it, so saving it changes only what you changed. If its item was deleted or its objective ended meanwhile, it says so."}, {"id": "2026-12-21:pages-that-update-themselves", "date": "2026-12-21", "title": "Pages that update themselves", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "When a newer version of a page is out, New version shows at the top right: press it to load it now. A page in the background, or untouched for 10 minutes, loads it by itself when nothing is open or unsaved, and comes back to the view you were in. It never does while you present. Settings and What’s new say which version you have."}, {"id": "2026-12-21:small-fixes", "date": "2026-12-21", "title": "Small fixes", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Product spec now reads the orders and Sales’ objectives, so a target fed by them shows its value there too. Connect data looks for the portal’s new runs each time it opens. Where you can only view a Kanban, it says why its tiles don’t move. Time is up stays inside an objective’s score card, and the faintest gray text is darker."}, {"id": "2026-12-17:loading-the-hub-s-card-and-the-celadyne-logo", "date": "2026-12-17", "title": "Loading: the Hub’s card, and the Celadyne logo", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app now opens as the Hub does: one card over the page until its data is in, the Celadyne logo lighting block by block, a line for each step and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again, which drops the stuck request and starts the load over; a request with no answer in 20 seconds is given up. A load that can’t finish says why and what to do, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left of every app, and lights up while a load you asked for runs, with Updating in the top bar. Offline, the banner says when the page checks again, with Try now."}, {"id": "2026-12-17:link-a-metric-filter-chips", "date": "2026-12-17", "title": "Link a metric: filter chips", "apps": ["execution", "sales", "my projects", "product spec"], "show": ["kpi.linkFilter", "sspec.linkFilter"], "quiet": false, "text": "Link a metric has a row of chips above its list, one for each kind of metric it offers, with how many: Initiatives, Milestones, Products, Models, Key results and Stage-gates. Click one to see only that kind; click it again, or All, to see every one. A metric you had picked that the chip hides is unpicked. In Product spec the chips sort by where a metric lives: Specifications, This product, Initiatives and Other products."}, {"id": "2026-12-17:initiatives-in-layers-in-every-app", "date": "2026-12-17", "title": "Initiatives in layers, in every app", "apps": ["my projects", "planning", "execution", "sales", "product spec"], "show": [], "quiet": false, "text": "An initiative under another now shows everywhere it belongs. My Projects puts a project inside the one above it, counts what its score takes in and names where its next milestone is. The Overview counts a milestone shared by two initiatives in both divisions and both products, and says where a slip passed up from below comes from. Link a metric offers the targets of every initiative above the objective’s own, and a KPI pulled from a project reads the projects under it too. An initiative with no product or model of its own takes the one above it; under another it may be set to any product of its division, and a move to another division clears the old division’s product, saying so before you confirm."}, {"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-09:hover-help-in-planning-orders-and-product-spec", "date": "2026-12-09", "title": "Hover help in Planning, Orders and Product spec", "apps": ["planning", "orders", "product spec"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-04:chains-of-linked-kpis", "date": "2026-12-04", "title": "Chains of linked KPIs", "apps": ["execution", "sales", "product spec"], "show": ["gates.addLink"], "quiet": false, "text": "Link a gate’s target to a key result’s KPI, and that KPI to a model’s or product’s: a reading posted on the gate now reaches the product. The Linked badge names the whole path."}];
+const HELP_NOTES = [{"id": "2026-12-22:tables-in-half-a-wide-monitor-or-a-small-laptop", "date": "2026-12-22", "title": "Tables in half a wide monitor or a small laptop", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": true, "text": "In a window between a tablet’s width and about 1,300 pixels, a table that doesn’t fit now scrolls in its own box instead of running past the edge of the page or losing its last columns: Milestones, the RAID log, Structure, the orders and Product spec’s metrics. From 1,280 pixels Milestones and the RAID log fit without scrolling. What a row opens is never cut off: in Product spec, the menu of a metric at the bottom of its table was, at any width, and in a narrow window so was Rescore in the RAID log."}, {"id": "2026-12-22:narrow-windows-tablets-and-phones", "date": "2026-12-22", "title": "Narrow windows, tablets and phones", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "In a narrow window, on a tablet or on a phone, the sidebar moves out of the way. Menu, at the top left, slides it over the page; picking something in it, Escape or a tap beside it closes it. On a phone the bar is one row, with the search behind its own button and Settings at the foot of the menu, and a wide table scrolls in its box instead of widening the page. In Planning the filters and the Gantt’s tools fold behind Filters and Chart options, and the Gantt opens at today."}, {"id": "2026-12-21:two-people-can-save-at-once", "date": "2026-12-21", "title": "Two people can save at once", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "When someone else saves first, your changes now go in on top of theirs, field by field, and nothing has to be typed again. If you both changed the same thing, the later save wins, and a message names both values with a button that puts the other one back; it stays until you close it. If one of you deleted what the other changed, the first save stands and the second person is told what wasn’t applied. A plan locked while you worked keeps its lock: your changes to it open, filled in, in Revise plan or Revise OKR. A panel left open takes in what someone else saves and marks it, so saving it changes only what you changed. If its item was deleted or its objective ended meanwhile, it says so."}, {"id": "2026-12-21:pages-that-update-themselves", "date": "2026-12-21", "title": "Pages that update themselves", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "When a newer version of a page is out, New version shows at the top right: press it to load it now. A page in the background, or untouched for 10 minutes, loads it by itself when nothing is open or unsaved, and comes back to the view you were in. It never does while you present. Settings and What’s new say which version you have."}, {"id": "2026-12-21:small-fixes", "date": "2026-12-21", "title": "Small fixes", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Product spec now reads the orders and Sales’ objectives, so a target fed by them shows its value there too. Connect data looks for the portal’s new runs each time it opens. Where you can only view a Kanban, it says why its tiles don’t move. Time is up stays inside an objective’s score card, and the faintest gray text is darker."}, {"id": "2026-12-17:loading-the-hub-s-card-and-the-celadyne-logo", "date": "2026-12-17", "title": "Loading: the Hub’s card, and the Celadyne logo", "apps": ["planning", "execution", "sales", "my projects", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app now opens as the Hub does: one card over the page until its data is in, the Celadyne logo lighting block by block, a line for each step and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again, which drops the stuck request and starts the load over; a request with no answer in 20 seconds is given up. A load that can’t finish says why and what to do, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left of every app, and lights up while a load you asked for runs, with Updating in the top bar. Offline, the banner says when the page checks again, with Try now."}, {"id": "2026-12-17:link-a-metric-filter-chips", "date": "2026-12-17", "title": "Link a metric: filter chips", "apps": ["execution", "sales", "my projects", "product spec"], "show": ["kpi.linkFilter", "sspec.linkFilter"], "quiet": false, "text": "Link a metric has a row of chips above its list, one for each kind of metric it offers, with how many: Initiatives, Milestones, Products, Models, Key results and Stage-gates. Click one to see only that kind; click it again, or All, to see every one. A metric you had picked that the chip hides is unpicked. In Product spec the chips sort by where a metric lives: Specifications, This product, Initiatives and Other products."}, {"id": "2026-12-17:initiatives-in-layers-in-every-app", "date": "2026-12-17", "title": "Initiatives in layers, in every app", "apps": ["my projects", "planning", "execution", "sales", "product spec"], "show": [], "quiet": false, "text": "An initiative under another now shows everywhere it belongs. My Projects puts a project inside the one above it, counts what its score takes in and names where its next milestone is. The Overview counts a milestone shared by two initiatives in both divisions and both products, and says where a slip passed up from below comes from. Link a metric offers the targets of every initiative above the objective’s own, and a KPI pulled from a project reads the projects under it too. An initiative with no product or model of its own takes the one above it; under another it may be set to any product of its division, and a move to another division clears the old division’s product, saying so before you confirm."}, {"id": "2026-12-16:planning-scores-models-as-product-spec-does", "date": "2026-12-16", "title": "Planning scores models as Product spec does", "apps": ["planning", "product spec", "execution", "sales", "my projects", "orders"], "show": [], "quiet": true, "text": "Planning now scores a model as its page in Product spec does: with its product’s targets, and the readings that reach its specifications from key results, gates and objectives in Execution. A model, its product and its components read the same in both apps. In Product spec the sidebar and the item cards read the same whichever division is picked, and a sub-product shows its model’s conformance. Readings in Sales still don’t count toward a model. On the Overview, a key result with two or more KPIs lists each under it, a gate lists every target, a pass/fail target reads Pass or Fail, and a KPI scored on a short sample says how many samples are in. Everywhere, a score is never rounded up into a better band or to 100: 79.6 reads 79, at risk."}, {"id": "2026-12-09:faster-pages", "date": "2026-12-09", "title": "Faster pages", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": true, "text": "Pages answer sooner, Planning most. A page works out its scores again only when the data changed, not each time you open a menu, type a character or rest on an item. When an app opens it reads the people list and the portfolio together, and the broker sends its answers compressed."}, {"id": "2026-12-09:summaries-when-resting-on-an-item", "date": "2026-12-09", "title": "Summaries when resting on an item", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Rest the pointer on an objective, key result, KPI, stage-gate, tile, risk, experiment, order, milestone or specification. After half a second a card says what a click does there, then a short summary: its score or status, what it holds and what needs attention. Settings › Appearance › Show a summary when resting on an item turns them off, as does Stop showing summaries on the card."}, {"id": "2026-12-09:practice-copies", "date": "2026-12-09", "title": "Practice copies", "apps": ["execution", "sales", "my projects", "planning", "orders", "product spec"], "show": [], "quiet": false, "text": "Each app has a practice copy on the sample data, where nothing is saved, so you can try anything. Help’s Guides opens it, and each guide has Practice this. A list of exercises there ticks itself as you do them, and Start over puts everything back."}, {"id": "2026-12-09:hover-help-in-planning-orders-and-product-spec", "date": "2026-12-09", "title": "Hover help in Planning, Orders and Product spec", "apps": ["planning", "orders", "product spec"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does, who can use it and why it’s off. ? beside Settings opens Help on the page you’re on: its buttons, a guide for every page, what’s new and what the app can do."}, {"id": "2026-12-08:product-kpis-read-objective-kpis", "date": "2026-12-08", "title": "Product KPIs read objective KPIs", "apps": ["product spec", "execution", "sales", "my projects"], "show": [], "quiet": false, "text": "A product KPI, or a metric of a model’s specifications, can read the key result and stage-gate KPIs objectives already have, so a new product needs nothing recreated below it. Execution, Sales and My Projects say “Read by” on a KPI a product reads, and deleting it says Product spec stops reading it."}, {"id": "2026-12-04:chains-of-linked-kpis", "date": "2026-12-04", "title": "Chains of linked KPIs", "apps": ["execution", "sales", "product spec"], "show": ["gates.addLink"], "quiet": false, "text": "Link a gate’s target to a key result’s KPI, and that KPI to a model’s or product’s: a reading posted on the gate now reaches the product. The Linked badge names the whole path."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");

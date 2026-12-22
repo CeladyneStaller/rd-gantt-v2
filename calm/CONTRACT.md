@@ -153,6 +153,8 @@ MODS.kr = {
     already recorded in its draft as `given`. `C.draftMore(path, v)` adds a part of the draft read later. Words for the
     fields go in `SAFE.edit(kind, { field: ['name', value => text] })`, null for one people never see. Tested on every
     editor by `test/sc_saving.js`: a new editor adds itself to its table.
+  - `SAFE.swap(C, now, then)` puts into words what one copy of a document does in the place of another (the backups,
+    December 22): what comes back, what goes, and what goes back to how it was, by name.
   - An objective that has ended is read-only: `C.isRo()`, `ctx.ro` and `C.guard()` already say so, `C.roWhy()` says why.
     A page about several objectives asks `SAFE.endOf(C, objId)` or `SAFE.refuse(C, objId)` for the one in hand. It is
     read as of the day its final score was recorded: `ctx.today` is `SAFE.asOf(C, ctx.end)` there, so nothing on it
@@ -270,7 +272,8 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
 - **Small screens** (December 22, S-1 A, S-2 A, S-3 A): at 900 px and under the sidebar slides over the page from Menu
   (`ui.side`; what it picks carries `.nav`, `.obj` or `data-side-close`, and closes it), and at 640 px and under the bar
   is one row (`.top-t` names the page, `ui.find` opens its search). Nothing may widen the page: every `<table>` sits in
-  `<div class="tx">` or a box of yours that scrolls. A phone's folds are a class of your own at 640 px
+  `<div class="tx">` or a box of yours that scrolls. Under 1,100 px `.tx` does, and one that needs most of a laptop
+  (`class="tx mid"`) under 1,340; what a row opens there (a `.menu`, a `.pop`) gets its room from kit.css. A phone's folds are a class of your own at 640 px
   (`apps/plan/shell.js` `sh.fold`). `.top` alone is the bar's; a row that starts at its top is `.row.top`. Tested by
   `test/sc_menu.js`, and as it looks by `test/browser_small.js`.
 - **Editing**: today's modals become right-hand sheets (`.sheet`); quick single-value edits are

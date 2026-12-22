@@ -1,0 +1,13 @@
+<!-- Planning > Settings > Backups (December 22, mods/bak): how last night's went, for the CTO and the CEO -->
+<sc-if value="{{bak.settings}}" hint-placeholder-val="{{false}}">
+  <section class="sh-sec" aria-label="Backups" data-k="bak-settings">
+    <h3>Backups</h3>
+    <span class="{{bak.settings.cls}}" role="status"><span class="dot"></span><span>{{bak.settings.text}}</span></span>
+    <sc-if value="{{bak.settings.hasFix}}" hint-placeholder-val="{{false}}"><div class="bak-fix">{{bak.settings.fix}}</div></sc-if>
+    <sc-if value="{{bak.settings.hasHow}}" hint-placeholder-val="{{true}}"><div class="hint">{{bak.settings.how}}</div></sc-if>
+    <sc-if value="{{bak.settings.can}}" hint-placeholder-val="{{true}}">
+      <div class="row wrap g8"><button data-help="bak.open" class="btn sm" type="button" onClick="{{bak.settings.open}}">See backups</button><button data-help="bak.take" class="btn sm q" type="button" disabled="{{bak.settings.busy}}" onClick="{{bak.settings.take}}">{{bak.settings.takeLabel}}</button></div>
+    </sc-if>
+    <div class="hint">{{bak.settings.who}}</div>
+  </section>
+</sc-if>

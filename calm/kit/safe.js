@@ -294,7 +294,7 @@ const SAFE = (function () {
     if (!r || !r.rec) return path[0] === 'etbTrees' && typeof path[1] === 'string' ? path[1] : '';
     if (r.list === 'objectives') return r.rec.id;
     if (r.rec.objectiveId) return r.rec.objectiveId;
-    if (r.list === 'experiments' && path[0] === 'etbTrees') return String(path[1]);
+    if (path[0] === 'etbTrees') return String(path[1]);      // a tree, or an experiment in one
     if (r.list === 'kpiUpdates') { const k = (doc.kpis || []).find((x) => x && x.id === r.rec.kpiId); return (k && k.objectiveId) || ''; }
     return '';
   }
@@ -533,6 +533,55 @@ const SAFE = (function () {
     return ok ? F.cap(w.one) + ' deleted.' : false;
   }
 
+  /* ---- a document put back as it was (the backups, December 22, mods/bak) ----
+     what `then` in the place of `now` does, in words: { back: what comes back, gone: what goes, was: what goes back to how
+     it was, n: how many in all }. What is deleted or added is told once, by what it is, not by all it took with it: a key
+     result, not its targets. Fields of one thing share a line. back, gone: { k, one, list, name, tag, of: the objective or
+     model it is in (a reading: what it is on), n: how many readings, plan versions of an objective,
+     experiments in its logic trees, or plans locked (name: locked, unlocked, deleted) }; was: { k, one, name, tag, where, of, parts:
+     [{ label, from, to }] }, from and to null when a value has no short form, '' when there is none */
+  function swap(C, now, then) {
+    const X = Object.create(C);
+    X.ctx = {};                             // no objective is on screen here: each is named
+    const all = MERGE.diff(now, then).filter((c) => c.op !== 'order'), at = (p) => MERGE.pathText(p), out = { back: [], gone: [], was: [], n: 0 };
+    /* an objective's logic trees come and go as one thing; ones with nothing in them are only a page having been opened */
+    const trees = (p) => p[0] === 'etbTrees' && p.length === 2, exps = (v) => RD.etbTreesOf(v).trees.reduce((k, t) => k + Object.keys((t && t.experiments) || {}).length, 0);
+    const isRec = (p) => typeof p[p.length - 1] === 'object' || MAPS.test(at(p)) || trees(p), inLog = (p) => p.some((s, i) => QUIET[s] && typeof p[i + 1] === 'object');
+    const inIt = (doc, p) => { const o = objOf(doc, p); return !o || /^objective(s|State)$/.test(p[0]) ? '' : isSpec(doc) ? plain(idName(X, doc, o)) : objName(X, o); };
+    const list = (doc, op, lost) => {
+      const seen = {}, l = [];
+      all.filter((c) => c.op === op && isRec(c.path)).forEach((c) => {
+        /* a merge never needs to say these, but a document put back loses what was written in them since: the versions in
+           an objective's plan history, and plans locked or unlocked (name: the act) */
+        const v = (op === 'del' ? c.from : c.to) || {}, hist = c.path.length === 2 && c.path[0];
+        if (hist === 'planVersions' || (hist === 'planLockLog' && v.act)) {
+          const lock = hist === 'planLockLog', k = lock ? 'locks|' + v.act : 'versions|' + v.objectiveId;
+          if (seen[k]) { seen[k].n++; if (lock) seen[k].of = ''; } else l.push(seen[k] = { k: k, one: lock ? 'plan lock' : 'plan version', list: hist, name: lock ? v.act : '', tag: '', of: objName(X, v.objectiveId), n: 1 });
+          return;
+        }
+        if (inLog(c.path) || quiet(doc, c)) return;
+        if (trees(c.path)) { const n = exps(op === 'del' ? c.from : c.to); if (n) l.push({ k: at(c.path), one: 'logic trees', list: 'etbTrees', name: '', tag: '', of: objName(X, c.path[1]), n: n }); return; }
+        const p = headOf(doc, lost, c.path), w = named(X, doc, p), reading = w.list === 'kpiUpdates', k = reading ? 'readings|' + w.rec.kpiId : at(p);
+        if (seen[k]) { if (reading) seen[k].n++; return; }
+        const on = reading ? subject(X, doc, p) : null;
+        l.push(seen[k] = { k: k, one: w.one, list: w.list, name: w.name, tag: w.tag, of: on && on.name && on.name !== w.name ? on.name : inIt(doc, p), n: 1 });
+      });
+      return l;
+    };
+    out.gone = list(now, 'del', goneIn(now, then));
+    out.back = list(then, 'add', goneIn(then, now));
+    const held = {};
+    toTell(now, all.filter((c) => c.op === 'set' || !isRec(c.path)).map((c) => ({ path: c.path, mine: c.from, theirs: c.to }))).forEach((x) => {
+      const h = holderOf(now, x.path), k = at(h) || String(x.path[0]), label = fieldOf(now, x.path).label || '';
+      if (!held[k]) { const w = h.length ? named(X, now, h) : {}; out.was.push(held[k] = { k: k, one: w.one || '', name: w.name || '', tag: w.tag || '', where: whereOf(X, now, x.path), of: inIt(now, x.path), parts: [] }); }
+      const p = held[k].parts.find((y) => y.label === label);
+      if (p) { p.from = p.to = null; return; }        // two values under one name: said, not spelled out
+      held[k].parts.push({ label: label, from: textOf(X, now, x.path, x.mine), to: textOf(X, then, x.path, x.theirs) });
+    });
+    out.n = out.back.length + out.gone.length + out.was.length;
+    return out;
+  }
+
   /* a continued objective (mods/qc) is saved in the plan first, then in its division's document, then in the orders. When
      that second save was refused, because someone had ended the objective another way at the same moment, the plan and the
      orders let go of the new one too (December 22) */
@@ -603,5 +652,5 @@ const SAFE = (function () {
   /* an act's panel (an order's answer, its invoice…): what someone else recorded while it was open, by its `given` */
   const given = (label) => [label, null, (m) => (m.theirs ? F.cap(String(m.theirs)) + ', while this was open. Saving replaces it.' : 'It was taken back while this was open.')];
 
-  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
+  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, swap: swap, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
 })();

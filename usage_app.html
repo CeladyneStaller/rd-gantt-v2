@@ -348,10 +348,27 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
   header.top .crumb>[title^="Unit"],header.top .crumb>[title^="Unit"]+.sep{display:none}
   header.top,.page,.banner{padding-left:16px;padding-right:16px}
   .banner>.grow{flex:1 1 200px}
-  /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu has room */
+  /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu or panel has room */
   .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
-  .tx:has(.menu),.cw .tbox:has(.menu),.cw .oa-tbox:has(.menu){padding-bottom:min(340px,50vh)}
+  .tx:has(.menu,.pop),.cw .tbox:has(.menu,.pop),.cw .oa-tbox:has(.menu,.pop){padding-bottom:min(340px,50vh)}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+}
+/* half of a wide monitor, and a small laptop (December 22): a table wider than its page scrolls in its box there too. One
+   that needs most of a laptop (.tx.mid) moves its columns closer first, so it fits from 1,280 px, and scrolls under
+   1,340 at most. Wider than that nothing changes. Only a menu or a panel of one of the last rows needs room made for it:
+   a row further up has it */
+@media (min-width: 901px) and (max-width: 1100px){
+  .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
+  :is(.tx,.cw .tbox,.cw .oa-tbox):has(tbody tr:nth-last-child(-n+6) :is(.menu,.pop)){padding-bottom:min(340px,50vh)}
+}
+@media (min-width: 1101px) and (max-width: 1340px){
+  .tx.mid{position:relative;overflow-x:auto}
+  .tx.mid:has(tbody tr:nth-last-child(-n+5) .menu){padding-bottom:min(250px,50vh)}
+  .tx.mid:has(tbody tr:nth-last-child(-n+5) .pop){padding-bottom:min(320px,50vh)}
+}
+@media (min-width: 901px) and (max-width: 1400px){
+  .tx.mid .tbl :is(th,td):not(:first-child){padding-left:7px}
+  .tx.mid .tbl :is(th,td):not(:last-child){padding-right:7px}
 }
 
 /* ---------- loading (December 17, 2026; kit/load.js, kit/part-load.html, claude/loading-display.md) ----------
@@ -496,6 +513,7 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .cw{--us-h1:#8BABE7;--us-h2:#5D85D6;--us-h3:#3562BF;--us-h4:#1C4192}
 .cw[data-theme="dark"]{--us-h1:#3F5893;--us-h2:#587AC7;--us-h3:#7CA0ED;--us-h4:#AECAFF}
 .us-page{max-width:1280px}
+.cw .us-page .tbox{position:relative;overflow-x:auto}   /* People needs about 1,340 px: narrower, it scrolls in its box instead of losing its last columns (December 22) */
 .us-ph{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .us-ph .act{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .us-h{margin:6px 0 0}
@@ -9610,7 +9628,7 @@ const SAFE = (function () {
     if (!r || !r.rec) return path[0] === 'etbTrees' && typeof path[1] === 'string' ? path[1] : '';
     if (r.list === 'objectives') return r.rec.id;
     if (r.rec.objectiveId) return r.rec.objectiveId;
-    if (r.list === 'experiments' && path[0] === 'etbTrees') return String(path[1]);
+    if (path[0] === 'etbTrees') return String(path[1]);      // a tree, or an experiment in one
     if (r.list === 'kpiUpdates') { const k = (doc.kpis || []).find((x) => x && x.id === r.rec.kpiId); return (k && k.objectiveId) || ''; }
     return '';
   }
@@ -9849,6 +9867,55 @@ const SAFE = (function () {
     return ok ? F.cap(w.one) + ' deleted.' : false;
   }
 
+  /* ---- a document put back as it was (the backups, December 22, mods/bak) ----
+     what `then` in the place of `now` does, in words: { back: what comes back, gone: what goes, was: what goes back to how
+     it was, n: how many in all }. What is deleted or added is told once, by what it is, not by all it took with it: a key
+     result, not its targets. Fields of one thing share a line. back, gone: { k, one, list, name, tag, of: the objective or
+     model it is in (a reading: what it is on), n: how many readings, plan versions of an objective,
+     experiments in its logic trees, or plans locked (name: locked, unlocked, deleted) }; was: { k, one, name, tag, where, of, parts:
+     [{ label, from, to }] }, from and to null when a value has no short form, '' when there is none */
+  function swap(C, now, then) {
+    const X = Object.create(C);
+    X.ctx = {};                             // no objective is on screen here: each is named
+    const all = MERGE.diff(now, then).filter((c) => c.op !== 'order'), at = (p) => MERGE.pathText(p), out = { back: [], gone: [], was: [], n: 0 };
+    /* an objective's logic trees come and go as one thing; ones with nothing in them are only a page having been opened */
+    const trees = (p) => p[0] === 'etbTrees' && p.length === 2, exps = (v) => RD.etbTreesOf(v).trees.reduce((k, t) => k + Object.keys((t && t.experiments) || {}).length, 0);
+    const isRec = (p) => typeof p[p.length - 1] === 'object' || MAPS.test(at(p)) || trees(p), inLog = (p) => p.some((s, i) => QUIET[s] && typeof p[i + 1] === 'object');
+    const inIt = (doc, p) => { const o = objOf(doc, p); return !o || /^objective(s|State)$/.test(p[0]) ? '' : isSpec(doc) ? plain(idName(X, doc, o)) : objName(X, o); };
+    const list = (doc, op, lost) => {
+      const seen = {}, l = [];
+      all.filter((c) => c.op === op && isRec(c.path)).forEach((c) => {
+        /* a merge never needs to say these, but a document put back loses what was written in them since: the versions in
+           an objective's plan history, and plans locked or unlocked (name: the act) */
+        const v = (op === 'del' ? c.from : c.to) || {}, hist = c.path.length === 2 && c.path[0];
+        if (hist === 'planVersions' || (hist === 'planLockLog' && v.act)) {
+          const lock = hist === 'planLockLog', k = lock ? 'locks|' + v.act : 'versions|' + v.objectiveId;
+          if (seen[k]) { seen[k].n++; if (lock) seen[k].of = ''; } else l.push(seen[k] = { k: k, one: lock ? 'plan lock' : 'plan version', list: hist, name: lock ? v.act : '', tag: '', of: objName(X, v.objectiveId), n: 1 });
+          return;
+        }
+        if (inLog(c.path) || quiet(doc, c)) return;
+        if (trees(c.path)) { const n = exps(op === 'del' ? c.from : c.to); if (n) l.push({ k: at(c.path), one: 'logic trees', list: 'etbTrees', name: '', tag: '', of: objName(X, c.path[1]), n: n }); return; }
+        const p = headOf(doc, lost, c.path), w = named(X, doc, p), reading = w.list === 'kpiUpdates', k = reading ? 'readings|' + w.rec.kpiId : at(p);
+        if (seen[k]) { if (reading) seen[k].n++; return; }
+        const on = reading ? subject(X, doc, p) : null;
+        l.push(seen[k] = { k: k, one: w.one, list: w.list, name: w.name, tag: w.tag, of: on && on.name && on.name !== w.name ? on.name : inIt(doc, p), n: 1 });
+      });
+      return l;
+    };
+    out.gone = list(now, 'del', goneIn(now, then));
+    out.back = list(then, 'add', goneIn(then, now));
+    const held = {};
+    toTell(now, all.filter((c) => c.op === 'set' || !isRec(c.path)).map((c) => ({ path: c.path, mine: c.from, theirs: c.to }))).forEach((x) => {
+      const h = holderOf(now, x.path), k = at(h) || String(x.path[0]), label = fieldOf(now, x.path).label || '';
+      if (!held[k]) { const w = h.length ? named(X, now, h) : {}; out.was.push(held[k] = { k: k, one: w.one || '', name: w.name || '', tag: w.tag || '', where: whereOf(X, now, x.path), of: inIt(now, x.path), parts: [] }); }
+      const p = held[k].parts.find((y) => y.label === label);
+      if (p) { p.from = p.to = null; return; }        // two values under one name: said, not spelled out
+      held[k].parts.push({ label: label, from: textOf(X, now, x.path, x.mine), to: textOf(X, then, x.path, x.theirs) });
+    });
+    out.n = out.back.length + out.gone.length + out.was.length;
+    return out;
+  }
+
   /* a continued objective (mods/qc) is saved in the plan first, then in its division's document, then in the orders. When
      that second save was refused, because someone had ended the objective another way at the same moment, the plan and the
      orders let go of the new one too (December 22) */
@@ -9919,7 +9986,7 @@ const SAFE = (function () {
   /* an act's panel (an order's answer, its invoice…): what someone else recorded while it was open, by its `given` */
   const given = (label) => [label, null, (m) => (m.theirs ? F.cap(String(m.theirs)) + ', while this was open. Saving replaces it.' : 'It was taken back while this was open.')];
 
-  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
+  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, swap: swap, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
 })();
 
 /* ================= kit/orders.js */
@@ -15065,6 +15132,7 @@ const REPAIR = (function () {
      GET  /state/{id}/version    -> { version, etag }               polled every 25 s
      PUT  /state/{id}  { doc, client }   If-Match: <etag> ("0" for a new document); 412 if someone saved first
      GET  /roster   GET /analysis   GET|PATCH /prefs/{email}
+     /backups/…     the nightly copies, for the CTO and the CEO (mods/bak)
    Every call sends Authorization: Bearer <rd_broker_token>. `client` names this build so the broker can
    turn away pages that predate it (an old tab still open after the update).
 
@@ -15139,6 +15207,7 @@ const NET = (function () {
     const headers = { Authorization: 'Bearer ' + token() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (ifMatch != null) headers['If-Match'] = String(ifMatch);
+    if (opts && opts.headers) Object.assign(headers, opts.headers);
     const named = (err) => { err.method = method; err.path = path; return err; };
     let ctl = null;
     try { ctl = typeof AbortController === 'function' ? new AbortController() : null; } catch (e) { ctl = null; }
@@ -15164,6 +15233,7 @@ const NET = (function () {
         throw err;
       }
       if (res.status === 404 && method === 'GET' && /^\/state\/[^/]+$/.test(path)) return null;
+      if (opts && opts.file && res.ok) return res.blob();
       let data = null;
       try { data = await res.json(); } catch (e) { data = null; }
       if (!res.ok) {
@@ -15829,6 +15899,14 @@ const NET = (function () {
   function putAs(C, id, doc, etag) {
     return call('PUT', '/state/' + enc(id), { doc: doc, client: CLIENT }, etag || '0');
   }
+  /* the nightly backups (December 22, mods/bak), for the CTO and the CEO. The request carries the person's Hub sign-in,
+     when the Hub gave one (hub_session_v1's token, since December 3): once the broker signs people in, that is how it
+     knows who is asking. file: the answer is a file, given as a Blob */
+  function backups(method, path, body, file) {
+    let hub = '';
+    try { const s = JSON.parse(window.localStorage.getItem('hub_session_v1') || 'null'); hub = s && typeof s.token === 'string' ? s.token : ''; } catch (e) { hub = ''; }
+    return call(method, '/backups' + path, body, null, { headers: hub ? { 'X-Hub-Session': hub } : {}, file: !!file });
+  }
   /* POST /usage: a page's usage counts (kit/usage.js). Fire and forget: no retry, no toast, and the page's
      connection state is never touched, so a broker without /usage (404) or a dropped batch changes nothing */
   function usage(body, keepalive) {
@@ -15841,7 +15919,7 @@ const NET = (function () {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
     boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, mark: mark, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
     token: token, saveToken: saveToken, info: info, dirty: dirty, unsaved: unsaved,
-    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
+    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage, backups: backups,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
   };
 })();
@@ -15869,7 +15947,7 @@ const NET = (function () {
    Tested by test/version.js, and on the real pages by live/e2e.js.
    ========================================================================== */
 const VER = (function () {
-  const BUILD = '94461b41d0';             // standalone.py writes a live page's version here
+  const BUILD = 'b8406393c9';             // standalone.py writes a live page's version here
   const FILE = 'version.json', KEY = 'rd_comeback';
   const FIRST_MS = 20000, EVERY_MS = 300000, TICK_MS = 15000, HIDDEN_MS = 5000, IDLE_MS = 600000, BACK_MS = 300000;
   const PAGES = { plan: 'planning_app.html', exec: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html', usage: 'usage_app.html' };
@@ -17429,7 +17507,7 @@ const HELP = (function () {
 })();
 
 const HELP_ON = true;
-const HELP_NOTES = [{"id": "2026-12-22:this-page-on-a-tablet-and-a-phone", "date": "2026-12-22", "title": "This page on a tablet and a phone", "apps": ["usage"], "show": [], "quiet": false, "text": "In a narrow window, on a tablet or on a phone, the sidebar moves out of the way. Menu, at the top left, slides it over the page; picking something in it, Escape or a tap beside it closes it. A wide table scrolls in its box instead of widening the page."}, {"id": "2026-12-21:changes-that-weren-t-saved", "date": "2026-12-21", "title": "Changes that weren’t saved", "apps": ["usage"], "show": [], "quiet": false, "text": "The table of apps has a Not saved column: the changes a page couldn’t save because someone else had just deleted, locked or ended what was being changed, or because the page was out of date. Point at a number to see which. A save that met someone else’s and merged isn’t counted, and neither is one made offline, which saves later. Changes saved gives the total beside it."}, {"id": "2026-12-17:loading-the-hub-s-card-on-this-page-too", "date": "2026-12-17", "title": "Loading: the Hub’s card on this page too", "apps": ["usage"], "show": [], "quiet": false, "text": "This page now opens as the Hub does: one card over the page until its figures are in, the Celadyne logo lighting block by block and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again; a load that can’t finish says why, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left."}, {"id": "2026-12-09:help-on-the-usage-page", "date": "2026-12-09", "title": "Help on the Usage page", "apps": ["usage"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does and who can use it. ? at the right of the top bar opens Help on the page you’re on: its buttons and what’s new."}];
+const HELP_NOTES = [{"id": "2026-12-22:the-tables-here-in-a-narrower-window", "date": "2026-12-22", "title": "The tables here in a narrower window", "apps": ["usage"], "show": [], "quiet": true, "text": "In a window narrower than about 1,340 pixels, People and the other tables scroll in their boxes instead of losing their last columns."}, {"id": "2026-12-22:this-page-on-a-tablet-and-a-phone", "date": "2026-12-22", "title": "This page on a tablet and a phone", "apps": ["usage"], "show": [], "quiet": false, "text": "In a narrow window, on a tablet or on a phone, the sidebar moves out of the way. Menu, at the top left, slides it over the page; picking something in it, Escape or a tap beside it closes it. A wide table scrolls in its box instead of widening the page."}, {"id": "2026-12-21:changes-that-weren-t-saved", "date": "2026-12-21", "title": "Changes that weren’t saved", "apps": ["usage"], "show": [], "quiet": false, "text": "The table of apps has a Not saved column: the changes a page couldn’t save because someone else had just deleted, locked or ended what was being changed, or because the page was out of date. Point at a number to see which. A save that met someone else’s and merged isn’t counted, and neither is one made offline, which saves later. Changes saved gives the total beside it."}, {"id": "2026-12-17:loading-the-hub-s-card-on-this-page-too", "date": "2026-12-17", "title": "Loading: the Hub’s card on this page too", "apps": ["usage"], "show": [], "quiet": false, "text": "This page now opens as the Hub does: one card over the page until its figures are in, the Celadyne logo lighting block by block and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again; a load that can’t finish says why, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left."}, {"id": "2026-12-09:help-on-the-usage-page", "date": "2026-12-09", "title": "Help on the Usage page", "apps": ["usage"], "show": ["help.open"], "quiet": false, "text": "Rest the pointer on any button to see what it does and who can use it. ? at the right of the top bar opens Help on the page you’re on: its buttons and what’s new."}];
 HELP.notes(HELP_NOTES);
 /* ================= help: mods/help/help.js */
 HELP.from("mods/help");
@@ -18421,7 +18499,7 @@ const USG = (function () {
   const APP_MODS = {
     exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc'],
     sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc'],
-    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc', 'bak'],
     spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
     mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
     orders: ['help', 'gates', 'ord', 'plk'],
@@ -18459,7 +18537,7 @@ const USG = (function () {
     'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'pex.dlg': 'Export image', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
-    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter',
+    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter', 'bak.list': 'Backups', 'bak.copy': 'Open a backup',
     'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
     'help.main': 'Help',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',

@@ -1,6 +1,21 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-22 · A backup every night, and a way back
+apps: planning
+show: bak.open
+Every night the broker copies each document: the plan, every division’s, the specifications and the orders. It keeps 30 nights, then one a month for a year. For the CTO and the CEO, Backups in Settings says how last night’s went and lists them all, with what had changed in each. Open one and tick a document to read what would go back to how it was, what would come back and what would be removed, by name; then restore it, for everyone. Several documents can go back together, for a change that was saved in more than one, like closing a quarter. A backup of everything as it stands is kept first, so a restore can be undone the same way. Back up now takes one on the spot, and Download gives any of them as a .zip. If a night is missed, the Overview says so and why. The practice copy has backups of the sample to try it on.
+
+## 2026-12-22 · Tables in half a wide monitor or a small laptop
+apps: planning, execution, sales, my projects, orders, product spec
+quiet: yes
+In a window between a tablet’s width and about 1,300 pixels, a table that doesn’t fit now scrolls in its own box instead of running past the edge of the page or losing its last columns: Milestones, the RAID log, Structure, the orders and Product spec’s metrics. From 1,280 pixels Milestones and the RAID log fit without scrolling. What a row opens is never cut off: in Product spec, the menu of a metric at the bottom of its table was, at any width, and in a narrow window so was Rescore in the RAID log.
+
+## 2026-12-22 · The tables here in a narrower window
+apps: usage
+quiet: yes
+In a window narrower than about 1,340 pixels, People and the other tables scroll in their boxes instead of losing their last columns.
+
 ## 2026-12-22 · Orders opens on the last 12 months
 apps: orders
 Orders now opens on the last 12 months instead of this year, so in January the orders still open from the year before stay in its totals and lists. This year and the other periods are still in Period, on every page. Under the charts by month a new year is named, and a first month that is only part of one says which days it covers. By product type no longer loses its last column in a narrower window, and on a phone the tiles show their whole amounts.

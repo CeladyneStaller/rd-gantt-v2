@@ -27,6 +27,7 @@ SUITES.push(['saving.js', B('Main.dc.html')], ['version.js', DIR]);   // safe sa
 SUITES.push(['quarter.js', '']);   // closing a quarter (December 22): what goes on to a new objective, what stays, taken back: the engine
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_quarter.js', B(b + '.dc.html')]); });   // and its screens: the sheet, both objectives' pages, who may, two people at once
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_menu.js', B(b + '.dc.html')]); });   // small screens: the sidebar over the page, a phone's folds, tables in boxes (their look: browser_small.js)
+SUITES.push(['sc_backups.js', B('Plan-A.dc.html')]);   // the nightly backups in Planning (December 22): Settings, the list, one of them, putting back and undoing it
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
 SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what the scores leave out (December 4)
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens

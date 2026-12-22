@@ -12,7 +12,7 @@ HELP.words({
   'plan.nav.spec': { label: 'Product spec', does: 'Products and models, their specifications and the KPIs that roll up to them.' },
   'plan.save': { label: 'Save', does: 'Save now. Changes already save on their own a moment after you make them; this just doesn’t wait.', who: 'admin',
     page: 'overview', group: 'Around the page' },
-  'plan.settings': { label: 'Settings', does: 'Light or dark theme, the read-only preview and present mode, the broker token, and links that open Planning on a tab with its filters set.',
+  'plan.settings': { label: 'Settings', does: 'Light or dark theme, the read-only preview and present mode, the broker token, and links that open Planning on a tab with its filters set. The CTO and the CEO also have the plan lock and the backups here.',
     page: 'overview', group: 'Around the page' },
   'plan.exitPresent': { label: 'Exit present mode', does: 'Bring back the top bar and the filters. Present mode shows the plan read-only, for a screen or a slide.' },
   'plan.loadAct': { label: 'Try again', does: 'Do what the message says: load the portfolio from the broker again, or open Settings to add the token.' },
@@ -58,7 +58,7 @@ HELP.words({
 HELP.page('overview', {
   title: 'Overview',
   intro: 'The portfolio’s scores at a glance. The company score is the mean of the divisions’, and each unit’s is a flat mean of its objectives. Per quarter and by status show where the objectives stand. Tentative goals rest on a decision outside the plan, so they count toward no score until they’re committed. Below: what’s active this quarter, and scores by product and model.',
-  guides: ['plan-tentative'],
+  guides: ['plan-tentative', 'plan-restore'],
   groups: ['Tentative goals', 'Plan locks', 'Tabs', 'Around the page']
 });
 HELP.page('structure', {
@@ -80,7 +80,7 @@ HELP.page('milestones', {
   groups: ['The list', 'A milestone', 'The report', 'Filters']
 });
 
-/* ------------------------------------------------------------------ guides. The four that change the plan are the CTO's
+/* ------------------------------------------------------------------ guides. The ones that change the plan are the CTO's
    and CEO's (who: admin); the three for viewers are everyone's (R-5). */
 HELP.guide('plan-tentative', {
   title: 'Commit or drop a tentative goal', apps: ['plan'], mins: 1, who: 'admin',
@@ -132,6 +132,15 @@ HELP.guide('plan-close-quarter', {
     { say: 'Click Close. Each score is recorded as that quarter’s result, and what you didn’t choose stays open.', key: 'qc.save', done: 'saved:qc.close' }
   ]
 });
+HELP.guide('plan-restore', {
+  title: 'Put something back from a backup', apps: ['plan'], mins: 2, who: 'admin', find: 'backup, restore, undo, deleted, deleted by mistake, lost, get back, recover, earlier version, go back',
+  steps: [
+    { say: 'Open Settings.', key: 'plan.settings', done: 'open:shell.settings' },
+    { say: 'Under Backups, click See backups.', key: 'bak.open', done: 'open:bak.list' },
+    { say: 'Open the last backup from before it went wrong. Each one says which documents had changed since the one before.', key: 'bak.openCopy', done: 'open:bak.copy' },
+    { say: 'Tick what goes back, and read what that changes: everything saved in it since then is replaced. Then tick the box at the bottom and click Restore. Today’s is kept as a backup first.', key: 'bak.restore', done: 'saved:bak.copy' }
+  ]
+});
 HELP.guide('plan-addms', {
   title: 'Add a milestone', apps: ['plan'], mins: 2, who: 'admin',
   steps: [
@@ -154,6 +163,8 @@ HELP.caps('The portfolio', [
   { text: 'Keep tentative goals out of every score until their decision comes through, then commit or drop them', where: 'Overview › Tentative goals', who: 'admin', since: '2026-12-04', key: 'pov.commit' },
   { text: 'Close a quarter that is over, a division at a time: end what is still open, or continue it in the current quarter', where: 'Overview, once the quarter is over', who: 'admin', since: '2026-12-22', key: 'qc.panelClose' },
   { text: 'Lock each quarter’s plans, and see what was revised since', where: 'Overview › Plan locks', who: 'admin', since: '2026-12-07', key: 'plk.lockQ' },
+  { text: 'See what a document looked like on any of the last 30 nights, and put it back', where: 'Settings › Backups', who: 'admin', since: '2026-12-22', key: 'plan.settings' },
+  { text: 'Back up every document before a big change, or download a backup', where: 'Settings › Backups', who: 'admin', since: '2026-12-22', key: 'plan.settings' },
   { text: 'Show the plan read-only on a screen, without the top bar and filters', where: 'Settings › Present mode', who: 'all', since: '2026-11-03', key: 'plan.settings' }
 ]);
 HELP.caps('Structure', [
@@ -183,7 +194,7 @@ HELP.caps('Sharing and finding', [
 ]);
 
 /* ------------------------------------------------------------------ the practice copy's exercises: they tick themselves.
-   The three that change the plan are the CTO's and CEO's; practice as Corey to try them. */
+   The ones that change the plan are the CTO's and CEO's; practice as Corey to try them. */
 HELP.exercise('p-lineage', { text: 'Trace the lineage of “Qualify the 10-cell short stack for durability testing”.', key: 'pst.lineage@OBJ-EL-2026Q4-01',
   done: 'open:ped.lineage@OBJ-EL-2026Q4-01', apps: ['plan'] });
 HELP.exercise('p-quarter', { text: 'Show only Q1 2027 on the Gantt.', key: 'pgt.tfQuarter@2027Q1', open: 'pgt.timeframe', done: 'seen:pgt.tfClear', apps: ['plan'] });
@@ -192,3 +203,4 @@ HELP.exercise('p-addobj', { text: 'Add an objective to the Stack cost-down initi
 HELP.exercise('p-move', { text: 'Move “Lock Tera 25-30-R5 components” a week later on the Gantt.', key: 'pgt.popLater', open: 'pgt.bar@OBJ-EL-2026Q4-02', done: 'saved',
   apps: ['plan'], who: 'admin' });
 HELP.exercise('p-type', { text: 'Give the Tera stack its product type: Stack.', key: 'pst.menu@PRD-EL-1', done: 'saved:ped.edit@PRD-EL-1', apps: ['plan'], who: 'admin' });
+HELP.exercise('p-backup', { text: 'Bring back “Second-source ionomer”, an initiative deleted last week: put the plan back from a backup that still has it.', key: 'plan.settings', done: 'saved:bak.copy', apps: ['plan'], who: 'admin' });

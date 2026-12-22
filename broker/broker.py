@@ -27,6 +27,7 @@ Table Storage migration replaces JUST this object: write becomes an
 becomes the entity ETag. Handlers and the client contract do not change.
 """
 
+import contextlib
 import hmac
 import os
 import threading
@@ -242,7 +243,16 @@ def conflict_response(current):
 
 
 # --------------------------------------------------------------- app
-app = FastAPI(title='Division Tracker Broker')
+@contextlib.asynccontextmanager
+async def _lifespan(_app):
+    backup_routes.start()        # the nightly copies (December 22, 2026), for as long as the app runs
+    try:
+        yield
+    finally:
+        backup_routes.stop()
+
+
+app = FastAPI(title='Division Tracker Broker', lifespan=_lifespan)
 from broker_patch import state_router
 app.include_router(state_router)
 # app usage for the CTO's Usage page (November 30, 2026): usage_routes.py, usage_store.py
@@ -259,13 +269,19 @@ app.include_router(auth_router)
 from hub_routes import hub_router
 import hub_routes
 app.include_router(hub_router)
+# a copy of every document each night, on this service's Railway volume, and putting one back (December 22, 2026):
+# backup_routes.py, backup_store.py
+from backup_routes import backup_router
+import backup_routes
+app.include_router(backup_router)
 
 _origins = [o.strip() for o in _env('ALLOWED_ORIGINS').split(',') if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins or ['*'] or ["https://celadynestaller.github.io"],
     allow_methods=['GET', 'PUT', 'POST', 'PATCH', 'OPTIONS'],
-    allow_headers=['Authorization', 'Content-Type', 'If-Match'],
+    # X-Hub-Session: the person's Hub sign-in, which the backups' routes check (backup_routes.py)
+    allow_headers=['Authorization', 'Content-Type', 'If-Match', 'X-Hub-Session'],
     expose_headers=['ETag'],
     # how long a browser may reuse a preflight's answer: 2 hours, Chrome's limit (December 9,
     # claude/performance-audit.md). Every page request carries the token, so each new address costs a preflight
@@ -292,6 +308,7 @@ def health():
         'usage': usage_store.health(),
         'signin': auth_routes.configured(),
         'hub': {'signin': hub_routes.configured(), 'settings': bool(_env('HUB_CONFIG_BIN'))},
+        'backups': backup_routes.health(),
     }
 
 

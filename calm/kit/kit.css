@@ -340,10 +340,27 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
   header.top .crumb>[title^="Unit"],header.top .crumb>[title^="Unit"]+.sep{display:none}
   header.top,.page,.banner{padding-left:16px;padding-right:16px}
   .banner>.grow{flex:1 1 200px}
-  /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu has room */
+  /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu or panel has room */
   .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
-  .tx:has(.menu),.cw .tbox:has(.menu),.cw .oa-tbox:has(.menu){padding-bottom:min(340px,50vh)}
+  .tx:has(.menu,.pop),.cw .tbox:has(.menu,.pop),.cw .oa-tbox:has(.menu,.pop){padding-bottom:min(340px,50vh)}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+}
+/* half of a wide monitor, and a small laptop (December 22): a table wider than its page scrolls in its box there too. One
+   that needs most of a laptop (.tx.mid) moves its columns closer first, so it fits from 1,280 px, and scrolls under
+   1,340 at most. Wider than that nothing changes. Only a menu or a panel of one of the last rows needs room made for it:
+   a row further up has it */
+@media (min-width: 901px) and (max-width: 1100px){
+  .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
+  :is(.tx,.cw .tbox,.cw .oa-tbox):has(tbody tr:nth-last-child(-n+6) :is(.menu,.pop)){padding-bottom:min(340px,50vh)}
+}
+@media (min-width: 1101px) and (max-width: 1340px){
+  .tx.mid{position:relative;overflow-x:auto}
+  .tx.mid:has(tbody tr:nth-last-child(-n+5) .menu){padding-bottom:min(250px,50vh)}
+  .tx.mid:has(tbody tr:nth-last-child(-n+5) .pop){padding-bottom:min(320px,50vh)}
+}
+@media (min-width: 901px) and (max-width: 1400px){
+  .tx.mid .tbl :is(th,td):not(:first-child){padding-left:7px}
+  .tx.mid .tbl :is(th,td):not(:last-child){padding-right:7px}
 }
 
 /* ---------- loading (December 17, 2026; kit/load.js, kit/part-load.html, claude/loading-display.md) ----------

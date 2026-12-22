@@ -11,7 +11,7 @@
   <sc-if value="{{!raid.a.has}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{raid.a.emptyText}}</div></sc-if>
   <sc-if value="{{raid.a.has}}" hint-placeholder-val="{{true}}">
     <div class="raid-tw">
-      <div class="tx"><table class="tbl raid-tbl">
+      <div class="tx mid"><table class="tbl raid-tbl">
         <thead><tr><th class="raid-c-no">No.</th><th>Assumption</th><th>Owner</th><th>Check by</th><th>Status</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{raid.a.rows}}" as="ra" hint-placeholder-count="3">
@@ -58,7 +58,7 @@
   <sc-if value="{{!raid.i.has}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{raid.i.emptyText}}</div></sc-if>
   <sc-if value="{{raid.i.has}}" hint-placeholder-val="{{true}}">
     <div class="raid-tw">
-      <div class="tx"><table class="tbl raid-tbl">
+      <div class="tx mid"><table class="tbl raid-tbl">
         <thead><tr><th class="raid-c-no">No.</th><th>Issue</th><th>Priority</th><th>Owner</th><th>Raised</th><th>Fix by</th><th>Status</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{raid.i.rows}}" as="ri" hint-placeholder-count="3">
@@ -72,7 +72,7 @@
     <div class="raid-donebar"><button data-help="raid.resolved" class="lnk muted" type="button" aria-expanded="{{raid.i.showDone}}" onClick="{{raid.i.toggleDone}}">{{raid.i.doneLabel}}</button></div>
     <sc-if value="{{raid.i.showDone}}" hint-placeholder-val="{{false}}">
       <div class="raid-tw raid-tw-done">
-        <div class="tx"><table class="tbl raid-tbl">
+        <div class="tx mid"><table class="tbl raid-tbl">
           <thead><tr><th class="raid-c-no">No.</th><th>Issue</th><th>Priority</th><th>Owner</th><th>Raised</th><th>Fix by</th><th>Status</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
           <tbody>
             <sc-for list="{{raid.i.doneRows}}" as="ri" hint-placeholder-count="1">
@@ -100,7 +100,7 @@
   <sc-if value="{{!raid.d.has}}" hint-placeholder-val="{{false}}"><div class="empty">{{raid.d.emptyText}}</div></sc-if>
   <sc-if value="{{raid.d.has}}" hint-placeholder-val="{{true}}">
     <div class="raid-tw">
-      <div class="tx"><table class="tbl raid-tbl">
+      <div class="tx mid"><table class="tbl raid-tbl">
         <thead><tr><th class="raid-c-no">No.</th><th>What we need</th><th>From</th><th>Needed by</th><th>Expected</th><th>Status</th><th>Owner</th><th class="raid-c-act"><span class="raid-vh">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{raid.d.rows}}" as="rd" hint-placeholder-count="3">
@@ -134,7 +134,7 @@
   <sc-if value="{{!raid.d.hasOthers}}" hint-placeholder-val="{{false}}"><div class="empty">{{raid.d.othersEmpty}}</div></sc-if>
   <sc-if value="{{raid.d.hasOthers}}" hint-placeholder-val="{{true}}">
     <div class="raid-tw">
-      <div class="tx"><table class="tbl raid-tbl">
+      <div class="tx mid"><table class="tbl raid-tbl">
         <thead><tr><th>Who</th><th>What they need</th><th>From us</th><th>Needed by</th><th>Expected</th><th>Status</th></tr></thead>
         <tbody>
           <sc-for list="{{raid.d.others}}" as="ro" hint-placeholder-count="2">

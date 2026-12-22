@@ -149,7 +149,8 @@ async function serve(B, url, opts) {
   const r = { method: method, path: p, ifMatch: h['If-Match'] == null ? null : String(h['If-Match']), auth: h.Authorization || '' };
   if (opts && opts.body) { const body = JSON.parse(opts.body); r.client = body.client; r.doc = body.doc; r.body = body; }
   B.log.push(r); ALL.push(r);
-  const res = (status, data) => { r.status = status; return { status: status, ok: status >= 200 && status < 300, json: async () => clone(data) }; };
+  const res = (status, data) => { r.status = status; return { status: status, ok: status >= 200 && status < 300, json: async () => clone(data), blob: async () => ({ file: data }) }; };
+  if (h['X-Hub-Session'] != null) r.hub = h['X-Hub-Session'];
   if (B.hold) { const h = B.hold(r); if (h) await h; }     // a slow answer: the step releases it
   if (B.down) { r.status = 'offline'; throw new TypeError('Failed to fetch'); }
   if (r.auth !== 'Bearer ' + B.token) return res(401, { error: 'bad token' });
@@ -189,6 +190,7 @@ async function serve(B, url, opts) {
       return res(200, { etag: saved.etag, version: saved.version });
     }
   }
+  if (/^\/backups/.test(p) && B.backups) { const a = B.backups(r); return res(a[0], a[1]); }     // the nightly backups (December 22): the backups' steps answer them
   return res(404, { error: 'unknown' });
 }
 
@@ -289,7 +291,7 @@ step('every division\'s documents load, and nothing is written on load', async (
   const gets = B.gets();
   s.eq('roster, then the portfolio', gets.slice(0, 2), ['/roster', '/state/portfolio']);
   s.eq('then each division\'s execution document and each R&D division\'s spec', gets.slice(2).filter((g) => /^\/state\//.test(g)).sort(), DOCS.map((id) => '/state/' + id).sort());
-  s.eq('and, once they are in, the person\'s own view settings', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/prefs/corey%40celadyne.com']);
+  s.eq('and, once they are in, how the backups stand (for the CTO and the CEO) and the person\'s own view settings', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/backups', '/prefs/corey%40celadyne.com']);
   s.eq('settings last', gets[gets.length - 1], '/prefs/corey%40celadyne.com');
   s.ok(gets.indexOf('/state/gantt-view') < 0, 'gantt-view is never read');
   s.ok(gets.indexOf('/state/SPEC-DIV-BD') < 0 && gets.indexOf('/state/SPEC-DIV-PT') < 0, 'business divisions have no spec to read');
@@ -1107,7 +1109,7 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
     s.eq('an empty plan, loaded', [s.c.state.pl_load.loaded, s.vals.sh.ready, s.c.ctx.ro], [true, true, false]);
     if (s.c.state.pl_load.phase === 'noportfolio') s.expect('There is no plan on the broker yet. Your first change creates it.');
     s.expect('No divisions yet. Add one in the Structure tab to begin.');
-    s.eq('no division documents to read; the Orders document is still asked for (read only); then the person\'s settings', B.gets(), ['/roster', '/state/portfolio', '/state/orders', '/prefs/corey%40celadyne.com']);
+    s.eq('no division documents to read; the Orders document is still asked for (read only); then how the backups stand and the person\'s settings', B.gets(), ['/roster', '/state/portfolio', '/state/orders', '/backups', '/prefs/corey%40celadyne.com']);
     await settle(s, 3000);
     s.eq('nothing written until a change', B.puts().length, 0);
     go(s, 'Structure');
@@ -1268,6 +1270,239 @@ step('two changes of the years in a row: one request at a time, and the last one
 });
 
 /* ------------------------------------------------------------------------ help writes nothing (help's patch 2, CONTRACT.md §10) */
+/* ------------------------------------------------------------ the nightly backups (December 22; mods/bak, broker/backup_routes.py) */
+const BK = [];                           // what a restore changed at the broker: not a PUT of this page's
+/* a broker that keeps backups, answering as backup_routes.py does: two nights, the older with an older plan and an older
+   Electrolyzer document. o.no: { 'METHOD /path': [status, body] | (r) => … } answers instead */
+function keeps(B, o) {
+  o = o || {};
+  const at = (d, h) => Date.UTC(2026, 9, d, h || 9, 4) / 1000, names = () => Object.keys(B.docs).filter((n) => n !== 'gantt-view');
+  const versions = () => names().reduce((m, n) => { m[n] = B.docs[n].version; return m; }, {});
+  const now = {}; names().forEach((n) => { now[n] = clone(B.docs[n].doc); });
+  const old = clone(now);
+  old.portfolio.milestones[0].plannedDate -= 7;
+  old.portfolio.initiatives.push(Object.assign(clone(old.portfolio.initiatives[0]), { id: 'INIT-OLD', name: 'Second-source ionomer' }));
+  old['EXEC-DIV-EL'].keyResults.find((k) => k.trackingType === 'percentage').progress = 5;
+  const K = B.bk = { copies: [{ id: '2026-10-13', kind: 'night', at: at(13), docs: now, v: versions() }, { id: '2026-10-12', kind: 'night', at: at(12), docs: old, v: Object.assign(versions(), { portfolio: 0, 'EXEC-DIV-EL': 0 }) }], failed: null, kept: true };
+  B.backups = (r) => {
+    const path = decodeURIComponent(r.path), key = r.method + ' ' + path, no = (o.no || {})[key];
+    if (no) return typeof no === 'function' ? no(r) : no;
+    const m = /^\/backups(?:\/([^/]+))?(?:\/(doc|file|restore))?(?:\/(.+))?$/.exec(path), c = m && K.copies.find((x) => x.id === m[1]);
+    if (key === 'GET /backups') return [200, { ok: true, on: true, volume: true, night: { id: '2026-10-13', due: at(13), kept: K.kept }, next: at(14, 9) - 240, keep: { days: 30, months: 12 }, failed: K.failed,
+      copies: K.copies.map((x) => ({ id: x.id, kind: x.kind, at: x.at, by: x.by || '', about: x.about || null, size: 1, missing: [], docs: x.v })), now: versions() }];
+    if (key === 'POST /backups') { K.copies.unshift({ id: '2026-10-13-160000-asked', kind: 'asked', at: at(13, 16), by: r.body.by, docs: clone(now), v: versions() }); return [200, { ok: true, id: '2026-10-13-160000-asked', same: false }]; }
+    if (!c) return [404, { ok: false, reason: 'missing', message: 'That backup isn’t there any more.' }];
+    if (!m[2]) return [200, { ok: true, id: c.id, kind: c.kind, at: c.at, by: '', about: null, missing: [], since: names().filter((n) => !c.docs[n]), docs: Object.keys(c.docs).map((n) => ({ name: n, version: c.v[n], updatedAt: c.at - 3600, bytes: 1, same: JSON.stringify(c.docs[n]) === JSON.stringify(B.docs[n].doc) })) }];
+    if (m[2] === 'doc') return c.docs[m[3]] ? [200, { ok: true, name: m[3], version: 1, updatedAt: c.at, doc: c.docs[m[3]] }] : [404, { ok: false, reason: 'missing', message: 'That backup isn’t there any more.' }];
+    if (m[2] === 'file') return [200, 'zip of ' + c.id];
+    const moved = r.body.docs.filter((d) => d.etag !== B.docs[d.name].etag).map((d) => d.name);
+    if (moved.length) return [412, { ok: false, reason: 'changed', message: 'Someone saved it while you were looking.', docs: moved }];
+    const done = {};
+    for (const d of r.body.docs) {
+      if (B.refuse === d.name) return [502, { ok: false, reason: 'save', message: 'JSONBin answered 500', done: Object.keys(done), failed: d.name, left: [], before: 'b' }];
+      const x = B.save(d.name, c.docs[d.name]); BK.push(d.name); done[d.name] = { version: x.version, etag: x.etag, updatedAt: 1 };
+    }
+    return [200, { ok: true, docs: done, before: 'b' }];
+  };
+  return B;
+}
+const BAKS = (s) => s.B.log.filter((r) => /^\/backups/.test(r.path)), bakSaid = (s) => { const e = s.all((x) => x.attrs['data-k'] === 'bak-settings')[0]; return e ? textOf(e).replace(/\s+/g, ' ').trim() : null; };
+const bakBox = (s, name) => { const e = s.all((x) => x.tag === 'input' && x.on.onChange, { within: 'bakd-' + name })[0]; s.fire(e, 'onChange', { target: { checked: !e.attrs.checked } }); };
+const bakSure = (s) => s.check((e) => e.tag === 'input' && e.parent && / bak-sure /.test(' ' + (e.parent.attrs.class || '') + ' '), true);
+const bakLine = (s, k) => s.all((e) => e.tag === 'li', { within: k }).map((e) => textOf(e).replace(/\s+/g, ' ').trim());
+/* the CTO's page on the backup from the night of October 12 */
+async function bakCopy(o, B) {
+  B = keeps(B || broker(), o);
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  s.click('key:plan.settings'); s.click('key:bak.open'); await settle(s);
+  s.click('key:bak.openCopy', { within: 'bak-2026-10-12' }); await settle(s);
+  return s;
+}
+
+step('the backups: only the CTO’s and the CEO’s pages ask, with their Hub sign-in once the Hub gives one', async () => {
+  const who = async (email, role, token) => { const B = keeps(broker()), h = JSON.parse(hub(email, role)); if (token) h.token = token; const s = await boot({ broker: B, hub: JSON.stringify(h) }); s.click('key:plan.settings'); await settle(s); return s; };
+  let s = await who('dana@celadyne.com', 'ceo', 'hub1.abc.def');
+  s.eq('at the start and as Settings opens', BAKS(s).map((r) => [r.method, r.path, r.hub]), [['GET', '/backups', 'hub1.abc.def'], ['GET', '/backups', 'hub1.abc.def']]);
+  s.ok(/^Backups Last night’s backup is in: Oct 13, .* Every document is copied each night at /.test(bakSaid(s)), 'and Settings says how they stand: ' + bakSaid(s));
+  s.eq('no document request carries it', s.B.log.filter((r) => r.hub && !/^\/backups/.test(r.path)).length, 0);
+  s = await who('corey@celadyne.com', 'cto');
+  s.eq('no sign-in from the Hub: none is sent', BAKS(s).map((r) => 'hub' in r), [false, false]);
+  s = await who('toru@celadyne.com', 'lead', 'hub1.abc.def');
+  s.eq('a lead’s page never asks', [BAKS(s).length, bakSaid(s)], [0, null]);
+  s.clean('a lead’s Settings');
+});
+step('the backups are asked about again every six hours', async () => {
+  const s = await boot({ broker: keeps(broker()), hub: hub('corey@celadyne.com', 'cto') });
+  s.eq('once at the start', BAKS(s).length, 1);
+  s.advance(5 * 3600 * 1000); await settle(s); s.eq('not before', BAKS(s).length, 1);
+  /* Settings asks too, and the six hours start again from there: one question at a time, never two */
+  s.click('key:plan.settings'); await settle(s); s.click('key:ui.close'); s.click('key:plan.settings'); await settle(s); s.click('key:ui.close');
+  s.advance(5 * 3600 * 1000); await settle(s); s.eq('twice for Settings, and not again yet', BAKS(s).length, 3);
+  s.B.bk.kept = false; s.B.bk.failed = { tries: 3, why: 'the volume is full', at: 0, again: T0 / 1000 + 7 * 3600 };
+  s.advance(3601 * 1000); await settle(s); s.eq('then again, once', BAKS(s).length, 4);
+  s.ok(/Last night’s backup failed: the volume is full\. Tried 3 times\./.test(s.text), 'and a night that failed meanwhile shows on the Overview');
+  s.clean('six hours on');
+});
+step('an answer that comes in after a newer one is left out', async () => {
+  const B = keeps(broker()), answer = B.backups; let open_, n = 0; const gate = new Promise((r) => { open_ = r; });
+  B.backups = (r) => r.then_ || answer(r);
+  B.hold = (r) => { if (r.path !== '/backups' || n++) return null; r.then_ = clone(answer(r)); return gate; };      // the first one: as things stood, and late
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  B.bk.kept = false; B.bk.failed = { tries: 4, why: 'the volume is full', at: 0, again: T0 / 1000 + 3600 };
+  s.click('key:plan.settings'); await settle(s); open_(); await settle(s);
+  s.ok(/Tried 4 times\./.test(bakSaid(s)), 'the newer one stands: ' + bakSaid(s));
+});
+step('a broker without backups, one that doesn’t answer, one that refuses', async () => {
+  let s = await boot({ broker: broker(), hub: hub('corey@celadyne.com', 'cto') });
+  s.click('key:plan.settings'); await settle(s);
+  s.eq('from before December 22: Settings says to deploy the newest', bakSaid(s), 'Backups The broker doesn’t keep backups yet. Deploy its newest version. Only ' + EDITORS + ' see this.');
+  s.eq('and the page works as ever', [s.see('Deploy its newest version'), s.all((e) => e.attrs['data-k'] === 'bak-warn').length, s.c.net.phase], [true, 0, 'ok']);
+  s = await boot({ broker: keeps(broker(), { no: { 'GET /backups': () => { throw new TypeError('Failed to fetch'); } } }), hub: hub('corey@celadyne.com', 'cto') });
+  s.click('key:plan.settings'); await settle(s);
+  s.ok(/^Backups The broker didn’t answer about backups\. If it was deployed before December 22, deploy its newest version\./.test(bakSaid(s)), 'no answer: ' + bakSaid(s));
+  s.eq('which isn’t the page losing its broker', [s.c.net.offline || false, s.see('Offline')], [false, false]);
+  for (const [a, want] of [[[403, { ok: false, reason: 'role', message: 'Only the CTO and the CEO can use the backups.' }], 'Only the CTO and the CEO can use the backups.'], [[401, { ok: false, reason: 'ended', message: 'Sign in to the Hub again, then reload this page.' }], 'Sign in to the Hub again, then reload this page.'], [[500, null], 'The backups can’t be read: the broker answered 500.']]) {
+    s = await boot({ broker: keeps(broker(), { no: { 'GET /backups': a } }), hub: hub('corey@celadyne.com', 'cto') });
+    s.click('key:plan.settings'); await settle(s);
+    s.eq('its own reason: ' + want, bakSaid(s), 'Backups ' + want + ' Only ' + EDITORS + ' see this.');
+  }
+  s = await boot({ broker: keeps(broker(), { no: { 'GET /backups': [503, { ok: false, reason: 'off', message: 'Backups are off: this broker has no volume to keep them on.' }] } }), hub: hub('corey@celadyne.com', 'cto') });
+  s.ok(s.see('Backups are off: this broker has no volume to keep them on. In Railway, attach a volume'), 'off is said on the Overview, with what to do');
+  s.clean('a broker without them');
+});
+step('a list already read stays when the broker is away for a moment', async () => {
+  const B = keeps(broker()), s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') }), answer = B.backups;
+  B.backups = () => { throw new TypeError('Failed to fetch'); };
+  s.click('key:plan.settings'); s.click('key:bak.open'); await settle(s);
+  s.eq('asked, and still there', [BAKS(s).length >= 3, /Last night’s backup is in: Oct 13/.test(s.text), s.all('key:bak.openCopy').length], [true, true, 2]);
+  B.backups = () => [503, { ok: false, reason: 'off', message: 'Backups are off: this broker has no volume to keep them on.' }];
+  s.click('key:ui.close'); s.click('key:plan.settings'); await settle(s);
+  s.eq('an answer that they’re off is said at once, and there is nothing to open', [/^Backups Backups are off/.test(bakSaid(s)), s.has('key:bak.open', { within: 'bak-settings' }), s.has('key:bak.take')], [true, false, false]);
+  B.backups = answer; s.click('key:ui.close'); s.click('key:plan.settings'); await settle(s);
+  s.ok(/^Backups Last night’s backup is in/.test(bakSaid(s)), 'and so is one that they’re back');
+});
+step('a document put back: compared, then the broker puts it back and this page reads it again', async () => {
+  const s = await bakCopy(), B = s.B, C = s.c, n0 = B.log.length, before = clone(C.D.portfolio);
+  s.eq('the documents that have changed since', s.all((e) => / bak-doc /.test(' ' + (e.attrs.class || '') + ' ')).map((e) => e.attrs['aria-label']), ['The plan', 'Electrolyzer in Execution']);
+  let open_; const gate = new Promise((r) => { open_ = r; });
+  B.hold = (r) => (/\/doc\//.test(r.path) ? gate : null);
+  bakBox(s, 'portfolio'); await settle(s);
+  s.eq('it says it is working it out, and nothing can be put back yet', [s.see('Working out what would change…'), s.all('key:bak.restore')[0].attrs.disabled], [true, true]);
+  bakSure(s); s.eq('not even with the box ticked', [s.all('key:bak.restore')[0].attrs.disabled, s.all('key:bak.restore')[0].attrs['data-off']], [true, 'Wait until what would change is worked out.']);
+  open_(); await settle(s); B.hold = null;
+  s.eq('then what would', [bakLine(s, 'portfolio-was').length, bakLine(s, 'portfolio-back')], [1, ['Initiative “Second-source ionomer”']]);
+  s.eq('from the copy and from the broker, each asked once', B.log.slice(n0).filter((r) => r.method === 'GET').map((r) => decodeURIComponent(r.path)).sort(), ['/backups/2026-10-12/doc/portfolio', '/state/portfolio']);
+  const etag = B.docs.portfolio.etag, n1 = B.log.length, gets = () => B.log.slice(n1).filter((r) => r.method === 'GET').map((r) => r.path);
+  s.click('key:bak.restore'); s.eq('Restoring…, and no second press', [textOf(s.all('key:bak.restore')[0]), s.all('key:bak.restore')[0].attrs.disabled], ['Restoring…', true]);
+  s.eq('nor any other change meanwhile', [s.all((e) => e.tag === 'input' && e.on.onChange, { within: 'bak-copy' }).map((e) => !!e.attrs.disabled), s.all('key:bak.file')[0].attrs.disabled], [[true, true], true]);
+  await settle(s);
+  const post = B.log.slice(n1).filter((r) => r.method !== 'GET' && r.path !== '/usage');
+  s.eq('one request: which document, as compared, and by whom', post.map((r) => [r.method, r.path, r.body]), [['POST', '/backups/2026-10-12/restore', { docs: [{ name: 'portfolio', etag: etag }], by: 'corey@celadyne.com' }]]);
+  s.eq('the page reads that document again, and the list', gets(), ['/state/portfolio', '/backups']);
+  s.eq('and shows it as it was', [C.D.portfolio.initiatives.some((i) => i.id === 'INIT-OLD'), C.D.portfolio.milestones[0].plannedDate, C.sheet().kind], [true, before.milestones[0].plannedDate - 7, 'bak.list']);
+  s.ok(hasToast(s, 'The plan is back as of Oct 12. What was replaced is kept as a backup too.'), 'and says so');
+  await settle(s, 30000);
+  s.eq('with nothing of its own left to save', [NET().unsaved(C), B.puts().length], [false, 0]);
+  s.clean('put back');
+});
+step('a change this page hasn’t saved yet goes first', async () => {
+  const s = await bakCopy(), B = s.B;
+  s.c.mutate((D) => { D.portfolio.objectives[0].statement = 'Typed a moment ago'; }); s.render();
+  bakBox(s, 'portfolio'); await settle(s);
+  const n = B.log.findIndex((r) => r.method === 'PUT'), g = B.log.map((r) => r.method + ' ' + r.path).lastIndexOf('GET /state/portfolio');
+  s.ok(n > 0 && g > n, 'saved, then compared');
+  s.ok(bakLine(s, 'portfolio-was').some((t) => /Typed a moment ago/.test(t)), 'so it is among what would change');
+  bakSure(s); s.click('key:bak.restore'); await settle(s);
+  s.eq('and it goes back', [B.docs.portfolio.doc.objectives[0].statement === 'Typed a moment ago', s.c.sheet().kind], [false, 'bak.list']);
+  /* a page that can't save: nothing is put back */
+  const t = await bakCopy(); bakBox(t, 'portfolio'); await settle(t); bakSure(t);
+  t.B.fail = (r) => (r.method === 'PUT' ? 503 : 0);
+  t.c.mutate((D) => { D.portfolio.objectives[0].statement = 'Can’t be saved'; }, { anyway: true }); t.render();
+  const n0 = t.B.log.length; t.click('key:bak.restore'); await settle(t);
+  t.eq('one it can’t save stops it', [t.see('Your latest changes aren’t saved yet. Restore once they are.'), t.B.log.slice(n0).some((r) => /restore/.test(r.path)), t.all('key:bak.restore')[0].attrs.disabled], [true, false, true]);
+});
+step('someone saved it meanwhile (412): nothing is put back, and it is compared again', async () => {
+  const s = await bakCopy(), B = s.B;
+  bakBox(s, 'portfolio'); bakBox(s, 'EXEC-DIV-EL'); await settle(s); bakSure(s);
+  const d = clone(B.docs.portfolio.doc); d.objectives[0].statement = 'Theirs, just now'; B.save('portfolio', d);
+  s.click('key:bak.restore'); await settle(s);
+  s.expect('Someone saved the plan while you were looking, so nothing was put back. What would change is worked out again.');
+  s.eq('neither', [B.docs.portfolio.doc.objectives[0].statement, B.docs['EXEC-DIV-EL'].version], ['Theirs, just now', 1]);
+  s.ok(bakLine(s, 'portfolio-was').some((t) => /Theirs, just now/.test(t)), 'theirs is in it now');
+  bakSure(s); s.click('key:bak.restore'); await settle(s);
+  s.eq('then both go back', [B.docs.portfolio.doc.initiatives.some((i) => i.id === 'INIT-OLD'), B.docs['EXEC-DIV-EL'].version, s.c.sheet().kind], [true, 2, 'bak.list']);
+});
+step('JSONBin refuses one of two part way (502): what went back, what didn’t, and the rest again', async () => {
+  const s = await bakCopy(), B = s.B;
+  bakBox(s, 'portfolio'); bakBox(s, 'EXEC-DIV-EL'); await settle(s); bakSure(s);
+  B.refuse = 'EXEC-DIV-EL'; s.click('key:bak.restore'); await settle(s);
+  s.expect('The plan is back as of Oct 12, but Electrolyzer’s Execution document isn’t: JSONBin answered 500. Restore the rest again in a minute.');
+  s.eq('the page has the plan as it is now, and the other is still ticked', [s.c.D.portfolio.initiatives.some((i) => i.id === 'INIT-OLD'), s.c.state.bak_tick, s.all((e) => / bak-doc /.test(' ' + (e.attrs.class || '') + ' ')).map((e) => e.attrs['aria-label'])], [true, { 'EXEC-DIV-EL': true }, ['Electrolyzer in Execution']]);
+  B.refuse = ''; bakSure(s); s.click('key:bak.restore'); await settle(s);
+  s.eq('again, and it does', [B.docs['EXEC-DIV-EL'].version, s.c.sheet().kind], [2, 'bak.list']);
+  const t = await bakCopy(); bakBox(t, 'portfolio'); await settle(t); bakSure(t); t.B.refuse = 'portfolio'; t.click('key:bak.restore'); await settle(t);
+  t.expect('The plan didn’t go back: JSONBin answered 500. Restore the rest again in a minute.');
+});
+step('other refusals of a restore, and one document that can’t be read', async () => {
+  let s = await bakCopy({ no: { 'POST /backups/2026-10-12/restore': [503, { ok: false, reason: 'no-copy', message: 'Nothing was put back: a backup of today couldn’t be kept first (the volume is full).' }] } });
+  bakBox(s, 'portfolio'); await settle(s); bakSure(s); s.click('key:bak.restore'); await settle(s);
+  s.expect('Nothing was put back: a backup of today couldn’t be kept first (the volume is full).');
+  s.eq('the box is to tick again', s.all('key:bak.restore')[0].attrs.disabled, true);
+  s = await bakCopy({ no: { 'POST /backups/2026-10-12/restore': () => { throw new TypeError('Failed to fetch'); } } });
+  bakBox(s, 'portfolio'); await settle(s); bakSure(s); s.click('key:bak.restore'); await settle(s);
+  s.expect('Nothing was put back: the broker didn’t answer.');
+  let n = 0;
+  s = await bakCopy({ no: { 'GET /backups/2026-10-12/doc/portfolio': (r) => (n++ ? [200, { ok: true, doc: s0.docs.portfolio }] : [409, { ok: false, reason: 'broken', message: 'That backup can’t be read.' }]) } });
+  const s0 = s.B.bk.copies[1];
+  bakBox(s, 'portfolio'); await settle(s);
+  s.eq('a document that can’t be read says so, with Try again', [s.see('That backup can’t be read.'), s.all('key:bak.restore')[0].attrs.disabled], [true, true]);
+  s.click('key:bak.again'); await settle(s);
+  s.eq('which compares it', bakLine(s, 'portfolio-back'), ['Initiative “Second-source ionomer”']);
+  s.clean('after refusals');
+});
+step('a backup from before logic trees came in sets: its one tree is the same tree', async () => {
+  const B = broker(), O = 'OBJ-EL-2026Q4-02', d = clone(B.docs['EXEC-DIV-EL'].doc), tree = { tid: 't_main', name: 'Main', experiments: { a: { id: 'a', name: 'Torque sweep' } } };
+  d.etbTrees[O] = { schema: 2, trees: [tree], activeTid: 't_main' }; B.save('EXEC-DIV-EL', d);
+  const s = await bakCopy(null, B), was = B.bk.copies[1].docs['EXEC-DIV-EL'];
+  was.etbTrees[O] = { experiments: clone(tree.experiments) };
+  bakBox(s, 'EXEC-DIV-EL'); await settle(s);
+  s.eq('only the key result that did change', [bakLine(s, 'EXEC-DIV-EL-was').length, bakLine(s, 'EXEC-DIV-EL-back').length, bakLine(s, 'EXEC-DIV-EL-gone').length], [1, 0, 0]);
+  delete was.etbTrees[O]; s.click('key:ui.back'); s.click('key:bak.openCopy', { within: 'bak-2026-10-12' }); await settle(s);
+  bakBox(s, 'EXEC-DIV-EL'); await settle(s);
+  s.eq('and trees it didn’t have go as one', bakLine(s, 'EXEC-DIV-EL-gone'), ['Its logic trees, with 1 experiment Objective “Lock Tera 25-30-R5 components”']);
+  s.clean('older logic trees');
+});
+step('the panel closed while it restores: what came of it is still said', async () => {
+  for (const [why, want] of [[null, 'The plan is back as of Oct 12. What was replaced is kept as a backup too.'], [[503, { ok: false, reason: 'no-copy', message: 'Nothing was put back: a backup of today couldn’t be kept first (the volume is full).' }], 'Nothing was put back: a backup of today couldn’t be kept first (the volume is full).']]) {
+    let open_; const gate = new Promise((r) => { open_ = r; });
+    const s = await bakCopy(why ? { no: { 'POST /backups/2026-10-12/restore': why } } : {});
+    s.B.hold = (r) => (/restore$/.test(r.path) ? gate : null);
+    bakBox(s, 'portfolio'); await settle(s); bakSure(s); s.click('key:bak.restore'); await settle(s);
+    s.click('key:ui.close'); s.eq('closed', s.c.state.sheets.length, 0);
+    s.click('key:plan.settings'); open_(); await settle(s);
+    s.eq(want.slice(0, 40), [toasts(s).some((t) => t === want), s.c.state.sheets.map((x) => [x.kind, x.err || ''])], [true, [['shell.settings', '']]]);
+    s.clean('closed meanwhile');
+  }
+});
+step('one backup opened while another is still being read; a download; Back up now', async () => {
+  const B = keeps(broker()), s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  s.click('key:plan.settings'); s.click('key:bak.open'); await settle(s);
+  let open_; const gate = new Promise((r) => { open_ = r; });
+  B.hold = (r) => (r.path === '/backups/2026-10-12' ? gate : null);
+  s.click('key:bak.openCopy', { within: 'bak-2026-10-12' }); await settle(s);
+  s.expect('Reading this backup…'); s.click('key:ui.back');
+  s.click('key:bak.openCopy', { within: 'bak-2026-10-13' }); await settle(s);
+  open_(); await settle(s); B.hold = null;
+  s.ok(s.see('Backup from Tue, Oct 13') && !s.see('Backup from Mon, Oct 12') && s.see('Everything is the same as now'), 'the late answer isn’t shown in its place');
+  const got = []; s.c.downloadBlob = (b, name) => { got.push([b, name]); return true; };
+  s.click('key:bak.file'); await settle(s);
+  s.eq('the file, by its night', got, [[{ file: 'zip of 2026-10-13' }, 'rd-backup-2026-10-13.zip']]);
+  s.click('key:ui.back'); s.click('key:bak.take'); await settle(s);
+  s.eq('Back up now says by whom', B.log.filter((r) => r.method === 'POST' && r.path === '/backups').map((r) => r.body), [{ by: 'corey@celadyne.com' }]);
+  s.ok(hasToast(s, 'Backed up. It’s the newest in the list.') && s.see('Asked for by Corey Staller'), 'and it’s in the list');
+  s.clean('a backup by hand');
+});
+
 step('help writes nothing but this browser’s storage: no PUT, no /prefs, whatever is clicked in it; Guides links the practice copy', async () => {
   const B = broker();
   const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
@@ -1299,7 +1534,7 @@ step('help writes nothing but this browser’s storage: no PUT, no /prefs, whate
      by model (December 7: its step checks those, two), always as client calm-2 (usage counts, POST /usage, are not
      writes to any document: the usage step checks them; nor is a person's own view setting, PATCH /prefs/<them>: the
      years step checks those) */
-  const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage') && !(r.method === 'PATCH' && /^\/prefs\//.test(r.path)));
+  const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage') && !(r.method === 'PATCH' && /^\/prefs\//.test(r.path)) && !(r.method === 'POST' && /^\/backups/.test(r.path)));
   R.ok(writes.length > 0, 'the suite made writes to check');
   /* and a division's document for the plan lock (December 8): its steps check what those PUTs hold */
   const div = (r) => /^\/state\/(EXEC|BIZ)-/.test(r.path);

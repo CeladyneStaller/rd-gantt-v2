@@ -58,7 +58,7 @@ markers so `build_rdcore.py` can check every copy.
 cd calm
 python build.py              # sample boards into out/ (with the sample data)
 node test/run_all.js         # every suite: "<N> calm assertions green"
-python standalone.py && node test/browser_small.js   # the pages at phone and tablet widths, in Chromium (December 22)
+python standalone.py && node test/browser_small.js   # the pages from a phone's width to a laptop's, in Chromium (December 22)
 ```
 
 The repo's `sweep.py` runs both through `calm_suites.test.js` (in its slow half). The browser tests against
@@ -92,8 +92,13 @@ a real broker on this machine are described in `test/live/README.md`.
   finished. The new one's score starts from those key results alone. The closed page keeps a copy of what went on, as it
   stood. A continue can be taken back until the new plan is locked or revised, or the new objective has ended.
 - "This quarter" in a KPI that pulls orders or work is its objective's quarter, not the calendar's (December 22).
+- The nightly backups (December 22, `mods/bak`, claude/nightly-backups.md): the broker copies every document each night
+  (`broker/backup_store.py`, `broker/backup_routes.py`; `broker/README.md` says how to turn them on). Planning's Settings
+  lists them for the CTO and the CEO, says what putting a document back would change (`SAFE.swap`), and asks the broker to
+  do it; the page never writes the document itself. Its Overview says so when a night is missing.
 - At 900 px and under the sidebar slides over the page from Menu; at 640 px and under the bar is one row, and Planning's
-  filters and chart tools fold (December 22). Tables scroll in boxes of their own, so no page runs wider than the screen.
+  filters and chart tools fold (December 22). Tables scroll in boxes of their own, so no page runs wider than the screen;
+  up to 1,100 px every table that doesn't fit does, and up to 1,340 px the widest (`.tx.mid`).
 - A page looks for a newer version of itself (`version.json` beside the pages, `kit/version.js`) every five minutes and
   when its tab comes back. It then shows New version, and loads it by itself once its tab is in the background or
   untouched for ten minutes with nothing open or unsaved, opening where the person was.

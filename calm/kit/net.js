@@ -6,6 +6,7 @@
      GET  /state/{id}/version    -> { version, etag }               polled every 25 s
      PUT  /state/{id}  { doc, client }   If-Match: <etag> ("0" for a new document); 412 if someone saved first
      GET  /roster   GET /analysis   GET|PATCH /prefs/{email}
+     /backups/…     the nightly copies, for the CTO and the CEO (mods/bak)
    Every call sends Authorization: Bearer <rd_broker_token>. `client` names this build so the broker can
    turn away pages that predate it (an old tab still open after the update).
 
@@ -80,6 +81,7 @@ const NET = (function () {
     const headers = { Authorization: 'Bearer ' + token() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (ifMatch != null) headers['If-Match'] = String(ifMatch);
+    if (opts && opts.headers) Object.assign(headers, opts.headers);
     const named = (err) => { err.method = method; err.path = path; return err; };
     let ctl = null;
     try { ctl = typeof AbortController === 'function' ? new AbortController() : null; } catch (e) { ctl = null; }
@@ -105,6 +107,7 @@ const NET = (function () {
         throw err;
       }
       if (res.status === 404 && method === 'GET' && /^\/state\/[^/]+$/.test(path)) return null;
+      if (opts && opts.file && res.ok) return res.blob();
       let data = null;
       try { data = await res.json(); } catch (e) { data = null; }
       if (!res.ok) {
@@ -770,6 +773,14 @@ const NET = (function () {
   function putAs(C, id, doc, etag) {
     return call('PUT', '/state/' + enc(id), { doc: doc, client: CLIENT }, etag || '0');
   }
+  /* the nightly backups (December 22, mods/bak), for the CTO and the CEO. The request carries the person's Hub sign-in,
+     when the Hub gave one (hub_session_v1's token, since December 3): once the broker signs people in, that is how it
+     knows who is asking. file: the answer is a file, given as a Blob */
+  function backups(method, path, body, file) {
+    let hub = '';
+    try { const s = JSON.parse(window.localStorage.getItem('hub_session_v1') || 'null'); hub = s && typeof s.token === 'string' ? s.token : ''; } catch (e) { hub = ''; }
+    return call(method, '/backups' + path, body, null, { headers: hub ? { 'X-Hub-Session': hub } : {}, file: !!file });
+  }
   /* POST /usage: a page's usage counts (kit/usage.js). Fire and forget: no retry, no toast, and the page's
      connection state is never touched, so a broker without /usage (404) or a dropped batch changes nothing */
   function usage(body, keepalive) {
@@ -782,7 +793,7 @@ const NET = (function () {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
     boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, mark: mark, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
     token: token, saveToken: saveToken, info: info, dirty: dirty, unsaved: unsaved,
-    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
+    pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage, backups: backups,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
   };
 })();

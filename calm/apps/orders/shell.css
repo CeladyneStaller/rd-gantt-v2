@@ -44,10 +44,11 @@
 
 /* ---------- a row per type: value on one scale, shipped of ordered ---------- */
 .oa-tt td{vertical-align:middle}
-/* in a narrower window the long head gives way first, then the table scrolls in its box (it has no row menus to cut off) */
+/* in a narrower window the long head gives way first, then the table scrolls in its box, as a type page's others do (none
+   has row menus to cut off) */
 .oa-tt th.oa-wr{white-space:normal}
 .oa-tt th.oa-wr span{white-space:nowrap}
-.cw .tbox:has(>.oa-tt){overflow-x:auto}
+.cw .oa-pb>.tbox{overflow-x:auto}
 .oa-ty{display:inline-flex;align-items:center;gap:8px;padding:2px 4px;margin:-2px -4px;border:0;border-radius:6px;background:transparent;font:inherit;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer}
 .oa-ty:hover{background:var(--hover);color:var(--accent-ink)}
 .oa-hb{display:flex;align-items:center;gap:10px;min-width:150px}

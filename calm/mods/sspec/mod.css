@@ -21,6 +21,13 @@
 .sspec-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 14px 10px;font-size:13.5px}
 .sspec-note{white-space:pre-wrap;font-size:13px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
 .sspec-note-card{margin:0 14px 12px}
+/* its box clips nothing, so a row's menu opens over what's under it (December 22: a table's last row, often its only one,
+   had its menu cut off); the corners are rounded one by one instead */
+.sspec-mt{overflow:visible}
+.sspec-mt .tbl th:first-child{border-top-left-radius:9px}
+.sspec-mt .tbl th:last-child{border-top-right-radius:9px}
+.sspec-mt .tbl tbody tr:last-child td:first-child{border-bottom-left-radius:9px}
+.sspec-mt .tbl tbody tr:last-child td:last-child{border-bottom-right-radius:9px}
 .sspec-mt .tbl td{vertical-align:top}
 .sspec-mt .tbl th{white-space:nowrap}
 .sspec-mcell{min-width:180px}

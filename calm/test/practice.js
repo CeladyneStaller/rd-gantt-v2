@@ -187,7 +187,7 @@ const ACT = {
     s.type(input, '60'); s.key(input, 'Enter');
   },
   'm-check': () => s.click('key:mine.needsCheckin'),
-  /* Planning (Maya: the three for viewers; Corey: the three that change the plan) */
+  /* Planning (Maya: the three for viewers; Corey: the ones that change the plan) */
   'p-lineage': () => { s.click('key:plan.tab.structure'); s.click('key:pst.lineage@OBJ-EL-2026Q4-01'); },
   'p-quarter': () => { s.click('key:plan.tab.gantt'); s.click('key:pgt.timeframe'); s.click('key:pgt.tfQuarter@2027Q1'); },
   'p-report': () => { s.click('key:plan.tab.milestones'); s.click('key:pms.report@MS-EL-01-01'); },
@@ -199,6 +199,16 @@ const ACT = {
   'p-type': () => {
     s.click('key:plan.tab.structure'); s.click('key:pst.menu@PRD-EL-1'); s.click('key:pst.miEdit');
     s.type('Product type', 'stack'); s.click('key:ped.save');
+  },
+  /* the backup of five nights ago still has it; one from the night after doesn't */
+  'p-backup': () => {
+    const at = (n) => 'bak-' + s.ns.F.iso(s.c.today() - n), plan = () => s.all((e) => e.tag === 'input' && e.on.onChange, { within: 'bakd-portfolio' })[0], tickIt = () => { const e = plan(); s.fire(e, 'onChange', { target: { checked: true } }); };
+    s.click('key:plan.settings'); s.click('key:bak.open');
+    s.click('key:bak.openCopy', { within: at(4) }); tickIt();
+    ok(!s.has('Comes back'), 'four nights ago: it isn’t in that one');
+    s.click('key:ui.back'); s.click('key:bak.openCopy', { within: at(5) }); tickIt();
+    ok(s.see('Initiative “Second-source ionomer”'), 'five nights ago: it is');
+    s.check((e) => e.tag === 'input' && e.parent && / bak-sure /.test(' ' + (e.parent.attrs.class || '') + ' '), true); s.click('key:bak.restore');
   },
   /* Orders (Maya: three to look at; Corey: adding one, and a shipment) */
   'o-late': () => { s.click('key:orders.nav.overview'); s.click('key:orders.ovOpen'); },
@@ -222,7 +232,7 @@ const TRACE = {
   exec: () => { const d = s.c.D.docs['EXEC-DIV-EL']; const g = (d.stageGates || []).find((x) => x.id === 'SG-EL-2026Q4-01-3'); return !!(g && g.actualDate != null); },
   sales: () => { const o = s.c.D.orders && s.c.D.orders.orders['ord-1038']; return !!(o && o.acceptance); },
   mine: () => { const d = s.c.D.docs['EXEC-DIV-FC']; const k = (d.keyResults || []).find((x) => x.id === 'KR-FC-2026Q4-02-1'); return !!(k && k.progress === 60); },
-  plan: () => (s.c.D.portfolio.objectives || []).some((o) => o.statement === 'Halve the stack bill of materials'),
+  plan: () => (s.c.D.portfolio.initiatives || []).some((i) => i.name === 'Second-source ionomer'),   // the last exercise puts the plan back as it was, the others' changes with it
   orders: () => { const o = s.c.D.orders && s.c.D.orders.orders['ord-1041']; return !!(o && o.shipments.length > 1); },
   spec: () => JSON.stringify(s.c.D.spec || {}).indexOf('Stack efficiency above 70% at rated load') >= 0
 };
