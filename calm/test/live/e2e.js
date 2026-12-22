@@ -1235,6 +1235,150 @@ add('Execution: Revise plan removes a workstream with its gates, renames one, ad
   await broker.saveAs('portfolio', (doc) => { doc.objectives = doc.objectives.filter((o) => o.id !== OBJ); return doc; });
 });
 
+/* December 21 (R-1 to R-5): Revise plan holds a locked plan's target edits, a moved commitment, predecessors and gate ID
+   in its draft; nothing reaches the broker until Commit, which writes them in one PUT; Plan history's Compare names each
+   target's old and new value. Sales revises its locked plan the same way, beside Build revised plan. */
+add('Revise plan, in the draft: a locked plan’s targets, commitment, predecessor and gate ID wait for Commit; one PUT; Compare names each change; Sales too', async () => {
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const today = Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000);
+  const iso = (d) => new Date(Date.UTC(2020, 0, 1) + d * 86400000).toISOString().slice(0, 10);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayY = (d) => { const t = new Date(Date.UTC(2020, 0, 1) + d * 86400000); return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
+  const nowQ = (() => { const t = new Date(Date.UTC(2020, 0, 1) + today * 86400000); return t.getUTCFullYear() + 'Q' + (Math.floor(t.getUTCMonth() / 3) + 1); })();
+  const OBJ = 'OBJ-RVD-1', W = 'SGSET-RVD-1-1', g = (i) => 'SG-RVD-1-' + i, BD = 'OBJ-BD-2026Q4-01';
+  /* locked by records of their own (the day after they started), so the scenario means the same on any day */
+  const lockRec = (P, objId) => { const o = P.objectives.find((x) => x.id === objId); (P.planLockLog = P.planLockLog || []).push({ id: 'LK-' + objId + '-1', objectiveId: objId, act: 'locked', day: o.plannedStart + 1, by: CTO.email, reason: 'Freeze for the review' }); };
+  await broker.saveAs('portfolio', (doc) => {
+    doc.objectives.push({ id: OBJ, divisionId: 'DIV-EL', initiativeId: null, quarter: nowQ, statement: 'Revise plan draft drill', owner: ['corey@celadyne.com'],
+      plannedStart: today - 30, plannedEnd: today + 90, milestoneIds: [], productId: null, modelId: null, order: 97 });
+    doc.planLock = { on: true, days: 14, since: today - 400, by: CTO.email };
+    lockRec(doc, OBJ); lockRec(doc, BD);
+    return doc;
+  });
+  await broker.saveAs('EXEC-DIV-EL', (doc) => {
+    doc.stageGateSets = (doc.stageGateSets || []).concat([{ id: W, objectiveId: OBJ, name: 'Durability', order: 0, chained: true }]);
+    doc.stageGates.push(
+      { id: g(1), objectiveId: OBJ, setId: W, name: 'Screen', intention: null, gate_id: null, plannedDate: today + 10, baselineDate: today + 10, actualDate: null, status: 'pending', order: 0 },
+      { id: g(2), objectiveId: OBJ, setId: W, name: 'Review', intention: null, gate_id: null, plannedDate: today + 20, actualDate: null, status: 'pending', order: 1 });
+    doc.kpis.push({ id: 'KPI-RVD-1-1', objectiveId: OBJ, hostType: 'stageGate', hostId: g(1), name: 'Decay rate', targetType: 'demonstration', direction: 'down', target: 10, unit: 'µV/h', groupId: null, isDefiner: true, order: 0 },
+      { id: 'KPI-RVD-1-2', objectiveId: OBJ, hostType: 'stageGate', hostId: g(1), name: 'Crossover', targetType: 'demonstration', direction: 'down', target: 1, unit: '%', groupId: null, isDefiner: true, order: 1 });
+    doc.kpiUpdates.push({ id: 'UPD-RVD-1', kpiId: 'KPI-RVD-1-2', value: 0.6, timestamp: Date.now(), note: '' });
+    return doc;
+  });
+  const r = await page(FILES.execution + '?objective=' + OBJ + '&tab=gates');
+  try {
+    await waitText(r, 'Loaded Electrolyzer.');
+    const p = r.page, ed = p.locator('aside[aria-label="Editor"]');
+    await waitText(r, 'Review');
+    await p.locator('[data-help="gates.lockRevise"]').click();
+    await waitText(r, 'Drafting v2');
+    const opened = r.log.broker.length;
+    /* R-1, R-2: the screen's decay limit tightened and its crossover target removed, in the draft */
+    await ed.locator('[data-help="gates.revTargets"][data-hid="' + g(1) + '"]').click();
+    await waitText(r, 'Changes here are saved with the revision when you commit v2; Cancel on Revise plan throws them away.');
+    await ed.getByRole('button', { name: 'Actions for Decay rate', exact: true }).click();
+    await ed.getByRole('menuitem', { name: 'Edit target', exact: true }).click();
+    await waitText(r, 'Saved with the revision when you commit v2.');
+    await ed.getByLabel('Target', { exact: true }).fill('8');
+    await ed.getByRole('button', { name: 'Save target', exact: true }).click();
+    await waitText(r, 'Target changed in the draft.');
+    await waitText(r, 'was ≤ 10 µV/h');
+    await ed.getByRole('button', { name: 'Actions for Crossover', exact: true }).click();
+    await ed.getByRole('menuitem', { name: 'Remove target', exact: true }).click();
+    await waitText(r, 'Will be removed with its 1 reading.');
+    await ed.getByRole('button', { name: 'Done', exact: true }).click();
+    /* R-4: the committed screen moved a week, its commitment with it; R-5: the review waits two days for it, gate ID RV-2 */
+    await ed.getByLabel('Planned date, Screen', { exact: true }).fill(iso(today + 17));
+    await ed.getByLabel('Planned date, Screen', { exact: true }).press('Tab');
+    await waitText(r, 'Its commitment moves with it to ' + dayY(today + 17) + '.');
+    await ed.locator('[data-help="gates.revDetails"][data-hid="' + g(2) + '"]').click();
+    await ed.getByLabel('Add a predecessor').selectOption(g(1));
+    await ed.locator('.gates-rdet-lag input').last().fill('2');
+    await ed.locator('.gates-rdet-lag input').last().press('Tab');
+    await ed.getByRole('button', { name: 'Add', exact: true }).click();
+    await ed.getByLabel('Gate ID', { exact: true }).fill('RV-2');
+    await ed.getByLabel('Gate ID', { exact: true }).press('Tab');
+    await waitText(r, 'Was: none');
+    await ed.getByRole('button', { name: 'Done', exact: true }).click();
+    await waitText(r, '1 target changed, 1 target removed, 1 commitment moved, predecessors changed on 1 gate, 1 gate’s details changed');
+    await settled(r);
+    T.eq('nothing reached the broker while drafting', stateWrites(r, opened), []);
+    await ed.getByLabel('Why this revision').fill('Rig 2 is down for a week');
+    await ed.getByLabel('Why this revision').press('Tab');
+    const before = r.log.broker.length;
+    await ed.getByRole('button', { name: 'Commit v2', exact: true }).click();
+    await waitText(r, 'Revised plan committed as v2.');
+    await live.waitFor(async () => puts(r, before).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 200), { timeout: 10000, what: 'the PUT of EXEC-DIV-EL' });
+    await settled(r);
+    T.eq('one PUT, of EXEC-DIV-EL only', stateWrites(r, before).filter((x) => x.status === 200).map((x) => x.path), ['/state/EXEC-DIV-EL']);
+    const d = (await broker.get('EXEC-DIV-EL')).doc;
+    const gg = (id) => d.stageGates.find((x) => x.id === id);
+    T.eq('on the broker: the target, the removed one and its reading, the date and its commitment, the gate ID, the predecessor',
+      [d.kpis.find((k) => k.id === 'KPI-RVD-1-1').target, d.kpis.some((k) => k.id === 'KPI-RVD-1-2'), d.kpiUpdates.some((u) => u.id === 'UPD-RVD-1'),
+        gg(g(1)).plannedDate, gg(g(1)).baselineDate, gg(g(2)).gate_id, (d.stageGateEdges || []).filter((e) => e.toGate === g(2)).map((e) => [e.fromGate, e.lagDays])],
+      [8, false, false, today + 17, today + 17, 'RV-2', [[g(1), 2]]]);
+    T.eq('v1 Locked, v2 Stage-gates with the reason', RD.planVersionsOf(d, OBJ).map((v) => [v.v, v.kind, v.reason]), [[1, 'lock', 'Freeze for the review'], [2, 'gates', 'Rig 2 is down for a week']]);
+    /* Plan history and Compare */
+    await p.locator('[data-help="gates.lockHist"]').click();
+    await waitText(r, 'Compare to v1');
+    await ed.getByRole('button', { name: 'Compare to v1', exact: true }).click();
+    await waitText(r, 'Compare v1 and v2');
+    const cmp = await ed.innerText();
+    T.ok(['Screen, Decay rate: at most 10 µV/h to at most 8 µV/h', 'Screen: Crossover (was at most 1 %)', 'Screen: ' + dayY(today + 10) + ' to ' + dayY(today + 17) + ', with its date',
+      'Review: now after Screen (+2 days)', 'Review: none to RV-2'].every((x) => cmp.includes(x)), 'Compare names each change');
+    await ed.getByRole('button', { name: 'Close' }).last().click();
+    await waitText(r, 'Plan history');
+    await ed.getByRole('button', { name: 'Done', exact: true }).click();
+    await live.waitFor(async () => (await p.locator('aside[aria-label="Editor"]').count()) === 0, { timeout: 5000, what: 'Plan history closed' });
+    /* a draft cancelled writes nothing */
+    await p.locator('[data-help="gates.lockRevise"]').click();
+    await waitText(r, 'Drafting v3');
+    await ed.locator('[data-help="gates.revTargets"][data-hid="' + g(1) + '"]').click();
+    await ed.getByRole('button', { name: 'Actions for Decay rate', exact: true }).click();
+    await ed.getByRole('menuitem', { name: 'Edit target', exact: true }).click();
+    await ed.getByLabel('Target', { exact: true }).fill('7');
+    await ed.getByRole('button', { name: 'Save target', exact: true }).click();
+    await waitText(r, 'Target changed in the draft.');
+    await ed.getByRole('button', { name: 'Done', exact: true }).click();
+    const c0 = r.log.broker.length;
+    await ed.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await settled(r);
+    T.eq('Cancel: nothing written, the target as committed', [stateWrites(r, c0), (await broker.get('EXEC-DIV-EL')).doc.kpis.find((k) => k.id === 'KPI-RVD-1-1').target], [[], 8]);
+    T.eq('Execution: no errors', clean(r), []);
+  } finally { await r.close(); }
+
+  /* Sales: BD locked; Revise plan beside the revised plan's Build revised plan; one PUT of BIZ-DIV-BD */
+  const sl = await page(FILES.sales + '?objective=' + BD + '&tab=gates');
+  try {
+    await waitText(sl, 'Loaded ');
+    const p = sl.page, ed = p.locator('aside[aria-label="Editor"]');
+    await waitText(sl, 'Interconnection study scoped');
+    await p.locator('[data-help="gates.cuRecommit"]').click();
+    await waitText(sl, 'Enact plan revision');
+    await ed.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await p.locator('[data-help="gates.lockRevise"]').click();
+    await waitText(sl, 'Drafting v2');
+    await ed.locator('[data-help="gates.revTargets"][data-hid="SG-BD-2026Q4-01-2"]').click();
+    await ed.getByRole('button', { name: 'Actions for Pilot sites with a study plan', exact: true }).click();
+    await ed.getByRole('menuitem', { name: 'Edit target', exact: true }).click();
+    await ed.getByLabel('Target', { exact: true }).fill('4');
+    await ed.getByRole('button', { name: 'Save target', exact: true }).click();
+    await waitText(sl, 'Target changed in the draft.');
+    await ed.getByRole('button', { name: 'Done', exact: true }).click();
+    await ed.getByLabel('Why this revision').fill('A fourth utility joined the pilot');
+    await ed.getByLabel('Why this revision').press('Tab');
+    const before = sl.log.broker.length;
+    await ed.getByRole('button', { name: 'Commit v2', exact: true }).click();
+    await waitText(sl, 'Revised plan committed as v2.');
+    await live.waitFor(async () => puts(sl, before).some((x) => x.path === '/state/BIZ-DIV-BD' && x.status === 200), { timeout: 10000, what: 'the PUT of BIZ-DIV-BD' });
+    await settled(sl);
+    T.eq('Sales: one PUT, of BIZ-DIV-BD only', stateWrites(sl, before).filter((x) => x.status === 200).map((x) => x.path), ['/state/BIZ-DIV-BD']);
+    const d = (await broker.get('BIZ-DIV-BD')).doc;
+    T.eq('on the broker: the target; v1 Locked, v2 Stage-gates', [d.kpis.find((k) => k.hostId === 'SG-BD-2026Q4-01-2').target, RD.planVersionsOf(d, BD).map((v) => v.kind)], [4, ['lock', 'gates']]);
+    T.eq('Sales: no errors', clean(sl), []);
+  } finally { await sl.close(); }
+});
+
 add('Execution: the Done column choice follows the person (/prefs)', async () => {
   const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-02');
   await waitText(r, 'Loaded Electrolyzer.');
@@ -6126,7 +6270,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 17: Loading: the Hub’s card, and the Celadyne logo. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 17: the loading card)');
+    T.ok(await has(r, 'Updated December 21: Revise plan: targets and gate details in the draft. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 21: Revise plan’s draft)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();

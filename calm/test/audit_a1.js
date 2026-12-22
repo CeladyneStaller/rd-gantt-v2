@@ -551,7 +551,8 @@ function checkHead(label) {
     s.eq(label + ' acceleration', fact('schedule').extra, x.accel > 0 ? x.accel + ' day' + (x.accel === 1 ? '' : 's') + ' of acceleration possible' : '');
   }
   s.eq(label + ' alarm', !!h.alarm, x.alarm);
-  s.eq(label + ' revise / build buttons', h.sched ? h.sched.btn : '', x.alarm ? 'Build revised plan' : x.cu ? 'Revise' : '');
+  /* Sales' strip button is Build revised plan with a plan active too (December 21): Revise plan is its locked-plan draft */
+  s.eq(label + ' revise / build buttons', h.sched ? h.sched.btn : '', x.alarm ? 'Build revised plan' : x.cu ? (SALES ? 'Build revised plan' : 'Revise') : '');
   /* the RAID log (December 5): where Open high risk was, what needs attention in it; its R the open high risks */
   const ord = SALES ? { late: s.vals.raid.d.rows.filter((r) => /^raid-o-/.test(r.k) && /raid-att-bad/.test(r.cls)).length, risk: s.vals.raid.d.rows.filter((r) => /^raid-o-/.test(r.k) && /raid-att-warn/.test(r.cls)).length } : null;
   const rx = require('./raid_expect')(RD, s.c.D.docs, d, o.id, td, ord);
@@ -675,7 +676,7 @@ s.step('D5 schedule alarm (> 10 days) shows Build revised plan; an active revise
     const x2 = stripOracle(ctx().obj, ctx().doc, ctx().em, TODAY);
     if (!x2.alarm) {
       s.expect((x2.rev.v ? 'Revised plan v' + x2.rev.v : 'Revised plan') + ' active since ' + day(x2.rev.day) + '. Delays before it are part of the plan; only new slips count.');
-      s.ok(s.has('Revise'), 'Revise button');
+      s.ok(s.has(SALES ? 'Build revised plan' : 'Revise', { within: 'plan-active' }), (SALES ? 'Build revised plan' : 'Revise') + ' button');
     }
   }
 });

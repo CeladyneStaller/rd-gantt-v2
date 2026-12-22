@@ -248,6 +248,7 @@ const KPI = (function () {
   function hostTitle(C, ctx, host) {
     const doc = docOf(C, ctx), P = pf(C);
     if (!host) return '';
+    if (host.title) return host.title;   // a gate in Revise plan's draft names itself (December 21)
     if (host.id === '__pending__') return 'New stage-gate';
     if (host.type === 'keyResult') { const kr = (doc.keyResults || []).find((x) => x.id === host.id); return kr ? krLabel(doc, kr) + ', ' + clip(kr.statement || kr.id, 80) : host.id; }
     if (host.type === 'stageGate') { const g = (doc.stageGates || []).find((x) => x.id === host.id); return g ? gateLabel(doc, g) + ', ' + (g.name || g.id) : host.id; }
@@ -314,7 +315,7 @@ const KPI = (function () {
   /* metrics this host may link to: higher levels only, this objective's family, never a pulled KPI, and never into a
      chain the host already links into. A KPI that itself links higher up is offered too (December 4): a gate's target
      linked to a key result's KPI that links to a product reports to both. */
-  function linkCandidates(C, ctx, host, objId, P) {
+  function linkCandidates(C, ctx, host, objId, P, skip) {
     const Pf = pf(C), doc = docOf(C, ctx);
     const O = host.type === 'initiative' ? null : objId;
     const o = objById(Pf, O);
@@ -335,6 +336,7 @@ const KPI = (function () {
       if (!inScope) return;
       if (rankOf(Pf, k.hostType, k.objectiveId) <= srcRank) return;
       if (chainUp(k, P).some((x) => taken.has(x.id))) return;
+      if (skip && skip.indexOf(k.id) >= 0) return;   // a metric the draft already links (December 21)
       out.push(k);
     });
     return out;
@@ -941,6 +943,287 @@ const KPI = (function () {
       doc.kpis.push(Object.assign({ id: kid, objectiveId: objId, hostType: 'stageGate', hostId: gateId, groupId: null, isDefiner: true }, K.clone(t)));
     });
   }
+  /* moved from mods/kr (December 21): Revise OKR and Revise plan detach the same way */
+  /* the first KPI above a removed one that stays: a KPI linked to the removed one reports there instead (December 4) */
+  function nextUp(id, pool, gone) {
+    let cur = pool.find((x) => x.id === id);
+    const seen = new Set();
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      const lk = RD.linkOf(cur, pool);
+      if (lk.parent == null) return null;
+      const p = pool.find((x) => x.id === lk.parent);
+      if (!p) return null;
+      if (!gone.has(p.id)) return p;
+      cur = p;
+    }
+    return null;
+  }
+  const sameTgt = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+  /* KPIs elsewhere that inherit from KPIs being removed: one whose removed KPI links higher up reports to the next KPI up
+     instead, keeping the target it showed (December 4: a gate's target linked to a key result's KPI keeps reporting to
+     the product); otherwise it keeps what it inherits and stands alone (the same result as today's "unlink", L4344).
+     KPIs that borrow a removed sample go back to their own readings. */
+  function detach(doc, pool, goneIds) {
+    const gone = new Set(goneIds);
+    const goneGroups = new Set((doc.kpis || []).filter((k) => gone.has(k.id) && k.groupId && k.isDefiner).map((k) => k.groupId));
+    const fix = [];
+    (doc.kpis || []).forEach((m) => {
+      if (gone.has(m.id)) return;
+      const viaParent = m.linkParent != null && gone.has(m.linkParent);
+      const viaGroup = !viaParent && !!m.groupId && !m.isDefiner && goneGroups.has(m.groupId);
+      if (viaParent || viaGroup) fix.push(m);
+    });
+    /* resolve everything first (the pool still holds the KPIs being removed), then write */
+    const vals = fix.map((m) => {
+      const root = RD.rootOf(m, pool);
+      const shown = RD.effTarget(m, pool);
+      const next = m.linkParent != null && gone.has(m.linkParent) ? nextUp(m.linkParent, pool, gone) : null;
+      return { m: m, root: root, shown: shown, next: next, inherits: next ? RD.effTarget(next, pool) : null, name: RD.kpiName(m, pool), direction: RD.kpiDirection(m, pool), unit: RD.kpiUnit(m, pool) };
+    });
+    vals.forEach((v) => {
+      const m = v.m, root = v.root;
+      if (v.next) {
+        m.linkParent = v.next.id;
+        if (m.target == null && m.linkType !== 'direct' && !sameTgt(v.inherits, v.shown)) m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
+        return;
+      }
+      m.name = v.name; m.direction = v.direction; m.unit = v.unit;
+      m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
+      if (root && root !== m) {
+        if (root.targetType) m.targetType = root.targetType;
+        if (root.targetType === 'statistical') { m.statistic = root.statistic || 'average'; m.readCount = root.readCount == null ? '' : root.readCount; }
+        if (m.direction === 'range' && root.rangeSpec && root.target === v.shown) m.rangeSpec = K.clone(root.rangeSpec);
+      }
+      m.groupId = null; m.isDefiner = true;
+      if (m.linkParent != null) { m.linkParent = null; delete m.linkType; delete m.linkPriority; }
+    });
+    let borrowers = 0;
+    (doc.kpis || []).forEach((k) => { if (!gone.has(k.id) && k.readsFrom && gone.has(k.readsFrom)) { delete k.readsFrom; borrowers++; } });
+    return { members: fix.length, relinked: vals.filter((v) => v.next).length, borrowers: borrowers };
+  }
+  /* =================================================== draft targets (December 21, Revise plan)
+     A gate's targets as a draft while Revise plan is open: each existing target and each one added, linked,
+     changed, unlinked or removed in the draft. Nothing is saved until the revision commits; GATES applies the draft
+     with applyDraft inside its commit. An item: { key, id (the KPI's id; '' for a new one), isNew, del, unlink,
+     kind: 'own' | 'link' | 'order' | 'pull', rec (the draft's fields), orig (as the draft opened; null for a new one),
+     clear (a new link: the KPIs whose readings it clears as it links) }. A target from an order follows the order and
+     one pulled from other work follows its source: both stay as they are, saying why. */
+  const DRAFT_OWN = ['name', 'targetType', 'direction', 'target', 'rangeSpec', 'unit', 'statistic', 'readCount', 'readsFrom'];
+  const DRAFT_LINK = ['linkParent', 'linkType', 'linkPriority', 'target', 'localName'];
+  /* the same value however it was stored: blank is none, and a min/max range's spec is the plain range */
+  const draftNorm = (v) => (v === undefined || v === '' ? null : v && typeof v === 'object' && v.mode === 'minmax' && Object.keys(v).length === 1 ? null : v);
+  function draftSame(a, b) { return JSON.stringify(draftNorm(a)) === JSON.stringify(draftNorm(b)); }
+  function draftFields(kind) { return kind === 'link' ? DRAFT_LINK : DRAFT_OWN; }
+  function draftItemOf(k) {
+    const kind = k.pull ? 'pull' : k.orderId ? 'order' : isMember(k) ? 'link' : 'own';
+    const rec = {};
+    draftFields(kind).forEach((f) => { if (k[f] !== undefined) rec[f] = K.clone(k[f]); });
+    return { key: 'k:' + k.id, id: k.id, isNew: false, del: false, unlink: false, kind: kind, rec: rec, orig: K.clone(rec), clear: [] };
+  }
+  /* the draft of a gate's targets, as it stands */
+  function draftItems(doc, gateId) {
+    return (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && k.hostId === gateId).map(draftItemOf);
+  }
+  function draftChanged(it) {
+    if (!it || it.isNew || it.del) return false;
+    if (it.unlink) return true;
+    return draftFields(it.kind).some((f) => !draftSame(it.rec[f], it.orig && it.orig[f]));
+  }
+  /* what a draft holds, in counts: { added, removed, changed, linked } */
+  function draftCounts(items) {
+    const c = { added: 0, removed: 0, changed: 0, linked: 0 };
+    (items || []).forEach((it) => {
+      if (it.isNew) { if (!it.del) { c.added++; if (it.kind === 'link') c.linked++; } return; }
+      if (it.del) { c.removed++; return; }
+      if (draftChanged(it)) c.changed++;
+    });
+    return c;
+  }
+  /* a draft item as a record the engine can resolve: the live KPI with the draft's fields over it */
+  function draftRec(C, ctx, it, host, objId, P) {
+    const live = it.id ? P.find((k) => k.id === it.id) : null;
+    const base = live ? Object.assign({}, live) : { id: '__draft__' + it.key, objectiveId: objId, hostType: 'stageGate', hostId: host.id, groupId: null, isDefiner: it.kind !== 'link' };
+    const r = Object.assign(base, K.clone(it.rec));
+    draftFields(it.kind).forEach((f) => { if (!(f in it.rec)) delete r[f]; });
+    if (it.unlink && live) unlinkRec(r, P);
+    return r;
+  }
+  /* what removing a target takes: its readings, and the KPIs that inherit from it (they keep what they showed) */
+  function draftLoss(C, ctx, it, P) {
+    if (!it.id) return '';
+    const doc = docOf(C, ctx);
+    const n = ownReadings(doc, it.id).length;
+    const kids = RD.childrenOf(it.id, P);
+    const borrow = (doc.kpis || []).filter((x) => x.readsFrom === it.id);
+    const feeds = P.filter((x) => x.hostType === 'milestone' && (x.sources || []).indexOf(it.id) >= 0);
+    let s = n ? 'Will be removed with its ' + plural(n, 'reading') + '.' : 'Will be removed.';
+    if (kids.length) {
+      const hl = (x) => { const h = hostLabel(C, ctx, x); return h.charAt(0).toLowerCase() + h.slice(1); };
+      /* a removed target that links higher up hands its inheritors to the next KPI up (detach) */
+      const up = it.kind === 'link' ? nextUp(it.id, P, new Set([it.id])) : null;
+      s += ' Inherited by ' + F.list(kids.map((x) => '“' + (RD.kpiName(x, P) || 'a KPI') + '” on ' + hl(x))) + (up
+        ? (kids.length === 1 ? ', which then inherits from “' : ', which then inherit from “') + (RD.kpiName(up, P) || 'a KPI') + '” on ' + hl(up) + '.'
+        : (kids.length === 1 ? ', which keeps what it shows on its own.' : ', which keep what they show on their own.'));
+    }
+    if (borrow.length) s += ' ' + (borrow.length === 1 ? '1 KPI borrows its sample and goes' : borrow.length + ' KPIs borrow its sample and go') + ' back to ' + (borrow.length === 1 ? 'its' : 'their') + ' own readings.';
+    if (feeds.length) s += ' The milestone target ' + F.list(feeds.map((x) => '“' + (RD.kpiName(x, P) || x.id) + '”')) + ' reads its value and will stop.';
+    return s;
+  }
+  /* the table of a draft: the KPI table's rows, every change marked, nothing saved */
+  function draftTable(C, ctx, host, opts) {
+    const items = Array.isArray(opts.items) ? opts.items : [];
+    const ro = C.isRo() || !!opts.readOnly;
+    const editable = !ro;
+    const key = opts.key || ('draft:' + host.id);
+    const objId = opts.objId || ctx.objId;
+    const P = pool(C, ctx), em = ctx.em;
+    const set = (l) => { if (typeof opts.onItems === 'function') opts.onItems(l); };
+    const upd = (k, fn) => set(items.map((x) => (x.key === k ? fn(Object.assign({}, x)) : x)));
+    const hint = opts.hint || 'Saved with the revision when you commit it.';
+    const rows = items.map((it) => {
+      const r = draftRec(C, ctx, it, host, objId, P);
+      const live = it.id ? P.find((k) => k.id === it.id) : null;
+      const nm = RD.kpiName(r, P) || r.name || '(unnamed)';
+      const dir = RD.kpiDirection(r, P), unit = RD.kpiUnit(r, P) || '';
+      const def = RD.definerOf(r, P) || r;
+      const isBin = def.targetType === 'binary', isStat = def.targetType === 'statistical';
+      const changed = draftChanged(it);
+      let was = '';
+      if (changed && it.orig) {
+        const r0 = Object.assign({}, live || {}, K.clone(it.orig));
+        const d0 = RD.kpiDirection(r0, P), u0 = RD.kpiUnit(r0, P) || '', b0 = ((RD.definerOf(r0, P) || r0).targetType) === 'binary';
+        was = 'was ' + critText(d0, RD.effTarget(r0, P), u0, b0).replace(/^./, (c) => c.toLowerCase());
+        if (it.unlink) was = 'Unlinks: keeps what it shows, standing alone';
+      }
+      const cv = live ? RD.effValue(live, P, em) : null;
+      let cur = 'Not measured yet';
+      if (cv != null) cur = isBin ? (Number(cv) >= 1 ? 'Pass' : 'Fail') : withUnit(fmtVal(cv, isStat), unit);
+      const pp = live && !changed && !it.del ? RD.kpiScoreParts(live, P, em) : null;
+      const s = pp ? pp.score : null;
+      const locked = it.kind === 'order' || it.kind === 'pull';
+      let note = '', noteCls = 'kpi-drn';
+      if (it.del) { note = draftLoss(C, ctx, it, P); noteCls += ' tx-bad'; }
+      else if (it.kind === 'order') note = (typeof ORDERS !== 'undefined' && ORDERS.targetLock && live ? ORDERS.targetLock(C, live) : '') || 'This target comes from an order’s requirements: it changes on the order, in Sales.';
+      else if (it.kind === 'pull') note = 'Pulled from other work: it changes where its readings come from, in its own sheet.';
+      const badges = [];
+      if (it.kind === 'link') {
+        const up = chainUp(r, P).slice(1);
+        badges.push({ label: 'Linked' + (up.length ? ' → ' + up.map((x) => shortHost(C, ctx, x)).join(' → ') : ''), title: 'Inherits from ' + hostLabel(C, ctx, def) });
+      }
+      const so = pp ? statusOf(pp, !pp.expected || (pp.n || 0) >= pp.expected) : null;
+      const st = it.del ? ['Will be removed', 'st t-bad'] : it.isNew ? ['New', 'st t-info'] : changed ? ['Changed', 'st t-warn'] : (so ? [so.word, 'st ' + F.tone(so.tone)] : ['Unchanged', 'st t-none']);
+      const menuId = 'kpi.m:' + key + '|' + it.key;
+      const edit = () => {
+        C.closeMenus();
+        if (it.kind === 'link') { openOverride(C, ctx, it.id || null, { draft: { rec: it.rec, id: it.id, host: host, objId: objId, hint: hint, onSave: (p) => upd(it.key, (x) => Object.assign(x, { rec: Object.assign({}, x.rec, p) })), onUnlink: () => upd(it.key, (x) => Object.assign(x, { unlink: true })), onRemove: () => remove() } }); return; }
+        openTarget(C, ctx, host, null, { value: Object.assign({}, it.rec), selfId: it.id || '', hint: hint, onSave: (t) => upd(it.key, (x) => Object.assign(x, { rec: t })) });
+      };
+      const remove = () => { C.closeMenus(); if (it.isNew) set(items.filter((x) => x.key !== it.key)); else upd(it.key, (x) => Object.assign(x, { del: true })); };
+      const menu = [];
+      if (editable && !it.del && !locked) {
+        if (it.kind === 'link') {
+          menu.push({ label: 'Edit override', help: 'kpi.dOverride', cls: 'mi', fn: edit });
+          if (!it.isNew) menu.push(it.unlink ? { label: 'Keep it linked', help: 'kpi.dKeep', cls: 'mi', fn: () => { C.closeMenus(); upd(it.key, (x) => Object.assign(x, { unlink: false })); } }
+            : { label: 'Unlink', help: 'kpi.dUnlink', cls: 'mi', fn: () => { C.closeMenus(); upd(it.key, (x) => Object.assign(x, { unlink: true })); } });
+        } else menu.push({ label: 'Edit target', help: 'kpi.dEdit', cls: 'mi', fn: edit });
+        menu.push({ label: 'Remove target', help: 'kpi.dRemove', cls: 'mi bad', fn: remove });
+      }
+      return {
+        id: it.id || it.key, _s: s, item: '', dk: 'kpi-draft:' + it.key, hl: false,
+        rowCls: 'kpi-row draft' + (it.del ? ' del' : changed ? ' chg' : it.isNew ? ' new' : ''),
+        name: nm, nameBtn: editable && !it.del && !locked, nameHelp: it.kind === 'link' ? 'kpi.override' : 'kpi.name', openTitle: 'Edit target ' + nm,
+        open: edit,
+        badges: badges, hasBadges: badges.length > 0,
+        crit: isBin ? 'Pass' : critText(dir, RD.effTarget(r, P), unit, isBin), critTag: it.kind === 'link' ? (r.target != null && (r.linkType || '') !== 'direct' ? 'Override' : 'Inherited') : '', hasCritTag: it.kind === 'link',
+        was: was, hasWas: !!was,
+        note: note, hasNote: !!note, noteCls: noteCls,
+        cur: cur, curTitle: '', noRead: cv == null, curCls: 'kpi-val' + (cv == null ? ' none' : ''),
+        canPost: false, showStatic: true, valBtn: false, valClick: null, valAria: '', valTitle: '', valExpanded: null, valText: '',
+        editing: false, ed: null,
+        sub: isStat ? (STAT_WORD[def.statistic || 'average'] || 'Average') + (def.readCount ? ', ' + def.readCount + ' samples expected' : '') : '', subCls: 'kpi-sub', hasSub: isStat,
+        chip: false, chipTitle: '', chipOpen: 'false', chipAria: '', toggleProv: null,
+        score: s == null ? '—' : F.score(s), hasScore: s != null, scoreCls: 'kpi-score-v', barFill: 'width: ' + Math.max(0, Math.min(100, s || 0)) + '%', barCls: 'fill ' + F.band(s), hasHatch: false, hatchStyle: '',
+        partial: false, math: '', mathTitle: '', stWord: st[0], stCls: st[1],
+        hasMenu: menu.length > 0, menuId: menuId, menuOpen: C.isMenu(menuId), menuAria: 'Actions for ' + nm,
+        toggleMenu: () => C.toggleMenu(menuId), menu: menu,
+        canUndo: editable && !!it.del, undo: () => upd(it.key, (x) => Object.assign(x, { del: false })), undoLabel: 'Keep ' + nm,
+        drawer: null, provOpen: false, prov: null
+      };
+    });
+    const c = draftCounts(items);
+    const parts = [];
+    if (c.changed) parts.push(c.changed + ' changed');
+    if (c.added) parts.push(c.added + ' added');
+    if (c.removed) parts.push(c.removed + ' to remove');
+    return {
+      key: key, isGate: true, head: { name: 'Target', target: 'Pass criterion' },
+      rows: rows, has: rows.length > 0, empty: !rows.length,
+      emptyText: opts.emptyText || 'No targets yet. Add one, or link a measurement from another level.',
+      cols: editable ? 6 : 5, showActs: editable,
+      canAdd: editable, addLabel: 'Add target',
+      add: () => openTarget(C, ctx, host, null, { hint: hint, onSave: (t) => set(items.concat([{ key: 'n:' + Date.now().toString(36) + ':' + items.length, id: '', isNew: true, del: false, unlink: false, kind: 'own', rec: t, orig: null, clear: [] }])) }),
+      canLink: editable, linkLabel: 'Link a metric',
+      link: () => openLink(C, ctx, host, { draft: { objId: objId, hint: hint, skip: items.filter((x) => x.kind === 'link' && !x.del && x.isNew).map((x) => x.rec.linkParent), onSave: (l) => set(items.concat([{ key: 'n:' + Date.now().toString(36) + ':' + items.length, id: '', isNew: true, del: false, unlink: false, kind: 'link', rec: { linkParent: l.linkParent, linkType: l.linkType, linkPriority: l.linkPriority, target: null }, orig: null, clear: l.clear || [] }])) } }),
+      canConnect: false, connect: null, hasFoot: editable,
+      count: rows.length, met: 0, partialCount: 0, summary: parts.join(', '), hasHl: false
+    };
+  }
+  /* a linked KPI made to stand alone, keeping what it showed: its name, direction, unit, target and the metric's type */
+  function unlinkRec(m, P) {
+    const root = RD.rootOf(m, P);
+    const shown = RD.effTarget(m, P);
+    m.name = RD.kpiName(m, P);
+    m.direction = RD.kpiDirection(m, P);
+    m.unit = RD.kpiUnit(m, P);
+    m.target = shown != null && typeof shown === 'object' ? K.clone(shown) : shown;
+    if (root && root !== m) {
+      if (root.targetType) m.targetType = root.targetType;
+      if (root.targetType === 'statistical') { m.statistic = root.statistic || 'average'; m.readCount = root.readCount == null ? '' : root.readCount; }
+      if (m.direction === 'range' && root.rangeSpec && root.target === shown) m.rangeSpec = K.clone(root.rangeSpec);
+    }
+    m.groupId = null;
+    m.isDefiner = true;
+    if (m.linkParent != null) { m.linkParent = null; delete m.linkType; delete m.linkPriority; }
+    return m;
+  }
+  /* inside the revision's C.mutate: a gate's draft into its document. Only what the draft changed is written, so a
+     change made elsewhere meanwhile to another field stays. A target removed in the draft is NOT removed here: the
+     caller detaches the KPIs that inherit from it first, then removes it. -> { gone: [ids], added, changed } */
+  function applyDraft(doc, objId, gateId, items, P, newId) {
+    if (!Array.isArray(doc.kpis)) doc.kpis = [];
+    const out = { gone: [], added: 0, changed: 0 };
+    (items || []).forEach((it) => {
+      if (it.kind === 'order' || it.kind === 'pull') return;
+      if (it.isNew) {
+        if (it.del) return;
+        const id = newId();
+        if (it.kind === 'link') {
+          const rec = { id: id, objectiveId: objId, hostType: 'stageGate', hostId: gateId, linkParent: it.rec.linkParent, linkType: it.rec.linkType || 'contribute', linkPriority: it.rec.linkPriority || 0, name: null, direction: null, unit: null, target: it.rec.target == null ? null : K.clone(it.rec.target), order: 0 };
+          if (it.rec.localName) rec.localName = it.rec.localName;
+          doc.kpis.push(rec);
+          const clr = new Set(it.clear || []);
+          if (clr.size) doc.kpiUpdates = (doc.kpiUpdates || []).filter((u) => !clr.has(u.kpiId));
+        } else doc.kpis.push(Object.assign({ id: id, objectiveId: objId, hostType: 'stageGate', hostId: gateId, groupId: null, isDefiner: true }, K.clone(it.rec)));
+        out.added++;
+        return;
+      }
+      const k = doc.kpis.find((x) => x && x.id === it.id);
+      if (!k) return;   // removed elsewhere meanwhile
+      if (it.del) { out.gone.push(k.id); return; }
+      let n = 0;
+      if (it.unlink && isMember(k)) { unlinkRec(k, P); n++; }
+      draftFields(it.kind).forEach((f) => {
+        if (draftSame(it.rec[f], it.orig && it.orig[f])) return;
+        if (it.kind === 'link' && f !== 'target' && f !== 'localName') return;
+        const v = it.rec[f];
+        if (v === undefined || (f === 'localName' && !String(v || '').trim())) delete k[f]; else k[f] = K.clone(v);
+        n++;
+      });
+      if (n) out.changed++;
+    });
+    return out;
+  }
   function removeHost(doc, hostType, hostId) {
     const kids = (doc.kpis || []).filter((k) => k.hostType === hostType && k.hostId === hostId).map((k) => k.id);
     doc.kpis = (doc.kpis || []).filter((k) => !(k.hostType === hostType && k.hostId === hostId));
@@ -1014,22 +1297,8 @@ const KPI = (function () {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const m = (doc.kpis || []).find((k) => k.id === kpiId);
       if (!m || !isMember(m)) return false;
-      const P = buildPool(C, ctx);
-      const root = RD.rootOf(m, P);
       /* keep what the row showed: name, direction, unit, the target it scored against, and the metric's type */
-      const shown = RD.effTarget(m, P);
-      m.name = RD.kpiName(m, P);
-      m.direction = RD.kpiDirection(m, P);
-      m.unit = RD.kpiUnit(m, P);
-      m.target = shown != null && typeof shown === 'object' ? K.clone(shown) : shown;
-      if (root && root !== m) {
-        if (root.targetType) m.targetType = root.targetType;
-        if (root.targetType === 'statistical') { m.statistic = root.statistic || 'average'; m.readCount = root.readCount == null ? '' : root.readCount; }
-        if (m.direction === 'range' && root.rangeSpec && root.target === shown) m.rangeSpec = K.clone(root.rangeSpec);
-      }
-      m.groupId = null;
-      m.isDefiner = true;
-      if (m.linkParent != null) { m.linkParent = null; delete m.linkType; delete m.linkPriority; }
+      unlinkRec(m, buildPool(C, ctx));
     }, { msg: 'Unlinked.' });
     if (ok) {
       const top = C.sheet();
@@ -1060,7 +1329,7 @@ const KPI = (function () {
     opts = opts || {};
     host = host || {};
     const doc = docOf(C, ctx);
-    const pending = host.id === '__pending__' || typeof opts.onSave === 'function';
+    const pending = host.id === '__pending__' || typeof opts.onSave === 'function';   // also a draft in Revise plan (December 21)
     if (!pending && !C.guard()) return;
     const pk = kpiId ? (doc.kpis || []).find((k) => k.id === kpiId) : null;
     if (pk && pk.pull && typeof PULL !== 'undefined') { PULL.openEdit(C, ctx, pk); return; }   // a pulled KPI has its own sheet
@@ -1071,7 +1340,8 @@ const KPI = (function () {
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
     C[fn]('kpi.target', {
       host: { type: host.type, id: host.id }, kpiId: pk ? pk.id : '', objId: ctx.objId, docKey: ctx.docKey,
-      pending, onSave: typeof opts.onSave === 'function' ? opts.onSave : null, editing: !!(pk || opts.value)
+      pending, onSave: typeof opts.onSave === 'function' ? opts.onSave : null, editing: !!(pk || opts.value),
+      hint: opts.hint || '', selfId: opts.selfId || ''
     }, d);
   }
   function parseCount(v) { const s = String(v == null ? '' : v).trim(); if (s === '') return ''; return K.num(s); }
@@ -1157,7 +1427,7 @@ const KPI = (function () {
       const cb = data.onSave;
       C.closeSheet();
       if (cb) cb(t);
-      C.toast(data.editing ? 'Target updated.' : 'Target added. It’s saved with the gate.', 'ok');
+      C.toast(data.hint ? (data.editing ? 'Target changed in the draft.' : 'Target added to the draft.') : data.editing ? 'Target updated.' : 'Target added. It’s saved with the gate.', 'ok');
       return;
     }
     if (planRefuse(C, host.type, data.objId || ctx.objId)) return;   // locked while the sheet was open
@@ -1231,7 +1501,7 @@ const KPI = (function () {
       statistic: d.statistic || 'average', onStatistic: set('statistic'),
       statOpts: STAT_OPTS.map((o) => ({ v: o[0], label: o[1] })),
       readsFrom: d.readsFrom || '', onReadsFrom: (e) => { const v = e && e.target ? e.target.value : ''; if (String(v).indexOf('__') === 0) return; C.setDraft({ readsFrom: v }); },
-      readsFromOpts: readsFromOptions(C, ctx, data.objId, data.kpiId, d.readsFrom),
+      readsFromOpts: readsFromOptions(C, ctx, data.objId, data.kpiId || data.selfId || '', d.readsFrom),
       dirs: seg([['increase', 'Increase'], ['decrease', 'Decrease'], ['range', 'Range']], d.dir, 'dir'),
       dirHint: isRange ? 'Full credit inside the band, falling to zero one band-width outside.' : d.dir === 'decrease' ? 'Lower is better: at or below the target scores 100.' : 'Higher is better: the score is the reading as a share of the target.',
       target: d.target == null ? '' : String(d.target), onTarget: set('target'),
@@ -1240,7 +1510,7 @@ const KPI = (function () {
       rangeCenter: d.rangeCenter || '', onRangeCenter: set('rangeCenter'), rangePct: d.rangePct || '', onRangePct: set('rangePct'),
       preview: rangePreview(d),
       unit: d.unit || '', onUnit: set('unit'),
-      hint: data.pending ? 'This target is saved when you add the gate.' : 'Readings are posted from ' + (isGate ? 'the gate’s target table' : host.type === 'task' ? 'Record readings on the Overview' : 'this key result’s KPI table') + '; statistical targets aggregate the current batch.',
+      hint: data.hint ? data.hint : data.pending ? 'This target is saved when you add the gate.' : 'Readings are posted from ' + (isGate ? 'the gate’s target table' : host.type === 'task' ? 'Record readings on the Overview' : 'this key result’s KPI table') + '; statistical targets aggregate the current batch.',
       saveLabel: 'Save ' + noun,
       save: () => saveTarget(C, ctx),
       canDelete: editingExisting && !ro,
@@ -1251,17 +1521,18 @@ const KPI = (function () {
   }
 
   /* ========================================================= link sheet */
-  function openLink(C, ctx, host) {
-    if (!C.guard()) return;
+  function openLink(C, ctx, host, opts) {
+    const dr = opts && opts.draft ? opts.draft : null;   // Revise plan's draft (December 21): linked with the revision
+    if (!dr && !C.guard()) return;
     host = host || {};
-    if (planRefuse(C, host.type, ctx.objId)) return;
+    if (!dr && planRefuse(C, host.type, ctx.objId)) return;
     const P = buildPool(C, ctx);
-    const cands = linkCandidates(C, ctx, host, ctx.objId, P);
+    const cands = linkCandidates(C, ctx, host, ctx.objId, P, dr ? dr.skip : null);
     const ordered = linkTree(C, ctx, host, ctx.objId, cands, P).filter((x) => !x.isHead);
     const first = ordered.length ? P.find((k) => k.id === ordered[0].id) : null;
     const rel = first ? defaultLinkType(parentLevelOf(pf(C), first), host.type) : 'contribute';
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
-    C[fn]('kpi.link', { host: { type: host.type, id: host.id }, objId: ctx.objId, docKey: ctx.docKey }, { pick: first ? first.id : '', rel });
+    C[fn]('kpi.link', { host: { type: host.type, id: host.id }, objId: dr && dr.objId ? dr.objId : ctx.objId, docKey: ctx.docKey, draft: dr }, { pick: first ? first.id : '', rel });
   }
   function linkTree(C, ctx, host, objId, cands, P) {
     const Pf = pf(C), doc = docOf(C, ctx);
@@ -1357,7 +1628,7 @@ const KPI = (function () {
     if (!sh || sh.kind !== 'kpi.link') return null;
     const data = sh.data || {}, d = sh.d || {}, host = data.host || {};
     const P = pool(C, ctx), Pf = pf(C), doc = docOf(C, ctx);
-    const cands = linkCandidates(C, ctx, host, data.objId, P);
+    const cands = linkCandidates(C, ctx, host, data.objId, P, data.draft ? data.draft.skip : null);
     /* one kind at a time; the lit chip again, or All, shows every one (K-1 A) */
     const kinds = LINK_KINDS.map((x) => Object.assign({ n: cands.filter((c) => linkKind(Pf, c) === x.k).length }, x)).filter((x) => x.n);
     const kf = kinds.length > 1 && kinds.some((x) => x.k === data.kf) ? data.kf : '';
@@ -1392,16 +1663,18 @@ const KPI = (function () {
       pickedText: picked ? 'Links to ' + hostLabel(C, ctx, picked) + (up ? ', then ' + up : '') + '.' : '',
       hasOwn: own.list.length > 0, ownText: ownAboveText(own),
       canClear: own.here.length > 0, clr: !!d.clr, onClr: (e) => C.setDraft({ clr: !!(e && e.target ? e.target.checked : !d.clr) }),
-      clrLabel: own.here.length ? 'Clear ' + F.list(own.here.map((x) => (x.n === 1 ? 'the reading' : 'the ' + x.n + ' readings') + ' posted on ' + x.where)) + ' as I link' : '',
+      clrLabel: own.here.length ? 'Clear ' + F.list(own.here.map((x) => (x.n === 1 ? 'the reading' : 'the ' + x.n + ' readings') + ' posted on ' + x.where)) + (data.draft ? ' when the revision commits' : ' as I link') : '',
       canLink: !!picked && !C.isRo(),
+      linkLabel: data.draft ? 'Link in the draft' : 'Link',
+      isDraft: !!data.draft, draftHint: data.draft ? data.draft.hint || '' : '',
       link: () => doLink(C, ctx)
     };
   }
   function doLink(C, ctx) {
     const sh = C.sheet();
     if (!sh || sh.kind !== 'kpi.link') return;
-    if (!C.guard()) return;
     const data = sh.data || {}, d = sh.d || {}, host = data.host || {};
+    if (!data.draft && !C.guard()) return;
     const P = buildPool(C, ctx);
     const def = d.pick ? P.find((k) => k.id === d.pick) : null;
     if (!def) { C.sheetErr('Pick a metric to link to.'); return; }
@@ -1415,6 +1688,12 @@ const KPI = (function () {
     const clear = d.clr ? ownAbove(C, ctx, def, type, P).here : [];
     const clearIds = new Set(clear.map((x) => x.id));
     const nClear = clear.reduce((a, x) => a + x.n, 0);
+    if (data.draft) {
+      C.closeSheet();
+      if (data.draft.onSave) data.draft.onSave({ linkParent: def.id, linkType: type, linkPriority: prio, clear: Array.from(clearIds) });
+      C.toast('Linked to ' + label + ' (' + type + ') in the draft.' + (nClear ? ' ' + plural(nClear, 'reading') + ' posted on ' + F.list(clear.map((x) => x.where)) + ' will be cleared with it.' : ''), 'ok');
+      return;
+    }
     if (planRefuse(C, host.type, data.objId)) return;
     const ok = C.mutate((D) => {
       const d2 = D.docs[data.docKey] || doc;
@@ -1426,13 +1705,24 @@ const KPI = (function () {
   }
 
   /* ======================================================= override sheet */
-  function openOverride(C, ctx, kpiId) {
-    if (!C.guard()) return;
+  function openOverride(C, ctx, kpiId, opts) {
+    const dr = opts && opts.draft ? opts.draft : null;   // Revise plan's draft (December 21): saved with the revision
+    if (!dr && !C.guard()) return;
     const doc = docOf(C, ctx);
-    const rec = (doc.kpis || []).find((k) => k.id === kpiId);
+    const rec = dr ? Object.assign({}, dr.rec) : (doc.kpis || []).find((k) => k.id === kpiId);
     if (!rec) return;
-    if (planRefuse(C, rec.hostType, rec.objectiveId || ctx.objId)) return;
+    if (!dr && planRefuse(C, rec.hostType, rec.objectiveId || ctx.objId)) return;
     const own = rec.target;
+    if (dr) {
+      const fn0 = C.sheet() ? 'pushSheet' : 'openSheet';
+      C[fn0]('kpi.override', { kpiId: dr.id || '', docKey: ctx.docKey, draft: dr }, {
+        name: rec.localName != null ? String(rec.localName) : '',
+        target: (own != null && typeof own !== 'object') ? String(own) : '',
+        lo: (own && typeof own === 'object' && own.lo != null) ? String(own.lo) : '',
+        hi: (own && typeof own === 'object' && own.hi != null) ? String(own.hi) : ''
+      });
+      return;
+    }
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
     C[fn]('kpi.override', { kpiId, docKey: ctx.docKey }, {
       name: rec.localName != null ? String(rec.localName) : '',
@@ -1446,7 +1736,9 @@ const KPI = (function () {
     if (!sh || sh.kind !== 'kpi.override') return null;
     const data = sh.data || {}, d = sh.d || {};
     const doc = docOf(C, ctx), P = pool(C, ctx);
-    const rec = (doc.kpis || []).find((k) => k.id === data.kpiId);
+    const dr = data.draft || null;
+    const live0 = (doc.kpis || []).find((k) => k.id === data.kpiId);
+    const rec = dr ? Object.assign(live0 ? Object.assign({}, live0) : { id: '__draft__', objectiveId: dr.objId, hostType: dr.host.type, hostId: dr.host.id }, K.clone(dr.rec)) : live0;
     if (!rec) return { title: 'Linked KPI', sub: 'This KPI no longer exists.', gone: true, live: false, info: '', name: '', onName: null, ph: '', isRange: false, notRange: false, target: '', onTarget: null, lo: '', hi: '', onLo: null, onHi: null, isDirect: false, directNote: '', save: null, unlink: null, del: null, delLabel: 'Delete KPI', inhText: '', ro: true, showTarget: false, showRange: false, canEdit: false };
     const dir = RD.kpiDirection(rec, P), unit = RD.kpiUnit(rec, P) || '';
     const lk = RD.linkOf(rec, P);
@@ -1472,22 +1764,27 @@ const KPI = (function () {
       showTarget: !isDirect && !isBin && dir !== 'range',
       showRange: !isDirect && !isBin && dir === 'range',
       canEdit: !C.isRo(),
+      isDraft: !!dr, draftHint: dr ? dr.hint || '' : '',
+      canUnlink: !C.isRo() && !(dr && !dr.id),
       save: () => saveOverride(C, ctx),
-      unlink: () => unlink(C, ctx, rec.id),
-      del: () => del(C, ctx, rec.id),
-      delLabel: rec.hostType === 'stageGate' ? 'Delete target' : 'Delete KPI'
+      unlink: () => { if (dr) { C.closeSheet(); if (dr.onUnlink) dr.onUnlink(); return; } unlink(C, ctx, rec.id); },
+      del: () => { if (dr) { C.closeSheet(); if (dr.onRemove) dr.onRemove(); return; } del(C, ctx, rec.id); },
+      delLabel: dr ? 'Remove target' : rec.hostType === 'stageGate' ? 'Delete target' : 'Delete KPI'
     };
   }
   function saveOverride(C, ctx) {
     const sh = C.sheet();
     if (!sh || sh.kind !== 'kpi.override') return;
-    if (!C.guard()) return;
-    const data = sh.data || {}, d = sh.d || {};
+    const data0 = sh.data || {};
+    if (!data0.draft && !C.guard()) return;
+    const data = data0, d = sh.d || {};
     const P = buildPool(C, ctx);
     const doc = C.D.docs[data.docKey] || docOf(C, ctx);
-    const rec = (doc.kpis || []).find((k) => k.id === data.kpiId);
+    const dr = data.draft || null;
+    const live0 = (doc.kpis || []).find((k) => k.id === data.kpiId);
+    const rec = dr ? Object.assign(live0 ? Object.assign({}, live0) : { id: '__draft__', objectiveId: dr.objId, hostType: dr.host.type, hostId: dr.host.id }, K.clone(dr.rec)) : live0;
     if (!rec) { C.sheetErr('This KPI was deleted in the meantime. Close this panel.'); return; }
-    if (planRefuse(C, rec.hostType, rec.objectiveId || ctx.objId)) return;
+    if (!dr && planRefuse(C, rec.hostType, rec.objectiveId || ctx.objId)) return;
     const dir = RD.kpiDirection(rec, P);
     const t = (x) => String(x == null ? '' : x).trim();
     let target = null;
@@ -1505,6 +1802,12 @@ const KPI = (function () {
     }
     const nm = t(d.name);
     const inherited = RD.kpiSourceName(rec, P);
+    if (dr) {
+      C.closeSheet();
+      if (dr.onSave) dr.onSave({ target: target, localName: !nm || nm === inherited ? null : nm });
+      C.toast('Override changed in the draft.', 'ok');
+      return;
+    }
     const ok = C.mutate((D) => {
       const d2 = D.docs[data.docKey] || doc;
       const r2 = (d2.kpis || []).find((k) => k.id === data.kpiId);
@@ -2054,6 +2357,7 @@ const KPI = (function () {
   return {
     table, post, openTarget, openEdit, openLink, openOverride, openConnect, openAll, del, unlink,
     commitPending, removeHost,
+    draftItems, draftTable, draftCounts, draftChanged, applyDraft, unlinkRec, detach, nextUp,
     pool: (C, ctx) => pool(C, ctx), parts, describe, summary,
     hostLabel: (C, ctx, k) => hostLabel(C, ctx, k),
     /* module-internal (used by MODS.kpi) */

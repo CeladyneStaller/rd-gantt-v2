@@ -162,13 +162,17 @@ const PLK = {
     if (PLK.on(C) || (PLK.P(C).planLockLog || []).length) return true;
     return !!(doc && objId && RD.planVersionsOf(doc, objId).some((r) => r.kind && r.kind !== 'gates'));
   },
+  /* where a locked plan's stage-gates change: Revise plan, in Execution and (December 21, R-3) Sales; My Projects and
+     Orders have none of their own */
+  revWord() { return APP === 'exec' || APP === 'sales' ? 'Revise plan' : 'Revise plan, in Execution or Sales'; },
+  revHere() { return APP === 'exec' || APP === 'sales'; },
   /* a plan edit on a locked objective (a sheet opened before it locked, or a path the screens don't offer): refused,
      with the way it changes instead. true when refused. */
   refuse(C, o, what) {
     if (typeof o === 'string') o = PLK.obj(C, o);
     if (!o || !PLK.state(C, o, C.D.today).locked) return false;
     const msg = 'The plan is locked: ' + (what === 'objective' ? 'its statement, quarter, dates and owners change in Edit objective, in Planning, with a reason.'
-      : what === 'gates' ? 'stage-gates, their dates and targets change through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + ', with a reason.'
+      : what === 'gates' ? 'stage-gates, their dates and targets change through ' + PLK.revWord() + ', with a reason.'
         : 'key results and their targets change through Revise OKR, with a reason.');
     if (C.sheet && C.sheet()) C.sheetErr(msg); else C.toast(msg, 'info');
     return true;
@@ -212,15 +216,74 @@ const PLK = {
   gateChipsOf(a, b) {
     if (!a || !b) return [];
     const d = RD.diffPlanSnapshots(a, b), x = [];
+    const dc = PLK.detailChips(a, b, d.retargeted.length);
     if (d.wsAdded.length) x.push({ t: F.plural(d.wsAdded.length, 'workstream') + ' added', cls: 'tag gates-add' });
     if (d.wsRemoved.length) x.push({ t: F.plural(d.wsRemoved.length, 'workstream') + ' removed', cls: 'tag gates-rem' });
     if (d.added.length) x.push({ t: F.plural(d.added.length, 'gate') + ' added', cls: 'tag gates-add' });
     if (d.removed.length) x.push({ t: F.plural(d.removed.length, 'gate') + ' removed', cls: 'tag gates-rem' });
     if (d.moved.length) x.push({ t: F.plural(d.moved.length, 'gate') + ' moved', cls: 'tag' });
-    if (d.retargeted.length) x.push({ t: d.retargeted.length + ' retargeted', cls: 'tag' });
+    if (dc.nT) x.push({ t: dc.nT + ' retargeted', cls: 'tag' });
     if (d.renamed.length) x.push({ t: d.renamed.length + ' renamed', cls: 'tag' });
+    dc.chips.forEach((ch) => x.push(ch));
     if (d.finishChanged) x.push({ t: 'Finish moved', cls: 'tag gates-rem' });
     return x;
+  },
+  /* a KPI on this page by id, as Compare words a linked target: its name, direction, unit and what it links to */
+  kpiOf(C, ctx) {
+    if (typeof KPI === 'undefined' || !KPI || typeof KPI.pool !== 'function') return null;
+    const pool = KPI.pool(C, ctx);
+    return (id) => {
+      const k = pool.find((x) => x.id === id);
+      if (!k) return null;
+      const par = k.linkParent != null ? pool.find((x) => x.id === k.linkParent) : null;
+      return { name: RD.kpiName(k, pool) || '', direction: RD.kpiDirection(k, pool) || '', unit: RD.kpiUnit(k, pool) || '',
+        parentName: par && typeof KPI.hostLabel === 'function' ? KPI.hostLabel(C, ctx, par) : '' };
+    };
+  },
+  /* what changed on each gate kept in the plan, line by line (December 21): each target's old and new value, the
+     commitment, predecessors, intention and gate ID. -> [{ id, tag, t }] for both compares. nameOf(id) names a gate
+     that isn't in either snapshot (a predecessor in another objective); kpiOf (above) words a linked target */
+  detailLines(a, b, nameOf, kpiOf) {
+    if (!a || !b || typeof RD.diffGateDetails !== 'function') return [];
+    const out = [], dd = (x) => (x == null ? 'no date' : F.dayY(x));
+    const gname = (id) => {
+      const g = ((b.gates || []).find((x) => x.id === id) || (a.gates || []).find((x) => x.id === id));
+      return g ? g.name || g.id : (nameOf ? nameOf(id) : '') || id;
+    };
+    /* a linked target holds only its own override: its name, direction and unit come from the page's KPIs */
+    const live = (k) => (kpiOf && k ? kpiOf(k.kpiId) || {} : {});
+    const tname = (k) => (k && (k.local || k.name)) || live(k).name || 'Linked target';
+    const tvx = (k) => {
+      if (!k || !k.linked) return PLK.tv(k);
+      const l = live(k), kk = Object.assign({}, k, { direction: k.direction || l.direction || '', unit: k.unit || l.unit || '' });
+      return k.target == null ? 'inheriting its target' + (l.parentName ? ' from ' + l.parentName : '') : 'its own ' + PLK.tv(kk);
+    };
+    RD.diffGateDetails(a, b).forEach((g) => {
+      const gn = g.name || g.id;
+      g.targets.forEach((t, i) => {
+        const id = 'dt-' + g.id + '-' + i;
+        if (t.kind === 'added') out.push({ id: id, tag: 'Target added', t: gn + ': ' + tname(t.to) + ', ' + tvx(t.to) });
+        else if (t.kind === 'removed') out.push({ id: id, tag: 'Target removed', t: gn + ': ' + tname(t.from) + ' (was ' + tvx(t.from) + ')' });
+        else if (t.kind === 'unlinked') out.push({ id: id, tag: 'Target', t: gn + ', ' + tname(t.to) + ': unlinked, keeping ' + tvx(t.to) });
+        else if (t.kind === 'renamed') out.push({ id: id, tag: 'Target', t: gn + ': ' + tname(t.from) + ' renamed ' + tname(t.to) });
+        else {
+          const what = [];
+          if ((t.from.type || '') !== (t.to.type || '') && t.from.type != null && t.to.type != null) what.push('type ' + (t.from.type || 'none') + ' to ' + (t.to.type || 'none'));
+          out.push({ id: id, tag: 'Target', t: gn + ', ' + tname(t.to) + ': ' + tvx(t.from) + ' to ' + tvx(t.to) + (what.length ? ' (' + what.join(', ') + ')' : '') });
+        }
+      });
+      if (g.committed) out.push({ id: 'dc-' + g.id, tag: 'Commitment', t: gn + ': ' + (g.committed.from == null ? 'committed to ' + dd(g.committed.to) : g.committed.to == null ? 'released (was ' + dd(g.committed.from) + ')' : dd(g.committed.from) + ' to ' + dd(g.committed.to) + ', with its date') });
+      if (g.preds) {
+        const bits = [];
+        g.preds.added.forEach((p) => bits.push('now after ' + gname(p.from) + (p.lag ? ' (+' + F.plural(p.lag, 'day') + ')' : '')));
+        g.preds.removed.forEach((p) => bits.push('no longer after ' + gname(p.from)));
+        g.preds.lag.forEach((p) => bits.push('lag after ' + gname(p.from) + ' ' + F.plural(p.lagFrom, 'day') + ' to ' + F.plural(p.lagTo, 'day')));
+        out.push({ id: 'dp-' + g.id, tag: 'Predecessors', t: gn + ': ' + bits.join('; ') });
+      }
+      if (g.intention) out.push({ id: 'di-' + g.id, tag: 'Intention', t: gn + ': “' + (g.intention.from || 'none') + '” to “' + (g.intention.to || 'none') + '”' });
+      if (g.gid) out.push({ id: 'dg-' + g.id, tag: 'Gate ID', t: gn + ': ' + (g.gid.from || 'none') + ' to ' + (g.gid.to || 'none') });
+    });
+    return out;
   },
   /* what changed since the objective's last version (a re-open window): 'one key result added, 1 gate moved' */
   pending(C, ctx) {
@@ -292,16 +355,31 @@ const PLK = {
     const dated = own.some((c) => c.t === 'Dates moved');
     return gateChips.filter((c) => !(dated && c.t === 'Finish moved')).concat(PLK.krChips(kd), own);
   },
-  /* the stage-gate chips of a written version, from the engine's summary */
+  /* the chips the per-gate details add (December 21): a moved gate's target changes count as retargeted too, and
+     commitments, predecessors, intention and gate ID changes show. -> { nT, chips } */
+  detailChips(a, b, retargeted) {
+    const dt = a && b && typeof RD.diffGateDetails === 'function' ? RD.diffGateDetails(a, b) : [];
+    const nT = Math.max(retargeted || 0, dt.filter((g) => g.targets.some((t) => t.kind !== 'renamed')).length);
+    const nC = dt.filter((g) => g.committed).length, nP = dt.filter((g) => g.preds).length, nD = dt.filter((g) => g.intention || g.gid).length;
+    const x = [];
+    if (nC) x.push({ t: F.plural(nC, 'commitment') + ' moved', cls: 'tag' });
+    if (nP) x.push({ t: 'Predecessors changed', cls: 'tag' });
+    if (nD) x.push({ t: nD === 1 ? '1 gate’s details changed' : nD + ' gates’ details changed', cls: 'tag' });
+    return { nT: nT, chips: x };
+  },
+  /* the stage-gate chips of a written version, from the engine's summary and the per-gate details */
   gateChips(doc, objId, v) {
     const sm = RD.planVersionSummary(doc, objId, v) || { counts: {} }, c = sm.counts || {}, x = [];
+    const vs = RD.planVersionsOf(doc, objId), i = vs.findIndex((r) => r.v === v);
+    const dc = PLK.detailChips(i > 0 ? vs[i - 1].snapshot : null, i >= 0 ? vs[i].snapshot : null, c.retargeted);
     if (c.wsAdded) x.push({ t: F.plural(c.wsAdded, 'workstream') + ' added', cls: 'tag gates-add' });
     if (c.wsRemoved) x.push({ t: F.plural(c.wsRemoved, 'workstream') + ' removed', cls: 'tag gates-rem' });
     if (c.added) x.push({ t: F.plural(c.added, 'gate') + ' added', cls: 'tag gates-add' });
     if (c.removed) x.push({ t: F.plural(c.removed, 'gate') + ' removed', cls: 'tag gates-rem' });
     if (c.moved) x.push({ t: c.moved + ' moved', cls: 'tag' });
-    if (c.retargeted) x.push({ t: c.retargeted + ' retargeted', cls: 'tag' });
+    if (dc.nT) x.push({ t: dc.nT + ' retargeted', cls: 'tag' });
     if (c.renamed) x.push({ t: c.renamed + ' renamed', cls: 'tag' });
+    dc.chips.forEach((ch) => x.push(ch));
     if (sm.finishChanged) x.push({ t: 'Finish moved', cls: 'tag gates-rem' });
     return { chips: x, first: !!sm.first };
   },
@@ -332,7 +410,7 @@ const PLK = {
         kd: kd,
         cmpLabel: kind === 'first' || kind === 'lock' || !prev ? 'View' : 'Compare to v' + prev.v,
         /* Execution's stage-gate compare for its own versions (they change gates only); the whole plan for the rest */
-        cmp: (kind === 'gates' || kind === 'first') && !r.pending && APP === 'exec' ? () => C.pushSheet('gates.cmp', { objId: objId, v: r.v }, {})
+        cmp: (kind === 'gates' || kind === 'first') && !r.pending && PLK.revHere() ? () => C.pushSheet('gates.cmp', { objId: objId, v: r.v }, {})
           : kind === 'first' || kind === 'lock' || !prev ? () => C.pushSheet('plk.cmp', { objId: objId, v: r.v, view: true }, {}) : cmp,
         hasCmp2: both, cmp2Label: prev ? 'Compare to v' + prev.v : '', cmp2: cmp
       };
@@ -482,6 +560,7 @@ const PLK = {
   planChanged(a, b) {
     const d = RD.diffPlanSnapshots(a, b), kd = PLK.krDiff(a, b), od = PLK.objDiff(a, b);
     return d.added.length + d.removed.length + d.moved.length + d.retargeted.length + d.renamed.length + d.wsAdded.length + d.wsRemoved.length + d.wsRenamed.length + (d.finishChanged ? 1 : 0) > 0
+      || (typeof RD.diffGateDetails === 'function' && RD.diffGateDetails(a, b).length > 0)
       || !!(kd && kd.lines.length) || !!(od && od.lines.length);
   },
   /* after a change: a From orders version for each locked plan that changed beyond its last version. -> how many */
@@ -661,7 +740,7 @@ const PLK = {
     if (st.locked) {
       out.cls = 'plk-chip on'; out.label = 'Plan locked' + (live ? ', v' + live : '');
       out.lines.push(PLK.lockedLine(st, td));
-      out.lines.push('Key results change through Revise OKR and stage-gates through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + ', each with a reason; its statement, dates and owners through Edit objective in Planning. Check-ins stay open.');
+      out.lines.push('Key results change through Revise OKR and stage-gates through ' + PLK.revWord() + ', each with a reason; its statement, dates and owners through Edit objective in Planning. Check-ins stay open.');
       if (PLK.hasOrders(o)) out.lines.push('Orders it ' + (o.orders.delivers ? 'delivers' : 'takes') + ' can still add or move their own gates, targets and steps; each change is recorded in Plan history as From orders.');
       if (on) out.lines.push('It runs into ' + F.q(on.q) + ': it re-opens ' + F.dayAuto(on.opens, td) + ' and locks again ' + F.dayAuto(on.locks, td) + '.');
       out.items.push({ k: 'h', label: 'Plan history', help: 'plk.hist', fn: hist, cls: 'mi' });
@@ -715,9 +794,10 @@ const PLK = {
     const o = ctx.obj;
     if (!o) return null;
     const td = ctx.today, st = PLK.state(C, o, td), can = PLK.canRevise(C, ctx, o);
-    const rev = APP === 'sales' ? 'Build revised plan' : 'Revise plan';
-    if (st.locked) return { locked: true, canRevise: can && APP !== 'sales', revise: () => GATES.openRevise(C, ctx), hist: () => C.openSheet('plk.hist', { objId: o.id }, {}),
+    const rev = PLK.revWord();
+    if (st.locked) return { locked: true, canRevise: can && PLK.revHere(), revise: () => GATES.openRevise(C, ctx), hist: () => C.openSheet('plk.hist', { objId: o.id }, {}),
       note: 'Locked ' + F.dayAuto(st.since, td) + '. Marking gates passed and readings stay open; gates, dates, workstreams and targets change through ' + rev + (can ? '.' : ', by its owners, its division’s lead, the CTO or the CEO.')
+        + (APP === 'sales' && can ? ' Build revised plan re-commits the unfinished gates’ dates.' : '')
         + (PLK.hasOrders(o) ? ' Orders still add and move their own gates and targets; each change is recorded in Plan history.' : ''),
       noteCls: 'note t-info plk-note' };
     if (st.unlocked) return { locked: false, canRevise: false, noteCls: 'note t-warn plk-note',
@@ -870,7 +950,13 @@ const PLK = {
           const kk = doc.kpis.find((x) => x.id === k.id);
           if (!kk) return;
           kk.target = t.v;   // a linked KPI's own target overrides the one it inherits; blank inherits again
-          if (k.range && !k.linked) { if (t.v) kk.rangeSpec = { mode: 'minmax' }; else delete kk.rangeSpec; }
+          /* a range entered as an average ± width % keeps that form (December 21): its new band, as an average and width */
+          if (k.range && !k.linked) {
+            const c = t.v ? (t.v.lo + t.v.hi) / 2 : 0;
+            if (!t.v) delete kk.rangeSpec;
+            else if (kk.rangeSpec && kk.rangeSpec.mode === 'pct' && c) kk.rangeSpec = { mode: 'pct', center: c, pct: Math.round((t.v.hi - t.v.lo) / Math.abs(c) * 1e8) / 1e6 };
+            else kk.rangeSpec = { mode: 'minmax' };
+          }
         });
         if (r.type === 'milestone') {
           const old = {}; (rec.steps || []).forEach((s) => { if (s) old[s.id] = s; });
@@ -1011,7 +1097,7 @@ const PLK = {
           : st.lockDay != null ? 'Locks ' + F.dayY(st.lockDay) + ' (' + F.rel(st.lockDay, ctx.today) + ')' : 'Not locked',
       lockCls: st.locked ? 'st t-info' : st.unlocked ? 'st t-warn' : 'st t-none',
       rows: rows, has: rows.length > 0, none: !rows.length, count: F.plural(rows.length, 'version'),
-      canRevise: st.locked && can, canRevisePlan: st.locked && can && APP !== 'sales',
+      canRevise: st.locked && can, canRevisePlan: st.locked && can && PLK.revHere(),
       reviseOkr: () => { C.closeAllSheets(); PLK.openRevise(C, ctx); },
       revisePlan: () => { C.closeAllSheets(); GATES.openRevise(C, ctx); }
     };
@@ -1027,7 +1113,7 @@ const PLK = {
       return { gone: false, title: 'v' + r.v + (kind === 'lock' || kind === 'replan' ? ', the plan as it locked' : ', the plan as committed'), sub: (r.committedDay != null ? F.dayY(r.committedDay) : '') + who,
         reason: '“' + (r.reason || '') + '”', hasReason: !!r.reason, lines: lines, has: lines.length > 0, none: !lines.length, noneText: 'Nothing was recorded.' };
     }
-    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), d = PLK.krDiff(p.snapshot, r.snapshot), gl = PLK.gateLines(p.snapshot, r.snapshot), out = [];
+    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), d = PLK.krDiff(p.snapshot, r.snapshot), gl = PLK.gateLines(p.snapshot, r.snapshot, PLK.kpiOf(C, ctx)), out = [];
     if (od && od.lines.length) out.push({ k: 'h-o', t: 'Objective', cls: 'plk-vh' }, ...od.lines);
     if (d && d.lines.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' }, ...d.lines);
     if (gl.length) out.push({ k: 'h-g', t: 'Stage-gates', cls: 'plk-vh' }, ...gl);
@@ -1039,7 +1125,7 @@ const PLK = {
       noneText: d || !p.snapshot || p.snapshot.krs ? 'Nothing changed.' : 'v' + p.v + ' didn’t record key results (versions before the lock hold stage-gates only).'
     };
   },
-  gateLines(a, b) {
+  gateLines(a, b, kpiOf) {
     if (!a || !b) return [];
     const d = RD.diffPlanSnapshots(a, b), out = [], dd = (x) => (x == null ? 'no date' : F.dayY(x));
     d.wsAdded.forEach((w) => out.push({ k: 'wa-' + w.id, t: 'Workstream added: ' + w.name, cls: 'plk-add' }));
@@ -1052,9 +1138,12 @@ const PLK = {
     });
     d.removed.forEach((g) => out.push({ k: 'gr-' + g.id, t: 'Gate removed: ' + g.name, cls: 'plk-rem' }));
     d.moved.forEach((g) => out.push({ k: 'gm-' + g.id, t: g.name + ': ' + dd(g.from) + ' to ' + dd(g.to) + (g.deltaDays ? ' (' + (g.deltaDays > 0 ? '+' : '') + g.deltaDays + ' days)' : '') }));
-    d.retargeted.forEach((g) => out.push({ k: 'gt-' + g.id, t: g.name + ': gate targets changed' }));
+    /* each target's old and new value, and the gate's other details (December 21), in place of "gate targets changed" */
+    const dl = PLK.detailLines(a, b, null, kpiOf);
+    if (!dl.length) d.retargeted.forEach((g) => out.push({ k: 'gt-' + g.id, t: g.name + ': gate targets changed' }));
     d.renamed.forEach((g) => out.push({ k: 'gn-' + g.id, t: 'Gate renamed: ' + g.from + ' to ' + g.to }));
     d.wsMoved.forEach((g) => out.push({ k: 'gw-' + g.id, t: g.name + ': moved from ' + g.fromName + ' to ' + g.toName }));
+    dl.forEach((l) => out.push({ k: l.id, t: l.tag + ': ' + l.t }));
     if (d.finishChanged) out.push({ k: 'fin', t: 'Finish: ' + dd(d.fromFinish) + ' to ' + dd(d.toFinish) });
     return out;
   },
@@ -1215,9 +1304,9 @@ const PLK = {
       const st = PLK.state(C, o, td);
       const owners = RD.ownersOf(o).map((e) => F.first(e)).join(', ') || 'No owner';
       const go = (act) => () => C.openSheet('plk.lock', { objId: o.id, act: act }, { reason: '' });
-      if (st.unlocked) unl.push({ k: 'u-' + o.id, name: o.statement, sub: 'Unlocked ' + F.dayAuto(st.unlocked.day, td) + ' by ' + PLK.who(st.unlocked.by) + ': ' + st.unlocked.reason + ' ' + (st.relocksOn != null ? 'Locks again ' + F.dayAuto(st.relocksOn, td) + ' (' + F.rel(st.relocksOn, td) + ').' : 'Stays unlocked until locked again.'), can: can, act: 'Lock again…', go: go('relock') });
+      if (st.unlocked) unl.push({ k: 'u-' + o.id, help: 'plk.lockAgain', name: o.statement, sub: 'Unlocked ' + F.dayAuto(st.unlocked.day, td) + ' by ' + PLK.who(st.unlocked.by) + ': ' + st.unlocked.reason + ' ' + (st.relocksOn != null ? 'Locks again ' + F.dayAuto(st.relocksOn, td) + ' (' + F.rel(st.relocksOn, td) + ').' : 'Stays unlocked until locked again.'), can: can, act: 'Lock again…', go: go('relock') });
       else if (!st.locked && st.lockDay != null && !st.notStarted) {
-        open.push({ k: 's-' + o.id, name: o.statement, day: st.lockDay, can: can, act: 'Lock now…', go: go('lock'),
+        open.push({ k: 's-' + o.id, help: 'plk.lockNow', name: o.statement, day: st.lockDay, can: can, act: 'Lock now…', go: go('lock'),
           hasTag: !!st.reopened || st.seg.late, tag: st.reopened ? 'Re-opened' : st.seg.late ? 'Started late' : '',
           sub: owners + ', locks ' + F.dayAuto(st.lockDay, td) + ' (' + F.rel(st.lockDay, td) + ')'
             + (st.reopened ? '. It runs ' + span(o) + ', so it re-opened ' + F.dayAuto(st.seg.qStart, td) : st.seg.late ? ', ' + st.days + ' days after it started' : '') });

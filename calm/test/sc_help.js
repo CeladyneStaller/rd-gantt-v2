@@ -836,7 +836,7 @@ const FLOWS = {
   revise: () => {
     s.click('key:exec.tab.gates'); tick();
     if (SALES) {
-      s.click(s.has('key:gates.recommit') ? 'key:gates.recommit' : 'key:gates.cuRevise'); tick();
+      s.click(s.has('key:gates.recommit') ? 'key:gates.recommit' : 'key:gates.cuRecommit'); tick();   // the banner's, with a plan active (December 21)
       s.eq('revise (Sales): the sheet opened', [sheetKind(), stepsDone()[1]], ['gates.recommit', true]);
       s.all((el) => el.tag === 'input' && el.attrs.type === 'date' && el.on.onChange && !el.attrs.disabled).forEach((d, i) => s.type((x) => x.tag === 'input' && x.attrs.type === 'date' && x.on.onChange && !x.attrs.disabled, '2026-12-' + String(20 + i), { nth: i }));
       s.click('key:gates.recEnact');

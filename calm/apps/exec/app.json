@@ -31,6 +31,6 @@
     "xokr",
     "plk"
   ],
-  "flags": [],
+  "flags": ["revplan"],
   "help": true
 }

@@ -33,8 +33,9 @@ HELP.words({
   'exec.end': { label: 'End objective', does: 'Close this objective as achieved or abandoned. Its schedule freezes, so its delays stop running into the next quarter. You can reopen it.', who: 'edit',
     find: 'close an objective, finish an objective, abandon', page: 'overview', group: 'The objective' },
   'exec.reopen': { label: 'Reopen', does: 'Open an ended objective again, so its schedule and score run as before.', who: 'edit', page: 'overview', group: 'The objective' },
-  'exec.revise': { label: 'Revise', does: 'Revise the plan: re-date, add or remove stage-gates and whole workstreams, then commit it as the next version. Earlier versions stay in Plan history.', who: 'edit',
-    page: 'overview', group: 'The objective' },
+  'exec.revise': { label: 'Revise', does: 'Revise the plan: re-date, add or remove stage-gates and whole workstreams, change their targets and details, then commit it as the next version. Earlier versions stay in Plan history.', who: 'edit',
+    page: 'overview', group: 'The objective',
+    sales: { label: 'Build revised plan', does: 'Commit new dates for the unfinished gates. A committed gate’s commitment moves to its new date.' } },
   'exec.endOutcome': { label: 'Achieved or abandoned', does: 'Say how the objective ended. It shows in its head and in Planning.', who: 'edit' },
   'exec.endSave': { label: 'End objective', does: 'End the objective with the outcome you picked. Its schedule freezes; you can reopen it.', who: 'edit' },
 
@@ -151,12 +152,12 @@ HELP.guide('revise', {
     { say: 'Open the Stage-gates tab.', key: 'exec.tab.gates', done: 'tab:gates' },
     { say: 'Click Revise plan, under Plan history, to start the next version.', key: 'gates.hist.revise', done: 'open:gates.revise',
       lock: { say: 'This objective’s plan is locked: click Revise plan at the top of the tab to change it, with a reason.', key: 'gates.lockRevise' } },
-    { say: 'Re-date, add or remove gates and workstreams, say why, and commit it. The version before stays in Plan history to compare.', key: 'gates.revCommit', done: 'saved:gates.revise' }
+    { say: 'Re-date, add or remove gates and workstreams, change their targets and details, say why, and commit it. The version before stays in Plan history to compare.', key: 'gates.revCommit', done: 'saved:gates.revise' }
   ],
-  /* Sales has no Plan history: it commits new dates for the open gates with Build revised plan (mods/gates) */
+  /* Sales commits new dates for the open gates with Build revised plan (mods/gates); a locked plan has Revise plan there too (December 21) */
   sales: { title: 'Build a revised plan', steps: [
     { say: 'Open the Stage-gates tab.', key: 'exec.tab.gates', done: 'tab:gates' },
-    { say: 'Click Build revised plan to commit new dates for the gates still open, or Revise when a revised plan is already running.', key: 'gates.recommit', done: 'open:gates.recommit' },
+    { say: 'Click Build revised plan to commit new dates for the gates still open. When a revised plan is already running, it’s on the plan’s banner.', key: 'gates.recommit', done: 'open:gates.recommit' },
     { say: 'Give each gate its new date, then Enact plan revision. The gates then track against the plan before.', key: 'gates.recEnact', done: 'saved:gates.recommit' }
   ] }
 });
@@ -171,7 +172,7 @@ HELP.guide('target', {
   sales: { steps: [
     { say: 'Open the Stage-gates tab.', key: 'exec.tab.gates', done: 'tab:gates' },
     { say: 'Open a gate’s targets.', key: 'gates.targets', done: 'seen:gates.addTarget',
-      lock: { say: 'This objective’s plan is locked: in Sales its targets change through Build revised plan, at the top of the tab.', key: 'gates.recommit' } },
+      lock: { say: 'This objective’s plan is locked, so its targets change through Revise plan, with a reason.', key: 'gates.lockRevise' } },
     { say: 'Click Add a target, name it, set the value the gate needs and save.', key: 'gates.addTarget', done: 'saved:kpi.target' }
   ] }
 });

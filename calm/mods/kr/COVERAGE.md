@@ -100,3 +100,6 @@ Audit A1 (calm/audit/a1.md) found one gap, now fixed: "Add KPI" / "Link a metric
 ## Pulled KPIs (added October 19; mods/pull)
 - [x] The key result sheet lists a pulled KPI with a "Pulled" tag and doesn't edit it (no Edit; saving leaves it untouched); only leads, the CTO and the CEO can remove one there. It is never offered as a sample to borrow.
 - [x] Duplicate copies pulled KPIs for leads, the CTO and the CEO; anyone else's copy leaves them with the original and the toast says so.
+
+## December 21
+- [x] `krDetach` and `krNextUp` call the KPI module's `detach` and `nextUp` (moved there for Revise plan's draft); Revise OKR's results are unchanged.

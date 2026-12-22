@@ -643,8 +643,9 @@ function realCommit(doc, P, objId, draft, today, allocNew, allocKpi) {
   draft.gates.forEach((g) => { if (g.del) return; const id = g.isNew ? allocNew[g.id] : g.id; let rec = out.stageGates.find((x) => x.id === id); if (!rec) { rec = { id: id, objectiveId: objId }; out.stageGates.push(rec); } rec.setId = g.setId; rec.name = g.name.trim(); rec.plannedDate = g.planned; rec.order = g.order; });
   const gone = draft.gates.filter((g) => g.del).map((g) => g.id);
   out.kpis = out.kpis.filter((k) => !(k.hostType === 'stageGate' && gone.indexOf(k.hostId) >= 0));
-  /* intended (today's "+ target" was dead, L5651): a new gate's draft targets become its KPIs */
-  draft.gates.forEach((g) => { if (g.isNew && !g.del) (g.targets || []).forEach((t, i) => out.kpis.push(Object.assign({ id: (allocKpi[g.id] || [])[i], objectiveId: objId, hostType: 'stageGate', hostId: allocNew[g.id], groupId: null, isDefiner: true }, t))); });
+  /* intended (today's "+ target" was dead, L5651): a new gate's draft targets become its KPIs (December 21: a draft
+     target is an item that holds the KPI's fields in rec) */
+  draft.gates.forEach((g) => { if (g.isNew && !g.del) (g.targets || []).filter((t) => !t.del).forEach((t, i) => out.kpis.push(Object.assign({ id: (allocKpi[g.id] || [])[i], objectiveId: objId, hostType: 'stageGate', hostId: allocNew[g.id], groupId: null, isDefiner: true }, t.rec || t))); });
   const obj = PP.objectives.find((o) => o.id === objId); if (obj && draft.finish != null) obj.plannedEnd = draft.finish;
   const v = RD.nextPlanVersionNumber(out, objId);
   return { doc: out, P: PP, v: v, snapshot: RD.capturePlanSnapshot(out, PP, objId) };
@@ -812,7 +813,8 @@ function salesRecommit() {
     const doc = docOf(s, KEY);
     const prev = RD.activeCatchupPlan(doc.catchupPlans, OBJ);
     const casc = RD.cascade(s.c.D.portfolio, emOf(s, KEY), TODAY);
-    s.click('Revise', { within: 'gates-panel' });
+    /* the banner's button (December 21: it reads Build revised plan, as the toolbar's without a plan active) */
+    s.click('Build revised plan', { within: 'gates-panel' });
     s.eq('Sales opens the simple re-commit', top(s).kind, 'gates.recommit');
     const open = byDue(doc.stageGates.filter((g) => g.objectiveId === OBJ && g.actualDate == null));
     const R = s.vals.gates.shRec;
@@ -853,7 +855,7 @@ function salesRecommit() {
 
   s.step('P12 Sales re-commit with nothing unfinished says so', () => {
     s.c.mutate((D) => { D.docs[KEY].stageGates.forEach((g) => { if (g.objectiveId === OBJ && g.actualDate == null) g.actualDate = TODAY; }); }); s.render();
-    s.c.MODS.gates.api.openRevise(s.c, s.c.ctx); s.render();
+    s.c.MODS.gates.api.openRecommit(s.c, s.c.ctx); s.render();   // Sales' Build revised plan (openRevise is Revise plan's draft since December 21)
     hadToast(s, 'No unfinished stage-gates to re-commit.');
     s.eq('no sheet', s.c.state.sheets.length, 0);
   });

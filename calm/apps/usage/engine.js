@@ -57,7 +57,7 @@ const USG = (function () {
     'kr.edit': 'Add or edit a key result', 'kr.sub': 'Sub-key result', 'pull.build': 'Pulled KPI',
     'kpi.target': 'KPI target', 'kpi.override': 'Linked KPI', 'kpi.link': 'Link a metric', 'kpi.connect': 'Connect data', 'kpi.all': 'Readings',
     'gates.edit': 'Add or edit a gate', 'gates.done': 'Mark a gate complete', 'gates.comp': 'Gate completion', 'gates.dup': 'Duplicate a gate',
-    'gates.rtgt': 'Gate targets', 'gates.ws': 'Add or edit a workstream', 'gates.wsdel': 'Delete a workstream',
+    'gates.rtgt': 'Gate targets', 'gates.rdet': 'Gate details in Revise plan', 'gates.ws': 'Add or edit a workstream', 'gates.wsdel': 'Delete a workstream',
     'gates.revise': 'Revise plan', 'gates.cmp': 'Compare plan versions', 'gates.recommit': 'Re-commit dates',
     'kb.tile': 'Kanban tile', 'kb.config': 'Board settings',
     'fmea.edit': 'Add or edit a problem (FMEA)', 'fmea.exp': 'Evidence experiment (FMEA)', 'step.trees': 'Logic trees', 'step.rec': 'Record the outcome',

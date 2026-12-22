@@ -716,7 +716,7 @@ function execScenarios() {
     r.type('Name', 'Thinning seen on SEM', ED);
     r.click('Binary (pass or fail)', ED);
     r.click('Save target', ED);
-    r.eq('draft on the new row', r.c.state.gates_rp.gates.find((g) => g.name === 'SEM cross-section review').targets.map((t) => [t.name, t.targetType]), [['Thinning seen on SEM', 'binary']]);
+    r.eq('draft on the new row', r.c.state.gates_rp.gates.find((g) => g.name === 'SEM cross-section review').targets.map((t) => [t.rec.name, t.rec.targetType, t.isNew, t.kind]), [['Thinning seen on SEM', 'binary', true, 'own']]);
     r.click('Done', ED);
     r.click('key:gates.revTargets@' + gidOf('1,000 h hold'), ED);
     r.ok(r.has('Voltage decay rate, 1,000 h', ED), 'live KPI table for an existing gate');
@@ -774,7 +774,7 @@ function execScenarios() {
     r.eq('before: every later gate is pushed 3 days by SG1', LATER.map((i) => pushOf(r, dg(i))), LATER.map(() => 'Pushed 3 days by ' + L(1)));
     r.eq('before: 3 days behind, the engine and the card', [drillCasc(r).objectiveScheduleSlip[DRILL], schedOf(r)], [3, 'Planned ' + md(TODAY + 60) + ', 3 days behind schedule']);
     r.click('Revise plan', { within: 'gates-history' });
-    r.expect('The revised plan accounts for every delay so far, whether you move dates or keep them to make up the time; after it, only new slips count. Nothing changes until you commit v2.');
+    r.expect('The revised plan accounts for every delay so far, whether you move dates or keep them to make up the time; after it, only new slips count. Nothing changes until you commit v2, and Cancel throws the draft away.');
     LATER.forEach((i) => r.type('Planned date, Drill gate ' + i, isoOf(TODAY + 10 * (i - 1) + 3), ED));
     r.type('Why this revision', 'Gate 1 ran 3 days over.', ED);
     r.click('Commit v2', ED);
@@ -1176,8 +1176,10 @@ function salesScenarios() {
     s.eq('re-committed line', rowOf(s, 'SG-BD-2026Q4-01-2').recommitText, 'Revision v1: Oct 30 to Nov 6');
     s.clean('sales gates');
   });
-  s.step('Sales Revise = the simple re-commit dialog: all dates required, enact', () => {
-    s.click('Revise', { within: 'gates-panel' });
+  /* December 21: the banner's button reads Build revised plan, as the sheet it opens (Revise plan is the draft, on a
+     locked plan) */
+  s.step('Sales: the banner’s Build revised plan = the simple re-commit dialog: all dates required, enact', () => {
+    s.click('key:gates.cuRecommit', { within: 'gates-panel' });
     s.eq('re-commit sheet', s.c.sheet().kind, 'gates.recommit');
     s.expect('Build revised plan');
     s.expect('This objective is off schedule.');
@@ -1189,10 +1191,10 @@ function salesScenarios() {
     s.click('Enact plan revision', ED);
     s.eq('refused without a date', s.c.sheet().err, 'Every gate needs a date.');
     s.click('Close', ED);
-    s.click('Revise', { within: 'gates-panel' });
+    s.click('key:gates.cuRecommit', { within: 'gates-panel' });
     s.click('Cancel', ED);
     s.eq('cancel changes nothing', gate(s, 'SG-BD-2026Q4-01-2').plannedDate, day('2026-11-06'));
-    s.click('Revise', { within: 'gates-panel' });
+    s.click('key:gates.cuRecommit', { within: 'gates-panel' });
     s.type('New commitment for SG-A2', '2026-11-13');
     s.click('Enact plan revision', ED);
     const g = gate(s, 'SG-BD-2026Q4-01-2');
@@ -1204,12 +1206,12 @@ function salesScenarios() {
     s.clean('enact');
   });
   s.step('the shell entry point opens the same dialog; nothing unfinished is refused', () => {
-    s.click('Revise', { within: 'plan-active' });
+    s.click('Build revised plan', { within: 'plan-active' });
     s.eq('opens the re-commit', s.c.sheet().kind, 'gates.recommit');
     s.click('Cancel', ED);
     s.c.mutate((D) => { D.docs[KEY].stageGates.forEach((g) => { if (g.objectiveId === BD1 && g.actualDate == null) g.actualDate = TODAY; }); });
     s.flush(0);
-    s.click('Revise', { within: 'plan-active' });
+    s.click('Build revised plan', { within: 'plan-active' });
     s.eq('refused', [s.c.sheet(), lastToast(s)], [null, 'No unfinished stage-gates to re-commit.']);
   });
   s.step('October 20, Sales: SG1 passed 3 days late, then Build revised plan from the Stage-gates panel: the plan takes the 3 days in', () => {
@@ -1233,7 +1235,7 @@ function salesScenarios() {
     r.eq('SG1 keeps its 3 days, and says the plan took them in', whenOf(r, dg(1)).slice(1), ['Finished 3 days late', 'The revised plan takes this into account']);
     r.expect('Revised plan active since ' + md(TODAY) + '. Delays before it are part of the plan; only new slips count.');
     r.expect('4 gates re-committed. Enacted ' + md(TODAY) + ', now on schedule.');
-    r.ok(!r.has('Build revised plan', { within: 'gates-panel' }), 'with a plan active, its banner revises it instead');
+    r.ok(!r.has('key:gates.recommit', { within: 'gates-panel' }) && r.has('key:gates.cuRecommit', { within: 'gates-panel' }), 'with a plan active, its banner builds the revised plan instead');
     tenDaysOn(r, (d) => { d.catchupPlans.find((p) => p.objectiveId === DRILL).enactedDay -= 12; });
     c = drillCasc(r);
     r.eq('SG2 two days past its re-committed date pushes SG3 to SG5 (until October 20 they ignored it)', [3, 4, 5].map((i) => c.gateEffective[dg(i)]), [TODAY + 25, TODAY + 35, TODAY + 45]);

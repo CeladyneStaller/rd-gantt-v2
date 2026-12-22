@@ -999,8 +999,9 @@ s.step('schedule alarm and revised plan', () => {
   const rev = RD.planRevision(doc(), objId);
   s.eq('the latest revision is the re-commit two days ago', [rev.day, rev.kind], [today - 2, 'recommit']);
   s.expect('Revised plan active since ' + day(today - 2) + '. Delays before it are part of the plan; only new slips count.');
-  s.click('Revise');
-  s.ok(/^gates\./.test(sheetKind()) || hasToast('The revise-plan editor is not in this build yet.'), 'Revise opens Revise plan');
+  /* Sales (December 21): the strip's button is Build revised plan, the quick re-date; Execution's revises the plan */
+  s.click(SALES ? 'Build revised plan' : 'Revise', { within: 'plan-active' });
+  s.ok(SALES ? sheetKind() === 'gates.recommit' : /^gates\./.test(sheetKind()) || hasToast('The revise-plan editor is not in this build yet.'), (SALES ? 'Build revised plan opens Build revised plan: ' : 'Revise opens Revise plan: ') + sheetKind());
   closeSheets();
   headNumbers('revised plan active');
   // acceleration: an early finish upstream of a gate that runs past the planned end
@@ -1033,7 +1034,7 @@ s.step('sample data shows the alarm and an active revised plan', () => {
   if (!SALES) pickObjective('Lock Tera 25-30-R5 components');
   const p = s.c.ctx.doc.catchupPlans.some((x) => x.objectiveId === s.c.ctx.objId);
   s.eq('plan note when a legacy plan is active', !!(s.vals.sh.head.sched && s.vals.sh.head.sched.k === 'plan-active'), p);
-  if (p) s.ok(s.has('Revise', { within: 'plan-active' }), 'Revise offered');
+  if (p) s.ok(s.has(SALES ? 'Build revised plan' : 'Revise', { within: 'plan-active' }), (SALES ? 'Build revised plan' : 'Revise') + ' offered');
   s.clean('sample alarm');
 });
 

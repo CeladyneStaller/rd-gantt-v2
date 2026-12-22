@@ -158,6 +158,68 @@ function checks(RD) {
   eq('a Re-planned one too', RD.planRevision(er, 'O1'), { day: 150, v: 6, kind: 'version' });
   er.planVersions = [pv(1, null, 100), pv(2, null, 110)];
   eq('versions from before the lock (no kind) as ever', RD.planRevision(er, 'O1'), { day: 110, v: 2, kind: 'version' });
+
+  /* December 21 (Revise plan drafts every gate's targets and details): a gate's snapshot holds its targets' type and
+     link, its intention, gate id, commitment and predecessors; targets compare by value (a range too), with unit and
+     type; diffGateDetails says what changed on each gate kept */
+  const eg = exec0();
+  eg.kpis[0].targetType = 'statistical';
+  eg.kpis.push({ id: 'K7', hostType: 'stageGate', hostId: 'G4', linkParent: 'KP-1', localName: 'Its own name', name: null, target: null },
+    { id: 'K8', hostType: 'stageGate', hostId: 'G2', name: 'Witnessed', targetType: 'binary', orderId: 'ord-3' },
+    { id: 'K9', hostType: 'stageGate', hostId: 'G3', name: 'Spread', direction: 'range', target: { lo: 6, hi: 10 }, unit: 'mV', groupId: 'GR-2', isDefiner: true });
+  Object.assign(eg.stageGates.find((g) => g.id === 'G2'), { intention: 'Show durability', gate_id: 'DUR-500', baselineDate: 130 });
+  eg.stageGateEdges = [{ fromGate: 'G2', toGate: 'G4', lagDays: 5 }, { fromGate: 'GX', toGate: 'G4', lagDays: '2' }, { fromGate: 'G1', toGate: 'G4' }, null];
+  const s1 = RD.capturePlanSnapshot(eg, P0, 'O1');
+  const sg = (snap, id) => snap.gates.find((g) => g.id === id);
+  eq('a gate’s targets: type, link, its local name, an order', [sg(s1, 'G2').kpis, sg(s1, 'G4').kpis], [[
+    { kpiId: 'K1', name: 'Voltage at 2 A/cm²', direction: 'down', target: 1.9, unit: 'V', type: 'statistical', linked: false },
+    { kpiId: 'K8', name: 'Witnessed', direction: '', target: null, unit: '', type: 'binary', linked: false, orderId: 'ord-3' }], [
+    { kpiId: 'K2', name: 'Root causes closed', direction: 'up', target: 3, unit: '', type: '', linked: false },
+    { kpiId: 'K7', name: '', direction: '', target: null, unit: '', type: '', linked: true, parent: 'KP-1', local: 'Its own name' }]]);
+  eq('a group’s definer isn’t linked; a member is', [sg(s1, 'G3').kpis[0].linked, (() => { const x = clone(eg); x.kpis.find((k) => k.id === 'K9').isDefiner = false; return sg(RD.capturePlanSnapshot(x, P0, 'O1'), 'G3').kpis[0].linked; })()], [false, true]);
+  eq('a gate’s intention, gate id, commitment', [sg(s1, 'G2').intention, sg(s1, 'G2').gid, sg(s1, 'G2').committed, sg(s1, 'G3').intention, sg(s1, 'G3').gid, sg(s1, 'G3').committed],
+    ['Show durability', 'DUR-500', 130, '', '', null]);
+  eq('its predecessors with lag, in order, another objective’s too', [sg(s1, 'G4').preds, sg(s1, 'G2').preds], [[{ from: 'G1', lag: 0 }, { from: 'G2', lag: 5 }, { from: 'GX', lag: 2 }], []]);
+  eq('a snapshot with nothing changed: no details', RD.diffGateDetails(s1, clone(s1)), []);
+  const sumOf = (a, b) => { const x = exec0(); x.planVersions = [{ v: 1, objectiveId: 'O1', snapshot: a }, { v: 2, objectiveId: 'O1', snapshot: b }]; return RD.planVersionSummary(x, 'O1', 2).counts.retargeted; };
+  const chg = (f) => { const x = clone(s1); f(x); return x; };
+  eq('a range changed is retargeted (it read “[object Object]” before)', sumOf(s1, chg((x) => { sg(x, 'G3').kpis[0].target = { lo: 5, hi: 9 }; })), 1);
+  eq('…its unit', sumOf(s1, chg((x) => { sg(x, 'G3').kpis[0].unit = 'V'; })), 1);
+  eq('…its type', sumOf(s1, chg((x) => { sg(x, 'G2').kpis[0].type = 'demonstration'; })), 1);
+  eq('…a value the same in another form is not', sumOf(s1, chg((x) => { sg(x, 'G3').kpis[0].target = { lo: 6, hi: 10 }; })), 0);
+  /* snapshots from before December 21 hold no type: types and links compare only when both do */
+  const bare = (x) => { x.gates.forEach((g) => { g.kpis.forEach((k) => { delete k.type; delete k.linked; delete k.parent; delete k.local; }); delete g.intention; delete g.gid; delete g.committed; delete g.preds; }); return x; };
+  const old = bare(clone(s1));
+  eq('an old snapshot and a new one: a type alone is no change', [sumOf(old, chg((x) => { sg(x, 'G2').kpis[0].type = 'demonstration'; })), RD.diffGateDetails(old, s1)], [0, []]);
+  eq('…a value still is', sumOf(old, chg((x) => { sg(x, 'G2').kpis[0].target = 1.8; })), 1);
+  eq('…either way round', sumOf(chg((x) => { sg(x, 'G2').kpis[0].target = 1.8; }), old), 1);
+  const s2 = chg((x) => {
+    const g2 = sg(x, 'G2'), g3 = sg(x, 'G3'), g4 = sg(x, 'G4');
+    g2.plannedDate = 144; g2.committed = 144; g2.intention = 'Show 500 h of durability'; g2.gid = 'DUR-1';
+    g2.kpis[0].target = 1.85;
+    g2.kpis.push({ kpiId: 'K10', name: 'Spread', direction: 'down', target: 15, unit: 'mV', type: '', linked: false });
+    g3.kpis = [];
+    g4.kpis[0].name = 'Root causes closed out';
+    g4.kpis[1] = { kpiId: 'K7', name: 'Its own name', direction: 'up', target: 2, unit: '', type: 'demonstration', linked: false };
+    g4.preds = [{ from: 'G1', lag: 0 }, { from: 'G2', lag: 7 }, { from: 'G3', lag: 1 }];
+  });
+  eq('what changed on each gate kept', RD.diffGateDetails(s1, s2), [
+    { id: 'G2', name: '500 h screen', targets: [
+      { kpiId: 'K1', name: 'Voltage at 2 A/cm²', kind: 'changed', from: sg(s1, 'G2').kpis[0], to: sg(s2, 'G2').kpis[0] },
+      { kpiId: 'K10', name: 'Spread', kind: 'added', to: sg(s2, 'G2').kpis[2] }],
+      committed: { from: 130, to: 144 }, preds: null, intention: { from: 'Show durability', to: 'Show 500 h of durability' }, gid: { from: 'DUR-500', to: 'DUR-1' } },
+    { id: 'G3', name: 'Teardown', targets: [{ kpiId: 'K9', name: 'Spread', kind: 'removed', from: sg(s1, 'G3').kpis[0] }], committed: null, preds: null, intention: null, gid: null },
+    { id: 'G4', name: 'Failure-mode review', targets: [
+      { kpiId: 'K2', name: 'Root causes closed out', kind: 'renamed', from: sg(s1, 'G4').kpis[0], to: sg(s2, 'G4').kpis[0] },
+      { kpiId: 'K7', name: 'Its own name', kind: 'unlinked', from: sg(s1, 'G4').kpis[1], to: sg(s2, 'G4').kpis[1] }],
+      committed: null, preds: { added: [{ from: 'G3', lag: 1 }], removed: [{ from: 'GX', lag: 2 }], lag: [{ from: 'G2', lagFrom: 5, lagTo: 7 }] }, intention: null, gid: null }]);
+  eq('a gate a revision added or removed isn’t a detail', RD.diffGateDetails(s1, chg((x) => { x.gates = x.gates.filter((g) => g.id !== 'G4'); x.gates.push({ id: 'G8', kpis: [], preds: [] }); })), []);
+  eq('both new: a local name changed is a rename', RD.diffGateDetails(s1, chg((x) => { sg(x, 'G4').kpis[1].local = 'Another name'; })).map((g) => g.targets.map((t) => [t.kind, t.name])), [[['renamed', 'Another name']]]);
+  eq('a link changed to another metric changes the target', RD.diffGateDetails(s1, chg((x) => { sg(x, 'G4').kpis[1].parent = 'KP-2'; })).map((g) => g.targets.map((t) => t.kind)), [['changed']]);
+  eq('a commitment released', RD.diffGateDetails(s1, chg((x) => { sg(x, 'G2').committed = null; }))[0].committed, { from: 130, to: null });
+  eq('a moved gate’s target changes count as retargeted only in the details (the engine counts it moved)', [
+    RD.diffPlanSnapshots(s1, s2).moved.map((m) => m.id), RD.diffPlanSnapshots(s1, s2).retargeted.map((g) => g.id)], [['G2'], ['G3', 'G4']]);
+  eq('no snapshots: no details', [RD.diffGateDetails(null, s1), RD.diffGateDetails(s1, null)], [[], []]);
 }
 
 checks(loadRD(RD_SRC));
@@ -186,6 +248,35 @@ const RD_MUTANTS = [
   ['summary: renames not counted', 'wsRenamed: d.wsRenamed.length,', 'wsRenamed: 0,'],
   ['summary: changes of workstream not counted', 'wsMoved: d.wsMoved.length }', 'wsMoved: 0 }']
 ];
+/* December 21: the gate snapshot's new fields, targets by value, the per-gate details */
+RD_MUTANTS.push(
+  ['gate snapshot: no type', "unit: k.unit || '', type: k.targetType || '' };", "unit: k.unit || '' };"],
+  ['gate snapshot: a member reads as its own', 'y.linked = k.linkParent != null || (!!k.groupId && !k.isDefiner);', 'y.linked = k.linkParent != null;'],
+  ['gate snapshot: no link parent', 'if (k.linkParent != null) y.parent = k.linkParent;', ''],
+  ['gate snapshot: no local name', "if (k.localName != null && String(k.localName).trim() !== '') y.local = String(k.localName);", ''],
+  ['gate snapshot: an order not recorded on a target', 'if (k.orderId) y.orderId = k.orderId;\n            return y;', 'return y;'],
+  ['gate snapshot: no commitment', 'committed: (g.baselineDate == null ? null : g.baselineDate),', 'committed: null,'],
+  ['gate snapshot: no gate id', "intention: g.intention || '', gid: g.gate_id || '',", "intention: g.intention || '', gid: '',"],
+  ['gate snapshot: every gate’s predecessors', 'preds: edges.filter(function (e) { return e.toGate === g.id; })', 'preds: edges.filter(function (e) { return true; })'],
+  ['gate snapshot: predecessors unsorted', '.sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); }) };', ' };'],
+  ['gate snapshot: lag not a number', 'return { from: e.fromGate, lag: Number(e.lagDays) || 0 }; })', 'return { from: e.fromGate, lag: e.lagDays }; })'],
+  ['targets keyed as strings again', "JSON.stringify(k.target == null ? null : k.target) + '|'", "(k.target == null ? '' : k.target) + '|'"],
+  ['targets keyed without their unit', "+ '|' + (k.unit || '') +", '+'],
+  ['targets keyed without their type', "(k.type != null ? '|' + k.type : '')", "''"],
+  ['types compared with old snapshots', 'if (typed(o) && typed(g)) return kpiKeyOf(o) === kpiKeyOf(g);', 'return kpiKeyOf(o) === kpiKeyOf(g);'],
+  ['details: links compared with old snapshots', "var full = has(p, 'type') && has(k, 'type');", 'var full = true;'],
+  ['details: no unlinked', 'if (full && p.linked && !k.linked)', 'if (false)'],
+  ['details: what a link links to ignored', "full ? (k.linked ? 'L' + (k.parent == null ? '' : String(k.parent)) : '-') : ''", "''"],
+  ['details: local names compared with old snapshots', 'return (k && ((full && k.local) || k.name)) || \'\';', 'return (k && (k.local || k.name)) || \'\';'],
+  ['details: no renames', "else if (cmpName(p, full) !== cmpName(k, full)) d.targets.push(", 'else if (false) d.targets.push('],
+  ['details: no removed targets', "(o.kpis || []).forEach(function (k) { if (!now[k.kpiId]) d.targets.push(", "(o.kpis || []).forEach(function (k) { if (false) d.targets.push("],
+  ['details: commitments compared with old snapshots', "if (has(o, 'committed') && has(g, 'committed') && (o.committed", 'if ((o.committed'],
+  ['details: no lag changes', 'return has(pa, f) && pa[f] !== pb[f]; })', 'return false; })'],
+  ['details: no predecessors removed', "var removed = Object.keys(pa).filter(function (f) { return !has(pb, f); })", 'var removed = Object.keys(pa).filter(function (f) { return false; })'],
+  ['details: no intention', "if (has(o, 'intention') && has(g, 'intention') && (o.intention || '') !== (g.intention || ''))", 'if (false)'],
+  ['details: no gate id', "if (has(o, 'gid') && has(g, 'gid') && (o.gid || '') !== (g.gid || ''))", 'if (false)'],
+  ['details: unchanged gates listed', 'if (d.targets.length || d.committed || d.preds || d.intention || d.gid) out.push(d);', 'out.push(d);']
+);
 RD_MUTANTS.forEach(([name, from, to]) => {
   if (RD_SRC.split(from).length !== 2) { FAIL++; console.log('FAIL mutant "' + name + '": its code is gone from rdcore.js or is not unique (update the mutant)'); return; }
   let M;

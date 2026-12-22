@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-21 · Revise plan: targets and gate details in the draft
+apps: execution, sales
+show: gates.revTargets, gates.revDetails
+Revise plan now keeps every change in its draft until you commit, on locked and unlocked plans alike, a gate’s targets included: edit or remove one (with Undo), add one, link a metric, change a linked target’s override or unlink it. Cancel throws the draft away. A gate’s Details changes its predecessors and their lag, its intention and its gate ID, and a committed gate you move takes its commitment with it, here and in Build revised plan. Plan history and Compare name each target’s old and new value and each detail that changed. Targets from orders or pulled from other work stay as they are, and a KPI that inherits from a target you remove keeps what it shows. In Sales a locked plan has Revise plan beside Build revised plan, and the revised plan’s banner button reads Build revised plan.
+
 ## 2026-12-17 · Loading: the Hub’s card, and the Celadyne logo
 apps: planning, execution, sales, my projects, orders, product spec
 Each app now opens as the Hub does: one card over the page until its data is in, the Celadyne logo lighting block by block, a line for each step and a bar that fills. If the broker is slow, after 8 seconds the card says so, with Try again, which drops the stuck request and starts the load over; a request with no answer in 20 seconds is given up. A load that can’t finish says why and what to do, counts down to the page’s next try, and Details shows what the broker said. The Celadyne logo now sits at the top left of every app, and lights up while a load you asked for runs, with Updating in the top bar. Offline, the banner says when the page checks again, with Try now.

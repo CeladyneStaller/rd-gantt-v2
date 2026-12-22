@@ -19,8 +19,9 @@
           <sc-if value="{{kpi_r.nameBtn}}" hint-placeholder-val="{{true}}"><button data-help="{{kpi_r.nameHelp}}" data-hid="{{kpi_r.id}}" data-item="{{kpi_r.item}}" class="lnk ink kpi-nm" type="button" onClick="{{kpi_r.open}}">{{kpi_r.name}}</button></sc-if>
           <sc-if value="{{!kpi_r.nameBtn}}" hint-placeholder-val="{{false}}"><span class="kpi-nm">{{kpi_r.name}}</span></sc-if>
           <sc-if value="{{kpi_r.hasBadges}}" hint-placeholder-val="{{false}}"><span class="kpi-badges"><sc-for list="{{kpi_r.badges}}" as="kpi_b" hint-placeholder-count="1"><span class="tag" title="{{kpi_b.title}}">{{kpi_b.label}}</span></sc-for></span></sc-if>
+          <sc-if value="{{kpi_r.hasNote}}" hint-placeholder-val="{{false}}"><div class="{{kpi_r.noteCls}}">{{kpi_r.note}}</div></sc-if>
         </td>
-        <td class="kpi-crit"><span>{{kpi_r.crit}}</span><sc-if value="{{kpi_r.hasCritTag}}" hint-placeholder-val="{{false}}"> <span class="tag">{{kpi_r.critTag}}</span></sc-if></td>
+        <td class="kpi-crit"><span>{{kpi_r.crit}}</span><sc-if value="{{kpi_r.hasCritTag}}" hint-placeholder-val="{{false}}"> <span class="tag">{{kpi_r.critTag}}</span></sc-if><sc-if value="{{kpi_r.hasWas}}" hint-placeholder-val="{{false}}"><div class="kpi-was">{{kpi_r.was}}</div></sc-if></td>
         <td class="kpi-cur">
           <sc-if value="{{kpi_r.editing}}" hint-placeholder-val="{{false}}">
             <!--@include mods/kpi/part-post.html KE=kpi_r.ed-->
@@ -42,6 +43,7 @@
         <td class="kpi-stc"><div class="kpi-stw"><span class="{{kpi_r.stCls}}"><span class="dot"></span>{{kpi_r.stWord}}</span><sc-if value="{{kpi_r.partial}}" hint-placeholder-val="{{false}}"><span class="tag">Partial</span></sc-if></div></td>
         <sc-if value="{{$KT.showActs}}" hint-placeholder-val="{{true}}">
           <td class="kpi-acts">
+            <sc-if value="{{kpi_r.canUndo}}" hint-placeholder-val="{{false}}"><button data-help="kpi.draftUndo" class="btn xs" type="button" aria-label="{{kpi_r.undoLabel}}" onClick="{{kpi_r.undo}}">Undo</button></sc-if>
             <sc-if value="{{kpi_r.hasMenu}}" hint-placeholder-val="{{true}}">
               <div class="above">
                 <button data-help="kpi.menu" class="btn xs ic q" type="button" aria-label="{{kpi_r.menuAria}}" aria-haspopup="menu" aria-expanded="{{kpi_r.menuOpen}}" onClick="{{kpi_r.toggleMenu}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>

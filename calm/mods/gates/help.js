@@ -4,10 +4,11 @@ HELP.words({
   'gates.addWs': { label: 'Add workstream', does: 'Start a workstream: a named group of gates that runs in order (chained) or with each gate on its own dates (independent).', who: 'edit', page: 'gates', group: 'The panel' },
   'gates.addGate': { label: 'Add gate', does: 'Add a stage-gate: a checkpoint with a planned date and the targets it must meet to pass. It joins the first workstream; pick another in the sheet.', who: 'edit', page: 'gates', group: 'The panel' },
   'gates.lockHist': { label: 'Plan history', does: 'Every locked version of this objective’s key results and stage-gates: who revised them, when and why, with any two compared.', page: 'gates', group: 'The panel' },
-  'gates.lockRevise': { label: 'Revise plan', does: 'The plan is locked, so its stage-gates change here: re-date, add or remove gates and workstreams, say why, and commit it as the next version.', who: 'owner',
+  'gates.lockRevise': { label: 'Revise plan', does: 'The plan is locked, so its stage-gates change here: re-date, add or remove gates and workstreams, change targets, predecessors, intention and gate IDs, say why, and commit it as the next version.', who: 'owner',
     find: 'change a locked plan, revise a locked plan', page: 'gates', group: 'The panel' },
-  'gates.recommit': { label: 'Build revised plan', does: 'Commit new dates for the unfinished gates when the objective is behind. Each gate starts at its forecast.', who: 'edit', where: 'A revised plan is already running: its Revise, at the top of the tab, changes its dates.' },
+  'gates.recommit': { label: 'Build revised plan', does: 'Commit new dates for the unfinished gates when the objective is behind. Each gate starts at its forecast, and a committed gate’s commitment moves to its new date.', who: 'edit', where: 'A revised plan is already running: its Revise, at the top of the tab, changes its dates.' },
   'gates.cuRevise': { label: 'Revise', does: 'Change the revised plan’s committed dates.', who: 'edit' },
+  'gates.cuRecommit': { label: 'Build revised plan', does: 'Change the revised plan’s committed dates: re-commit the unfinished gates. A committed gate’s commitment moves to its new date.', who: 'edit' },
   'gates.cuClear': { label: 'Clear plan', does: 'Stop tracking the revised plan. The gates keep the dates they have. You type CLEAR to confirm.', who: 'edit' },
 
   /* a workstream */
@@ -33,7 +34,7 @@ HELP.words({
   'gates.del': { label: 'Delete gate', does: 'Delete this gate with its targets, readings and links. You see exactly what goes before anything is deleted.', who: 'edit', page: 'gates', group: 'A gate', open: 'gates.menu' },
 
   /* plan history */
-  'gates.hist.revise': { label: 'Revise plan', does: 'Draft the next version of the plan: rename, re-date, add or remove gates and whole workstreams, then commit it. Every version stays in Plan history.', who: 'edit', find: 'revise the plan, new plan version, change dates, move a gate', page: 'gates', group: 'Plan history', sales: { page: [] } },
+  'gates.hist.revise': { label: 'Revise plan', does: 'Draft the next version of the plan: rename, re-date, add or remove gates and whole workstreams, change their targets and details, then commit it. Every version stays in Plan history.', who: 'edit', find: 'revise the plan, new plan version, change dates, move a gate', page: 'gates', group: 'Plan history', sales: { page: [] } },
   'gates.hist.cmp': { label: 'View or compare a version', does: 'See a version’s gates and dates, or what changed from the version before it.', page: 'gates', group: 'Plan history', sales: { page: [] } },
 
   /* the gate's sheet */
@@ -62,7 +63,10 @@ HELP.words({
   'gates.revAddGate': { label: 'Add gate', does: 'Add a gate to this workstream in the new version.', who: 'edit' },
   'gates.revWsDel': { label: 'Remove workstream', does: 'Take this workstream and its gates out of the new version. Undo brings it back.', who: 'edit' },
   'gates.revWsUndo': { label: 'Undo', does: 'Bring this workstream back into the new version.', who: 'edit' },
-  'gates.revTargets': { label: 'Targets', does: 'Open this gate’s targets in the new version: add, change or remove what it has to meet.', who: 'edit' },
+  'gates.revTargets': { label: 'Targets', does: 'Open this gate’s targets in the new version: add, change, link or remove what it has to meet. Nothing saves until you commit.', who: 'edit' },
+  'gates.revDetails': { label: 'Details', does: 'Change this gate’s predecessors and their lag, its intention and its gate ID in the new version, and see what happens to its commitment.', who: 'edit' },
+  'gates.rdetPredAdd': { label: 'Add predecessor', does: 'Make this gate wait for the gate you picked, after the lag you set, in the new version. A link that would make a loop is refused.', who: 'edit' },
+  'gates.rdetPredRm': { label: 'Remove predecessor', does: 'Stop this gate waiting for that one in the new version.', who: 'edit' },
   'gates.revGateDel': { label: 'Remove gate', does: 'Take this gate out of the new version. Undo brings it back.', who: 'edit' },
   'gates.revGateUndo': { label: 'Undo', does: 'Bring this gate back into the new version.', who: 'edit' },
   'gates.revAddWs': { label: 'Add workstream', does: 'Add a workstream to the new version.', who: 'edit' },

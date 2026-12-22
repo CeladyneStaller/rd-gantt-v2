@@ -95,3 +95,8 @@ Files: `mods/kpi/mod.js` (KPI.* API + MODS.kpi), `part-table.html` (the KPI tabl
       Models with their components, Key results, Stage-gates); one at a time; the lit chip again, or All, shows every
       one; a chip that hides the pick clears it; one kind alone gets no chips (`LINK_KINDS`, `linkKind`).
 - Tests: test/sc_lx_exec.js (Main), test/live/e2e.js "Layers across the apps".
+
+## Targets in Revise plan's draft (December 21, claude/revision-audit.md)
+- [x] `KPI.draftItems`, `draftTable`, `draftCounts`, `draftChanged`, `applyDraft` (mods/gates' Revise plan): a gate's targets as draft items (own, linked, from an order, pulled); the table marks New, Changed ("was ≤ 10 µV/h"), Will be removed (with its readings, what inherits from it and where that goes, borrowers, milestone feeds) and Undo; orders' and pulled rows are read-only with where they change.
+- [x] The target, override and link sheets take a draft ("Saved with the revision when you commit vN.", "Link in the draft"; no lock refusal there); a metric the draft already links isn't offered again.
+- [x] `detach`, `nextUp` and `unlinkRec` live here (mods/kr keeps thin wrappers), so Revise plan, the gate deletes and Revise OKR treat inheritors the same.

@@ -267,7 +267,7 @@ function execution() {
     s.c.closeMenus(); s.render();
     s.click('Durability screen, 500 h', { tag: 'button' });
     const e = s.vals.gates.shEdit;
-    s.eq('its sheet: plan fields read-only, status and passed date open', [e.pro, e.ro, e.canDelete, e.canAddPred, e.plkNote], [true, false, false, false, 'The plan is locked: its name, date, workstream, targets and predecessors change through Revise plan. Its passed date and status stay open.']);
+    s.eq('its sheet: plan fields read-only, status and passed date open', [e.pro, e.ro, e.canDelete, e.canAddPred, e.plkNote], [true, false, false, false, 'The plan is locked: its name, date, workstream, targets, predecessors, intention and gate ID change through Revise plan. Its passed date and status stay open.']);
     s.expect(e.plkNote);
     s.type('Planned date', '2026-12-30');                       // a stale or forced edit: not saved
     s.click('In progress', { within: 'Status' });
@@ -611,7 +611,8 @@ function sales() {
   s.step('Sales: a locked plan, Revise OKR on milestone steps (the Locked version first)', () => {
     locks(7); krTab();
     s.eq('chip', chip().label, 'Plan locked, v1');
-    s.ok(menuOf() && menuOf().lines[1].indexOf('stage-gates through Build revised plan') > 0, 'Sales says Build revised plan');
+    /* December 21 (R-3): Sales revises a locked plan's stage-gates in Revise plan too */
+    s.ok(menuOf() && menuOf().lines[1].indexOf('stage-gates through Revise plan, each with a reason') > 0, 'Sales says Revise plan');
     s.click('Revise OKR', { within: 'Key results' });
     s.eq('tagged as the tab tags them', s.vals.plk.shRv.krs.map((x) => x.tag), s.vals.kr.rows.map((x) => x.tag));
     s.eq('a milestone one first: KR-M1, then KR2', s.vals.plk.shRv.krs.map((x) => x.tag), ['KR-M1', 'KR2']);
@@ -631,8 +632,8 @@ function sales() {
   s.step('Sales: Build revised plan on a locked plan needs a reason and is recorded; compare in the sheet', () => {
     nav({ objId: BD, tab: 'gates' });
     s.ok(!s.has('Add gate'), 'no Add gate');
-    s.ok(!!s.vals.gates.tab.cu, 'BD has a revised plan active: its banner’s Revise re-commits');
-    s.click('Revise', { within: 'gates-panel' });
+    s.ok(!!s.vals.gates.tab.cu, 'BD has a revised plan active: its banner’s Build revised plan re-commits');
+    s.click('key:gates.cuRecommit', { within: 'gates-panel' });
     s.eq('the sheet asks why', [sheetKind(), s.vals.gates.shRec.locked], ['gates.recommit', true]);
     s.type('New commitment for ' + s.vals.gates.shRec.rows[0].label, '2026-11-13');
     s.click('Enact plan revision');
@@ -644,14 +645,15 @@ function sales() {
     s.click('Plan history', { within: 'gates-panel' });
     s.eq('rows', s.vals.plk.shHist.rows.map((x) => [x.v, x.tag, x.cmpLabel]), [['v3', 'Stage-gates', 'Compare to v2'], ['v2', 'Key results', 'Compare to v1'], ['v1', 'Locked', 'View']]);
     s.click('Compare to v2');
-    s.eq('compare', s.vals.plk.shCmp.lines.map((l) => l.t), ['Stage-gates', 'Interconnection study scoped: Nov 6, 2026 to Nov 13, 2026 (+7 days)']);
+    /* a Stage-gates version opens the stage-gate Compare, as in Execution (December 21) */
+    s.eq('compare', [sheetKind(), s.vals.gates.shCmp.lines.map((l) => l.t)], ['gates.cmp', ['Interconnection study scoped: Nov 6, 2026 to Nov 13, 2026 (+7 days)']]);
     s.c.closeAllSheets(); s.render();
     s.clean('sales revise plan');
   });
   s.step('Sales: who may build a revised plan on a locked plan', () => {
     signIn('maya@celadyne.com');
     nav({ objId: BD, tab: 'gates' });
-    s.ok(!s.has('Build revised plan'), 'not Maya');
+    s.ok(!s.has('Build revised plan', { within: 'gates-panel' }) && !s.has('Revise plan', { within: 'gates-panel' }), 'not Maya');
     signIn('sam@celadyne.com');
     nav({ objId: BD, tab: 'gates' });
     s.ok(!s.has('Build revised plan') || s.vals.gates.tab.cu, 'Sam: the active revision’s Revise instead');

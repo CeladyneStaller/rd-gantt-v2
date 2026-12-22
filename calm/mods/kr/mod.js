@@ -407,64 +407,10 @@ function krCommitCell(C, ctx) {
   krSetStepCompletion(C, ctx, cell.kr, cell.step, n);
 }
 
-/* the first KPI above a removed one that stays: a KPI linked to the removed one reports there instead (December 4) */
-function krNextUp(id, pool, gone) {
-  let cur = pool.find((x) => x.id === id);
-  const seen = new Set();
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    const lk = RD.linkOf(cur, pool);
-    if (lk.parent == null) return null;
-    const p = pool.find((x) => x.id === lk.parent);
-    if (!p) return null;
-    if (!gone.has(p.id)) return p;
-    cur = p;
-  }
-  return null;
-}
-const krSameTarget = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
-/* KPIs elsewhere that inherit from KPIs being removed: one whose removed KPI links higher up reports to the next KPI up
-   instead, keeping the target it showed (December 4: a gate's target linked to a key result's KPI keeps reporting to
-   the product); otherwise it keeps what it inherits and stands alone (the same result as today's "unlink", L4344).
-   KPIs that borrow a removed sample go back to their own readings. */
-function krDetach(doc, pool, goneIds) {
-  const gone = new Set(goneIds);
-  const goneGroups = new Set((doc.kpis || []).filter((k) => gone.has(k.id) && k.groupId && k.isDefiner).map((k) => k.groupId));
-  const fix = [];
-  (doc.kpis || []).forEach((m) => {
-    if (gone.has(m.id)) return;
-    const viaParent = m.linkParent != null && gone.has(m.linkParent);
-    const viaGroup = !viaParent && !!m.groupId && !m.isDefiner && goneGroups.has(m.groupId);
-    if (viaParent || viaGroup) fix.push(m);
-  });
-  /* resolve everything first (the pool still holds the KPIs being removed), then write */
-  const vals = fix.map((m) => {
-    const root = RD.rootOf(m, pool);
-    const shown = RD.effTarget(m, pool);
-    const next = m.linkParent != null && gone.has(m.linkParent) ? krNextUp(m.linkParent, pool, gone) : null;
-    return { m: m, root: root, shown: shown, next: next, inherits: next ? RD.effTarget(next, pool) : null, name: RD.kpiName(m, pool), direction: RD.kpiDirection(m, pool), unit: RD.kpiUnit(m, pool) };
-  });
-  vals.forEach((v) => {
-    const m = v.m, root = v.root;
-    if (v.next) {
-      m.linkParent = v.next.id;
-      if (m.target == null && m.linkType !== 'direct' && !krSameTarget(v.inherits, v.shown)) m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
-      return;
-    }
-    m.name = v.name; m.direction = v.direction; m.unit = v.unit;
-    m.target = v.shown != null && typeof v.shown === 'object' ? K.clone(v.shown) : v.shown;
-    if (root && root !== m) {
-      if (root.targetType) m.targetType = root.targetType;
-      if (root.targetType === 'statistical') { m.statistic = root.statistic || 'average'; m.readCount = root.readCount == null ? '' : root.readCount; }
-      if (m.direction === 'range' && root.rangeSpec && root.target === v.shown) m.rangeSpec = K.clone(root.rangeSpec);
-    }
-    m.groupId = null; m.isDefiner = true;
-    if (m.linkParent != null) { m.linkParent = null; delete m.linkType; delete m.linkPriority; }
-  });
-  let borrowers = 0;
-  (doc.kpis || []).forEach((k) => { if (!gone.has(k.id) && k.readsFrom && gone.has(k.readsFrom)) { delete k.readsFrom; borrowers++; } });
-  return { members: fix.length, relinked: vals.filter((v) => v.next).length, borrowers: borrowers };
-}
+/* the first KPI above a removed one that stays, and KPIs that inherit from KPIs being removed (December 4). Since
+   December 21 they live in mods/kpi (KPI.nextUp, KPI.detach), so a stage-gate revision detaches the same way. */
+function krNextUp(id, pool, gone) { return KPI.nextUp(id, pool, gone); }
+function krDetach(doc, pool, goneIds) { return KPI.detach(doc, pool, goneIds); }
 function krImpact(C, ctx, ids) {
   const doc = ctx.doc;
   const pool = krPool(C, ctx);

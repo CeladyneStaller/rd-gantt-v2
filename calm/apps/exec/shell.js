@@ -364,6 +364,8 @@ function shellSetFilter(C, ctx, patch) {
 }
 function shellOpenRevise(C, ctx) {
   if (!C.guard()) return;
+  /* Sales: the head's button is Build revised plan, the quick re-date; Revise plan is on the Stage-gates tab (December 21) */
+  if (APP === 'sales' && typeof GATES !== 'undefined' && GATES && typeof GATES.openRecommit === 'function') { GATES.openRecommit(C, C.ctx || ctx); return; }
   if (typeof GATES !== 'undefined' && GATES && typeof GATES.openRevise === 'function') { GATES.openRevise(C, C.ctx || ctx); return; }
   C.toast('The revise-plan editor is not in this build yet.', 'info');
 }
@@ -1746,7 +1748,7 @@ function shellHeadVM(C, ctx) {
     } : rev ? {
       k: 'plan-active', cls: 'note shl-notes', warn: false,
       text: (rev.v ? 'Revised plan v' + rev.v : 'Revised plan') + ' active since ' + F.dayAuto(rev.day, td) + '. Delays before it are part of the plan; only new slips count.',
-      btn: 'Revise', btnCls: 'btn sm'
+      btn: APP === 'sales' ? 'Build revised plan' : 'Revise', btnCls: 'btn sm'
     } : null,
     canRevise: !ro,
     revise: () => shellOpenRevise(C, ctx)

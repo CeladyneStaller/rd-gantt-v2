@@ -99,6 +99,7 @@
         <div class="hint">{{kpi.lk.relHint}}</div>
         <sc-if value="{{kpi.lk.hasPrio}}" hint-placeholder-val="{{true}}"><div class="hint">{{kpi.lk.pickedText}} {{kpi.lk.prio}}</div></sc-if>
         <sc-if value="{{kpi.lk.hasOwn}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="status" data-k="kpi-lk-own">{{kpi.lk.ownText}}</div></sc-if>
+        <sc-if value="{{kpi.lk.isDraft}}" hint-placeholder-val="{{false}}"><div class="hint" data-k="kpi-lk-draft">{{kpi.lk.draftHint}}</div></sc-if>
         <sc-if value="{{kpi.lk.canClear}}" hint-placeholder-val="{{false}}"><label class="check" data-k="kpi-lk-clr"><input class="cb" type="checkbox" checked="{{kpi.lk.clr}}" onChange="{{kpi.lk.onClr}}"><span>{{kpi.lk.clrLabel}}</span></label></sc-if>
       </section>
     </sc-if>
@@ -107,7 +108,7 @@
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err" role="alert">{{ui.sheetErr}}</span></sc-if>
     <span class="push"></span>
     <button data-help="ui.cancel" class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>
-    <button data-help="kpi.lkLink" class="btn pri" type="button" onClick="{{kpi.lk.link}}" disabled="{{!kpi.lk.canLink}}">Link</button>
+    <button data-help="kpi.lkLink" class="btn pri" type="button" onClick="{{kpi.lk.link}}" disabled="{{!kpi.lk.canLink}}">{{kpi.lk.linkLabel}}</button>
   </div>
 </sc-if>
 
@@ -131,10 +132,11 @@
         </div>
         <div class="hint">Leave both blank to inherit the range.</div>
       </sc-if>
+      <sc-if value="{{kpi.ov.isDraft}}" hint-placeholder-val="{{false}}"><div class="hint" data-k="kpi-ov-draft">{{kpi.ov.draftHint}}</div></sc-if>
     </sc-if>
   </div>
   <div class="sh-foot">
-    <sc-if value="{{kpi.ov.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="kpi.ovDel" class="btn danger" type="button" onClick="{{kpi.ov.del}}">{{kpi.ov.delLabel}}</button><button data-help="kpi.ovUnlink" class="btn" type="button" onClick="{{kpi.ov.unlink}}">Unlink</button></sc-if>
+    <sc-if value="{{kpi.ov.canEdit}}" hint-placeholder-val="{{true}}"><button data-help="kpi.ovDel" class="btn danger" type="button" onClick="{{kpi.ov.del}}">{{kpi.ov.delLabel}}</button><sc-if value="{{kpi.ov.canUnlink}}" hint-placeholder-val="{{true}}"><button data-help="kpi.ovUnlink" class="btn" type="button" onClick="{{kpi.ov.unlink}}">Unlink</button></sc-if></sc-if>
     <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><span class="err" role="alert">{{ui.sheetErr}}</span></sc-if>
     <span class="push"></span>
     <button data-help="ui.cancel" class="btn" type="button" onClick="{{ui.closeSheet}}">Cancel</button>

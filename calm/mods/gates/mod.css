@@ -75,3 +75,12 @@
   .gates-state,.gates-ready,.gates-done{width:auto}
 }
 @media (prefers-reduced-motion: reduce){.gates-chev{transition:none}}
+
+/* Revise plan (December 21): what the draft changes on a gate, and its details sheet */
+.gates-rp-chg{grid-column:3 / -1;margin-top:-2px}
+.gates-rdet-pred{align-items:flex-end;padding:4px 0;border-bottom:1px solid var(--line)}
+.gates-rdet-lag{width:96px;flex:0 0 auto}
+/* Compare's lines (December 21): .top is also the page's top bar; a line keeps its tag and wraps its words beside it */
+.row.top.gates-cmp{min-height:0;flex-wrap:nowrap;padding:6px 0;background:none;border-bottom:0;position:static;z-index:auto}
+.row.top.gates-cmp>.grow{flex:1 1 0}
+.row.top.gates-cmp>.tag{flex:none}

@@ -103,3 +103,11 @@ button.kpi-val:hover{border-bottom-color:var(--accent);color:var(--accent-ink)}
 .kpi-lkf-l{font-size:12.5px;color:var(--ink-2);margin-right:2px}
 .kpi-lkf-n{font-variant-numeric:tabular-nums;opacity:.62;margin-left:1px}
 .chip.on .kpi-lkf-n{opacity:.8}
+
+/* Revise plan's draft of a gate's targets (December 21): what changed, what goes */
+.kpi-row.draft.chg td.kpi-crit > span:first-child{font-weight:600}
+.kpi-row.draft.del td{color:var(--muted)}
+.kpi-row.draft.del .kpi-nm,.kpi-row.draft.del td.kpi-crit > span:first-child{text-decoration:line-through}
+.kpi-was{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi-drn{font-size:12px;line-height:1.4;color:var(--muted);margin-top:3px;max-width:420px;white-space:normal}
+.kpi-drn.tx-bad{color:var(--bad)}

@@ -9,6 +9,13 @@ HELP.words({
     find: 'post a reading, check in, update a kpi, enter a value, add a reading', page: ['gates', 'krs'], group: { gates: 'A gate', krs: 'Its KPIs' }, open: 'kr.row' },
   'kpi.prov': { label: 'Analysis', does: 'See which Analysis Portal run these readings came from: the sample, the test conditions and the date.', page: 'krs', group: 'Its KPIs', open: 'kr.row' },
   'kpi.menu': { label: 'More for this KPI', does: 'Edit the KPI, see all its readings, or delete it.', who: 'edit', page: 'krs', group: 'Its KPIs', open: 'kr.row' },
+  /* a gate's targets in Revise plan's draft (December 21): nothing saves until the revision commits */
+  'kpi.dEdit': { label: 'Edit target', does: 'Change this target in the draft: its name, type, value and unit. It’s saved with the revision when you commit.', who: 'edit' },
+  'kpi.dOverride': { label: 'Edit override', does: 'Change, in the draft, the name and target this gate uses in place of the ones it inherits.', who: 'edit' },
+  'kpi.dUnlink': { label: 'Unlink', does: 'Unlink this target when the revision commits: it keeps what it shows now, its own from then on.', who: 'edit' },
+  'kpi.dKeep': { label: 'Keep it linked', does: 'Take back the unlink: the target stays linked when the revision commits.', who: 'edit' },
+  'kpi.dRemove': { label: 'Remove target', does: 'Remove this target when the revision commits, with its readings. KPIs that inherit from it keep what they show.', who: 'edit' },
+  'kpi.draftUndo': { label: 'Undo', does: 'Keep this target: take back its removal from the draft.', who: 'edit' },
   'kpi.miEdit': { label: 'Edit KPI', does: 'Change the KPI’s name, target, unit and sample size.', who: 'edit' },
   'kpi.miEditTarget': { label: 'Edit target', does: 'Change what this gate needs: the KPI, its target value and unit.', who: 'edit' },
   'kpi.miReadings': { label: 'Readings', does: 'Every reading in this KPI’s sample, who posted it and when. Add or remove readings here.', who: 'edit' },
@@ -47,7 +54,7 @@ HELP.words({
     off: 'Read-only view: open the app without ?readonly to change it.' },
   'kpi.rangeEntry': { label: 'Range as', does: 'Give the band as a minimum and a maximum, or as an average with a width in %.', off: 'Read-only view: open the app without ?readonly to change it.' },
   'kpi.tgDel': { label: 'Delete', does: 'Delete this KPI or target and its readings. It asks first, and says what else stops reading it.', who: 'edit' },
-  'kpi.tgSave': { label: 'Save', does: 'Save the KPI or target. The key result, the gate and the objective rescore at once.', who: 'edit',
+  'kpi.tgSave': { label: 'Save', does: 'Save the KPI or target. The key result, the gate and the objective rescore at once. In Revise plan it goes into the draft, saved when the revision commits.', who: 'edit',
     off: 'Read-only view: open the app without ?readonly to change it.' },
 
   /* linking to a metric higher up */

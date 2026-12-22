@@ -39,7 +39,7 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 
 ## What a lock covers (L-1, L-2, L-6, L-7, L-8, N-4, N-5, N-7)
 - [x] Key results: no Add key result, no Edit, Duplicate or Delete, no Add KPI or Link a metric, no Edit KPI, Edit override, Unlink or Delete KPI, no Add steps; a KPI's name no longer opens its editor. Progress, readings, steps done and Connect data stay. Revise OKR, by its owners, its division's lead, the CTO and the CEO (L-1).
-- [x] Stage-gates: no Add gate or workstream, no gate Duplicate or Delete, no renaming, chaining or reordering workstreams, no targets added; Mark complete, a passed date, status, readings and Connect data stay. Revise plan (Execution) and Build revised plan or its Revise (Sales) need a reason and record a Stage-gates version.
+- [x] Stage-gates: no Add gate or workstream, no gate Duplicate or Delete, no renaming, chaining or reordering workstreams, no targets added; Mark complete, a passed date, status, readings and Connect data stay. Revise plan (Execution and, since December 21, Sales: targets, predecessors, intention and gate ID in its draft) and Build revised plan (Sales) need a reason and record a Stage-gates version.
 - [~] The gate sheet on a locked objective: its name, intention, id, workstream, planned date, targets, predecessors and commitment are read-only; its passed date and status save (the boards didn't show the sheet).
 - [x] The objective: a change to its statement, quarter, planned dates or owners in Edit objective needs a reason and records an Objective version; it says what it records and, when the dates take it into a new quarter, when it re-opens and locks again (L-8, N-4). Other fields save as before.
 - [x] The Gantt: a locked objective's bar doesn't drag and has no Week earlier or later; its details say why (N-5).
@@ -66,6 +66,11 @@ Legend: `[x]` done, `[~]` changed (why), `[ ]` not done (why).
 - [x] Execution and Sales write their own division documents and the portfolio (records) as before.
 - [~] Planning writes a division's document for the lock's versions alone (Lock now, Lock a quarter now, Lock again, Edit objective, Delete), merging on a 412; versions both sides added are kept, Planning's renumbered after the other editor's.
 - [x] The broker's engine (`broker/rdcore.js`): redeploy it with this build, or the Hub's schedules count Locked and Key results versions as revisions.
+
+## December 21 (claude/revision-audit.md)
+- [x] `PLK.revWord`/`revHere`: Sales says and offers Revise plan on a locked plan; My Projects and Orders say "Revise plan, in Execution or Sales".
+- [x] `PLK.detailChips`, `detailLines`, `kpiOf`: Plan history's chips and both Compares from `RD.diffGateDetails`; `planChanged` counts a change in a gate's details alone (an order into a locked plan records From orders for it).
+- [x] Revise OKR keeps a range entered as an average ± width % in that form.
 
 ## Not done
 - [ ] The Hub shows nothing of the lock (it reads the plan through the broker's engine; no screen there asked for it).

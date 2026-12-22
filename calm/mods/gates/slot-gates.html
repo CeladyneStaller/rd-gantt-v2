@@ -12,7 +12,7 @@
         <button data-help="gates.addWs" class="btn sm" type="button" onClick="{{gates.tab.addWs}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add workstream</button>
         <button data-help="gates.addGate" class="btn sm pri" type="button" onClick="{{gates.tab.addGate}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add gate</button>
       </sc-if>
-      <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><sc-if value="{{plk.gates.locked}}" hint-placeholder-val="{{false}}"><button data-help="gates.lockHist" class="btn sm q" type="button" onClick="{{plk.gates.hist}}">Plan history</button><sc-if value="{{plk.gates.canRevise}}" hint-placeholder-val="{{true}}"><button data-help="gates.lockRevise" class="btn sm pri" type="button" onClick="{{plk.gates.revise}}">Revise plan</button></sc-if></sc-if></sc-if>
+      <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><sc-if value="{{plk.gates.locked}}" hint-placeholder-val="{{false}}"><button data-help="gates.lockHist" class="btn sm q" type="button" onClick="{{plk.gates.hist}}">Plan history</button><!--@if sales--><sc-if value="{{gates.tab.canRecommitLk}}" hint-placeholder-val="{{false}}"><button data-help="gates.recommit" class="btn sm" type="button" onClick="{{gates.tab.recommit}}">Build revised plan</button></sc-if><!--@endif--><sc-if value="{{plk.gates.canRevise}}" hint-placeholder-val="{{true}}"><button data-help="gates.lockRevise" class="btn sm pri" type="button" onClick="{{plk.gates.revise}}">Revise plan</button></sc-if></sc-if></sc-if>
     </div>
   </div>
   <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><div class="plk-notewrap"><div class="{{plk.gates.noteCls}}" data-k="plk-gatenote"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{plk.gates.note}}</span></div></div></sc-if>
@@ -24,7 +24,7 @@
         <div class="col g2 grow"><span class="strong">Revised plan active</span><span>{{gates.tab.cu.text}}</span></div>
         <sc-if value="{{gates.tab.cu.canEdit}}" hint-placeholder-val="{{true}}">
           <div class="row g4">
-            <button data-help="gates.cuRevise" class="btn sm" type="button" onClick="{{gates.tab.cu.revise}}">Revise</button>
+            <!--@if sales--><button data-help="gates.cuRecommit" class="btn sm" type="button" onClick="{{gates.tab.cu.revise}}">Build revised plan</button><!--@else--><button data-help="gates.cuRevise" class="btn sm" type="button" onClick="{{gates.tab.cu.revise}}">Revise</button><!--@endif-->
             <button data-help="gates.cuClear" class="btn sm q" type="button" onClick="{{gates.tab.cu.clear}}">Clear plan</button>
           </div>
         </sc-if>

@@ -1550,7 +1550,7 @@ const LIVE = false;
 const PRACTICE = true;   /* a practice copy (help's patch 2): standalone.py --practice */
 /* ================= engine: the live apps' rdcore.js, unchanged */
 const RD = (function () { var module = { exports: {} };
-/* ==RDCORE_START== sha256:ae9ec6bb358997a7 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
+/* ==RDCORE_START== sha256:6882187844ea8566 — rdcore.js, inlined by calm/build.py; edit rdcore.js instead */
 /* ============================================================================
    Unified R&D Suite — Shared Core (frozen spec v1.3)
    Pure logic only. No DOM, no network. Runs headless in Node and injects into
@@ -4517,18 +4517,33 @@ const RD = (function () { var module = { exports: {} };
       .map(function (s) { var x = { id: s.id, name: s.name || '', order: s.order || 0 }; if (s.orderId) x.orderId = s.orderId; return x; })
       .sort(function (a, b) { return a.order - b.order; });
     var kpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'stageGate'; });
+    var edges = ((exec && exec.stageGateEdges) || []).filter(function (e) { return !!e; });
     var gates = ((exec && exec.stageGates) || [])
       .filter(function (g) { return g && g.objectiveId === objId; })
       .map(function (g, i) {
+        /* a target's own fields, and since December 21 its type and link (Plan history tells a changed range, unit or
+           type, and a linked target's override, from an unchanged one) */
         var links = kpis.filter(function (k) { return k.hostId === g.id; })
           .map(function (k) {
-            return { kpiId: k.id, name: k.name || '', direction: k.direction || '',
-                     target: (k.target == null ? null : k.target), unit: k.unit || '' };
+            var y = { kpiId: k.id, name: k.name || '', direction: k.direction || '',
+                      target: (k.target == null ? null : k.target), unit: k.unit || '', type: k.targetType || '' };
+            y.linked = k.linkParent != null || (!!k.groupId && !k.isDefiner);   // a member of a group reads its definer's
+            if (k.linkParent != null) y.parent = k.linkParent;
+            if (k.localName != null && String(k.localName).trim() !== '') y.local = String(k.localName);
+            if (k.orderId) y.orderId = k.orderId;
+            return y;
           });
         var x = { id: g.id, setId: g.setId || null, name: g.name || '',
                  plannedDate: (g.plannedDate == null ? null : g.plannedDate),
                  actualDate: (g.actualDate == null ? null : g.actualDate),
-                 order: (g.order == null ? i : g.order), kpis: links };
+                 order: (g.order == null ? i : g.order), kpis: links,
+                 /* December 21: the rest of a gate's plan, which Revise plan now revises: its intention, gate id,
+                    committed date and predecessors (with lag) */
+                 intention: g.intention || '', gid: g.gate_id || '',
+                 committed: (g.baselineDate == null ? null : g.baselineDate),
+                 preds: edges.filter(function (e) { return e.toGate === g.id; })
+                   .map(function (e) { return { from: e.fromGate, lag: Number(e.lagDays) || 0 }; })
+                   .sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); }) };
         if (g.orderId) x.orderId = g.orderId;   // a gate an order made: Plan history names the order (plan lock, December 8)
         return x;
       })
@@ -4559,16 +4574,76 @@ const RD = (function () { var module = { exports: {} };
   function gatesById(snap){
     var m = {}; ((snap && snap.gates) || []).forEach(function (g) { m[g.id] = g; }); return m;
   }
+  /* a gate's targets as one comparable key: each target by value (a range {lo, hi} too, December 21: it read
+     "[object Object]" before, so a changed range never counted), its direction and unit, and its type when the
+     snapshot holds it (snapshots from before December 21 don't) */
   function kpiKeyOf(g){
     return (g.kpis || []).map(function (k) {
-      return k.kpiId + '@' + (k.target == null ? '' : k.target) + (k.direction || '');
+      return k.kpiId + '@' + JSON.stringify(k.target == null ? null : k.target) + '|' + (k.direction || '') + '|' + (k.unit || '') +
+        (k.type != null ? '|' + k.type : '');
     }).sort().join(',');
+  }
+  /* did a kept gate's targets change? Types compare only when both snapshots record them */
+  function sameTargetsOf(o, g){
+    var typed = function (x) { return (x.kpis || []).every(function (k) { return k.type != null; }); };
+    if (typed(o) && typed(g)) return kpiKeyOf(o) === kpiKeyOf(g);
+    var bare = function (x) { return { kpis: (x.kpis || []).map(function (k) { return { kpiId: k.kpiId, target: k.target, direction: k.direction, unit: k.unit }; }) }; };
+    return kpiKeyOf(bare(o)) === kpiKeyOf(bare(g));
   }
   /* What changed between two snapshots. A gate counts once, under the most significant thing that
      happened to it: removed > added > moved > retargeted > renamed.
      Workstreams too (November 24), when both snapshots list them: wsAdded and wsRemoved each with the gates that
      came or went with it, wsRenamed, and wsMoved, a gate kept in the plan that changed workstream (also counted
      under its own change above, if it had one). */
+  /* December 21: what changed on each gate kept in the plan, in full, for Plan history's Compare and its chips:
+     every target (added, removed, changed: its value, direction, unit, type or a linked target's override and link;
+     unlinked; renamed), the committed date, predecessors and their lag, the intention and the gate id. Types, links,
+     and the gate's other fields count only when both snapshots record them (snapshots from before December 21
+     don't). Gates with none of these changes are left out; a moved or renamed gate is diffPlanSnapshots'. */
+  function diffGateDetails(from, to){
+    var a = gatesById(from), b = gatesById(to), out = [];
+    var has = function (x, f) { return !!x && Object.prototype.hasOwnProperty.call(x, f); };
+    var nameOf = function (k) { return (k && (k.local || k.name)) || ''; };
+    /* the name a target compares by: its local name only when both snapshots can hold one */
+    var cmpName = function (k, full) { return (k && ((full && k.local) || k.name)) || ''; };
+    /* what a target asks for; with full (both snapshots record types and links) its type and what it links to too */
+    var ask = function (k, full) {
+      return JSON.stringify([k.target == null ? null : k.target, k.direction || '', k.unit || '',
+        full ? (k.type || '') : '', full ? (k.linked ? 'L' + (k.parent == null ? '' : String(k.parent)) : '-') : '']);
+    };
+    ((to && to.gates) || []).forEach(function (g) {
+      var o = a[g.id];
+      if (!o) return;
+      var d = { id: g.id, name: g.name || '', targets: [], committed: null, preds: null, intention: null, gid: null };
+      var was = {}; (o.kpis || []).forEach(function (k) { was[k.kpiId] = k; });
+      var now = {}; (g.kpis || []).forEach(function (k) { now[k.kpiId] = k; });
+      (g.kpis || []).forEach(function (k) {
+        var p = was[k.kpiId];
+        if (!p) { d.targets.push({ kpiId: k.kpiId, name: nameOf(k), kind: 'added', to: k }); return; }
+        var full = has(p, 'type') && has(k, 'type');
+        if (full && p.linked && !k.linked) d.targets.push({ kpiId: k.kpiId, name: nameOf(k) || nameOf(p), kind: 'unlinked', from: p, to: k });
+        else if (ask(p, full) !== ask(k, full)) d.targets.push({ kpiId: k.kpiId, name: nameOf(k) || nameOf(p), kind: 'changed', from: p, to: k });
+        else if (cmpName(p, full) !== cmpName(k, full)) d.targets.push({ kpiId: k.kpiId, name: nameOf(k), kind: 'renamed', from: p, to: k });
+      });
+      (o.kpis || []).forEach(function (k) { if (!now[k.kpiId]) d.targets.push({ kpiId: k.kpiId, name: nameOf(k), kind: 'removed', from: k }); });
+      if (has(o, 'committed') && has(g, 'committed') && (o.committed == null ? null : o.committed) !== (g.committed == null ? null : g.committed)) {
+        d.committed = { from: o.committed == null ? null : o.committed, to: g.committed == null ? null : g.committed };
+      }
+      if (has(o, 'preds') && has(g, 'preds')) {
+        var pa = {}, pb = {};
+        (o.preds || []).forEach(function (e) { pa[e.from] = Number(e.lag) || 0; });
+        (g.preds || []).forEach(function (e) { pb[e.from] = Number(e.lag) || 0; });
+        var added = Object.keys(pb).filter(function (f) { return !has(pa, f); }).map(function (f) { return { from: f, lag: pb[f] }; });
+        var removed = Object.keys(pa).filter(function (f) { return !has(pb, f); }).map(function (f) { return { from: f, lag: pa[f] }; });
+        var lag = Object.keys(pb).filter(function (f) { return has(pa, f) && pa[f] !== pb[f]; }).map(function (f) { return { from: f, lagFrom: pa[f], lagTo: pb[f] }; });
+        if (added.length || removed.length || lag.length) d.preds = { added: added, removed: removed, lag: lag };
+      }
+      if (has(o, 'intention') && has(g, 'intention') && (o.intention || '') !== (g.intention || '')) d.intention = { from: o.intention || '', to: g.intention || '' };
+      if (has(o, 'gid') && has(g, 'gid') && (o.gid || '') !== (g.gid || '')) d.gid = { from: o.gid || '', to: g.gid || '' };
+      if (d.targets.length || d.committed || d.preds || d.intention || d.gid) out.push(d);
+    });
+    return out;
+  }
   function diffPlanSnapshots(from, to){
     var a = gatesById(from), b = gatesById(to);
     var out = { added: [], removed: [], moved: [], retargeted: [], renamed: [], reordered: false,
@@ -4608,7 +4683,7 @@ const RD = (function () { var module = { exports: {} };
                          deltaDays: (o.plannedDate != null && g.plannedDate != null) ? (g.plannedDate - o.plannedDate) : null });
         return;
       }
-      if (kpiKeyOf(o) !== kpiKeyOf(g)) { out.retargeted.push({ id: id, name: g.name }); return; }
+      if (!sameTargetsOf(o, g)) { out.retargeted.push({ id: id, name: g.name }); return; }
       if ((o.name || '') !== (g.name || '')) out.renamed.push({ id: id, from: o.name, to: g.name });
     });
     var ao = ((from && from.gates) || []).map(function (g) { return g.id; }).filter(function (id) { return !!b[id]; });
@@ -6962,7 +7037,7 @@ const RD = (function () { var module = { exports: {} };
     planRevision: planRevision, planRevisionDay: planRevisionDay,
     planVersionsOf: planVersionsOf, latestPlanVersion: latestPlanVersion,
     nextPlanVersionNumber: nextPlanVersionNumber, capturePlanSnapshot: capturePlanSnapshot,
-    diffPlanSnapshots: diffPlanSnapshots, gateVersionMarks: gateVersionMarks,
+    diffPlanSnapshots: diffPlanSnapshots, diffGateDetails: diffGateDetails, gateVersionMarks: gateVersionMarks,
     planVersionSummary: planVersionSummary,
     milestoneState: milestoneState, milestonePaused: milestonePaused,
     commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted, ownOut: ownOut,

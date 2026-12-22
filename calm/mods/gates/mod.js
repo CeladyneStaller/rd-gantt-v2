@@ -6,7 +6,8 @@
    simple per-gate re-commit ("Build revised plan").
 
    Public (other modules and the shell call these):
-     GATES.openRevise(C, ctx)        Execution: "Revise plan"; Sales: "Build revised plan"
+     GATES.openRevise(C, ctx)        "Revise plan": Execution, and Sales on a locked plan (December 21)
+     GATES.openRecommit(C, ctx)      Sales: "Build revised plan"
      GATES.openGate(C, ctx, gateId)  go to the gate's objective, Stage-gates tab, open its sheet
      GATES.label(doc, gateId)        'SG-A1' (workstream letter + due-date position), as today
      MODS.gates.api === GATES (for scenario tests)
@@ -208,6 +209,16 @@ function gxReadersText(C, doc, ids) {
   const r = typeof C.srcReadersText === 'function' ? C.srcReadersText(ks) : { text: '', n: 0 };
   const whose = ids.length === 1 ? 'its' : 'their';
   return r.n ? r.text + (r.n === 1 ? ' reads' : ' read') + ' its value from ' + (ks.length === 1 ? whose + ' target' : 'one of ' + whose + ' targets') + ' and will stop. ' : '';
+}
+/* KPIs that inherit from these gates' targets report to the next KPI up, or keep what they show (December 21, no
+   fork: the tab's Delete gate and Delete workstream and Revise plan, as Revise OKR does). The pool is the page's KPIs
+   as they stood before the change. */
+function gxPool(C, ctx) { return typeof KPI !== 'undefined' && KPI && typeof KPI.pool === 'function' ? KPI.pool(C, ctx) : []; }
+function gxDetach(doc, pool, gateIds) {
+  if (typeof KPI === 'undefined' || !KPI || typeof KPI.detach !== 'function') return;
+  const ids = {}; gateIds.forEach((i) => { ids[i] = 1; });
+  const gone = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && ids[k.hostId]).map((k) => k.id);
+  if (gone.length) KPI.detach(doc, pool, gone);
 }
 function gxLossText(doc, ids, quiet) {
   const idset = {}; ids.forEach((i) => { idset[i] = 1; });
@@ -411,10 +422,12 @@ function gxDeleteGate(C, ctx, gid) {
   if (gxLockRefuse(C, ctx, g.objectiveId)) return;
   C.confirm({
     title: 'Delete this gate?',
-    body: gxLabel(ctx.doc, gid) + ' ' + (g.name || '') + ' is deleted with its ' + gxLossText(ctx.doc, [gid]) + '. ' + gxReadersText(C, ctx.doc, [gid]) + 'This cannot be undone.',
+    body: gxLabel(ctx.doc, gid) + ' ' + (g.name || '') + ' is deleted with its ' + gxLossText(ctx.doc, [gid]) + '. ' + gxReadersText(C, ctx.doc, [gid]) +
+      (gxInheritText(C, ctx, ctx.doc, [gid]) ? F.cap(gxInheritText(C, ctx, ctx.doc, [gid])) + '. ' : '') + 'This cannot be undone.',
     ok: 'Delete gate', danger: true,
     onOk: () => {
-      const ok = gxMutDoc(C, ctx, (doc) => { if (!gxGate(doc, gid)) return false; gxRemoveGates(doc, [gid]); }, 'Gate deleted.');
+      const pool = gxPool(C, ctx);
+      const ok = gxMutDoc(C, ctx, (doc) => { if (!gxGate(doc, gid)) return false; gxDetach(doc, pool, [gid]); gxRemoveGates(doc, [gid]); }, 'Gate deleted.');
       if (ok) {
         const top = C.sheet();
         if (top && top.kind.indexOf('gates.') === 0 && top.data && top.data.id === gid) C.closeAllSheets();
@@ -524,7 +537,9 @@ function gxApplyWsDel(C, ctx) {
     if (ok) C.closeAllSheets();
     return;
   }
+  const pool = gxPool(C, ctx);
   const ok = gxMutDoc(C, ctx, (dd) => {
+    gxDetach(dd, pool, ids);
     gxRemoveGates(dd, ids);
     dd.stageGateSets = (dd.stageGateSets || []).filter((s) => s.id !== setId);
   }, 'Workstream and ' + F.plural(ids.length, 'stage-gate') + ' deleted.');
@@ -564,20 +579,55 @@ function gxToggleChain(C, ctx, setId) {
 }
 
 /* ---- plan revision (Execution): today's rpOpen / rpRender / rpCommit, held in gates_rp until Commit ---- */
+/* the number the revision commits as: after the Locked version still to be written, when there is one (December 21:
+   the draft said v3 and committed v4 on a time lock) */
+function gxNextV(C, doc, objId) {
+  const vs = RD.planVersionsOf(doc, objId);
+  const lockObj = typeof PLK !== 'undefined' ? PLK.obj(C, objId) : null;
+  const st = lockObj ? PLK.state(C, lockObj, C.D.today) : null;
+  const base0 = !!(st && st.locked) && !PLK.recorded(vs, st);
+  return vs.length ? RD.nextPlanVersionNumber(doc, objId) + (base0 ? 1 : 0) : 2;
+}
+/* KPIs that inherit from these gates' targets, or borrow their samples: when the gates go they keep what they show */
+function gxInheritText(C, ctx, doc, gateIds) {
+  if (typeof KPI === 'undefined' || !KPI || typeof KPI.pool !== 'function') return '';
+  const ids = {}; gateIds.forEach((i) => { ids[i] = 1; });
+  const mine = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && ids[k.hostId]);
+  if (!mine.length) return '';
+  const set = {}, grp = {};
+  mine.forEach((k) => { set[k.id] = 1; if (k.groupId && k.isDefiner) grp[k.groupId] = 1; });
+  const kids = KPI.pool(C, ctx).filter((k) => k && !set[k.id] && ((k.linkParent != null && set[k.linkParent]) || (k.readsFrom && set[k.readsFrom]) || (k.groupId && !k.isDefiner && grp[k.groupId])));
+  if (!kids.length) return '';
+  return kids.length === 1 ? '1 KPI that inherits from its targets keeps what it shows' : kids.length + ' KPIs that inherit from its targets keep what they show';
+}
+function gxPredsOf(doc, gateId) {
+  return ((doc && doc.stageGateEdges) || []).filter((e) => e && e.toGate === gateId)
+    .map((e) => ({ from: e.fromGate, lag: Number(e.lagDays) || 0 })).sort((a, b) => String(a.from).localeCompare(String(b.from)));
+}
+/* Revise plan (December 21, R-1 to R-5): the draft holds every gate's targets (existing gates too), its predecessors,
+   intention and gate id; nothing is saved until Commit, on locked and unlocked plans alike. Sales opens the same draft
+   on a locked plan (R-3); its Build revised plan stays the quick re-date (gxOpenRecommit). */
 function gxOpenRevise(C, ctx) {
   if (!C.guard()) return;
   if (!ctx || !ctx.objId) return;
   if (gxLocked(C, ctx) && !PLK.canRevise(C, ctx, PLK.ctxObj(C, ctx))) { C.toast('The plan is locked: only its owners, its division’s lead, the CTO and the CEO can revise it.', 'info'); return; }
-  if (APP === 'sales') { gxOpenRecommit(C, ctx); return; }
   const doc = ctx.doc, objId = ctx.objId;
   /* workstreams too (November 24): renamed, added (isNew) or removed (del) in the draft; name0 is the name it opened with */
   const sets = gxSetsOf(doc, objId).map((s) => ({ id: s.id, name: s.name || '', name0: s.name || '', isNew: false, del: false }));
-  const gates = gxGatesOf(doc, objId).slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map((g, i) => ({
-    id: g.id, setId: g.setId || null, ws0: g.setId || null, name: g.name || '', planned: g.plannedDate == null ? null : g.plannedDate,
-    passed: g.actualDate != null, order: g.order == null ? i : g.order, del: false, isNew: false, targets: []
-  }));
+  const hasK = typeof KPI !== 'undefined' && KPI && typeof KPI.draftItems === 'function';
+  const gates = gxGatesOf(doc, objId).slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map((g, i) => {
+    const preds = gxPredsOf(doc, g.id);
+    return {
+      id: g.id, setId: g.setId || null, ws0: g.setId || null, name: g.name || '', planned: g.plannedDate == null ? null : g.plannedDate,
+      planned0: g.plannedDate == null ? null : g.plannedDate, base: g.baselineDate == null ? null : g.baselineDate,
+      passed: g.actualDate != null, order: g.order == null ? i : g.order, del: false, isNew: false,
+      targets: hasK ? KPI.draftItems(doc, g.id) : [],
+      intention: g.intention || '', intention0: g.intention || '', gid: g.gate_id || '', gid0: g.gate_id || '',
+      preds: preds, preds0: JSON.stringify(preds)
+    };
+  });
   const obj = ((ctx.P && ctx.P.objectives) || []).find((o) => o.id === objId);
-  const v = RD.nextPlanVersionNumber(doc, objId) + (RD.planVersionsOf(doc, objId).length ? 0 : 1);
+  const v = gxNextV(C, doc, objId);
   C.setState({ gates_rp: { objId: objId, docKey: ctx.docKey, sets: sets, gates: gates, finish: obj && obj.plannedEnd != null ? obj.plannedEnd : null, reason: '', v: v, seq: 0 } });
   C.openSheet('gates.revise', { objId: objId }, {});
 }
@@ -682,7 +732,8 @@ function gxRpAdd(C, setId) {
   if (!rp) return;
   const seq = (rp.seq || 0) + 1;
   const mx = rp.gates.length ? Math.max.apply(null, rp.gates.map((g) => g.order || 0)) : 0;
-  gxRpSet(C, { seq: seq, gates: rp.gates.concat([{ id: 'new-' + seq, setId: setId, name: '', planned: null, passed: false, order: mx + 1, del: false, isNew: true, targets: [] }]) });
+  gxRpSet(C, { seq: seq, gates: rp.gates.concat([{ id: 'new-' + seq, setId: setId, name: '', planned: null, planned0: null, base: null, passed: false, order: mx + 1, del: false, isNew: true, targets: [],
+    intention: '', intention0: '', gid: '', gid0: '', preds: [], preds0: '[]' }]) });
 }
 function gxRpDel(C, rowId) {
   const rp = gxRp(C);
@@ -691,6 +742,50 @@ function gxRpDel(C, rowId) {
   if (!g || g.passed) return;
   if (g.isNew) gxRpSet(C, { gates: rp.gates.filter((x) => x.id !== rowId) });
   else gxRpRow(C, rowId, { del: true });
+}
+/* the predecessor links as the draft has them: the live ones, each draft gate's own in place of its live ones, and
+   none to or from a gate the draft removes */
+function gxRpEdges(rp, doc) {
+  const out = gxRpOut(rp), gone = {}, mine = {};
+  rp.gates.forEach((g) => { mine[g.id] = 1; if (g.del || out[g.setId]) gone[g.id] = 1; });
+  const edges = ((doc && doc.stageGateEdges) || []).filter((e) => e && !mine[e.toGate] && !gone[e.fromGate]);
+  rp.gates.forEach((g) => { if (!gone[g.id]) (g.preds || []).forEach((p) => { if (!gone[p.from]) edges.push({ fromGate: p.from, toGate: g.id, lagDays: p.lag || 0 }); }); });
+  return edges;
+}
+function gxSuccOf(edges, gid) {
+  const out = {}, stack = [gid];
+  while (stack.length) {
+    const x = stack.pop();
+    edges.forEach((e) => { if (e.fromGate === x && !out[e.toGate]) { out[e.toGate] = 1; stack.push(e.toGate); } });
+  }
+  return out;
+}
+/* a gate as the draft names it: this objective's from the draft, any other from its document */
+function gxRpGateName(C, ctx, rp, doc, id) {
+  const r = rp.gates.find((g) => g.id === id);
+  if (r) return (r.isNew ? 'New gate' : gxLabel(doc, r.id)) + (gxTxt(r.name) ? ' ' + gxTxt(r.name) : '');
+  const g = gxGate(doc, id);
+  return g ? gxLabel(doc, g.id) + ' ' + (g.name || g.id) + (g.objectiveId !== rp.objId ? ' (' + gxObjName(ctx, g.objectiveId) + ')' : '') : 'A gate that no longer exists';
+}
+function gxRpPredsChanged(g) { return !g.isNew && JSON.stringify(g.preds || []) !== g.preds0; }
+function gxRpMoves(g) { return !g.isNew && g.base != null && g.planned != null && g.planned !== g.planned0; }
+/* what the draft changes on a kept gate, in words: "1 target changed, predecessors. Its commitment moves to Nov 27." */
+function gxRpChanges(g) {
+  if (g.isNew || g.del) return '';
+  const out = [], tp = [], dp = [];
+  if (typeof KPI !== 'undefined' && KPI && KPI.draftCounts) {
+    const c = KPI.draftCounts(g.targets);
+    if (c.changed) tp.push(c.changed + ' changed');
+    if (c.added) tp.push(c.added + ' added');
+    if (c.removed) tp.push(c.removed + ' to remove');
+  }
+  if (tp.length) out.push('Targets: ' + tp.join(', ') + '.');
+  if (gxRpPredsChanged(g)) dp.push('predecessors');
+  if (gxTxt(g.intention) !== gxTxt(g.intention0)) dp.push('intention');
+  if (gxTxt(g.gid) !== gxTxt(g.gid0)) dp.push('gate ID');
+  if (dp.length) out.push(F.cap(F.list(dp)) + ' changed.');
+  if (gxRpMoves(g)) out.push('Its commitment moves with it to ' + F.dayY(g.planned) + '.');
+  return out.join(' ');
 }
 function gxCommitRevise(C, ctx) {
   const rp = gxRp(C);
@@ -707,8 +802,13 @@ function gxCommitRevise(C, ctx) {
   const lockSt = lockObj ? PLK.state(C, lockObj, C.D.today) : null, locked = !!(lockSt && lockSt.locked);
   if (locked && !gxTxt(rp.reason)) { C.sheetErr('The plan is locked: say why it changes. The reason is recorded with the revision.'); return; }
   if (locked && !PLK.canRevise(C, ctx, lockObj)) { C.sheetErr('Only its owners, its division’s lead, the CTO and the CEO can revise a locked plan.'); return; }
-  const base0 = locked && !PLK.recorded(RD.planVersionsOf(doc0, rp.objId), lockSt);
-  const vNext = RD.planVersionsOf(doc0, rp.objId).length ? RD.nextPlanVersionNumber(doc0, rp.objId) + (base0 ? 1 : 0) : (base0 ? 2 : 2);
+  const edges0 = gxRpEdges(rp, doc0);
+  const loop = rp.gates.find((g) => !gone(g) && gxSuccOf(edges0, g.id)[g.id]);
+  if (loop) { C.sheetErr('The predecessors make a loop through ' + (gxTxt(loop.name) || 'a gate') + '. Remove one of them before committing.'); return; }
+  const vNext = gxNextV(C, doc0, rp.objId);
+  /* the KPIs across the page as they stand, so KPIs that inherit from a removed target can keep what they show */
+  const pool = typeof KPI !== 'undefined' && KPI && typeof KPI.pool === 'function' ? KPI.pool(C, ctx) : [];
+  const hasK = typeof KPI !== 'undefined' && KPI && typeof KPI.applyDraft === 'function';
   const ok = C.mutate((D) => {
     const doc = D.docs[rp.docKey], P = D.portfolio, objId = rp.objId;
     if (!doc) return false;
@@ -723,7 +823,19 @@ function gxCommitRevise(C, ctx) {
     const dropSets = rp.sets.filter((s) => s.del && !s.isNew).map((s) => s.id);
     const goneIds = rp.gates.filter((g) => gone(g) && !g.isNew).map((g) => g.id);
     gxGatesOf(doc, objId).forEach((g) => { if (out[g.setId] && !rp.gates.some((x) => x.id === g.id)) goneIds.push(g.id); });
+    /* targets the revision removes: every target of a removed gate, and those the draft removes from a kept one. KPIs
+       that inherit from them report to the next KPI up, or keep what they showed (no fork: as Revise OKR, December 21) */
+    const goneSet = {}; goneIds.forEach((i) => { goneSet[i] = 1; });
+    const dropK = [];
+    rp.gates.forEach((g) => { if (!gone(g) && !g.isNew) (g.targets || []).forEach((it) => { if (it.del && it.id && it.kind !== 'order' && it.kind !== 'pull') dropK.push(it.id); }); });
+    const goneK = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && goneSet[k.hostId]).map((k) => k.id).concat(dropK);
+    if (goneK.length && typeof KPI !== 'undefined' && KPI && typeof KPI.detach === 'function') KPI.detach(doc, pool, goneK);
     gxRemoveGates(doc, goneIds);
+    if (dropK.length) {
+      const dk = {}; dropK.forEach((i) => { dk[i] = 1; });
+      doc.kpis = (doc.kpis || []).filter((k) => !(k && dk[k.id]));
+      doc.kpiUpdates = (doc.kpiUpdates || []).filter((u) => !(u && dk[u.kpiId]));
+    }
     doc.stageGateSets = (doc.stageGateSets || []).filter((s) => !(s && s.objectiveId === objId && dropSets.indexOf(s.id) >= 0));
     /* new workstreams get ids plan history has never used, after the others, chained as on the tab; a renamed
        one takes its new name (one renamed elsewhere meanwhile keeps that name unless the draft changed it) */
@@ -741,6 +853,7 @@ function gxCommitRevise(C, ctx) {
     });
     const taken = goneIds.slice();
     doc.kpis = doc.kpis || [];
+    const realId = {};
     rp.gates.forEach((g) => {
       if (gone(g)) return;
       let rec = null;
@@ -749,13 +862,38 @@ function gxCommitRevise(C, ctx) {
         taken.push(id);
         rec = { id: id, objectiveId: objId, setId: g.setId, name: '', intention: null, gate_id: null, plannedDate: null, actualDate: null, status: 'pending' };
         doc.stageGates.push(rec);
-        (g.targets || []).forEach((t) => {
-          const kid = gxNewKpiId(doc, objId);
-          doc.kpis.push(Object.assign({ id: kid, objectiveId: objId, hostType: 'stageGate', hostId: id, groupId: null, isDefiner: true }, K.clone(t)));
-        });
+        realId[g.id] = id;
       } else rec = gxGate(doc, g.id);
       if (!rec) return;
+      /* a committed gate's commitment moves with its date (R-4); the version records both */
+      if (!g.isNew && rec.baselineDate != null && g.planned != null && g.planned !== g.planned0) rec.baselineDate = g.planned;
       rec.setId = setIds[g.setId] || g.setId; rec.name = gxTxt(g.name); rec.plannedDate = g.planned; rec.order = g.order;
+      /* its intention and gate id (R-5), written only when the draft changed them */
+      if (g.isNew || gxTxt(g.intention) !== gxTxt(g.intention0)) rec.intention = gxTxt(g.intention) || null;
+      if (g.isNew || gxTxt(g.gid) !== gxTxt(g.gid0)) rec.gate_id = gxTxt(g.gid) || null;
+    });
+    const rid = (x) => realId[x] || x;
+    const goneRow = {}; rp.gates.forEach((g) => { if (gone(g)) goneRow[g.id] = 1; });
+    /* predecessors (R-5): a gate whose links the draft changed gets the draft's, a new gate's included */
+    rp.gates.forEach((g) => {
+      if (gone(g) || !(g.isNew ? (g.preds || []).length : gxRpPredsChanged(g))) return;
+      const to = rid(g.id);
+      doc.stageGateEdges = (doc.stageGateEdges || []).filter((e) => !(e && e.toGate === to));
+      (g.preds || []).forEach((p) => {
+        if (goneRow[p.from]) return;
+        const from = rid(p.from);
+        if (!gxGate(doc, from)) return;
+        doc.stageGateEdges.push({ fromGate: from, toGate: to, lagDays: Math.max(0, Number(p.lag) || 0) });
+      });
+    });
+    /* targets (R-1, R-2): each gate's draft, applied field by field */
+    if (hasK) rp.gates.forEach((g) => { if (!gone(g)) KPI.applyDraft(doc, objId, rid(g.id), g.targets, pool, () => gxNewKpiId(doc, objId)); });
+    else rp.gates.forEach((g) => {
+      if (gone(g) || !g.isNew) return;
+      (g.targets || []).forEach((t) => {
+        const kid = gxNewKpiId(doc, objId);
+        doc.kpis.push(Object.assign({ id: kid, objectiveId: objId, hostType: 'stageGate', hostId: rid(g.id), groupId: null, isDefiner: true }, K.clone(t.rec || t)));
+      });
     });
     /* fixed: today the new committed finish only changed the in-memory portfolio and was never saved */
     const obj = ((P && P.objectives) || []).find((o) => o.id === objId);
@@ -811,6 +949,7 @@ function gxEnact(C, ctx) {
       if (nd == null) return;
       const orig = (g.id in prevOrig) ? prevOrig[g.id] : g.plannedDate;
       entries.push({ gateId: g.id, originalDate: orig, newDate: nd, version: (prevVer[g.id] || 0) + 1 });
+      if (g.baselineDate != null && nd !== g.plannedDate) g.baselineDate = nd;   // a re-commit is the gate's new commitment (R-4)
       g.plannedDate = nd;
     });
     doc.catchupPlans = (doc.catchupPlans || []).filter((p) => p.objectiveId !== objId);
@@ -1035,7 +1174,8 @@ function gxTabVM(C, ctx) {
     cuVM = {
       text: F.plural(n, 'gate') + ' re-committed. Enacted ' + gxD(ctx, cu.enactedDay) + (slip != null ? ', now ' + (slip > 0 ? gxDays(slip) + ' behind schedule' : 'on schedule') : '') + '.',
       canEdit: mayRevise,
-      revise: () => gxOpenRevise(C, ctx),
+      /* Sales (December 21): the banner's button reads Build revised plan, as the sheet it opens (slot-gates) */
+      revise: () => (APP === 'sales' ? gxOpenRecommit(C, ctx) : gxOpenRevise(C, ctx)),
       clear: () => gxClearPlan(C, ctx)
     };
   }
@@ -1046,8 +1186,10 @@ function gxTabVM(C, ctx) {
     canAdd: canEdit,
     /* Sales: a revised plan can be built whenever work is unfinished, not only past the 10-day alarm (October 20;
        Execution revises from Plan history); with a plan active, its banner's Revise does it */
-    canRecommit: APP === 'sales' && mayRevise && !cu && !ctx.ended && all.some((g) => g.actualDate == null),
-    recommit: () => gxOpenRevise(C, ctx),
+    canRecommit: APP === 'sales' && mayRevise && !cu && !ctx.ended && all.some((g) => g.actualDate == null) && !locked,
+    /* a locked plan (December 21, R-3): beside Plan history and Revise plan */
+    canRecommitLk: APP === 'sales' && mayRevise && !cu && !ctx.ended && all.some((g) => g.actualDate == null) && locked,
+    recommit: () => { if (C.guard()) gxOpenRecommit(C, ctx); },
     addGate: () => gxOpenAdd(C, ctx, ''),
     addWs: () => gxOpenWs(C, ctx, ''),
     cu: cuVM,
@@ -1073,6 +1215,11 @@ function gxHistVM(C, ctx) {
   const rows = vs.slice().reverse().map((r, i) => {
     const sm = RD.planVersionSummary(doc, objId, r.v) || { counts: {} };
     const c = sm.counts || {};
+    /* the per-gate details (December 21), as the locked history's chips: a target unlinked or changed on a moved gate
+       counts as retargeted, and commitments, predecessors, intention and gate ID changes show */
+    const j = vs.indexOf(r);
+    const dc = typeof PLK !== 'undefined' && PLK && typeof PLK.detailChips === 'function'
+      ? PLK.detailChips(j > 0 ? vs[j - 1].snapshot : null, r.snapshot, c.retargeted) : { nT: c.retargeted || 0, chips: [] };
     const chips = [];
     if (c.wsAdded) chips.push({ t: F.plural(c.wsAdded, 'workstream') + ' added', cls: 'tag gates-add' });
     if (c.wsRemoved) chips.push({ t: F.plural(c.wsRemoved, 'workstream') + ' removed', cls: 'tag gates-rem' });
@@ -1080,8 +1227,9 @@ function gxHistVM(C, ctx) {
     if (c.added) chips.push({ t: F.plural(c.added, 'gate') + ' added', cls: 'tag gates-add' });
     if (c.removed) chips.push({ t: F.plural(c.removed, 'gate') + ' removed', cls: 'tag gates-rem' });
     if (c.moved) chips.push({ t: c.moved + ' moved', cls: 'tag' });
-    if (c.retargeted) chips.push({ t: c.retargeted + ' retargeted', cls: 'tag' });
+    if (dc.nT) chips.push({ t: dc.nT + ' retargeted', cls: 'tag' });
     if (c.renamed) chips.push({ t: c.renamed + ' renamed', cls: 'tag' });
+    dc.chips.forEach((x) => chips.push(x));
     if (c.wsMoved) chips.push({ t: c.wsMoved + ' changed workstream', cls: 'tag' });
     if (sm.reordered) chips.push({ t: 'Reordered', cls: 'tag' });
     if (sm.finishChanged) chips.push({ t: 'Finish moved', cls: 'tag gates-rem' });
@@ -1122,7 +1270,7 @@ function gxSheetEdit(C, ctx, sh) {
   const si = set ? sets.indexOf(set) : -1;
   const base = {
     gone: false, ro: ro, pro: pro, canEdit: !pro, isAdd: isAdd, isEditMode: !isAdd, canDelete: false,
-    plkNote: plk && !ro ? 'The plan is locked: its name, date, workstream, targets and predecessors change through ' + (APP === 'sales' ? 'Build revised plan' : 'Revise plan') + '. Its passed date and status stay open.' : '',
+    plkNote: plk && !ro ? 'The plan is locked: its name, date, workstream, targets, predecessors, intention and gate ID change through ' + (typeof PLK !== 'undefined' && PLK.revWord ? PLK.revWord() : 'Revise plan') + '. Its passed date and status stay open.' : '',
     title: isAdd ? 'Add stage-gate' : (g.name || g.id),
     sub: isAdd ? (sets.length ? gxObjName(ctx, objId) : 'Goes into a new workstream, General') : gxLabel(doc, g.id) + (set ? ', Workstream ' + String.fromCharCode(65 + si) + ': ' + (set.name || 'unnamed') : ''),
     name: v.name || '', onName: C.bindDraft('name'),
@@ -1375,7 +1523,8 @@ function gxSheetWsDel(C, ctx, sh) {
     delAllLabel: 'Delete the workstream and its ' + F.plural(n, 'stage-gate'),
     moveLabel: 'Move ' + (n === 1 ? 'it' : 'them') + ' to',
     delLabel: 'Delete ' + (n === 1 ? 'it' : 'them') + ' with the workstream',
-    lossText: 'Their ' + gxLossText(doc, ids) + ' go too. ' + gxReadersText(C, doc, ids) + 'This cannot be undone.',
+    lossText: 'Their ' + gxLossText(doc, ids) + ' go too. ' + gxReadersText(C, doc, ids) +
+      (gxInheritText(C, ctx, doc, ids) ? F.cap(gxInheritText(C, ctx, doc, ids)).replace(' its targets', ' their targets') + '. ' : '') + 'This cannot be undone.',
     to: d.to || (others[0] ? others[0].id : ''), onTo: (e) => C.setDraft({ to: e && e.target ? e.target.value : '', choice: 'move' }),
     opts: others.map((s) => ({ v: s.id, label: s.name || 'Unnamed workstream' })),
     goCls: choice === 'keep' ? 'btn pri' : 'btn danger solid',
@@ -1414,9 +1563,11 @@ function gxSheetRevise(C, ctx, sh) {
   const rowVM = (g) => {
     const wsOut = !!out[g.setId];
     const locked = g.passed || g.del || wsOut;
-    const kn = g.isNew ? (g.targets || []).length : (doc.kpis || []).filter((k) => k.hostType === 'stageGate' && k.hostId === g.id).length;
+    const kn = (g.targets || []).filter((t) => !t.del).length;
     const pos = flat.indexOf(g.id);
-    const note = wsOut ? (g.passed ? 'Passed, will be removed' : 'Will be removed') : g.del ? 'Will be removed' : g.passed ? 'Passed, locked' : '';
+    const inh = gone(g) && !g.isNew ? gxInheritText(C, ctx, doc, [g.id]) : '';
+    const note = wsOut ? (g.passed ? 'Passed, will be removed' : 'Will be removed') : g.del ? 'Will be removed' + (inh ? '; ' + inh : '') : g.passed ? 'Passed, locked' : '';
+    const chg = locked ? '' : gxRpChanges(g);
     return {
       key: 'rp-' + g.id, id: g.id,
       cls: 'gates-rp-row' + (gone(g) ? ' del' : '') + (g.isNew ? ' new' : '') + (C.state.gates_rpOver === g.id ? ' hot' : ''),
@@ -1452,6 +1603,10 @@ function gxSheetRevise(C, ctx, sh) {
       tgtLabel: kn ? F.plural(kn, 'target') : 'Add target',
       tgtTitle: 'Targets for ' + (gxTxt(g.name) || 'this gate'),
       openTargets: () => C.pushSheet('gates.rtgt', { row: g.id }, {}),
+      /* predecessors, intention and gate ID (R-5); the commitment line */
+      detLabel: 'Details', detAria: 'Predecessors, intention and gate ID of ' + (gxTxt(g.name) || 'this gate'),
+      openDetails: () => C.pushSheet('gates.rdet', { row: g.id }, {}),
+      chg: chg, hasChg: !!chg,
       canUp: !locked && pos > 0, canDown: !locked && pos >= 0 && pos < flat.length - 1,
       up: () => gxRpStep(C, g.id, -1), down: () => gxRpStep(C, g.id, 1),
       upLabel: 'Move ' + (gxTxt(g.name) || 'gate') + ' up', downLabel: 'Move ' + (gxTxt(g.name) || 'gate') + ' down',
@@ -1498,6 +1653,20 @@ function gxSheetRevise(C, ctx, sh) {
   if (wsRen) counts.push(F.plural(wsRen, 'workstream') + ' renamed');
   if (nAdd) counts.push(F.plural(nAdd, 'gate') + ' added');
   if (nDel) counts.push(F.plural(nDel, 'gate') + ' removed');
+  /* what the draft does to kept gates' targets, links and commitments (December 21) */
+  const kept = rp.gates.filter((g) => !gone(g) && !g.isNew);
+  if (typeof KPI !== 'undefined' && KPI && KPI.draftCounts) {
+    const tc = { changed: 0, added: 0, removed: 0 };
+    kept.forEach((g) => { const c = KPI.draftCounts(g.targets); tc.changed += c.changed; tc.added += c.added; tc.removed += c.removed; });
+    if (tc.changed) counts.push(F.plural(tc.changed, 'target') + ' changed');
+    if (tc.added) counts.push(F.plural(tc.added, 'target') + ' added');
+    if (tc.removed) counts.push(F.plural(tc.removed, 'target') + ' removed');
+  }
+  const nMove = kept.filter(gxRpMoves).length, nPred = kept.filter(gxRpPredsChanged).length;
+  const nDet = kept.filter((g) => gxTxt(g.intention) !== gxTxt(g.intention0) || gxTxt(g.gid) !== gxTxt(g.gid0)).length;
+  if (nMove) counts.push(F.plural(nMove, 'commitment') + ' moved');
+  if (nPred) counts.push('predecessors changed on ' + F.plural(nPred, 'gate'));
+  if (nDet) counts.push(nDet === 1 ? '1 gate’s details changed' : nDet + ' gates’ details changed');
   return {
     gone: false,
     title: 'Revise plan',
@@ -1520,21 +1689,103 @@ function gxSheetRevise(C, ctx, sh) {
     cancel: () => { C.setState({ gates_rp: null }); C.closeAllSheets(); }
   };
 }
+/* a gate's targets in the draft (R-1, R-2): every gate's, existing ones too. Nothing saves until Commit; Cancel on
+   Revise plan throws them away. */
 function gxSheetRtgt(C, ctx, sh) {
   const rp = gxRp(C);
   const row = rp && rp.gates.find((g) => g.id === sh.data.row);
   if (!row) return { gone: true, title: 'Targets', sub: '', note: '' };
   const doc = C.D.docs[rp.docKey] || ctx.doc;
+  const sub = (row.isNew ? 'New gate' : gxLabel(doc, row.id)) + (gxTxt(row.name) ? ', ' + gxTxt(row.name) : '');
+  const hint = 'Saved with the revision when you commit v' + rp.v + '.';
+  let kt = null;
+  try {
+    if (typeof KPI !== 'undefined' && KPI && typeof KPI.draftTable === 'function') {
+      kt = KPI.draftTable(C, ctx, { type: 'stageGate', id: row.id, title: sub }, { key: 'rp:' + row.id, items: row.targets || [], objId: rp.objId, hint: hint,
+        onItems: (l) => gxRpRow(C, row.id, { targets: Array.isArray(l) ? l : [] }) });
+    }
+  } catch (e) { gxErr(C, 'KPI.draftTable threw', e); }
+  if (!kt) kt = gxKT(C, ctx, '__none__', { key: 'rp:' + row.id, connect: false, readOnly: true });
+  const c = typeof KPI !== 'undefined' && KPI && KPI.draftCounts ? KPI.draftCounts(row.targets) : { changed: 0, added: 0, removed: 0 };
+  const parts = [];
+  if (c.changed) parts.push(c.changed + ' changed');
+  if (c.added) parts.push(c.added + ' added');
+  if (c.removed) parts.push(c.removed + ' to remove');
   return {
     gone: false,
     title: 'Targets',
+    sub: sub,
+    kt: kt,
+    note: (parts.length ? 'In this draft: ' + parts.join(', ') + '. ' : '') + 'Changes here are saved with the revision when you commit v' + rp.v + '; Cancel on Revise plan throws them away.'
+  };
+}
+/* a gate's predecessors, intention and gate ID in the draft (R-5), and what happens to its commitment (R-4) */
+function gxSheetRdet(C, ctx, sh) {
+  const rp = gxRp(C);
+  const row = rp && rp.gates.find((g) => g.id === sh.data.row);
+  if (!row) return { gone: true, title: 'Gate details', sub: '' };
+  const doc = C.D.docs[rp.docKey] || ctx.doc;
+  const d = sh.d || {};
+  const out = gxRpOut(rp);
+  const goneRow = (g) => g.del || !!out[g.setId];
+  const edges = gxRpEdges(rp, doc);
+  const succ = gxSuccOf(edges, row.id);
+  const taken = {}; (row.preds || []).forEach((p) => { taken[p.from] = 1; });
+  const setPreds = (l) => gxRpRow(C, row.id, { preds: l.slice().sort((a, b) => String(a.from).localeCompare(String(b.from))) });
+  const preds = (row.preds || []).map((p) => {
+    const nm = gxRpGateName(C, ctx, rp, doc, p.from);
+    return {
+      key: 'rdp-' + p.from, name: nm,
+      lag: String(p.lag || 0), lagLabel: 'Lag after ' + nm + ', in days',
+      onLag: (e) => {
+        const v = gxTxt(e && e.target ? e.target.value : '');
+        const n = v === '' ? 0 : K.num(v);
+        if (n == null || n < 0) { C.sheetErr('Lag is a number of days, like 5.'); return; }
+        setPreds((row.preds || []).map((x) => (x.from === p.from ? { from: x.from, lag: Math.round(n) } : x)));
+      },
+      rmLabel: 'Remove predecessor ' + nm,
+      remove: () => setPreds((row.preds || []).filter((x) => x.from !== p.from))
+    };
+  });
+  /* candidates: this objective's gates as the draft has them, then the document's other gates; none that would loop */
+  const ownC = rp.gates.filter((g) => g.id !== row.id && !goneRow(g) && !taken[g.id] && !succ[g.id]);
+  const mineIds = {}; rp.gates.forEach((g) => { mineIds[g.id] = 1; });
+  const others = gxSortDue(((doc && doc.stageGates) || []).filter((g) => g && !mineIds[g.id] && g.objectiveId !== rp.objId && !taken[g.id] && !succ[g.id]));
+  const opts = [{ v: '', label: 'Pick a gate' }]
+    .concat(ownC.map((g) => ({ v: g.id, label: gxRpGateName(C, ctx, rp, doc, g.id) })))
+    .concat(others.map((g) => ({ v: g.id, label: gxRpGateName(C, ctx, rp, doc, g.id) })));
+  const committed = row.base != null;
+  const moves = gxRpMoves(row);
+  return {
+    gone: false,
+    title: 'Gate details',
     sub: (row.isNew ? 'New gate' : gxLabel(doc, row.id)) + (gxTxt(row.name) ? ', ' + gxTxt(row.name) : ''),
-    kt: row.isNew
-      ? gxKT(C, ctx, '__pending__', { key: 'rp:' + row.id, connect: false, pending: (row.targets || []).slice(), onPending: (l) => gxRpRow(C, row.id, { targets: Array.isArray(l) ? l : [] }) })
-      : gxKT(C, ctx, row.id, { key: 'rp:' + row.id, connect: false }),
-    note: row.isNew
-      ? 'These targets are added with the gate when you commit v' + rp.v + '.'
-      : 'Target changes save right away, and the next commit records them in the plan history.'
+    intention: row.intention || '', onIntention: (e) => gxRpRow(C, row.id, { intention: e && e.target ? e.target.value : '' }),
+    intentionChg: !row.isNew && gxTxt(row.intention) !== gxTxt(row.intention0), intentionWas: 'Was: ' + (gxTxt(row.intention0) || 'none'),
+    gid: row.gid || '', onGid: (e) => gxRpRow(C, row.id, { gid: e && e.target ? e.target.value : '' }),
+    gidChg: !row.isNew && gxTxt(row.gid) !== gxTxt(row.gid0), gidWas: 'Was: ' + (gxTxt(row.gid0) || 'none'),
+    preds: preds, hasPreds: preds.length > 0, noPreds: !preds.length,
+    predsChg: gxRpPredsChanged(row), predsNote: 'Changed in this draft.',
+    predOpts: opts, canAddPred: opts.length > 1,
+    predFrom: d.predFrom || '', onPredFrom: C.bindDraft('predFrom'),
+    predLag: d.predLag == null ? '' : String(d.predLag), onPredLag: C.bindDraft('predLag'),
+    addPred: () => {
+      const dd = C.draft() || {};
+      const from = dd.predFrom;
+      if (!from) { C.sheetErr('Pick a predecessor gate.'); return; }
+      const lagS = gxTxt(dd.predLag), lagN = lagS === '' ? 0 : K.num(lagS);
+      if (lagN == null || lagN < 0) { C.sheetErr('Lag is a number of days, like 5.'); return; }
+      if (gxSuccOf(gxRpEdges(gxRp(C), doc), row.id)[from]) { C.sheetErr('That gate already waits for this one; linking both ways would make a loop.'); return; }
+      const cur = (gxRp(C).gates.find((g) => g.id === row.id) || row).preds || [];
+      if (cur.some((x) => x.from === from)) return;
+      gxRpRow(C, row.id, { preds: cur.concat([{ from: from, lag: Math.round(lagN) }]).sort((a, b) => String(a.from).localeCompare(String(b.from))) });
+      C.setDraft({ predFrom: '', predLag: '' });
+    },
+    commitText: !committed ? 'Not committed: there is no commitment to move.'
+      : moves ? 'Committed to ' + F.dayY(row.base) + '. This revision moves the gate to ' + F.dayY(row.planned) + ', and its commitment moves with it; v' + rp.v + ' records both dates.'
+        : 'Committed to ' + F.dayY(row.base) + '. If this revision moves the gate, its commitment moves with it.',
+    commitCls: moves ? 'note t-warn' : 'note',
+    hint: 'Saved with the revision when you commit v' + rp.v + '.'
   };
 }
 function gxSheetCmp(C, ctx, sh) {
@@ -1581,7 +1832,10 @@ function gxSheetCmp(C, ctx, sh) {
   df.added.forEach((g) => { if (!told[g.id]) lines.push({ k: 'Added', cls: 'tag gates-add', t: (g.name || g.id) + ', ' + dt(g.plannedDate) }); });
   df.removed.forEach((g) => { if (!told[g.id]) lines.push({ k: 'Removed', cls: 'tag gates-rem', t: g.name || g.id }); });
   df.moved.forEach((m) => lines.push({ k: 'Moved', cls: 'tag', t: (m.name || m.id) + ': ' + dt(m.from) + ' to ' + dt(m.to) + (m.deltaDays != null ? ' (' + (m.deltaDays > 0 ? '+' : m.deltaDays < 0 ? '−' : '') + gxDays(m.deltaDays) + ')' : '') }));
-  df.retargeted.forEach((m) => lines.push({ k: 'Retargeted', cls: 'tag', t: m.name || m.id }));
+  /* each target's old and new value, the commitment, predecessors, intention and gate ID (December 21) */
+  const dl = typeof PLK !== 'undefined' && PLK.detailLines ? PLK.detailLines(from.snapshot, to.snapshot, (id) => { const g = gxGate(doc, id); return g ? gxLabel(doc, g.id) + ' ' + (g.name || '') + (g.objectiveId !== objId ? ' (' + gxObjName(ctx, g.objectiveId) + ')' : '') : ''; }, PLK.kpiOf(C, ctx)) : [];
+  if (!dl.length) df.retargeted.forEach((m) => lines.push({ k: 'Retargeted', cls: 'tag', t: m.name || m.id }));
+  dl.forEach((l) => lines.push({ k: l.tag, cls: 'tag', t: l.t }));
   df.renamed.forEach((m) => lines.push({ k: 'Renamed', cls: 'tag', t: (m.from || '') + ' to ' + (m.to || '') }));
   df.wsMoved.forEach((m) => lines.push({ k: 'Workstream', cls: 'tag', t: (m.name || m.id) + ': ' + m.fromName + ' to ' + m.toName }));
   if (df.finishChanged) lines.push({ k: 'Finish', cls: 'tag gates-rem', t: dt(df.fromFinish) + ' to ' + dt(df.toFinish) });
@@ -1627,6 +1881,14 @@ function gxSheetRecommit(C, ctx, sh) {
     enact: () => gxEnact(C, ctx),
     /* plan lock (December 8): a locked plan's re-commit is a revision, with its reason */
     locked: gxLocked(C, ctx),
+    /* R-4 (December 21): a committed gate's commitment moves to its new date */
+    hasCommitNote: gates.some((g) => g.baselineDate != null),
+    commitNote: (function () {
+      const cg = gates.filter((g) => g.baselineDate != null);
+      if (!cg.length) return '';
+      return (cg.length === 1 ? gxLabel(ctx.doc, cg[0].id) + ' ' + (cg[0].name || '') + ' is committed to ' + F.dayY(cg[0].baselineDate) + ': its commitment moves to the date you set.'
+        : F.plural(cg.length, 'gate') + ' are committed: each one’s commitment moves to the date you set.');
+    })(),
     reason: (sh.d && sh.d.reason) || '', onReason: (e) => C.setDraftPath('reason', e && e.target ? e.target.value : ''),
     reasonPh: 'Required: why the plan changes, recorded in Plan history'
   };
@@ -1635,6 +1897,8 @@ function gxSheetRecommit(C, ctx, sh) {
 /* ------------------------------------------------------------------ public */
 const GATES = {
   openRevise(C, ctx) { gxOpenRevise(C, ctx || C.ctx); },
+  /* Sales' Build revised plan: the quick re-date of the unfinished gates (the head's and the banner's buttons) */
+  openRecommit(C, ctx) { if (C.guard()) gxOpenRecommit(C, ctx || C.ctx); },
   openGate(C, ctx, gateId) {
     ctx = ctx || C.ctx;
     const g = gxGate(ctx.doc, gateId);
@@ -1655,7 +1919,7 @@ MODS.gates = {
     gxHook(C);
     return { gates_open: {}, gates_ren: null, gates_drag: '', gates_over: '', gates_pend: [], gates_rp: null, gates_rpOver: '', gates_focus: '' };
   },
-  wide: ['gates.revise'],
+  wide: ['gates.revise', 'gates.rtgt'],   // the draft's target table needs the room (December 21)
   api: GATES,
   vm(C, ctx) {
     const o = {};
@@ -1664,7 +1928,7 @@ MODS.gates = {
     const sh = C.sheetOf('gates');
     const kinds = { shEdit: ['gates.edit', gxSheetEdit], shDone: ['gates.done', gxSheetDone], shComp: ['gates.comp', gxSheetComp],
       shWs: ['gates.ws', gxSheetWs], shWsDel: ['gates.wsdel', gxSheetWsDel], shDup: ['gates.dup', gxSheetDup], shRev: ['gates.revise', gxSheetRevise],
-      shRtgt: ['gates.rtgt', gxSheetRtgt], shCmp: ['gates.cmp', gxSheetCmp], shRec: ['gates.recommit', gxSheetRecommit] };
+      shRtgt: ['gates.rtgt', gxSheetRtgt], shRdet: ['gates.rdet', gxSheetRdet], shCmp: ['gates.cmp', gxSheetCmp], shRec: ['gates.recommit', gxSheetRecommit] };
     Object.keys(kinds).forEach((k) => {
       const kind = kinds[k][0], fn = kinds[k][1];
       gxLazy(C, o, k, () => (sh && sh.kind === kind ? fn(C, ctx, sh) : null), null);
