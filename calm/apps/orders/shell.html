@@ -1,7 +1,8 @@
 <div class="{{ui.rootCls}}" data-theme="{{theme}}" onPointerMove="{{help.root.move}}" onMouseLeave="{{help.root.leave}}" onPointerDown="{{help.root.down}}" onFocus="{{help.root.focus}}" onBlur="{{help.root.blur}}" onKeyDown="{{help.root.key}}">
 <sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button data-help="none" class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
 <div class="app">
-  <aside class="side" aria-label="Navigation">
+  <aside class="side" id="side" aria-label="Navigation" onClick="{{ui.side.click}}" onKeyDown="{{ui.side.key}}">
+    <button data-help="ui.menuClose" class="btn ic q side-x" type="button" aria-label="Close sidebar" onClick="{{ui.side.close}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     <a data-help="orders.home" class="brand oa-home" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" aria-label="Back to all apps (the Celadyne hub)">
       <span class="{{ui.logoCls}}"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"></rect><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"></path><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"></path><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"></path><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"></path></g></svg></span>
       <span class="brand-name"><b>Celadyne</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->R&amp;D suite<!--@endif--></span></span>
@@ -22,14 +23,17 @@
     </nav>
     <div class="me">
       <div class="avatar">{{sh.me.initials}}</div>
-      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div>
+      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div><button data-help="orders.settings" class="btn ic q side-set" type="button" aria-label="Settings" data-side-close="1" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
     </div>
   </aside>
+  <sc-if value="{{ui.side.on}}" hint-placeholder-val="{{false}}"><button data-help="none" class="side-scrim" type="button" tabIndex="-1" aria-label="Close menu" onClick="{{ui.side.close}}"></button></sc-if>
 
   <div class="main" id="main">
     <header class="top">
+      <button data-help="ui.menu" class="btn ic q side-btn" type="button" aria-label="Menu" aria-controls="side" aria-expanded="{{ui.side.exp}}" data-k="menu" onClick="{{ui.side.toggle}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+      <span class="top-t"><b>Orders</b><span class="sub">{{sh.crumb}}</span></span>
       <nav aria-label="Breadcrumb" class="crumb"><span>Orders</span><span class="sep" aria-hidden="true">/</span><span class="oa-ink">{{sh.crumb}}</span></nav>
-      <label class="search push oa-find"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg><input aria-label="Find an order" placeholder="Find a PO number or customer" value="{{sh.find.v}}" onChange="{{sh.find.on}}" onKeyDown="{{sh.find.key}}"></label>
+      <button data-help="ui.find" class="btn ic q find-btn push" type="button" aria-label="Search" aria-expanded="{{ui.find.exp}}" onClick="{{ui.find.toggle}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg></button><label class="search push oa-find"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg><input aria-label="Find an order" placeholder="Find a PO number or customer" value="{{sh.find.v}}" onChange="{{sh.find.on}}" onKeyDown="{{sh.find.key}}"></label>
       <div class="row g12 wrap">
         <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="Nothing saves"><span class="dot"></span>Read-only</span></sc-if>
         <!--@include kit/part-newver.html-->
@@ -37,9 +41,9 @@
         <sc-if value="{{sh.showSave}}" hint-placeholder-val="{{true}}">
           <sc-if value="{{ui.notUpdating}}" hint-placeholder-val="{{true}}"><span class="saveind {{ui.saveTone}}"><sc-if value="{{ui.saving}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{!ui.saving}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{ui.saveText}}</span></sc-if>
         </sc-if>
-        <sc-if value="{{sh.canAdd}}" hint-placeholder-val="{{true}}"><button data-help="orders.add" class="btn pri sm" type="button" data-k="oa-add" onClick="{{sh.add}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add order</button></sc-if>
+        <sc-if value="{{sh.canAdd}}" hint-placeholder-val="{{true}}"><button data-help="orders.add" class="btn pri sm" type="button" aria-label="Add order" data-k="oa-add" onClick="{{sh.add}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg><span class="oa-addt">Add order</span></button></sc-if>
         <!--@slot help-top-->
-        <button data-help="orders.settings" class="btn ic q" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
+        <button data-help="orders.settings" class="btn ic q top-set" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
       </div>
     </header>
     <sc-if value="{{sh.offline}}" hint-placeholder-val="{{false}}">
@@ -69,7 +73,7 @@
         <section class="panel" aria-label="By product type" data-k="oa-types">
           <div class="ph"><h2 class="h2">By product type</h2><span class="sub">A type opens its page. An order with lines of two types counts under each, at each line’s value; the totals count it once.</span></div>
           <div class="oa-pb"><div class="tbox"><table class="tbl oa-tt">
-            <thead><tr><th scope="col">Type</th><th scope="col" class="r">Orders</th><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><th scope="col">Ordered</th><th scope="col">Shipped of ordered</th></sc-if><th scope="col">Units shipped</th><th scope="col" class="r">On time</th><th scope="col" class="r">Median lead, working days</th></tr></thead>
+            <thead><tr><th scope="col">Type</th><th scope="col" class="r">Orders</th><sc-if value="{{sh.money}}" hint-placeholder-val="{{true}}"><th scope="col">Ordered</th><th scope="col">Shipped of ordered</th></sc-if><th scope="col">Units shipped</th><th scope="col" class="r">On time</th><th scope="col" class="r oa-wr"><span>Median lead,</span> <span>working days</span></th></tr></thead>
             <tbody>
               <sc-for list="{{sh.ov.types}}" as="t" hint-placeholder-count="6"><tr class="{{t.cls}}" data-k="{{t.k}}">
                 <td><button data-help="orders.ovType" data-hid="{{t.id}}" class="oa-ty" type="button" aria-label="{{t.goAria}}" onClick="{{t.go}}"><span class="{{t.swCls}}"></span>{{t.word}}</button></td>
@@ -305,10 +309,10 @@
           </div></div>
         <div class="oa-tbox" data-k="oa-grid">
           <div class="oa-gscroll">
-            <table class="tbl oa-tbl oa-grid">
+            <div class="tx"><table class="tbl oa-tbl oa-grid">
               <thead><tr><th scope="col" class="oa-op"><span class="oa-sr">Open</span></th><sc-for list="{{sh.sp.head}}" as="h" hint-placeholder-count="8"><!--@include apps/orders/part-th.html--></sc-for></tr></thead>
               <tbody><sc-for list="{{sh.sp.flat}}" as="r" hint-placeholder-count="8"><!--@include apps/orders/part-grow.html--></sc-for><sc-for list="{{sh.sp.groups}}" as="g" hint-placeholder-count="0"><tr class="oa-gr" data-k="{{g.k}}"><th scope="rowgroup" colSpan="{{g.span}}"><button data-help="orders.spGroup" data-hid="{{g.by}}" class="oa-grb" type="button" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><svg class="{{g.chevCls}}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg><span class="oa-grl">{{g.label}}</span></button><span class="sub">{{g.sub}}</span></th></tr><sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3"><!--@include apps/orders/part-grow.html--></sc-for></sc-for></tbody>
-            </table>
+            </table></div>
           </div>
           <sc-if value="{{sh.sp.noRows}}" hint-placeholder-val="{{false}}"><div class="empty" data-k="oa-snorows">{{sh.sp.noRowsText}}</div></sc-if>
           <div class="oa-foot"><span>{{sh.sp.foot}}</span><sc-if value="{{sh.sp.more}}" hint-placeholder-val="{{false}}"><button data-help="orders.spMore" class="btn xs" type="button" onClick="{{sh.sp.more.go}}">{{sh.sp.more.label}}</button></sc-if><span class="push">{{sh.sp.saved}}</span></div>

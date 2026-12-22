@@ -242,7 +242,7 @@ step('plan: every division’s documents and the Orders document; writes the Ord
   s.eq('nothing written on load', B.puts().length, 0);
   s.eq('every request went to the broker with the token', [B.foreign.length, B.log.every((x) => x.auth === 'Bearer ' + TOKEN)], [0, true]);
   s.eq('loaded: the overview', [s.c.state.oa_load, s.c.ctx.loaded, s.vals.sh.isOverview, banner(s), s.vals.sh.empty], ['ok', true, true, '', null]);
-  s.eq('the five orders this year', s.vals.sh.types.map((t) => t.label + ' ' + t.n).slice(-1), ['No type yet 5']);
+  s.eq('the five orders of the last 12 months', s.vals.sh.types.map((t) => t.label + ' ' + t.n).slice(-1), ['No type yet 5']);
   s.click('Settings', { within: 'oa-pages' });
   s.eq('the picker is fixed to the Hub person', [s.vals.sh.settings.hub.fixed, s.vals.sh.settings.hub.value], [true, 'corey@celadyne.com']);
   s.ok(!s.has('Restore the sample data'), 'no sample data to restore');
@@ -796,7 +796,7 @@ step('?period=, ?type=, ?view=table or ship and ?order= apply on the first load'
   s = await boot(Object.assign({ search: '?view=ship' }, COREY));
   s.eq('Ship Out Samples', s.vals.sh.crumb, 'Ship Out Samples');
   s = await boot(Object.assign({ search: '?period=decade&type=widgets' }, COREY));
-  s.eq('unknown values: the overview, this year', [s.vals.sh.crumb, s.vals.sh.period.v], ['Overview', 'year']);
+  s.eq('unknown values: the overview, the last 12 months', [s.vals.sh.crumb, s.vals.sh.period.v], ['Overview', 'last12']);
   s = await boot(Object.assign({ search: '?order=po-1043' }, PRIYA));
   s.eq('an order by its PO number, in any case: its sheet', [s.c.sheet() && s.c.sheet().kind, s.vals.ord.order && s.vals.ord.order.title], ['ord.order', 'PO-1043 · Ridgeline Power']);
   s.eq('no money on it for her', dollars(s), []);

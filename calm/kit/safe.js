@@ -12,6 +12,7 @@
                                          what a lock kept out, or null when this person can't revise the plan
      SAFE.hold(C, list)                  before a save: a closed objective's records as the broker has them
      SAFE.docOf(C, id)                   a document by its id
+     SAFE.asOf(C, end record)            the day an ended objective is read as of
      SAFE.endOf(C, objId)                an objective's end record, or null; SAFE.endedText(C, objId) says it is read-only
      SAFE.refuse(C, objId)               a change to a closed objective, from a page about more than one: true when refused
      SAFE.mayEnd(C, o)                   may this person end it and reopen it? (D-12)
@@ -39,8 +40,9 @@ const SAFE = (function () {
     const cb = RD.closedIn(b), cm = RD.closedIn(m), ct = RD.closedIn(t);
     const ended = Object.keys(ct).find((o) => !same(cb[o] || null, ct[o]) && (!same(cb[o] || null, cm[o] || null) || !same(RD.objectiveData(b, o), RD.objectiveData(m, o))));
     if (ended) {
-      /* both ended it, the same way: nothing to say */
-      const x = cm[ended], y = ct[ended], twice = !cb[ended] && !!x && x.status === y.status && String(x.note || '') === String(y.note || '') && same(RD.objectiveData(b, ended), RD.objectiveData(m, ended));
+      /* both ended it, the same way: nothing to say. Continued, its records moved on both sides, so what went on is compared */
+      const x = cm[ended], y = ct[ended], twice = !cb[ended] && !!x && x.status === y.status && String(x.note || '') === String(y.note || '')
+        && (x.status === 'continued' ? x.to === y.to && same(x.was, y.was) : same(RD.objectiveData(b, ended), RD.objectiveData(m, ended)));
       return { why: cb[ended] || twice ? 'same' : 'closed', obj: ended, path: [] };
     }
     const had = {}, mine = {};
@@ -53,6 +55,10 @@ const SAFE = (function () {
   function refusePlan(b, m, t) {
     const n = (b.planLockLog || []).length;
     const by = (d, id) => (d.objectives || []).find((o) => o && o.id === id) || null;
+    /* two people continued the same objective at once (December 22): the first one's stands, in its division's document
+       too, which is where this page says so */
+    const twice = (t.objectives || []).find((o) => { if (!o || !o.continuedIn) return false; const ob = by(b, o.id), om = by(m, o.id); return !!ob && !!om && !ob.continuedIn && !!om.continuedIn; });
+    if (twice) return { why: 'same', obj: twice.id, path: [] };
     const hit = (t.planLockLog || []).slice(n).find((x) => { if (!x || x.act !== 'locked') return false; const ob = by(b, x.objectiveId), om = by(m, x.objectiveId); return !!ob && !!om && LOCKED.some((f) => !same(ob[f], om[f])); });
     return hit ? { why: 'locked', obj: hit.objectiveId, path: [] } : null;
   }
@@ -117,6 +123,9 @@ const SAFE = (function () {
     const doc = o ? docs['EXEC-' + o.divisionId] || docs['BIZ-' + o.divisionId] : null;
     return doc ? RD.objectiveEndState(doc.objectiveState, objId) : null;
   }
+  /* the day an ended objective's records are read as of: the day its final score was recorded, so nothing on it runs later
+     or gets older after that (December 22). An open one, or one with no final score: today */
+  function asOf(C, r) { const t = C.D.today; return r && r.scoredDay != null ? Math.min(t, Math.max(r.scoredDay, r.endedDay != null ? r.endedDay : r.scoredDay)) : t; }
   /* the objectives that have ended now: { id: 1 }, kept with an editor as it opens (C.newSheet), so one ended while it is open is known */
   function endedNow(C) {
     const out = {}, docs = C.D.docs || {};
@@ -128,6 +137,7 @@ const SAFE = (function () {
   function endedText(C, objId) {
     const o = objById(C, objId), r = endOf(C, objId) || {}, d = o ? ((C.D.portfolio && C.D.portfolio.divisions) || []).find((x) => x && x.id === o.divisionId) : null;
     const here = APP === 'exec' || APP === 'sales', where = here ? '' : ' in ' + (d && RD.divisionKind(d) === 'biz' ? 'Sales' : 'Execution');
+    if (r.status === 'continued') return 'This objective closed with ' + F.q(r.quarter) + ', so nothing on it changes.' + (objById(C, r.to) ? ' What was left goes on in its ' + F.q(objById(C, r.to).quarter) + ' objective.' : '');
     return 'This objective ended' + (r.endedDay != null ? ' on ' + F.dayAuto(r.endedDay, C.D.today) : '') + '. ' + (mayEnd(C, o) ? 'Reopen it' + where + ' to change it.' : 'Its owners, its division’s lead, the CTO or the CEO can reopen it' + where + '.');
   }
   function refuse(C, objId) {
@@ -495,7 +505,9 @@ const SAFE = (function () {
       const base = { where: w.name || objName(C, o) || 'Your change', k: x.why + '|' + o + '|' + MERGE.pathText(p) };
       if (x.why === 'closed') {
         const mine = RD.closedIn(m)[o], theirs = RD.closedIn(t)[o];
-        if (mine && theirs && !RD.closedIn(b)[o]) return Object.assign(base, { where: objName(C, o) || base.where, text: 'Someone else ended it at the same moment, as ' + theirs.status + (theirs.endedDay != null ? ' on ' + F.dayAuto(theirs.endedDay, C.D.today) : '') + '. That stands.' });
+        const next = theirs && theirs.status === 'continued' ? objById(C, theirs.to) : null, on = next ? ', and it continues in ' + F.q(next.quarter) : '';
+        if (theirs && theirs.status === 'continued' && !RD.closedIn(b)[o]) return Object.assign(base, mine ? { where: objName(C, o) || base.where, text: 'Someone else closed it at the same moment' + on + '. That stands.' } : { text: 'Someone closed this objective while you were editing' + on + '. ' + mineText(C, b, m) });
+        if (mine && theirs && !RD.closedIn(b)[o]) return Object.assign(base, { where: objName(C, o) || base.where, text: 'Someone else ended it at the same moment, as ' + theirs.status + (theirs.endedDay != null ? ' on ' + F.dayAuto(theirs.endedDay, C.D.today) : '') + '. That stands' + (mine.status === 'continued' ? ', so it wasn’t continued' : '') + '.' });
         return Object.assign(base, { text: 'Someone ended this objective while you were editing. ' + mineText(C, b, m) });
       }
       /* the revision opens with every change of this kind the lock kept out, so one press answers all their lines (g) */
@@ -521,8 +533,19 @@ const SAFE = (function () {
     return ok ? F.cap(w.one) + ' deleted.' : false;
   }
 
+  /* a continued objective (mods/qc) is saved in the plan first, then in its division's document, then in the orders. When
+     that second save was refused, because someone had ended the objective another way at the same moment, the plan and the
+     orders let go of the new one too (December 22) */
+  function undoContinued(C, id, out) {
+    if (kindOf(id) !== 'exec') return;
+    const now = RD.closedIn(out.value), list = [];
+    out.lost.forEach((x) => { const b = RD.closedIn(x.before), m = RD.closedIn(x.after); Object.keys(m).forEach((o) => { if (m[o].status === 'continued' && !b[o] && !(now[o] && now[o].to === m[o].to)) list.push([o, m[o].to]); }); });
+    if (list.length) C.mutate((D) => list.map((x) => RD.undoContinue(D.portfolio, D.orders, x[0], x[1])).some(Boolean), { allowRo: true, anyway: true });
+  }
+
   /* ---- all of it, in one message ---- */
   function tell(C, id, out) {
+    undoContinued(C, id, out);
     const doc = out.value, lines = [], seen = {};
     /* one line for each thing, saying what this page had it as last */
     out.lost.forEach((x) => { const l = lostLine(C, id, x, out.lost); if (seen[l.k] != null) { lines[seen[l.k]] = l; return; } seen[l.k] = lines.length; lines.push(l); });
@@ -580,5 +603,5 @@ const SAFE = (function () {
   /* an act's panel (an order's answer, its invoice…): what someone else recorded while it was open, by its `given` */
   const given = (label) => [label, null, (m) => (m.theirs ? F.cap(String(m.theirs)) + ', while this was open. Saving replaces it.' : 'It was taken back while this was open.')];
 
-  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, hold: hold, endOf: endOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, valueText: valueText, LABEL: LABEL, clip: clip };
+  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
 })();

@@ -2,7 +2,8 @@
 <sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button data-help="none" class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
 <div class="app">
   <sc-if value="{{!sh.present}}" hint-placeholder-val="{{true}}">
-  <aside class="side" aria-label="Navigation">
+  <aside class="side" id="side" aria-label="Navigation" onClick="{{ui.side.click}}" onKeyDown="{{ui.side.key}}">
+    <button data-help="ui.menuClose" class="btn ic q side-x" type="button" aria-label="Close sidebar" onClick="{{ui.side.close}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     <div class="brand">
       <div class="{{ui.logoCls}}"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"></rect><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"></path><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"></path><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"></path><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"></path></g></svg></div>
       <div class="brand-name"><b>Celadyne</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->R&amp;D suite<!--@endif--></span></div>
@@ -25,23 +26,26 @@
     <!--@slot side-->
     <div class="me">
       <div class="avatar">{{sh.me.initials}}</div>
-      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div>
+      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div><button data-help="plan.settings" class="btn ic q side-set" type="button" aria-label="Settings" data-side-close="1" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
     </div>
   </aside>
+  <sc-if value="{{ui.side.on}}" hint-placeholder-val="{{false}}"><button data-help="none" class="side-scrim" type="button" tabIndex="-1" aria-label="Close menu" onClick="{{ui.side.close}}"></button></sc-if>
   </sc-if>
 
   <div class="main" id="main">
     <sc-if value="{{!sh.present}}" hint-placeholder-val="{{true}}">
     <header class="top">
+      <button data-help="ui.menu" class="btn ic q side-btn" type="button" aria-label="Menu" aria-controls="side" aria-expanded="{{ui.side.exp}}" data-k="menu" onClick="{{ui.side.toggle}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+      <span class="top-t"><b>Planning</b><span class="sub">{{sh.tabName}}</span></span>
       <nav aria-label="Breadcrumb" class="crumb"><span>Portfolio</span><span class="sep" aria-hidden="true">/</span><span class="pl-now">{{sh.tabName}}</span><!--@slot crumb--></nav>
       <div class="row push g12">
         <!--@slot top-->
         <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="pill t-warn" title="{{sh.roTitle}}">{{sh.roLabel}}</span></sc-if>
         <!--@include kit/part-newver.html-->
         <sc-if value="{{ui.isUpdating}}" hint-placeholder-val="{{false}}"><span class="upd-pill" role="status" data-k="updating">{{ui.updating}}</span></sc-if><sc-if value="{{ui.notUpdating}}" hint-placeholder-val="{{true}}"><span class="{{sh.save.cls}}" role="status"><sc-if value="{{sh.save.spin}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{sh.save.noSpin}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{sh.save.text}}</span></sc-if>
-        <sc-if value="{{sh.save.showBtn}}" hint-placeholder-val="{{true}}"><button data-help="plan.save" class="btn sm" type="button" onClick="{{sh.save.click}}">Save</button></sc-if>
+        <sc-if value="{{sh.save.showBtn}}" hint-placeholder-val="{{true}}"><button data-help="plan.save" class="btn sm top-save" type="button" onClick="{{sh.save.click}}">Save</button></sc-if>
         <!--@slot help-top-->
-        <button data-help="plan.settings" class="btn ic q" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+        <button data-help="plan.settings" class="btn ic q top-set" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
       </div>
     </header>
     </sc-if>
@@ -54,8 +58,12 @@
     </sc-if>
     <!--@slot help-banner-->
     <main class="{{sh.pageCls}}"><!--@if live--><sc-if value="{{sh.ready}}" hint-placeholder-val="{{true}}"><!--@endif-->
+      <sc-if value="{{sh.fold}}" hint-placeholder-val="{{false}}">
+        <!-- on a phone, where kit.css and shell.css show them: the filters and the chart's tools fold behind these -->
+        <div class="pl-folds"><button data-help="plan.foldFilters" class="btn" type="button" aria-expanded="{{sh.fold.fx}}" data-k="fold-filters" onClick="{{sh.fold.f}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>{{sh.fold.label}}</button><sc-if value="{{sh.fold.chart}}" hint-placeholder-val="{{false}}"><button data-help="plan.foldTools" class="btn" type="button" aria-expanded="{{sh.fold.gx}}" data-k="fold-tools" onClick="{{sh.fold.g}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"></path><circle cx="15" cy="8" r="2"></circle><circle cx="9" cy="16" r="2"></circle></svg>Chart options</button></sc-if></div>
+      </sc-if>
       <sc-if value="{{sh.fb.show}}" hint-placeholder-val="{{false}}">
-        <section class="panel pl-fbar" aria-label="Filters and grouping">
+        <section class="{{sh.fbCls}}" aria-label="Filters and grouping">
           <div class="pl-fb-row">
             <div class="pl-fb-group">
               <span class="pl-fb-lab">Group by</span>

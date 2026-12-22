@@ -1,6 +1,32 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-22 · Orders opens on the last 12 months
+apps: orders
+Orders now opens on the last 12 months instead of this year, so in January the orders still open from the year before stay in its totals and lists. This year and the other periods are still in Period, on every page. Under the charts by month a new year is named, and a first month that is only part of one says which days it covers. By product type no longer loses its last column in a narrower window, and on a phone the tiles show their whole amounts.
+
+## 2026-12-22 · Close a quarter, and continue what’s left
+apps: execution, sales, planning
+show: exec.closeQuarter, qc.panelClose
+Once a quarter is over, Close Q4 stands beside what is still open from it: in Execution and Sales at the top of the list, and on Planning’s Overview for the CTO and the CEO. One sheet lists a division’s open objectives, and each is achieved, abandoned or continued. Its score is recorded as that quarter’s result whichever you pick. Continue closes it too, and starts a new objective in the current quarter with what’s left: the key results you tick, which its score starts from, and the stage-gates, open orders, Kanban tiles, RAID entries and logic trees that aren’t finished. What’s finished stays on the closed one’s page, which keeps showing its quarter as it ended and links to the new one. Dates move on a quarter unless you change them, and the sheet lists what that moves. Owners and leads close their own; only the CTO and the CEO continue one, and can take it back until the new quarter’s plan locks. End objective opens the same sheet once the quarter is over.
+
+## 2026-12-22 · “This quarter” is the objective’s quarter
+apps: execution, sales, my projects, planning
+A KPI that counts this quarter’s orders or work now counts its own objective’s quarter. A Q4 key result goes on counting Q4 in January, where it used to start over on January 1, and one that continued counts from the quarter it began in; its editor says so and lets you pick another period.
+
+## 2026-12-22 · Narrow windows, tablets and phones
+apps: planning, execution, sales, my projects, orders, product spec
+In a narrow window, on a tablet or on a phone, the sidebar moves out of the way. Menu, at the top left, slides it over the page; picking something in it, Escape or a tap beside it closes it. On a phone the bar is one row, with the search behind its own button and Settings at the foot of the menu, and a wide table scrolls in its box instead of widening the page. In Planning the filters and the Gantt’s tools fold behind Filters and Chart options, and the Gantt opens at today.
+
+## 2026-12-22 · This page on a tablet and a phone
+apps: usage
+In a narrow window, on a tablet or on a phone, the sidebar moves out of the way. Menu, at the top left, slides it over the page; picking something in it, Escape or a tap beside it closes it. A wide table scrolls in its box instead of widening the page.
+
+## 2026-12-22 · Small fixes for closed objectives
+apps: execution, sales, my projects, planning, orders
+quiet: yes
+A closed objective’s page is read as of the day it closed, so nothing on it turns late afterwards, and its Orders tab opens on every order it had. New orders and dependencies no longer offer an objective that has ended, and Order again goes to the one that continues it. Objective titles and Planning’s cards no longer take the top bar’s gray.
+
 ## 2026-12-21 · Two people can save at once
 apps: planning, execution, sales, my projects, orders, product spec
 When someone else saves first, your changes now go in on top of theirs, field by field, and nothing has to be typed again. If you both changed the same thing, the later save wins, and a message names both values with a button that puts the other one back; it stays until you close it. If one of you deleted what the other changed, the first save stands and the second person is told what wasn’t applied. A plan locked while you worked keeps its lock: your changes to it open, filled in, in Revise plan or Revise OKR. A panel left open takes in what someone else saves and marks it, so saving it changes only what you changed. If its item was deleted or its objective ended meanwhile, it says so.

@@ -22,7 +22,7 @@
    ========================================================================== */
 
 const GX_STATUS = [['pending', 'Pending'], ['active', 'In progress'], ['hit', 'Passed'], ['missed', 'Failed']];
-const GX_STATE = { passed: ['Passed', 'ok'], 'passed-late': ['Passed late', 'warn'], overdue: ['Overdue', 'bad'], pending: ['Pending', 'none'], cancelled: ['Cancelled', 'none'] };
+const GX_STATE = { passed: ['Passed', 'ok'], 'passed-late': ['Passed late', 'warn'], overdue: ['Overdue', 'bad'], pending: ['Pending', 'none'], cancelled: ['Cancelled', 'none'], went: ['Continued', 'info'] };
 const GX_VAR = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', none: 'var(--none)', info: 'var(--accent)' };
 
 /* ------------------------------------------------------------------ helpers */
@@ -1038,7 +1038,8 @@ function gxGateRow(C, ctx, g, setGates, info) {
   const casc = info.casc, marks = info.marks, rev = info.rev;
   let st = RD.classifyGate(g, td);
   const cancelled = ctx.ended && g.actualDate == null;
-  if (cancelled) st = 'cancelled';
+  const went = cancelled && RD.isCopyId(g.id);   // the copy a closed objective keeps of a gate that went on with its new one (rdcore.js)
+  if (cancelled) st = went ? 'went' : 'cancelled';
   const passed = st === 'passed' || st === 'passed-late';
   const sc = RD.stageGateScore(g.id, em);
   const smp = RD.hostSample('stageGate', g.id, em);
@@ -1066,7 +1067,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
   const when = [];
   when.push({ text: g.plannedDate != null ? 'Planned ' + gxD(ctx, g.plannedDate) : 'No planned date', cls: '' });
   if (cancelled) {
-    when.push({ text: 'Cancelled when the objective ended', cls: '' });
+    when.push({ text: went ? 'Goes on with the new objective' : 'Cancelled when the objective ended', cls: '' });
   } else if (g.actualDate != null) {
     const dd = g.plannedDate != null ? g.actualDate - g.plannedDate : 0;
     if (dd > 0) when.push({ text: 'Finished ' + gxDays(dd) + ' late', cls: 'tx-warn' });
@@ -1400,7 +1401,7 @@ function gxSheetEdit(C, ctx, sh) {
   const taken = {}; edges.forEach((e) => { taken[e.fromGate] = 1; });
   const succ = gxSuccessors(doc, g.id);
   const objOrder = {}; (ctx.allObjs || []).forEach((o, i) => { objOrder[o.id] = i; });
-  const cand = gxSortDue((doc.stageGates || []).filter((x) => x && x.id !== g.id && !taken[x.id] && !succ[x.id]))
+  const cand = gxSortDue((doc.stageGates || []).filter((x) => x && x.id !== g.id && !taken[x.id] && !succ[x.id] && !RD.isCopyId(x.id)))
     .sort((a, b) => (a.objectiveId === g.objectiveId ? -1 : 0) - (b.objectiveId === g.objectiveId ? -1 : 0) || ((objOrder[a.objectiveId] == null ? 1e6 : objOrder[a.objectiveId]) - (objOrder[b.objectiveId] == null ? 1e6 : objOrder[b.objectiveId])));
   base.predOpts = [{ v: '', label: 'Pick a gate' }].concat(cand.map((x) => ({ v: x.id, label: gxLabel(doc, x.id) + ' ' + (x.name || x.id) + (x.objectiveId !== g.objectiveId ? ' (' + gxObjName(ctx, x.objectiveId) + ')' : '') })));
   base.canAddPred = !pro && cand.length > 0;
@@ -1990,11 +1991,12 @@ MODS.gates = {
     });
     return o;
   },
-  /* header search: gates in this division by name or gate id */
+  /* header search: gates in this division by name or gate id. One that went on with a new objective is found there, not in
+     the copy the closed one keeps (December 22), as in every module's search */
   search(C, ctx, q) {
     const s = gxTxt(q).toLowerCase();
     if (!s || !ctx || !ctx.doc) return [];
-    return (ctx.doc.stageGates || []).filter((g) => g && !TENT.hidden(ctx.P, g.objectiveId) && ((g.name || '').toLowerCase().indexOf(s) >= 0 || (g.gate_id || '').toLowerCase().indexOf(s) >= 0))
+    return (ctx.doc.stageGates || []).filter((g) => g && !RD.isCopyId(g.id) && !TENT.hidden(ctx.P, g.objectiveId) && ((g.name || '').toLowerCase().indexOf(s) >= 0 || (g.gate_id || '').toLowerCase().indexOf(s) >= 0))
       .slice(0, 8).map((g) => ({
         label: gxLabel(ctx.doc, g.id) + ' ' + (g.name || g.id),
         sub: 'Stage-gate' + (g.gate_id ? ', gate id ' + g.gate_id : '') + ', ' + gxObjName(ctx, g.objectiveId),

@@ -237,3 +237,11 @@
 @media (max-width: 760px){.cw .mine-search{width:100%}.mine-scope{justify-content:flex-end}}
 @media (prefers-reduced-motion: reduce){.mine-car,.mine-glink .mine-ext{transition:none}.cw .mine-dot:hover{transform:none}}
 .tag.mine-still{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}
+/* a phone: the view switch and its two controls fill their lines, at a size a thumb can press */
+@media (max-width: 640px){
+  .mine-scope{flex:1 1 100%;margin-left:0}
+  .mine-scope .seg{flex:1 1 100%}
+  .mine-scope .seg button{flex:1 1 0}
+  .mine-scope .sel{flex:1 1 0;min-width:0;height:40px}
+  .cw .mine-gsbtn{height:40px}
+}

@@ -7,6 +7,7 @@
   <span class="{{pov.company.stCls}}"><span class="dot"></span>{{pov.company.word}}</span>
 </section>
 
+<!--@include mods/qc/part-panel.html-->
 <sc-if value="{{pov.noDivs}}" hint-placeholder-val="{{false}}">
   <div class="panel"><div class="empty">No divisions yet. Add one in the Structure tab to begin.</div></div>
 </sc-if>
@@ -46,7 +47,7 @@
   <div class="ph"><h2 class="h2">Tentative goals</h2><span class="cnt">{{ptg.ov.count}}</span><span class="sub">Aspirational targets that rest on a decision outside the plan. Planned and tracked like any goal, but outside every score and slip alert until committed.</span></div>
   <sc-if value="{{ptg.ov.none}}" hint-placeholder-val="{{false}}"><div class="empty sec">No tentative goals right now.</div></sc-if>
   <sc-if value="{{ptg.ov.hasRows}}" hint-placeholder-val="{{true}}">
-    <table class="tbl">
+    <div class="tx"><table class="tbl">
       <thead><tr><th>Goal</th><th>Rests on</th><th>Decision expected</th><th>What it adds</th><th class="r"><span class="ptg-sr">Actions</span></th></tr></thead>
       <tbody>
         <sc-for list="{{ptg.ov.rows}}" as="g" hint-placeholder-count="2">
@@ -59,7 +60,7 @@
           </tr>
         </sc-for>
       </tbody>
-    </table>
+    </table></div>
   </sc-if>
   <sc-if value="{{ptg.ov.hasRecent}}" hint-placeholder-val="{{false}}"><div class="ptg-recent" data-k="tent-recent"><span class="strong">{{ptg.ov.recentHead}}</span><sc-for list="{{ptg.ov.recent}}" as="x" hint-placeholder-count="1"><span>{{x.t}}</span></sc-for></div></sc-if>
 </section>

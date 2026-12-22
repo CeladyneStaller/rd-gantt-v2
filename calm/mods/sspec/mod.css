@@ -11,6 +11,7 @@
 .sspec-stmt{font-size:15px;font-weight:600;line-height:1.35}
 .sspec-score{font-size:15px;font-weight:600;margin-top:2px}
 .sspec-acts{flex:none}
+@media (max-width: 640px){.sspec-head{flex-wrap:wrap}.sspec-head>.grow{flex:1 1 150px}.sspec-acts{margin-left:auto}}   /* a phone: its buttons go under a long name (December 22) */
 .sspec-pad{padding:0 14px 12px}
 .sspec-prog{display:flex;align-items:center;gap:12px;padding:0 14px 12px}
 .sspec-prog .track{min-width:120px}

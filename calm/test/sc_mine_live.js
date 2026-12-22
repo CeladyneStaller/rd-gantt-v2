@@ -576,7 +576,7 @@ step('the current quarter, and this quarter and later, count from today’s date
   const s = await boot(Object.assign({ docs: docs }, PRIYA));
   s.eq('the page opens on this quarter’s objective, and last quarter’s, still open (December 21, D-4)', [s.vals.sh.qsel.v, objIds(s).sort()], [NOWQ, [QUAL, LOCK].sort()]);
   s.expect('From ' + s.ns.F.q(shiftQ(NOWQ, -1)));
-  s.expect('The quarter is over. End each one, or have it moved in Planning.');
+  s.expect('The quarter is over. Close each one on its page.');
   s.type('Quarter', '');
   s.eq('this quarter and later: next quarter’s too; last quarter’s, past its end, is one pick away', objIds(s), [LOCK, CUT]);
   s.type('Quarter', '*');

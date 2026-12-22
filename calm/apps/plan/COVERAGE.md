@@ -213,6 +213,12 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
 - [x] Two people editing the plan at once: field by field, the replaced value named; an open editor takes in what someone else saves.
 - Tests: test/sc_saving.js (Plan-A), sc_plan.js, sc_plan_live.js.
 
+## Closing a quarter, and small screens (December 22, claude/quarter-close-small-screens.md)
+- [x] The Overview's first panel for the CTO and the CEO, once a quarter is over with something still open from it: a line for each division, its score so far or final, and Close Q4 (mods/qc). It goes once nothing is open.
+- [x] A continued objective reads Continued in Structure, the Gantt, its details and Export image; deleting the objective that continues it says what it holds. The quarter field of one that is still open says to close it instead.
+- [x] A phone: the filters fold behind Filters, which counts what is on, the Gantt's tools behind Chart options, and the Gantt opens at today with its names beside it.
+- Tests: test/sc_quarter.js, test/sc_menu.js (Plan-A), test/browser_small.js.
+
 ## For other modules
 - `ctx` contract documented at the top of `apps/plan/shell.js` (filters, rules, cascade, docs by kind).
 - `PED.open / lineage / del / milestoneStatus` documented at the top of `mods/ped/mod.js`.

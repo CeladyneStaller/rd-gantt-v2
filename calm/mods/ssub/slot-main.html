@@ -29,7 +29,7 @@
           </sc-if>
         </div>
         <div class="ssub-tbl">
-          <table class="tbl">
+          <div class="tx"><table class="tbl">
             <thead><tr><th>Imported specification</th><th>Sub-product target</th><th>Sub-product value</th><th>Your target</th><th class="r">Score</th><th>Links to specification</th></tr></thead>
             <tbody>
               <sc-for list="{{h.rows}}" as="r" hint-placeholder-count="2">
@@ -69,7 +69,7 @@
                 </tr>
               </sc-for>
             </tbody>
-          </table>
+          </table></div>
           <sc-if value="{{h.empty}}" hint-placeholder-val="{{false}}"><div class="empty">This model has no importable specifications.</div></sc-if>
         </div>
         <sc-if value="{{h.hasNotes}}" hint-placeholder-val="{{false}}">
@@ -101,7 +101,7 @@
   <sc-if value="{{ssub.prod.empty}}" hint-placeholder-val="{{false}}"><div class="empty">{{ssub.prod.emptyText}}</div></sc-if>
   <sc-if value="{{ssub.prod.has}}" hint-placeholder-val="{{true}}">
     <div class="ssub-pk">
-      <table class="tbl">
+      <div class="tx"><table class="tbl">
         <thead><tr><th>KPI</th><th>Target</th><th>Current</th><th class="r">Score</th><sc-if value="{{ssub.prod.canEdit}}" hint-placeholder-val="{{true}}"><th>Post a reading</th><th class="r"><span class="ssub-sr">Actions</span></th></sc-if></tr></thead>
         <tbody>
           <sc-for list="{{ssub.prod.rows}}" as="pk" hint-placeholder-count="1">
@@ -137,7 +137,7 @@
             </tr>
           </sc-for>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </sc-if>
 </section>
@@ -179,7 +179,7 @@
     <div class="ssub-dg" data-k="{{g.key}}">
       <div class="row"><span class="strong">{{g.name}}</span><sc-if value="{{g.hasDiv}}" hint-placeholder-val="{{true}}"><span class="tag">{{g.div}}</span></sc-if></div>
       <div class="ssub-tbl">
-        <table class="tbl">
+        <div class="tx"><table class="tbl">
           <thead><tr><th>Used in</th><th>Metric</th><th>Current</th><th>Target</th><th class="r">Score</th></tr></thead>
           <tbody>
             <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="1">
@@ -192,7 +192,7 @@
               </tr>
             </sc-for>
           </tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   </sc-for>

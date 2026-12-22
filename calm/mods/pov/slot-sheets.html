@@ -35,10 +35,10 @@
         <section class="sh-sec" aria-label="FMEA">
           <h3>FMEA, RPN summary</h3>
           <span class="sub">{{pov.detail.riskSum}}</span>
-          <table class="tbl">
+          <div class="tx"><table class="tbl">
             <thead><tr><th>Failure mode</th><th class="r">S</th><th class="r">O</th><th class="r">D</th><th class="r">RPN</th></tr></thead>
             <tbody><sc-for list="{{pov.detail.risks}}" as="r" hint-placeholder-count="2"><tr><td>{{r.mode}}</td><td class="r num">{{r.s}}</td><td class="r num">{{r.o}}</td><td class="r num">{{r.d}}</td><td class="r"><span class="{{r.cls}}">{{r.rpn}}</span></td></tr></sc-for></tbody>
-          </table>
+          </table></div>
         </section>
       </sc-if>
       <section class="sh-sec" aria-label="Schedule">

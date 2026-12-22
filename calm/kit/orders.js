@@ -1348,7 +1348,7 @@ const ORD = (function () {
     const want = arr(productIds).filter(Boolean);
     const biz = {};
     arr(P && P.divisions).forEach((d) => { if (d && d.kind === 'biz') biz[d.id] = 1; });
-    const objs = arr(P && P.objectives).filter((o) => flags(o).delivers && !biz[o.divisionId]);   // R&D objectives deliver
+    const objs = arr(P && P.objectives).filter((o) => flags(o).delivers && !o.continuedIn && !biz[o.divisionId]);   // R&D objectives deliver; one that closed with its quarter doesn't any more
     const score = (o) => {
       const f = flags(o);
       const hits = want.filter((id) => f.productIds.indexOf(id) >= 0).length;
@@ -2758,7 +2758,8 @@ const ORD = (function () {
     return n;
   }
   /* its delivering objective has ended: what it holds stays as it was, whatever the order does next (December 21, D-3) */
-  function closedFor(o, doc) { return arr(doc.objectiveState).some((r) => r && r.objectiveId === o.deliveringObjectiveId && (r.status === 'achieved' || r.status === 'abandoned')); }
+  const ENDS = { achieved: 1, abandoned: 1, continued: 1 };   // how an objective ends (rdcore.js END_WORD)
+  function closedFor(o, doc) { return arr(doc.objectiveState).some((r) => r && r.objectiveId === o.deliveringObjectiveId && ENDS[r.status] === 1); }
   /* every order's area and volume, in the Execution documents this page writes */
   function calcAll(ordersDoc, docs, opt) {
     opt = opt || {};

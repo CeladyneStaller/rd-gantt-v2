@@ -84,7 +84,7 @@ const MINE_SEG = ['bad', 'warn', 'ok', 'info', 'none', 'done', 'cnl'];
 const MINE_SEG_CLS = { bad: 'review-seg review-b-bad', warn: 'review-seg review-b-warn', ok: 'review-seg review-b-ok', info: 'review-seg mine-b-info', none: 'review-seg review-b-none', done: 'review-seg review-b-done', cnl: 'review-seg review-b-cnl' };
 const MINE_PILL = { bad: 'pill t-bad', warn: 'pill t-warn', ok: 'pill t-ok', info: 'pill t-info', none: 'pill', done: 'pill mine-done', cnl: 'pill mine-cnl' };
 /* the review table's statuses as tones */
-const MINE_REVIEW_TONE = { off: 'bad', risk: 'warn', ok: 'ok', none: 'none', done: 'done', cancelled: 'cnl' };
+const MINE_REVIEW_TONE = { off: 'bad', risk: 'warn', ok: 'ok', none: 'none', done: 'done', cancelled: 'cnl', went: 'info' };
 const MINE_GROUPS = { kr: 'Key results', gate: 'Stage-gates', tile: 'Kanban', risk: 'Risks', exp: 'Experiments' };
 
 /* ------------------------------------------------------------ small helpers */
@@ -654,7 +654,7 @@ function mineGrpLabel(C, ctx, g) {
     const find = (list, id) => (list || []).find((x) => x && x.id === id) || null;
     const nm = (x, id) => (x ? x.name || x.id : id);
     const tag = mineDimWord(g.dim);
-    if (g.dim === 'still') return { tag: 'Still open', name: 'From ' + mineQLabel(v), sub: 'The quarter is over. End each one, or have it moved in Planning.' };
+    if (g.dim === 'still') return { tag: 'Still open', name: 'From ' + mineQLabel(v), sub: 'The quarter is over. Close each one on its page.' };
     if (g.dim === 'project') return { tag: tag, name: g.init ? g.init.name || g.init.id : 'No project', sub: '' };
     if (g.dim === 'division') {
       const d = find(P.divisions, v);
@@ -906,7 +906,7 @@ function mineOctx(C, ctx, ent) {
     const end = RD.objectiveEndState(doc.objectiveState, o.id);
     const today = D.today;
     return {
-      app: APP, kind: MINE.kindOf(P, divId), today: today, nowMs: C.now(), P: P, divs: ctx.divs, div: div, divId: divId,
+      app: APP, kind: MINE.kindOf(P, divId), today: SAFE.asOf(C, end), nowMs: C.now(), P: P, divs: ctx.divs, div: div, divId: divId,
       docKey: ent.docKey, doc: doc, em: em, spec: D.spec,
       allObjs: (P.objectives || []).filter((x) => x && x.divisionId === divId), all: false, sideObjs: [], objs: [],
       obj: o, objId: o.id, end: end, ended: !!end, ro: ctx.ro || !!end, tab: 'overview', view: '', loaded: true,
@@ -944,7 +944,7 @@ function minePool(C, octx) {
 /* an objective's status: its score band; how it ended; not started; no score yet */
 function mineObjWord(C, o, doc, em) {
   const end = RD.objectiveEndState(doc.objectiveState, o.id);
-  if (end) return end.status === 'achieved' ? { tone: 'done', word: 'Achieved' } : { tone: 'cnl', word: 'Abandoned' };
+  if (end) return { tone: { achieved: 'done', continued: 'info' }[end.status] || 'cnl', word: RD.endWord(end) };
   const sc = RD.objectiveScore(o.id, em);
   if (sc != null) { const b = MINE.bandOf(sc); return b; }
   return o.plannedStart != null && C.D.today < o.plannedStart ? { tone: 'none', word: 'Not started' } : { tone: 'none', word: 'No score yet' };
@@ -1056,7 +1056,7 @@ function mineProjNode(C, ctx, g) {
     const br = RD.initBranch(P, init.id, (x) => !mineOwnOut(P, x.id));   // it and the projects under it, as its score counts them (December 17, M-2 A)
     const objs = (P.objectives || []).filter((o) => o && br[o.initiativeId]);
     const nUnder = objs.filter((o) => o.initiativeId !== init.id).length, nProj = Object.keys(br).length - 1;
-    const order = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Abandoned'];
+    const order = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Continued', 'Abandoned'];
     const cnt = {};
     objs.forEach((o) => { const doc = (D.docs || {})[MINE.docKey(P, o.divisionId)] || mineBlankDoc(); const w = mineObjWord(C, o, doc, em).word; cnt[w] = (cnt[w] || 0) + 1; });
     const words = order.filter((w) => cnt[w]).map((w) => cnt[w] + ' ' + w.toLowerCase());
@@ -1151,7 +1151,7 @@ function mineObjNode(C, ctx, ent) {
     sub += '. Just your ' + bits.join(' and ');
   }
   let dateSub;
-  if (es) dateSub = (es.status === 'achieved' ? 'Achieved ' : 'Abandoned ') + F.dayAuto(es.endedDay, td);
+  if (es) dateSub = F.endLine(es, F.dayAuto(es.endedDay, td));
   else if (ps != null && td < ps) dateSub = 'Starts in ' + F.plural(ps - td, 'day');
   else if (pe != null && pe >= td) dateSub = pe === td ? 'Ends today' : 'Ends in ' + F.plural(pe - td, 'day');
   else if (pe != null) dateSub = F.plural(td - pe, 'day') + ' past its end';
@@ -1160,7 +1160,7 @@ function mineObjNode(C, ctx, ent) {
   const krs = (doc.keyResults || []).filter((r) => r && r.objectiveId === o.id);
   const gates = (doc.stageGates || []).filter((g) => g && g.objectiveId === o.id);
   const bits = [];
-  if (es) bits.push((es.status === 'achieved' ? 'Achieved ' : 'Abandoned ') + F.dayY(es.endedDay) + (es.note ? ': ' + mineNoStop(es.note) : ''));
+  if (es) bits.push(F.endLine(es, F.dayY(es.endedDay)) + (es.note ? ': ' + mineNoStop(es.note) : ''));
   else {
     if (!krs.length && !gates.length) bits.push('Nothing planned yet');
     if (ps != null && td < ps) {
@@ -1833,12 +1833,12 @@ function mineReadNode(C, ctx, ent, octx, entry, exp, kk, keep) {
    It follows the view and the quarter, and counts what the tree shows: objectives seen in full count for the
    score, statuses, key results, stage-gates, schedule and risks; in someone else's objective only your tiles and
    experiments are in view, so it shows on the timeline alone, faint. Ended objectives (All quarters) count as
-   Achieved or Abandoned and stay out of the score and the schedule. An objective not started yet that the engine
+   Achieved, Continued or Abandoned and stay out of the score and the schedule. An objective not started yet that the engine
    already puts behind schedule counts as behind, as Execution and Sales say it (R5-5). A dot, a timeline row,
    "Show them below" and the alarm's "Show it" filter the tree and bring it into view (R5-4). */
 const MINE_ALARM = 10;        // the schedule alarm: Execution's and Sales' SHELL_SLIP_ALARM (CATCHUP_SLIP_THRESHOLD)
 const MINE_TL_FOLD = 12;      // past this many objectives the timeline starts with every project folded
-const MINE_OBJ_ORDER = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Abandoned'];
+const MINE_OBJ_ORDER = ['Off track', 'At risk', 'On track', 'Not started', 'No score yet', 'Achieved', 'Continued', 'Abandoned'];
 
 function mineMean(xs) { return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; }
 function mineMedian(xs) {

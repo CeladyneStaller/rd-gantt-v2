@@ -22,6 +22,7 @@
     </div>
     <sc-if value="{{ord.tab.strip.hasTodo}}" hint-placeholder-val="{{false}}"><div class="sec ord-todo" data-k="ord-todo"><span class="grow">{{ord.tab.strip.todo}}</span><button data-help="ord.align" class="btn sm" type="button" onClick="{{ord.tab.strip.review}}">Review</button></div></sc-if>
   </sc-if>
+  <sc-if value="{{ord.tab.hasWent}}" hint-placeholder-val="{{false}}"><div class="sec ord-went" data-k="ord-went"><span class="sub">{{ord.tab.wentText}}</span><sc-for list="{{ord.tab.went}}" as="x" hint-placeholder-count="1"><button data-help="ord.open" data-hid="{{x.id}}" class="lnk" type="button" data-k="{{x.k}}" onClick="{{x.open}}">{{x.name}}</button></sc-for></div></sc-if>
   <!-- by what's ordered (November 13, board 5.1): once an order has a type -->
   <sc-if value="{{ord.tab.hasKinds}}" hint-placeholder-val="{{false}}">
     <div class="sec ord-kinds" data-k="ord-kinds"><div class="seg" role="group" aria-label="What’s ordered"><sc-for list="{{ord.tab.kinds}}" as="x" hint-placeholder-count="4"><button data-help="ord.kind" type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}} <span class="ord-fn">{{x.n}}</span></button></sc-for></div></div>
@@ -33,7 +34,7 @@
       <div class="sec ord-pickbar" data-k="ord-pickbar" role="region" aria-label="Orders ticked"><span class="grow">{{ord.tab.pick.text}}</span><button data-help="ord.pickClear" class="btn sm q" type="button" onClick="{{ord.tab.pick.clear}}">Clear</button><button data-help="ord.useInKr" class="btn sm pri" type="button" onClick="{{ord.tab.pick.use}}">Use in a key result</button></div>
     </sc-if>
     <div class="sec ord-tw">
-      <table class="tbl ord-tbl">
+      <div class="tx"><table class="tbl ord-tbl">
         <thead>
           <sc-if value="{{ord.tab.sales}}" hint-placeholder-val="{{true}}"><tr><sc-if value="{{ord.tab.canPick}}" hint-placeholder-val="{{false}}"><th class="ord-pk"><span class="ord-sr">Tick</span></th></sc-if><th>Order</th><th class="r">Value</th><th>Step</th><th>Next</th></tr></sc-if>
           <sc-if value="{{ord.tab.tech}}" hint-placeholder-val="{{false}}"><tr><sc-if value="{{ord.tab.canPick}}" hint-placeholder-val="{{false}}"><th class="ord-pk"><span class="ord-sr">Tick</span></th></sc-if><th>Order</th><th>Step</th><th>Waiting on</th><th>Tracked</th></tr></sc-if>
@@ -50,7 +51,7 @@
             </tr>
           </sc-for>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </sc-if>
 </section>

@@ -148,14 +148,14 @@ function povObjTile(C, ctx, o, casc) {
   const end = o.plannedEnd != null ? (pe != null ? pe : o.plannedEnd) : pe;
   const dl = end != null && isFinite(end) ? end - today : null;
   const es = ctx.objEnd(o);
-  const sub = es ? 'Ended ' + F.dayY(es.endedDay) : dl == null ? 'No planned end' : dl < 0 ? F.plural(-dl, 'day') + ' overdue' : dl === 0 ? 'Due today' : F.plural(dl, 'day') + ' left';
+  const sub = es ? (es.status === 'continued' ? 'Closed ' : 'Ended ') + F.dayY(es.endedDay) : dl == null ? 'No planned end' : dl < 0 ? F.plural(-dl, 'day') + ' overdue' : dl === 0 ? 'Due today' : F.plural(dl, 'day') + ' left';
   const slip = !es && o.plannedEnd != null && end != null && isFinite(end) ? end - o.plannedEnd : null;
   const groups = pedGateGroups(doc, o.id).filter((g) => g.gates.length);
   const open = povOpen(C, 'objective', o.id);
   return {
     id: o.id, name: o.statement || o.id, sub: sub, subCls: dl != null && dl < 0 && !es ? 'sub tx-bad' : 'sub',
     hasSlip: slip != null && slip > 0, slip: slip != null && slip > 0 ? F.plural(slip, 'day') + ' slip' : '',
-    hasEnd: !!es, endText: es ? (es.status === 'abandoned' ? 'Abandoned' : 'Achieved') : '', endCls: 'st ' + (es && es.status === 'abandoned' ? 't-bad' : 't-ok'),
+    hasEnd: !!es, endText: es ? RD.endWord(es) : '', endCls: 'st ' + F.tone(es ? F.endTone(es, 'bad') : 'ok'),
     stCls: 'st ' + F.tone(t), word: PLAN.word(b), score: F.score(score), scoreCls: 'pov-score tx-' + t,
     krs: povKrRows(o.id, doc, ctx.pool, em), hasKrs: (doc.keyResults || []).some((k) => k.objectiveId === o.id),
     pct: score == null ? '0%' : F.score(K.clamp(score, 0, 100)) + '%',
@@ -283,7 +283,7 @@ function povDetailVM(C, ctx, s) {
     const score = RD.rollupObjective(rec.id, P, em);
     const es = ctx.objEnd(rec);
     const badges = [];
-    if (es) badges.push(badge(es.status === 'abandoned' ? 'Abandoned' : 'Achieved', es.status === 'abandoned' ? 'bad' : 'ok'));
+    if (es) badges.push(badge(RD.endWord(es), F.endTone(es, 'bad')));
     const cm = PTG.of(P, 'objective', rec.id);   // tentative goals (December 4): outside the scores, and out of Execution and Sales
     if (cm.status !== 'committed') badges.push(badge(cm.status === 'dropped' ? 'Dropped' : 'Tentative', cm.status === 'dropped' ? 'drop' : 'tent'));
     badges.push(badge(PLAN.word(RD.band(score)) + (score != null ? ', ' + F.score(score) : ''), PLAN.tone(RD.band(score))));

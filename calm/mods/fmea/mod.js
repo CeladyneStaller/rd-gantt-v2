@@ -785,7 +785,7 @@ MODS.fmea = {
     const out = [];
     ((ctx.doc && ctx.doc.risks) || []).forEach((p) => {
       const o = objs[p.objectiveId];
-      if (!o) return;
+      if (!o || RD.isCopyId(p.rid)) return;
       const go = () => fmeaGo(C, ctx, p);
       const pt = p.problem || '';
       if (pt.toLowerCase().indexOf(t) >= 0) out.push({ label: pt, sub: 'Risk in ' + (o.statement || o.id), go: go });

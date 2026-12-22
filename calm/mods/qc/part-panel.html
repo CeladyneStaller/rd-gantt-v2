@@ -1,0 +1,15 @@
+<!-- Planning's Overview: a quarter that is over with something still open from it (mods/qc). For the CTO and the CEO -->
+<sc-if value="{{qc.panel}}" hint-placeholder-val="{{false}}">
+<sc-for list="{{qc.panel.groups}}" as="g" hint-placeholder-count="1">
+<section class="panel" aria-label="{{g.title}}" data-k="{{g.k}}">
+  <div class="ph"><h2 class="h2">{{g.title}}</h2><span class="sub">{{g.lede}}</span></div>
+  <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+    <div class="qc-prow" data-k="{{r.k}}">
+      <span class="col g2"><span class="strong">{{r.name}}</span><span class="sub">{{r.sub}}</span></span>
+      <span class="qc-pnum">{{r.score}}<span class="{{r.st}}"><span class="dot"></span>{{r.scoreSub}}</span></span>
+      <span class="act"><sc-if value="{{r.can}}" hint-placeholder-val="{{true}}"><button data-help="qc.panelClose" class="btn sm" type="button" aria-label="{{r.aria}}" onClick="{{r.go}}">{{r.label}}</button></sc-if><sc-if value="{{r.closed}}" hint-placeholder-val="{{false}}"><span class="st t-ok"><span class="dot"></span>Closed</span></sc-if></span>
+    </div>
+  </sc-for>
+</section>
+</sc-for>
+</sc-if>

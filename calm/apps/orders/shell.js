@@ -1,7 +1,7 @@
 /* ============================================================================
    Orders (APP = 'orders'). Every customer order in one app, beside Sales and Execution: row 6 of the "Sales &
    Execution: linking orders" canvas (boards 6.1 to 6.6), decided November 15, 2026: its own app on the Hub; money for
-   Sales and leaders only; this year by default; built as drawn.
+   Sales and leaders only; built as drawn. It opens on the last 12 months (December 22; this year before).
 
    Pages
      Overview          six tiles (ordered, shipped, to ship, on time, median lead time, needs attention), a row per
@@ -54,6 +54,8 @@
    ========================================================================== */
 const OA_BUILD = '2026-11-15 orders';
 const OA_KINDS = ['membrane', 'ccm', 'uccm', 'mea', 'stack', 'system'];
+/* the period it opens on: This year (November 15) left every order out on January 1, the open ones too */
+const OA_PERIOD0 = 'last12';
 /* help keys (CONTRACT.md §10): the sidebar's pages, and a row's next steps and links by their key (ORDERS.rowActs) */
 const OA_NAV_HKEYS = { overview: 'orders.nav.overview', table: 'orders.nav.table', ship: 'orders.nav.ship' };
 const OA_ACT_HKEYS = {
@@ -129,7 +131,7 @@ function oaSetHov(C, c, i) { const h = C.state.oa_hov; if (!h || h.c !== c || h.
 function APP_INIT(C, st) {
   C.MODS = MODS;
   st.oa_page = 'overview';
-  st.oa_per = 'year';
+  st.oa_per = OA_PERIOD0;
   st.oa_show = 'all';
   st.oa_tkind = null;
   st.oa_cust = '';
@@ -243,7 +245,7 @@ function APP_CTX(C) {
 /* ------------------------------------------------------------- shared pieces */
 function oaGo(C, page) { C.setState({ oa_page: page, oa_hov: null, oa_cell: null, oa_xcell: '', oa_fix: null, menu: '' }); }
 function oaPeriodVM(C, ctx) {
-  return { v: ctx.per.key, opts: ORD.PERIODS.map((x) => ({ v: x[0], label: x[0] === ctx.per.key && ctx.per.words ? ctx.per.full : x[1] })), on: (e) => C.setState({ oa_per: oaVal(e) || 'year', oa_hov: null, oa_all: false }) };
+  return { v: ctx.per.key, opts: ORD.PERIODS.map((x) => ({ v: x[0], label: x[0] === ctx.per.key && ctx.per.words ? ctx.per.full : x[1] })), on: (e) => C.setState({ oa_per: oaVal(e) || OA_PERIOD0, oa_hov: null, oa_all: false }) };
 }
 /* the unit an order's count is in, when its counted lines share one ("12 of 20 samples"); '' when they differ */
 function oaUnitOf(f) {
@@ -316,11 +318,27 @@ function oaRow(C, ctx, f, opt) {
 function oaTile(k, label, value, sub) { return { k: k, label: label, value: value, sub: sub || '' }; }
 
 /* ------------------------------------------------------------- the charts */
+/* the months named under a chart, as many as fit side by side: the year on the first one named and on the first of each
+   year after it */
+function oaMonthLabels(months, slot, x0, y) {
+  const n = months.length, years = n > 1 && months[0].y !== months[n - 1].y, w = (t) => 6 + 6.3 * t.length;   // a word's width at the charts' 11.5 px, and a gap
+  for (let every = 1; ; every++) {
+    const at = months.map((m, i) => i).filter((i) => i % every === 0);
+    const words = at.map((i, j) => months[i].label.slice(0, 3) + (years && (!j || months[at[j - 1]].y !== months[i].y) ? ' ' + months[i].y : ''));
+    if (words.every((t, j) => !j || every * slot >= (w(t) + w(words[j - 1])) / 2)) return at.map((i, j) => ({ k: 'l' + i, x: oaR1(x0 + slot * i + slot / 2), y: y, label: words[j] }));
+  }
+}
+/* a month in words; one the period starts part way through, by its days: "Dec 23 to 31, 2025" */
+function oaMonthLong(m, per) {
+  if (!per || per.start == null || per.start <= m.start || per.start > m.end) return m.long;
+  const from = per.start - m.start + 1, last = m.end - m.start + 1;
+  return m.label.slice(0, 3) + ' ' + from + (from < last ? ' to ' + last : '') + ', ' + m.y;
+}
 /* orders received each month, stacked by type; a month hovered says what it holds */
-function oaMonthsVM(C, months, kinds) {
+function oaMonthsVM(C, months, kinds, per) {
   const W = 467, H = 236, L = 30, Rr = 6, T = 14, B = 24, pw = W - L - Rr, ph = H - T - B, n = Math.max(1, months.length), slot = pw / n, bw = Math.max(4, Math.min(22, slot * 0.62)), base = T + ph;
   const max = oaCountMax(Math.max(...months.map((m) => m.count)), 2), u = ph / max;
-  const segs = [], labels = [], hits = [], every = Math.ceil(n / 12);
+  const segs = [], labels = oaMonthLabels(months, slot, L, H - 6), hits = [];
   months.forEach((m, i) => {
     const cx = L + slot * i + slot / 2, x = cx - bw / 2, ks = kinds.filter((k) => m.byKind[k] > 0);
     let y0 = base;
@@ -329,8 +347,7 @@ function oaMonthsVM(C, months, kinds) {
       segs.push({ k: 's' + i + '-' + (k || 'none'), cls: 'bar ' + OA_TY[k], d: last ? oaTopPath(x, top, bw, h, 4) : oaBox(x, top + 2, bw, h - 2) });
       y0 = top;
     });
-    if (i % every === 0) labels.push({ k: 'l' + i, x: oaR1(cx), y: H - 6, label: m.label });
-    hits.push({ k: 'h' + i, x: oaR1(L + slot * i), y: T - 10, w: oaR1(slot), h: oaR1(ph + 10), enter: () => oaSetHov(C, 'months', i), aria: m.long + ': ' + F.plural(m.count, 'order') });
+    hits.push({ k: 'h' + i, x: oaR1(L + slot * i), y: T - 10, w: oaR1(slot), h: oaR1(ph + 10), enter: () => oaSetHov(C, 'months', i), aria: oaMonthLong(m, per) + ': ' + F.plural(m.count, 'order') });
   });
   const hi = oaHov(C, 'months'), hm = hi != null ? months[hi] : null;
   return {
@@ -338,8 +355,8 @@ function oaMonthsVM(C, months, kinds) {
     grid: [max / 2, max].map((v) => ({ k: 'g' + v, y: oaR1(base - v * u), ty: oaR1(base - v * u + 4), tx: L - 8, label: oaN(v), x1: L, x2: W - Rr })), zeroY: base + 4, zeroX: L - 8,
     segs: segs, labels: labels, hits: hits, leave: () => C.setState({ oa_hov: null }),
     hov: hm ? { x: oaR1(L + slot * hi + 3), y: T - 10, w: oaR1(slot - 6), h: oaR1(ph + 10) } : null,
-    tip: hm ? { style: oaTipStyle(L + slot * hi + slot / 2, slot / 2, W), title: hm.long + ' · ' + F.plural(hm.count, 'order'), rows: kinds.filter((k) => hm.byKind[k] > 0).map((k) => ({ k: 'tr-' + (k || 'none'), swCls: 'oa-sw ' + OA_TY[k], word: oaKindWord(k), n: String(hm.byKind[k]) })) } : null,
-    aria: 'Orders received each month, stacked by type: ' + months.map((m) => m.long + ' ' + m.count).join(', ') + '.'
+    tip: hm ? { style: oaTipStyle(L + slot * hi + slot / 2, slot / 2, W), title: oaMonthLong(hm, per) + ' · ' + F.plural(hm.count, 'order'), rows: kinds.filter((k) => hm.byKind[k] > 0).map((k) => ({ k: 'tr-' + (k || 'none'), swCls: 'oa-sw ' + OA_TY[k], word: oaKindWord(k), n: String(hm.byKind[k]) })) } : null,
+    aria: 'Orders received each month, stacked by type: ' + months.map((m) => oaMonthLong(m, per) + ' ' + m.count).join(', ') + '.'
   };
 }
 /* lead time by type: fastest to slowest order, and the median */
@@ -358,18 +375,17 @@ function oaLeadVM(rows) {
   };
 }
 /* one unit, by month: ordered (an outline) beside shipped (solid) */
-function oaPairVM(C, key, months, kind, unit) {
+function oaPairVM(C, key, months, kind, unit, per) {
   const W = 467, H = 200, L = 36, Rr = 6, T = 12, B = 22, pw = W - L - Rr, ph = H - T - B, n = Math.max(1, months.length), slot = pw / n, bw = Math.max(3, Math.min(12, slot * 0.3)), gap = 3, base = T + ph;
   const top = Math.max(...months.map((m) => Math.max(m.ordered, m.shipped)));
   const whole = months.every((m) => Number.isInteger(m.ordered) && Number.isInteger(m.shipped));
   const max = whole ? oaCountMax(top, 2) : oaNiceMax(Math.max(top, 1e-9)), u = ph / max;
-  const bars = [], labels = [], hits = [], every = Math.ceil(n / 12);
+  const bars = [], labels = oaMonthLabels(months, slot, L, H - 4), hits = [];
   months.forEach((m, i) => {
     const cx = L + slot * i + slot / 2;
     if (m.ordered > 0) bars.push({ k: 'o' + i, cls: 'bo', d: oaTopPath(cx - bw - gap / 2 + 0.75, base - m.ordered * u + 0.75, bw - 1.5, m.ordered * u - 0.75, 3) });
     if (m.shipped > 0) bars.push({ k: 's' + i, cls: 'bar ' + OA_TY[kind], d: oaTopPath(cx + gap / 2, base - m.shipped * u, bw, m.shipped * u, 3) });
-    if (i % every === 0) labels.push({ k: 'l' + i, x: oaR1(cx), y: H - 4, label: m.label });
-    hits.push({ k: 'h' + i, x: oaR1(L + slot * i), y: T - 6, w: oaR1(slot), h: oaR1(ph + 6), enter: () => oaSetHov(C, key, i), aria: m.long + ': ' + oaQty(m.ordered, unit) + ' ordered, ' + oaN(m.shipped) + ' shipped' });
+    hits.push({ k: 'h' + i, x: oaR1(L + slot * i), y: T - 6, w: oaR1(slot), h: oaR1(ph + 6), enter: () => oaSetHov(C, key, i), aria: oaMonthLong(m, per) + ': ' + oaQty(m.ordered, unit) + ' ordered, ' + oaN(m.shipped) + ' shipped' });
   });
   const hi = oaHov(C, key), hm = hi != null ? months[hi] : null;
   return {
@@ -377,8 +393,8 @@ function oaPairVM(C, key, months, kind, unit) {
     grid: [max / 2, max].map((v) => ({ k: 'g' + v, y: oaR1(base - v * u), ty: oaR1(base - v * u + 4), tx: L - 8, label: oaN(v), x1: L, x2: W - Rr })),
     bars: bars, labels: labels, hits: hits, leave: () => C.setState({ oa_hov: null }),
     hov: hm ? { x: oaR1(L + slot * hi + 2), y: T - 6, w: oaR1(slot - 4), h: oaR1(ph + 6) } : null,
-    tip: hm ? { style: oaTipStyle(L + slot * hi + slot / 2, slot / 2, W), title: hm.long, rows: [{ k: 'o', swCls: 'oa-ko', word: 'Ordered', n: oaQty(hm.ordered, unit) }, { k: 's', swCls: 'oa-sw ' + OA_TY[kind], word: 'Shipped', n: oaQty(hm.shipped, unit) }] } : null,
-    aria: oaQty(0, unit).replace(/^0 /, '') + ' by month, ordered and shipped: ' + months.filter((m) => m.ordered || m.shipped).map((m) => m.long + ' ' + oaN(m.ordered) + ' ordered, ' + oaN(m.shipped) + ' shipped').join('; ') + '.'
+    tip: hm ? { style: oaTipStyle(L + slot * hi + slot / 2, slot / 2, W), title: oaMonthLong(hm, per), rows: [{ k: 'o', swCls: 'oa-ko', word: 'Ordered', n: oaQty(hm.ordered, unit) }, { k: 's', swCls: 'oa-sw ' + OA_TY[kind], word: 'Shipped', n: oaQty(hm.shipped, unit) }] } : null,
+    aria: oaQty(0, unit).replace(/^0 /, '') + ' by month, ordered and shipped: ' + months.filter((m) => m.ordered || m.shipped).map((m) => oaMonthLong(m, per) + ' ' + oaN(m.ordered) + ' ordered, ' + oaN(m.shipped) + ' shipped').join('; ') + '.'
   };
 }
 /* each order's lead time, a dot; the same lead stacks; shipped after its date, ringed */
@@ -467,7 +483,7 @@ function oaOverviewVM(C, ctx) {
   });
   return {
     tiles: tiles, types: types, tot: tot, hasTypes: types.length > 0, noTypes: !types.length,
-    months: R.months.length ? oaMonthsVM(C, R.months, kinds) : null, monthsSub: last ? F.plural(last.count, 'order') + ' in ' + last.long + (last.end >= today ? ' so far' : '') : '',
+    months: R.months.length ? oaMonthsVM(C, R.months, kinds, ctx.per) : null, monthsSub: last ? F.plural(last.count, 'order') + ' in ' + last.long + (last.end >= today ? ' so far' : '') : '',
     legend: kinds.filter((k) => R.months.some((m) => m.byKind[k] > 0)).map((k) => ({ k: 'lg-' + (k || 'none'), swCls: 'oa-sw ' + OA_TY[k], word: oaKindWord(k) })),
     lead: leadRows.length ? oaLeadVM(leadRows) : null, noLead: !leadRows.length,
     customers: customers, hasCustomers: customers.length > 0, custHead: money ? 'Customers, by value ordered' : 'Customers, by orders',
@@ -487,7 +503,7 @@ function oaTypeVM(C, ctx, kind) {
     .concat([oaTile('ontime', 'On time', T.onTime.due ? T.onTime.on + ' of ' + T.onTime.due : '—', T.late.length ? T.late.length + ' late: ' + T.late.slice(0, 3).join(', ') + (T.late.length > 3 ? ' …' : '') : T.onTime.wait ? T.onTime.wait + ' not due yet' : 'None late'),
       oaTile('lead', 'Median lead time', T.lead != null ? F.plural(T.lead, 'day') : '—', 'Working days, PO to shipped complete')]);
   const pairs = T.byUnit.map((x, i) => ({ k: 'pu-' + i, head: (x.unit === 'm²' && kind === 'membrane' ? 'Roll goods, m²' : F.cap(x.unit)) + ' by month', sub: (T.units.find((u) => u.unit === x.unit) ? oaQty(T.units.find((u) => u.unit === x.unit).ordered, x.unit) + ' ordered, ' + oaN(T.units.find((u) => u.unit === x.unit).shipped) + ' shipped' : ''),
-    chart: oaPairVM(C, 'pair' + i, x.months, kind, x.unit), swCls: 'oa-sw ' + OA_TY[kind] }));
+    chart: oaPairVM(C, 'pair' + i, x.months.map((m, j) => Object.assign({}, T.months[j], m)), kind, x.unit, ctx.per), swCls: 'oa-sw ' + OA_TY[kind] }));
   /* without money, models and customers in the order of their orders, not of their value */
   const byOrders = (a, b) => b.n - a.n || (a.name < b.name ? -1 : 1);
   const models = (money ? T.byModel : T.byModel.slice().sort(byOrders)).map((x) => ({ k: 'm-' + x.key, name: x.name, unit: kind === 'membrane' ? (x.unit === 'm²' ? 'Roll goods' : x.unit === 'samples' ? 'Samples' : x.unit) : x.unit, orders: String(x.n),

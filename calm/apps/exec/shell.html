@@ -2,7 +2,8 @@
 <sc-if value="{{ui.anyMenu}}" hint-placeholder-val="{{false}}"><button data-help="none" class="scrim" type="button" aria-label="Close menu" onClick="{{ui.closeMenus}}"></button></sc-if>
 <div class="app">
   <sc-if value="{{sh.full}}" hint-placeholder-val="{{true}}">
-  <aside class="side" aria-label="Navigation" data-item-side="1">
+  <aside class="side" id="side" aria-label="Navigation" data-item-side="1" onClick="{{ui.side.click}}" onKeyDown="{{ui.side.key}}">
+    <button data-help="ui.menuClose" class="btn ic q side-x" type="button" aria-label="Close sidebar" onClick="{{ui.side.close}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     <a data-help="exec.home" class="brand shl-home" href="https://celadynestaller.github.io/CeladyneHQ/" target="_blank" rel="noopener" aria-label="Back to all apps (the Celadyne hub)">
       <span class="{{ui.logoCls}}"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"></rect><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"></path><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"></path><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"></path><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"></path></g></svg></span>
       <span class="brand-name"><b>Celadyne</b><span class="sub"><!--@if deploy-->Prototype with sample data<!--@else-->R&amp;D suite<!--@endif--></span></span>
@@ -64,7 +65,7 @@
     <nav aria-label="Objectives" class="side-sec">
       <sc-for list="{{sh.objGroups}}" as="g" hint-placeholder-count="2">
         <sc-if value="{{g.hasDiv}}" hint-placeholder-val="{{false}}"><div class="{{g.divCls}}">{{g.div}}</div></sc-if>
-        <sc-if value="{{g.hasLabel}}" hint-placeholder-val="{{true}}"><div class="{{g.cls}}">{{g.label}}</div></sc-if>
+        <sc-if value="{{g.hasLabel}}" hint-placeholder-val="{{true}}"><div class="{{g.cls}}"><span>{{g.label}}</span><sc-if value="{{g.close}}" hint-placeholder-val="{{false}}"><button data-help="exec.closeQuarter" class="btn xs" type="button" aria-label="{{g.close.aria}}" data-k="close-q" data-side-close="1" onClick="{{g.close.go}}">{{g.close.label}}</button></sc-if></div></sc-if>
         <sc-for list="{{g.objs}}" as="o" hint-placeholder-count="3">
           <button data-help="exec.side.objective" data-hid="{{o.id}}" data-item="obj:{{o.id}}" class="{{o.cls}}" type="button" aria-current="{{o.cur}}" data-note="{{o.title}}" onClick="{{o.pick}}"><span class="{{o.dotCls}}"></span><span>{{o.name}}</span><span class="s">{{o.right}}</span></button>
         </sc-for>
@@ -76,14 +77,17 @@
 
     <div class="me">
       <div class="avatar">{{sh.me.initials}}</div>
-      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div>
+      <div class="col g2" style="line-height: 1.2"><span style="font-weight: 500">{{sh.me.name}}</span><span class="sub">{{sh.me.role}}</span></div><button data-help="exec.settings" class="btn ic q side-set" type="button" aria-label="Settings" data-side-close="1" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
     </div>
   </aside>
+  <sc-if value="{{ui.side.on}}" hint-placeholder-val="{{false}}"><button data-help="none" class="side-scrim" type="button" tabIndex="-1" aria-label="Close menu" onClick="{{ui.side.close}}"></button></sc-if>
   </sc-if>
 
   <div class="main" id="main">
     <sc-if value="{{sh.full}}" hint-placeholder-val="{{true}}">
     <header class="top">
+      <button data-help="ui.menu" class="btn ic q side-btn" type="button" aria-label="Menu" aria-controls="side" aria-expanded="{{ui.side.exp}}" data-k="menu" onClick="{{ui.side.toggle}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+      <span class="top-t"><b>{{sh.appName}}</b><span class="sub">{{sh.divName}}, {{sh.crumbQ}}</span></span>
       <nav aria-label="Breadcrumb" class="crumb">
         <sc-if value="{{sh.hasUnit}}" hint-placeholder-val="{{true}}"><span title="Unit, grouped in Planning">{{sh.unitName}}</span><span class="sep" aria-hidden="true">/</span></sc-if>
         <span>{{sh.divName}}</span>
@@ -92,7 +96,8 @@
       <div class="row push g12 wrap">
         <!--@slot top-->
         <sc-if value="{{sh.search}}" hint-placeholder-val="{{true}}">
-          <div class="above shl-searchbox">
+          <button data-help="ui.find" class="btn ic q find-btn" type="button" aria-label="Search" aria-expanded="{{ui.find.exp}}" onClick="{{ui.find.toggle}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg></button>
+          <div class="above shl-searchbox" onClick="{{ui.find.click}}">
             <label class="search" data-k="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><input type="search" aria-label="Search" autoComplete="off" placeholder="{{sh.search.ph}}" value="{{sh.search.q}}" onChange="{{sh.search.onQ}}" onKeyDown="{{sh.search.onKey}}"></label>
             <sc-if value="{{sh.search.open}}" hint-placeholder-val="{{false}}">
               <div class="menu r shl-results" aria-label="Search results">
@@ -112,10 +117,10 @@
         <sc-if value="{{ui.isUpdating}}" hint-placeholder-val="{{false}}"><span class="upd-pill" role="status" data-k="updating">{{ui.updating}}</span></sc-if>
         <sc-if value="{{sh.showSave}}" hint-placeholder-val="{{true}}">
           <sc-if value="{{ui.notUpdating}}" hint-placeholder-val="{{true}}"><span class="saveind {{ui.saveTone}}"><sc-if value="{{ui.saving}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{!ui.saving}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{ui.saveText}}</span></sc-if>
-          <button data-help="exec.save" class="btn sm" type="button" onClick="{{ui.saveNow}}">Save</button>
+          <button data-help="exec.save" class="btn sm top-save" type="button" onClick="{{ui.saveNow}}">Save</button>
         </sc-if>
         <!--@slot help-top-->
-        <button data-help="exec.settings" class="btn ic q" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+        <button data-help="exec.settings" class="btn ic q top-set" type="button" aria-label="Settings" onClick="{{sh.openSettings}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
       </div>
     </header>
     </sc-if>
@@ -177,9 +182,14 @@
             <div class="{{sh.head.endCls}}" data-k="ended">
               <span class="{{sh.head.endSt}}"><span class="dot"></span>{{sh.head.endWord}}</span>
               <span class="col g2 grow"><sc-if value="{{sh.head.hasEndNote}}" hint-placeholder-val="{{true}}"><span>{{sh.head.endNote}}</span></sc-if><span class="sub">{{sh.head.endHint}}</span></span>
+              <sc-if value="{{sh.head.to}}" hint-placeholder-val="{{false}}"><sc-if value="{{sh.head.to.can}}" hint-placeholder-val="{{true}}"><button data-help="exec.nextQuarter" class="btn sm" type="button" data-k="q-next" onClick="{{sh.head.to.go}}">{{sh.head.to.label}}</button></sc-if><sc-if value="{{sh.head.to.back}}" hint-placeholder-val="{{false}}"><button data-help="exec.takeBack" class="btn sm q" type="button" data-k="q-back" onClick="{{sh.head.to.takeBack}}">{{sh.head.to.backLabel}}</button></sc-if></sc-if>
               <sc-if value="{{sh.head.canRecord}}" hint-placeholder-val="{{false}}"><button data-help="exec.recordFinal" class="btn sm" type="button" onClick="{{sh.head.record}}">{{sh.head.recordLabel}}</button></sc-if>
               <sc-if value="{{sh.head.canReopen}}" hint-placeholder-val="{{true}}"><button data-help="exec.reopen" class="btn sm" type="button" onClick="{{sh.head.reopen}}">Reopen</button></sc-if>
             </div>
+          </sc-if>
+
+          <sc-if value="{{sh.head.from}}" hint-placeholder-val="{{false}}">
+            <div class="note qc-from" data-k="continued-from"><span class="col g2 grow"><span class="strong">{{sh.head.from.text}}</span><span class="sub">{{sh.head.from.sub}}</span></span><button data-help="exec.prevQuarter" class="btn sm" type="button" data-k="q-prev" onClick="{{sh.head.from.go}}">{{sh.head.from.label}}</button></div>
           </sc-if>
 
           <section class="panel" aria-label="Score and pace" data-k="score-panel">

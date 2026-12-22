@@ -583,6 +583,8 @@
   // linked KPI it came through), ts (its newest reading) and, from a source, sample (that source's own).
   function effectiveValueEntry(kpi, kpis, execDocs, root, seen){
     seen=seen||{}; if(seen[kpi.id]) return null; seen[kpi.id]=1;
+    if(kpi.final && typeof kpi.final==='object' && (isCopyId(kpi.id) || finalOf(kpi.objectiveId, execDocs))){   // its objective closed with this value (December 22, stampFinals)
+      return kpi.final.value==null?null:{ value:kpi.final.value, src:kpi.id, own:true, sample:kpi.final.sample||null, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }
     if(kpi.pull){ var pv=pulledEntryValue(kpi, execDocs); return pv==null?null:{ value:pv, src:kpi.id, own:true, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }   // a pulled KPI: its statistic over what it pulls (see pulled KPIs)
     root = root || rootOf(kpi, kpis);
     var pool=[];
@@ -2167,6 +2169,7 @@
     // finished before now, so it projects to max(plannedDate, today).
     function pfGate(s) {
       if (s.actualDate != null) return s.actualDate;
+      if (isCopyId(s.id) && s.plannedDate != null) return s.plannedDate;   // it went on with another objective when its quarter closed (December 22): this one's date is history
       return Math.max(s.plannedDate, today);
     }
 
@@ -2243,7 +2246,7 @@
       var g = gateById[gid];
       if (!g) return 0;
       var seed = pfGate(g);
-      if (g.locked) { gateEff[gid] = seed; return seed; }
+      if (g.locked || isCopyId(gid)) { gateEff[gid] = seed; return seed; }
       if (g.actualDate != null) { gateEff[gid] = seed; return seed; }   // a finished gate anchors at its actual; a late predecessor can't inflate it, and a recovered gate re-anchors its successors
       if (gateStack[gid]) { cycles.push('GATE:' + gid); return seed; }
       gateStack[gid] = true;
@@ -2344,10 +2347,16 @@
       (o.waitsFor || []).forEach(function (mid) { var w = waitDay(mid); if (w != null && isFinite(w)) cs = Math.max(cs, w); });
       return cs;
     }
+    /* an objective that has ended is done with, whatever its gates still say: what waits on it, and its milestones, count
+       from the day it ended (December 22: closing a quarter ends many at once, and until then a gate left unpassed on one
+       moved its milestones and its initiative a day further every day) */
+    var endedOn = {};
+    objs.forEach(function (o) { var e = objectiveEndState(execFor(o.divisionId).objectiveState, o.id); if (e) endedOn[o.id] = e.endedDay != null && isFinite(e.endedDay) ? Number(e.endedDay) : o.plannedEnd; });
     function computeProjEnd(id) {
       if (projEnd[id] != null) return projEnd[id];
       var o = objById[id];
       if (!o) return 0;
+      if (endedOn[id] != null) return (projEnd[id] = endedOn[id]);
       if (objStack[id]) { cycles.push('OBJ:' + id); return intrinsic[id]; } // break cycle
       objStack[id] = true;
       var cs = o.plannedStart;
@@ -2417,6 +2426,7 @@
       if (projEndEarliest[id] != null) return projEndEarliest[id];
       var o = objById[id];
       if (!o) return 0;
+      if (endedOn[id] != null) return (projEndEarliest[id] = endedOn[id]);
       if (objEStack[id]) return intrinsicEarliest[id];
       objEStack[id] = true;
       var cs = o.plannedStart, preds = objPreds[id];
@@ -3186,7 +3196,7 @@
       idx = {};
       for (var dv in execDocs) { if (!execDocs.hasOwnProperty(dv) || dv === PORTFOLIO_KEY) continue;
         var st = (execDocs[dv] && execDocs[dv].objectiveState) || [];
-        for (var i = 0; i < st.length; i++) { var r = st[i]; if (r && r.scoredDay != null && (r.status === 'achieved' || r.status === 'abandoned')) idx[r.objectiveId] = r; }
+        for (var i = 0; i < st.length; i++) { var r = st[i]; if (isEnd(r) && r.scoredDay != null) idx[r.objectiveId] = r; }
       }
       if (bg) bg.finals = idx;
     }
@@ -3205,7 +3215,7 @@
   /* the objectives a division's document has closed: { objectiveId: its end record } */
   function closedIn(doc) {
     var out = {};
-    ((doc && doc.objectiveState) || []).forEach(function (r) { if (r && (r.status === 'achieved' || r.status === 'abandoned')) out[r.objectiveId] = r; });
+    ((doc && doc.objectiveState) || []).forEach(function (r) { if (isEnd(r)) out[r.objectiveId] = r; });
     return out;
   }
   /* everything a division's document holds for one objective, its end record left out: what reading "read-only" covers
@@ -3249,7 +3259,7 @@
   }
   function objectiveEndState(objectiveState, objId){
     var arr = objectiveState || [];
-    for (var i=0;i<arr.length;i++){ var r=arr[i]; if(r && r.objectiveId===objId && (r.status==='achieved'||r.status==='abandoned')) return r; }
+    for (var i=0;i<arr.length;i++){ var r=arr[i]; if(isEnd(r) && r.objectiveId===objId) return r; }
     return null;
   }
   /* An objective's latest plan revision: Execution's newest plan version (v2 and up; v1 is the plan as first
@@ -3277,6 +3287,513 @@
     var p=activeCatchupPlan(catchupPlans, objId); if(!p) return null;
     var gs=p.gates||[]; for(var i=0;i<gs.length;i++) if(gs[i].gateId===gateId) return gs[i];
     return null;
+  }
+  /* ---- closing a quarter (December 22; claude/quarter-close-small-screens.md, C-1 B, C-2 A, C-3 B) ----
+     An objective still open when its quarter ends is achieved, abandoned, or continued in the current quarter. Continued,
+     it closes with its score as the other two do, and a new objective in the current quarter takes what is left of it:
+       - the key results picked, with their KPIs, readings and steps
+       - its stage-gates not passed yet, with their targets, and the workstreams they are in
+       - its open orders, each whole (its gates, tile and targets), and the way they are tracked
+       - its Kanban boards, with the tiles not finished
+       - the RAID log's open entries, and the logic trees that haven't ended
+     What is finished stays with the quarter it was finished in.
+     What goes on keeps its id and becomes the new objective's, so everything that points at it follows the work: a KPI
+     linked to one of its KPIs, a product's specification that reads it, a dependency on one of its gates, an order's
+     tracking, in any document. The objective that closes keeps a copy of each as it stood, in the same place, under the
+     same id with its quarter after it (KR-FC-2026Q4-01-1~2026Q4). A copied KPI keeps the value and the target it had
+     (kpi.final), so nothing that happens later changes what the closed page shows.
+       objectiveState: { objectiveId, status: 'continued', to: the new objective's id, quarter: the one closed, endedDay,
+                         note, by, score, raw, krs, scoredDay, orders: the ids of those handed over,
+                         was: what takeBackObjective needs to put it back }
+       portfolio: the new objective's `continues` names the old one, the old one's `continuedIn` the new one */
+  var END_WORD = { achieved: 'Achieved', abandoned: 'Abandoned', continued: 'Continued' };
+  function isEnd(r) { return !!r && Object.prototype.hasOwnProperty.call(END_WORD, r.status); }
+  function endWord(r) { return isEnd(r) ? END_WORD[r.status] : ''; }
+  function copyIdOf(id, quarter) { return id + '~' + quarter; }
+  function isCopyId(id) { return typeof id === 'string' && /~\d{4}Q[1-4]$/.test(id); }
+  function liveIdOf(id) { return isCopyId(id) ? id.slice(0, id.lastIndexOf('~')) : id; }
+  function quarterIndex(q) { var m = /^(\d{4})Q([1-4])$/.exec(q || ''); return m ? +m[1] * 4 + (+m[2]) - 1 : null; }
+  /* the id of the objective that continues another: in the new quarter, with where it began. OBJ-FC-2026Q4-01 goes on as
+     OBJ-FC-2027Q1-C26Q4-01, and that one as OBJ-FC-2027Q2-C26Q4-01. It follows from the old id alone, so two people who
+     continue the same one at the same moment name the same objective, and one somebody adds meanwhile never has its name */
+  function continuedId(id, quarter) {
+    var m = /^(.*-)(\d{4}Q[1-4])-(.+)$/.exec(id);
+    if (m) return m[1] + quarter + '-' + (/^C\d\dQ[1-4]-/.test(m[3]) ? m[3] : 'C' + m[2].slice(2) + '-' + m[3]);
+    return id.replace(/-C\d{4}Q[1-4]$/, '') + '-C' + quarter;
+  }
+  /* a KPI as it stood: its own name, unit, direction and target, and the value it had, whatever that came from */
+  function finalKpi(k, em, day) {
+    var all = allKpis(em), dfn = definerOf(k, all), e = effectiveValueEntry(k, all, em), y = JSON.parse(JSON.stringify(k));
+    var s = sampleOfEntry(k, all, em, e), lk = linkOf(k, all), t = effectiveTarget(k, all);
+    y.name = kpiName(k, all); y.direction = kpiDirection(k, all); y.unit = kpiUnit(k, all);
+    ['targetType', 'statistic', 'readCount', 'threshold', 'rangeSpec'].forEach(function (f) { if (dfn[f] !== undefined) y[f] = JSON.parse(JSON.stringify(dfn[f])); });
+    y.target = t == null ? null : JSON.parse(JSON.stringify(t));
+    y.final = { value: e && e.value != null ? e.value : null, day: day, sample: { statistical: s.statistical, expected: s.expected, n: s.n, factor: s.factor, partial: s.partial } };
+    var of = k.pull ? (PULL_ORDER_EACH[k.pull.each] ? 'orders' : 'work') : e && !e.own ? 'link' : '';
+    if (of) y.final.of = of;
+    y.linkParent = null;
+    ['linkType', 'linkPriority', 'groupId', 'isDefiner', 'localName', 'pull', 'sources', 'readsFrom', 'orderId', 'orderReqId', 'orderPart'].forEach(function (f) { delete y[f]; });
+    if (lk.parent != null) y.final.linked = lk.parent;
+    return y;
+  }
+  /* the KPIs of an objective that closes keep the value they had, when it came from anywhere but their own readings: from
+     orders or other work, or from a KPI linked to them. It counts while the objective is closed (effectiveValueEntry);
+     reopened, they read again. but: { id: 1 }, those left alone. Changes doc */
+  function stampFinals(doc, objId, em, day, but) {
+    var all = allKpis(em);
+    (doc.kpis || []).forEach(function (k) {
+      if (!k || k.objectiveId !== objId || isCopyId(k.id) || (but && but[k.id])) return;
+      var e = effectiveValueEntry(k, all, em);
+      if (!k.pull && !(e && !e.own)) return;
+      var s = sampleOfEntry(k, all, em, e);
+      k.final = { value: e && e.value != null ? e.value : null, day: day, sample: { statistical: s.statistical, expected: s.expected, n: s.n, factor: s.factor, partial: s.partial } };
+    });
+  }
+  function clearFinals(doc, objId) { (doc.kpis || []).forEach(function (k) { if (k && k.objectiveId === objId && k.final && !isCopyId(k.id)) delete k.final; }); }
+  /* is an order still open for the side of it an objective has: delivering it, until every step of technical's is done;
+     taking it, until every step is */
+  function orderOpenFor(o, side) {
+    if (!o || o.cancelled || typeof o !== 'object') return false;
+    var list = (o.steps || []).filter(function (s) { return s && (side === 'takes' || s.team === 'tech'); });
+    if (!list.length) return side === 'takes' ? true : ordCompleteOn(o) == null;
+    return list.some(function (s) { return !ordStepDone(o, s); });
+  }
+  function tileFinished(b, t) { var cols = (b && b.columns) || [], last = cols.length ? cols[cols.length - 1].id : null; return !tileInBacklog(t) && last != null && t.col === last; }
+  /* what goes on from an objective and what stays, by its records (nothing is changed): the lists the sheet shows and
+     continueObjective moves. krIds: the key results picked */
+  function carryOf(P, doc, orders, objId, krIds, em, day) {
+    doc = doc || {};
+    var mine = function (x) { return !!x && x.objectiveId === objId; }, out = { stays: {} }, pick = {}, od = (orders && orders.orders) || {}, ords = {};
+    (krIds || []).forEach(function (id) { pick[id] = 1; });
+    out.krs = (doc.keyResults || []).filter(function (k) { return mine(k) && pick[k.id]; });
+    out.delivers = []; out.takes = []; out.stays.orders = 0;
+    Object.keys(od).forEach(function (id) {
+      var o = od[id];
+      if (!o || typeof o !== 'object') return;
+      var dl = o.deliveringObjectiveId === objId, tk = o.salesObjectiveId === objId;
+      if (dl && orderOpenFor(o, 'delivers')) { out.delivers.push(o); ords[o.id || id] = 1; }
+      if (tk && orderOpenFor(o, 'takes')) { out.takes.push(o); ords[o.id || id] = 1; }
+      if ((dl && !orderOpenFor(o, 'delivers') && !o.cancelled) || (tk && !orderOpenFor(o, 'takes') && !o.cancelled)) out.stays.orders++;
+    });
+    /* an order's own records go with it, passed or not; anyone else's when they aren't finished */
+    var known = function (x) { return x.orderId != null && Object.prototype.hasOwnProperty.call(od, x.orderId); };
+    out.gates = (doc.stageGates || []).filter(function (g) { return mine(g) && (known(g) ? ords[g.orderId] : g.actualDate == null); });
+    out.stays.gates = (doc.stageGates || []).filter(mine).length - out.gates.length;
+    var gone = {}, held = {};
+    out.gates.forEach(function (g) { gone[g.setId] = 1; });
+    (doc.stageGates || []).forEach(function (g) { if (mine(g)) held[g.setId] = 1; });
+    out.sets = (doc.stageGateSets || []).filter(function (s) { return mine(s) && (gone[s.id] || (known(s) ? ords[s.orderId] : !held[s.id])); });
+    var kr = {}, gt = {};
+    out.krs.forEach(function (k) { kr[k.id] = 1; }); out.gates.forEach(function (g) { gt[g.id] = 1; });
+    out.kpis = (doc.kpis || []).filter(function (k) { return mine(k) && ((k.hostType === 'keyResult' && kr[k.hostId]) || (k.hostType === 'stageGate' && gt[k.hostId])); });
+    out.boards = (doc.boards || []).filter(mine).map(function (b) {
+      return { board: b, tiles: (b.tiles || []).filter(function (t) { return !!t && (known(t) ? ords[t.orderId] : !tileFinished(b, t)); }) };
+    });
+    out.tiles = out.boards.reduce(function (n, b) { return n + b.tiles.length; }, 0);
+    out.stays.tiles = out.boards.reduce(function (n, b) { return n + (b.board.tiles || []).length - b.tiles.length; }, 0);
+    /* the RAID log: what is still open. A risk is closed when it's resolved or its gate has passed */
+    var gateById = {};
+    for (var dv in em || {}) if (em.hasOwnProperty(dv) && dv !== PORTFOLIO_KEY) ((em[dv] && em[dv].stageGates) || []).forEach(function (g) { if (g) gateById[g.id] = g; });
+    (doc.stageGates || []).forEach(function (g) { if (g) gateById[g.id] = g; });
+    out.risks = (doc.risks || []).filter(function (r) { return mine(r) && r.status !== 'resolved' && !(r.gateId && gateById[r.gateId] && gateById[r.gateId].actualDate != null); });
+    out.assumptions = (doc.assumptions || []).filter(function (a) { return mine(a) && ((a.status || 'check') === 'check' || raidAssumptionAttention(doc, a, 0) === 'loose'); });
+    out.issues = (doc.issues || []).filter(function (x) { return mine(x) && x.status !== 'resolved'; });
+    out.dependencies = (doc.dependencies || []).filter(function (d) { return mine(d) && raidDepState(d, d.src && d.src.kind === 'gate' ? gateById[d.src.id] || null : null, day || 0).key !== 'done'; });
+    out.raid = out.risks.length + out.assumptions.length + out.issues.length + out.dependencies.length;
+    out.stays.raid = ['risks', 'assumptions', 'issues', 'dependencies'].reduce(function (n, l) { return n + (doc[l] || []).filter(mine).length; }, 0) - out.raid;
+    var bag = (doc.etbTrees || {})[objId], trees = bag ? etbTreesOf(bag).trees : [];
+    out.trees = trees.filter(function (t) { return Object.keys(t.experiments || {}).length > 0 && !pullTreeEnd(t); });
+    out.stays.trees = trees.filter(function (t) { return Object.keys(t.experiments || {}).length > 0; }).length - out.trees.length;
+    return out;
+  }
+  /* by how many days its dates move: as far as its planned end does, which is 13 weeks for each quarter between it and the
+     current one unless another end is given. One already planned into the current quarter or later keeps its dates.
+     -> { from, end, shift } */
+  function carryDates(o, quarter, end) {
+    var qr = quarterRange(o && o.quarter);
+    if (!qr || quarterIndex(quarter) == null) return null;
+    var was = o.plannedEnd != null ? o.plannedEnd : pullDayOfIso(qr.end);
+    var to = end != null ? end : was + 91 * Math.max(0, quarterIndex(quarter) - quarterIndex(pullQuarterOf(pullIsoOfDay(was))));
+    return { from: was, end: to, shift: to - was };
+  }
+  /* the dated work that moves by that many days: gates that follow no order, and a key result's unfinished steps that
+     follow none: [{ kind: 'gate' | 'step', id, krId, name, day }] by date */
+  function carryDated(c) {
+    var out = [];
+    c.gates.forEach(function (g) { if (g.actualDate == null && !g.orderId && g.plannedDate != null) out.push({ kind: 'gate', id: g.id, name: g.name || g.id, day: g.plannedDate }); });
+    c.krs.forEach(function (k) {
+      if (k.trackingType !== 'milestone') return;
+      (k.steps || []).forEach(function (s) { var d = s && s.due && !s.orderId && (Number(s.completion) || 0) < 100 ? pullDayOfIso(s.due) : null; if (d != null) out.push({ kind: 'step', id: s.id, krId: k.id, name: s.name || s.id, day: d }); });
+    });
+    return out.sort(function (a, b) { return a.day - b.day; });
+  }
+  /* a KPI that pulls its readings goes on counting from the quarter it began in (scope.since: "this quarter" reads since
+     Q4 2026), the orders its objective took or delivered in it among them (pullOrderKeeps) */
+  function carryPull(k, from) {
+    var sc = k.pull && k.pull.scope;
+    if (!sc || typeof sc !== 'object') return;
+    if (sc.quarter === 'next') sc.quarter = pullNextQuarter(from);   // the quarter it meant
+    else if (sc.quarter === from) sc.quarter = 'current';
+    if (!sc.since) sc.since = from;
+  }
+  /* continueObjective(P, doc, orders, objId, opt) changes the portfolio, the division's document and the Orders document
+     (null when the page has none) and returns { id: the new objective's id, rec: the end record, carry }, or null.
+       opt: { quarter: the current one, krIds, end: its planned end (a day; carryDates' when null), endedDay, day: today,
+              note, by, at: now (ms), em: the engine's map of the documents, read before anything changes } */
+  function continueObjective(P, doc, orders, objId, opt) {
+    var objs = (P && P.objectives) || [], o = null, i;
+    for (i = 0; i < objs.length; i++) if (objs[i] && objs[i].id === objId) o = objs[i];
+    if (!o || !doc || !o.quarter || quarterIndex(opt.quarter) == null || !(quarterIndex(opt.quarter) > quarterIndex(o.quarter)) || objectiveEndState(doc.objectiveState, objId)) return null;
+    var q = o.quarter, em = opt.em, dt = carryDates(o, opt.quarter, opt.end), start = pullDayOfIso(quarterRange(opt.quarter).start);
+    /* continued before, but only the plan was saved: the plan is as it was before that, and this one counts */
+    if (o.continuedIn) objs.forEach(function (x) { if (x && x.id === o.continuedIn && x.continues === objId) planBack(P, o, x, null); });
+    var id = continuedId(objId, opt.quarter);
+    if (objs.some(function (x) { return x && x.id === id; })) { for (i = 2; objs.some(function (x) { return x && x.id === id + '.' + i; }); i++) { /* the next free one */ } id += '.' + i; }
+    var fin = finalScore(objId, em, opt.day), c = carryOf(P, doc, orders, objId, opt.krIds, em, opt.day), was = { gates: {}, steps: {}, pulls: {}, tiles: {} };
+    /* ---- the copies' ids, and what each KPI and each step that follows an order stood at, before anything changes */
+    var ids = {}, kpiCopy = {}, live = {};
+    [[c.krs, 'id'], [c.kpis, 'id'], [c.gates, 'id'], [c.sets, 'id'], [c.risks, 'rid'], [c.assumptions, 'aid'], [c.issues, 'iid'], [c.dependencies, 'did'], [c.boards.map(function (b) { return b.board; }), 'id']]
+      .forEach(function (l) { l[0].forEach(function (x) { ids[x[l[1]]] = copyIdOf(x[l[1]], q); }); });
+    c.kpis.forEach(function (k) { kpiCopy[k.id] = finalKpi(k, em, opt.day); });
+    stampFinals(doc, objId, em, opt.day, kpiCopy);
+    c.krs.forEach(function (k) { live[k.id] = k.trackingType === 'milestone' ? milestoneLiveSteps(k, em) : null; });
+    /* a copy: the records it names are the closed objective's copies too. A board's columns are named board/column */
+    var remap = function (v) {
+      if (typeof v === 'string') {
+        if (Object.prototype.hasOwnProperty.call(ids, v)) return ids[v];
+        var at = v.indexOf('/');
+        return at > 0 && Object.prototype.hasOwnProperty.call(ids, v.slice(0, at)) ? ids[v.slice(0, at)] + v.slice(at) : v;
+      }
+      if (Array.isArray(v)) return v.map(remap);
+      if (v && typeof v === 'object') { var y = {}; Object.keys(v).forEach(function (f) { y[remap(f)] = remap(v[f]); }); return y; }
+      return v;
+    };
+    /* what goes on names the new objective where it named the old one (a logic tree's project, a KPI's 'objective:tree') */
+    var rename = function (v) {
+      if (typeof v === 'string') return v === objId ? id : v.indexOf(objId + ':') === 0 ? id + v.slice(objId.length) : v;
+      if (Array.isArray(v)) return v.map(rename);
+      if (v && typeof v === 'object') { Object.keys(v).forEach(function (f) { v[f] = rename(v[f]); }); }
+      return v;
+    };
+    var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
+    /* each record that goes on becomes the new objective's; its copy goes in just before it, in the closed one's order */
+    var move = function (name, recs, copyOf, fix) {
+      if (!recs.length) return;
+      var out = [];
+      doc[name].forEach(function (x) {
+        if (recs.indexOf(x) >= 0) { out.push(copyOf ? copyOf(x) : remap(clone(x))); if (fix) fix(x); x.objectiveId = id; }
+        out.push(x);
+      });
+      doc[name] = out;
+    };
+    /* ---- key results, their KPIs and readings */
+    move('keyResults', c.krs, function (k) {
+      var y = remap(clone(k));
+      if (live[k.id]) y.steps = live[k.id].map(function (s) { var z = clone(s); delete z.orderId; delete z.orderAt; return z; });
+      return y;
+    });
+    move('kpis', c.kpis, function (k) { return remap(kpiCopy[k.id]); }, function (k) { if (k.pull) { was.pulls[k.id] = clone(k.pull.scope || {}); carryPull(k, q); rename(k.pull); } });
+    var ups = [];
+    (doc.kpiUpdates || []).forEach(function (u) { if (u && kpiCopy[u.kpiId]) { var y = clone(u); if (y.id != null) y.id = copyIdOf(y.id, q); y.kpiId = ids[u.kpiId]; ups.push(y); } ups.push(u); });
+    doc.kpiUpdates = ups;
+    /* ---- workstreams and stage-gates: the gates that stay are in the closed objective's copy of their workstream */
+    var bare = function (x) { var y = remap(clone(x)); ['orderId', 'orderStepId', 'orderPasses', 'orderTargets', 'orderStepSet', 'orderShared', 'orderStages'].forEach(function (f) { delete y[f]; }); return y; };
+    move('stageGateSets', c.sets, bare);
+    (doc.stageGates || []).forEach(function (g) { if (g && g.objectiveId === objId && c.gates.indexOf(g) < 0 && ids[g.setId]) g.setId = ids[g.setId]; });
+    move('stageGates', c.gates, bare);
+    var edges = [];
+    (doc.stageGateEdges || []).forEach(function (e) {
+      edges.push(e);
+      if (!e || !(ids[e.fromGate] || ids[e.toGate])) return;
+      var own = function (g) { return ids[g] || (doc.stageGates.some(function (x) { return x && x.id === g && x.objectiveId === objId; }) ? g : null); };
+      var a = own(e.fromGate), z = own(e.toGate);
+      if (a && z) { var y = clone(e); y.fromGate = a; y.toGate = z; if (y.id != null) y.id = copyIdOf(y.id, q); edges.push(y); }
+    });
+    doc.stageGateEdges = edges;
+    /* ---- the Kanban: the closed objective keeps the whole board as it stood; the new one's has what isn't finished */
+    c.boards.forEach(function (b) { was.tiles[b.board.id] = (b.board.tiles || []).filter(function (t) { return t && b.tiles.indexOf(t) < 0; }).map(function (t) { return t.id; }); });
+    move('boards', c.boards.map(function (b) { return b.board; }), function (b) {
+      var y = remap(clone(b)), stay = was.tiles[b.id];
+      (y.tiles || []).forEach(function (t) { if (!t || stay.indexOf(t.id) >= 0) return; t.went = true; delete t.orderId; delete t.orderStages; });
+      return y;
+    });
+    c.boards.forEach(function (b) { b.board.tiles = b.tiles.slice(); });
+    /* ---- the RAID log, its numbers going on from where they were, and the logic trees */
+    move('risks', c.risks); move('assumptions', c.assumptions); move('issues', c.issues); move('dependencies', c.dependencies);
+    if (doc.raidSeq && doc.raidSeq[objId]) doc.raidSeq[id] = clone(doc.raidSeq[objId]);
+    if (c.trees.length) {
+      var bag = etbTreesOf(doc.etbTrees[objId]), going = c.trees.map(function (t) { return t.tid; });
+      doc.etbTrees[id] = rename({ schema: 2, trees: c.trees.map(clone), activeTid: going.indexOf(bag.activeTid) >= 0 ? bag.activeTid : going[0] });
+      doc.etbTrees[objId] = { schema: 2, trees: bag.trees.map(function (t) { var y = going.indexOf(t.tid) >= 0 ? remap(clone(t)) : t; if (y !== t) y.went = true; return y; }), activeTid: bag.activeTid };
+      was.trees = going;
+    }
+    ['gateMode', 'chainGatesByDate'].forEach(function (f) { if (doc[f] && Object.prototype.hasOwnProperty.call(doc[f], objId)) doc[f][id] = clone(doc[f][objId]); });
+    /* ---- Plan history and a revised plan stay with the closed one, about its copies */
+    (doc.planVersions || []).forEach(function (v) { if (v && v.objectiveId === objId && v.snapshot) v.snapshot = remap(v.snapshot); });
+    (doc.catchupPlans || []).forEach(function (v) { if (v && v.objectiveId === objId && v.gates) v.gates = remap(v.gates); });
+    /* ---- the dates of what goes on: unfinished gates and steps that follow no order move with its planned end */
+    var shift = dt ? dt.shift : 0;
+    c.gates.forEach(function (g) {
+      if (g.actualDate != null || g.orderId) return;
+      var w = { from: g.plannedDate == null ? null : g.plannedDate, base: g.baselineDate == null ? null : g.baselineDate };
+      if (g.plannedDate != null) g.plannedDate += shift;
+      if (g.baselineDate != null) { if (g.locked && g.plannedDate != null) g.baselineDate = g.plannedDate; else delete g.baselineDate; }   // a commitment moves with its gate; any other committed date was the closed plan's
+      w.to = g.plannedDate == null ? null : g.plannedDate;
+      was.gates[g.id] = w;
+    });
+    if (shift) carryDated(c).forEach(function (x) {
+      if (x.kind !== 'step') return;
+      c.krs.forEach(function (k) { if (k.id === x.krId) (k.steps || []).forEach(function (s) { if (s && s.id === x.id) { var to = pullIsoOfDay(x.day + shift); (was.steps[k.id] = was.steps[k.id] || {})[s.id] = [s.due, to]; s.due = to; } }); });
+    });
+    /* ---- the end record: its key results' scores under the copies' ids */
+    var krs = {};
+    Object.keys(fin.krs).forEach(function (k) { krs[ids[k] || k] = fin.krs[k]; });
+    var rec = { objectiveId: objId, status: 'continued', to: id, quarter: q, endedDay: opt.endedDay != null ? opt.endedDay : pullDayOfIso(quarterRange(q).end), note: String(opt.note || '').trim(), by: opt.by || '', score: fin.score, raw: fin.raw, krs: krs, scoredDay: fin.scoredDay, was: was };
+    var handed = [];
+    c.delivers.concat(c.takes).forEach(function (x) { if (handed.indexOf(x.id) < 0) handed.push(x.id); });
+    if (handed.length) rec.orders = handed;   // an order has one delivering objective: its page names those that went on
+    doc.objectiveState = (doc.objectiveState || []).concat([rec]);
+    /* ---- the plan: the new objective beside the old one, with its place in it */
+    var nu = clone(o);
+    nu.id = id; nu.quarter = opt.quarter; nu.plannedStart = start; nu.plannedEnd = dt ? dt.end : pullDayOfIso(quarterRange(opt.quarter).end); nu.continues = objId;
+    delete nu.continuedIn;
+    var done = {};
+    (P.milestones || []).forEach(function (m) { if (m && m.completedDate != null) done[m.id] = 1; });
+    if (Array.isArray(nu.milestoneIds)) nu.milestoneIds = nu.milestoneIds.filter(function (m) { return !done[m]; });
+    if (Array.isArray(nu.waitsFor)) { nu.waitsFor = nu.waitsFor.filter(function (m) { return !done[m]; }); if (!nu.waitsFor.length) delete nu.waitsFor; }
+    objs.splice(objs.indexOf(o) + 1, 0, nu);
+    o.continuedIn = id;
+    /* ---- layered OKRs. The objective above it, while it is still open in the same quarter, goes on counting the one that
+       closes, with its final score, so that quarter's result stands; the new one sits under it, counting once the one above
+       goes on too. Above it in any other quarter: the new one counts in its place */
+    var up = okrParentOf(o), kMoved = {}, rMoved = {}, upObj = null, copied = function (f) { return { kpiId: ids[f.kpiId] || f.kpiId, krId: f.krId }; };
+    c.kpis.forEach(function (k) { kMoved[k.id] = 1; }); c.krs.forEach(function (k) { rMoved[k.id] = 1; });
+    if (up) {
+      objs.forEach(function (x) { if (x && x.id === up.objectiveId) upObj = x; });
+      was.parent = [clone(o.parent)];
+      nu.parent = { objectiveId: up.objectiveId };
+      if (upObj && upObj.quarter === q && !endedAnywhere(upObj, em, doc)) { if (!up.direct && up.feeds.length) o.parent = { objectiveId: up.objectiveId, feeds: up.feeds.map(copied) }; }
+      else {
+        var goes = up.feeds.filter(function (f) { return kMoved[f.kpiId]; }), stays = up.feeds.filter(function (f) { return !kMoved[f.kpiId]; });
+        if (up.direct) nu.parent.direct = up.direct; else if (goes.length) nu.parent.feeds = goes;
+        o.parent = { objectiveId: up.objectiveId };
+        if (!up.direct && stays.length) o.parent.feeds = stays;
+      }
+      was.parent.push(clone(nu.parent));
+    }
+    /* the objectives under it follow the key results they count toward; one that counts toward none follows unless it has
+       ended. One that closed before and went on: the closed one stays in this quarter's record, and its new one counts */
+    was.under = {};
+    var under = function (y, par) { was.under[y.id] = [was.under[y.id] ? was.under[y.id][0] : y.parent ? clone(y.parent) : null, clone(par)]; y.parent = par; };
+    objs.slice().forEach(function (y) {
+      var p = y === nu ? null : okrParentOf(y);
+      if (!p || p.objectiveId !== objId) return;
+      var link = p.direct ? (rMoved[p.direct] ? { direct: p.direct } : null) : null, fs = p.feeds.filter(function (f) { return rMoved[f.krId]; });
+      if (!p.direct && fs.length) link = { feeds: fs };
+      if (!link) { if (!p.direct && !p.feeds.length && !endedAnywhere(y, em, doc)) under(y, { objectiveId: id }); return; }
+      var next = null;
+      if (y.continuedIn) objs.forEach(function (x) { if (x && x.id === y.continuedIn) next = x; });
+      if (!next) { under(y, link.direct ? { objectiveId: id, direct: link.direct } : { objectiveId: id, feeds: link.feeds }); return; }
+      under(y, p.direct ? { objectiveId: objId, direct: ids[p.direct] } : { objectiveId: objId, feeds: p.feeds.map(function (f) { return { kpiId: f.kpiId, krId: ids[f.krId] || f.krId }; }) });
+      var np = okrParentOf(next);
+      if (np && np.objectiveId !== objId && np.objectiveId !== id) return;   // put under another since
+      var par = { objectiveId: id };
+      if (link.direct) par.direct = link.direct;
+      else {   // the KPIs that went on with it; one left behind counts in this quarter only
+        var on = link.feeds.map(function (f) { return { kpiId: liveIdOf(f.kpiId), krId: f.krId }; }).filter(function (f) { var k = kpiById(f.kpiId, allKpis(em)); return !!k && k.objectiveId === next.id; });
+        if (on.length) par.feeds = on;
+      }
+      under(next, par);
+    });
+    /* what waits on it waits on the new one; what it waited on, the new one waits on too */
+    (P.objectiveEdges || []).slice().forEach(function (e) {
+      if (!e) return;
+      if (e.fromObj === objId) e.fromObj = id;
+      else if (e.toObj === objId) { var y = clone(e); y.toObj = id; if (y.id != null) y.id = copyIdOf(y.id, opt.quarter); P.objectiveEdges.push(y); }
+    });
+    /* ---- the orders that go on, and how this objective tracks them */
+    c.delivers.forEach(function (x) { orderGoes(x, 'deliveringObjectiveId', id, 'Its delivering objective closed for ' + quarterWords(q) + ' and goes on in ' + quarterWords(opt.quarter), opt); });
+    c.takes.forEach(function (x) { orderGoes(x, 'salesObjectiveId', id, 'Its Sales objective closed for ' + quarterWords(q) + ' and goes on in ' + quarterWords(opt.quarter), opt); });
+    if (orders && orders.tracking && orders.tracking[objId]) orders.tracking[id] = clone(orders.tracking[objId]);
+    return { id: id, rec: rec, carry: c };
+  }
+  function quarterWords(q) { return String(q || '').replace(/^(\d{4})Q([1-4])$/, 'Q$2 $1'); }
+  /* an order handed from one of the two objectives to the other, with a line in its history. The line's id follows from
+     where the order goes, as the new objective's does, so two people who continue one at once write one line */
+  function orderLine(field, id) { return (field === 'salesObjectiveId' ? 'h-sales-' : 'h-deliver-') + id; }
+  function orderGoes(x, field, id, what, opt) {
+    x[field] = id;
+    var hs = x.history || [], n = 1, taken = {}, k = orderLine(field, id), hid = k;
+    hs.forEach(function (h) { if (h) taken[h.id] = 1; });
+    while (taken[hid]) hid = k + '#' + (++n);
+    x.history = hs.concat([{ id: hid, at: opt.at == null ? null : opt.at, by: opt.by || '', what: what }]);
+    if (opt.at != null) { x.changedAt = opt.at; x.changedBy = opt.by || ''; }
+  }
+  /* undoContinue(P, orders, objId, id): a Continue that never reached its division's document, because someone had ended the
+     objective another way at that moment (kit/safe.js), or because the save stopped after the plan and it was then ended
+     instead. The plan and the orders let go of the new objective, which has nothing in it. Returns true when there was one */
+  function undoContinue(P, orders, objId, id) {
+    var o = null, nu = null;
+    ((P && P.objectives) || []).forEach(function (x) { if (x && x.id === objId) o = x; if (x && x.id === id) nu = x; });
+    if (!o || !nu || nu.continues !== objId || o.continuedIn !== id) return false;
+    planBack(P, o, nu, null);
+    var os = (orders && orders.orders) || {};
+    Object.keys(os).forEach(function (k) {
+      var x = os[k];
+      ['deliveringObjectiveId', 'salesObjectiveId'].forEach(function (f) {
+        if (!x || x[f] !== id) return;
+        x[f] = objId;
+        if (x.history) x.history = x.history.filter(function (h) { return !(h && String(h.id).split('#')[0] === orderLine(f, id)); });
+      });
+    });
+    if (orders && orders.tracking) delete orders.tracking[id];
+    return true;
+  }
+  /* has an objective ended, by any document the page has? doc: its division's as it stands now, else em's */
+  function endedAnywhere(o, em, doc) {
+    if (objectiveEndState(doc && doc.objectiveState, o.id)) return true;
+    var d = em && em[o.divisionId];
+    return !!objectiveEndState(d && d.objectiveState, o.id);
+  }
+  /* what stops a Continue being taken back: '' nothing; 'none' it wasn't continued; 'gone' the new objective was deleted;
+     'ended' it has ended too; 'planned' its plan has been locked or revised, so it is a plan of its own now */
+  function takeBackWhy(P, doc, objId) {
+    var r = objectiveEndState(doc && doc.objectiveState, objId);
+    if (!r || r.status !== 'continued') return 'none';
+    if (!((P && P.objectives) || []).some(function (o) { return o && o.id === r.to; })) return 'gone';
+    if (objectiveEndState(doc.objectiveState, r.to)) return 'ended';
+    return planVersionsOf(doc, r.to).length || (doc.catchupPlans || []).some(function (p) { return p && p.objectiveId === r.to; }) ? 'planned' : '';
+  }
+  /* the plan as it was before o went on as nu: nu goes, and what named it names o. was: the end record's; null when only the
+     plan was saved, so there is no record: its links are then its own again, or the ones that went on */
+  function planBack(P, o, nu, was) {
+    var objs = P.objectives, id = nu.id, same = function (x, y) { return JSON.stringify(x || null) === JSON.stringify(y || null); };
+    if (!was) {
+      var a = okrParentOf(o), z = okrParentOf(nu), live = function (f) { return { kpiId: liveIdOf(f.kpiId), krId: liveIdOf(f.krId) }; };
+      if (!a) { if (z) o.parent = nu.parent; }
+      else if (a.feeds.length) o.parent = { objectiveId: a.objectiveId, feeds: a.feeds.map(live) };
+      else if (!a.direct && z && z.objectiveId === a.objectiveId) o.parent = nu.parent;
+      was = {};
+    } else if (was.parent && same(nu.parent, was.parent[1])) o.parent = was.parent[0];
+    else if (nu.parent) o.parent = nu.parent;        // linked elsewhere since: as it is now
+    else if (was.parent) delete o.parent;            // taken out from under it since
+    Object.keys(was.under || {}).forEach(function (k) {
+      var y = null, w = was.under[k];
+      objs.forEach(function (x) { if (x && x.id === k) y = x; });
+      if (y && same(y.parent, w[1])) { if (w[0]) y.parent = w[0]; else delete y.parent; }
+    });
+    objs.splice(objs.indexOf(nu), 1);
+    delete o.continuedIn;
+    objs.forEach(function (y) { if (y && y.parent && typeof y.parent === 'object' && y.parent.objectiveId === id) y.parent.objectiveId = o.id; });
+    var has = {};
+    (P.objectiveEdges || []).forEach(function (e) { if (e && e.toObj === o.id) has[e.fromObj] = 1; });
+    if (P.objectiveEdges) P.objectiveEdges = P.objectiveEdges.filter(function (e) { return !(e && e.toObj === id && has[e.fromObj]); });
+    (P.objectiveEdges || []).forEach(function (e) { if (!e) return; if (e.fromObj === id) e.fromObj = o.id; if (e.toObj === id) e.toObj = o.id; });
+  }
+  /* takeBackObjective(P, doc, orders, objId, opt) undoes a Continue: the new objective's records become the old one's
+     again, its copies go, and what was added or changed in the new quarter comes along. Dates that weren't changed since go
+     back to what they were. opt: { by, at }. Returns the id of the objective that is gone, or null */
+  function takeBackObjective(P, doc, orders, objId, opt) {
+    if (takeBackWhy(P, doc, objId)) return null;
+    opt = opt || {};
+    var r = objectiveEndState(doc.objectiveState, objId), id = r.to, q = r.quarter, was = r.was || {}, objs = P.objectives, o = null, nu = null;
+    objs.forEach(function (x) { if (x && x.id === objId) o = x; if (x && x.id === id) nu = x; });
+    if (!o) return null;
+    var tail = '~' + q, isC = function (x) { return typeof x === 'string' && x.slice(-tail.length) === tail; };
+    /* a copy's id, wherever it is named, is the live one's again */
+    var back = function (v) {
+      if (typeof v === 'string') { if (isC(v)) return v.slice(0, -tail.length); var at = v.indexOf(tail + '/'); return at > 0 ? v.slice(0, at) + v.slice(at + tail.length) : v; }
+      if (Array.isArray(v)) return v.map(back);
+      if (v && typeof v === 'object') { var y = {}; Object.keys(v).forEach(function (f) { y[back(f)] = back(v[f]); }); return y; }
+      return v;
+    };
+    var rename = function (v) {
+      if (typeof v === 'string') return v === id ? objId : v.indexOf(id + ':') === 0 ? objId + v.slice(id.length) : v;
+      if (Array.isArray(v)) return v.map(rename);
+      if (v && typeof v === 'object') Object.keys(v).forEach(function (f) { v[f] = rename(v[f]); });
+      return v;
+    };
+    var boards = {}, sets = {}, dead = {};
+    (doc.boards || []).forEach(function (b) { if (b && b.objectiveId === objId && isC(b.id)) boards[b.id.slice(0, -tail.length)] = b; });
+    (doc.stageGateSets || []).forEach(function (s) { if (s && s.objectiveId === objId && isC(s.id)) sets[s.id.slice(0, -tail.length)] = s; });
+    (doc.kpis || []).forEach(function (k) { if (k && k.objectiveId === objId && isC(k.id)) dead[k.id] = 1; });
+    [['keyResults', 'id'], ['kpis', 'id'], ['stageGateSets', 'id'], ['stageGates', 'id'], ['boards', 'id'], ['risks', 'rid'], ['assumptions', 'aid'], ['issues', 'iid'], ['dependencies', 'did'], ['tasks', 'id']].forEach(function (l) {
+      var list = doc[l[0]];
+      if (!Array.isArray(list)) return;
+      var liveIds = {};
+      list.forEach(function (x) { if (x && x.objectiveId === id) liveIds[x[l[1]]] = 1; });
+      doc[l[0]] = list.filter(function (x) {
+        if (!x || x.objectiveId !== objId || !isC(x[l[1]])) return true;
+        /* a workstream or a board deleted since still holds what stayed */
+        var own = x[l[1]].slice(0, -tail.length);
+        if (l[0] === 'stageGateSets' && !liveIds[own] && doc.stageGates.some(function (g) { return g && g.objectiveId === objId && g.setId === x.id && !isC(g.id); })) { x.id = own; return true; }
+        if (l[0] === 'boards' && !liveIds[own] && ((was.tiles || {})[own] || []).length) { x.id = own; x.columns = back(x.columns); x.tiles = x.tiles.filter(function (t) { return t && !t.went; }); return true; }
+        return false;
+      });
+      doc[l[0]].forEach(function (x) { if (x && x.objectiveId === id) x.objectiveId = objId; });
+    });
+    doc.kpiUpdates = (doc.kpiUpdates || []).filter(function (u) { return !(u && dead[u.kpiId]); });
+    doc.stageGateEdges = (doc.stageGateEdges || []).filter(function (e) { return !(e && (isC(e.fromGate) || isC(e.toGate))); });
+    (doc.stageGates || []).forEach(function (g) {
+      if (!g || g.objectiveId !== objId) return;
+      if (isC(g.setId)) g.setId = g.setId.slice(0, -tail.length);
+      var w = (was.gates || {})[g.id];
+      if (!w || g.actualDate != null) return;
+      if (w.to != null && g.plannedDate !== w.to) return;   // moved since
+      if (w.base != null && (g.baselineDate == null || g.baselineDate === g.plannedDate)) g.baselineDate = w.base;
+      g.plannedDate = w.from;
+    });
+    /* a board's finished tiles come back to their places in it */
+    (doc.boards || []).forEach(function (b) {
+      var c = b && b.objectiveId === objId ? boards[b.id] : null;
+      if (!c || c === b) return;
+      var now = {}, had = {}, stay = (was.tiles || {})[b.id] || [];
+      (b.tiles || []).forEach(function (t) { if (t) now[t.id] = t; });
+      b.tiles = (c.tiles || []).map(function (t) { had[t.id] = 1; return now[t.id] || (stay.indexOf(t.id) >= 0 ? t : null); }).filter(Boolean).concat((b.tiles || []).filter(function (t) { return t && !had[t.id]; }));
+    });
+    (doc.keyResults || []).forEach(function (k) {
+      var w = k && k.objectiveId === objId ? (was.steps || {})[k.id] : null;
+      if (w) (k.steps || []).forEach(function (s) { if (s && w[s.id] && s.due === w[s.id][1]) s.due = w[s.id][0]; });
+    });
+    (doc.kpis || []).forEach(function (k) {
+      var w = k && k.objectiveId === objId && k.pull ? (was.pulls || {})[k.id] : null;
+      if (!w) return;
+      rename(k.pull);
+      var t = { pull: { scope: JSON.parse(JSON.stringify(w)) } };
+      carryPull(t, q);
+      if (JSON.stringify(t.pull.scope) === JSON.stringify(k.pull.scope)) k.pull.scope = w; else if (k.pull.scope && k.pull.scope.since === q) delete k.pull.scope.since;   // changed since: as it is
+    });
+    /* the logic trees: each back in its place, new ones after them */
+    var na = doc.etbTrees && doc.etbTrees[id];
+    if (na) {
+      var ts = etbTreesOf(rename(na)), bag = etbTreesOf((doc.etbTrees || {})[objId]), by = {}, seen = {}, mv = was.trees || [];
+      ts.trees.forEach(function (t) { by[t.tid] = t; });
+      var out = bag.trees.map(function (t) { seen[t.tid] = 1; return t.went ? (mv.indexOf(t.tid) >= 0 ? by[t.tid] || null : null) : t; }).filter(Boolean);
+      ts.trees.forEach(function (t) { if (mv.indexOf(t.tid) >= 0) return; var n = 2, tid = t.tid; while (seen[tid]) tid = 't_' + (n++); t.tid = tid; seen[tid] = 1; out.push(t); });
+      if (out.length) doc.etbTrees[objId] = { schema: 2, trees: out, activeTid: ts.activeTid && out.some(function (t) { return t.tid === ts.activeTid; }) ? ts.activeTid : out[0].tid }; else delete doc.etbTrees[objId];
+      delete doc.etbTrees[id];
+    }
+    if (doc.raidSeq && doc.raidSeq[id]) {
+      var a = doc.raidSeq[objId] || {}, z = doc.raidSeq[id], m = {};
+      ['a', 'i', 'd'].forEach(function (k) { var n = Math.max(Number(a[k]) || 0, Number(z[k]) || 0); if (n) m[k] = n; });
+      doc.raidSeq[objId] = m; delete doc.raidSeq[id];
+    }
+    ['gateMode', 'chainGatesByDate'].forEach(function (f) { if (doc[f] && Object.prototype.hasOwnProperty.call(doc[f], id)) { doc[f][objId] = doc[f][id]; delete doc[f][id]; } });
+    (doc.planVersions || []).forEach(function (v) { if (v && v.objectiveId === objId && v.snapshot) v.snapshot = back(v.snapshot); });
+    (doc.catchupPlans || []).forEach(function (v) { if (v && v.objectiveId === objId && v.gates) v.gates = back(v.gates); });
+    clearFinals(doc, objId);
+    doc.objectiveState = doc.objectiveState.filter(function (x) { return x !== r; });
+    if (nu) planBack(P, o, nu, was);
+    /* ---- the orders */
+    var od = (orders && orders.orders) || {};
+    Object.keys(od).forEach(function (k) {
+      var x = od[k];
+      if (!x || typeof x !== 'object') return;
+      if (x.deliveringObjectiveId === id) orderGoes(x, 'deliveringObjectiveId', objId, 'Back with its ' + quarterWords(q) + ' delivering objective, which is open again', opt);
+      if (x.salesObjectiveId === id) orderGoes(x, 'salesObjectiveId', objId, 'Back with its ' + quarterWords(q) + ' Sales objective, which is open again', opt);
+    });
+    if (orders && orders.tracking && orders.tracking[id]) { orders.tracking[objId] = orders.tracking[id]; delete orders.tracking[id]; }
+    return id;
   }
   // ---- Move an objective's entire execution payload between two exec docs -------------------
   // Used by the sales app's "recover stranded data" (an objective moved divisions, but its execution
@@ -3924,13 +4441,37 @@
     var y = +m[1], n = +m[2];
     return n === 4 ? (y + 1) + 'Q1' : y + 'Q' + (n + 1);
   }
-  // the window, as day counts: from (exclusive) to today (inclusive), and its length in weeks
-  function pullWindow(w, src) {
+  /* the quarters a KPI reads, { from, to } ('' both: any). "This quarter" is today's; on an objective whose quarter is
+     over it is that quarter, so a Q4 key result still open in January doesn't start over with Q1's orders (December 22).
+     scope.since: the quarter its key result began in, when it went on with a new objective (carryPull); "this quarter" is
+     then everything since */
+  function pullSpan(kpi, src) {
+    var sc = (kpi && kpi.pull && kpi.pull.scope) || {}, now = pullQuarterOf(pullTodayIso(src)), own = pullObjQuarter(kpi, src);
+    if (own && own < now) now = own;
+    if (sc.quarter === 'next') { var nx = pullNextQuarter(now); return { from: nx, to: nx, now: now }; }
+    if (sc.quarter !== 'current') return { from: sc.quarter || '', to: sc.quarter || '', now: now };
+    return { from: sc.since && sc.since < now ? sc.since : now, to: now, now: now };
+  }
+  function pullObjQuarter(kpi, src) {
+    if (!kpi || !kpi.objectiveId) return '';
+    var c = pullCache(src), os = ((src.portfolio || {}).objectives) || [];
+    if (!c.objQ) { c.objQ = {}; for (var i = 0; i < os.length; i++) if (os[i] && os[i].id) c.objQ[os[i].id] = os[i].quarter || ''; }
+    var q = Object.prototype.hasOwnProperty.call(c.objQ, kpi.objectiveId) ? c.objQ[kpi.objectiveId] : '';
+    return quarterIndex(q) == null ? '' : q;
+  }
+  function pullSpanDays(sp) {
+    var a = sp.to ? quarterRange(sp.from) : null, z = sp.to ? quarterRange(sp.to) : null;
+    return { start: a ? pullDayOfIso(a.start) : null, end: z ? pullDayOfIso(z.end) : null };
+  }
+  function pullInSpan(sp, q) { return !sp.to || (!!q && q >= sp.from && q <= sp.to); }
+  // the window, as day counts: from (exclusive) to today (inclusive), and its length in weeks. The quarter so far: up to
+  // its last day once it is over, and from where the key result began when it went on (pullSpan)
+  function pullWindow(w, src, kpi) {
     var today = pullToday(src);
     if (w === 'quarter') {
-      var qr = quarterRange(pullQuarterOf(pullTodayIso(src)));
-      var start = qr ? pullDayOfIso(qr.start) : today;
-      return { key: 'quarter', from: start - 1, to: today, days: today - start + 1, weeks: (today - start + 1) / 7 };
+      var sc = (kpi && kpi.pull && kpi.pull.scope) || {}, now = pullSpan(kpi, src).now;
+      var d = pullSpanDays({ from: sc.since && sc.since < now ? sc.since : now, to: now }), start = d.start != null ? d.start : today, end = d.end != null ? Math.min(today, d.end) : today;
+      return { key: 'quarter', from: start - 1, to: end, days: end - start + 1, weeks: (end - start + 1) / 7, quarter: now, since: sc.since && sc.since < now ? sc.since : '', over: now < pullQuarterOf(pullTodayIso(src)) };
     }
     var n = PULL_WINDOWS[w] || 30;
     return { key: PULL_WINDOWS[w] ? w : 'd30', from: today - n, to: today, days: n, weeks: n / 7 };
@@ -3953,8 +4494,7 @@
     var objs = P.objectives || [];
     var dv = String(sc.div || 'all');                                 // 'all': every division, of every kind and unit
     var unit = dv.indexOf('unit:') === 0 ? dv.slice(5) : null;
-    var todayQ = pullQuarterOf(pullTodayIso(src));
-    var want = sc.quarter === 'current' ? todayQ : sc.quarter === 'next' ? pullNextQuarter(todayQ) : (sc.quarter || '');
+    var want = pullSpan(kpi, src);
     var owner = String(sc.owner || '').trim().toLowerCase();
     var out = [], projBr = null;
     for (var j = 0; j < objs.length; j++) {
@@ -3963,7 +4503,7 @@
       if (unit != null) { if (unitOf[o.divisionId] !== unit) continue; }
       else if (dv === 'rd' || dv === 'biz') { if ((kindOf[o.divisionId] || 'rd') !== dv) continue; }
       else if (dv !== 'all' && o.divisionId !== dv) continue;
-      if (want && o.quarter !== want) continue;
+      if (!pullInSpan(want, o.quarter)) continue;
       /* the project and every project under it, as its objective score reads them (December 17, E-2 A): one tentative or
          dropped by a record of its own stays out, with all under it */
       if (sc.proj && !(projBr || (projBr = initBranch(P, sc.proj, function (x) { return !ownOut(P, 'initiative', x.id); })))[o.initiativeId]) continue;
@@ -4027,39 +4567,56 @@
       x.host = (x.id === kpi.hostId) || (kpi.hostType === 'keyResult' && x.kind === 'objective' && x.id === kpi.objectiveId);
       out.push(x);
     }
+    /* an objective closed at its quarter's end keeps copies of the work that went on (continueObjective). Work counts once:
+       finished, in the quarter it was finished in; unfinished, where it goes on, or as it stood when only the closed one is
+       read (so one objective closing moves no other's result for that quarter) */
+    var read = {};
+    for (var r = 0; r < objs.length; r++) read[objs[r].id] = 1;
     for (var i = 0; i < objs.length; i++) {
-      var o = objs[i], doc = docs[o.divisionId] || {};
+      var o = objs[i], doc = docs[o.divisionId] || {}, on = !!(o.continuedIn && read[o.continuedIn]);
       if (each === 'objective') add(o, { id: o.id, kind: 'objective', name: o.statement || o.id });
       else if (each === 'keyResult') {
         (doc.keyResults || []).forEach(function (kr) { if (kr && kr.objectiveId === o.id) add(o, { id: kr.id, kind: 'keyResult', name: kr.statement || kr.id }); });
       } else if (each === 'gate') {
-        (doc.stageGates || []).filter(function (g) { return g && g.objectiveId === o.id && (!narrow || g.setId === narrow); })
+        (doc.stageGates || []).filter(function (g) { return g && g.objectiveId === o.id && (!narrow || liveIdOf(g.setId) === narrow) && !(isCopyId(g.id) ? on && g.actualDate == null : o.continues && g.actualDate != null && passedBefore(doc, g.id)); })
           .sort(function (a, b) { var pa = a.plannedDate == null ? 1e9 : a.plannedDate, pb = b.plannedDate == null ? 1e9 : b.plannedDate; return (pa - pb) || pullByOrder(a, b); })
           .forEach(function (g) { add(o, { id: g.id, kind: 'gate', name: g.name || g.id }); });
       } else if (each === 'workstream') {
-        (doc.stageGateSets || []).filter(function (s) { return s && s.objectiveId === o.id && (!narrow || s.id === narrow); }).sort(pullByOrder)
+        (doc.stageGateSets || []).filter(function (s) { return s && s.objectiveId === o.id && (!narrow || liveIdOf(s.id) === narrow); }).sort(pullByOrder)
           .forEach(function (s) { add(o, { id: s.id, kind: 'workstream', name: s.name || s.id }); });
       } else if (each === 'tile') {
-        (doc.boards || []).filter(function (b) { return b && b.objectiveId === o.id && (!narrow || b.id === narrow); }).forEach(function (b) {
-          (b.tiles || []).forEach(function (t) { if (t) add(o, { id: b.id + '/' + t.id, kind: 'tile', name: t.name || t.id, boardId: b.id, boardName: b.name || b.id }); });
+        (doc.boards || []).filter(function (b) { return b && b.objectiveId === o.id && (!narrow || liveIdOf(b.id) === narrow); }).forEach(function (b) {
+          (b.tiles || []).forEach(function (t) { if (t && !(t.went && on)) add(o, { id: liveIdOf(b.id) + '/' + t.id, kind: 'tile', name: t.name || t.id, boardId: b.id, tileId: t.id, boardName: b.name || b.id }); });
         });
       } else if (each === 'experiment' || each === 'tree') {
         var bag = (doc.etbTrees || {})[o.id];
         if (!bag) continue;
         etbTreesOf(bag).trees.forEach(function (t) {
-          var tk = o.id + ':' + (t.tid || 't_main');
+          var tk = (t.went && o.continuedIn ? o.continuedIn : o.id) + ':' + (t.tid || 't_main');
           if (narrow && tk !== narrow) return;
-          var tname = t.name || t.title || 'Logic tree';
-          if (each === 'tree') { add(o, { id: tk, kind: 'tree', name: tname }); return; }
-          var exps = t.experiments || {};
+          var tname = t.name || t.title || 'Logic tree', exps = t.experiments || {};
+          if (each === 'tree') { if (!(t.went && on)) add(o, { id: tk, kind: 'tree', name: tname }); return; }
+          var old = o.continues ? treeBefore(doc, o.continues, t.tid) : null;
           Object.keys(exps).forEach(function (eid) {
-            var e = exps[eid] || {};
+            var e = exps[eid] || {}, was = old ? old[eid] : null;
+            if (t.went ? on && e.status !== 'complete' : was && was.status === 'complete') return;
             add(o, { id: tk + ':' + eid, kind: 'experiment', name: ((e.code ? e.code + ' ' : '') + (e.name || '')).trim() || eid, treeName: tname });
           });
         });
       }
     }
     return out;
+  }
+  // had this gate passed when the objective before closed? (its copy there had)
+  function passedBefore(doc, id) {
+    var gs = doc.stageGates || [];
+    for (var i = 0; i < gs.length; i++) if (gs[i] && gs[i].actualDate != null && isCopyId(gs[i].id) && liveIdOf(gs[i].id) === id) return true;
+    return false;
+  }
+  // the experiments of a logic tree as they stood when the objective before closed, or null
+  function treeBefore(doc, objId, tid) {
+    var bag = (doc.etbTrees || {})[objId], t = bag ? etbTreeById(bag, tid) : null;
+    return t && t.went ? t.experiments || {} : null;
   }
   // find what an item points at again (items carry ids only, never live records)
   function pullRecord(it, src) {
@@ -4069,7 +4626,7 @@
     if (it.kind === 'gate') { var gs = doc.stageGates || []; for (i = 0; i < gs.length; i++) if (gs[i].id === it.id) return gs[i]; return null; }
     if (it.kind === 'workstream') { var ss = doc.stageGateSets || []; for (i = 0; i < ss.length; i++) if (ss[i].id === it.id) return ss[i]; return null; }
     if (it.kind === 'tile') {
-      var bs = doc.boards || [], tid = it.id.slice(it.boardId.length + 1);
+      var bs = doc.boards || [], tid = it.tileId != null ? it.tileId : it.id.slice(it.boardId.length + 1);
       for (i = 0; i < bs.length; i++) if (bs[i].id === it.boardId) {
         var ts = bs[i].tiles || [];
         for (var j = 0; j < ts.length; j++) if (ts[j].id === tid) return { tile: ts[j], board: bs[i] };
@@ -4603,17 +5160,13 @@
     }
     return ordNum(o.receivedOn);
   }
-  function pullOrderQuarter(sc, src) {
-    var todayQ = pullQuarterOf(pullTodayIso(src));
-    return sc.quarter === 'current' ? todayQ : sc.quarter === 'next' ? pullNextQuarter(todayQ) : (sc.quarter || '');
-  }
   // a dated count over orders runs over its period so far: the quarter up to today (all of a past one), or, any
   // time, from the first order counted
-  function pullOrderWindow(pull, src, items) {
-    var today = pullToday(src), q = pullOrderQuarter(pull.scope || {}, src), from = null, to = today;
-    if (q) {
-      var qr = quarterRange(q);
-      if (qr) { from = pullDayOfIso(qr.start); to = Math.min(today, pullDayOfIso(qr.end)); }
+  function pullOrderWindow(kpi, src, items) {
+    var today = pullToday(src), sp = pullSpan(kpi, src), from = null, to = today;
+    if (sp.to) {
+      var sd = pullSpanDays(sp);
+      if (sd.start != null) { from = sd.start; to = Math.min(today, sd.end); }
     } else items.forEach(function (x) { if (x.day != null && (from == null || x.day < from)) from = x.day; });
     var days = from == null ? 0 : Math.max(0, to - from + 1);
     return { key: 'period', from: from == null ? today : from - 1, to: to, days: days, weeks: days / 7 };
@@ -4702,7 +5255,7 @@
     var pull = kpi.pull || {}, sc = pull.scope || {}, each = pull.each, measure = pull.measure;
     var doc = src.orders && typeof src.orders === 'object' && src.orders.orders && typeof src.orders.orders === 'object' ? src.orders : null;
     if (!doc || !PULL_ORDER_EACH[each]) return [];
-    var want = pullOrderQuarter(sc, src);
+    var want = pullSpan(kpi, src);
     var snap = !!PULL_ORDER_SNAPSHOT[measure], today = pullToday(src);
     var reqM = measure === 'reqReading' || measure === 'reqMet', req = pull.req && typeof pull.req === 'object' ? pull.req : null;
     var em = reqM && c ? pullEm(src, c) : null;
@@ -4710,14 +5263,14 @@
     var list = Object.keys(doc.orders).map(function (k) { return doc.orders[k]; }).filter(function (o) { return o && typeof o === 'object' && !Array.isArray(o); })
       .sort(function (a, b) { return (ordNum(a.no) || 0) - (ordNum(b.no) || 0); });
     var out = [];
-    var qr = want ? quarterRange(want) : null, qStart = qr ? pullDayOfIso(qr.start) : null, qEnd = qr ? pullDayOfIso(qr.end) : null, prog = ORD_PROG[measure];
+    var sd = pullSpanDays(want), qStart = sd.start, qEnd = sd.end, prog = ORD_PROG[measure];
     function add(o, x) {
       if (snap) x.day = today;
-      else if (want && !x.keep && (x.day == null || pullQuarterOf(pullIsoOfDay(x.day)) !== want)) return;
+      else if (want.to && !x.keep && (x.day == null || !pullInSpan(want, pullQuarterOf(pullIsoOfDay(x.day))))) return;
       x.ord = o; x.n = pull.n; x.host = false; x.divId = '';
       if (reqM) { x.req = req; x.unitK = { k: pull.k, unit: typeof pull.unit === 'string' ? pull.unit : '' }; }   // a requirement's reading in the KPI's unit (November 15)
       x.objId = o.id; x.objName = ordLabel(o);                  // grouped by order (its shipments, its payments)
-      x.quarter = x.keep && want ? want : x.day != null ? pullQuarterOf(pullIsoOfDay(x.day)) : '';
+      x.quarter = x.keep && want.to && want.from === want.to ? want.to : x.day != null ? pullQuarterOf(pullIsoOfDay(x.day)) : x.keep ? want.to : '';
       out.push(x);
     }
     list.forEach(function (o) {
@@ -4778,6 +5331,17 @@
     });
     return out;
   }
+  // the objectives this one continues, back to the quarter a key result of it began in: { id: 1 } (December 22)
+  function pullBefore(objId, since, src) {
+    var c = src ? pullCache(src) : null, k = objId + '|' + since, by, out = {}, os, i, x, n = 0;
+    if (c && c.before && c.before[k]) return c.before[k];
+    by = {}; os = ((src && src.portfolio) || {}).objectives || [];
+    for (i = 0; i < os.length; i++) if (os[i] && os[i].id) by[os[i].id] = os[i];
+    x = by[objId];
+    while (x && x.continues && by[x.continues] && !out[x.continues] && n++ < 200) { x = by[x.continues]; if (!x.quarter || x.quarter < since) break; out[x.id] = 1; }
+    if (c) (c.before = c.before || {})[k] = out;
+    return out;
+  }
   // does a KPI over orders read this one: not cancelled, taken or delivered by its objective as set, with a line of
   // the product, of the customer and on the process picked
   function pullOrderKeeps(kpi, o, src) {
@@ -4785,8 +5349,7 @@
     if (!o || typeof o !== 'object' || o.cancelled) return false;
     var who = sc.orders === 'taken' || sc.orders === 'delivered' ? sc.orders : 'all', prod = sc.product || '';
     var cust = String(sc.customer || '').trim().toLowerCase(), proc = sc.process || '';
-    if (who === 'taken' && o.salesObjectiveId !== kpi.objectiveId) return false;
-    if (who === 'delivered' && o.deliveringObjectiveId !== kpi.objectiveId) return false;
+    if (who !== 'all') { var at = who === 'taken' ? o.salesObjectiveId : o.deliveringObjectiveId; if (at !== kpi.objectiveId && !(sc.since && pullBefore(kpi.objectiveId, sc.since, src)[at])) return false; }
     if (prod && !(o.lines || []).some(function (l) { return l && l.productId === prod; })) return false;
     if (cust && String(o.customer || '').trim().toLowerCase() !== cust) return false;
     if (proc && o.processId !== proc) return false;
@@ -5229,8 +5792,7 @@
   function ordPoTarget(kpi, src, measure) {
     var pull = kpi.pull || {}, doc = src.orders && src.orders.orders && typeof src.orders.orders === 'object' ? src.orders.orders : null;
     if (!doc) return null;
-    var q = pullOrderQuarter(pull.scope || {}, src), qr = q ? quarterRange(q) : null;
-    var start = qr ? pullDayOfIso(qr.start) : null, end = qr ? pullDayOfIso(qr.end) : null;
+    var sd = pullSpanDays(pullSpan(kpi, src)), start = sd.start, end = sd.end;
     var only = pull.follow === false && Array.isArray(pull.items) ? pull.items : null, ex = Array.isArray(pull.exclude) ? pull.exclude : [];
     var sum = 0, n = 0;
     Object.keys(doc).forEach(function (id) {
@@ -5362,7 +5924,7 @@
 
   function pulledCompute(kpi, src, c) {
     var pull = kpi.pull || {}, ms = PULL_MEASURES[pull.measure];
-    var win = pullWindow(pull.window, src);
+    var win = pullWindow(pull.window, src, kpi);
     if (!ms || ms[0] !== pull.each) return { value: null, n: 0, k: 0, kind: null, measure: pull.measure || null, stat: kpi.statistic || null, thr: null, states: [], win: win, items: [] };
     var kind = ms[1], stats = PULL_STATS[kind];
     var stat = stats.indexOf(kpi.statistic) >= 0 ? kpi.statistic : stats[0];
@@ -5374,7 +5936,7 @@
     var ex = Array.isArray(pull.exclude) ? pull.exclude : [];
     var ordKind = !!PULL_ORDER_EACH[pull.each];
     var items = ordKind ? pullOrderItems(kpi, src, c) : pullItems(kpi, src, pullObjectives(kpi, src));
-    if (ordKind && kind === 'event') win = pullOrderWindow(pull, src, items);
+    if (ordKind && kind === 'event') win = pullOrderWindow(kpi, src, items);
     // picked by hand: an item, or (over orders) its order, so the shipments of an order picked count
     var picked = function (x) { return only.indexOf(x.id) >= 0 || (!!x.ord && only.indexOf(x.ord.id) >= 0); };
     var xs = [], n = 0, k = 0, wk = 0, wn = 0;
@@ -5560,6 +6122,8 @@
     sliceScore: sliceScore,
     cascade: cascade,
     activeCatchupPlan: activeCatchupPlan, catchupEntry: catchupEntry, objectiveEndState: objectiveEndState, finalOf: finalOf, finalScore: finalScore, closedIn: closedIn, objectiveData: objectiveData, withObjectiveData: withObjectiveData,
+    isEnd: isEnd, endWord: endWord, copyIdOf: copyIdOf, isCopyId: isCopyId, liveIdOf: liveIdOf, continuedId: continuedId, quarterIndex: quarterIndex, stampFinals: stampFinals, clearFinals: clearFinals, orderOpenFor: orderOpenFor,
+    carryOf: carryOf, carryDates: carryDates, carryDated: carryDated, continueObjective: continueObjective, takeBackWhy: takeBackWhy, takeBackObjective: takeBackObjective, undoContinue: undoContinue, pullSpan: pullSpan,
     planRevision: planRevision, planRevisionDay: planRevisionDay,
     planVersionsOf: planVersionsOf, latestPlanVersion: latestPlanVersion,
     nextPlanVersionNumber: nextPlanVersionNumber, capturePlanSnapshot: capturePlanSnapshot,

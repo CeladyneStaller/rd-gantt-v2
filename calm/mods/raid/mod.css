@@ -87,3 +87,4 @@
 .raid-stack{display:flex;flex-direction:column;gap:20px;min-width:0}
 .raid-rph{align-items:flex-start}
 .raid-rph .raid-l{margin-top:1px}
+@media (max-width: 640px){.cw .raid-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}

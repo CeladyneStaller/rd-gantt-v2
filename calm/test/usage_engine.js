@@ -244,7 +244,7 @@ function checks(U) {
 
   /* ---- releases and their pickup */
   eq('shipped in the last 30 days', U.recentReleases(U.RELEASES, TODAY).map((r) => r.id), ['orders-app', 'ship-out-samples', 'cells-in-place', 'revise-workstreams']);
-  eq('not after 30 days, not today\'s', [U.recentReleases(U.RELEASES, '2027-01-15'), U.recentReleases([{ id: 't', day: TODAY }], TODAY)], [[], []]);
+  eq('not after 30 days, not today\'s', [U.recentReleases(U.RELEASES, '2027-02-15'), U.recentReleases([{ id: 't', day: TODAY }], TODAY)], [[], []]);
   const rel = U.RELEASES.find((r) => r.id === 'ship-out-samples');
   const pk = U.pickup(rs, ps, rel, TODAY);
   eq('Ship Out Samples: one person, two visits, first on Nov 24, in the last 7 days', [pk.people, pk.uses, pk.first.map((f) => f.day), pk.last7], [1, 2, ['2026-11-24'], 1]);

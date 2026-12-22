@@ -63,6 +63,9 @@
       the update's summary shows them though nothing is recorded; an order saved before keeps what it has; Import CSV
       names the units of orders not shipped yet, unless unticked; a correction moving the order to another customer
       moves its names, said before it saves.
+  20. The period it opens on (December 22): the last 12 months, so on January 1 the orders still open stay in its
+      totals, Ordered and shipped and Ship Out Samples, where This year has none; the months named under a chart never
+      run into each other, a new year named on its first; a month the period starts part way through named by its days.
 */
 const { Sim, done } = require('./dc');
 const DATA = require('./orders_app');
@@ -154,15 +157,15 @@ const iso = (d) => (d == null ? null : new Date(Date.UTC(2020, 0, 1) + d * 864e5
 fresh('corey@celadyne.com');
 s.step('the sample: five orders, none with a type yet; the pages and the sidebar', () => {
   s.eq('Orders is on in the apps', s.all('Orders', { within: 'Apps' }).map((e) => e.attrs['aria-current']), ['page']);
-  s.eq('the sidebar: Overview, Ordered and shipped, Ship Out Samples, then each type with its orders this year; no type yet listed last', [sh().pages.map((p) => p.label), sh().types.map((t) => t.label + ' ' + t.n)],
+  s.eq('the sidebar: Overview, Ordered and shipped, Ship Out Samples, then each type with its orders in the period; no type yet listed last', [sh().pages.map((p) => p.label), sh().types.map((t) => t.label + ' ' + t.n)],
     [['Overview', 'Ordered and shipped', 'Ship Out Samples'], ['Membrane 0', 'CCM 0', 'Unitized CCM 0', 'MEA 0', 'Stack 0', 'System 0', 'No type yet 5']]);
-  s.eq('the overview opens on this year', [sh().crumb, sh().period.v, sh().period.opts.map((o) => o.label)],
-    ['Overview', 'year', ['This year, Jan 1 to Oct 13', 'Last year', 'This quarter', 'Last quarter', 'Last 12 months', 'All time']]);
+  s.eq('the overview opens on the last 12 months', [sh().crumb, sh().period.v, sh().period.opts.map((o) => o.label)],
+    ['Overview', 'last12', ['This year', 'Last year', 'This quarter', 'Last quarter', 'Last 12 months, Oct 14, 2025 to Oct 13', 'All time']]);
   s.eq('its tiles', tiles(), [['Ordered', '$303,300', '5 orders'], ['Shipped', '$9,300', '3% of what was ordered'], ['To ship', '$294,000', '4 open orders'],
     ['On time', '100%', '1 of 1 due so far · 4 not due yet'], ['Median lead time', '1 day', 'Working days, PO to shipped complete'], ['Needs attention', '2', '0 off track · 2 at risk']]);
   s.eq('the lines with no type count under No type yet; the six types show none', sh().ov.types.map((t) => [t.word, t.orders, t.value]),
     [['Membrane', '0', '—'], ['CCM', '0', '—'], ['Unitized CCM', '0', '—'], ['MEA', '0', '—'], ['Stack', '0', '—'], ['System', '0', '—'], ['No type yet', '5', '$303,300']]);
-  s.eq('orders by month: whole orders on the axis', [sh().ov.months.grid.map((g) => g.label), sh().ov.months.labels.map((l) => l.label).join(' ')], [['3', '6'], 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct']);
+  s.eq('orders by month: whole orders on the axis', [sh().ov.months.grid.map((g) => g.label), sh().ov.months.labels.map((l) => l.label).join(' ')], [['3', '6'], 'Oct 2025 Dec Feb 2026 Apr Jun Aug Oct']);
   s.eq('what needs attention: the two orders whose agreement is due', sh().ov.att.map((a) => [a.ref, a.pill, a.status, a.wait]),
     [['PO-1042', 'At risk', 'Technical agreement is due today', 'Waiting on Corey, to approve'], ['PO-1043', 'At risk', 'Technical agreement is due Oct 14', 'Waiting on technical · Toru']]);
   s.clean('overview');
@@ -170,7 +173,7 @@ s.step('the sample: five orders, none with a type yet; the pages and the sidebar
   s.eq('No type yet: its page', [sh().crumb, sh().ty.word, sh().ty.canAdd, sh().ty.open.map((r) => r.ref)], ['No type yet', 'No type yet', false, ['PO-1043', 'PO-1042', 'PO-1041', 'PO-1038']]);
   s.clean('no type yet');
   nav('Membrane 0');
-  s.eq('a type with none this year', [sh().ty.none, sh().ty.noneText, sh().ty.hasOrders], [true, 'No membrane orders received in this period.', false]);
+  s.eq('a type with none in the period', [sh().ty.none, sh().ty.noneText, sh().ty.hasOrders], [true, 'No membrane orders received in this period.', false]);
   s.expect('No membrane orders received in this period.');
   s.clean('membrane, none');
   nav('Ordered and shipped');
@@ -181,6 +184,7 @@ s.step('the sample: five orders, none with a type yet; the pages and the sidebar
 /* ================================================================ 2. the overview, from the 55 orders */
 big('corey@celadyne.com');
 s.step('board 6.2: the tiles, against the canvas and the engine', () => {
+  s.type('Period', 'year');   // as the boards are drawn
   const E = engine();
   s.eq('this year, Jan 1 to Nov 16', sh().period.opts[0].label, 'This year, Jan 1 to Nov 16');
   s.eq('six tiles', tiles(), [['Ordered', '$3,106,940', '54 orders · 1 cancelled'], ['Shipped', '$1,780,940', '57% of what was ordered'], ['To ship', '$1,326,000', '13 open orders'],
@@ -524,7 +528,7 @@ s.step('Export CSV: a row per order line, what the filters show', () => {
   s.click('Stack 10', { within: 'Type' });
   s.click('Export CSV');
   const x = sh().exp;
-  s.eq('its head, with money', [x.title, x.sub, x.file, x.head.map((h) => h.t).slice(9, 13)], ['Export CSV', '10 orders, 11 lines · This year, Jan 1 to Nov 16', 'orders-year-2026-11-16.csv', ['Unit price', 'Line value', 'Shipped', 'Shipped value']]);
+  s.eq('its head, with money', [x.title, x.sub, x.file, x.head.map((h) => h.t).slice(9, 13)], ['Export CSV', '10 orders, 11 lines · Last 12 months, Nov 17, 2025 to Nov 16', 'orders-last12-2026-11-16.csv', ['Unit price', 'Line value', 'Shipped', 'Shipped value']]);
   s.eq('the first lines: an order of two lines takes two', x.preview.slice(0, 2).map((r) => r.cells.map((c) => c.t).slice(0, 11)), [
     ['SAW-STK-1051', 'Sawtooth H2 Hub', '', '2026-11-05', 'Stack', '1', 'Tera 25-30-R5', '1', 'stacks', '93000', '93000'],
     ['SAW-STK-1051', 'Sawtooth H2 Hub', '', '2026-11-05', 'Stack', '2', 'Spares kit', '1', 'kits', '4500', '4500']]);
@@ -1477,24 +1481,24 @@ s.step('A long cell shows two lines, all of it when clicked; Show less or Esc pu
     [' wr', true, false, full, 'Pressed at 140 °C · Roll R9 · Edge trimmed 5 mm', ' wr', true, true]);
   const dry = cellAt('TAM-MEM-1049', 'techNotes');
   s.eq('short notes with marks: in full when clicked, to see them', [dry.t, dry.cls, !!dry.x, dry.plain], ['Dry run', ' wr', true, false]);
-  s.click('Show all', { within: nm().dk });
+  s.click('key:orders.spCellAll', { within: nm().dk });
   s.eq('clicked: all of it, wider, Show less to put it back', [nm().cls, nm().xv.flat, nm().xv.rich, nm().title, nm().xv.aria, s.c.state.oa_xcell.endsWith('|names'), s.has(full)],
     [' wr open', true, null, '', 'Show less of Serial numbers or names: TAM-MEM-1047, line 1', true, true]);
-  s.click('Show all', { within: pn().dk });
+  s.click('key:orders.spCellAll', { within: pn().dk });
   const bl = pn().xv.rich.blocks;
   s.eq('one at a time: the notes now, formatted', [!!nm().x, pn().cls, pn().xv.flat, bl.map((b) => [b.isP, b.isUl, b.isOl]), bl.map((b) => b.rows.map((r) => r.runs.map((x) => x.cls + ':' + x.t)))],
     [true, ' wr open', false, [[true, false, false], [false, true, false]], [[['rt-r:Pressed at ', 'rt-r rt-b:140 °C']], [['rt-r:Roll R9'], ['rt-r rt-i:Edge', 'rt-r: trimmed 5 mm']]]]);
   s.ok(s.has('140 °C'), 'drawn: its marks shown, not its words in one line');
   s.key('Show less of Production notes: TAM-MEM-1047, line 1', 'Escape');
   s.eq('Esc: back to two lines', [s.c.state.oa_xcell, !!pn().x], ['', true]);
-  s.click('Show all', { within: pn().dk });
+  s.click('key:orders.spCellAll', { within: pn().dk });
   s.click('Show less of Production notes: TAM-MEM-1047, line 1');
   s.eq('Show less: the same', [s.c.state.oa_xcell, !!pn().x], ['', true]);
-  s.click('Show all', { within: nm().dk });
+  s.click('key:orders.spCellAll', { within: nm().dk });
   nav('Ordered and shipped');
   nav('Ship Out Samples');
   s.eq('another page and back: as it was', [s.c.state.oa_xcell, !!nm().x], ['', true]);
-  s.click('Show all', { within: nm().dk });
+  s.click('key:orders.spCellAll', { within: nm().dk });
   as('corey@celadyne.com');
   s.eq('someone else signed in: as it was', s.c.state.oa_xcell, '');
   showCols(['Serial numbers or names', 'Production notes']);
@@ -1505,7 +1509,7 @@ s.step('A long cell shows two lines, all of it when clicked; Show less or Esc pu
   s.click('All 55');
   const cn = () => sp().rows.filter((r) => r.id === o51.id).map((r) => r.cells.find((c) => c.k === 'c-names')).find((c) => c.t === full);
   s.eq('a cancelled order’s: in full when clicked, not to change', [!!cn().x, cn().edit], [true, null]);
-  s.click('Show all', { within: cn().dk });
+  s.click('key:orders.spCellAll', { within: cn().dk });
   s.eq('open', [!!cn().xv, cn().cls], [true, ' wr open']);
   const was = o51.cancelled;
   o51.cancelled = null;
@@ -2336,7 +2340,7 @@ s.step('The technical update: how a line was made, each CCM’s tapes and loadin
   as('sam@celadyne.com');
   showCols(['Production notes']);
   s.eq('Sam reads it: two lines, not his to change', [!!pn().edit, !!pn().x], [false, true]);
-  s.click('Show all', { within: pn().dk });
+  s.click('key:orders.spCellAll', { within: pn().dk });
   s.eq('clicked: the whole note, formatted as saved', pn().xv.rich.blocks.map((b) => (b.isUl ? 'list ' : 'lines ') + b.rows.length + ' ' + b.rows[0].runs[0].cls + ':' + b.rows[0].runs[0].t),
     ['lines 8 rt-r rt-b:Base membrane:', 'lines 3 rt-r rt-b:Anode catalyst tape:', 'list 6 rt-r:CT-1: anode decal 93%, 0.41 mg/cm²; cathode decal 95%, 0.30 mg/cm²']);
   s.clean('Ship Out Samples');
@@ -2540,6 +2544,53 @@ s.step('The decal’s units and a second press: psi(g) or ft-lb, in, cm or mm, A
   s.eq('…saved with its units, the psi gone', m().build.decal, { pres: '500', min: '3', aL: '70.7', aW: '70.7', presU: 'psi(g)', aU: 'mm' });
   s.c.closeAllSheets(); s.render();
   s.clean('decal presses');
+});
+
+/* ================================================================ 20. the period it opens on (December 22) */
+big('corey@celadyne.com');
+const dayIs = (iso) => { s.c.D.today = DATA.D(iso); s.c.D.todayIso = iso; s.c.D.version++; s.render(); };
+const under = (c) => c.labels.map((l) => l.label).join(' ');
+s.step('January 4: it opens on the last 12 months, so the orders still open stay in its totals and lists', () => {
+  dayIs('2027-01-04');
+  const toShip = () => { nav('Overview'); return tiles().find((t) => t[0] === 'To ship').slice(1); };
+  const listed = () => { nav('Ordered and shipped'); s.click('~Open', { within: 'Show' }); const n = rowsShown().length; s.click('~All', { within: 'Show' }); nav('Ship Out Samples'); return [n, sp().rows.length]; };
+  s.eq('the period', sh().period.opts.filter((o) => o.v === sh().period.v).map((o) => o.label), ['Last 12 months, Jan 5, 2026 to Jan 4']);
+  s.eq('what is left to ship', toShip(), ['$1,326,000', '13 open orders']);
+  const open = Object.keys(doc().orders).map((k) => s.ns.ORD.facts(doc().orders[k], s.c.D.portfolio, s.c.D.today)).filter((f) => f.open);
+  s.eq('every open order in the table, and each of its lines in Ship Out Samples', listed(), [open.length, open.reduce((n, f) => n + f.lines.length, 0)]);
+  s.clean('January');
+  nav('Overview');
+  s.type('Period', 'year');
+  s.eq('This year has none of them', [toShip(), listed(), sp().noRowsText], [['$0', '0 open orders'], [0, 0], 'No orders received in this period.']);
+  sh().period.on({ target: { value: '' } }); s.render();
+  s.eq('no period: the one it opens on', sh().period.v, 'last12');
+  nav('Overview');
+});
+s.step('the months under a chart: never into each other, a new year named, a part of a month by its days', () => {
+  const m = () => sh().ov.months;
+  s.eq('January 4', under(m()), 'Jan 2026 Mar May Jul Sep Nov Jan 2027');
+  dayIs('2026-12-22');
+  s.eq('December 22: the new year on the first month named in it', under(m()), 'Dec 2025 Feb 2026 Apr Jun Aug Oct Dec');
+  s.ok(/^Orders received each month, stacked by type: Dec 23 to 31, 2025 0, January 2026 4, /.test(m().aria), 'its first column is nine days of December, and says so: ' + m().aria.slice(0, 110));
+  s.fire(s.find('Dec 23 to 31, 2025: 0 orders', { handler: 'onMouseEnter' }), 'onMouseEnter');
+  s.eq('hovered too', m().tip.title, 'Dec 23 to 31, 2025 · 0 orders');
+  s.fire(s.find('December 2026: 0 orders', { handler: 'onMouseEnter' }), 'onMouseEnter');
+  s.eq('a whole month, or this one so far, by its name', m().tip.title, 'December 2026 · 0 orders');
+  s.fire(s.find((e) => e.on.onMouseLeave && e.attrs.class === 'oa-chart'), 'onMouseLeave');
+  s.type('Period', 'year');
+  s.eq('this year: every month', under(m()), 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec');
+  s.type('Period', 'last12');
+  dayIs('2026-11-30');
+  s.eq('November 30: twelve months from December, not two years side by side', [m().hits.length, under(m())], [12, 'Dec 2025 Feb 2026 Apr Jun Aug Oct']);
+  dayIs('2026-12-30');
+  s.ok(/: Dec 31, 2025 0, /.test(m().aria), 'one day of a month: ' + m().aria.slice(0, 80));
+  dayIs('2026-12-22');
+  nav('Membrane 20');
+  const c = () => sh().ty.pairs[0].chart;
+  s.eq('a type’s page: the same', [sh().ty.pairs.map((p) => under(p.chart)), c().hits[0].aria], [['Dec 2025 Feb 2026 Apr Jun Aug Oct Dec', 'Dec 2025 Feb 2026 Apr Jun Aug Oct Dec'], 'Dec 23 to 31, 2025: 0 samples ordered, 0 shipped']);
+  c().hits[0].enter(); s.render();
+  s.eq('hovered', c().tip.title, 'Dec 23 to 31, 2025');
+  s.clean('months, the turn of the year');
 });
 
 done();

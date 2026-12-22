@@ -97,6 +97,7 @@ const SSRC = {
         if (!doc) return;
         const rows = [];
         const add = (k, tag, host) => {
+          if (RD.isCopyId(k.id)) return;   // a closed objective's copy: what a product reads follows the work (December 22)
           const unit = RD.kpiUnit(k, AK) || '', dir = RD.kpiDirection(k, AK);
           const bin = (RD.definerOf(k, AK) || k).targetType === 'binary';
           const u = SSRC.newest(C, RD.readingSourceId ? RD.readingSourceId(k, AK) : k.id);

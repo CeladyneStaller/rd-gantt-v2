@@ -1,0 +1,74 @@
+<sc-if value="{{qc.sheet}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <div class="sh-title"><h2>{{qc.sheet.title}}</h2><span class="sub">{{qc.sheet.sub}}</span></div>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body qc-body" data-k="qc-sheet">
+    <sc-if value="{{qc.sheet.div}}" hint-placeholder-val="{{true}}">
+      <div class="qc-top" data-k="qc-top">
+        <span class="qc-big">{{qc.sheet.big}}</span>
+        <span class="col g2 grow"><span class="{{qc.sheet.st}}"><span class="dot"></span>{{qc.sheet.word}}</span><span class="sub">{{qc.sheet.mean}}</span></span>
+        <span class="qc-n" role="status">{{qc.sheet.chosen}}</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{qc.sheet.hasWho}}" hint-placeholder-val="{{false}}"><div class="note" data-k="qc-who">{{qc.sheet.whoText}}</div></sc-if>
+    <sc-for list="{{qc.sheet.cards}}" as="c" hint-placeholder-count="3">
+      <section class="{{c.cls}}" aria-label="{{c.name}}" data-k="{{c.k}}">
+        <div class="qc-h">
+          <div class="col g4 grow"><h3 class="qc-name">{{c.name}}</h3><div class="qc-meta"><span>{{c.owners}}</span><span>{{c.window}}</span><span>{{c.krText}}</span><span>{{c.gateText}}</span></div></div>
+          <div class="qc-score"><span class="qc-num">{{c.score}}</span><span class="{{c.st}}"><span class="dot"></span>{{c.word}}</span></div>
+        </div>
+        <sc-if value="{{c.partial}}" hint-placeholder-val="{{false}}"><div class="note t-warn">{{c.partialText}}</div></sc-if>
+        <div class="qc-pick" role="radiogroup" aria-label="Outcome">
+          <sc-for list="{{c.opts}}" as="x" hint-placeholder-count="3"><button data-help="qc.outcome" data-k="{{x.k}}" type="button" role="radio" aria-checked="{{x.on}}" disabled="{{x.off}}" data-off="{{x.why}}" onClick="{{x.pick}}"><span class="qc-radio"></span>{{x.label}}</button></sc-for>
+        </div>
+        <sc-if value="{{c.isGo}}" hint-placeholder-val="{{false}}">
+          <span class="sub qc-go" data-k="qc-go">{{c.goText}}</span>
+          <sc-if value="{{c.hasKrs}}" hint-placeholder-val="{{true}}">
+            <div class="qc-sec">
+              <div class="qc-sech"><h4>Key results that go on</h4><span class="{{c.startSt}}" data-k="qc-start"><span class="dot"></span>{{c.startText}}</span></div>
+              <div class="qc-krs">
+                <sc-for list="{{c.krs}}" as="k" hint-placeholder-count="2"><label class="{{k.rowCls}}" data-k="{{k.k}}"><input class="cb" type="checkbox" checked="{{k.on}}" onChange="{{k.toggle}}" aria-label="{{k.aria}}"><span class="qc-krn"><span class="tid">{{k.tag}}</span> {{k.name}}</span><sc-if value="{{k.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag">{{k.tagText}}</span></sc-if><span class="{{k.cls}}"><span class="dot"></span>{{k.score}}</span></label></sc-for>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{c.hasCarry}}" hint-placeholder-val="{{true}}">
+            <div class="qc-sec" data-k="qc-copied">
+              <div class="qc-sech"><h4>{{c.copyHead}}</h4></div>
+              <sc-if value="{{c.hasCopied}}" hint-placeholder-val="{{true}}"><dl class="qc-copy"><sc-for list="{{c.copied}}" as="r" hint-placeholder-count="3"><div data-k="{{r.k}}"><dt>{{r.label}}</dt><dd>{{r.text}}</dd></div></sc-for></dl></sc-if>
+              <sc-if value="{{c.hasStays}}" hint-placeholder-val="{{true}}"><span class="sub" data-k="qc-stays">{{c.staysText}}</span></sc-if>
+            </div>
+          </sc-if>
+          <div class="qc-sec">
+            <div class="qc-sech"><h4>Dates</h4></div>
+            <div class="qc-date"><label class="fld">New planned end<input class="in" type="date" value="{{c.to}}" onChange="{{c.onTo}}"></label><span class="sub">{{c.by}}</span></div>
+            <sc-if value="{{c.hasMoves}}" hint-placeholder-val="{{true}}">
+              <div class="qc-gates"><span class="sub">{{c.movesHead}}</span>
+                <sc-for list="{{c.moves}}" as="g" hint-placeholder-count="2"><div class="qc-g" data-k="{{g.k}}"><span class="grow">{{g.name}}</span><span class="num muted">{{g.was}}</span><span class="qc-to">to</span><span class="{{g.cls}}">{{g.now}}</span></div></sc-for>
+              </div>
+            </sc-if>
+          </div>
+          <sc-if value="{{c.hasFollows}}" hint-placeholder-val="{{true}}">
+            <div class="qc-sec" data-k="qc-follows"><div class="qc-sech"><h4>What follows</h4></div><ul class="qc-fol"><sc-for list="{{c.follows}}" as="f" hint-placeholder-count="2"><li data-k="{{f.k}}">{{f.t}}</li></sc-for></ul></div>
+          </sc-if>
+        </sc-if>
+        <sc-if value="{{c.has}}" hint-placeholder-val="{{false}}">
+          <div class="qc-sec qc-why">
+            <sc-if value="{{c.isEnd}}" hint-placeholder-val="{{false}}"><label class="fld qc-endf">Ended on<input class="in" type="date" value="{{c.end}}" onChange="{{c.onEnd}}"></label></sc-if>
+            <label class="fld grow"><span class="lab">Note <span class="hint">optional</span></span><input class="in" type="text" placeholder="{{c.notePh}}" value="{{c.note}}" onChange="{{c.onNote}}"></label>
+            <sc-if value="{{c.isEnd}}" hint-placeholder-val="{{false}}"><span class="sub qc-endh">{{c.endHint}}</span></sc-if>
+          </div>
+        </sc-if>
+      </section>
+    </sc-for>
+    <sc-if value="{{qc.sheet.none}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{qc.sheet.noneText}}</div></sc-if>
+    <sc-if value="{{qc.sheet.hasOthers}}" hint-placeholder-val="{{false}}"><div class="note" data-k="qc-others">{{qc.sheet.othersText}}</div></sc-if>
+    <sc-if value="{{qc.sheet.hasClosed}}" hint-placeholder-val="{{false}}">
+      <section class="qc-done" aria-label="Already closed"><h3>Already closed</h3>
+        <sc-for list="{{qc.sheet.closed}}" as="x" hint-placeholder-count="1"><div class="qc-d" data-k="{{x.k}}"><span class="grow strong">{{x.name}}</span><span class="sub">{{x.how}}</span><span class="{{x.st}}"><span class="dot"></span>{{x.score}}</span></div></sc-for>
+      </section>
+    </sc-if>
+    <sc-if value="{{ui.hasSheetErr}}" hint-placeholder-val="{{false}}"><div class="err" role="alert">{{ui.sheetErr}}</div></sc-if>
+  </div>
+  <div class="sh-foot"><button data-help="qc.save" class="btn pri" type="button" disabled="{{qc.sheet.off}}" data-off="Choose an outcome for at least one objective first." data-k="qc-save" onClick="{{qc.sheet.save}}">{{qc.sheet.label}}</button><button data-help="ui.cancel" class="btn q" type="button" onClick="{{ui.closeSheet}}">Cancel</button><sc-if value="{{qc.sheet.hasLeft}}" hint-placeholder-val="{{false}}"><span class="sub qc-left">{{qc.sheet.leftText}}</span></sc-if></div>
+</sc-if>

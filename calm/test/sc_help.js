@@ -1058,8 +1058,20 @@ const FLOWS = {
     s.eq('exp-add: created, linked, the writer closed', [sheetKind(), s.see('Ionomer ratio screen'), stepsDone().every(Boolean)], ['', true, true]);
   }
 };
-/* what a guide needs before it starts: a tentative goal to commit (the sample has none) */
+/* closing a quarter (December 22): what the sample's day, mid-quarter, has nothing for; its flows start in January */
+const january = () => { s.c.D.today = Math.round(Date.parse('2027-01-05T00:00:00Z') / 86400000) - 18262; s.c.D.version++; if (APP !== 'plan') s.c.setState({ fQuarter: '2027Q1', sh_qAuto: true, objId: '' }); s.c.bump(); s.render(); };
+const closeQuarter = (id) => {
+  if (APP === 'plan') { s.click('key:plan.tab.overview'); tick(); s.click('key:qc.panelClose'); } else s.click('key:exec.closeQuarter');
+  tick(); s.eq(id + ': the sheet, and its step ticked', [sheetKind(), stepsDone()[APP === 'plan' ? 1 : 0], stepsDone().slice(-1)[0]], ['qc.close', true, false]);
+  s.click('key:qc.outcome=Achieved'); tick(); s.eq(id + ': an outcome picked, not saved yet', stepsDone().slice(-1)[0], false);
+  s.click('key:qc.save');
+};
+FLOWS['close-quarter'] = () => closeQuarter('close-quarter');
+FLOWS['plan-close-quarter'] = () => closeQuarter('plan-close-quarter');
+/* what a guide needs before it starts: a tentative goal to commit (the sample has none), and a quarter that is over */
 const PREP = {
+  'close-quarter': january,
+  'plan-close-quarter': january,
   'plan-tentative': () => {
     s.click('key:plan.tab.structure');
     s.click('key:pst.menu@OBJ-EL-2026Q4-02');

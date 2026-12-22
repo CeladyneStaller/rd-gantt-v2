@@ -2847,6 +2847,7 @@ const ETB = (function () {
       Object.keys(doc.etbTrees || {}).forEach((objId) => {
         const obj = (ctx.allObjs || []).find((o) => o.id === objId); if (!obj) return;
         RD.etbTreesOf(doc.etbTrees[objId]).trees.forEach((t) => {
+          if (t.went) return;
           Object.values(t.experiments || {}).forEach((e) => {
             if (!e || typeof e !== 'object') return;
             const hay = [e.code, e.name, e.hypothesis, e.test].filter(Boolean).join(' ').toLowerCase();

@@ -53,10 +53,12 @@ const REVIEW = (function () {
     ok: { label: 'On track', st: 'st t-ok', dot: 'dot', chipDot: 'dot t-ok', bar: 'review-seg review-b-ok', rank: 2 },
     none: { label: 'Not started', st: 'st t-none', dot: 'dot', chipDot: 'dot t-none', bar: 'review-seg review-b-none', rank: 3 },
     done: { label: 'Done', st: 'st', dot: 'dot review-d-done', chipDot: 'dot review-d-done', bar: 'review-seg review-b-done', rank: 4 },
-    cancelled: { label: 'Cancelled', st: 'st', dot: 'dot review-d-cnl', chipDot: 'dot review-d-cnl', bar: 'review-seg review-b-cnl', rank: 5 }
+    cancelled: { label: 'Cancelled', st: 'st', dot: 'dot review-d-cnl', chipDot: 'dot review-d-cnl', bar: 'review-seg review-b-cnl', rank: 5 },
+    /* on a closed objective: what wasn't finished, and went on with its next quarter's objective (December 22) */
+    went: { label: 'Continued', st: 'st t-info', dot: 'dot', chipDot: 'dot t-info', bar: 'review-seg review-b-went', rank: 6 }
   };
-  const ORDER = ['off', 'risk', 'ok', 'none', 'done', 'cancelled'];
-  const ALWAYS = { off: 1, risk: 1, ok: 1, none: 1, done: 1 };   // chips shown even at 0 (Cancelled only when there is one)
+  const ORDER = ['off', 'risk', 'ok', 'none', 'done', 'cancelled', 'went'];
+  const ALWAYS = { off: 1, risk: 1, ok: 1, none: 1, done: 1 };   // chips shown even at 0 (Cancelled and Continued only when there is one)
   const TYPES = [
     { key: 'kr', label: 'Key results', tag: 'Key result', tab: 'krs' },
     { key: 'gate', label: 'Stage-gates', tag: 'Stage-gate', tab: 'gates' },
@@ -67,7 +69,7 @@ const REVIEW = (function () {
   /* each type's item card (kit/items.js, December 9) */
   const REVIEW_ITEM = { kr: 'kr', gate: 'gate', tile: 'tile', risk: 'risk' };
   const DUE = [['late', 'Late'], ['today', 'Due today'], ['week', 'In the next 7 days'], ['month', 'In 8 to 30 days'], ['later', 'Later'],
-    ['nodate', 'No date'], ['done', 'Done'], ['cancelled', 'Cancelled']];
+    ['nodate', 'No date'], ['done', 'Done'], ['cancelled', 'Cancelled'], ['went', 'Continued']];
   const KR_BAND = { 'on-track': 'ok', 'at-risk': 'risk', 'off-track': 'off' };
 
   /* ------------------------------------------------------------ small helpers */
@@ -174,7 +176,7 @@ const REVIEW = (function () {
     return o;
   }
   function dueKey(it, td) {
-    if (it.status === 'done' || it.status === 'cancelled') return it.status;
+    if (it.status === 'done' || it.status === 'cancelled' || it.status === 'went') return it.status;
     if (it.day == null) return 'nodate';
     const n = it.day - td;
     return n < 0 ? 'late' : n === 0 ? 'today' : n <= 7 ? 'week' : n <= 30 ? 'month' : 'later';
@@ -462,7 +464,8 @@ const REVIEW = (function () {
         if (txt(g.overrideJustification)) notes.push(txt(g.overrideJustification).replace(/([^.!?])$/, '$1.'));
         if (dd > 0 && rev && g.actualDate <= rev.day) notes.push((rev.v ? 'Plan v' + rev.v : 'The revised plan of ' + dayText(rev.day, td)) + ' takes this delay into account.');
       } else {
-        if (ctx.ended) { status = 'cancelled'; reason = 'the objective ended'; }
+        if (ctx.ended && RD.isCopyId(g.id)) { status = 'went'; reason = 'not passed when it closed'; }
+        else if (ctx.ended) { status = 'cancelled'; reason = 'the objective ended'; }
         else if (g.plannedDate != null && g.plannedDate < td) { status = 'off'; reason = days(td - g.plannedDate) + ' overdue'; }
         else if (g.status === 'missed') { status = 'off'; reason = 'marked failed'; }
         else if (high) { status = 'risk'; reason = 'high risk open on it'; }
@@ -478,6 +481,7 @@ const REVIEW = (function () {
         } else { r.pgText = true; r.pgTxt = 'No targets yet'; r.pgTxtCls = 'sub'; }
         r.date = dayText(g.plannedDate, td); r.dateSub = g.plannedDate == null ? 'No date' : relCap(g.plannedDate, td);
         if (status === 'cancelled') notes.push('Cancelled when the objective ended.');
+        else if (status === 'went') notes.push('Goes on with the new objective.');
         else {
           const e = eff[g.id];
           if (status === 'off' && g.plannedDate != null && g.plannedDate < td) notes.push('Forecast ' + (e == null || e <= td ? 'today' : dayText(e, td)) + ', a day later for each day it stays open.');
@@ -486,9 +490,9 @@ const REVIEW = (function () {
           if (high) notes.push('High risk open: ' + (txt(high.p.problem) || 'unnamed problem') + ', RPN ' + high.u + '.');
         }
       }
-      const cu = plan && status !== 'cancelled' ? RD.catchupEntry(doc.catchupPlans, objId, g.id) : null;
+      const cu = plan && status !== 'cancelled' && status !== 'went' ? RD.catchupEntry(doc.catchupPlans, objId, g.id) : null;
       if (cu && cu.originalDate != null) notes.push('Moved from ' + dayText(cu.originalDate, td) + ' by the revised plan of ' + dayText(plan.enactedDay, td) + '.');
-      const m = status === 'cancelled' ? null : marks[g.id];
+      const m = status === 'cancelled' || status === 'went' ? null : marks[g.id];
       if (m && !cu) {
         if (m.kind === 'moved') notes.push('Moved in plan v' + m.v + (m.deltaDays ? ', ' + (m.deltaDays > 0 ? 'later' : 'earlier') + ' by ' + days(m.deltaDays) : '') + '.');
         else if (m.kind === 'added') notes.push('Added in plan v' + m.v + '.');
@@ -557,7 +561,7 @@ const REVIEW = (function () {
         if (!t) return;
         if (RD.tileInBacklog(t)) {
           out.push(item({
-            key: 'tile:' + t.id, id: t.id, type: 'tile', status: 'none', reason: (t.lane == null || t.lane === '') ? 'no swimlane yet' : 'in the backlog', day: null,
+            key: 'tile:' + t.id, id: t.id, type: 'tile', status: t.went ? 'went' : 'none', reason: (t.lane == null || t.lane === '') ? 'no swimlane yet' : 'in the backlog', day: null,
             grp: laneGroup(laneKey(t)),
             row: { k: 'review:' + t.id, name: txt(t.name) || '(tile)', sub: subOf(t), subGrp: subIn(t), pgText: true, pgTxt: 'In the backlog', pgTxtCls: 'sub', dateSub: 'No date' },
             go: go(t, 'backlog')
@@ -576,7 +580,8 @@ const REVIEW = (function () {
         const dl = lane && lane.deadline ? isoDay(lane.deadline) : null;
         const n = h.daysInCol;
         let status, reason;
-        if (gst === 'overdue') { status = 'off'; reason = 'stage ' + (due != null ? days(td - due) + ' late' : 'overdue'); }
+        if (t.went) { status = 'went'; reason = 'not finished when it closed'; }
+        else if (gst === 'overdue') { status = 'off'; reason = 'stage ' + (due != null ? days(td - due) + ' late' : 'overdue'); }
         else if (h.status === 'breached') { status = 'off'; reason = max && n > max ? 'over the stage limit' : 'past the swimlane deadline'; }
         else if (due != null && due === td) { status = 'risk'; reason = 'stage due today'; }
         else if (h.status === 'at-risk') { status = 'risk'; reason = max && n >= Math.ceil(max * 0.8) ? (n === max ? 'at the stage limit' : n + ' of ' + max + ' days used') : 'swimlane due ' + F.rel(dl, td); }
@@ -684,7 +689,8 @@ const REVIEW = (function () {
       })));
       causes.sort((a, b) => b.rpn - a.rpn);
       let status, reason;
-      if (u > 0) { status = band === 'high' ? 'off' : band === 'med' ? 'risk' : 'ok'; reason = band === 'high' ? 'high risk open' : band === 'med' ? 'medium risk open' : 'low risk open'; }
+      if (u > 0 && ctx.ended && RD.isCopyId(p.rid)) { status = 'went'; reason = 'open when it closed'; }
+      else if (u > 0) { status = band === 'high' ? 'off' : band === 'med' ? 'risk' : 'ok'; reason = band === 'high' ? 'high risk open' : band === 'med' ? 'medium risk open' : 'low risk open'; }
       else { status = 'done'; reason = p.status === 'resolved' ? 'resolved' : passed ? 'its stage-gate passed' : 'nothing open'; }
       const g = p.gateId ? ((doc.stageGates || []).find((x) => x.id === p.gateId) || null) : null;
       const label = g ? gateLabel(doc, g.id) : '';

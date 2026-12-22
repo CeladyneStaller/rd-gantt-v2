@@ -203,7 +203,8 @@ const OKRL = {
   },
   parentChoices(C, childId) {
     const P = OKRL.P(C);
-    const ok = OKRL.byOrder((P.objectives || []).filter((o) => o.id !== childId && !RD.okrWouldLoop(P, childId, o.id)));
+    const up = RD.okrParentOf((P.objectives || []).find((o) => o.id === childId));
+    const ok = OKRL.byOrder((P.objectives || []).filter((o) => o.id !== childId && (!o.continuedIn || (up && up.objectiveId === o.id)) && !RD.okrWouldLoop(P, childId, o.id)));   // not one that closed with its quarter
     return [{ v: '', label: 'None: a top-level objective' }].concat(ok.map((o) => ({ v: o.id, label: o.statement + ' (' + OKRL.divName(C, o.divisionId) + ', ' + F.q(o.quarter) + ')' })));
   },
   /* the key results above, for a direct link: one another objective counts toward can't take it */

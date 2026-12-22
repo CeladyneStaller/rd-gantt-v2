@@ -45,7 +45,7 @@
    ORDERS.krViews(C, ctx, kr, kpis)
    Sheet kinds: ord.order, ord.add, ord.answer, ord.approve, ord.ship, ord.mark, ord.procs (wide), ord.usekr (wide),
    ord.update (the technical update) and ord.po (Settings › PO numbers), November 13
-   State: ord_filter ('open' | 'waiting' | 'all'), ord_hi (an order to highlight), ord_pick ({ objId, ids } ticked),
+   State: ord_filter ('open' | 'waiting' | 'all'; '' until someone picks: Open, or All on an ended objective), ord_hi (an order to highlight), ord_pick ({ objId, ids } ticked),
    ord_kind (a type card picked on the Orders tab, '' for all)
    ========================================================================== */
 const ORDERS = (function () {
@@ -1065,7 +1065,9 @@ const ORDERS = (function () {
     const vs = ordersOf(C, ctx.obj.id).map((o) => viewOf(C, o));
     const isOpen = (v) => !v.closed && !(v.cancelled && v.o.cancelled.stoppedAt);
     const open = vs.filter(isOpen), waiting = vs.filter((v) => isOpen(v) && ORD.waitingOnTeam(v, team));
-    const f = C.state.ord_filter === 'waiting' || C.state.ord_filter === 'all' ? C.state.ord_filter : 'open';
+    const f = C.state.ord_filter || (ctx.ended ? 'all' : 'open');   // an ended objective's page is a record: every order it has
+    /* a closed objective (mods/qc) names the orders that were still open and went on with its next one */
+    const end = ctx.end && ctx.end.status === 'continued' ? ctx.end : null, nextO = end ? objOf(C, end.to) : null, went = end ? (end.orders || []).map((id) => byId(C, id)).filter(Boolean) : [];
     const list0 = (f === 'all' ? vs : f === 'waiting' ? waiting : open).slice().sort((a, b) => rank(a) - rank(b) || ((a.curRow && a.curRow.target) || 1e9) - ((b.curRow && b.curRow.target) || 1e9) || (b.no || 0) - (a.no || 0));
     /* by what's ordered (November 13, board 5.1): a chip per type card, once an order has a type */
     const cardOfV = (v) => ORD.cardOf(ORD.orderKind(P(C), v.o));
@@ -1121,10 +1123,12 @@ const ORDERS = (function () {
       strip: strip, hasStrip: !!strip,
       canPick: canPick, hasPick: picked.length > 0,
       pick: { text: F.plural(picked.length, 'order') + ' ticked · ' + ORD.money(pickSum), clear: () => setPick([]), use: () => openUseKr(C, ctx.obj.id, picked) },
+      hasWent: went.length > 0, wentText: went.length ? 'Still open when this one closed, and handed to its ' + (nextO ? F.q(nextO.quarter) : 'next') + ' objective:' : '',
+      went: went.map((o) => ({ k: 'went-' + (o.no || o.id), id: o.id, name: ORD.orderName(o), open: () => openOrder(C, o.id) })),
       rows: rows,
       has: rows.length > 0,
       empty: !rows.length,
-      emptyText: !doc ? 'The orders aren’t loaded yet.' : !list.length && list0.length ? 'No ' + ((ORD.CARDS.find((c) => c[0] === kf) || [])[1] || '') + ' orders here. Pick All to see the rest.' : !vs.length ? (sales ? 'No orders yet. Add the first one when a PO arrives.' : 'No orders yet. They appear here when Sales adds an order this objective delivers.') : f === 'waiting' ? 'Nothing is waiting on ' + (sales ? 'Sales' : 'technical') + '.' : 'No open orders. All shows the closed ones.'
+      emptyText: !doc ? 'The orders aren’t loaded yet.' : !list.length && list0.length ? 'No ' + ((ORD.CARDS.find((c) => c[0] === kf) || [])[1] || '') + ' orders here. Pick All to see the rest.' : !vs.length && ctx.ended ? (went.length ? 'No finished orders stayed with it.' : 'No orders.') : !vs.length ? (sales ? 'No orders yet. Add the first one when a PO arrives.' : 'No orders yet. They appear here when Sales adds an order this objective delivers.') : f === 'waiting' ? 'Nothing is waiting on ' + (sales ? 'Sales' : 'technical') + '.' : 'No open orders. All shows the closed ones.'
     };
   }
   function count(C, objId) { return ordersOf(C, objId).filter((o) => !ORD.isClosed(o) && !o.cancelled).length; }
@@ -3245,23 +3249,32 @@ const ORDERS = (function () {
       d.lines.forEach((l) => { delete l.made; if (!l.custom && ORD.isByModel(P(C), l.productId) && ORD.modelKind(P(C), l.modelId)) l.kind = ''; });
       const k1 = d.lines[0] ? ORD.draftKind(P(C), d.lines[0], '') : '';
       if (k1) d.kind = k1;
+      /* delivered by the same objective, or the one that goes on from it; once that has ended for good, by the one suggested */
+      if (src.deliveringObjectiveId) { d.deliveringObjectiveId = goesOn(C, src.deliveringObjectiveId); d.delivPicked = !!d.deliveringObjectiveId; }
     }
     if (!src && !orderId && more && ORD.isKind(more.kind)) d.kind = more.kind;
     /* who takes it (the Orders app): a copy's, the one asked for, the person's only one; the CTO, the CEO and leads may
        leave it with none (November 18), and when changing an order they or its owners may pick another */
     if (APP === 'orders' && !orderId) {
-      const opts = takeOpts(C), free = freeHand(C);
-      d.salesObjectiveId = src && opts.some((x) => x.id === src.salesObjectiveId) ? src.salesObjectiveId : objId && opts.some((x) => x.id === objId) ? objId : opts.length === 1 ? opts[0].id : free ? NONE : '';
+      const opts = takeOpts(C), free = freeHand(C), same = src ? goesOn(C, src.salesObjectiveId) : '';
+      d.salesObjectiveId = same && opts.some((x) => x.id === same) ? same : objId && opts.some((x) => x.id === objId) ? objId : opts.length === 1 ? opts[0].id : free ? NONE : '';
     } else if (APP === 'orders') d.salesObjectiveId = o.salesObjectiveId || (freeHand(C) ? NONE : '');
     if (orderId && more && more.fix) d.fx = fixDraft(C, o);   // correcting a completed order (November 19)
     C.openSheet('ord.add', { objId: APP === 'orders' && !orderId ? '' : objId, id: orderId || null, copyOf: src ? src.id : null, fix: !!(orderId && more && more.fix) }, d, orderId ? (X) => openAdd(X, objId, orderId, more) : null);
+  }
+  /* an objective while it is open; once it has closed with its quarter, the one that continues it (mods/qc); '' when it has
+     ended for good (December 22) */
+  function goesOn(C, id) {
+    let o = id ? objOf(C, id) : null;
+    for (let n = 0; o && n < 40 && SAFE.endOf(C, o.id); n++) o = o.continuedIn ? objOf(C, o.continuedIn) : null;
+    return o ? o.id : '';
   }
   /* the objectives that take orders a person may add one for, in the Orders app: their own (owners), their division's
      (leads), any (the CTO and CEO); newest quarter first */
   function takeOpts(C) {
     if (APP !== 'orders' || C.isRo() || !signedIn(C)) return [];
     const top = topRole(C), e = me(C);
-    return (P(C).objectives || []).filter((ob) => ob && ORD.flags(ob).takes && (top || ORD.ownersOf(P(C), ob.id).indexOf(e) >= 0 || leadsObj(C, ob.id)))
+    return (P(C).objectives || []).filter((ob) => ob && ORD.flags(ob).takes && !SAFE.endOf(C, ob.id) && (top || ORD.ownersOf(P(C), ob.id).indexOf(e) >= 0 || leadsObj(C, ob.id)))
       .sort((a, b) => String(b.quarter || '').localeCompare(String(a.quarter || '')) || String(a.statement || a.id).localeCompare(String(b.statement || b.id)));
   }
   function openAddApp(C, kind) { openAdd(C, '', null, { kind: kind || '' }); }
@@ -3432,7 +3445,7 @@ const ORDERS = (function () {
   }
   function suggestion(C, d) {
     const prods = draftProducts(d);
-    const list = ORD.deliverers(P(C), prods, isoDay(d.shipBy) != null ? isoDay(d.shipBy) : C.D.today).filter((x) => !TENT.hidden(P(C), x.obj.id));   // not one tentative in Planning
+    const list = ORD.deliverers(P(C), prods, isoDay(d.shipBy) != null ? isoDay(d.shipBy) : C.D.today).filter((x) => !TENT.hidden(P(C), x.obj.id) && !SAFE.endOf(C, x.obj.id));   // not one tentative in Planning, nor one that has ended
     const best = list[0];
     return best && (best.match || !prods.length) ? { id: best.obj.id, obj: best.obj } : { id: '', obj: null };
   }
@@ -3526,8 +3539,8 @@ const ORDERS = (function () {
     /* who delivers it, and how */
     const sug = suggestion(C, d);
     const bizDiv = (id) => { const dv = (Pf.divisions || []).find((x) => x.id === id); return !!(dv && dv.kind === 'biz'); };
-    /* in Sales, not one that is tentative or dropped in Planning, unless the order names it already */
-    const delivs = (Pf.objectives || []).filter((o) => ORD.flags(o).delivers && !bizDiv(o.divisionId) && (!TENT.hidden(Pf, o.id) || o.id === d.deliveringObjectiveId));
+    /* in Sales, not one that is tentative or dropped in Planning; anywhere, not one that has ended. Unless the order names it already */
+    const delivs = (Pf.objectives || []).filter((o) => ORD.flags(o).delivers && !bizDiv(o.divisionId) && ((!TENT.hidden(Pf, o.id) && !SAFE.endOf(C, o.id)) || o.id === d.deliveringObjectiveId));
     /* the CTO, the CEO and leads may leave it with none, in the Orders app (November 18) */
     const free = freeHand(C);
     const delivOpts = (free ? [{ v: NONE, label: 'No objective' }] : [{ v: '', label: delivs.length ? 'Pick the objective that delivers it' : 'No objective delivers orders yet' }])
@@ -4860,7 +4873,7 @@ const ORDERS = (function () {
 
 MODS.ord = {
   /* after gates (app.json order): the hook wraps gates' auto-pass, so a gate passed by a reading is seen here */
-  state(C) { ORDERS.hook(C); return { ord_filter: 'open', ord_hi: '', ord_pick: null, ord_kind: '' }; },
+  state(C) { ORDERS.hook(C); return { ord_filter: '', ord_hi: '', ord_pick: null, ord_kind: '' }; },
   wide: ['ord.procs', 'ord.add', 'ord.rule', 'ord.custom', 'ord.usekr', 'ord.update'],   // the update: a row per unit fits (December 2)
   searchLabel: 'Orders',
   vm(C, ctx) {

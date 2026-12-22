@@ -33,6 +33,9 @@ HELP.words({
   'plan.fb.levelRemove': { label: 'Remove level', does: 'Take this level out of the custom grouping.' },
   'plan.fb.chipClear': { label: 'Clear this filter', does: 'Stop filtering by this one. The others stay.', page: ['structure', 'gantt', 'milestones'], group: 'Filters' },
   'plan.fb.clearAll': { label: 'Clear all', does: 'Clear every filter, so the page shows the whole portfolio again.', page: ['structure', 'gantt', 'milestones'], group: 'Filters' },
+  /* on a phone (December 22, S-2 A) */
+  'plan.foldFilters': { label: 'Filters', does: 'Show the grouping and the filters, or fold them away. The button says how many are on.' },
+  'plan.foldTools': { label: 'Chart options', does: 'Show the Gantt’s tools, such as Timeframe, Milestones and Collapse to, or fold them away.' },
 
   /* Settings */
   'plan.set.theme': { label: 'Theme', does: 'Light, dark, or the system’s. Saved in this browser and shared across the R&D suite.' },
@@ -120,6 +123,15 @@ HELP.guide('plan-quarter', {
     { say: 'Click the quarter you want. The chart keeps to it; Clear goes back to every quarter.', key: 'pgt.tfQuarter', done: 'seen:pgt.tfClear' }
   ]
 });
+HELP.guide('plan-close-quarter', {
+  title: 'Close a quarter that is over', apps: ['plan'], mins: 3, who: 'admin', find: 'end of quarter, quarter end, roll over, carry over, continue an objective, next quarter',
+  steps: [
+    { say: 'Open the Overview tab.', key: 'plan.tab.overview', done: 'tab:overview' },
+    { say: 'Once a quarter is over, a panel lists each division with something still open from it. Click its Close button.', key: 'qc.panelClose', done: 'open:qc.close' },
+    { say: 'For each objective, pick how it ended, or continue it in the current quarter: tick the key results that go on, and check what is copied, the new dates and what they move.', key: 'qc.outcome', done: 'seen:qc.save' },
+    { say: 'Click Close. Each score is recorded as that quarter’s result, and what you didn’t choose stays open.', key: 'qc.save', done: 'saved:qc.close' }
+  ]
+});
 HELP.guide('plan-addms', {
   title: 'Add a milestone', apps: ['plan'], mins: 2, who: 'admin',
   steps: [
@@ -140,6 +152,7 @@ HELP.guide('plan-report', {
 HELP.caps('The portfolio', [
   { text: 'See the company’s, each unit’s and each division’s score, by quarter and by status', where: 'Overview', who: 'all', since: '2026-11-03', key: 'plan.tab.overview' },
   { text: 'Keep tentative goals out of every score until their decision comes through, then commit or drop them', where: 'Overview › Tentative goals', who: 'admin', since: '2026-12-04', key: 'pov.commit' },
+  { text: 'Close a quarter that is over, a division at a time: end what is still open, or continue it in the current quarter', where: 'Overview, once the quarter is over', who: 'admin', since: '2026-12-22', key: 'qc.panelClose' },
   { text: 'Lock each quarter’s plans, and see what was revised since', where: 'Overview › Plan locks', who: 'admin', since: '2026-12-07', key: 'plk.lockQ' },
   { text: 'Show the plan read-only on a screen, without the top bar and filters', where: 'Settings › Present mode', who: 'all', since: '2026-11-03', key: 'plan.settings' }
 ]);

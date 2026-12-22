@@ -2412,7 +2412,7 @@ MODS.kpi = {
     const out = [];
     (doc.kpis || []).forEach((k) => {
       const nm = RD.kpiName(k, P) || '';
-      if (!nm || nm.toLowerCase().indexOf(q) < 0 || !k.objectiveId) return;
+      if (!nm || nm.toLowerCase().indexOf(q) < 0 || !k.objectiveId || RD.isCopyId(k.id)) return;
       const o = (C.D.portfolio.objectives || []).find((x) => x.id === k.objectiveId);
       if (!o || TENT.hidden(C.D.portfolio, o.id)) return;   // tentative or dropped in Planning: not here
       out.push({

@@ -4,7 +4,7 @@
   </div>
   <sc-if value="{{pms.empty}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pms.emptyText}}</div></sc-if>
   <sc-if value="{{!pms.empty}}" hint-placeholder-val="{{true}}">
-    <table class="tbl pms-tbl">
+    <div class="tx"><table class="tbl pms-tbl">
       <thead><tr><th>#</th><th>Milestone</th><th>Initiative</th><th>Product</th><th>Planned</th><th>Effective</th><th>Status</th><th class="r">Score</th><th class="r">KPIs</th><th class="r"><span class="pms-vh">Actions</span></th></tr></thead>
       <tbody>
         <sc-for list="{{pms.rows}}" as="r" hint-placeholder-count="6">
@@ -41,6 +41,6 @@
           </sc-if>
         </sc-for>
       </tbody>
-    </table>
+    </table></div>
   </sc-if>
 </section>

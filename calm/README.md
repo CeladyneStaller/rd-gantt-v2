@@ -58,6 +58,7 @@ markers so `build_rdcore.py` can check every copy.
 cd calm
 python build.py              # sample boards into out/ (with the sample data)
 node test/run_all.js         # every suite: "<N> calm assertions green"
+python standalone.py && node test/browser_small.js   # the pages at phone and tablet widths, in Chromium (December 22)
 ```
 
 The repo's `sweep.py` runs both through `calm_suites.test.js` (in its slow half). The browser tests against
@@ -83,7 +84,16 @@ a real broker on this machine are described in `test/live/README.md`.
   or the CEO. Ending it records its final score in its end record (`RD.finalScore`); one ended before December 21 shows
   today's score, says so, and offers to record it.
 - Execution, Sales and My Projects open on the current quarter with what is still open from earlier quarters above it,
-  each under its own quarter, until it is ended or moved.
+  each under its own quarter, until it is ended, continued or moved.
+- Closing a quarter (December 22, `mods/qc`, claude/quarter-close-small-screens.md): once a quarter is over, Close Q4
+  beside what is still open from it (Execution, Sales, and Planning's Overview for the CTO and the CEO) opens one sheet
+  for the division. Each objective is achieved, abandoned or, by the CTO or the CEO, continued: it closes with its score
+  as that quarter's result, and a new objective in the current quarter takes the key results picked and whatever isn't
+  finished. The new one's score starts from those key results alone. The closed page keeps a copy of what went on, as it
+  stood. A continue can be taken back until the new plan is locked or revised, or the new objective has ended.
+- "This quarter" in a KPI that pulls orders or work is its objective's quarter, not the calendar's (December 22).
+- At 900 px and under the sidebar slides over the page from Menu; at 640 px and under the bar is one row, and Planning's
+  filters and chart tools fold (December 22). Tables scroll in boxes of their own, so no page runs wider than the screen.
 - A page looks for a newer version of itself (`version.json` beside the pages, `kit/version.js`) every five minutes and
   when its tab comes back. It then shows New version, and loads it by itself once its tab is in the background or
   untouched for ten minutes with nothing open or unsaved, opening where the person was.
@@ -219,8 +229,8 @@ a real broker on this machine are described in `test/live/README.md`.
   roll goods apart, by model, what's worked out from the spec, each order's lead time, its customers and open orders),
   and Ordered and shipped (every order in one table; status, type, customer, text and period filters whose totals
   follow; a row's shipments in place; Export CSV, a row per order line). The figures are `ORD.facts`, `rollup` and
-  `typeRollup` (orders received in the period, this year by default; on time and lead time as key results count
-  them; an order of two types under each, once in the totals; cancelled orders listed, never counted). A row's menu
+  `typeRollup` (orders received in the period, the last 12 months by default; on time and lead time as key results
+  count them; an order of two types under each, once in the totals; cancelled orders listed, never counted). A row's menu
   offers the person's own next steps through the sheets Sales and Execution use: what they may already do there on
   their own objectives' orders, a lead's on the division's, the CTO's and CEO's on any; Add order asks which Sales
   objective takes the order and which Execution objective delivers it, and Order again copies one. The CTO, the CEO
@@ -453,4 +463,5 @@ a real broker on this machine are described in `test/live/README.md`.
 
 Bumping `CLIENT` in `kit/net.js` (it is `calm-2` since December 21) together with the broker's `RD_ALLOWED_CLIENTS` is
 how a future release turns away tabs left open on this one. Since pages reload themselves (`kit/version.js`), only a
-release that changes stored data needs it. The order: let the broker take both, publish the pages, then drop the old one.
+release that stores what an older page would spoil needs it. (Closing a quarter, December 22, doesn't: a record that goes
+on keeps its id, so an older page's change still lands on the right one.) The order: let the broker take both, publish the pages, then drop the old one.

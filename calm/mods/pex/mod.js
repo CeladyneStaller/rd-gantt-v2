@@ -701,7 +701,7 @@ function pexGeneral(C, ctx, o, pal, frame) {
       const ended = g.ended && fin(g.ended.endedDay) ? g.ended : null;
       let tone = tent ? 'tent' : pexTone(C, ctx, 'objective', rec.id);
       let word = PEX_WORD[tone];
-      if (ended && ended.status !== 'abandoned') { tone = 'done'; word = 'Done'; }
+      if (ended && ended.status !== 'abandoned') { tone = 'done'; word = ended.status === 'continued' ? 'Continued' : 'Done'; }
       else if (ended) { tone = 'none'; word = 'Stopped'; }
       const slipping = G.slip && !tent && !ended && g.slip > 0 && fin(g.pe);
       const dates = ended ? 'closed ' + F.day(ended.endedDay) : slipping ? 'now ends ' + F.day(g.pe) + ', planned ' + F.day(g.de) : F.day(g.ds) + ' to ' + F.day(g.de);
@@ -1185,7 +1185,7 @@ function pexTechnical(C, ctx, o, pal, frame) {
         if (fx2 > bx1 + 1) body.push(PX.rect(bx1, midY - bh / 2, fx2 - bx1, bh, 4, pal.bw ? pal.ink2 : c, ''));
         if (ipx.dated && ctx.today >= g.ds && ctx.today <= g.de) body.push(PX.rect(X(ctx.today) - 2, midY - bh / 2 - 3, 4, bh + 6, 1.5, pal.bg, '') + PX.rect(X(ctx.today) - 1, midY - bh / 2 - 3, 2, bh + 6, 1, pal.ink, ''));
       }
-      if (ent === 'objective' && g.ended && fin(g.ended.endedDay)) body.push(PX.rect(X(g.ended.endedDay) - 1.5, midY - 11, 3, 22, 1.5, g.ended.status === 'abandoned' ? pal.bad : pal.ok));
+      if (ent === 'objective' && g.ended && fin(g.ended.endedDay)) body.push(PX.rect(X(g.ended.endedDay) - 1.5, midY - 11, 3, 22, 1.5, g.ended.status === 'abandoned' ? pal.bad : g.ended.status === 'continued' ? pal.ink2 : pal.ok));
     } else if (fin(g.planned)) {
       const isGate = !!g.gate;
       const st = isGate ? (g.state || 'pending') : ent === 'mstep' ? (g.msStatus === 'done' ? 'passed' : g.msStatus === 'overdue' ? 'overdue' : 'pending') : PGT.msDia(ctx, rec);

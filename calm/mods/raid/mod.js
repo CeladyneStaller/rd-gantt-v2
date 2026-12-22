@@ -536,7 +536,7 @@ function raidItemVM(C, ctx, sh) {
     const isGate = d.srcKind === 'gate';
     const gf = d.srcGate ? RAID.gate(D, d.srcGate) : null;
     const srcObj = d.srcObj || (gf ? gf.g.objectiveId : '');
-    const objs = ((D.portfolio && D.portfolio.objectives) || []).filter((o) => o.id !== ctx.objId && !TENT.hidden(D.portfolio, o.id));
+    const objs = ((D.portfolio && D.portfolio.objectives) || []).filter((o) => o.id !== ctx.objId && !TENT.hidden(D.portfolio, o.id) && (!SAFE.endOf(C, o.id) || o.id === srcObj));   // nothing waits on one that has ended
     const objOpts = [{ v: '', label: 'Pick an objective' }].concat(objs.map((o) => { const dv = RAID.div(D, o.id); return { v: o.id, label: o.statement + (dv ? ' · ' + (dv.name || dv.id) : '') }; }));
     let gateOpts = [{ v: '', label: srcObj ? 'Pick its stage-gate' : 'Pick an objective first' }];
     if (srcObj) {
@@ -662,7 +662,7 @@ MODS.raid = {
     [['a', 'text', 'Assumption'], ['i', 'title', 'Issue'], ['d', 'what', 'Dependency']].forEach(([k, field, word]) => {
       ((ctx.doc && ctx.doc[RD.RAID_LISTS[k]]) || []).forEach((x) => {
         const o = objs[x.objectiveId];
-        if (!o || String(x[field] || '').toLowerCase().indexOf(t) < 0) return;
+        if (!o || RD.isCopyId(x.aid || x.iid || x.did) || String(x[field] || '').toLowerCase().indexOf(t) < 0) return;
         out.push({ label: x[field], sub: word + ' ' + RAID.tag(k, x) + ' in ' + o.statement, go: () => RAID.go(C, ctx, k, x) });
       });
     });

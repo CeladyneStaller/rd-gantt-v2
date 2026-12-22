@@ -304,9 +304,9 @@ const PULL = (function () {
   }
   /* where a target from the orders comes from: "what 6 POs received this quarter ask for" */
   const STAT_OF = { average: 'the average', median: 'the median', min: 'the lowest', max: 'the highest', sum: 'the total' };
-  function tgtHow(kpi, m, at) {
+  function tgtHow(D, kpi, m, at) {
     const p = kpi.pull || {}, sc = p.scope || {}, n = at.n || 0, st = STAT_OF[kpi.statistic] || 'the average', stat = kpi.statistic;
-    const when = sc.quarter === 'current' ? ' this quarter' : sc.quarter === 'next' ? ' next quarter' : sc.quarter ? ' in ' + F.q(sc.quarter) : '';
+    const sp = periodOf(D, sc, kpi.objectiveId), when = sc.quarter === 'current' ? (sp.since ? ' since ' + F.q(sp.since) : sp.over ? ' in ' + F.q(sp.now) : ' this quarter') : sc.quarter === 'next' ? (sp.over ? ' in ' + F.q(qNext(sp.now)) : ' next quarter') : sc.quarter ? ' in ' + F.q(sc.quarter) : '';
     const asks = n === 1 ? 'asks' : 'ask';
     switch (at.how) {
       case 'req': if (typeof RD.ordAreaTotal === 'function' && RD.ordAreaTotal(kpi)) return 'each order’s own target for one unit, times the units shipped, over ' + F.plural(n, 'shipment');
@@ -337,7 +337,7 @@ const PULL = (function () {
     if (m.kind === 'state') return (s === 'count' ? 'Count ' : s === 'shareByValue' ? 'Share by value, ' : 'Share ') + stateWords(m, (kpi.pull && kpi.pull.states && kpi.pull.states.length) ? kpi.pull.states : m.pick);
     return STAT_WORD[s] || s || 'Average';
   }
-  function winWords(win) { return win && win.key === 'quarter' ? 'this quarter so far' : 'in the last ' + (win ? win.days : 30) + ' days'; }
+  function winWords(win) { return win && win.key === 'quarter' ? (win.since ? 'since ' + F.q(win.since) + ' began' : win.over ? 'in ' + F.q(win.quarter) : 'this quarter so far') : 'in the last ' + (win ? win.days : 30) + ' days'; }
 
   /* ------------------------------------------------------------ the engine */
   function src(C) { return typeof C.pullSource === 'function' ? C.pullSource() : null; }
@@ -493,11 +493,16 @@ const PULL = (function () {
   }
 
   /* ------------------------------------------------------------- what it pulled, in words */
-  function scopeText(D, p) {
-    const sc = p.scope || {}, today = D.today;
+  /* the quarters it reads (rdcore.js pullSpan). now: the one “this quarter” means here, which on an objective whose quarter is
+     over is that quarter (over: true); since: the one its key result began in, when it went on with a new objective */
+  function periodOf(D, sc, objId) {
+    const x = RD.pullSpan({ objectiveId: objId || null, pull: { scope: sc || {} } }, { portfolio: D.portfolio || {}, today: D.today, todayIso: F.iso(D.today) });
+    return { now: x.now, since: sc && sc.quarter === 'current' && x.from !== x.to ? x.from : '', over: x.now < qOf(D.today) };
+  }
+  function scopeText(D, p, objId) {
+    const sc = p.scope || {}, sp = periodOf(D, sc, objId);
     const parts = [scopeWords(D, sc.div)];
-    const q = qOf(today);
-    parts.push(sc.quarter === 'current' ? 'the current quarter (' + F.q(q) + ')' : sc.quarter === 'next' ? 'next quarter (' + F.q(qNext(q)) + ')' : sc.quarter ? F.q(sc.quarter) : 'all quarters');
+    parts.push(sc.quarter === 'current' ? (sp.since ? 'everything since ' + F.q(sp.since) : sp.over ? F.q(sp.now) : 'the current quarter (' + F.q(sp.now) + ')') : sc.quarter === 'next' ? (sp.over ? F.q(qNext(sp.now)) : 'next quarter (' + F.q(qNext(sp.now)) + ')') : sc.quarter ? F.q(sc.quarter) : 'all quarters');
     if (sc.proj) { const PP = D.portfolio || {}, i = (PP.initiatives || []).find((x) => x.id === sc.proj), nS = Object.keys(projBranch(PP, sc.proj)).length - 1;   // and the projects under it (December 17, E-2 A)
       parts.push((i ? i.name : sc.proj) + (nS > 0 ? ' and the ' + (nS === 1 ? 'project' : nS + ' projects') + ' under it' : '')); }
     if (sc.owner) parts.push(F.name(sc.owner) + '’s objectives');
@@ -516,11 +521,11 @@ const PULL = (function () {
     }
     return v;
   }
-  function orderScopeText(D, p) {
-    const sc = p.scope || {}, q = qOf(D.today);
+  function orderScopeText(D, p, objId) {
+    const sc = p.scope || {}, sp = periodOf(D, sc, objId);
     const who = sc.orders === 'taken' ? 'the orders this objective takes' : sc.orders === 'delivered' ? 'the orders this objective delivers' : 'every order';
     const prod = sc.product ? ((D.portfolio && D.portfolio.products) || []).find((x) => x.id === sc.product) : null;
-    const when = ORD_SNAP[p.measure] ? 'as of today' : sc.quarter === 'current' ? 'this quarter (' + F.q(q) + ')' : sc.quarter === 'next' ? 'next quarter (' + F.q(qNext(q)) + ')' : sc.quarter ? F.q(sc.quarter) : 'any time';
+    const when = ORD_SNAP[p.measure] ? 'as of today' : sc.quarter === 'current' ? (sp.since ? 'since ' + F.q(sp.since) : sp.over ? F.q(sp.now) : 'this quarter (' + F.q(sp.now) + ')') : sc.quarter === 'next' ? (sp.over ? F.q(qNext(sp.now)) : 'next quarter (' + F.q(qNext(sp.now)) + ')') : sc.quarter ? F.q(sc.quarter) : 'any time';
     const typeW = !SPEC_MS[p.measure] && sc.type ? ' with ' + kindA(sc.type) + ' line' : '';
     const specW = sc.spec && typeof sc.spec === 'object' && sc.spec.key ? ', ' + (sc.spec.label || sc.spec.key) : '';   // "Thickness: 12 µm"
     return who + typeW + (prod ? ' of ' + (prod.name || prod.id) : '') + (sc.customer ? ' for ' + sc.customer : '') + specW + (sc.process ? ', ' + procName(D, sc.process) : '') + ', ' + when +
@@ -530,8 +535,8 @@ const PULL = (function () {
     const p = kpi.pull || {};
     const reads = typeof RD.ordAreaTotal === 'function' && RD.ordAreaTotal(kpi) ? 'the ' + (PART_WORD[p.req.part] || 'area') + ' each shipment carries (its units × one unit’s ' + (PART_WORD[p.req.part] || 'area') + ', the average of the order’s readings)'
       : SPEC_MS[p.measure] ? specReads(p) : READS[p.measure];
-    if (isOrderEach(p.each)) return 'Reads ' + (reads || 'each order') + ': ' + orderScopeText(D, p) + '.' + (p.follow === false ? ' Only the orders picked; new ones don’t join.' : '') + ' Cancelled orders don’t count.';
-    const head = 'Pulls ' + (READS[p.measure] || 'each ' + noun(p.each, 1)) + ': ' + scopeText(D, p) + '.';
+    if (isOrderEach(p.each)) return 'Reads ' + (reads || 'each order') + ': ' + orderScopeText(D, p, kpi.objectiveId) + '.' + (p.follow === false ? ' Only the orders picked; new ones don’t join.' : '') + ' Cancelled orders don’t count.';
+    const head = 'Pulls ' + (READS[p.measure] || 'each ' + noun(p.each, 1)) + ': ' + scopeText(D, p, kpi.objectiveId) + '.';
     if (p.follow === false) return head + ' Only the ' + noun(p.each, 2) + ' picked when it was saved.';
     return head + ' New matches join on their own.';
   }
@@ -780,7 +785,7 @@ const PULL = (function () {
       statLine: statLabel(k, m) + ' = ' + valText(k, res.value),
       cnt: F.plural(res.n, shipNoun(res, 1, (n) => nounFor(k.pull.measure, k.pull.each, n)), shipNoun(res, 2, (n) => nounFor(k.pull.measure, k.pull.each, n))) + (isOrderEach(k.pull.each) ? ' counted' : ' pulled') + (nOut ? ', ' + nOut + ' waiting or left out' : ''), cntCls: 'st t-none',
       tgt: 'Target ' + targetText(k),
-      borrowed: true, borrowText: pullText(C.D, k, m) + (() => { const bl = k.target == null || k.target === '', at = bl ? ordTarget(k) : null; return at ? ' Its target comes from the orders: ' + tgtHow(k, m, at) + '.' : bl && ordWaits(k) ? ' Its target comes from the orders once one gives it; none does yet.' : ''; })(),
+      borrowed: true, borrowText: pullText(C.D, k, m) + (() => { const bl = k.target == null || k.target === '', at = bl ? ordTarget(k) : null; return at ? ' Its target comes from the orders: ' + tgtHow(C.D, k, m, at) + '.' : bl && ordWaits(k) ? ' Its target comes from the orders once one gives it; none does yet.' : ''; })(),
       partial: false, pt: null,
       rows: counted.map(rowOf).concat(waiting.map(rowOf)),
       none: res.items.length === 0, noneText: 'Nothing matches what this KPI pulls yet.',
@@ -870,7 +875,7 @@ const PULL = (function () {
     tg[k.statistic] = { name: k.name || '', auto: false, dir: k.direction === 'down' ? 'down' : 'up', target: k.target == null || typeof k.target === 'object' ? '' : String(k.target), unit: k.unit == null ? null : k.unit };
     return {
       each: p.each, measure: p.measure, stats: [k.statistic], tg: tg, threshold: k.threshold == null ? '' : String(k.threshold), states: (p.states || []).slice(), window: p.window || 'd30',
-      div: sc.div || 'all', quarter: sc.quarter == null ? 'current' : sc.quarter, proj: sc.proj || '', owner: sc.owner || '', narrow: sc.narrow || '',
+      div: sc.div || 'all', quarter: sc.quarter == null ? 'current' : sc.quarter, since: sc.since || '', began: sc.since || '', proj: sc.proj || '', owner: sc.owner || '', narrow: sc.narrow || '',
       follow: p.follow !== false, exclude: (p.exclude || []).slice(), items: p.follow === false && Array.isArray(p.items) ? p.items.slice() : null,
       orders: sc.orders || 'all', product: sc.product || '', customer: sc.customer || '', process: sc.process || '',
       req: p.req && typeof p.req === 'object' ? Object.assign({}, p.req) : null, n: p.n == null ? '2' : String(p.n),
@@ -884,6 +889,7 @@ const PULL = (function () {
         : { div: d.div, quarter: d.quarter, proj: d.proj, owner: d.owner, narrow: d.narrow }, follow: d.follow !== false,
       exclude: d.follow !== false ? (d.exclude || []).slice() : [],
       by: prev && prev.by ? prev.by : '', at: prev && prev.at ? prev.at : 0 };
+    if (d.since && d.quarter === 'current') p.scope.since = d.since;   // since the quarter its key result began in, until another period is picked
     if (d.follow === false) p.items = (d.items || []).slice();
     /* why each order was left out from its own list (Leave out, on the order): kept while it stays out */
     const why = prev && prev.why && typeof prev.why === 'object' ? prev.why : null;
@@ -1073,9 +1079,9 @@ const PULL = (function () {
     const nOut = res ? res.items.filter((x) => !x.counts && !x.host).length : 0;
     const nounOf = (n) => (sm ? nounFor(d.measure, d.each, n) : noun(d.each, n));   // a spec measure reads order lines
     const pulledLine = om
-      ? cap(orderScopeText(D, pl)) + ': ' + (!res || !res.items.length ? 'nothing matches yet.' : F.plural(res.n, shipNoun(res, 1, nounOf), shipNoun(res, 2, nounOf)) + ' counted' + (nOut ? ', ' + nOut + ' waiting or left out' : '') + '.') + ' No readings to post: the value follows the orders.'
-      : !res || !res.items.length ? 'Nothing matches yet: ' + scopeText(D, pl) + '.'
-      : F.plural(res.n, noun(d.each, 1), noun(d.each, 2)) + ' pulled from ' + scopeText(D, pl) + (nOut ? ', ' + nOut + ' waiting or left out' : '') + '.';
+      ? cap(orderScopeText(D, pl, sh.data.objId)) + ': ' + (!res || !res.items.length ? 'nothing matches yet.' : F.plural(res.n, shipNoun(res, 1, nounOf), shipNoun(res, 2, nounOf)) + ' counted' + (nOut ? ', ' + nOut + ' waiting or left out' : '') + '.') + ' No readings to post: the value follows the orders.'
+      : !res || !res.items.length ? 'Nothing matches yet: ' + scopeText(D, pl, sh.data.objId) + '.'
+      : F.plural(res.n, noun(d.each, 1), noun(d.each, 2)) + ' pulled from ' + scopeText(D, pl, sh.data.objId) + (nOut ? ', ' + nOut + ' waiting or left out' : '') + '.';
     /* what to pull */
     const eachSel = { v: d.each, opts: EACH.map((x) => ({ v: x[0], label: x[1] })),
       on: (e) => { const ea = e.target.value; if (ea === d.each || !MEASURES[ea]) return; set(applyMeasure(Object.assign({}, d, { each: ea, narrow: '' }), MEASURES[ea][0])); } };
@@ -1165,7 +1171,7 @@ const PULL = (function () {
         dirAuto: dirOn, dirWord: !at ? '' : at.direction === 'range' ? 'Within' : at.direction === 'down' ? 'At most' : 'At least',
         target: r.target == null ? '' : String(r.target), tgtAria: lab + ', target', onTarget: (e) => upd({ target: e.target.value }),
         tgtPh: at ? atWords.replace(/^[≥≤] /, '') : waits ? 'Not yet' : 'None',
-        hint: !om ? '' : at ? (blank ? lab + ': left blank, ' + atWords + ' from the orders (' + tgtHow(x.k, m, at) + ').' : lab + ': clear the target to take the orders’, ' + atWords + '.')
+        hint: !om ? '' : at ? (blank ? lab + ': left blank, ' + atWords + ' from the orders (' + tgtHow(D, x.k, m, at) + ').' : lab + ': clear the target to take the orders’, ' + atWords + '.')
           : waits ? (blank ? lab + ': no order gives a target yet; left blank, it takes the orders’ once one does.' : lab + ': clear the target to take the orders’ once one gives it.')
           : blank ? (path && path.track === 'pos' ? lab + ': yours to set; nothing in the orders says how much should be ordered.' : lab + ': the orders give no target for this; type one to score it.') : '',
         unit: r.unit == null ? auto : r.unit, unitPh: auto || 'none', unitAria: lab + ', unit', onUnit: (e) => upd({ unit: e.target.value }),
@@ -1177,7 +1183,8 @@ const PULL = (function () {
     /* which work */
     const dc = divChoice(D, d.div);
     const qs = []; ((D.portfolio && D.portfolio.objectives) || []).forEach((o) => { if (o.quarter && qs.indexOf(o.quarter) < 0) qs.push(o.quarter); }); qs.sort();
-    const qOpts = [{ v: 'current', label: 'Current (' + F.q(qOf(today)) + ')' }, { v: 'next', label: 'Next (' + F.q(qNext(qOf(today))) + ')' }, { v: '', label: 'All quarters' }]
+    const perFirst = periodOpts(D, d, sh.data.objId);
+    const qOpts = perFirst.concat([{ v: '', label: 'All quarters' }])
       .concat(qs.map((q) => ({ v: q, label: F.q(q) + ' only' })));
     /* projects and owners among the objectives this division choice reaches, in any quarter */
     const scopeKpi = { id: '__scope__', objectiveId: sh.data.objId || null, hostType: host.type, hostId: host.id, statistic: 'count',
@@ -1194,7 +1201,7 @@ const PULL = (function () {
     const nar = NARROW[d.each];
     const narOpts = nar ? [{ v: '', label: nar[1] }].concat(narrowOpts(C, d, pl, host, sh.data.objId)) : [];
     /* a new scope starts with nothing left out by hand (a picked list keeps what it picked) */
-    const sel = (val, list, key) => ({ v: val, opts: list, on: (e) => { const p = {}; p[key] = e.target.value; if (key === 'div') p.narrow = ''; if (d.follow !== false) p.exclude = []; set(p); } });
+    const sel = (val, list, key) => ({ v: val, opts: list, on: (e) => { const p = {}; p[key] = e.target.value; if (key === 'quarter') { p.since = p.quarter === 'since' ? d.began : ''; if (p.since) p.quarter = 'current'; } if (key === 'div') p.narrow = ''; if (d.follow !== false) p.exclude = []; set(p); } });
     /* the pulled items: one line each, ticked to pull it */
     const follow = d.follow !== false;
     const picked = follow ? null : (d.items || []);
@@ -1242,7 +1249,7 @@ const PULL = (function () {
     if (fl.delivers || d.orders === 'delivered') cntOpts.push({ v: 'delivered', label: 'Delivered by this objective' });
     cntOpts.push({ v: 'all', label: 'Every order' });
     const oqs = []; if (om) ordDays(D).forEach((day) => { const q = qOf(day); if (oqs.indexOf(q) < 0) oqs.push(q); }); oqs.sort();
-    const perOpts = [{ v: 'current', label: 'Current (' + F.q(qOf(today)) + ')' }, { v: 'next', label: 'Next (' + F.q(qNext(qOf(today))) + ')' }, { v: '', label: 'Any time' }]
+    const perOpts = perFirst.concat([{ v: '', label: 'Any time' }])
       .concat(oqs.map((q) => ({ v: q, label: F.q(q) + ' only' })));
     if (om && d.quarter && d.quarter !== 'current' && d.quarter !== 'next' && oqs.indexOf(d.quarter) < 0) perOpts.push({ v: d.quarter, label: F.q(d.quarter) + ' only' });
     const prods = ((D.portfolio && D.portfolio.products) || []).map((x) => ({ v: x.id, label: x.name || x.id }));
@@ -1337,7 +1344,7 @@ const PULL = (function () {
       eachSel: eachSel, measures: measures, isState: m.kind === 'state', states: states, showWindow: !om && (m.kind === 'event' || !!m.windowed),
       hasN: om && d.measure === 'agreedIn', n: d.n == null ? '2' : String(d.n), onN: (e) => set({ n: e.target.value }),
       nHint: 'From the PO’s arrival to the agreement, its approval included. Weekends don’t count.',
-      ordCounted: sel(d.orders || 'all', cntOpts, 'orders'), ordPeriod: sel(d.quarter == null ? 'current' : d.quarter, perOpts, 'quarter'),
+      ordCounted: sel(d.orders || 'all', cntOpts, 'orders'), ordPeriod: sel(d.quarter == null ? 'current' : d.since && d.quarter === 'current' ? 'since' : d.quarter, perOpts, 'quarter'),
       ordProduct: sel(d.product || '', [{ v: '', label: 'All products' }].concat(prods), 'product'),
       ordCustomer: sel(d.customer || '', [{ v: '', label: 'All customers' }].concat(custOpts), 'customer'),
       ordProcess: sel(d.process || '', [{ v: '', label: 'Any process' }].concat(procOpts), 'process'),
@@ -1362,7 +1369,7 @@ const PULL = (function () {
       thresholdUnit: m.unit || '', hasThresholdUnit: !!m.unit, thrHint: thrHint,
       tgHead: stats.length > 1 ? 'Targets' : 'Target', tgRows: tgRows, tgHints: tgRows.filter((x) => x.hint).map((x) => ({ k: 'tgh:' + x.k, text: x.hint })).concat(tgRows.filter((x) => x.unitHint).map((x) => ({ k: 'tgu:' + x.k, text: x.unitHint }))),
       scoreHint: 'At least: the score is the value as a share of the target. At most: at or below the target scores 100; against a target of 0, anything above it scores 0.',
-      div: Object.assign(sel(d.div, dc.top, 'div'), { groups: dc.groups }), quarter: sel(d.quarter, qOpts, 'quarter'),
+      div: Object.assign(sel(d.div, dc.top, 'div'), { groups: dc.groups }), quarter: sel(d.since && d.quarter === 'current' ? 'since' : d.quarter, qOpts, 'quarter'),
       proj: sel(d.proj, [{ v: '', label: 'Any project' }].concat(inits), 'proj'), owner: sel(d.owner, [{ v: '', label: 'Anyone' }].concat(owners), 'owner'),
       hasProjHint: projSubs.length > 0, projHint: projSubs.length ? 'Takes in the ' + (projSubs.length === 1 ? 'project' : projSubs.length + ' projects') + ' under it: ' + F.list(projSubs.map((i) => i.name)) + '. Its objective score counts ' + (projSubs.length === 1 ? 'it' : 'them') + ' too.' : '',
       hasNarrow: !!nar, narrowLabel: nar ? nar[0] : '', narrow: sel(d.narrow, narOpts, 'narrow'),
@@ -1372,6 +1379,12 @@ const PULL = (function () {
       handOut: follow ? (om ? F.plural(nHand, nounOf(1), nounOf(2)) : F.plural(nHand, 'item')) + ' left out by hand' : (picked.length + (om ? ' ticked; new orders don’t join' : ' picked; new matches wait until they are ticked')), hasHandOut: follow ? nHand > 0 : true,
       save: () => saveBuild(C, ctx, sh, results, m), saveLabel: editing ? 'Save' : 'Add ' + (stats.length > 1 ? stats.length + ' ' + word + 's' : word)
     };
+  }
+  /* the periods the builder offers first: since its key result began, when it went on with a new objective; the current
+     quarter (the objective's own, once that is over); the next one */
+  function periodOpts(D, d, objId) {
+    const sp = periodOf(D, { quarter: 'current' }, objId), nx = F.q(qNext(sp.now));
+    return (d.began ? [{ v: 'since', label: 'Since ' + F.q(d.began) + ', when it began' }] : []).concat([{ v: 'current', label: sp.over ? F.q(sp.now) + ', its quarter' : 'Current (' + F.q(sp.now) + ')' }, { v: 'next', label: 'Next (' + nx + ')' }]);
   }
   /* the workstreams, boards or logic trees the objectives in scope have */
   function narrowOpts(C, d, pl, host, objId) {
@@ -1384,9 +1397,9 @@ const PULL = (function () {
     ((C.D.portfolio && C.D.portfolio.objectives) || []).filter((o) => ids.indexOf(o.id) >= 0).forEach((o) => {
       const doc = (C.D.docs || {})[docKeyOf(C.D, o.divisionId)] || {};
       const tail = ', ' + clip(o.statement, 30);
-      if (each === 'workstream') (doc.stageGateSets || []).filter((s) => s.objectiveId === o.id).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((s) => out.push({ v: s.id, label: (s.name || s.id) + tail }));
-      else if (each === 'tile') (doc.boards || []).filter((b) => b.objectiveId === o.id).forEach((b) => out.push({ v: b.id, label: (b.name || b.id) + tail }));
-      else { const bag = (doc.etbTrees || {})[o.id]; if (bag) RD.etbTreesOf(bag).trees.forEach((t) => out.push({ v: o.id + ':' + (t.tid || 't_main'), label: (t.name || t.title || 'Logic tree') + tail })); }
+      if (each === 'workstream') (doc.stageGateSets || []).filter((s) => s.objectiveId === o.id && !RD.isCopyId(s.id)).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((s) => out.push({ v: s.id, label: (s.name || s.id) + tail }));
+      else if (each === 'tile') (doc.boards || []).filter((b) => b.objectiveId === o.id && !RD.isCopyId(b.id)).forEach((b) => out.push({ v: b.id, label: (b.name || b.id) + tail }));
+      else { const bag = (doc.etbTrees || {})[o.id]; if (bag) RD.etbTreesOf(bag).trees.filter((t) => !t.went).forEach((t) => out.push({ v: o.id + ':' + (t.tid || 't_main'), label: (t.name || t.title || 'Logic tree') + tail })); }
     });
     if (d.narrow && !out.some((x) => x.v === d.narrow)) out.push({ v: d.narrow, label: narrowName(C.D, d.each, d.narrow) });
     return out;
@@ -1542,5 +1555,5 @@ MODS.pull = {
   api: PULL
 };
 /* an open editor's fields, for what someone else changes while it's open (kit/safe.js) */
-SAFE.edit('pull.build', (function () { const x = (l) => [l, () => null], what = x('what it pulls'); return { tg: x('name and target'), threshold: ['threshold'], each: what, measure: what, stats: what, states: what, window: what, div: what, quarter: what, proj: what, owner: what,
+SAFE.edit('pull.build', (function () { const x = (l) => [l, () => null], what = x('what it pulls'); return { tg: x('name and target'), threshold: ['threshold'], each: what, measure: what, stats: what, states: what, window: what, div: what, quarter: what, since: what, began: null, proj: what, owner: what,
   narrow: what, follow: what, exclude: what, items: what, orders: what, product: what, customer: what, process: what, req: what, n: what, type: what, spec: what, fields: what }; })());

@@ -102,10 +102,13 @@ const HP = {
     try {
       if (key[0] === '@') return root.querySelector('[data-k="' + HP.esc(key.slice(1)) + '"]');
       const all = root.querySelectorAll('[data-help="' + HP.esc(key) + '"]' + (id ? '[data-hid="' + HP.esc(id) + '"]' : ''));
-      for (let i = 0; i < all.length; i++) if (!all[i].disabled && all[i].getClientRects().length) return all[i];
-      return all[0] || null;
+      /* one on screen before one in a small screen's sidebar while that is away (Settings is in both) */
+      const live = Array.from(all).filter((x) => !x.disabled && x.getClientRects().length);
+      return live.find((x) => !HP.away(x)) || live[0] || all[0] || null;
     } catch (e) { return null; }
   },
+  /* is it in a small screen's sidebar that is closed (December 22)? */
+  away(el) { try { return getComputedStyle(el).visibility === 'hidden' && !!el.closest('.side'); } catch (e) { return false; } },
   shows(el) { try { return !!el && el.getClientRects().length > 0; } catch (e) { return false; } },
   rect(el) {
     if (!el || !el.getBoundingClientRect) return null;
@@ -494,6 +497,7 @@ const HP = {
       return false;
     };
     const ring = (el) => {
+      if (HP.away(el)) { C.setSide(true, true); C.later(() => ring(el), 320); return; }   // the menu slides in first
       HP.scrollTo(el);
       C.later(() => { C.setState({ help_ring: { target: target, key: key, id: id, r: HP.rect(el), until: Date.now() + HP_T.ring } }); HP.tick(C); }, 120);
     };

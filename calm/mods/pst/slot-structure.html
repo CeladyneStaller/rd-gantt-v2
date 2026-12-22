@@ -5,7 +5,7 @@
     </div>
     <sc-if value="{{pst.h.noUnits}}" hint-placeholder-val="{{false}}"><div class="empty sec">No units yet. Units group divisions, like Business and Technical.</div></sc-if>
     <sc-if value="{{pst.h.hasUnits}}" hint-placeholder-val="{{true}}">
-      <table class="tbl pst-tbl">
+      <div class="tx"><table class="tbl pst-tbl">
         <thead><tr><th>Unit</th><th class="r">Order</th><th class="r">Divisions</th><th class="pst-act"><span class="pst-sr">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{pst.h.units}}" as="r" hint-placeholder-count="2">
@@ -28,7 +28,7 @@
             </tr>
           </sc-for>
         </tbody>
-      </table>
+      </table></div>
     </sc-if>
   </section>
 
@@ -38,7 +38,7 @@
     </div>
     <sc-if value="{{pst.h.noDivs}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.divEmpty}}</div></sc-if>
     <sc-if value="{{pst.h.hasDivs}}" hint-placeholder-val="{{true}}">
-      <table class="tbl pst-tbl">
+      <div class="tx"><table class="tbl pst-tbl">
         <thead><tr><th>Division</th><th>Unit</th><th>Kind</th><th class="r">Score</th><th class="r">Order</th><th class="pst-act"><span class="pst-sr">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{pst.h.divs}}" as="r" hint-placeholder-count="3">
@@ -63,7 +63,7 @@
             </tr>
           </sc-for>
         </tbody>
-      </table>
+      </table></div>
     </sc-if>
   </section>
 
@@ -76,7 +76,7 @@
     </div>
     <sc-if value="{{pst.h.noProds}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.prodEmpty}}</div></sc-if>
     <sc-if value="{{pst.h.hasProds}}" hint-placeholder-val="{{true}}">
-      <table class="tbl pst-tbl">
+      <div class="tx"><table class="tbl pst-tbl">
         <thead><tr><th>Product or model</th><th>Division</th><th>Type</th><th>Code</th><th class="r">Order</th><th class="pst-act"><span class="pst-sr">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{pst.h.prods}}" as="r" hint-placeholder-count="4">
@@ -105,7 +105,7 @@
             </tr>
           </sc-for>
         </tbody>
-      </table>
+      </table></div>
     </sc-if>
   </section>
 
@@ -120,7 +120,7 @@
     </div>
     <sc-if value="{{pst.h.noInits}}" hint-placeholder-val="{{false}}"><div class="empty sec">{{pst.h.initEmpty}}</div></sc-if>
     <sc-if value="{{pst.h.hasInits}}" hint-placeholder-val="{{true}}">
-      <table class="tbl pst-tbl">
+      <div class="tx"><table class="tbl pst-tbl">
         <thead><tr><th>Name</th><th>Division</th><th>When</th><th>Status</th><th class="pst-act"><span class="pst-sr">Actions</span></th></tr></thead>
         <tbody>
           <sc-for list="{{pst.h.inits}}" as="r" hint-placeholder-count="6">
@@ -154,7 +154,7 @@
             </tr>
           </sc-for>
         </tbody>
-      </table>
+      </table></div>
     </sc-if>
   </section>
 </sc-if>

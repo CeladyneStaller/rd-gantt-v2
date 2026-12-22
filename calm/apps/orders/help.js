@@ -112,7 +112,7 @@ HELP.words({
    (Membrane's lists its buttons), and so does the page of orders with no type. */
 HELP.page('overview', {
   title: 'Overview',
-  intro: 'Orders for the period picked: the tiles count what was ordered and shipped, what’s on time and the median lead time. Below: value by product type, orders received each month, lead time from PO to shipped, the top customers, and the open orders that need attention.',
+  intro: 'Orders of the last 12 months, or of another period you pick: the tiles count what was ordered and shipped, what’s on time and the median lead time. Below: value by product type, orders received each month, lead time from PO to shipped, the top customers, and the open orders that need attention.',
   guides: ['orders-late', 'orders-add'],
   groups: ['Needs attention', 'By product type', 'The pages', 'Around the page']
 });

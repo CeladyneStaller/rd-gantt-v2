@@ -19,7 +19,7 @@
      pool             every KPI in em (the engine's resolution pool, like the live app's poolOf)
      docOf(divId)     that division's execution doc (EXEC- or BIZ- by the division's kind) or null
      appOf(divId)     'exec' | 'sales' — the app that executes that division
-     objEnd(o)        RD.objectiveEndState for objective o (achieved / abandoned) or null
+     objEnd(o)        RD.objectiveEndState for objective o (achieved, continued or abandoned) or null
      f                shared filters { unit, div, prod, q, status } — '' = all; status is an RD.band
                       value ('on-track' | 'at-risk' | 'off-track' | 'no-band')
      group            { mode: 'hierarchy' | 'custom', dims: [...] }  (dims ⊂ unit, division, product,
@@ -792,6 +792,7 @@ function APP_SHELL(C, ctx) {
   const t = {};
   PLAN_TABS.forEach((x) => { t[x[0]] = ctx.tab === x[0]; });
   const cur = PLAN_TABS.find((x) => x[0] === ctx.tab) || PLAN_TABS[0];
+  if (ctx.tab !== 'gantt') C._pgAt = 0;   // a phone's Gantt opens at today each time (mods/pgt atToday)
   const fb = planFilterVM(C, ctx);
   const top = C.sheet();
   const out = {
@@ -809,7 +810,10 @@ function APP_SHELL(C, ctx) {
     exitPresent: () => planSetPresent(C, false),
     save: planSaveVM(C, ctx),
     openSettings: () => C.openSheet('shell.settings', {}, {}),
-    fb: fb,
+    fb: fb, fbCls: 'panel pl-fbar' + (C.state.pl_ff ? ' open' : ''),
+    /* on a phone the filters and the Gantt's tools fold behind two buttons (December 22, S-2 A) */
+    fold: !fb.show ? null : { fx: C.state.pl_ff ? 'true' : 'false', gx: C.state.pl_fg ? 'true' : 'false', label: 'Filters' + (fb.chips.length ? ', ' + fb.chips.length + ' on' : ''), chart: ctx.tab === 'gantt',
+      f: () => C.setState({ pl_ff: !C.state.pl_ff }), g: () => C.setState({ pl_fg: !C.state.pl_fg }) },
     ovFilters: !ctx.present && ctx.tab === 'overview' && fb.hasChips,
     sheetKey: (e) => { if (e && e.key === 'Escape') planEscape(C); },
     /* a confirm or ask dialog: Escape cancels it (focus starts on Cancel for a confirm) */
@@ -1079,7 +1083,7 @@ function planItemInit(C, id) {
   const rows = objs.map((o) => {
     const es = PLAN.objEnd(C.D, o), s = RD.rollupObjective(o.id, P, em), t = PLAN.tone(RD.band(s));
     const started = o.plannedStart == null || o.plannedStart <= td;
-    return { tone: es ? (es.status === 'abandoned' ? 'none' : 'ok') : t, name: o.statement || o.id, value: es ? (es.status === 'abandoned' ? 'Abandoned' : 'Achieved') : s == null ? (started ? '—' : 'Not started') : F.score(s), vtone: es ? (es.status === 'abandoned' ? 'mut' : 'ok') : s == null ? 'mut' : t };
+    return { tone: es ? F.endTone(es) : t, name: o.statement || o.id, value: es ? RD.endWord(es) : s == null ? (started ? '—' : 'Not started') : F.score(s), vtone: es ? F.endTone(es, 'mut') : s == null ? 'mut' : t };
   }).concat(mss.map((m) => {
     const got = RD.milestoneAchieved(m, em), s = got ? 100 : RD.milestoneScore(m.id, em), t = PLAN.tone(RD.band(s));
     const eff = casc && casc.milestoneEffective ? casc.milestoneEffective[m.id] : null;

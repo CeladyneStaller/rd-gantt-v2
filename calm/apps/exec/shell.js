@@ -1088,7 +1088,7 @@ function APP_CTX(C) {
   const today = D.today;
   const sim = S.sim || {};
   return {
-    app: APP, kind: shellKind(), today: today, nowMs: C.now(),
+    app: APP, kind: shellKind(), today: SAFE.asOf(C, end), nowMs: C.now(),   // an ended objective is read as of the day it ended: nothing on its page runs later after that
     P, divs, div, divId, docKey, doc, em, spec: D.spec,
     allObjs, all, sideObjs, objs, still, obj, objId, end, ended: !!end,
     /* a view page (?view=) shows that one tab; Orders only where the objective takes or delivers them */
@@ -1146,7 +1146,7 @@ function APP_SHELL(C, ctx) {
      quarter shows, and a short note under a division with nothing listed */
   const objGroups = !loaded ? [] : ctx.all ? shellAllGroups(C, ctx) : shellStillGroups(ctx.still).concat(shellQuarterGroups(ctx.objs.slice(ctx.still.length))).map((g, gi) => ({
     div: '', hasDiv: false, divCls: '',
-    label: g.label, hasLabel: true, cls: (gi ? 'grp gap' : 'grp') + (g.still ? ' shl-still' : ''),
+    label: g.label, hasLabel: true, cls: (gi ? 'grp gap' : 'grp') + (g.still ? ' shl-still' : ''), close: shellCloseBtn(C, g, ctx.divId),
     objs: g.objs.map((x) => shellObjRow(C, ctx, x, ctx.doc, ctx.em)),
     isEmpty: false, emptyText: ''
   }));
@@ -1311,15 +1311,21 @@ function shellQuarterGroups(list) {
 }
 /* the objectives still open from earlier quarters (D-4): one group a quarter, the oldest first, as the list runs */
 function shellStillGroups(list) { return shellQuarterGroups(list).map((g) => Object.assign(g, { label: 'Still open from ' + g.label, still: true })); }
+/* that group's button, for whoever may close one of them (mods/qc): "Close Q4" */
+function shellCloseBtn(C, g, divId) {
+  if (!g.still || typeof QC === 'undefined' || !g.objs.some((o) => SAFE.mayEnd(C, o)) || C.state.ro) return null;
+  const q = g.objs[0].quarter, label = 'Close ' + shellQLabel(q);
+  return { label: label.split(' ').slice(0, 2).join(' '), aria: label, go: () => QC.open(C, divId, q) };
+}
 /* one sidebar row: dot, name, and the score or status (doc and em: the objective's own division's) */
 function shellObjRow(C, ctx, x, doc, em) {
   const sc = RD.objectiveScore(x.id, em);
   const end = RD.objectiveEndState(doc.objectiveState, x.id);
-  const notStarted = x.plannedStart != null && ctx.today < x.plannedStart;
+  const notStarted = x.plannedStart != null && C.D.today < x.plannedStart;
   let tone = F.band(sc);
   let right = F.score(sc);
   let word = F.bandWord(tone);
-  if (end) { tone = end.status === 'achieved' ? 'ok' : 'none'; right = end.status === 'achieved' ? 'Achieved' : 'Abandoned'; word = right; }
+  if (end) { tone = F.endTone(end); right = RD.endWord(end); word = right; }
   else if (sc == null) { tone = 'none'; right = notStarted ? 'Not started' : 'No score'; word = right; }
   return {
     id: x.id,   /* the row's data-hid (help: Show me and guides point at one objective) */
@@ -1351,7 +1357,7 @@ function shellAllGroups(C, ctx) {
     }
     const parts = shellStillGroups(still).concat(subs ? shellQuarterGroups(list) : list.length ? [{ label: still.length ? shellQLabel(ctx.f.quarter) : '', objs: list }] : []);
     parts.forEach((g, gi) => out.push(Object.assign({}, gi ? none : head, {
-      label: g.label, hasLabel: !!g.label, cls: (gi ? 'grp shl-qsub gap' : 'grp shl-qsub') + (g.still ? ' shl-still' : ''),
+      label: g.label, hasLabel: !!g.label, cls: (gi ? 'grp shl-qsub gap' : 'grp shl-qsub') + (g.still ? ' shl-still' : ''), close: shellCloseBtn(C, g, d.id),
       objs: g.objs.map((x) => shellObjRow(C, ctx, x, doc, em)),
       isEmpty: false, emptyText: ''
     })));
@@ -1616,7 +1622,7 @@ function shellKanbanFacts(C, ctx, fact) {
 }
 
 function shellHeadVM(C, ctx) {
-  const o = ctx.obj, doc = ctx.doc, em = ctx.em, td = ctx.today, ro = ctx.ro;
+  const o = ctx.obj, doc = ctx.doc, em = ctx.em, td = C.D.today, ro = ctx.ro;
   const S = C.state;
   const id = o.id;
   const set = (p) => C.setState(p);
@@ -1647,6 +1653,7 @@ function shellHeadVM(C, ctx) {
   const es = ctx.end;
   const may = SAFE.mayEnd(C, o);           // who ends and reopens it (D-12)
   const fin = es && es.scoredDay != null;  // a final score was recorded when it ended, and nothing changes it (rdcore.js finalOf)
+  const went = !!es && es.status === 'continued';   // it closed with its quarter, and what was left is a new objective's (mods/qc)
   /* a plan revision (Execution's plan v2 and up, Sales' revised plan) takes in the delays known that day: the
      schedule counts only what slips after it (RD.cascade) */
   const rev = es ? null : RD.planRevision(doc, id);
@@ -1685,7 +1692,7 @@ function shellHeadVM(C, ctx) {
     const at = es && es.endedDay != null ? es.endedDay : td;
     const pct = Math.max(0, Math.min(span, at - o.plannedStart)) / span * 100;
     let label;
-    if (es) label = 'Ended ' + F.dayAuto(es.endedDay, td);
+    if (es) label = (es.status === 'continued' ? 'Closed ' : 'Ended ') + F.dayAuto(es.endedDay, td);
     else if (td < o.plannedStart) label = 'Starts in ' + F.plural(o.plannedStart - td, 'day');
     else if (pct >= 100) label = 'Time is up';
     else label = 'Today, ' + Math.round(pct) + '% of the time used';
@@ -1726,8 +1733,8 @@ function shellHeadVM(C, ctx) {
   else ghDetail = F.bandWord(F.band(gh)) + ', ' + (nSets === 1 ? '1 workstream' : 'weakest of ' + nSets + ' workstreams');
   let schedFact;
   if (es) {
-    schedFact = fact('schedule', 'Schedule', es.status === 'abandoned' ? 'Abandoned' : 'Achieved', es.status === 'abandoned' ? 'none' : 'ok',
-      'Ended ' + F.dayY(es.endedDay) + (over != null && over > 0 ? ', was ' + F.plural(over, 'day') + ' over at close' : ''));
+    schedFact = fact('schedule', 'Schedule', RD.endWord(es), F.endTone(es),
+      (went ? 'Closed ' : 'Ended ') + F.dayY(es.endedDay) + (over != null && over > 0 ? ', was ' + F.plural(over, 'day') + ' over at close' : ''));
   } else {
     const stn = slip != null && slip > 0 ? 'bad' : slip === 0 ? 'ok' : 'none';
     const sub = slip == null ? (o.plannedEnd == null ? 'no planned end' : '') : slip > 0 ? F.plural(slip, 'day') + ' behind schedule' : 'on schedule';
@@ -1737,7 +1744,7 @@ function shellHeadVM(C, ctx) {
   }
   const facts = [
     fact('krs', 'Key results', String(krs.length), '', krOn + ' on track' + (opc ? ', ' + opc + ' partial' : '')),
-    fact('gates', 'Stage-gates', String(gates.length), '', gPass + ' passed, ' + (es ? gates.length - gPass + ' cancelled' : gOver + ' overdue')),
+    fact('gates', 'Stage-gates', String(gates.length), '', gPass + ' passed, ' + (es ? gates.length - gPass + (went ? ' continued' : ' cancelled') : gOver + ' overdue')),
     fact('health', 'Gate health', gh == null ? '—' : Math.round(gh) + '%', gh == null ? 'none' : F.band(gh), ghDetail),
     schedFact,
     RAID.headFact(C, ctx, fact)   // where Open high risk was (December 5): what in the RAID log needs attention
@@ -1758,20 +1765,22 @@ function shellHeadVM(C, ctx) {
   const noteHere = onOverview || view === 'gates';
 
   /* ended state */
-  const endWord = es ? (es.status === 'abandoned' ? 'Abandoned' : 'Achieved') + ' ' + F.dayY(es.endedDay) : '';
+  const link = typeof QC !== 'undefined' && !ctx.view ? QC.head(C, o, es) : typeof QC !== 'undefined' && onOverview ? QC.head(C, o, es) : { from: null, to: null };
+  const endWord = es ? RD.endWord(es) + (went ? (link.to && link.to.q ? ' in ' + link.to.q : '') : ' ' + F.dayY(es.endedDay)) : '';
   const key = ctx.docKey;
   return {
     canEnd: !es && !ro && onOverview && may,
     openEnd: () => shellOpenEnd(C, id),
     ended: !!es,
-    endCls: 'note shl-ended ' + (es && es.status === 'achieved' ? 't-ok' : ''),
-    endSt: 'st ' + F.tone(es && es.status === 'achieved' ? 'ok' : 'none'),
+    endCls: 'note shl-ended ' + (es && es.status !== 'abandoned' ? F.tone(F.endTone(es)) : ''),
+    endSt: 'st ' + F.tone(F.endTone(es)),
     endWord: endWord,
     endNote: es && es.note ? es.note : '',
     hasEndNote: !!(es && es.note),
-    endHint: (may ? 'Everything on this page is read-only until it’s reopened.' : 'Everything on this page is read-only. Its owners, its division’s lead, the CTO or the CEO can reopen it.') + (gates.length > gPass ? ' Unfinished stage-gates show as cancelled.' : ''),
+    from: link.from, to: link.to,
+    endHint: link.to ? link.to.hint : (may ? 'Everything on this page is read-only until it’s reopened.' : 'Everything on this page is read-only. Its owners, its division’s lead, the CTO or the CEO can reopen it.') + (gates.length > gPass ? ' Unfinished stage-gates show as cancelled.' : ''),
     /* ended before final scores were kept (D-11): read-only too, and one click records the score it has today */
-    canRecord: !!es && !fin && sc != null && !S.ro && onOverview && may,
+    canRecord: !!es && !fin && sc != null && !S.ro && onOverview && may && !went,
     recordLabel: 'Record ' + F.score(sc) + ' as final',
     record: () => {
       if (S.ro) { C.guard(); return; }
@@ -1782,14 +1791,14 @@ function shellHeadVM(C, ctx) {
         Object.assign(r, RD.finalScore(id, ctx.em, C.today()));
       }, { allowRo: true, msg: 'Final score recorded: ' + F.score(sc) + '.' });
     },
-    canReopen: !!es && !S.ro && onOverview && may,
+    canReopen: !!es && !S.ro && onOverview && may && !went,
     reopen: () => {
       if (S.ro) { C.guard(); return; }
       if (!may) { C.toast(SHELL_END_WHO, 'info'); return; }
       C.confirm({
         title: 'Reopen this objective?', ok: 'Reopen',
         body: fin && sc != null ? 'Its final score of ' + F.score(sc) + ' is dropped. The next time it’s ended, a new one is recorded.' : 'Everything on it can be changed again until it’s ended.',
-        onOk: () => { C.mutate((D) => { const d = D.docs[key]; d.objectiveState = (d.objectiveState || []).filter((r) => r.objectiveId !== id); }, { allowRo: true, msg: 'Objective reopened.' }); }
+        onOk: () => { C.mutate((D) => { const d = D.docs[key]; d.objectiveState = (d.objectiveState || []).filter((r) => r.objectiveId !== id); RD.clearFinals(d, id); }, { allowRo: true, msg: 'Objective reopened.' }); }
       });
     },
     strip: strip,
@@ -1823,6 +1832,7 @@ function shellOpenEnd(C, objId) {
   const o = (C.D.portfolio.objectives || []).find((x) => x && x.id === objId);
   if (!C.guard() || !o) return;
   if (!SAFE.mayEnd(C, o)) { C.toast(SHELL_END_WHO, 'info'); return; }
+  if (typeof QC !== 'undefined' && QC.isOver(C, o)) { QC.open(C, o.divisionId, o.quarter, o.id); return; }   // its quarter is over: the same sheet that closes the quarter, which can also continue it
   C.openSheet('shell.end', { objId: objId }, { status: 'abandoned', date: F.iso(C.today()), note: '' }, (X, at) => { at(objId); shellOpenEnd(X, objId); });
 }
 function shellEndVM(C, ctx) {
@@ -1872,6 +1882,7 @@ function shellEndVM(C, ctx) {
       const fin = RD.finalScore(objId, ctx.em, C.today());
       const ok = C.mutate((D) => {
         const doc = D.docs[key];
+        RD.stampFinals(doc, objId, ctx.em, C.today());   // its KPIs that read orders, other work or a linked KPI keep what they read
         doc.objectiveState = (doc.objectiveState || []).filter((r) => r.objectiveId !== objId);
         doc.objectiveState.push(Object.assign({ objectiveId: objId, status: status, endedDay: day, note: note }, fin));
       }, { msg: 'Objective ended — ' + status + (fin.score != null ? '. Final score ' + F.score(fin.score) : '') + '.' });
@@ -2025,7 +2036,7 @@ function shellLinkVM(C, ctx) {
     return { v: x.id, label: (x.name || x.id) + ' (' + x.id + ')' + (k === kind ? '' : ', a ' + (k === 'biz' ? 'business' : 'R&D') + ' division') };
   }));
   const qs = K.uniq((P.objectives || []).map((o) => o.quarter).filter(Boolean)).sort(shellQSort);
-  const quarterOpts = [{ v: '', label: 'Not in the link' }, { v: 'active', label: 'active (the current quarter, ' + shellQLabel(F.qOfDay(ctx.today)) + ')' }].concat(qs.map((q) => ({ v: q, label: shellQLabel(q) })));
+  const quarterOpts = [{ v: '', label: 'Not in the link' }, { v: 'active', label: 'active (the current quarter, ' + shellQLabel(F.qOfDay(C.D.today)) + ')' }].concat(qs.map((q) => ({ v: q, label: shellQLabel(q) })));
   const prodOpts = [{ v: '', label: 'Not in the link' }].concat((P.products || []).map((p) => ({ v: p.id, label: (p.name || p.id) + ' (' + p.id + ')' })));
   const other = (P.objectives || []).find((o) => o.divisionId !== ctx.divId && ctx.divs.some((x) => x.id === o.divisionId)) || (P.objectives || [])[0];
   const draft = { division: d.division || '', quarter: d.quarter || '', product: d.product || '', objective: d.objective || '', owner: d.owner || '', view: shellViewOk(d.view) ? d.view : '', readonly: !!d.readonly, token: d.token || '' };
@@ -2050,7 +2061,7 @@ function shellLinkVM(C, ctx) {
     onReadonly: C.bindDraftCheck('readonly'),
     clear: () => C.setDraft({ division: '', quarter: '', product: '', objective: '', owner: '', view: '', readonly: false, token: '' }),
     url: url,
-    activeQ: shellQLabel(F.qOfDay(ctx.today)),
+    activeQ: shellQLabel(F.qOfDay(C.D.today)),
     copy: () => shellCopy(C, shellLinkUrl(Object.assign({}, C.draft()))),
     open: () => { if (LIVE) shellOpenLink(C, shellLinkUrl(Object.assign({}, C.draft()))); else shellApplyLink(C, Object.assign({}, C.draft())); }
   };

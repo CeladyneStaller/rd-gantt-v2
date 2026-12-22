@@ -52,7 +52,7 @@
       <sc-if value="{{fp.noModes}}" hint-placeholder-val="{{false}}"><div class="sub">No failure modes yet. Open the problem to add them.</div></sc-if>
       <sc-if value="{{fp.hasTable}}" hint-placeholder-val="{{true}}">
         <div class="fmea-tw">
-          <table class="tbl fmea-tbl">
+          <div class="tx"><table class="tbl fmea-tbl">
             <thead><tr><th>Failure mode</th><th>Effect</th><th>Cause and mitigation</th><th title="Severity, occurrence and detection, each 1 to 10">S, O, D</th><th>RPN</th><th>Status</th><th><span class="fmea-vh">Actions</span></th></tr></thead>
             <tbody>
               <sc-for list="{{fp.rows}}" as="fr" hint-placeholder-count="3">
@@ -127,7 +127,7 @@
                 </tr>
               </sc-for>
             </tbody>
-          </table>
+          </table></div>
         </div>
       </sc-if>
     </article>

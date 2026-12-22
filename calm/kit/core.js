@@ -110,6 +110,10 @@ const F = (function () {
     },
     /* quarters: '2026Q4' -> 'Q4 2026' */
     q(q) { const m = /^(\d{4})Q([1-4])$/.exec(q || ''); return m ? 'Q' + m[2] + ' ' + m[1] : (q || 'No quarter'); },
+    /* how an objective ended: its color (stopped: what the page draws an abandoned one in), and a line with its day.
+       RD.endWord(r) is the word alone */
+    endTone(r, stopped) { return { achieved: 'ok', continued: 'info' }[r && r.status] || stopped || 'none'; },
+    endLine(r, day) { return r.status === 'continued' ? 'Continued, closed ' + day : RD.endWord(r) + ' ' + day; },
     qOfDay(day) { const d = F.dateOf(day); return d.getUTCFullYear() + 'Q' + (Math.floor(d.getUTCMonth() / 3) + 1); },
     qRange(q) { const m = /^(\d{4})Q([1-4])$/.exec(q || ''); if (!m) return null; const y = +m[1], i = +m[2] - 1; const s = Math.round((Date.UTC(y, i * 3, 1) - EPOCH) / DAY); const e = Math.round((Date.UTC(y, i * 3 + 3, 1) - EPOCH) / DAY) - 1; return { start: s, end: e }; },
     /* ---- numbers ---- */
@@ -451,6 +455,9 @@ class Component extends DCLogic {
     const d = this._draws || (this._draws = []);
     if (ms >= 0 && ms < 1000) { d.push(ms); if (d.length > 9) d.shift(); }
   }
+  /* the sidebar over the page, on a small screen. Opened, focus goes to its Close; closed by hand, back to Menu */
+  setSide(on, went) { this.setState({ sideOn: !!on, menu: '' }); if (!went) this.focusOn(on ? '.side .side-x' : '[data-k="menu"]'); }
+  focusOn(q) { setTimeout(() => { try { const el = document.querySelector(q); if (el && el.focus) el.focus({ preventScroll: true }); } catch (e) { /* nothing to focus */ } }, 30); }
   drawMs() { return this._draws && this._draws.length ? Math.min.apply(null, this._draws) : 0; }
   componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
 
@@ -1005,7 +1012,18 @@ class Component extends DCLogic {
          check runs on a page that has data (W-3 B); "Updating …" in the top bar while a load someone asked for runs */
       load: LOAD.vm(this),
       said: S.said || '',
-      rootCls: 'cw' + (S.cl_rise ? ' cl-rise' : ''),
+      rootCls: 'cw' + (S.cl_rise ? ' cl-rise' : '') + (S.sideOn ? ' side-on' : '') + (S.findOn ? ' find-on' : ''),
+      /* small screens (December 22, S-1 A): at 900 px or less Menu slides the app's own sidebar over the page, and on a
+         phone Search opens its row under the bar. Which of these show is kit.css's to say; here is only what is open.
+         Picking an objective, a page or an app closes the menu; its division and filters don't */
+      side: {
+        on: !!S.sideOn, exp: S.sideOn ? 'true' : 'false',
+        toggle: () => this.setSide(!this.state.sideOn), close: () => this.setSide(false),
+        click: (e) => { const t = this.state.sideOn && e && e.target && e.target.closest ? e.target.closest('a.nav,button.nav,button.obj,[data-side-close]') : null; if (t) this.setSide(false, true); },
+        key: (e) => { if (e && e.key === 'Escape' && this.state.sideOn && !this.state.menu) this.setSide(false); }
+      },
+      find: { exp: S.findOn ? 'true' : 'false', toggle: () => { const on = !this.state.findOn; this.setState({ findOn: on }); if (on) this.focusOn('header.top .search input'); },
+        click: (e) => { if (this.state.findOn && e && e.target && e.target.closest && e.target.closest('.mi')) this.setState({ findOn: false }); } },
       logoCls: 'brand-mark logo' + (busy.load || busy.check ? ' is-building' : ''),
       updating: LOAD.updating(),
       isUpdating: !!(busy.load && busy.asked),

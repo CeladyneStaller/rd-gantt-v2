@@ -157,3 +157,14 @@ by division, but show them all. Default the sales app to all." Checked by `test/
 - [x] What a lock kept out of a save opens filled in in Revise plan or Revise OKR (`APP_REVISE`), for those who may revise.
 - [x] Every editor takes in what someone else saves while it is open, or says why it can't be saved any more.
 - Tests: test/sc_saving.js, sc_shell.js, sc_exec_live.js, saving.js, live/e2e.js "Safe saving".
+
+## Closing a quarter (December 22, claude/quarter-close-small-screens.md; C-1 B, C-2 A, C-3 B)
+- [x] Close Q4 beside "Still open from Q4 2026", for whoever may end one of them; the sheet and what it stores are mods/qc's. End objective opens the same sheet for its objective once its quarter is over.
+- [x] A continued objective: Continued in its row, head and facts, a note that opens the next quarter's, Take it back for the CTO and the CEO, and the page read as of the day it closed (`SAFE.asOf`). The new one's note opens the earlier quarter's.
+- [x] An objective that ends keeps what its KPIs read from orders, other work and linked KPIs (`RD.stampFinals`); reopened, they read again.
+- [x] Copies a closed objective keeps stay out of the header's search and of every list to pick from.
+- Tests: test/quarter.js (the engine), test/sc_quarter.js (Main, Sales-A), live/e2e.js "January".
+
+## Small screens (December 22; S-1 A, S-3 A)
+- [x] Menu slides the sidebar over the page at 900 px and under; a phone's bar is one row, its search behind a button. Objective titles have their own look, not the bar's.
+- Tests: test/sc_menu.js, test/browser_small.js, live/e2e.js "A phone".

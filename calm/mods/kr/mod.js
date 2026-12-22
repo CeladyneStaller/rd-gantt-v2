@@ -1181,7 +1181,7 @@ function krSearch(C, ctx, q) {
     const doc = C.D.docs[prefix + div.id];
     if (!doc) return;
     (doc.keyResults || []).forEach((kr) => {
-      if (String(kr.statement || '').toLowerCase().indexOf(t) < 0) return;
+      if (RD.isCopyId(kr.id) || String(kr.statement || '').toLowerCase().indexOf(t) < 0) return;
       const o = objs.find((x) => x.id === kr.objectiveId);
       if (!o || TENT.hidden(C.D.portfolio, o.id)) return;   // tentative or dropped in Planning: not here
       const list = krOfObj(doc, o.id);

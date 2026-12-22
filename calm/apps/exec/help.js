@@ -30,10 +30,16 @@ HELP.words({
   /* the objective */
   'exec.owner': { label: 'An owner', does: 'List only this person’s objectives in the sidebar. Click again to show everyone’s.', page: 'overview', group: 'The objective' },
   'exec.planning': { label: 'Planning', does: 'Open this objective in Planning, where its owners, quarter and planned window are set.', page: 'overview', group: 'The objective' },
-  'exec.end': { label: 'End objective', does: 'Close this objective as achieved or abandoned. Its score is recorded as final, its schedule freezes and its whole page becomes read-only. You can reopen it.', who: 'owner',
+  'exec.end': { label: 'End objective', does: 'Close this objective as achieved or abandoned. Its score is recorded as final, its schedule freezes and its whole page becomes read-only. You can reopen it. Once its quarter is over, it can also continue in the current one.', who: 'owner',
     find: 'close an objective, finish an objective, abandon', page: 'overview', group: 'The objective' },
   'exec.reopen': { label: 'Reopen', does: 'Open an ended objective again, so it can be changed and its schedule and score run as before. Its final score is dropped: ending it again records a new one.', who: 'owner', page: 'overview', group: 'The objective' },
   'exec.recordFinal': { label: 'Record as final', does: 'Keep today’s score as this objective’s final score. It ended before final scores were recorded, so its score could still move; after this, nothing changes it until it’s reopened.', who: 'owner', page: 'overview', group: 'The objective' },
+  /* closing a quarter (December 22, mods/qc): the button beside what is still open from it, and the notes on the two objectives */
+  'exec.closeQuarter': { label: 'Close the quarter', does: 'Close a quarter that is over: say how each objective still open from it ended, or continue it in the current quarter. Each one’s score is recorded as that quarter’s result, whichever you pick.', who: 'owner',
+    find: 'end of quarter, quarter end, roll over, carry over, continue an objective, next quarter', page: 'overview', group: 'Around the page' },
+  'exec.nextQuarter': { label: 'Open the next quarter', does: 'Open the objective that has what was left of this one.', page: 'overview', group: 'The objective' },
+  'exec.prevQuarter': { label: 'Open the quarter before', does: 'Open the objective this one continues, as it stood when its quarter closed.', page: 'overview', group: 'The objective' },
+  'exec.takeBack': { label: 'Take it back', does: 'Undo the continue: this objective is open again with everything that went on, whatever was added since included, and the new objective goes. It asks first. It can’t be undone this way once the new one’s plan is locked or revised, or it has ended.', who: 'admin', find: 'undo continue, reopen', page: 'overview', group: 'The objective' },
   'exec.revise': { label: 'Revise', does: 'Revise the plan: re-date, add or remove stage-gates and whole workstreams, change their targets and details, then commit it as the next version. Earlier versions stay in Plan history.', who: 'edit',
     page: 'overview', group: 'The objective',
     sales: { label: 'Build revised plan', does: 'Commit new dates for the unfinished gates. A committed gate’s commitment moves to its new date.' } },
@@ -202,6 +208,14 @@ HELP.guide('share', {
     { say: 'Choose Editable or Read-only, then Copy link and paste it where people will open it.', key: 'exec.vlCopy', done: 'seen:exec.vlOpen' }
   ]
 });
+HELP.guide('close-quarter', {
+  title: 'Close a quarter that is over', apps: ['exec', 'sales'], mins: 3, who: 'owner', find: 'end of quarter, quarter end, roll over, carry over, continue an objective, next quarter',
+  steps: [
+    { say: 'In the sidebar, beside “Still open from” last quarter, click Close. It’s there once a quarter is over with something still open that you may close.', key: 'exec.closeQuarter', done: 'open:qc.close' },
+    { say: 'For each objective, pick how it ended. The CTO and the CEO can also continue it in the current quarter: tick the key results that go on, and check what is copied, the new dates and what they move.', key: 'qc.outcome', done: 'seen:qc.save' },
+    { say: 'Click Close. Each score is recorded as that quarter’s result, and what you didn’t choose stays open.', key: 'qc.save', done: 'saved:qc.close' }
+  ]
+});
 HELP.guide('kanban', {
   title: 'Move a tile to its next stage', apps: ['exec', 'sales'], mins: 1,
   steps: [
@@ -260,6 +274,7 @@ HELP.guide('exp-add', {
 HELP.caps('The objective', [
   { text: 'See an objective’s score, pace and schedule at a glance, with what needs attention', where: 'The objective’s head', who: 'all', since: '2026-11-03', key: '@score-panel' },
   { text: 'End an objective as achieved or abandoned, with its final score, and reopen it', where: 'End objective', who: 'owner', since: '2026-11-03', key: 'exec.end' },
+  { text: 'Close a quarter that is over: end what is still open from it, or continue it in the current quarter', where: 'Sidebar › Still open', who: 'owner', since: '2026-12-22', key: 'exec.closeQuarter' },
   { text: 'Put an objective under another so it counts toward that objective’s key result', where: 'Put it under another objective…', who: 'okr', since: '2026-12-07', key: 'xokr.putUnder' },
   { text: 'List objectives by division, quarter, product or owner', where: 'Sidebar', who: 'all', since: '2026-11-03', key: 'exec.side.division' },
   { text: 'See everything in the objective in one table, with what needs attention first', where: 'Overview › Needs attention', who: 'all', since: '2026-11-03', key: 'review.need' },

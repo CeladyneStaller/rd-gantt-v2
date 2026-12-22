@@ -255,6 +255,18 @@ const PGT = {
       onOk: (v) => { PGT.msStatus(C, ctx, ms.id, status, v); }
     });
   },
+  /* a phone's Gantt is wider than its screen (mod.css): it opens at today, the names beside it, each time the tab opens
+     (December 22, S-2 A) */
+  atToday(C) {
+    if (C._pgAt) return;
+    C._pgAt = 1;
+    setTimeout(() => {
+      try {
+        const el = window.matchMedia('(max-width: 640px)').matches ? document.querySelector('.pgt-scroll') : null, at = (q) => el.querySelector(q);
+        if (el && at('.pgt-today')) el.scrollLeft = Math.max(0, at('.pgt-gridl').offsetLeft + at('.pgt-today').offsetLeft - at('.pgt-lab').offsetWidth - 56);
+      } catch (e) { /* no document, or an old browser: it starts at its first quarter */ }
+    }, 60);
+  },
   setAchieved(C, ctx, msId, on) {
     if (PGT.ped.has('milestoneStatus')) return PED.milestoneStatus(C, ctx, msId, on ? 'achieved' : 'open', '');
     return C.mutate((D) => {
@@ -982,7 +994,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
     const oEnd = n.entity === 'objective' ? g.ended : (n.entity === 'stagegateset' ? PGT.objEnd(ctx, M.objById[n.rec.objectiveId]) : null);
     const cancelled = !!(g.set && oEnd);
     const bits = [];
-    if (g.set) bits.push(cancelled ? 'Cancelled' : 'Workstream');
+    if (g.set) bits.push(cancelled ? (RD.isCopyId(n.rec.id) ? 'Continued' : 'Cancelled') : 'Workstream');
     if (tent || dropped) bits.push(tent ? 'Tentative' : 'Dropped');
     bits.push(dateFacts(ds, de));
     if (g.slip > 0 && fin(g.pe) && !tent && !dropped) bits.push('projected ' + PGT.date(g.pe, ctx) + ' (+' + F.plural(g.slip, 'day') + ')');
@@ -1005,7 +1017,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       sh('pgt-slip', 'left: ' + sx + '%; width: ' + pw(PGT.r3(X(g.pe) - sx)), 'Slip: projected ' + PGT.date(g.pe, ctx) + ', ' + F.plural(g.slip, 'day') + ' past the planned end');
     }
     if (n.entity === 'objective' && oEnd && fin(oEnd.endedDay)) {
-      sh('pgt-end ' + (oEnd.status === 'abandoned' ? 'abandoned' : 'achieved'), 'left: ' + X(oEnd.endedDay) + '%', (oEnd.status === 'abandoned' ? 'Abandoned ' : 'Achieved ') + PGT.date(oEnd.endedDay, ctx));
+      sh('pgt-end ' + oEnd.status, 'left: ' + X(oEnd.endedDay) + '%', F.endLine(oEnd, PGT.date(oEnd.endedDay, ctx)));
     }
   } else if (g.gate) {
     const st = g.state || 'pending';
@@ -1022,7 +1034,7 @@ function pgtRowVM(C, ctx, M, n, x, pw, sel, y) {
       sh('pgt-conn', 'left: ' + Math.min(px, ex) + '%; width: ' + pw(PGT.r3(Math.abs(ex - px))), 'Planned ' + PGT.date(g.planned, ctx));
       sh('pgt-mk sq ghost', 'left: ' + px + '%', 'Planned ' + PGT.date(g.planned, ctx));
     }
-    const word = missed ? 'Missed' : cnl ? 'Cancelled' : pgtGateWord(st);
+    const word = missed ? 'Missed' : cnl ? (RD.isCopyId(n.rec.id) ? 'Continued' : 'Cancelled') : pgtGateWord(st);
     const t = word + (!cnl && fin(g.eff) ? ', forecast ' + PGT.date(g.eff, ctx) : '') + (fin(g.planned) ? ', planned ' + PGT.date(g.planned, ctx) : '');
     hit = { cls: 'pgt-mk sq ' + st + (cnl ? ' cancelled' : '') + (missed ? ' missed' : '') + (sel ? ' sel' : ''), style: 'left: ' + ex + '%', label: nameText + ': ' + t, title: t };
   } else if (n.entity === 'mstep') {
@@ -1203,7 +1215,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
     fact('Quarter', o.quarter ? F.q(o.quarter) : 'No quarter');
     fact('Planned', fin(o.plannedStart) && fin(o.plannedEnd) ? PGT.span(o.plannedStart, o.plannedEnd, ctx) : 'Inferred: ' + PGT.span(g.ds, g.de, ctx));
     if (g.ended) {
-      fact(g.ended.status === 'abandoned' ? 'Abandoned' : 'Achieved', PGT.date(g.ended.endedDay, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ' past the planned end)' : ''), g.ended.status === 'abandoned' ? 'tx-bad' : 'tx-ok');
+      fact(g.ended.status === 'continued' ? 'Continued' : RD.endWord(g.ended), (g.ended.status === 'continued' ? 'closed ' : '') + PGT.date(g.ended.endedDay, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ' past the planned end)' : ''), 'tx-' + F.endTone(g.ended, 'bad'));
     } else if (fin(g.pe) && PTG.committed(P, 'objective', o.id)) {
       fact('Projected end', PGT.date(g.pe, ctx) + (g.slip > 0 ? ' (+' + F.plural(g.slip, 'day') + ')' : ''), g.slip > 0 ? 'tx-bad' : '');
     }
@@ -1286,7 +1298,7 @@ function pgtPopVM(C, ctx, M, n, row, rowsH) {
       if (fin(gt.baselineDate)) fact('Committed', PGT.date(gt.baselineDate, ctx) + (gt.locked ? ', locked' : ''), g.slipped ? 'tx-bad' : '');
       if (fin(gt.actualDate)) fact('Passed', PGT.date(gt.actualDate, ctx));
       else if (!cnl && fin(g.eff)) fact('Forecast', PGT.date(g.eff, ctx), g.eff > gt.plannedDate ? 'tx-warn' : '');
-      fact('Status', cnl ? (oEnd.status === 'abandoned' ? 'Missed: the objective was abandoned' : 'Cancelled: the objective ended') : pgtGateWord(st), st === 'overdue' || (cnl && oEnd.status === 'abandoned') ? 'tx-bad' : st === 'passed' ? 'tx-ok' : st === 'passed-late' ? 'tx-warn' : '');
+      fact('Status', cnl ? (oEnd.status === 'abandoned' ? 'Missed: the objective was abandoned' : RD.isCopyId(gt.id) ? 'Continued with the objective' : 'Cancelled: the objective ended') : pgtGateWord(st), st === 'overdue' || (cnl && oEnd.status === 'abandoned') ? 'tx-bad' : st === 'passed' ? 'tx-ok' : st === 'passed-late' ? 'tx-warn' : '');
     } else {
       const gts = n.rec.__gates || [];
       const passed = gts.filter((x) => { const st = RD.classifyGate(x, ctx.today); return st === 'passed' || st === 'passed-late'; }).length;
@@ -1395,6 +1407,7 @@ MODS.pgt = {
   vm(C, ctx) {
     const S = C.state, fin = PGT.fin;
     const M = PGT.model(C, ctx);
+    PGT.atToday(C);
     const ro = !!ctx.ro, present = !!ctx.present;
     const P = ctx.P;
     /* ---- toolbar ---- */
@@ -1497,6 +1510,7 @@ MODS.pgt = {
       togglePaused: () => { const on = !C.state.pg_showPaused; pgtLS('rd_gantt_showpaused', on ? '1' : '0'); C.setState({ pg_showPaused: on, pg_sel: '', menu: '' }); },
       tfOn: tfOn ? 'true' : 'false', tfCls: 'chip' + (tfOn ? ' on' : ''),
       toggleTf: () => C.setState({ pg_timeframe: !C.state.pg_timeframe, pg_sel: '', menu: '' }),
+      toolsCls: 'pgt-tools' + (S.pl_fg ? ' open' : ''),   // on a phone, behind Chart options (apps/plan)
       tfGridCls: 'pgt-tf' + (tfOn ? '' : ' off'),
       years: years, rangeLabel: rangeLabel,
       tfHintOff: !tfOn, tfHintNone: tfOn && none, tfCanClear: tfOn && !none,

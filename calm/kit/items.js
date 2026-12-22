@@ -221,9 +221,10 @@ const ITEMS = (function () {
       const doc0 = (D.docs || {})[docKey] || null;
       const em = emFor(C, divId, doc0);
       const today = D.today;
+      const asOf = SAFE.asOf(C, doc0 ? RD.objectiveEndState(doc0.objectiveState, o.id) : null);   // one that has ended is read as of the day it did
       return {
         D: D, P: P, o: o, objId: o.id, divId: divId, div: divOf(P, divId), docKey: docKey, kind: docKey.indexOf('BIZ-') === 0 ? 'biz' : 'rd',
-        doc: doc0 || NO_DOC, em: em, today: today,
+        doc: doc0 || NO_DOC, em: em, today: asOf,
         /* the page's own schedule when it is the page's map (Planning leaves tentative work out of it), else this
            division's, as Execution's and My Projects' shells work it out */
         casc: () => (C.ctx && em === C.ctx.em && typeof C.ctx.casc === 'function' ? C.ctx.casc()
@@ -387,14 +388,14 @@ const ITEMS = (function () {
     const krs = (doc.keyResults || []).filter((r) => r.objectiveId === o.id);
     const own = ownerLine(o);
     const notStarted = o.plannedStart != null && td < o.plannedStart;
-    const sub = [own.text, windowText(o, td), es ? 'Ended ' + F.dayAuto(es.endedDay, td) : leftText(o, td)].filter(Boolean).join(' · ');
+    const sub = [own.text, windowText(o, td), es ? (es.status === 'continued' ? 'Closed ' : 'Ended ') + F.dayAuto(es.endedDay, td) : leftText(o, td)].filter(Boolean).join(' · ');
     const casc = x.casc();
     const slip = !es && casc && casc.objectiveScheduleSlip && casc.objectiveScheduleSlip[o.id] != null ? casc.objectiveScheduleSlip[o.id] : null;
     const tc = typeof TENT !== 'undefined' && TENT.of ? TENT.of(x.P, 'objective', o.id) : null;
     const parts = [];
     if (tc && tc.status && tc.status !== 'committed') parts.push(part.status([], [tc.status === 'dropped' ? 'Dropped in Planning' : 'Tentative in Planning'], null));
     let word, stTone = tn;
-    if (es) { word = es.status === 'abandoned' ? 'Abandoned' : 'Achieved'; stTone = es.status === 'abandoned' ? 'none' : 'ok'; }
+    if (es) { word = RD.endWord(es); stTone = F.endTone(es); }
     else if (sc == null) { word = notStarted ? 'Not started' : 'No score yet'; stTone = 'none'; }
     else word = F.bandWord(tn);
     const line = sc == null ? (krs.length ? 'None of its ' + F.plural(krs.length, 'key result') + ' has a score yet' : 'No key results yet')
@@ -404,7 +405,7 @@ const ITEMS = (function () {
       const span = Math.max(1, o.plannedEnd - o.plannedStart);
       const atDay = es && es.endedDay != null ? es.endedDay : td;
       const used = Math.max(0, Math.min(span, atDay - o.plannedStart)) / span * 100;
-      const left = es ? 'Ended ' + F.dayAuto(es.endedDay, td) + ', ' + Math.round(used) + '% of the time used'
+      const left = es ? (es.status === 'continued' ? 'Closed ' : 'Ended ') + F.dayAuto(es.endedDay, td) + ', ' + Math.round(used) + '% of the time used'
         : notStarted ? 'Starts in ' + F.plural(o.plannedStart - td, 'day') : used >= 100 ? 'Time is up' : 'Today, ' + Math.round(used) + '% of the time used';
       const right = es ? 'Planned ' + F.dayAuto(o.plannedEnd, td) : slip != null && slip <= 0 ? 'On schedule, ' + F.dayAuto(o.plannedEnd, td) : 'Planned ' + F.dayAuto(o.plannedEnd, td);
       parts.push(part.bar(sc == null ? 0 : sc, sc == null ? 'none' : tn, { hatch: raw, tick: used, left: left, right: right }));
@@ -429,7 +430,7 @@ const ITEMS = (function () {
   }
 
   /* ------------------------------------------------------------------ the stage-gate's card */
-  const GSTATE = { passed: ['ok', 'Passed'], 'passed-late': ['warn', 'Passed late'], overdue: ['bad', 'Overdue'], pending: ['none', 'Pending'], cancelled: ['none', 'Cancelled'] };
+  const GSTATE = { passed: ['ok', 'Passed'], 'passed-late': ['warn', 'Passed late'], overdue: ['bad', 'Overdue'], pending: ['none', 'Pending'], cancelled: ['none', 'Cancelled'], went: ['info', 'Continued'] };
   function markText(m) {
     if (!m) return '';
     if (m.kind === 'added') return 'Added in v' + m.v;
@@ -446,7 +447,7 @@ const ITEMS = (function () {
     const es = RD.objectiveEndState(doc.objectiveState, g.objectiveId);
     let st = RD.classifyGate(g, td);
     const cancelled = !!es && g.actualDate == null;
-    if (cancelled) st = 'cancelled';
+    if (cancelled) st = RD.isCopyId(g.id) ? 'went' : 'cancelled';   // the copy a closed objective keeps of a gate that went on (rdcore.js)
     const passed = st === 'passed' || st === 'passed-late';
     let word = GSTATE[st][1], tn = GSTATE[st][0];
     const tags = [];

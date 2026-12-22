@@ -221,5 +221,13 @@ const base = {
   const b = clone(P0); b.planLockLog.push({ id: 'LK-OBJ-2-1', objectiveId: 'OBJ-2', act: 'locked', day: 5, by: 'b@x', reason: '' });
   eq('both kept', MERGE.three(P0, a, b).value.planLockLog.map((r) => r.id), ['LK-OBJ-2-1', 'LK-OBJ-1-1']);
 }
+/* names that follow from what a record is about, not given out (December 22): the objective that continues another, a closed
+   objective's copy, an order's line saying where it went. Made on both sides they are one thing; a name given out twice is two */
+{
+  const both = (id, k) => { const row = (by) => ({ [k || 'id']: id, by: by }), r = MERGE.rebase([{ l: [] }, { l: [row('mine')] }], { l: [row('theirs')] }, {}); return [r.lost.length, r.value.l.map((x) => x[k || 'id'])]; };
+  [['OBJ-FC-2027Q1-C26Q4-01'], ['SG-FC-2026Q4-01-3~2026Q4'], ['r_seal~2026Q4', 'rid'], ['h-deliver-OBJ-FC-2027Q1-C26Q4-01'], ['h-sales-OBJ-BD-2027Q1-C26Q4-01#2']].forEach((x) => eq(x[0] + ' made on both sides is one', both(x[0], x[1]), [0, [x[0]]]));
+  eq('an objective added on both sides is two', both('OBJ-FC-2027Q1-02'), [0, ['OBJ-FC-2027Q1-02', 'OBJ-FC-2027Q1-03']]);
+}
+
 console.log(PASS + ' passed, ' + FAIL + ' failed');
 if (FAIL) process.exitCode = 1;

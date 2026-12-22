@@ -1,0 +1,79 @@
+/* qc: closing a quarter (tokens only) */
+.qc-body{gap:14px}
+.qc-top{display:flex;align-items:center;gap:14px;padding:2px 2px 6px}
+.qc-big{font-size:40px;font-weight:650;letter-spacing:-.02em;line-height:1;min-width:52px}
+.qc-n{font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.qc-card{display:flex;flex-direction:column;gap:14px;padding:16px 18px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.qc-card.on{border-color:var(--accent-line)}
+.qc-h{display:flex;align-items:flex-start;gap:16px}
+.cw .qc-name{font-size:15.5px;line-height:1.35}
+.qc-meta{display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--muted);font-size:12.5px}
+.qc-score{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.qc-num{font-size:26px;font-weight:650;letter-spacing:-.01em;line-height:1}
+.qc-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.qc-pick button{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:500;text-align:left;cursor:pointer}
+.qc-pick button:hover{border-color:var(--field-hover)}
+.qc-pick button[aria-checked="true"]{border-color:var(--accent);background:var(--accent-wash);box-shadow:0 0 0 2px var(--accent-ring);font-weight:600}
+.qc-pick button:disabled{color:var(--muted);background:var(--surface-2);border-style:dashed;border-color:var(--line);cursor:not-allowed}
+.qc-radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--field);background:var(--surface);flex:none}
+.qc-pick button[aria-checked="true"] .qc-radio{border:5px solid var(--accent)}
+.qc-pick button:disabled .qc-radio{border-color:var(--line)}
+.qc-go{margin-top:-6px}
+.qc-sec{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--line-2)}
+.qc-sech{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px}
+.cw .qc-sech h4{margin:0;font-size:13.5px;font-weight:600}
+.qc-krs{display:flex;flex-direction:column}
+.qc-kr{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line-3)}
+.qc-kr:first-child{border-top:0}
+label.qc-kr{cursor:pointer}
+.qc-krn{flex:1 1 auto;min-width:0;font-size:13.5px;line-height:1.4}
+.qc-krn .tid{margin-right:4px}
+.qc-kr.off .qc-krn{color:var(--muted)}
+.qc-kr .st{min-width:44px;justify-content:flex-end;font-weight:600}
+/* what is copied: a line a kind, its label over nothing but its own column */
+.qc-copy{display:flex;flex-direction:column;margin:0}
+.qc-copy>div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 14px;padding:7px 0;border-top:1px solid var(--line-3);font-size:13.5px;line-height:1.45}
+.qc-copy>div:first-child{border-top:0;padding-top:2px}
+.qc-copy dt{color:var(--muted)}
+.qc-copy dd{margin:0;color:var(--ink)}
+.qc-date{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 14px}
+.qc-date .in{width:168px}
+.qc-date .sub{padding-bottom:9px}
+.qc-gates{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:10px;background:var(--surface-2)}
+.qc-g{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:13.5px}
+.qc-to{color:var(--muted);font-size:12.5px}
+.qc-fol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:13.5px;color:var(--ink-2);line-height:1.45}
+.qc-fol li{position:relative;padding-left:16px}
+.qc-fol li::before{content:"";position:absolute;left:2px;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--none)}
+.qc-why{flex-direction:row;flex-wrap:wrap;gap:10px 14px}
+.qc-endf .in{width:168px}
+.qc-endh{flex:1 0 100%}
+.qc-done{display:flex;flex-direction:column;padding:4px 2px 0}
+.cw .qc-done h3{font-size:14px;padding-bottom:4px}
+.qc-d{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:9px 0;border-top:1px solid var(--line-3)}
+.qc-left{margin-left:auto}
+/* the panel on Planning's Overview */
+.qc-prow{display:grid;grid-template-columns:minmax(0,1fr) 150px 124px;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line-3)}
+.qc-prow .act{display:flex;justify-content:flex-end}
+.qc-pnum{display:flex;align-items:baseline;gap:8px;font-size:18px;font-weight:650}
+.qc-pnum .st{font-size:13px;font-weight:500}
+/* the note under an objective's head: the quarter before it */
+.qc-from{align-items:center}
+@media (max-width:640px){
+  .qc-pick{grid-template-columns:minmax(0,1fr)}
+  .qc-pick button{min-height:46px}
+  .qc-body{padding-left:14px;padding-right:14px}
+  .qc-card{padding:14px 14px 16px}
+  .qc-kr{flex-wrap:wrap}
+  .qc-kr .qc-krn{flex:1 1 calc(100% - 100px)}
+  .qc-kr .tag{order:3;margin-left:28px}
+  .qc-copy>div{grid-template-columns:minmax(0,1fr);gap:1px}
+  .qc-top{flex-wrap:wrap}
+  .qc-n{flex:1 0 100%}
+  .qc-g{flex-wrap:wrap}
+  .qc-g .grow{flex:1 0 100%}
+  .qc-prow{grid-template-columns:minmax(0,1fr) auto}
+  .qc-prow .act{grid-column:1/-1;justify-content:stretch}
+  .qc-prow .act .btn{flex:1}
+  .qc-left{margin-left:0;flex:1 0 100%}
+}

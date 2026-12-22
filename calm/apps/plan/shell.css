@@ -32,3 +32,9 @@
 /* live builds: the link to the full page (signed out inside a Confluence embed) and the broker banner */
 .pl-lock .pl-full{white-space:nowrap}
 .pl-load svg,.pl-load .spin{flex:none}
+.pl-folds{display:none}
+@media (max-width: 640px){
+  .pl-folds{display:flex;gap:8px}
+  .pl-folds .btn{height:40px}
+  .cw .pl-fbar:not(.open){display:none}
+}

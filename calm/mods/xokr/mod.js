@@ -147,14 +147,14 @@ const XOKR = {
   /* ---------------------------------------------------------------- Settings (the CTO and the CEO) */
   settingsVM(C, ctx) {
     const s = XOKR.P(C).okrLinks || {}, can = C.canEditPlan() && !ctx.ro;
-    const by = s.by ? F.name(s.by) + (s.at != null ? ', ' + F.dayAuto(s.at, ctx.today) : '') : '';
+    const by = s.by ? F.name(s.by) + (s.at != null ? ', ' + F.dayAuto(s.at, C.D.today) : '') : '';
     return {
       on: !!s.owners, off: !can,
       toggle: (e) => {
         if (!C.canEditPlan()) { C.toast('Only the CTO and CEO can change this.', 'info'); return; }
         const v = !!(e && e.target && e.target.checked);
         const me = C.viewer();
-        C.mutate((D) => { D.portfolio.okrLinks = { owners: v, by: me ? me.email : '', at: ctx.today }; },
+        C.mutate((D) => { D.portfolio.okrLinks = { owners: v, by: me ? me.email : '', at: C.D.today }; },
           { msg: v ? 'Owners and division leads can now link their objectives here and in Sales.' : 'Links are now set in Planning, and here by the CTO and CEO.' });
       },
       hint: 'On: an objective’s owners and its division’s lead can put it under another objective (Put it under another objective…) and choose how it counts, directly toward one key result or through KPIs that feed key results, here and in Sales. Off: that is done in Planning. The CTO and CEO can always do it here.',

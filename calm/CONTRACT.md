@@ -154,7 +154,9 @@ MODS.kr = {
     fields go in `SAFE.edit(kind, { field: ['name', value => text] })`, null for one people never see. Tested on every
     editor by `test/sc_saving.js`: a new editor adds itself to its table.
   - An objective that has ended is read-only: `C.isRo()`, `ctx.ro` and `C.guard()` already say so, `C.roWhy()` says why.
-    A page about several objectives asks `SAFE.endOf(C, objId)` or `SAFE.refuse(C, objId)` for the one in hand.
+    A page about several objectives asks `SAFE.endOf(C, objId)` or `SAFE.refuse(C, objId)` for the one in hand. It is
+    read as of the day its final score was recorded: `ctx.today` is `SAFE.asOf(C, ctx.end)` there, so nothing on it
+    runs late afterwards. Today itself is `C.D.today`.
   - `C.notice({ title, lines: [{ where, text, label, fn }], foot })`: a message that stays until closed, for what a
     person has to know or decide. Everything else is a toast.
   - Menus and popovers: `C.toggleMenu(id)`, `C.isMenu(id)`, `C.closeMenus()`. Only one is open; a
@@ -236,6 +238,18 @@ start from the same data, so the story agrees across apps.
   one and whether by its work or its planned end ({ id, by: 'work' | 'plan' }). A KPI pulled from a project
   (`pull.scope.proj`) reads the project and every project under it, leaving out one tentative or dropped by a record of
   its own with all under it.
+- Closing a quarter (December 22, claude/quarter-close-small-screens.md: C-1 B, C-2 A, C-3 B): an objective ends as
+  `achieved`, `abandoned` or `continued` (`RD.isEnd`, `RD.endWord`; never test for the first two alone). Continued, it
+  closes with its quarter, and a new objective in the current quarter takes what was left (`RD.continueObjective`, which
+  `mods/qc` calls; `continues` on the new one, `continuedIn` on the old, `to` in its end record). What goes on keeps its
+  id and gets the new `objectiveId`, so links, readings and dependencies follow the work. The closed one keeps a copy of
+  each under its id with `~2026Q4` on it (`RD.isCopyId`, `RD.liveIdOf`), its KPIs with what they read (`kpi.final`).
+  Those copies belong to its own page: leave them out of searches and of every list to pick from, as you leave out
+  objectives that have ended. What was finished stays with the closed one and is not copied. `RD.stampFinals` before an
+  objective ends and `RD.clearFinals` when it reopens keep and drop its KPIs' final readings. "This quarter" in a pulled
+  KPI is its objective's quarter (`RD.pullWindow`), and one that went on counts since the quarter it began in
+  (`scope.since`). It is saved in three documents, the plan first: `RD.undoContinue` lets the plan and the orders go of
+  one whose division's document was refused.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with
@@ -253,6 +267,12 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
 - **Frame**: left sidebar (app switcher, context pickers, list), a quiet top bar (breadcrumb, search,
   save state, settings), page content in `.panel` cards on the `--bg` page. Tabs (`.tabs/.tab`) split
   today's long page into sections.
+- **Small screens** (December 22, S-1 A, S-2 A, S-3 A): at 900 px and under the sidebar slides over the page from Menu
+  (`ui.side`; what it picks carries `.nav`, `.obj` or `data-side-close`, and closes it), and at 640 px and under the bar
+  is one row (`.top-t` names the page, `ui.find` opens its search). Nothing may widen the page: every `<table>` sits in
+  `<div class="tx">` or a box of yours that scrolls. A phone's folds are a class of your own at 640 px
+  (`apps/plan/shell.js` `sh.fold`). `.top` alone is the bar's; a row that starts at its top is `.row.top`. Tested by
+  `test/sc_menu.js`, and as it looks by `test/browser_small.js`.
 - **Editing**: today's modals become right-hand sheets (`.sheet`); quick single-value edits are
   inline (click the value, type, Enter saves, Escape cancels); destructive actions confirm with
   `C.confirm` and say what will be lost (counts). Row actions sit in a "…" menu (`.menu/.mi`) or as

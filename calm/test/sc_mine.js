@@ -1670,7 +1670,7 @@ s.step('the current quarter moves on with the calendar; a quarter picked stays',
   s.c.D.today = dayOf('2027-01-11'); s.render();
   s.eq('January: Q1 2027, after what is still open from Q4 (December 21, D-4)', [qOn(), objIds()], [['2027Q1', '2027Q1'], [QUAL, LOCK, CUT]]);
   s.expect('From Q4 2026');
-  s.expect('The quarter is over. End each one, or have it moved in Planning.');
+  s.expect('The quarter is over. Close each one on its page.');
   s.c.D.today = today; s.render();
   s.type('Quarter', '2026Q4');
   s.c.D.today = dayOf('2027-01-11'); s.render();

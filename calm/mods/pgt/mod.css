@@ -99,6 +99,7 @@
 .lv-grp .pgt-gbar{top:13px}
 .pgt-end{position:absolute;top:4px;width:3px;height:22px;margin-left:-1.5px;border-radius:2px;background:var(--ok)}
 .pgt-end.abandoned{background:var(--bad)}
+.pgt-end.continued{background:var(--accent)}
 .pgt-conn{position:absolute;top:14px;height:2px;border-radius:1px;background:var(--muted);opacity:.5}
 .pgt-conn.committed{background:var(--bad);opacity:.75}
 /* markers: a diamond is a milestone, a square is a stage-gate; colour says how it is doing */
@@ -187,3 +188,14 @@ div.pgt-mk{cursor:default}
 
 /* the paused chip while milestones are off (December 17, G-1 A) */
 .pgt-tools .chip:disabled{opacity:.45;cursor:default;border-color:var(--line);color:var(--ink-2)}
+/* a phone (December 22, S-2 A): the tools fold behind Chart options, the names stay while the timeline slides, and it opens
+   at today (PGT.atToday) */
+@media (max-width: 640px){
+  .cw .pgt-tools:not(.open){display:none}
+  .pgt-chart{--pg-labelw:min(200px,50vw)!important}
+  .pgt-lab{position:sticky;left:0;z-index:7;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+  .pgt-row.lv-grp .pgt-lab{background:var(--surface-2)}
+  .pgt-row:hover{background:var(--surface-3)}
+  .pgt-row:hover .pgt-lab{background:inherit}
+  .pgt-grip{display:none}
+}

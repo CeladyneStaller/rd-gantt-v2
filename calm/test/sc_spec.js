@@ -1262,8 +1262,11 @@ function SSPEC_link(s) { const b = s.all((el) => el.on.onClick && /Link a metric
 {
   const s0 = fresh();
   const sites = [];
-  /* the help module's root handlers on the shell's .cw (December 8) are help's, not this app's: test/sc_help.js fires them */
-  (function walk(n) { if (n.attrs) for (const k of Object.keys(n.attrs)) if (k.startsWith('on') && !/^\{\{help\./.test(n.attrs[k])) sites.push(k + '@' + n.line); (n.kids || []).forEach(walk); })(s0.parsed.tree);
+  /* the help module's root handlers on the shell's .cw (December 8) are help's, not this app's: test/sc_help.js fires them;
+     the sidebar's on a small screen (December 22) are the kit's: test/sc_menu.js. Settings at its foot is this app's */
+  { const b = s0.els.find((e) => / side-set /.test(' ' + (e.attrs.class || '') + ' ')); s0.fire(b, 'onClick'); s0.eq('Settings at the sidebar’s foot, for a phone', top(s0) && top(s0).kind, 'shell.settings'); s0.c.closeAllSheets(); s0.render();
+    s0.click('Settings', { nth: s0.all('Settings').filter((e) => e.on.onClick).indexOf(s0.els.find((e) => / top-set /.test(' ' + (e.attrs.class || '') + ' '))) }); s0.eq('and in the bar', top(s0) && top(s0).kind, 'shell.settings'); s0.c.closeAllSheets(); s0.render(); }
+  (function walk(n) { if (n.attrs) for (const k of Object.keys(n.attrs)) if (k.startsWith('on') && !/^\{\{(help|ui\.side|ui\.find)\./.test(n.attrs[k])) sites.push(k + '@' + n.line); (n.kids || []).forEach(walk); })(s0.parsed.tree);
   /* the December 8 sites (a KPI that reads objective KPIs: its menu item and the editors' Reads lines) are fired by
      test/sc_ssrc.js, with the rest of that feature */
   const dec8 = (m) => /srcLabel|\.src\}\}|readsLabel|\.reads\}\}/.test(require('fs').readFileSync(require('path').join(__dirname, '..', m[0]), 'utf8').split('\n')[m[1] - 1] || '');

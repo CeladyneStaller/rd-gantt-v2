@@ -18,3 +18,4 @@
 .scomp-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .scomp-note{white-space:pre-wrap;font-size:13px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
 .scomp-ferr{flex-basis:100%}
+@media (max-width: 640px){.cw .scomp-acts{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start}}

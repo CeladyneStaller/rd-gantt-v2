@@ -76,6 +76,7 @@ input.pms-proj{height:40px;width:100%;font-size:18px;font-weight:600}
   .cw:has(.pms-doc) .sheet{position:static;width:auto;border:0;box-shadow:none;background:#FFFFFF}
   .cw:has(.pms-doc) .sh-head,.cw:has(.pms-doc) .sh-foot,.cw .pms-ronote{display:none!important}
   .cw:has(.pms-doc) .sh-body{overflow:visible;padding:0;background:#FFFFFF}
+  .cw .pms-doc .tx{overflow:visible}
   .cw .pms-doc{border:0;box-shadow:none;padding:0}
   .cw .pms-doc .in,.cw .pms-doc .ta{border-color:transparent;padding-left:0;background:transparent;box-shadow:none;resize:none}
   .cw .pms-doc ::placeholder{color:transparent}

@@ -850,6 +850,8 @@ function core(ORD) {
     eq('an ended objective’s area and volume stay', [calcV(), reads('A')], [0, [[60200, 12, true]]]);
     docV.objectiveState = [{ objectiveId: 'OBJ-T', status: 'abandoned' }];
     eq('an abandoned one’s too', [calcV(), reads('A')], [0, [[60200, 12, true]]]);
+    docV.objectiveState = [{ objectiveId: 'OBJ-T', status: 'continued', to: 'OBJ-T2' }];
+    eq('and one that closed with its quarter and went on (December 22)', [calcV(), reads('A')], [0, [[60200, 12, true]]]);
     docV.objectiveState = [{ objectiveId: 'OBJ-OTHER', status: 'achieved' }];
     eq('another objective’s end changes nothing: worked out again', [calcV() > 0, reads('A').length], [true, 2]);
     docV.kpiUpdates = docV.kpiUpdates.filter((u) => u.timestamp !== 14); docV.objectiveState = []; calcV();
@@ -2416,8 +2418,9 @@ const MUTANTS = [
   /* an ended objective is read only (December 21) */
   ['area readings are written into an ended objective', 'if (!doc || !(opt.writable && opt.writable(key)) || closedFor(o, doc)) return;', 'if (!doc || !(opt.writable && opt.writable(key))) return;'],
   ['an order passes an ended objective’s gates', 'const canExec = !!(opt.writable && opt.writable(key)) && !closedFor(o, doc);', 'const canExec = !!(opt.writable && opt.writable(key));'],
-  ['any objective’s end closes the order’s', 'r.objectiveId === o.deliveringObjectiveId && (r.status', 'r.objectiveId && (r.status'],
-  ['an abandoned objective still open to its orders', "(r.status === 'achieved' || r.status === 'abandoned')", "(r.status === 'achieved')"],
+  ['any objective’s end closes the order’s', 'r.objectiveId === o.deliveringObjectiveId && ENDS[r.status] === 1', 'r.objectiveId && ENDS[r.status] === 1'],
+  ['an abandoned objective still open to its orders', 'const ENDS = { achieved: 1, abandoned: 1, continued: 1 };', 'const ENDS = { achieved: 1, continued: 1 };'],
+  ['a continued objective still open to its orders', 'const ENDS = { achieved: 1, abandoned: 1, continued: 1 };', 'const ENDS = { achieved: 1, abandoned: 1 };'],
   /* what's ordered and PO numbers (November 13) */
   ['a line’s own type is ignored', "return !l ? '' : isKind(l.kind) ? l.kind : (l.modelId ? modelKind(P, l.modelId) : '') || productKind(P, l.productId);", "return !l ? '' : productKind(P, l.productId);"],
   ['a mixed order takes its last typed line’s type', 'for (let i = 0; i < ls.length; i++) { const k = lineKind(P, ls[i]); if (k) return k; }', 'for (let i = ls.length - 1; i >= 0; i--) { const k = lineKind(P, ls[i]); if (k) return k; }'],

@@ -738,7 +738,7 @@ function pedDel(C, ctx, type, id, opts) {
   const kids = pedCascadeSet(P, type, id);
   const data = { type: type, id: id };
   if (!kids.length && !(type === 'objective' && pedLocked(C, [id]).length)) {
-    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id) + pedSharedNote(P, type, id), ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
+    C.confirm({ title: 'Delete ' + name + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id) + pedSharedNote(P, type, id) + pedGoesOnNote(P, type, rec), ok: 'Delete ' + type, danger: true, onOk: () => pedRunDelete(C, type, id, false) });
     return;
   }
   /* nested items to delete or keep, or a locked objective (the sheet asks why) */
@@ -902,6 +902,9 @@ function pedFieldsVM(C, ctx, s) {
         set(r ? { quarter: q, plannedStart: r.start, plannedEnd: r.end } : { quarter: q });
       };
       fl.hasHint = true; fl.hint = 'Picking a quarter fills the planned dates; you can still change them.';
+      /* one still open from a quarter that is over: moved by hand, that quarter has no result for it (December 22, mods/qc) */
+      const was = s.data.id ? PLAN.byId(P, 'objective', s.data.id) : null;
+      if (was && RD.quarterIndex(was.quarter) != null && was.quarter < F.qOfDay(ctx.today) && !SAFE.endOf(C, was.id)) fl.hint = F.q(was.quarter) + ' is over. Close it on the Overview tab instead: that keeps its ' + F.q(was.quarter) + ' score, and what’s left continues in the current quarter.';
     } else if (kind === 'owners') {
       fl.isChecks = true; fl.cls = 'ped-f wide';
       const cur = (d.owner || []).slice();
@@ -1155,7 +1158,7 @@ function pedSourceTree(C, ctx, msId) {
     Object.keys(D.docs || {}).forEach((key) => {
       const doc = D.docs[key] || {};
       (doc.keyResults || []).filter((r) => r.objectiveId === o.id).forEach((kr) => {
-        const kpis = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id).map((k) => ({ id: k.id, label: k.name || RD.kpiName(k, pool) || k.id }));
+        const kpis = (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === kr.id && !RD.isCopyId(k.id)).map((k) => ({ id: k.id, label: k.name || RD.kpiName(k, pool) || k.id }));   // not a closed objective's copies: a source follows the work (December 22)
         if (kpis.length) krs.push({ id: kr.id, label: kr.statement || kr.id, kpis: kpis });
       });
     });
@@ -1541,6 +1544,11 @@ function pedSharedNote(P, type, id) {
   if (!kept.length) return '';
   return ' ' + (kept.length === 1 ? '“' + PLAN.nameOf(kept[0]) + '” is in another initiative too and stays there' : F.plural(kept.length, 'milestone') + ' it shares with other initiatives stay in them') + '.';
 }
+/* an objective that continues one of an earlier quarter holds what was left of it (mods/qc) */
+function pedGoesOnNote(P, type, rec) {
+  const was = type === 'objective' && rec.continues ? PLAN.byId(P, 'objective', rec.continues) : null;
+  return was ? ' It holds what was left of its ' + F.q(was.quarter) + ' objective. To put that back there instead, take it back on that one’s page.' : '';
+}
 /* layered OKRs: the objectives under one deleted move to the top level */
 function pedUnderNote(P, type, id) {
   if (type === 'initiative') return pedInitUnderNote(P, id);
@@ -1577,7 +1585,7 @@ function pedDeleteVM(C, ctx, s) {
     /* nothing nested: a locked objective (the plan lock), its note and a reason */
     const locked = type === 'objective' ? pedLocked(C, [id]) : [];
     return {
-      title: 'Delete ' + type, lead: 'Delete ' + PLAN.nameOf(rec) + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id) + pedSharedNote(P, type, id),
+      title: 'Delete ' + type, lead: 'Delete ' + PLAN.nameOf(rec) + '?', body: 'This can’t be undone.' + pedUnderNote(P, type, id) + pedSharedNote(P, type, id) + pedGoesOnNote(P, type, rec),
       hasOnly: false, onlyLabel: '', onlyTitle: '', onlyHint: '', only: () => C.closeSheet(),
       allLabel: 'Delete ' + type, all: () => pedRunDelete(C, type, id, false, why()),
       plk: locked.length ? PLK.delVM(C, s.d, locked, true) : null,

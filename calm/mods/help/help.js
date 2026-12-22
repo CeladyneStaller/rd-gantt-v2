@@ -8,6 +8,10 @@ HELP.words({
   'ui.done': { label: 'Done', does: 'Close this panel. What you changed here is already saved.' },
   'ui.save': { label: 'Save', does: 'Save what you changed here and close the panel.' },
   'ui.dismiss': { label: 'Dismiss', does: 'Hide this message.' },
+  /* a narrow window, a tablet or a phone (December 22, S-1 A): the sidebar over the page, and a phone's search row */
+  'ui.menu': { label: 'Menu', does: 'Slide the sidebar over the page: the apps, and this app’s pages, filters and lists. Picking something in it closes it.', find: 'sidebar, navigation, phone, tablet, small screen' },
+  'ui.menuClose': { label: 'Close sidebar', does: 'Slide the sidebar away again.' },
+  'ui.find': { label: 'Search', does: 'Open the search under the bar, or close it.' },
   /* two people in one place, and a newer version of the page (December 21, kit/part-notices.html, part-changed.html, part-newver.html) */
   'ui.noticeClose': { label: 'Close', does: 'Hide this message. What it lists stays as it is.' },
   'ui.noticeAct': { label: 'Put theirs back, delete it anyway, or revise the plan', does: 'Do what the button says about that line: put the other person’s value back, delete it anyway, or open the revision with your change filled in.' },

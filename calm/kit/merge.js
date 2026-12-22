@@ -68,9 +68,10 @@ const MERGE = (function () {
     }
     return null;
   }
-  /* made from what they are about, not given out: an objective's revised plan, a reading the page works out. Two of one
-     name are one thing */
-  const SOLE = /^catchup:|-calc-\d+$/;
+  /* made from what they are about, not given out: an objective's revised plan, a reading the page works out, the objective
+     that continues another, the copies the closed one keeps and the line in an order handed over (RD.continuedId,
+     RD.copyIdOf, rdcore.js orderLine). Two of one name are one thing */
+  const SOLE = /^catchup:|-calc-\d+$|~\d{4}Q[1-4]$|^OBJ-.*-C\d\dQ[1-4]-|^h-(deliver|sales)-/;
   function given(k, id) { return !!MADE[k] && !SOLE.test(id); }
   function byKey(a, k) { const m = {}; a.forEach((x) => { m[keyOf(x, k)] = x; }); return m; }
   function keysOf() {

@@ -1,6 +1,6 @@
 <div class="tbox sspec-mt" data-k="{{$MT.key}}">
   <sc-if value="{{$MT.has}}" hint-placeholder-val="{{true}}">
-  <table class="tbl">
+  <div class="tx"><table class="tbl">
     <thead><tr><th>Metric</th><th>Target</th><th>Current</th><th class="r">Score</th><sc-if value="{{$MT.canEdit}}" hint-placeholder-val="{{true}}"><th>Post a reading</th><th class="r"><span class="sspec-sr">Actions</span></th></sc-if></tr></thead>
     <tbody>
       <sc-for list="{{$MT.rows}}" as="sspec_mr" hint-placeholder-count="2">
@@ -51,7 +51,7 @@
         </sc-if>
       </sc-for>
     </tbody>
-  </table>
+  </table></div>
   </sc-if>
   <sc-if value="{{$MT.empty}}" hint-placeholder-val="{{false}}"><div class="empty sspec-mt-empty">{{$MT.emptyText}}</div></sc-if>
 </div>

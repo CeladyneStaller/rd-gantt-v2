@@ -453,7 +453,8 @@ s.step('add a dependency on another objective\'s stage-gate: where it would stan
   fresh();
   s.click('Add dependency', { within: 'raid-dependencies' });
   s.eq('a new dependency, from another objective', [V().item.title, sheet().d.srcKind, V().item.isGate], ['New dependency', 'gate', true]);
-  s.ok(V().item.objOpts.every((o) => o.v !== OBJ) && V().item.objOpts.length === s.c.D.portfolio.objectives.length, 'every other objective offered, this one not');
+  const left = s.c.D.portfolio.objectives.filter((o) => o.id !== OBJ && !s.ns.SAFE.endOf(s.c, o.id)).map((o) => o.id);   // not one that has ended (December 22)
+  s.eq('every other objective still open offered, this one not', V().item.objOpts.map((o) => o.v).slice(1).sort(), left.sort());
   const SRC_OBJ = SALES ? 'OBJ-EL-2026Q4-01' : 'OBJ-EL-2026Q4-02', GATE = SALES ? 'SG-EL-2026Q4-01-3' : 'SG-EL-2026Q4-02-3';
   s.eq('gates wait for an objective', V().item.gateOpts.map((o) => o.label), ['Pick an objective first']);
   s.eq('nothing to preview yet', V().item.hasPreview, false);

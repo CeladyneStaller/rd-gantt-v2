@@ -29,7 +29,8 @@
     "review",
     "okrl",
     "xokr",
-    "plk"
+    "plk",
+    "qc"
   ],
   "flags": ["revplan"],
   "help": true

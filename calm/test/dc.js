@@ -66,7 +66,7 @@ function load(file) {
   const parsed = JSON.parse(execFileSync(PY, [path.join(__dirname, 'parse.py'), abs], { maxBuffer: 1 << 28 }).toString());
   installGlobals();
   /* the board's script scope also holds the modules' public namespaces; hand them to tests as s.ns */
-  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'SAFE', 'VER', 'NET', 'LOAD', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP', 'ITEMS', 'RAID', 'PEX'];
+  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'SAFE', 'VER', 'NET', 'LOAD', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP', 'ITEMS', 'RAID', 'PEX', 'QC'];
   const tail = '\n;return { C: (typeof Component!=="undefined"&&Component)||undefined, ns: {' + NAMES.map((n) => n + ': (typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined)').join(', ') + '} };';
   const got = new Function('DCLogic', 'StreamableLogic', 'React', parsed.script + tail)(DCLogic, DCLogic, {});
   const Component = got.C;
@@ -272,6 +272,8 @@ function withinOk(el, w) {
   return false;
 }
 
+function inEl(x, el) { let p = x.parent; while (p) { if (p === el) return true; p = p.parent; } return false; }
+
 let PASS = 0, FAIL = 0;
 /* help (CONTRACT §10): every button and link a suite renders in a help-on app carries a key with words, and a
    disabled one says why. Collected on every render; done() adds one assertion per suite run. */
@@ -430,6 +432,9 @@ class Sim {
     const want = opts.handler;
     let list = this.all(q, opts);
     if (want) list = list.filter((el) => el.on[want]);
+    /* the sidebar and the search row listen for what is pressed inside them (kit/core.js ui.side, ui.find): a press lands
+       on that, never on them, unless they are asked for themselves (December 22) */
+    if (typeof q !== 'function') list = list.filter((el) => !(el.tag === 'aside' || / shl-searchbox /.test(' ' + (el.attrs.class || '') + ' ')) || !list.some((x) => x !== el && inEl(x, el)));
     const el = list[opts.nth || 0];
     if (!el) {
       const near = this.els.filter((e) => Object.keys(e.on).length).map((e) => textOf(e) || labelOf(e)[0] || e.tag).filter(Boolean).slice(0, 60);

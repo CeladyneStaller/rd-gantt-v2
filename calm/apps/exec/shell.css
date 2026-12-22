@@ -88,6 +88,18 @@
 @media (max-width: 900px){
   .shl-qrow,.shl-score,.shl-facts{padding-left:16px;padding-right:16px}
   .shl-notes{margin-left:16px;margin-right:16px}
-  .shl-searchbox .search{width:220px}
+  .shl-searchbox{flex:0 1 220px;min-width:110px}
+  .shl-searchbox .search{width:100%}
 }
-.grp.shl-still{color:var(--warn-ink)}
+.grp.shl-still{color:var(--warn-ink);display:flex;align-items:center;gap:8px;padding-right:4px}
+.grp.shl-still .btn{margin-left:auto;flex:none;color:var(--ink)}
+/* a phone: search opens under the bar, the tabs slide in one line, and Link to this view is its icon */
+@media (max-width: 640px){
+  .cw .shl-searchbox{display:none}
+  .cw.find-on .shl-searchbox{display:flex;position:absolute;z-index:33;left:0;right:0;top:100%;padding:8px 12px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+  .cw.find-on .shl-searchbox .search{width:100%}
+  .cw.find-on .shl-results{left:12px;right:12px}
+  .cw .shl-tabrow{flex-wrap:nowrap;gap:6px}
+  .cw .shl-tabrow .tabs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:22px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .cw .shl-vlink>.btn{width:40px;padding:0;font-size:0;gap:0}
+}

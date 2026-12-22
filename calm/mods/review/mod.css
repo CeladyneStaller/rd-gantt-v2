@@ -24,6 +24,7 @@
 .review-b-none{background:var(--none);color:var(--ink)}
 .review-b-done{background:var(--ok-line);color:var(--ok-ink)}
 .review-b-cnl{background:var(--track);color:var(--muted)}
+.review-b-went{background:var(--accent-soft);color:var(--accent-ink)}
 .dot.review-d-done{background:var(--ok-soft);box-shadow:inset 0 0 0 2px var(--ok)}
 .dot.review-d-cnl{background:var(--surface);box-shadow:inset 0 0 0 2px var(--none)}
 

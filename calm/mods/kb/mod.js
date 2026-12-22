@@ -884,7 +884,7 @@ const KB = (function () {
     ((ctx.doc && ctx.doc.boards) || []).forEach((b) => {
       if (!objs[b.objectiveId]) return;
       (b.tiles || []).forEach((t) => {
-        if (String(t.name || '').toLowerCase().indexOf(s) < 0) return;
+        if (t.went || String(t.name || '').toLowerCase().indexOf(s) < 0) return;
         const col = (b.columns || []).find((c) => c.id === t.col);
         out.push({
           label: t.name || '(tile)',

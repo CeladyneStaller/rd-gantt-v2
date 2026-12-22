@@ -1643,7 +1643,7 @@ add('January: Execution, Sales and My Projects keep last quarter’s open object
   const r = await jan(FILES.execution + '?division=DIV-EL');
   try {
     await waitText(r, 'Loaded ');
-    T.eq('Execution: the group, before this quarter’s', await groups(r), ['Still open from Q4 2026', 'Q1 2027']);
+    T.eq('Execution: the group, before this quarter’s, with the button that closes it (December 22)', await groups(r), ['Still open from Q4 2026 Close Q4', 'Q1 2027']);
     T.ok(await r.page.locator('.obj', { hasText: EL1 }).count() === 1, 'with the objective nobody ended');
     T.ok(!/Q4 2026/.test((await r.page.locator('h1').first().innerText())) && !(await r.page.locator('h1').first().innerText()).includes(EL1), 'the page opens on this quarter’s own');
     T.eq('Execution: no errors', clean(r), []);
@@ -1652,6 +1652,138 @@ add('January: Execution, Sales and My Projects keep last quarter’s open object
   try { await waitText(s2, 'Loaded '); await waitText(s2, 'Still open from Q4 2026'); T.eq('Sales: no errors', clean(s2), []); } finally { await s2.close(); }
   const m = await jan(FILES.mine, LEAD);
   try { await waitText(m, '2 of them still open from Q4 2026'); T.ok(await m.page.getByText('From Q4 2026', { exact: true }).first().isVisible(), 'My Projects: a group for them, on top of the tree'); T.eq('My Projects: no errors, nothing written', [clean(m), stateWrites(m).length], [[], 0]); } finally { await m.close(); }
+});
+
+/* ---------------------------------------------------------------------------------------------- closing a quarter (December 22) */
+/* the real pages in the first days of January, on the real broker: claude/quarter-close-small-screens.md, C-1 B, C-3 B. What
+   a close stores is test/quarter.js's and test/sc_quarter.js's; here, that it is saved whole, in three documents, once */
+const FCQ = 'OBJ-FC-2026Q4-01', FCQ2 = 'OBJ-FC-2026Q4-02', FCNEW = 'OBJ-FC-2027Q1-C26Q4-01';
+const inJan = async (file, o, text) => { const r = await live.open(browser, site.url(file), { hubSession: Object.assign({ ttlMs: 90 * 86400000 }, o || CTO), goto: false }); await r.page.clock.install({ time: new Date('2027-01-05T10:00:00') }); await r.page.goto(site.url(file), { waitUntil: 'load' }); await r.page.clock.resume(); if (file !== FILES.planning) await waitText(r, text || 'Loaded '); return r; };
+const endRec = (d, id) => (d.objectiveState || []).filter((x) => x.objectiveId === id && /^(achieved|abandoned|continued)$/.test(x.status))[0] || null;
+const qcSheet = (r) => r.page.locator('aside[aria-label="Editor"]');
+const qcCard = (r, id) => r.page.locator('[data-k="qc-' + id + '"]');
+const bareDoc = (d) => { const x = JSON.parse(JSON.stringify(d)); ['updatedAt', 'rev', 'savedAt', 'savedBy', 'updatedBy'].forEach((k) => delete x[k]); return x; };
+
+add('January: the CTO closes Fuel Cell’s Q4: one continues, one is achieved; the plan, the division’s document and the orders are each saved once, and it can be taken back', async () => {
+  const before = { P: (await broker.get('portfolio')).doc, d: (await broker.get('EXEC-DIV-FC')).doc, o: (await broker.get('orders')).doc };
+  const r = await inJan(FILES.execution + '?division=DIV-FC');
+  try {
+    await r.page.locator('[data-k="close-q"]').click();
+    await qcCard(r, FCQ).getByRole('radio', { name: 'Continue in Q1 2027' }).click();
+    await qcCard(r, FCQ2).getByRole('radio', { name: 'Achieved' }).click();
+    const score = (await qcCard(r, FCQ).locator('.qc-num').innerText()).trim(), start = (await qcCard(r, FCQ).locator('[data-k="qc-start"]').innerText()).trim();
+    const w0 = r.log.broker.length;
+    await qcSheet(r).locator('[data-k="qc-save"]').click();
+    await live.waitFor(async () => { const o = (await broker.get('orders')).doc.orders['ord-1041']; return o.deliveringObjectiveId === FCNEW; }, { timeout: 15000, what: 'the order handed over on the broker' });
+    const P = (await broker.get('portfolio')).doc, d = (await broker.get('EXEC-DIV-FC')).doc, O = (await broker.get('orders')).doc, nu = P.objectives.find((x) => x.id === FCNEW);
+    T.eq('the plan: one new objective, which continues it', [nu && nu.quarter, nu && nu.continues, P.objectives.length, objOf(P, FCQ).continuedIn], ['2027Q1', FCQ, before.P.objectives.length + 1, FCNEW]);
+    T.eq('the division’s document: both closed, with their scores', [endRec(d, FCQ).status, endRec(d, FCQ).to, Math.abs(endRec(d, FCQ).score - Number(score)) < 1, endRec(d, FCQ2).status, endRec(d, FCQ2).score != null], ['continued', FCNEW, true, 'achieved', true]);
+    T.ok(d.keyResults.some((k) => k.objectiveId === FCNEW) && d.stageGates.some((g) => g.objectiveId === FCNEW), 'with the work on the new one');
+    T.eq('the orders: the open one goes on, the shipped one stays', [O.orders['ord-1041'].deliveringObjectiveId, O.orders['ord-1036'].deliveringObjectiveId], [FCNEW, FCQ]);
+    T.eq('saved in that order, each once', stateWrites(r, w0).map((x) => x.path.replace('/state/', '') + ' ' + x.status), ['portfolio 200', 'EXEC-DIV-FC 200', 'orders 200']);
+    /* both pages, loaded afresh by someone else */
+    const b = await inJan(FILES.execution + '?objective=' + FCNEW, { email: 'erin@celadyne.com', orgRole: 'lead' });
+    try {
+      await waitText(b, 'Continued from Q4 2026, which closed at ' + score + '.');
+      T.ok((await b.page.locator('[data-k="score-panel"]').innerText()).indexOf(start.replace(/^.* starts at /, '')) >= 0, 'it starts where the sheet said: ' + start);
+      T.eq('a lead isn’t offered to take it back', await b.page.locator('[data-k="q-back"]').count(), 0);
+      await b.page.locator('[data-k="q-prev"]').click(); await waitText(b, 'This page is the record of Q4 2026, so nothing on it changes.');
+      T.eq('the closed page: its score', (await b.page.locator('.shl-big').innerText()).trim(), score);
+      T.eq('Erin: no errors, nothing written', [clean(b), stateWrites(b).length], [[], 0]);
+    } finally { await b.close(); }
+    /* Planning, for the CEO: what is left there, and My Projects draws both */
+    const c = await inJan(FILES.planning, { email: 'dana@celadyne.com', orgRole: 'ceo' });
+    try { await c.page.locator('[data-k="qcq-2026Q4"]').waitFor({ timeout: 10000 }); T.ok(/Fuel Cell/.test(await c.page.locator('[data-k="qcp-2026Q4-DIV-FC"]').innerText()), 'Planning’s Overview: the division, with what is still open'); T.eq('Dana: no errors, nothing written', [clean(c), stateWrites(c).length], [[], 0]); } finally { await c.close(); }
+    /* taken back */
+    await r.page.goto(site.url(FILES.execution + '?objective=' + FCQ), { waitUntil: 'load' }); await waitText(r, 'Loaded ');
+    await r.page.locator('[data-k="q-back"]').click(); await r.page.getByRole('button', { name: 'Take it back', exact: true }).click();
+    await live.waitFor(async () => (await broker.get('orders')).doc.orders['ord-1041'].deliveringObjectiveId === FCQ, { timeout: 15000, what: 'the order back on the broker' });
+    const P2 = (await broker.get('portfolio')).doc, d2 = (await broker.get('EXEC-DIV-FC')).doc;
+    T.eq('the plan as it was', bareDoc(P2).objectives, bareDoc(before.P).objectives);
+    T.eq('and the division’s records, but for the one achieved', [d2.stageGates.filter((g) => g.objectiveId === FCQ).map((g) => [g.id, g.plannedDate]).sort(), d2.keyResults.filter((k) => k.objectiveId === FCQ).map((k) => k.id).sort(), endRec(d2, FCQ), endRec(d2, FCQ2).status],
+      [before.d.stageGates.filter((g) => g.objectiveId === FCQ).map((g) => [g.id, g.plannedDate]).sort(), before.d.keyResults.filter((k) => k.objectiveId === FCQ).map((k) => k.id).sort(), null, 'achieved']);
+    T.eq('Corey: no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+
+add('January: a lead ends the objective the CTO, offline, continues: the lead’s stands, nothing is left of the other, and the CTO’s second one is saved', async () => {
+  const P0 = (await broker.get('portfolio')).doc, r = await inJan(FILES.execution + '?division=DIV-FC');
+  try {
+    await goOffline(r);
+    await r.page.locator('[data-k="close-q"]').click();
+    await qcCard(r, FCQ).getByRole('radio', { name: 'Continue in Q1 2027' }).click();
+    await qcCard(r, FCQ2).getByRole('radio', { name: 'Continue in Q1 2027' }).click();
+    await qcSheet(r).locator('[data-k="qc-save"]').click();
+    await waitText(r, '2 continue in Q1 2027.');
+    await broker.saveAs('EXEC-DIV-FC', (d) => { d.objectiveState = (d.objectiveState || []).concat([{ objectiveId: FCQ, status: 'achieved', endedDay: 2556, note: 'Done', by: 'erin@celadyne.com', score: 80, raw: 80, krs: {}, scoredDay: 2561 }]); });
+    await goOnline(r);
+    await waitText(r, 'Someone else ended it at the same moment, as achieved on Dec 31, 2026. That stands, so it wasn’t continued.', 40000);
+    await live.waitFor(async () => { const P = (await broker.get('portfolio')).doc, o = (await broker.get('orders')).doc.orders['ord-1041']; return !P.objectives.some((x) => x.id === FCNEW) && o.deliveringObjectiveId === FCQ; }, { timeout: 20000, what: 'the plan and the orders letting go of it' });
+    await r.page.waitForTimeout(3000);
+    const P = (await broker.get('portfolio')).doc, d = (await broker.get('EXEC-DIV-FC')).doc, second = P.objectives.filter((x) => x.continues);
+    T.eq('Erin’s stands', [endRec(d, FCQ).status, endRec(d, FCQ).by, objOf(P, FCQ).continuedIn], ['achieved', 'erin@celadyne.com', undefined]);
+    T.eq('the second one went on', [second.map((x) => x.continues), endRec(d, FCQ2).status, endRec(d, FCQ2).to, d.keyResults.some((k) => k.objectiveId === second[0].id)], [[FCQ2], 'continued', second[0].id, true]);
+    T.eq('and nothing else in the plan changed', P.objectives.length, P0.objectives.length + 1);
+    T.eq('one message', (await noteLines(r)).length, 1);
+    T.eq('no errors', clean(r, OFF_OK), []);
+  } finally { await r.close(); }
+});
+
+add('January: the CTO, offline, and the CEO continue the same objective: one new objective, the first one’s, and the CTO is told', async () => {
+  const a = await inJan(FILES.execution + '?division=DIV-FC'), b = await inJan(FILES.execution + '?division=DIV-FC', { email: 'dana@celadyne.com', orgRole: 'ceo' });
+  const close = async (r, end) => { await r.page.locator('[data-k="close-q"]').click(); await qcCard(r, FCQ).getByRole('radio', { name: 'Continue in Q1 2027' }).click(); if (end) await qcCard(r, FCQ).getByLabel('New planned end').fill(end); await qcSheet(r).locator('[data-k="qc-save"]').click(); await waitText(r, '1 continues in Q1 2027.'); };
+  try {
+    await goOffline(a); await close(a);
+    await close(b, '2027-03-05');
+    await live.waitFor(async () => (await broker.get('orders')).doc.orders['ord-1041'].deliveringObjectiveId === FCNEW, { timeout: 15000, what: 'Dana’s on the broker' });
+    const P1 = (await broker.get('portfolio')).doc, d1 = (await broker.get('EXEC-DIV-FC')).doc;
+    await goOnline(a);
+    await waitText(a, 'Someone else closed it at the same moment, and it continues in Q1 2027. That stands.', 40000);
+    await a.page.waitForTimeout(3000);
+    const P = (await broker.get('portfolio')).doc, d = (await broker.get('EXEC-DIV-FC')).doc;
+    T.eq('the plan and the document are Dana’s', [P.objectives, d.keyResults, d.stageGates, d.objectiveState], [P1.objectives, d1.keyResults, d1.stageGates, d1.objectiveState]);
+    T.eq('one new objective', P.objectives.filter((x) => x.continues === FCQ).map((x) => [x.id, x.plannedEnd]), [[FCNEW, 2620]]);
+    T.eq('one message', (await noteLines(a)).length, 1);
+    T.eq('no errors', [clean(a, OFF_OK), clean(b)], [[], []]);
+  } finally { await a.close(); await b.close(); }
+});
+
+/* December 22: Orders opened on This year, which on January 1 left out every order before it, the open ones too */
+add('January: Orders opens on the last 12 months, so what is left to ship stays in its totals and lists', async () => {
+  const r = await inJan(FILES.orders, CTO, 'Needs attention');
+  try {
+    const pick = r.page.locator('select[aria-label="Period"]:visible'), tab = (n) => r.page.getByRole('navigation', { name: 'Orders pages' }).getByRole('button', { name: n }).click();
+    const tile = async () => (await r.page.locator('.oa-tile[data-k="toship"]').innerText()).replace(/\s+/g, ' ').trim();
+    T.eq('the period, and what is left to ship', [await pick.inputValue(), await tile()], ['last12', 'To ship $294,000 4 open orders']);
+    await tab('Ship Out Samples');
+    await waitText(r, '4 lines in 4 orders');
+    T.ok(true, 'Ship Out Samples lists the open orders’ lines');
+    await pick.selectOption('year');
+    await waitText(r, 'No orders received in this period.');
+    await tab('Overview');
+    T.eq('This year has none yet', [await pick.inputValue(), await tile()], ['year', 'To ship $0 0 open orders']);
+    T.eq('no errors, nothing written', [clean(r), stateWrites(r).length], [[], 0]);
+  } finally { await r.close(); }
+});
+
+add('A phone: Menu slides the live pages’ sidebar over the page, and picking an objective closes it', async () => {
+  const r = await live.open(browser, site.url(FILES.execution + '?division=DIV-EL'), { hubSession: CTO, goto: false });
+  try {
+    await r.page.setViewportSize({ width: 390, height: 844 }); await r.page.goto(site.url(FILES.execution + '?division=DIV-EL'), { waitUntil: 'load' }); await waitText(r, 'Loaded ');
+    const side = r.page.locator('aside.side'), inView = async () => { const b = await side.boundingBox(); return !!b && b.x >= -1 && (await side.evaluate((e) => getComputedStyle(e).visibility)) === 'visible'; };
+    T.eq('away at first', await inView(), false);
+    await r.page.locator('[data-k="menu"]').click(); await r.page.waitForTimeout(400); T.eq('Menu brings it', await inView(), true);
+    await side.locator('button.obj', { hasText: 'Lock Tera 25-30-R5 components' }).click(); await r.page.waitForTimeout(400);
+    T.eq('an objective picked: the page, without it', [await inView(), (await r.page.locator('h1').first().innerText()).trim()], [false, 'Lock Tera 25-30-R5 components']);
+    T.eq('nothing runs past the screen', await r.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    /* Help's Show me for something in the sidebar: the menu slides in first, then it is ringed there */
+    await r.page.locator('[data-help="help.open"]:visible').click();
+    await r.page.locator('.help-row', { hasText: 'Pick the division whose objectives the sidebar lists.' }).first().locator('[data-help="help.showMe"]').click();
+    await r.page.locator('.help-ring').waitFor({ timeout: 5000 });
+    const ring = await r.page.locator('.help-ring').boundingBox(), at = await side.locator('[data-help="exec.side.division"]').boundingBox();
+    T.eq('Show me opens the menu and rings what it names', [await inView(), !!ring && !!at && Math.abs(ring.x + 5 - at.x) < 3 && Math.abs(ring.y + 5 - at.y) < 3], [true, true]);
+    T.eq('no errors, nothing written', [clean(r), stateWrites(r).length], [[], 0]);
+  } finally { await r.close(); }
 });
 
 add('Execution: the Done column choice follows the person (/prefs)', async () => {
@@ -4050,7 +4182,7 @@ add('Orders by type, Patch 3: a system on System with site acceptance, its sched
 add('Orders app: the overview and the table; Erin ships from a row; Sam adds an order; Priya sees no money', async () => {
   let r = await page(FILES.orders);
   await waitText(r, 'Needs attention');
-  T.ok(await has(r, '$303,300'), 'the CTO: what was ordered this year');
+  T.ok(await has(r, '$303,300'), 'the CTO: what was ordered in the last 12 months');
   T.ok(await has(r, 'No type yet'), 'the sample’s orders have no type yet');
   await r.page.getByRole('navigation', { name: 'Orders pages' }).getByRole('button', { name: /^Ordered and shipped/ }).click();
   await waitText(r, '5 orders, newest first');
@@ -6553,7 +6685,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 21: Two people can save at once. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 21: safe saving)');
+    T.ok(await has(r, 'Updated December 22: Close a quarter, and continue what’s left. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 22: closing a quarter)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
@@ -6583,7 +6715,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
     await p.waitForTimeout(1200);
     T.eq('Sales: no card', await p.locator('.help-card').count(), 0);
     /* Settings › Appearance turns them back on */
-    await p.locator('[data-help="exec.settings"]').click();
+    await p.locator('[data-help="exec.settings"]:visible').click();   // the one in the bar; a phone's is at its sidebar's foot (December 22)
     const sw = p.locator('[data-help="help.cards"]');
     T.eq('the switch is off', await sw.getAttribute('aria-checked'), 'false');
     await sw.click();
@@ -6695,7 +6827,7 @@ add('Item summaries: a card on a real hover over an item in each app, saying wha
         await p.waitForTimeout(1000);
         T.eq(x.app + ': off: no item card, its help card instead', [await p.locator('[data-k="item-card"]').count(), await p.locator('.help-card').count()], [0, 1]);
         await p.mouse.move(1, 1);
-        await p.locator('[data-help="' + x.settings + '"]').first().click();
+        await p.locator('[data-help="' + x.settings + '"]:visible').first().click();
         const sw = p.locator('[data-help="help.items"]');
         await sw.waitFor({ timeout: 5000 });
         T.eq(x.app + ': Settings has its own switch, off', await sw.getAttribute('aria-checked'), 'false');
@@ -6713,7 +6845,7 @@ add('Item summaries: a card on a real hover over an item in each app, saying wha
 const PRACTICE_OF = { planning: 'plan', execution: 'exec', sales: 'sales', spec: 'spec', mine: 'mine', orders: 'orders' };
 /* rest the pointer on a keyed button for real and wait for the card with its label (the words in its help.js) */
 async function hoverCard(p, key, want) {
-  const b = p.locator('[data-help="' + key + '"]').first();
+  const b = p.locator('[data-help="' + key + '"]:visible').first();
   await b.scrollIntoViewIfNeeded();
   await p.mouse.move(1, 1);
   await p.waitForTimeout(400);
@@ -6763,7 +6895,7 @@ add('Help in Planning, Orders, Product spec and the Usage page: a card on a real
       await p.locator('.help-head [data-help="ui.close"]').click();
       await p.locator('.help-head').waitFor({ state: 'detached', timeout: 5000 });
       /* the switch in Settings */
-      await p.locator('[data-help="' + x.settings + '"]').first().click();
+      await p.locator('[data-help="' + x.settings + '"]:visible').first().click();
       const sw = p.locator('[data-help="help.cards"]');
       await sw.waitFor({ timeout: 5000 });
       T.eq(x.app + ': Settings has the switch, on', await sw.getAttribute('aria-checked'), 'true');

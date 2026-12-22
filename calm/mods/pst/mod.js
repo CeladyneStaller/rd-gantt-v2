@@ -7,8 +7,7 @@
 function pstEndBadge(ctx, o) {
   const es = ctx.objEnd(o);
   if (!es) return { hasEnd: false, endText: '', endCls: '', endTitle: '' };
-  const ab = es.status === 'abandoned';
-  return { hasEnd: true, endText: ab ? 'Abandoned' : 'Achieved', endCls: 'st ' + (ab ? 't-bad' : 't-ok'), endTitle: (ab ? 'Abandoned' : 'Achieved') + (es.endedDay != null ? ' ' + F.dayY(es.endedDay) : '') };
+  return { hasEnd: true, endText: RD.endWord(es), endCls: 'st ' + F.tone(F.endTone(es, 'bad')), endTitle: es.endedDay != null ? F.endLine(es, F.dayY(es.endedDay)) : RD.endWord(es) };
 }
 function pstXDiv(ctx, o) {
   const P = ctx.P;
