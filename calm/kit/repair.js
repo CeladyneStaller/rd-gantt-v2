@@ -127,7 +127,7 @@ const REPAIR = (function () {
     const em = RD.withPortfolio(P, Object.assign(m, spec || {}));   // a target inherited from Product spec counts (December 8)
     let n = 0;
     doc.stageGates.forEach((g) => {
-      if (g && g.actualDate == null && !followsStep(g) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
+      if (g && g.actualDate == null && !followsStep(g) && !RD.objectiveEndState(doc.objectiveState, g.objectiveId) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
     });
     return n;
   }

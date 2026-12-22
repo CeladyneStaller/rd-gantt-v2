@@ -245,31 +245,30 @@ function planMarkDirty(C, msg) {
     C.toast('Auto-save failed (no connection). Your change is local — use Save to retry.', 'err');
     return;
   }
-  if (bk.conflict === 'fail') {
-    /* re-fetch, re-apply, save again — and that retry fails: reload their version, the change is lost */
-    C.D.portfolio = K.clone(C._server);
-    const what = planTeamEdit(C);
-    planDataChanged(C);
-    C._server = K.clone(C.D.portfolio);
-    C._pending = false;
-    C.setState({ rev: rev + 1, bk: Object.assign({}, bk, { conflict: '', last: what }), save: { state: 'conflict', at: now } });
-    C.toast('Auto-save hit a conflict and couldn’t merge (412) — reloaded; re-apply and use Save.', 'err');
-    return;
-  }
   let text = msg || 'Saved.';
   const patch = { rev: rev, save: { state: 'saving', at: now } };
-  if (bk.conflict === 'merge') {
-    /* 412: re-fetch their version, re-apply this one change on top, save again */
-    const what = planTeamEdit(C);
-    planDataChanged(C);
-    patch.bk = Object.assign({}, bk, { conflict: '', last: what });
-    text = text + ' (merged with a concurrent change)';
-  }
+  if (bk.conflict) patch.bk = Object.assign({}, bk, { conflict: '', last: planSimConflict(C, bk.conflict) });
   C._server = K.clone(C.D.portfolio);
   C._pending = false;
   C.later(() => { if (seq === C._saveSeq && !(C.state.sim && C.state.sim.offline)) C.setState({ save: { state: 'saved', at: C.now() } }); }, 700);
   C.setState(patch);
   C.toast(text, 'ok');
+}
+/* the sample only: a save the broker would refuse, because a teammate saved first (412). Their version gets this page's
+   changes replayed on it, as the live page does (safe saving, December 21; kit/net.js, kit/safe.js). how 'same': they
+   changed the very thing this page did, so the message that names what was replaced shows */
+function planSimConflict(C, how) {
+  const base = C._server, mine = C.D.portfolio;
+  C.D.portfolio = K.clone(base);
+  let what = '';
+  const c = how === 'same' ? MERGE.diff(base, mine).find((x) => x.op === 'set' && typeof x.path[x.path.length - 1] === 'string' && (typeof x.from === 'string' || typeof x.from === 'number')) : null;
+  if (c) { MERGE.put(C.D.portfolio, c.path, typeof c.from === 'number' ? c.from + 7 : c.from + ', their wording'); what = 'A teammate changed the same thing.'; } else what = planTeamEdit(C);
+  const out = SAFE.merge(C, 'portfolio', [base, mine], C.D.portfolio);
+  C.D.portfolio = out.value;
+  planDataChanged(C);
+  C.rebaseSheets();
+  SAFE.tell(C, 'portfolio', out);
+  return what;
 }
 /* the top bar's Save button: full save of the portfolio (and the gantt-view doc) */
 function planSaveNow(C) {
@@ -278,17 +277,7 @@ function planSaveNow(C) {
   if (!bk.token) { C.toast('Add a broker token in Settings before saving.', 'err'); return; }
   if (S.sim && S.sim.offline) { C.toast('Save failed (no connection).', 'err'); return; }
   C._saveSeq = (C._saveSeq || 0) + 1;
-  if (bk.conflict) {
-    C.toast('Someone else saved first — reloading their version, then re-apply your change.', 'err');
-    C.D.portfolio = K.clone(C._server);
-    const what = planTeamEdit(C);
-    planDataChanged(C);
-    C._server = K.clone(C.D.portfolio);
-    C._pending = false;
-    C.setState({ rev: (S.rev || 0) + 1, bk: Object.assign({}, bk, { conflict: '', last: what, loadedAt: C.now() }), save: { state: 'conflict', at: C.now() } });
-    C.toast(planLoadedText(C), 'ok');
-    return;
-  }
+  if (bk.conflict) C.setState({ rev: (S.rev || 0) + 1, bk: Object.assign({}, bk, { conflict: '', last: planSimConflict(C, bk.conflict) }) });
   C._server = K.clone(C.D.portfolio);
   C._pending = false;
   C.setState({ save: { state: 'saved', at: C.now() } });
@@ -498,7 +487,6 @@ function planSaveVM(C, ctx) {
   else if (!bk.token) { text = 'Local scratch, not synced'; tone = 't-warn'; }
   else if (S.sim && S.sim.offline) { text = C._pending ? 'Offline, changes kept here' : 'Offline'; tone = 't-warn'; }
   else if (C._pending) { text = 'Changes not saved yet'; tone = 't-warn'; }
-  else if (sv.state === 'conflict') { text = 'Reloaded after a conflict'; tone = 't-warn'; }
   else text = 'Saved ' + F.ago(sv.at || C.now(), C.now());
   return { text: text, cls: 'saveind ' + tone, spin: spin, noSpin: !spin, showBtn: !ctx.ro, click: () => C.saveNow() };
 }
@@ -613,7 +601,7 @@ function planSettingsVM(C, ctx) {
   if (LIVE) return planLiveSettingsVM(C, ctx);
   const S = C.state, bk = S.bk || {};
   const offline = !!(S.sim && S.sim.offline);
-  const conflictText = bk.conflict === 'merge' ? 'Armed: the next save meets a 412 conflict and merges.' : bk.conflict === 'fail' ? 'Armed: the next save meets a 412 conflict and can’t merge.' : '';
+  const conflictText = bk.conflict === 'merge' ? 'Armed: someone saves just before your next change, and the two merge.' : bk.conflict === 'same' ? 'Armed: someone changes the same thing just before your next change.' : '';
   let teamHint = 'Planning checks the broker every 25 seconds and pulls a document only when its version changed.';
   if (!bk.token) teamHint = 'Polling runs only with a broker token.';
   else if (offline) teamHint = 'Offline: the 25-second check can’t reach the broker, so nothing arrives.';
@@ -644,7 +632,7 @@ function planSettingsVM(C, ctx) {
     hasLast: !!bk.last,
     last: bk.last ? 'Last change from another editor: ' + bk.last : '',
     armMerge: () => planSetBk(C, { conflict: 'merge' }),
-    armFail: () => planSetBk(C, { conflict: 'fail' }),
+    armFail: () => planSetBk(C, { conflict: 'same' }),
     disarm: () => planSetBk(C, { conflict: '' }),
     armed: !!bk.conflict,
     notArmed: !bk.conflict,
@@ -866,10 +854,7 @@ function APP_LIVE_PLAN(C) {
        lines that read their type from the product store it. Nothing else in Planning changes an order. A division's
        document only for the plan lock (December 8, mods/plk): the version Locking, Locking a quarter, Lock again or Edit
        objective on a locked objective records in its Plan history. Planning changes nothing else there */
-    writable: (id) => id === 'portfolio' || id === 'orders' || /^(EXEC|BIZ)-/.test(String(id)),
-    /* a division's document another editor saved first merges record by record (a version added on each side keeps
-       both) instead of dropping this page's change */
-    merges: (id) => /^(EXEC|BIZ)-/.test(String(id))
+    writable: (id) => id === 'portfolio' || id === 'orders' || /^(EXEC|BIZ)-/.test(String(id))
   };
 }
 /* /prefs answered for the signed-in person (NET): send a choice of the Gantt grid's years this browser still holds */

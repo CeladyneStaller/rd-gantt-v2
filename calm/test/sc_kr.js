@@ -1186,6 +1186,54 @@ T.bandEdge = () => {
   });
 };
 
+/* ===================================================== December 21: someone else changes a key result while its editor is open */
+T.openEditor = () => {
+  const s = sim();
+  tab(s);
+  const id = (doc(s).keyResults || []).filter((x) => x.objectiveId === ctx(s).objId && !x.laneId && !x.parentId)[0].id;
+  const set = (patch) => { s.c.mutate((D) => { Object.assign(D.docs[ctx(s).docKey].keyResults.find((x) => x.id === id), patch); }, { quiet: true }); s.flush(0); };
+  const theirs = (patch) => { set(patch); s.c.rebaseSheets(); s.flush(0); };   // as the page does when another person's save comes in
+  const open = () => { set({ trackingType: 'percentage', progress: 40, statement: 'Reach 50 A/g' }); tab(s); edit(s, s.ns.KR.tag(ctx(s), id)); };
+  const mark = (k) => s.vals.ui.chg[k];
+  s.step('what you hadn’t touched is taken in and said in place; saving keeps it (December 21)', () => {
+    open();
+    s.eq('nothing said yet', [mark('statement'), mark('progress'), s.vals.ui.chg.any], [null, null, false]);
+    theirs({ statement: 'Reach 60 A/g' });
+    s.eq('the editor shows theirs', [top(s).d.statement, mark('statement').text, mark('statement').mine], ['Reach 60 A/g', 'Changed by someone else while this was open. It was “Reach 50 A/g”.', false]);
+    s.expect('Changed by someone else while this was open.');
+    s.eq('no Use theirs: it is theirs', s.has('Use theirs'), false);
+    s.type('Progress', '55', { within: 'kr-sheet' });
+    s.click('Save key result');
+    s.eq('both kept', [kr(s, id).statement, kr(s, id).progress], ['Reach 60 A/g', 55]);
+    s.clean('merged editor');
+  });
+  s.step('what you both changed stays yours, with theirs one press away', () => {
+    open();
+    s.type('Statement', 'Reach 55 A/g', { within: 'kr-sheet' });
+    s.type('Progress', '45', { within: 'kr-sheet' });
+    theirs({ statement: 'Reach 60 A/g', progress: 70 });
+    s.eq('yours still in both', [top(s).d.statement, String(top(s).d.progress)], ['Reach 55 A/g', '45']);
+    s.eq('said in both places', [mark('statement').text, mark('progress').text], ['Someone else changed this while you were editing: “Reach 60 A/g”. Saving replaces it.', 'Someone else changed this while you were editing: 70%. Saving replaces it.']);
+    s.click('Use theirs', { within: 'chg-statement' });
+    s.eq('theirs, and nothing left to say there', [top(s).d.statement, mark('statement')], ['Reach 60 A/g', null]);
+    s.click('Use 70%', { within: 'chg-progress' });
+    s.eq('and the progress', [String(top(s).d.progress), mark('progress')], ['70', null]);
+    s.type('Progress', '45', { within: 'kr-sheet' });
+    s.click('Save key result');
+    s.eq('saved as it stood', [kr(s, id).statement, kr(s, id).progress], ['Reach 60 A/g', 45]);
+    s.clean('use theirs');
+  });
+  s.step('deleted while it was open: it says so, and can’t be saved', () => {
+    open();
+    s.type('Progress', '45', { within: 'kr-sheet' });
+    const n = doc(s).keyResults.length;
+    s.c.mutate((D) => { const d = D.docs[ctx(s).docKey]; d.keyResults = d.keyResults.filter((x) => x.id !== id); }, { quiet: true }); s.c.rebaseSheets(); s.flush(0);
+    s.expect('Someone else deleted this while it was open, so it can’t be saved.');
+    s.eq('not brought back', doc(s).keyResults.length, n - 1);
+    s.clean('deleted under the editor');
+  });
+};
+
 Object.keys(T).forEach((name) => {
   try { T[name](); } catch (e) { console.log('FAIL scenario ' + name + ': ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n   ')); process.exitCode = 1; }
 });

@@ -8,6 +8,12 @@ HELP.words({
   'ui.done': { label: 'Done', does: 'Close this panel. What you changed here is already saved.' },
   'ui.save': { label: 'Save', does: 'Save what you changed here and close the panel.' },
   'ui.dismiss': { label: 'Dismiss', does: 'Hide this message.' },
+  /* two people in one place, and a newer version of the page (December 21, kit/part-notices.html, part-changed.html, part-newver.html) */
+  'ui.noticeClose': { label: 'Close', does: 'Hide this message. What it lists stays as it is.' },
+  'ui.noticeAct': { label: 'Put theirs back, delete it anyway, or revise the plan', does: 'Do what the button says about that line: put the other person’s value back, delete it anyway, or open the revision with your change filled in.' },
+  'ui.useTheirs': { label: 'Use theirs', does: 'Take what someone else saved while this panel was open, in place of what you typed.' },
+  'ui.newver': { label: 'New version', does: 'A newer version of this page is out. See when it was published and load it now. It also loads by itself once this tab is in the background, or untouched for 10 minutes, with nothing open or unsaved.', find: 'update the page, reload, refresh, outdated, old page, which version' },
+  'ui.newverLoad': { label: 'Load it now', does: 'Load the newer version. You come back to this same view.', off: 'Something here isn’t saved yet. Save or close it first.' },
   /* the loading card (December 17, kit/part-load.html): on every live app while nothing is loaded */
   'ui.loadRetry': { label: 'Try again', does: 'Load the page again now, instead of at its own next try. The page keeps trying by itself too.', off: 'The page is trying again right now.' },
   'ui.loadRestart': { label: 'Try again', does: 'Drop the request the broker hasn’t answered and start the load over. The page opens by itself once the data arrives.' },

@@ -1668,7 +1668,9 @@ s.step('the current quarter moves on with the calendar; a quarter picked stays',
   fresh('toru@celadyne.com', false, true);
   const today = s.c.D.today;
   s.c.D.today = dayOf('2027-01-11'); s.render();
-  s.eq('January: Q1 2027', [qOn(), objIds()], [['2027Q1', '2027Q1'], [CUT]]);
+  s.eq('January: Q1 2027, after what is still open from Q4 (December 21, D-4)', [qOn(), objIds()], [['2027Q1', '2027Q1'], [QUAL, LOCK, CUT]]);
+  s.expect('From Q4 2026');
+  s.expect('The quarter is over. End each one, or have it moved in Planning.');
   s.c.D.today = today; s.render();
   s.type('Quarter', '2026Q4');
   s.c.D.today = dayOf('2027-01-11'); s.render();
@@ -1690,6 +1692,9 @@ s.step('the current quarter takes its place on the menu', () => {
 });
 s.step('the current quarter is on the menu even when nothing of yours carries it', () => {
   fresh('priya@celadyne.com', false, true);
+  /* hers have all ended, so nothing is still open (December 21) */
+  Object.keys(s.c.D.docs).forEach((k) => { const d = s.c.D.docs[k]; P().objectives.forEach((o) => { if (k.slice(-o.divisionId.length) === o.divisionId) d.objectiveState = (d.objectiveState || []).filter((x) => x.objectiveId !== o.id).concat([{ objectiveId: o.id, status: 'achieved', endedDay: 2550, note: '' }]); }); });
+  s.c.D.version = (s.c.D.version || 0) + 1;
   s.c.D.today = dayOf('2027-01-11'); s.render();
   s.eq('Q1 2027 offered and shown', [qOn(), s.vals.sh.qsel.opts.map((o) => o.label)], [['2027Q1', '2027Q1'], ['This quarter and later', 'All quarters', 'Q4 2026', 'Q1 2027']]);
   s.eq('it says so, and offers every quarter', [s.vals.sh.empty.text, s.vals.sh.empty.actLabel], ['Nothing is yours in Q1 2027.', 'Show all quarters']);

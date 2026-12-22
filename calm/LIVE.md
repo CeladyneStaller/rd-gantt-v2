@@ -21,12 +21,12 @@ first; this file adds what changes when Calm talks to the real broker.
 - `C.mutate` works as before; in LIVE, markDirty hands over to NET, which saves every writable document whose
   JSON changed (whole-document PUT with If-Match, 700 ms debounce, 2.5 s cap, queued), shows the real save
   state in C.state.save ('saving' | 'saved' | 'offline' | 'error' with .why), polls every 25 s
-  ("Updated from another editor."), and resolves 412s: the portfolio merges (MERGE.three) and re-saves, and so does `orders` (ORD.merge,
-  November 9: order by order, field by field; a new order whose number the other editor took is renumbered and
-  the notice says so); a division's document merges too where the shell's plan says it `merges` (Planning's plan-lock
-  versions, December 8: MERGE.three after MERGE.versionsAfter puts this page's new versions after the ones the other
-  editor added, renumbered); every other document reloads and drops the unsaved change ("Another editor saved first —
-  reloaded; re-apply your change."). C.state.sim.offline is now the REAL connection state (modules already read it).
+  ("Updated from another editor."), and resolves 412s in every document (safe saving, December 21): NET.mark keeps the
+  version before each unsaved change, `SAFE.merge` replays them one at a time on what the others saved (MERGE.rebase;
+  the Orders document through ORD.merge, a division's with the rules of a lock and of an ended objective), the result
+  saves again, and `SAFE.tell` says what was replaced or refused in a message that stays until closed (C.notice). A
+  refusal in which nothing was lost says nothing and isn't counted. Every document that lands runs `C.rebaseSheets()`,
+  so an open editor takes in what changed. C.state.sim.offline is now the REAL connection state (modules already read it).
 - `C.guard()` refuses edits until something is loaded. `C.saveNow()` flushes. `C.resetData()` reloads.
 - Identity: only the Hub sign-in (hub_session_v1). No session: signed out (C.viewer() null). The roster from
   the broker gives names (`name`, else the email's local part) and roles; roles come from the roster when it
@@ -127,11 +127,15 @@ APP_LIVE_PLAN(C) -> {
   docs(P) -> [ids],             // documents to load after the portfolio, from P.divisions (Execution and Sales:
                                 //   every division's EXEC-… or BIZ-… since October 19, so pulled KPIs reach any objective)
   writable(id) -> bool,         // documents this app may save ('portfolio', 'EXEC-…', 'BIZ-…', 'SPEC-…', 'orders')
-  quiet(id) -> bool,            // optional: a change the poll brings in shows no "Updated from another editor."
+  quiet(id) -> bool             // optional: a change the poll brings in shows no "Updated from another editor."
                                 //   (Execution and Sales: the other app's documents)
-  merges(id) -> bool            // optional: a writable division document that merges on a 412 instead of reloading
-                                //   (Planning: EXEC-… and BIZ-…, the plan lock's versions, December 8)
-}
+}                               // every writable document merges on a 412 since December 21 (`merges` is gone)
+APP_CTX_FOR(C, ctx, objId)      // optional: the context for one objective, on a page about several (My Projects), for an
+                                // open editor opened afresh (C.rebaseSheets)
+APP_CLOSED(C) -> objId | ''     // the objective this page, or its top sheet, is about once it has ended: read-only
+APP_REVISE(C, { docId, objId, gate, steps }) -> { label, fn } | null
+                                // what a lock kept out of a save, opened filled in in Revise plan or Revise OKR
+                                // (Execution, Sales); null when this person can't revise the plan
 APP_LIVE_READY(C, url)          // after every successful load. `url` = the page's parameters with lower-case
                                 // keys on the FIRST successful load only (null after that). Apply them exactly like
                                 // the shell's existing "open a link here" simulation applies a fresh load
@@ -163,8 +167,8 @@ Which documents (mirror today's apps; never write a document today's app doesn't
   `orders` merges order by order, as everywhere). Since December 8 it also writes a division's EXEC-<div> or BIZ-<div>
   for the plan lock alone (mods/plk): the Locked, Re-planned, Objective and Deleted versions that Lock now, Lock a
   quarter now, Lock again, Edit objective and Delete on a locked objective add to its Plan history (`planVersions`);
-  nothing else there. Those
-  documents merge on a 412 (`merges`): versions both sides added are kept, Planning's renumbered after the other's.
+  nothing else there. Versions
+  both sides added at once are kept, Planning's renumbered after the other's.
 - Execution: loads EXEC-<div> for every R&D division, then BIZ-<div> for every business division (read-only, quiet:
   pulled KPIs reach any objective, October 19), and SPEC-<div> for every R&D division; writes EXEC-* and
   `portfolio` (Revise plan's new planned finish; since December 7 also an objective's link to the objective above,
@@ -181,7 +185,8 @@ Which documents (mirror today's apps; never write a document today's app doesn't
 - Product spec: loads SPEC-<div> for every R&D division; writes SPEC-* and `portfolio` (product KPIs, their
   readings, composition edges). No autoPass, no prefs. Since December 8 a product KPI's `sources` (the objective KPIs it
   reads, mods/ssrc) go with the portfolio and a model metric's with its SPEC document; Execution's documents, which it
-  loads read-only and quietly (December 4), are never written.
+  loads read-only and quietly (December 4), are never written. Since December 21 it also loads BIZ-<div> and `orders`, the
+  same way, for a product KPI that reads an objective's order-fed KPI.
 - My Projects: loads EXEC-<div> for every R&D division and BIZ-<div> for every business division (both written:
   a reading, a % key result or a milestone step posted here saves to the objective's own document), and SPEC-<div>
   for every R&D division (read-only, quiet). Never writes `portfolio`. autoPass on for both kinds (a reading posted

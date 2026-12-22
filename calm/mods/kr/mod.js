@@ -628,7 +628,7 @@ const KR = {
     const kr = krId ? (ctx.doc.keyResults || []).find((r) => r.id === krId) : null;
     if (krId && !kr) { C.toast('That key result no longer exists.', 'err'); return; }
     const d = krInitDraft(C, ctx, kr);
-    C.openSheet('kr.edit', { krId: kr ? kr.id : '', objId: kr ? kr.objectiveId : ctx.objId, docKey: ctx.docKey, sig: krDraftSig(d) }, d);
+    C.openSheet('kr.edit', { krId: kr ? kr.id : '', objId: kr ? kr.objectiveId : ctx.objId, docKey: ctx.docKey, sig: krDraftSig(d) }, d, kr ? (X, at) => KR.openEditor(X, at(ctx.objId), kr.id) : null);
   },
   tag(ctx, krId) {
     const doc = ctx && ctx.doc;
@@ -656,6 +656,7 @@ function krSheetVM(C, ctx, top) {
     title: isNew ? 'Add key result' : 'Edit key result',
     subtitle: (isNew ? 'New key result for ' : tag + ' in ') + (obj ? obj.statement || obj.id : 'this objective'),
     statement: d.statement || '',
+    statementCls: 'in' + (top.marks && top.marks.statement ? (top.marks.statement.mine && d.statement !== top.marks.statement.theirs ? ' chg-w' : top.marks.statement.mine ? '' : ' chg-in') : ''),
     onStatement: C.bindDraft('statement'),
     onStatementKey: (e) => {
       if (e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); krSave(C, ctx, false); }
@@ -1055,7 +1056,7 @@ function krOpenSub(C, idx) {
     readings: k && k.readings != null ? String(k.readings) : '',
     metFlag: k && k.current != null ? (Number(k.current) >= 1 ? '1' : '0') : ''
   };
-  C.pushSheet('kr.sub', { idx: idx }, draft);
+  C.pushSheet('kr.sub', { idx: idx, was: ex ? JSON.stringify(ex) : '' }, draft);
 }
 function krSubVM(C, ctx, top) {
   const d = top.d || {};
@@ -1130,7 +1131,8 @@ function krSubSave(C) {
     skr = { name: nm, weight: w, trackingType: 'kpi', progress: 0, kpis: [k] };
   }
   const subs = ((under.d && under.d.subKrs) || []).slice();
-  const idx = top.data ? top.data.idx : null;
+  const idx = SAFE.itemAt(subs, top.data);   // where it is now: someone else's save may have moved it in the key result underneath
+  if (idx === -2) { C.sheetErr('Someone else deleted this while it was open, so it can’t be saved.'); return; }
   if (idx != null && idx >= 0 && idx < subs.length) subs[idx] = skr; else subs.push(skr);
   const next = sheets.slice(0, -1);
   next[next.length - 1] = Object.assign({}, under, { d: Object.assign({}, under.d, { subKrs: subs }), err: '' });
@@ -1312,3 +1314,10 @@ function krStepItem(C, id) {
 }
 ITEMS.kind('kr', { label: 'Key result', build: krItem });
 ITEMS.kind('mstep', { label: 'Milestone step', build: krStepItem });
+/* the key result editor's fields, for what someone else changes while it's open: the statement and the progress say so in
+   place, the rest in the block at the top (kit/safe.js, C.chgVM) */
+SAFE.edit('kr.edit', {
+  statement: ['statement'], progress: ['progress', (v) => Math.round(krClampPct(v)) + '%'],
+  trackingType: ['tracking type', (v) => { const x = KR_TYPES.concat([KR_LEGACY]).find((t) => t[0] === v); return x ? x[1] : ''; }],
+  kpis: ['KPIs', () => null], steps: ['steps', () => null], subKrs: ['sub-key results', () => null], creditMode: ['credit', (v) => (v === 'partial' ? 'partial' : 'binary')], orderWeight: ['step weights', () => null], openKpi: null, legacy: null
+}, ['statement', 'progress']);

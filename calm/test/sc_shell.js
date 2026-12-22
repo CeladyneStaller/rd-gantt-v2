@@ -74,6 +74,7 @@ s.step('first render', () => {
 });
 
 /* ------------------------------------------------------------------------ 2. head numbers vs engine */
+const F = s.ns.F;
 function headNumbers(label) {
   const ctx = s.c.ctx, o = ctx.obj, em = ctx.em, td = ctx.today, d = ctx.doc, P = ctx.P;
   const sc = RD.objectiveScore(o.id, em);
@@ -88,9 +89,9 @@ function headNumbers(label) {
   const casc = RD.cascade(P, em, td);
   const h = s.vals.sh.head;
   s.eq(label + ': score', h.score.big, sc == null ? '—' : String(Math.round(sc)));
-  s.eq(label + ': partial without discount', h.score.partial ? h.score.partialText : '', opc && raw != null ? 'Partial check-in, ' + Math.round(raw) + ' without discount' : '');
+  s.eq(label + ': partial without discount', h.score.partial ? h.score.partialText : '', opc && raw != null && !(ctx.end && ctx.end.scoredDay != null) ? 'Partial check-in, ' + Math.round(raw) + ' without discount' : '');
   s.eq(label + ': KR fact', [fact('krs').value, fact('krs').detail], [String(krs.length), krOn + ' on track' + (opc ? ', ' + opc + ' partial' : '')]);
-  s.eq(label + ': gates fact', [fact('gates').value, fact('gates').detail], [String(gates.length), pass + ' passed, ' + over + ' overdue']);
+  s.eq(label + ': gates fact', [fact('gates').value, fact('gates').detail], [String(gates.length), pass + ' passed, ' + (s.c.ctx.ended ? gates.length - pass + ' cancelled' : over + ' overdue')]);
   s.eq(label + ': gate health', fact('health').value, gh == null ? '—' : Math.round(gh) + '%');
   const rx = raidExpect(RD, s.c.D.docs, d, o.id, td, orderAtt());
   s.eq(label + ': RAID log', [fact('risk').label, fact('risk').value, fact('risk').detail, /t-(\w+)/.exec(fact('risk').vcls)[1]], ['RAID log', rx.value, rx.detail, rx.tone]);
@@ -816,6 +817,8 @@ function endCurrent(status, date, note) {
   if (note != null) s.type('~Note', note);
   s.click('End objective', { within: 'Editor' });
 }
+/* Reopen asks first: ending recorded a final score, and reopening drops it (December 21) */
+function reopen() { s.click('Reopen', { within: 'objective-head' }); s.click('Reopen', { within: 'Reopen this objective?' }); }
 s.step('offline, back online, conflict, teammate', () => {
   fresh();
   openSettings();
@@ -838,9 +841,9 @@ s.step('offline, back online, conflict, teammate', () => {
   s.eq('saved', s.c.state.save.state, 'saved');
   s.ok(hasToast('Saved.'), 'Saved. after reconnect');
   s.ok(!!RD.objectiveEndState(doc().objectiveState, DEF_OBJ), 'the change survived');
-  s.click('Reopen');
+  reopen();
   s.flush(800);
-  // conflict: the server copy wins
+  // a teammate saved first (safe saving, December 21): the two merge
   openSettings();
   s.click('Go offline');
   closeSheets();
@@ -849,13 +852,12 @@ s.step('offline, back online, conflict, teammate', () => {
   const progBefore = JSON.stringify(doc().keyResults.map((k) => k.progress));
   openSettings();
   s.click('Back online after a teammate saved');
-  s.eq('local change discarded', RD.objectiveEndState(doc().objectiveState, DEF_OBJ), null);
-  s.eq('conflict state', [s.c.state.save.state, s.c.state.sim.offline], ['conflict', false]);
+  s.eq('my change is kept', (RD.objectiveEndState(doc().objectiveState, DEF_OBJ) || {}).note, 'Offline note');
+  s.eq('saved, back online', [s.c.state.save.state, s.c.state.sim.offline], ['saved', false]);
   closeSheets();
-  s.expect('Another editor saved first — reloaded; re-apply your change.');
-  s.expect('Reloaded after a conflict');
-  s.ok(doc().kpiUpdates.length === readsBefore + 1 || JSON.stringify(doc().keyResults.map((k) => k.progress)) !== progBefore, 'the teammate\'s change is in the reloaded copy');
-  s.click('Dismiss message');
+  s.ok(doc().kpiUpdates.length === readsBefore + 1 || JSON.stringify(doc().keyResults.map((k) => k.progress)) !== progBefore, 'and the teammate\'s change is in');
+  s.eq('nothing was lost, so nothing is said', [(s.c.state.notices || []).length, !!s.vals.sh.banner], [0, false]);
+  reopen();
   // a teammate's change while online (the 25 s poll)
   const n0 = doc().kpiUpdates.length;
   const sc0 = RD.objectiveScore(DEF_OBJ, s.c.ctx.em);
@@ -910,7 +912,11 @@ s.step('end objective and reopen', () => {
   const open = doc().stageGates.filter((g) => g.objectiveId === DEF_OBJ && g.actualDate == null).length;
   s.click('End objective', { within: 'objective-head' });
   s.eq('sheet', sheetKind(), 'shell.end');
-  s.expect('Ending an objective freezes its schedule so its delays stop extending into the next quarter.');
+  s.expect('Ending an objective records its final score, freezes its schedule and makes its whole page read-only.');
+  const scNow = RD.objectiveScore(DEF_OBJ, s.c.ctx.em), rawNow = RD.objectiveScore(DEF_OBJ, s.c.ctx.em, true), nKr = doc().keyResults.filter((k) => k.objectiveId === DEF_OBJ).length;
+  s.eq('its final score, as it stands', [s.vals.sh.endSheet.final.big, s.vals.sh.endSheet.final.word], [F.score(scNow), F.bandWord(F.band(scNow)) + ', mean of ' + F.plural(nKr, 'key result')]);
+  s.expect('Nothing changes it after this, not even an order or a linked KPI, until the objective is reopened.');
+  s.eq('what is missing holds it down, and it says so', s.vals.sh.endSheet.final.partialText, Math.round(rawNow) > Math.round(scNow) ? 'Some readings are missing, so the score is discounted: ' + Math.round(scNow) + ', not ' + Math.round(rawNow) + '. Add them first if you have them.' : '');
   s.expect(open + ' unfinished stage-gate' + (open === 1 ? '' : 's') + ' will show as cancelled.');
   s.expect('Work stopped. The remaining gates are cancelled.');
   s.expect('Goals met. The remaining gates are moot.');
@@ -926,18 +932,26 @@ s.step('end objective and reopen', () => {
   s.type('~Note', '  Hit every target early.  ');
   s.click('End objective', { within: 'Editor' });
   const es = doc().objectiveState.find((r) => r.objectiveId === DEF_OBJ);
-  s.eq('end state written like today', es, { objectiveId: DEF_OBJ, status: 'achieved', endedDay: today, note: 'Hit every target early.' });
-  s.ok(hasToast('Objective ended — achieved.'), 'toast');
+  s.eq('end state written, with the final score', es, Object.assign({ objectiveId: DEF_OBJ, status: 'achieved', endedDay: today, note: 'Hit every target early.' }, { score: scNow, raw: rawNow, krs: es.krs, scoredDay: today }));
+  s.eq('every key result’s own', Object.keys(es.krs).length, nKr);
+  s.ok(hasToast('Objective ended — achieved. Final score ' + F.score(scNow) + '.'), 'toast');
   s.eq('sheet closed', sheetKind(), '');
   s.expect('Achieved Oct 13, 2026');
   s.expect('Hit every target early.');
-  s.expect('The schedule is frozen and unfinished stage-gates show as cancelled.');
+  s.expect('Everything on this page is read-only until it’s reopened.');
+  s.eq('the head: a final score, and when', [s.vals.sh.head.score.word, s.vals.sh.head.score.sub, s.vals.sh.head.score.partial, s.vals.sh.head.score.hasHatch], ['Final score', 'Recorded Oct 13', false, false]);
+  s.eq('the whole page is read-only', [s.c.ctx.ro, s.c.isRo(), s.c.guard()], [true, true, false]);
+  s.ok(hasToast('This objective ended on Oct 13. Reopen it to change it.'), 'and says why');
   s.eq('schedule fact ended', [fact('schedule').value, fact('schedule').detail], ['Achieved', 'Ended Oct 13, 2026']);
   s.ok(!s.has('End objective', { within: 'objective-head' }), 'no End objective once ended');
   s.ok(s.vals.sh.objGroups.some((g) => g.objs.some((o) => o.right === 'Achieved')), 'sidebar shows Achieved');
   s.eq('ctx.ended', s.c.ctx.ended, true);
   headNumbers('ended');
-  s.click('Reopen');
+  s.click('Reopen', { within: 'objective-head' });
+  s.expect('Its final score of ' + F.score(scNow) + ' is dropped. The next time it’s ended, a new one is recorded.');
+  s.click('Cancel');
+  s.ok(!!RD.objectiveEndState(doc().objectiveState, DEF_OBJ), 'Cancel leaves it ended');
+  reopen();
   s.ok(hasToast('Objective reopened.'), 'reopened');
   s.eq('end state removed', RD.objectiveEndState(doc().objectiveState, DEF_OBJ), null);
   // abandoned after the planned end: "was N days over at close"
@@ -945,12 +959,12 @@ s.step('end objective and reopen', () => {
   s.eq('abandoned', doc().objectiveState.find((r) => r.objectiveId === DEF_OBJ).status, 'abandoned');
   s.eq('over at close', fact('schedule').detail, 'Ended Dec 28, 2026, was 10 days over at close');
   s.expect('Abandoned Dec 28, 2026');
-  s.ok(hasToast('Objective ended — abandoned.'), 'toast abandoned');
+  s.ok(hasToast('Objective ended — abandoned. Final score ' + F.score(scNow) + '.'), 'toast abandoned');
   s.eq('pace label when ended', s.vals.sh.head.score.todayLabel, 'Ended Dec 28');
   // ending again replaces the record (today filters then pushes)
-  s.c.mutate((D) => { D.docs[s.c.ctx.docKey].objectiveState.push({ objectiveId: DEF_OBJ, status: 'achieved', endedDay: today, note: '' }); }, { quiet: true });
+  s.c.mutate((D) => { D.docs[s.c.ctx.docKey].objectiveState.push({ objectiveId: DEF_OBJ, status: 'achieved', endedDay: today, note: '' }); }, { quiet: true, allowRo: true });
   s.render();
-  s.click('Reopen');
+  reopen();
   s.eq('reopen removes every record for it', doc().objectiveState.filter((r) => r.objectiveId === DEF_OBJ).length, 0);
   // Escape closes the sheet; the backdrop does not
   s.click('End objective', { within: 'objective-head' });
@@ -991,7 +1005,7 @@ s.step('schedule alarm and revised plan', () => {
   s.c.mutate((D) => { D.docs[s.c.ctx.docKey].objectiveState.push({ objectiveId: objId, status: 'abandoned', endedDay: today, note: '' }); }, { quiet: true });
   s.render();
   s.ok(!s.has('Build revised plan'), 'no alarm once ended');
-  s.c.mutate((D) => { const d = D.docs[s.c.ctx.docKey]; d.objectiveState = []; d.tasks = d.tasks.filter((t) => t.id !== 'TSK-TEST-SLIP'); }, { quiet: true });
+  s.c.mutate((D) => { const d = D.docs[s.c.ctx.docKey]; d.objectiveState = []; d.tasks = d.tasks.filter((t) => t.id !== 'TSK-TEST-SLIP'); }, { quiet: true, allowRo: true });
   s.render();
   // a legacy revised plan that is active
   s.c.mutate((D) => { const d = D.docs[s.c.ctx.docKey]; d.catchupPlans = (d.catchupPlans || []).filter((p) => p.objectiveId !== objId).concat([{ id: 'CU-TEST', objectiveId: objId, enactedDay: today - 2, gates: [] }]); }, { quiet: true });

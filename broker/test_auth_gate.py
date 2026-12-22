@@ -377,8 +377,11 @@ ok(r.status_code == 412 and ddict(r).get("currentVersion") == 3, "calm-1 with a 
 seed()
 r = put(body={"doc": {"by": "calm"}, "client": "calm-1"}, if_match="3")
 ok(r.status_code == 200 and r.json()["version"] == 4 and stored_version() == 4, "client 'calm-1' -> 200, written")
+r = put(body={"doc": {"by": "calm two"}, "client": "calm-2"}, if_match=r.json()["etag"])
+ok(r.status_code == 200 and r.json()["version"] == 5 and FAKE.bins["fake-bin-portfolio"]["doc"] == {"by": "calm two"},
+   "client 'calm-2' (the pages from December 21, 2026) -> 200, written")
 r = put(body={"doc": {"by": "ops"}, "client": "ops"}, if_match=r.json()["etag"])
-ok(r.status_code == 200 and r.json()["version"] == 5 and FAKE.bins["fake-bin-portfolio"]["doc"] == {"by": "ops"},
+ok(r.status_code == 200 and r.json()["version"] == 6 and FAKE.bins["fake-bin-portfolio"]["doc"] == {"by": "ops"},
    "client 'ops' -> 200, written (etag form of If-Match)")
 ok("client" not in FAKE.bins["fake-bin-portfolio"], "the client id is checked, not stored in the document wrapper")
 
@@ -395,13 +398,25 @@ seed()
 ok(put(body={"doc": {}, "client": "ops"}).status_code == 200 and put(body={"doc": {}, "client": "calm-2"},
                                                                      if_match="4").status_code == 200,
    "entries are trimmed and blank entries ignored")
+# the change to safe saving (December 21, 2026): both pages for a day, then the older ones are cut off once
+os.environ["RD_ALLOWED_CLIENTS"] = "calm-1,calm-2,ops"
+for who in ("calm-1", "calm-2", "ops"):
+    seed()
+    ok(put(body={"doc": {}, "client": who}).status_code == 200, f"calm-1,calm-2,ops (before the pages change): {who} -> 200")
+os.environ["RD_ALLOWED_CLIENTS"] = "calm-2,ops"
+seed()
+r = put(body={"doc": {}, "client": "calm-1"})
+ok(r.status_code == 426 and detail(r) == OUT_OF_DATE and stored_version() == 3, "calm-2,ops (a day later): a page from before, calm-1 -> 426, told to reload, nothing written")
+for who in ("calm-2", "ops"):
+    seed()
+    ok(put(body={"doc": {}, "client": who}).status_code == 200, f"...while {who} -> 200")
 os.environ["RD_ALLOWED_CLIENTS"] = "   "
 seed()
 ok(put(body={"doc": {}, "client": "calm-1"}).status_code == 200, "a blank RD_ALLOWED_CLIENTS falls back to the default")
 os.environ.pop("RD_ALLOWED_CLIENTS")
 seed()
-ok(put(body={"doc": {}, "client": "rd-gantt"}).status_code == 426 and put(body={"doc": {}, "client": "calm-1"}).status_code == 200,
-   "unset again: back to the default calm-1,ops")
+ok(put(body={"doc": {}, "client": "rd-gantt"}).status_code == 426 and put(body={"doc": {}, "client": "calm-1"}).status_code == 200
+   and put(body={"doc": {}, "client": "calm-2"}, if_match="4").status_code == 200, "unset again: back to the default calm-1,calm-2,ops")
 
 # =============================================================================================
 # 4. JSONBin read failures are 502 — never "missing" — and are not cached

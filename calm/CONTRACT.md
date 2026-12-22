@@ -143,6 +143,20 @@ MODS.kr = {
     Kinds are `<mod>.<name>`. Your `slot-sheets.html` renders `<sc-if value="{{kr.sheet}}">` with the
     standard chrome (`.sh-head` / `.sh-body` / `.sh-foot`, close button `{{ui.closeSheet}}`; show a
     back button when `{{ui.sheetBack}}`).
+  - An editor of something the documents hold (safe saving, December 21) passes how to open itself afresh as the
+    fourth argument: `C.openSheet('kr.edit', { id }, draft, (X, at) => KR.openEditor(X, at(ctx.objId), id))`. When
+    someone else's save lands, `C.rebaseSheets()` calls it with a stand-in for C, compares the draft it would open with
+    now to the one it opened with, and takes what changed into this person's draft (MERGE.draft); what both changed stays
+    theirs, marked, with the other value one press away. An opener that finds nothing, or refuses with a toast, makes the
+    editor "gone": it says why and `C.mutate` refuses to save it. Refer to things by id, never by their place in a list
+    (`SAFE.itemAt` for an item with no id). A panel about an act (an answer, an invoice, Mark complete) keeps what was
+    already recorded in its draft as `given`. `C.draftMore(path, v)` adds a part of the draft read later. Words for the
+    fields go in `SAFE.edit(kind, { field: ['name', value => text] })`, null for one people never see. Tested on every
+    editor by `test/sc_saving.js`: a new editor adds itself to its table.
+  - An objective that has ended is read-only: `C.isRo()`, `ctx.ro` and `C.guard()` already say so, `C.roWhy()` says why.
+    A page about several objectives asks `SAFE.endOf(C, objId)` or `SAFE.refuse(C, objId)` for the one in hand.
+  - `C.notice({ title, lines: [{ where, text, label, fn }], foot })`: a message that stays until closed, for what a
+    person has to know or decide. Everything else is a toast.
   - Menus and popovers: `C.toggleMenu(id)`, `C.isMenu(id)`, `C.closeMenus()`. Only one is open; a
     transparent scrim closes it. Wrap the trigger and the menu in `<div class="above">` (or `.anchor`
     + `.above`) and position the `.menu`/`.pop` absolutely.

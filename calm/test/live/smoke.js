@@ -5,7 +5,7 @@
      node test/live/smoke.js          (from calm/; LIVE_VERBOSE=1 prints every passing check)
 
    (a) the real broker on the `sample` seed: every /state document, /roster, /analysis and /prefs read with
-       the token match the seed; a PUT with If-Match and client "calm-1" bumps the version and reaches the
+       the token match the seed; a PUT with If-Match and client "calm-2" bumps the version and reaches the
        fake JSONBin; a stale If-Match gets 412; another editor's save (saveAs and the admin route) lands.
    (b) today's live app (rd-gantt-v2/execution_app.html) through the static server, token and Hub session
        in localStorage: it loads from the local broker (the edit from (a) and a seed statement are on the
@@ -101,7 +101,7 @@ async function main() {
   target.statement = MARKER;
   await broker.clearLog();
   const put = await broker.put('portfolio', pf, { ifMatch: v0.etag });
-  T.eq('PUT /state/portfolio (If-Match, client calm-1) -> 200, version + 1', { s: put.status, v: put.body && put.body.version }, { s: 200, v: v0.version + 1 });
+  T.eq('PUT /state/portfolio (If-Match, client calm-2) -> 200, version + 1', { s: put.status, v: put.body && put.body.version }, { s: 200, v: v0.version + 1 });
   T.ok(put.headers.etag && put.headers.etag === put.body.etag && put.body.etag !== v0.etag, 'PUT returns the new etag (header and body)');
   const after = await broker.get('portfolio');
   T.eq('GET after the PUT: the new version and the edit', { v: after.version, s: after.doc.objectives.find((o) => o.id === 'OBJ-FC-2026Q4-03').statement }, { v: v0.version + 1, s: MARKER });
@@ -140,8 +140,8 @@ async function main() {
   probes.push({ label: 'PUT /state/gantt-view with token + If-Match, no client', status: noClient.status, detail: noClient.body && noClient.body.detail ? JSON.stringify(noClient.body.detail).slice(0, 90) : '' });
   const oldClient = await broker.put('gantt-view', { overrides: {} }, { ifMatch: cur.etag, client: 'planning-2025' });
   probes.push({ label: 'PUT /state/gantt-view, client "planning-2025"', status: oldClient.status, detail: '' });
-  const noMatch = await broker.api('/state/gantt-view', { method: 'PUT', body: { doc: {}, client: 'calm-1' } });
-  probes.push({ label: 'PUT /state/gantt-view, client calm-1, no If-Match', status: noMatch.status, detail: '' });
+  const noMatch = await broker.api('/state/gantt-view', { method: 'PUT', body: { doc: {}, client: 'calm-2' } });
+  probes.push({ label: 'PUT /state/gantt-view, client calm-2, no If-Match', status: noMatch.status, detail: '' });
   console.log('   broker behaviour observed:');
   probes.forEach((p) => console.log('     ' + String(p.status).padEnd(4) + p.label + (p.detail ? '  ' + p.detail : '')));
 
@@ -184,12 +184,12 @@ async function main() {
     const fromPage = await r.page.evaluate(async (a) => {
       const auth = { Authorization: 'Bearer ' + localStorage.getItem('rd_broker_token') };
       const v = await (await fetch(a.broker + '/state/gantt-view/version', { headers: auth, cache: 'no-store' })).json();
-      const put = await fetch(a.broker + '/state/gantt-view', { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json', 'If-Match': v.etag }, auth), body: JSON.stringify({ doc: { overrides: { fromPage: { hidden: true } } }, client: 'calm-1' }) });
-      const stale = await fetch(a.broker + '/state/gantt-view', { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json', 'If-Match': v.etag }, auth), body: JSON.stringify({ doc: { overrides: {} }, client: 'calm-1' }) });
+      const put = await fetch(a.broker + '/state/gantt-view', { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json', 'If-Match': v.etag }, auth), body: JSON.stringify({ doc: { overrides: { fromPage: { hidden: true } } }, client: 'calm-2' }) });
+      const stale = await fetch(a.broker + '/state/gantt-view', { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json', 'If-Match': v.etag }, auth), body: JSON.stringify({ doc: { overrides: {} }, client: 'calm-2' }) });
       const patch = await fetch(a.broker + '/prefs/corey%40celadyne.com', { method: 'PATCH', keepalive: true, headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify({ kbDone: { 'BRD-SMOKE': { win: 7, style: 'compact' } } }) });
       return { before: v.version, put: put.status, version: (await put.json()).version, stale: stale.status, patch: patch.status };
     }, { broker: broker.url });
-    T.eq('from the page: PUT (If-Match, client calm-1) 200, stale PUT 412, PATCH /prefs 200', fromPage, { before: fromPage.before, put: 200, version: fromPage.before + 1, stale: 412, patch: 200 });
+    T.eq('from the page: PUT (If-Match, client calm-2) 200, stale PUT 412, PATCH /prefs 200', fromPage, { before: fromPage.before, put: 200, version: fromPage.before + 1, stale: 412, patch: 200 });
     T.eq('...and they reached the bins', [(await broker.readDoc('gantt-view')).doc, (await broker.readDoc('prefs')).doc.users['corey@celadyne.com']],
       [{ overrides: { fromPage: { hidden: true } } }, { kbDone: { 'BRD-SMOKE': { win: 7, style: 'compact' } } }]);
     await r.close();

@@ -419,35 +419,38 @@ s.step('Sync: 25 s polling brings a teammate change ("Updated from another edito
   s.check("The broker can't be reached (offline)", false);
 });
 fresh();
-s.step('Sync: manual Save meets a 412 and reloads', () => {
+s.step('Sync: manual Save meets a 412, merges and saves (changed, December 21: today it reloads)', () => {
   openSettings();
-  s.click('Next save: conflict that merges');
+  s.click('Next save: someone saved first');
   closeSheets();
   s.click('Save');
-  s.ok(hasToast('Someone else saved first — reloading their version, then re-apply your change.'), '412 message');
-  s.ok(hasToast('Loaded portfolio + 4 exec + 2 spec docs.'), 'then the reload');
-  s.expect('Reloaded after a conflict');
+  s.ok(hasToast('Saved.'), 'saved');
+  s.eq('their change is in, and nothing is said', [s.c.state.bk.conflict, !!s.c.state.bk.last, (s.c.state.notices || []).length], ['', true, 0]);
 });
 fresh();
 s.step('Sync: auto-save meets a 412, re-fetches and merges', () => {
   openSettings();
-  s.click('Next save: conflict that merges');
+  s.click('Next save: someone saved first');
   closeSheets();
   go('Structure');
   menu('Business', 'Edit');
   s.type('Name', 'Commercial');
   s.click('Save unit');
-  s.ok(hasToast('Unit saved. (merged with a concurrent change)'), 'merge message');
+  s.ok(hasToast('Unit saved.'), 'saved, with no word about the merge (changed, December 21)');
   s.eq('my change kept', byId('units', 'UNIT-BUSINE').name, 'Commercial');
   s.eq('their change merged in', byId('milestones', 'MS-EL-01-02').plannedDate, 2522);
   openSettings();
-  s.click("Next save: conflict that can't merge");
+  s.click('Next save: someone changed the same thing');
   closeSheets();
   menu('Commercial', 'Edit');
   s.type('Name', 'Sales');
   s.click('Save unit');
-  s.ok(hasToast('Auto-save hit a conflict and couldn’t merge (412) — reloaded; re-apply and use Save.'), 'merge failure message');
-  s.eq('my change lost to the reload', byId('units', 'UNIT-BUSINE').name, 'Commercial');
+  s.eq('mine is in: the later save (changed, December 21: today it is lost)', byId('units', 'UNIT-BUSINE').name, 'Sales');
+  s.expect('Yours replaced theirs: “Commercial, their wording”.');
+  s.click('Close', { within: 'Your save replaced someone else’s change' });
+  menu('Sales', 'Edit');
+  s.type('Name', 'Commercial');
+  s.click('Save unit');
   openSettings();
   s.check("The broker can't be reached (offline)", true);
   closeSheets();

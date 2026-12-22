@@ -261,7 +261,11 @@ s.step('deleting an initiative moves the ones under it up a level', () => {
   s.eq('gone; B under Roll-to-roll now', [ini('INIT-FC-01-A'), ini('INIT-FC-01-B').parentId], [null, 'INIT-FC-01']);
   s.click('Delete initiative', { within: 'initiative:INIT-FC-01' });
   s.ok(/“Inline thickness gauge” sits under it and moves up a level, directly under Fuel Cell\./.test(s.vals.ped.del.body), 'the top one: directly under its division');
+  /* one of its objectives has ended: it isn't deleted with it (December 21, D-3) */
   s.click(s.vals.ped.del.allLabel);
+  s.eq('not with everything in it: an ended objective stays until it is reopened', [ini('INIT-FC-01') != null, s.c.sheet().err], [true, '“Qualify HP6-12 at 80 °C” has ended, so it can’t be deleted with this initiative. Reopen it first, or delete the initiative only, which keeps it.']);
+  s.click('Delete initiative only');
+  s.eq('it is gone, its ended objective kept', [ini('INIT-FC-01'), P().objectives.some((o) => o.id === 'OBJ-FC-2026Q3-01')], [null, true]);
   s.eq('B directly under Fuel Cell', ini('INIT-FC-01-B').parentId, null);
   s.eq('B keeps its own work', [P().objectives.some((o) => o.id === 'OBJ-FC-2027Q1-02'), !!ms('MS-FC-01-B1')], [true, true]);
   s.clean('delete');

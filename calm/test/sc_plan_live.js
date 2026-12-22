@@ -317,7 +317,7 @@ step('every division\'s documents load, and nothing is written on load', async (
 });
 
 /* ===================================================================== who may write */
-step('the CTO (Hub sign-in) edits an objective: only the portfolio is PUT, by client calm-1', async () => {
+step('the CTO (Hub sign-in) edits an objective: only the portfolio is PUT, by client calm-2', async () => {
   const B = broker();
   const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
   s.eq('signed in from the Hub', [s.c.viewer().email, s.c.viewer().role, s.c.canEditPlan()], ['corey@celadyne.com', 'CTO', true]);
@@ -331,7 +331,7 @@ step('the CTO (Hub sign-in) edits an objective: only the portfolio is PUT, by cl
   const puts = B.puts();
   s.eq('one PUT', puts.length, 1);
   s.eq('of the portfolio', puts.map((r) => r.path), ['/state/portfolio']);
-  s.eq('client calm-1, If-Match the loaded etag', [puts[0].client, puts[0].ifMatch, puts[0].status], ['calm-1', etag0, 200]);
+  s.eq('client calm-2, If-Match the loaded etag', [puts[0].client, puts[0].ifMatch, puts[0].status], ['calm-2', etag0, 200]);
   s.eq('the whole document, with the change', obj(puts[0].doc, 'OBJ-FC-2026Q4-01').statement, 'Run full roll-to-roll membrane production at 2 m/min');
   s.eq('the broker has it', obj(B.docs.portfolio.doc, 'OBJ-FC-2026Q4-01').statement, 'Run full roll-to-roll membrane production at 2 m/min');
   s.expect('Saved just now');
@@ -345,7 +345,7 @@ step('the CTO (Hub sign-in) edits an objective: only the portfolio is PUT, by cl
   s.click('Save');
   await settle(s);
   s.ok(hasToast(s, 'Saved.'), 'Save says Saved.');
-  s.eq('still only portfolio PUTs', B.puts().every((r) => r.path === '/state/portfolio' && r.client === 'calm-1'), true);
+  s.eq('still only portfolio PUTs', B.puts().every((r) => r.path === '/state/portfolio' && r.client === 'calm-2'), true);
   s.clean('after edits');
 });
 
@@ -399,7 +399,7 @@ step('a random walk as the CTO: every write is a portfolio PUT and the broker en
   await settle(s, 3000);
   s.eq('no handler failed', threw, '');
   s.ok(B.puts().length > 0, 'the walk changed the plan (' + B.puts().length + ' saves)');
-  s.eq('every write a portfolio PUT by calm-1, none refused', B.puts().filter((r) => !(r.path === '/state/portfolio' && r.client === 'calm-1' && r.status === 200)).length, 0);
+  s.eq('every write a portfolio PUT by calm-2, none refused', B.puts().filter((r) => !(r.path === '/state/portfolio' && r.client === 'calm-2' && r.status === 200)).length, 0);
   s.eq('nothing left unsaved', NET().info(s.c).pending, 0);
   s.eq('the broker has exactly the page\'s plan', JSON.stringify(B.docs.portfolio.doc), JSON.stringify(s.c.D.portfolio));
   s.eq('execution and spec documents untouched on the broker', DOCS.filter((id) => B.docs[id]).every((id) => B.docs[id].version === 1), true);
@@ -504,6 +504,9 @@ step('parameters win over a hand-off (which is still used up)', async () => {
 });
 
 /* ===================================================================== conflicts and other editors */
+/* the messages that stay: [title, [where, text, button], …, foot] */
+const notes = (s) => (s.vals.ui.notices || []).map((n) => [n.title].concat(n.lines.map((l) => [l.where, l.text, l.label])).concat(n.hasFoot ? [n.foot] : []));
+const CUT = 'OBJ-EL-2027Q1-01';
 step('412: another editor changed a different objective; the merge keeps both and saves', async () => {
   const B = broker();
   const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
@@ -522,8 +525,8 @@ step('412: another editor changed a different objective; the merge keeps both an
   const last = puts[1].doc;
   s.eq('both changes in the final PUT', [obj(last, 'OBJ-FC-2026Q4-01').statement, obj(last, 'OBJ-EL-2026Q4-02').statement], ['Run roll-to-roll production at 2 m/min', 'Lock Tera components (Dana)']);
   s.eq('and on the page', [obj(s.c.D.portfolio, 'OBJ-FC-2026Q4-01').statement, obj(s.c.D.portfolio, 'OBJ-EL-2026Q4-02').statement], ['Run roll-to-roll production at 2 m/min', 'Lock Tera components (Dana)']);
-  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
-  s.eq('client calm-1 on both', puts.map((r) => r.client), ['calm-1', 'calm-1']);
+  s.eq('nothing to say: nothing was lost or replaced (December 21)', [notes(s), hasToast(s, 'Saved, merged with a change another editor saved first.')], [[], false]);
+  s.eq('client calm-2 on both', puts.map((r) => r.client), ['calm-2', 'calm-2']);
   s.expect('Saved just now');
   s.clean('merged');
 });
@@ -552,7 +555,7 @@ step('a product switching to Varies by model: the portfolio and, this once, the 
   await settle(s, 800);
   const byPath = (p) => B.puts().filter((r) => r.path === p).map((r) => r.status);
   s.eq('the portfolio once; the Orders document refused once (Sam saved first), then merged', [byPath('/state/portfolio'), byPath('/state/orders')], [[200], [412, 200]]);
-  s.eq('every PUT by calm-1; the first of the orders If-Match the loaded etag', [B.puts().every((r) => r.client === 'calm-1'), B.puts().find((r) => r.path === '/state/orders').ifMatch], [true, oEtag0]);
+  s.eq('every PUT by calm-2; the first of the orders If-Match the loaded etag', [B.puts().every((r) => r.client === 'calm-2'), B.puts().find((r) => r.path === '/state/orders').ifMatch], [true, oEtag0]);
   const bo = B.docs.orders.doc.orders, bp = B.docs.portfolio.doc;
   s.eq('the broker’s orders: HP membrane’s lines store Membrane, the stacks’ lines nothing, and Sam’s change kept',
     [['ord-1036', 'ord-1041', 'ord-1038', 'ord-1042', 'ord-1043'].map((id) => bo[id].lines.map((l) => l.kind || '-').join(',')), bo['ord-1042'].customerPo],
@@ -588,7 +591,7 @@ step('Make tentative, then Commit: one portfolio PUT each, with the records', as
   puts = B.puts();
   s.eq('a second PUT', puts.map((r) => r.path + ' ' + r.status), ['/state/portfolio 200', '/state/portfolio 200']);
   s.eq('the broker keeps both records, in order', (B.docs.portfolio.doc.commitState || []).map((r) => r.id + ' ' + r.status), ['CMT-INIT-FC-01-1 tentative', 'CMT-INIT-FC-01-2 committed']);
-  s.eq('only portfolio PUTs', puts.every((r) => r.path === '/state/portfolio' && r.client === 'calm-1'), true);
+  s.eq('only portfolio PUTs', puts.every((r) => r.path === '/state/portfolio' && r.client === 'calm-2'), true);
   s.clean('tentative, then committed');
 });
 
@@ -610,13 +613,13 @@ step('412: another editor made a different goal tentative; both records are kept
   const puts = B.puts();
   s.eq('a refused PUT, then the merged one', puts.map((r) => [r.path, r.status]), [['/state/portfolio', 412], ['/state/portfolio', 200]]);
   s.eq('both records in the final PUT', (puts[1].doc.commitState || []).map((r) => r.id), ['CMT-INIT-EL-02-1', 'CMT-INIT-FC-01-1']);
-  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
+  s.eq('nothing to say: nothing was lost or replaced (December 21)', [notes(s), hasToast(s, 'Saved, merged with a change another editor saved first.')], [[], false]);
   go(s, 'Overview');
   s.eq('both on the page', s.vals.ptg.ov.rows.map((g) => g.name).sort(), ['Roll-to-roll membrane scale-up', 'Stack cost-down']);
   s.clean('merged records');
 });
 
-step('412 that clashes (they deleted what I changed): their plan loads, nothing more is written', async () => {
+step('412: they deleted what I changed: it stays deleted, by name, and my other change still saves (D-5)', async () => {
   const B = broker();
   const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
   B.beforePut = () => {
@@ -625,13 +628,80 @@ step('412 that clashes (they deleted what I changed): their plan loads, nothing 
     B.save('portfolio', theirs);
   };
   editObjective(s, 'Run full roll-to-roll membrane production', 'Changed here');
+  editObjective(s, obj(s.c.D.portfolio, CUT).statement, 'Cut stack cost by a fifth');
   await settle(s, 800);
-  s.eq('one refused PUT only', B.puts().map((r) => r.status), [412]);
-  s.eq('their version is loaded', obj(s.c.D.portfolio, 'OBJ-FC-2026Q4-01'), undefined);
-  s.ok(hasToast(s, 'Another editor changed the same part of the plan first. Their version is loaded; re-apply your change.'), 're-apply message');
-  s.ok(WARN.some((w) => /merge gave up: objectives\[OBJ-FC-2026Q4-01\]/.test(w)), 'the kit logs the clash');
+  s.eq('a refused PUT, then what still holds', B.puts().map((r) => r.status), [412, 200]);
+  s.eq('gone on the page and the broker', [obj(s.c.D.portfolio, 'OBJ-FC-2026Q4-01'), obj(B.docs.portfolio.doc, 'OBJ-FC-2026Q4-01')], [undefined, undefined]);
+  s.eq('the other change is saved', obj(B.docs.portfolio.doc, CUT).statement, 'Cut stack cost by a fifth');
+  s.eq('and it says so', notes(s), [['One of your changes wasn’t saved', ['Run full roll-to-roll membrane production', 'Someone deleted this objective while you were changing it. Your new statement, “Changed here”, wasn’t saved.', ''], 'Your other change is saved.']]);
   await settle(s, 3000);
-  s.eq('still nothing more written', B.puts().length, 1);
+  s.eq('nothing more written', B.puts().length, 2);
+  s.clean('deleted under a change');
+});
+
+step('412: the same field changed by both: mine wins, their value is one press away (D-1, D-6)', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  B.beforePut = () => {
+    const theirs = clone(B.docs.portfolio.doc);
+    obj(theirs, 'OBJ-FC-2026Q4-01').statement = 'Dana’s wording';
+    B.save('portfolio', theirs);
+  };
+  editObjective(s, 'Run full roll-to-roll membrane production', 'Corey’s wording');
+  await settle(s, 800);
+  s.eq('mine', obj(B.docs.portfolio.doc, 'OBJ-FC-2026Q4-01').statement, 'Corey’s wording');
+  s.eq('named', notes(s), [['Your save replaced someone else’s change', ['“Corey’s wording”, statement', 'Yours replaced theirs: “Dana’s wording”.', 'Put theirs back']]]);
+  s.click('Put theirs back', { within: 'notice-1' });
+  await settle(s, 800);
+  s.eq('theirs', [obj(B.docs.portfolio.doc, 'OBJ-FC-2026Q4-01').statement, notes(s)], ['Dana’s wording', []]);
+  s.clean('put back');
+});
+
+step('412: they locked the plan while I changed its statement: it isn’t saved, and says why', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  B.beforePut = () => {
+    const theirs = clone(B.docs.portfolio.doc);
+    theirs.planLockLog = (theirs.planLockLog || []).concat([{ id: 'LK-OBJ-FC-2026Q4-01-1', objectiveId: 'OBJ-FC-2026Q4-01', act: 'locked', day: s.c.D.today, by: 'dana@celadyne.com', reason: 'Freeze' }]);
+    B.save('portfolio', theirs);
+  };
+  editObjective(s, 'Run full roll-to-roll membrane production', 'Changed as it locked');
+  await settle(s, 800);
+  s.eq('as it was', obj(B.docs.portfolio.doc, 'OBJ-FC-2026Q4-01').statement, 'Run full roll-to-roll membrane production');
+  s.eq('and says so', notes(s), [['One of your changes wasn’t saved', ['Run full roll-to-roll membrane production', 'The plan was locked while you were editing. Your new statement, “Changed as it locked”, wasn’t saved.', '']]]);
+  s.clean('locked under a change');
+});
+
+step('412: two objectives added at once: both are there, each with its own number', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  let theirs = null;
+  const add = (x, statement) => { go(x, 'Structure'); x.click('More actions for Stack cost-down'); x.click('Add objective'); x.type('Statement', statement, { within: 'Editor' }); x.click('Add objective', { within: 'Editor' }); };
+  add(s, 'Added by Corey');
+  const mine = s.c.D.portfolio.objectives.find((o) => o.statement === 'Added by Corey');
+  B.beforePut = () => { const p = clone(B.docs.portfolio.doc); theirs = Object.assign(clone(mine), { statement: 'Added by Dana' }); p.objectives.push(theirs); B.save('portfolio', p); };
+  await settle(s, 800);
+  const got = B.docs.portfolio.doc.objectives.filter((o) => /^Added by/.test(o.statement));
+  s.eq('both', got.map((o) => o.statement).sort(), ['Added by Corey', 'Added by Dana']);
+  s.eq('theirs keeps the number', [got.find((o) => o.statement === 'Added by Dana').id, new Set(got.map((o) => o.id)).size], [mine.id, 2]);
+  s.eq('nothing lost to say', notes(s), []);
+});
+
+step('an objective that has ended is read-only here: no edit, no delete, no drag; the broker isn’t asked (D-3)', async () => {
+  const B = broker(), el = clone(B.docs['EXEC-DIV-EL'].doc), O = 'OBJ-EL-2026Q4-01';
+  el.objectiveState = (el.objectiveState || []).filter((x) => x.objectiveId !== O).concat([{ objectiveId: O, status: 'achieved', endedDay: 2530, note: '', score: 91, raw: 91, krs: {}, scoredDay: 2530 }]);
+  B.save('EXEC-DIV-EL', el);
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  const st = obj(s.c.D.portfolio, O).statement;
+  s.eq('Planning scores it from the record', Math.round(s.ns.RD.objectiveScore(O, s.ns.RD.withPortfolio(s.c.D.portfolio, { 'DIV-EL': s.c.D.docs['EXEC-DIV-EL'], 'DIV-FC': s.c.D.docs['EXEC-DIV-FC'] }))), 91);
+  go(s, 'Structure');
+  s.click('More actions for ' + st);
+  s.click('Edit');
+  s.eq('no editor', (s.c.state.sheets || []).length, 0);
+  s.ok((s.c.state.toasts || []).some((t) => /^This objective ended on .+\. Reopen it in Execution to change it\.$/.test(t.text)), 'and says who can and where');
+  await settle(s, 3000);
+  s.eq('nothing written', B.puts().length, 0);
+  s.clean('ended');
 });
 
 step('polling brings another editor\'s change in without writing anything', async () => {
@@ -680,7 +750,7 @@ step('the plan lock: turning it on in Settings writes the portfolio, nothing els
   s.check('Lock every objective’s plan on its quarter’s lock date', true);
   s.c.closeAllSheets(); s.render();
   await settle(s, 800);
-  s.eq('one portfolio PUT', B.puts().map((r) => [r.path, r.status, r.client]), [['/state/portfolio', 200, 'calm-1']]);
+  s.eq('one portfolio PUT', B.puts().map((r) => [r.path, r.status, r.client]), [['/state/portfolio', 200, 'calm-2']]);
   s.eq('the broker has it, from today', [B.docs.portfolio.doc.planLock.on, B.docs.portfolio.doc.planLock.days, B.docs.portfolio.doc.planLock.since], [true, 14, s.c.D.today]);
   await settle(s, 3000);
   s.eq('a lock by date writes no version on the spot', B.puts().length, 1);
@@ -694,7 +764,7 @@ step('the plan lock: Edit objective on a locked objective PUTs the portfolio and
   const end0 = editEnd(s, 'The endurance hold runs a week longer');
   s.ok(hasToast(s, 'Objective saved. Recorded as v4 in Plan history.'), 'saved, and says which version');
   await settle(s, 800);
-  s.eq('the portfolio and Electrolyzer’s document, by calm-1', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-1'], ['/state/portfolio', 200, 'calm-1']]);
+  s.eq('the portfolio and Electrolyzer’s document, by calm-2', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-2'], ['/state/portfolio', 200, 'calm-2']]);
   s.eq('the new end on the broker', obj(B.docs.portfolio.doc, EL1).plannedEnd, end0 + 7);
   const vs = pvOf(B.docs['EXEC-DIV-EL'].doc, EL1);
   s.eq('v3 Locked (its record), v4 Objective', vs.slice(2).map((v) => [v.v, v.kind, v.reason, v.committedBy]), [[3, 'lock', 'Freeze for the customer review', 'corey@celadyne.com'], [4, 'objective', 'The endurance hold runs a week longer', 'corey@celadyne.com']]);
@@ -723,7 +793,7 @@ step('412 on a division document: Planning’s versions merge with Execution’s
   const el = B.docs['EXEC-DIV-EL'].doc;
   s.eq('both on the broker', [pvOf(el, EL1).slice(2).map((v) => v.kind), el.kpiUpdates.some((u) => u.id === 'UPD-TH-live-1')], [['lock', 'objective'], true]);
   s.eq('and on the page', [pvOf(s.c.D.docs['EXEC-DIV-EL'], EL1).length, s.c.D.docs['EXEC-DIV-EL'].kpiUpdates.some((u) => u.id === 'UPD-TH-live-1')], [4, true]);
-  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
+  s.eq('nothing to say: nothing was lost or replaced (December 21)', [notes(s), hasToast(s, 'Saved, merged with a change another editor saved first.')], [[], false]);
   lockWrites(B);
   s.clean('merged division document');
 });
@@ -744,7 +814,7 @@ step('412 where Execution wrote a version too: Planning’s go after theirs, ren
   s.eq('their v3, then Planning’s as v4 and v5', pvOf(B.docs['EXEC-DIV-EL'].doc, EL1).map((v) => [v.id, v.v, v.kind || '']).slice(2),
     [['PV-' + EL1 + '-3', 3, 'okr'], ['PV-' + EL1 + '-4', 4, 'lock'], ['PV-' + EL1 + '-5', 5, 'objective']]);
   s.eq('the page has the same', pvOf(s.c.D.docs['EXEC-DIV-EL'], EL1).map((v) => v.v), [1, 2, 3, 4, 5]);
-  s.ok(hasToast(s, 'Saved, merged with a change another editor saved first.'), 'says it merged');
+  s.eq('nothing to say: nothing was lost or replaced (December 21)', [notes(s), hasToast(s, 'Saved, merged with a change another editor saved first.')], [[], false]);
   await settle(s, 3000);
   s.eq('nothing more written', B.puts().length, 3);
   lockWrites(B);
@@ -764,7 +834,7 @@ step('the plan lock: deleting a locked objective PUTs the portfolio (gone, and t
   s.click('Delete objective', { within: 'Editor' });
   s.ok(hasToast(s, 'Objective deleted. Recorded as v4, Deleted, in Plan locks on the Overview.'), 'deleted, and says where it’s recorded');
   await settle(s, 800);
-  s.eq('the portfolio and Electrolyzer’s document, by calm-1', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-1'], ['/state/portfolio', 200, 'calm-1']]);
+  s.eq('the portfolio and Electrolyzer’s document, by calm-2', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-2'], ['/state/portfolio', 200, 'calm-2']]);
   const P1 = B.docs.portfolio.doc;
   s.eq('gone from the plan; the log names it', [!!obj(P1, EL1), P1.planLockLog.map((r) => [r.act, r.reason, r.statement, r.doc])],
     [false, [['locked', 'Freeze for the customer review', undefined, undefined], ['deleted', 'Tera cancelled the program', o.statement, 'EXEC-DIV-EL']]]);
@@ -1046,7 +1116,7 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
     s.click('Add unit', { within: 'Editor' });
     await settle(s, 800);
     const puts = B.puts();
-    s.eq('created with If-Match "0"', puts.map((r) => [r.path, r.ifMatch, r.status, r.client]), [['/state/portfolio', '0', 200, 'calm-1']]);
+    s.eq('created with If-Match "0"', puts.map((r) => [r.path, r.ifMatch, r.status, r.client]), [['/state/portfolio', '0', 200, 'calm-2']]);
     s.eq('the broker has the new plan', B.docs.portfolio.doc.units.map((u) => u.name), ['Technical']);
     s.eq('the banner is gone', s.vals.sh.load, null);
     const etagA = B.docs.portfolio.etag;
@@ -1197,17 +1267,43 @@ step('two changes of the years in a row: one request at a time, and the last one
   s.clean('two in a row');
 });
 
+/* ------------------------------------------------------------------------ help writes nothing (help's patch 2, CONTRACT.md §10) */
+step('help writes nothing but this browser’s storage: no PUT, no /prefs, whatever is clicked in it; Guides links the practice copy', async () => {
+  const B = broker();
+  const s = await boot({ broker: B, hub: hub('corey@celadyne.com', 'cto') });
+  await settle(s, 3000);
+  const n0 = B.log.length;
+  s.click('key:help.open');
+  ['guides', 'news', 'caps', 'page'].forEach((x) => s.click('key:help.sec.' + x));
+  s.click('key:help.sec.caps'); s.click('key:help.capsMine'); s.click('key:help.capsAll');
+  s.click('key:help.sec.guides');
+  s.eq('Guides links the practice copy beside the page, and each guide gains Practice this', [s.vals.help.sheet.practice && s.vals.help.sheet.practice.href, s.vals.help.sheet.guides[0].practice],
+    ['practice/planning_app.html', 'practice/planning_app.html?guide=' + s.ns.HELP.guidesFor()[0].id]);
+  s.click('key:help.guideStart', { nth: 0 });
+  s.ok(!!s.vals.help.guide, 'a guide started');
+  s.click('key:help.guideStop');
+  s.click('key:plan.settings');
+  s.click('key:help.cards'); s.click('key:help.cards');
+  s.c.closeAllSheets(); s.render();
+  s.advance(61000); await settle(s, 3000);
+  const sent = B.log.slice(n0).filter((x) => !(x.method === 'GET') && !(x.method === 'POST' && x.path === '/usage'));
+  s.eq('nothing written to the broker (Help opened is only counted, like any sheet)', sent.map((x) => x.method + ' ' + x.path), []);
+  s.eq('no /prefs asked or written', B.log.slice(n0).filter((x) => /^\/prefs/.test(x.path)).map((x) => x.method + ' ' + x.path), []);
+  s.ok(s.env.local.rd_help_seen != null && s.env.local.rd_help_cards == null, 'what it keeps is this browser’s: notes read, the cards back on');
+  s.clean('help writes nothing');
+});
+
 (async () => {
   for (const f of pending) await f();
   /* the suite-wide rule: Planning writes the portfolio, and the Orders document only for a product's switch to Varies
-     by model (December 7: its step checks those, two), always as client calm-1 (usage counts, POST /usage, are not
+     by model (December 7: its step checks those, two), always as client calm-2 (usage counts, POST /usage, are not
      writes to any document: the usage step checks them; nor is a person's own view setting, PATCH /prefs/<them>: the
      years step checks those) */
   const writes = ALL.filter((r) => r.method !== 'GET' && !(r.method === 'POST' && r.path === '/usage') && !(r.method === 'PATCH' && /^\/prefs\//.test(r.path)));
   R.ok(writes.length > 0, 'the suite made writes to check');
   /* and a division's document for the plan lock (December 8): its steps check what those PUTs hold */
   const div = (r) => /^\/state\/(EXEC|BIZ)-/.test(r.path);
-  R.eq('every write is a PUT of the portfolio by calm-1, or of the Orders document in the switch, or a plan-lock version', writes.filter((r) => !(r.method === 'PUT' && r.client === 'calm-1' && (r.path === '/state/portfolio' || r.path === '/state/orders' || (div(r) && LOCKW.has(r))))).map((r) => r.method + ' ' + r.path), []);
+  R.eq('every write is a PUT of the portfolio by calm-2, or of the Orders document in the switch, or a plan-lock version', writes.filter((r) => !(r.method === 'PUT' && r.client === 'calm-2' && (r.path === '/state/portfolio' || r.path === '/state/orders' || (div(r) && LOCKW.has(r))))).map((r) => r.method + ' ' + r.path), []);
   R.eq('division documents: only in the plan-lock steps', writes.filter((r) => div(r)).length, writes.filter((r) => div(r) && LOCKW.has(r)).length);
   R.ok(writes.filter((r) => div(r)).length >= 5, 'and those steps wrote some');
   R.eq('the Orders document: the switch’s two PUTs and no more', writes.filter((r) => r.path === '/state/orders').map((r) => r.status), [412, 200]);

@@ -13,7 +13,8 @@ Object.assign(OKRL, {
     Object.keys(d.feeds).forEach((k) => { if (!OKRL.kpi(C, k) || !OKRL.kr(C, d.feeds[k])) delete d.feeds[k]; });   // a link to a KPI or key result that is gone
     if (d.how === 'direct' && !OKRL.kr(C, d.kr)) { d.how = 'none'; d.kr = ''; }
     if (d.how === 'feeds' && !Object.keys(d.feeds).length) d.how = 'none';
-    if (C.sheet()) C.pushSheet('okrl.link', { id: id }, d); else C.openSheet('okrl.link', { id: id }, d);
+    const again = (X, at) => OKRL.open(X, at(ctx.objId), id);
+    if (C.sheet()) C.pushSheet('okrl.link', { id: id }, d, again); else C.openSheet('okrl.link', { id: id }, d, again);
   },
   /* close the sheet; an editor of the same objective underneath shows the link as it is now */
   back(C, objId) {
@@ -100,3 +101,4 @@ MODS.okrl = {
     return { link: s && s.kind === 'okrl.link' ? OKRL.sheetVM(C, ctx, s) : null };
   }
 };
+SAFE.edit('okrl.link', { parent: ['objective above it', (v, C) => { const o = v ? OKRL.obj(C, v) : null; return o ? o.statement || o.id : v ? '' : 'none'; }], how: ['how it counts', () => null], kr: ['key result', () => null], feeds: ['KPIs it feeds', () => null] });   // kit/safe.js

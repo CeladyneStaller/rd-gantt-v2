@@ -426,7 +426,7 @@ def parse_args(argv):
     p.add_argument("--app", default="broker:app", help="module:attribute of the ASGI app (default broker:app)")
     p.add_argument("--token", default="test-token")
     p.add_argument("--origins", default="*", help="ALLOWED_ORIGINS (default *)")
-    p.add_argument("--client", default="calm-1", help='"client" sent by admin edits (default calm-1)')
+    p.add_argument("--client", default="calm-2", help='"client" sent by admin edits (default calm-2)')
     p.add_argument("--env", action="append", default=[], metavar="NAME=VALUE", help="extra/override broker env")
     p.add_argument("--unset", action="append", default=[], metavar="NAME", help="remove a variable from the broker env")
     p.add_argument("--import-timeout", type=float, default=90.0)

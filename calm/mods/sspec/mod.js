@@ -157,8 +157,8 @@ function sspecStatPreview(statistic, readings) {
 }
 
 /* ------------------------------------------------------------ sheets */
-function sspecOpen(C, kind, data, draft) {
-  if (C.sheet()) C.pushSheet(kind, data, draft); else C.openSheet(kind, data, draft);
+function sspecOpen(C, kind, data, draft, again) {
+  if (C.sheet()) C.pushSheet(kind, data, draft, again); else C.openSheet(kind, data, draft, again);
 }
 /* accept { type, id } or a host / metric id */
 function sspecNormHost(C, ctx, host, maybeId) {
@@ -478,6 +478,7 @@ function sspecOpenMetric(C, ctx, host, kpiId) {
   host = sspecNormHost(C, ctx, host);
   /* a product KPI lives in the portfolio; everything else in this division's SPEC document */
   const pk = kpiId ? (sspecAK(ctx).find((k) => k.id === kpiId) || null) : null;
+  if (kpiId && !pk) return;
   /* fixed: a range metric saved with one end missing (direction range, no target) reopens as a range;
      today it reopens as "At least" and the next save quietly turns it into an up metric */
   const isRange = !!(pk && pk.direction === 'range');
@@ -495,7 +496,7 @@ function sspecOpenMetric(C, ctx, host, kpiId) {
     gates: pk && pk.gates ? pk.gates : '',
     notes: pk && pk.notes ? pk.notes : ''
   };
-  sspecOpen(C, 'sspec.metric', { hostType: host.type, hostId: host.id, kpiId: pk ? pk.id : '' }, d);
+  sspecOpen(C, 'sspec.metric', { hostType: host.type, hostId: host.id, kpiId: pk ? pk.id : '' }, d, pk ? (X, at) => sspecOpenMetric(X, at(), host, pk.id) : null);
 }
 
 function sspecSaveMetric(C, ctx) {
@@ -775,7 +776,7 @@ function sspecOpenOverride(C, ctx, kpiId) {
     target: own != null && typeof own !== 'object' ? String(own) : '',
     lo: own && typeof own === 'object' ? String(own.lo) : '',
     hi: own && typeof own === 'object' ? String(own.hi) : ''
-  });
+  }, (X, at) => sspecOpenOverride(X, at(), kpiId));
 }
 function sspecSaveOverride(C, ctx) {
   const sh = C.sheet();
@@ -849,6 +850,7 @@ function sspecPrimaryKpi(doc, krId) { return (doc.kpis || []).find((k) => k.host
 function sspecOpenSpec(C, ctx, krId) {
   const doc = ctx.doc;
   const kr = krId ? ((doc.keyResults || []).find((x) => x.id === krId) || null) : null;
+  if (krId && !kr) return;
   const pk = kr ? sspecPrimaryKpi(doc, kr.id) : null;
   const isRange = !!(pk && pk.direction === 'range');
   const hasRange = !!(isRange && pk.target && typeof pk.target === 'object');
@@ -866,7 +868,7 @@ function sspecOpenSpec(C, ctx, krId) {
     kpiStatistic: pk && pk.statistic ? pk.statistic : 'average',
     kpiReadCount: pk && pk.readCount != null && pk.readCount !== '' ? String(pk.readCount) : '',
     subKrs: K.clone(kr && kr.subKrs ? kr.subKrs : []) || []
-  });
+  }, kr ? (X, at) => sspecOpenSpec(X, at(), kr.id) : null);
 }
 function sspecSaveSpec(C, ctx) {
   const sh = C.sheet();
@@ -1004,7 +1006,7 @@ function sspecOpenSub(C, idx) {
   if (!parent || parent.kind !== 'sspec.spec') return;
   const ex = idx != null ? (parent.d.subKrs || [])[idx] : null;
   const k = (ex && ex.kpis && ex.kpis[0]) || null;
-  C.pushSheet('sspec.sub', { idx: idx == null ? -1 : idx }, {
+  C.pushSheet('sspec.sub', { idx: idx == null ? -1 : idx, was: ex ? JSON.stringify(ex) : '' }, {
     name: ex ? (ex.name || '') : '',
     weight: ex && ex.weight != null ? String(ex.weight) : '1',
     trackingType: ex ? (ex.trackingType === 'kpi' ? (k ? (k.targetType || k.type || 'demonstration') : 'demonstration') : 'percentage') : 'percentage',
@@ -1059,7 +1061,8 @@ function sspecSaveSub(C) {
     skr = { name: nm, weight: w, trackingType: 'kpi', progress: 0, kpis: [k] };
   }
   const subs = (below.d.subKrs || []).slice();
-  const idx = sh.data.idx;
+  const idx = SAFE.itemAt(subs, sh.data);   // where it is now: someone else's save may have moved it in the specification underneath
+  if (idx === -2) { C.sheetErr('Someone else deleted this while it was open, so it can’t be saved.'); return; }
   if (idx != null && idx >= 0 && idx < subs.length) subs[idx] = skr; else subs.push(skr);
   sheets[sheets.length - 2] = Object.assign({}, below, { d: Object.assign({}, below.d, { subKrs: subs }), err: '' });
   sheets.pop();
@@ -1317,3 +1320,10 @@ MODS.sspec = {
     });
   }
 };
+/* the editors' fields, for what someone else changes while they're open (kit/safe.js) */
+(function () {
+  const dir = (v) => ({ decrease: 'at most', range: 'between' }[v] || 'at least'), no = () => null;
+  SAFE.edit('sspec.metric', { name: ['name'], type: ['target type'], dir: ['direction', dir], target: ['target'], lo: ['low end'], hi: ['high end'], unit: ['unit'], statistic: ['statistic'], readCount: ['read count'], gates: ['gates'], notes: ['notes'] });
+  SAFE.edit('sspec.override', { linkType: ['link', no], priority: ['priority'], target: ['target'], lo: ['low end'], hi: ['high end'] });
+  SAFE.edit('sspec.spec', { statement: ['statement'], notes: ['notes'], trackingType: ['tracking type', no], progress: ['progress', (v) => Math.round(Number(v) || 0) + '%'], kpiType: ['target type'], kpiDir: ['direction', dir], kpiTarget: ['target'], kpiLo: ['low end'], kpiHi: ['high end'], kpiUnit: ['unit'], kpiStatistic: ['statistic'], kpiReadCount: ['read count'], subKrs: ['sub-key results', no] });
+})();

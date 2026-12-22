@@ -37,6 +37,7 @@
       <div class="row push g12">
         <!--@slot top-->
         <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="pill t-warn" title="{{sh.roTitle}}">{{sh.roLabel}}</span></sc-if>
+        <!--@include kit/part-newver.html-->
         <sc-if value="{{ui.isUpdating}}" hint-placeholder-val="{{false}}"><span class="upd-pill" role="status" data-k="updating">{{ui.updating}}</span></sc-if><sc-if value="{{ui.notUpdating}}" hint-placeholder-val="{{true}}"><span class="{{sh.save.cls}}" role="status"><sc-if value="{{sh.save.spin}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{sh.save.noSpin}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{sh.save.text}}</span></sc-if>
         <sc-if value="{{sh.save.showBtn}}" hint-placeholder-val="{{true}}"><button data-help="plan.save" class="btn sm" type="button" onClick="{{sh.save.click}}">Save</button></sc-if>
         <!--@slot help-top-->
@@ -119,6 +120,7 @@
 <sc-if value="{{ui.sheetOpen}}" hint-placeholder-val="{{false}}">
   <button data-help="none" class="sheet-scrim" type="button" aria-label="Close panel" onClick="{{sh.scrim}}"></button>
   <aside class="{{ui.sheetCls}}" role="dialog" aria-modal="true" aria-label="Editor" onKeyDown="{{sh.sheetKey}}">
+<!--@include kit/part-changed.html-->
     <sc-if value="{{sh.settings}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
         <div class="sh-title"><h2>Settings</h2><!--@if !live--><span class="sub"><!--@if practice-->These settings apply to this practice copy only.<!--@else-->These settings apply to this prototype only.<!--@endif--></span><!--@endif--></div>
@@ -166,8 +168,8 @@
           </div>
           <sc-if value="{{sh.settings.hasLast}}" hint-placeholder-val="{{false}}"><div class="sub">{{sh.settings.last}}</div></sc-if>
           <div class="row wrap g12">
-            <button data-help="plan.set.armMerge" class="btn sm" type="button" onClick="{{sh.settings.armMerge}}">Next save: conflict that merges</button>
-            <button data-help="plan.set.armFail" class="btn sm" type="button" onClick="{{sh.settings.armFail}}">Next save: conflict that can't merge</button>
+            <button data-help="plan.set.armMerge" class="btn sm" type="button" onClick="{{sh.settings.armMerge}}">Next save: someone saved first</button>
+            <button data-help="plan.set.armFail" class="btn sm" type="button" onClick="{{sh.settings.armFail}}">Next save: someone changed the same thing</button>
           </div>
           <sc-if value="{{sh.settings.armed}}" hint-placeholder-val="{{false}}">
             <div class="note t-warn"><span class="grow">{{sh.settings.armedText}}</span><button data-help="plan.set.disarm" class="btn xs" type="button" onClick="{{sh.settings.disarm}}">Cancel</button></div>
@@ -202,6 +204,7 @@
           </div>
         </section>
         <!--@slot settings-->
+<!--@include kit/part-version.html-->
         <!--@if !live--><section class="sh-sec">
           <h3>Sample data</h3>
           <div class="row"><button data-help="plan.set.reset" class="btn sm" type="button" onClick="{{sh.settings.reset}}">Restore the sample data</button></div>
@@ -234,6 +237,7 @@
 <!--@include kit/part-load.html-->
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
+<!--@include kit/part-notices.html-->
   <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
     <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
   </sc-for>

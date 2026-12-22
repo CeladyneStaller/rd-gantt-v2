@@ -63,7 +63,7 @@ const USAGE = (function () {
   function take() {
     const counts = sums(0), slots = sums(1);
     q = {}; n = 0;
-    return { client: 'calm-1', email: (C && C._hub && C._hub.email) || '', app: APP, src: where(), dev: device(), counts: counts, slots: slots };
+    return { client: NET.CLIENT, email: (C && C._hub && C._hub.email) || '', app: APP, src: where(), dev: device(), counts: counts, slots: slots };
   }
   function send(keepalive) {
     if (!C || !n) return null;

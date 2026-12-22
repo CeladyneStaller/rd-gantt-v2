@@ -29,12 +29,20 @@ s.step('opens on the Overview, signed in as the CTO, the key in hand (the sample
   s.clean('overview');
 });
 
+const LOSTW = (T) => (T.lost ? T.lost + ' more ' + (T.lost === 1 ? 'wasn’t' : 'weren’t') + ' saved. ' : '');
 s.step('Overview: the five tiles for the last 7 days, against the 7 before', () => {
   const w = U.period(TODAY, 7);
   const T = U.totals(rows(), ps(), w.from, w.to), P = U.totals(rows(), ps(), w.prevFrom, w.prevTo);
   const tiles = s.vals.sh.ov.tiles;
   s.eq('values', tileVals(tiles), [T.people + ' of ' + T.of, String(T.activeDays), H(T.minutes), String(T.saves), U.regulars(rows(), ps(), TODAY).length + ' of ' + T.of]);
-  s.eq('the week before', tiles.slice(0, 4).map((t) => t.sub.split(' the week before')[0]), [String(P.people), String(P.activeDays), H(P.minutes), String(P.saves)]);
+  s.eq('the week before', tiles.slice(0, 4).map((t) => t.sub.split(' the week before')[0]), [String(P.people), String(P.activeDays), H(P.minutes), LOSTW(T) + P.saves]);
+  /* what the pages couldn't save, by app, and why (December 21) */
+  const A = U.apps(rows(), ps(), TODAY, w.from, w.to), cell = (a) => s.vals.sh.ov.apps.find((x) => x.k === 'us-app-' + a.app);
+  s.eq('Not saved, each app', A.map((a) => cell(a).lost), A.map((a) => String(a.lost)));
+  s.eq('it adds up to the tile', A.reduce((n, a) => n + a.lost, 0), T.lost);
+  s.ok(T.lost > 0, 'the sample has some: ' + T.lost);
+  s.ok(A.every((a) => cell(a).lostTitle === (a.lost ? a.lost + ': someone else had just deleted, locked or ended what was being changed' : 'Every change was saved')), 'and why');
+  s.expect('Not saved');
   s.ok(tiles[2].sub.indexOf(H(T.medianMinutes) + ' each at the median') >= 0, 'the median person\'s time');
   s.eq('7 counted, Corey left out', T.of, 7);
   s.expect(s.vals.sh.ov.sub);

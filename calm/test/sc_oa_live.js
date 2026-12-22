@@ -246,7 +246,7 @@ step('plan: every division’s documents and the Orders document; writes the Ord
   s.click('Settings', { within: 'oa-pages' });
   s.eq('the picker is fixed to the Hub person', [s.vals.sh.settings.hub.fixed, s.vals.sh.settings.hub.value], [true, 'corey@celadyne.com']);
   s.ok(!s.has('Restore the sample data'), 'no sample data to restore');
-  s.expect('Build: calm-1 (Orders).');
+  s.expect('Build: calm-2 (Orders).');
   closeSheets(s);
   s.clean('loaded');
 });
@@ -334,7 +334,7 @@ step('Record shipment from a row saves to the Orders document only', async () =>
   const etag0 = B.state.orders.etag;
   await saveNow(s);
   const puts = B.puts();
-  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [['orders'], etag0, 'calm-1']);
+  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [['orders'], etag0, 'calm-2']);
   s.eq('the broker has the shipment', brokerOrd(1041).shipments.map((x) => [x.lines[0].qty, x.carrier || '']), [[20, 'FedEx Freight'], [20, 'UPS']]);
   s.eq('the row follows', s.vals.sh.tb.rows.find((r) => r.ref === 'PO-1041').shipped, '40 of 40 m²');
   s.eq('never the portfolio, Sales’ or the specifications', ['portfolio', 'BIZ-DIV-BD', 'SPEC-DIV-FC'].map((id) => B.puts(id).length), [0, 0, 0]);
@@ -635,7 +635,8 @@ step('two editors add an order for one customer at once (412): the later page’
   s.eq('on the broker: theirs as they gave it; this page’s order and its name moved on, in its history; the count the highest',
     [brokerOrd(1044).lines[0].made.names, mine && mine.lines[0].made.names, mine && mine.history.slice(-1)[0].what, B.doc('orders').numbering.customers['ridgeline power'].sn],
     ['CT-1 thru CT-2', 'CT-3', 'Serial number CT-1 was given to another order at the same time: now CT-3', 3]);
-  s.ok(toasts(s).indexOf('Saved, merged with a change another editor saved first. PO-1044 is now PO-1045: another order took its number. PO-1045’s CT-1 is now CT-3: another order was given that serial number at the same time.') >= 0, 'and it says so');
+  s.eq('and it says so, once each (December 21: a merge says nothing else)', toasts(s).filter((t) => /another|merged/i.test(t)), ['PO-1044 is now PO-1045: another order took its number.', 'PO-1045’s CT-1 is now CT-3: another order was given that serial number at the same time.']);
+  s.eq('nothing lost', (s.vals.ui.notices || []).length, 0);
   s.clean('412, serial numbers');
 });
 
@@ -836,6 +837,31 @@ step('usage: Orders counts its opening and each page chosen, by its code name', 
   s.click('Ship Out Samples', { within: 'oa-pages' });
   s.eq('Ship Out Samples counts as ship', tabs(), ['overview', 'ship']);
   s.ok(U.peek().counts.every((c) => !/PO-|Sawtooth|Ridgeline|Tamarack/.test(c.join(' '))), 'no order or customer in any count');
+});
+
+/* ------------------------------------------------------------------------ help writes nothing (help's patch 2, CONTRACT.md §10) */
+step('help writes nothing but this browser’s storage: no PUT, no /prefs, whatever is clicked in it; Guides links the practice copy', async () => {
+  const s = await boot(COREY);
+  await saveNow(s);
+  const n0 = B.log.length;
+  s.click('key:help.open');
+  ['guides', 'news', 'caps', 'page'].forEach((x) => s.click('key:help.sec.' + x));
+  s.click('key:help.sec.caps'); s.click('key:help.capsMine'); s.click('key:help.capsAll');
+  s.click('key:help.sec.guides');
+  s.eq('Guides links the practice copy beside the page, and each guide gains Practice this', [s.vals.help.sheet.practice && s.vals.help.sheet.practice.href, s.vals.help.sheet.guides[0].practice],
+    ['practice/orders_app.html', 'practice/orders_app.html?guide=' + s.ns.HELP.guidesFor()[0].id]);
+  s.click('key:help.guideStart', { nth: 0 });
+  s.ok(!!s.vals.help.guide, 'a guide started');
+  s.click('key:help.guideStop');
+  s.click('key:orders.nav.settings');
+  s.click('key:help.cards'); s.click('key:help.cards');
+  closeSheets(s);
+  s.advance(61000); await settle(s); s.flush(3000); await settle(s);
+  const sent = B.log.slice(n0).filter((x) => !(x.method === 'GET') && !(x.method === 'POST' && x.path === '/usage'));
+  s.eq('nothing written to the broker (Help opened is only counted, like any sheet)', sent.map((x) => x.method + ' ' + x.path), []);
+  s.eq('no /prefs asked or written', B.log.slice(n0).filter((x) => /^\/prefs/.test(x.path)).map((x) => x.method + ' ' + x.path), []);
+  s.ok(W.localStorage.getItem('rd_help_seen') != null && W.localStorage.getItem('rd_help_cards') == null, 'what it keeps is this browser’s: notes read, the cards back on');
+  s.clean('help writes nothing');
 });
 
 if (require.main === module) {

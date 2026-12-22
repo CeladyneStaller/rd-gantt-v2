@@ -1239,6 +1239,8 @@
     return out;
   }
   function keyResultScoreNow(krId, execDocs, raw) {
+    var kr0 = findKr(krId, execDocs), fin = kr0 ? finalOf(kr0.objectiveId, execDocs) : null;
+    if (fin && fin.krs && Object.prototype.hasOwnProperty.call(fin.krs, krId)) return finalPart(fin.krs[krId], raw);   // its objective closed with this score (December 21)
     var lk = okrKrParts(krId, execDocs, raw);           // layered OKRs: what the objectives under it count (December 7)
     if (lk) return lk.score;
     return keyResultOwnScore(krId, execDocs, raw);
@@ -1346,6 +1348,8 @@
     return out;
   }
   function objectiveScoreNow(objId, execDocs, raw) {
+    var fin = finalOf(objId, execDocs);
+    if (fin) return finalPart([fin.score, fin.raw], raw);   // closed: the score recorded when it ended (December 21)
     var krs = krsForObjective(objId, execDocs);
     var scores = [], anyScored = false;
     for (var i = 0; i < krs.length; i++) {
@@ -3168,6 +3172,81 @@
     return null;
   }
 
+  /* ---- a closed objective's final score (December 21; D-3, D-9) ----
+     Ending an objective records its score in its objectiveState record, beside the outcome, the day and the note:
+       score, raw      the objective's score, and without the partial check-in discount (null: it had none)
+       krs             { krId: [score, raw] }, each key result's
+       scoredDay       the day they were recorded; a record without it was written before final scores were kept
+     From then on every score of the objective and its key results is the recorded one, in every rollup, so an order that
+     ships or a KPI linked from elsewhere can't move a closed quarter's results. Reopening drops the record. */
+  function finalOf(objId, execDocs) {
+    if (!objId || !execDocs || typeof execDocs !== 'object') return null;
+    var bg = bagOf(execDocs), idx = bg && bg.finals;
+    if (!idx) {
+      idx = {};
+      for (var dv in execDocs) { if (!execDocs.hasOwnProperty(dv) || dv === PORTFOLIO_KEY) continue;
+        var st = (execDocs[dv] && execDocs[dv].objectiveState) || [];
+        for (var i = 0; i < st.length; i++) { var r = st[i]; if (r && r.scoredDay != null && (r.status === 'achieved' || r.status === 'abandoned')) idx[r.objectiveId] = r; }
+      }
+      if (bg) bg.finals = idx;
+    }
+    return Object.prototype.hasOwnProperty.call(idx, objId) ? idx[objId] : null;
+  }
+  function finalPart(pair, raw) {
+    var a = pair ? pair[0] : null, b = pair ? pair[1] : null, v = raw && b != null ? b : a;
+    return v == null || !isFinite(v) ? null : Number(v);
+  }
+  /* what ending the objective records, from its scores as they stand */
+  function finalScore(objId, execDocs, day) {
+    var out = { score: objectiveScore(objId, execDocs), raw: objectiveScore(objId, execDocs, true), krs: {}, scoredDay: day };
+    krsForObjective(objId, execDocs).forEach(function (k) { out.krs[k.id] = [keyResultScore(k.id, execDocs), keyResultScore(k.id, execDocs, true)]; });
+    return out;
+  }
+  /* the objectives a division's document has closed: { objectiveId: its end record } */
+  function closedIn(doc) {
+    var out = {};
+    ((doc && doc.objectiveState) || []).forEach(function (r) { if (r && (r.status === 'achieved' || r.status === 'abandoned')) out[r.objectiveId] = r; });
+    return out;
+  }
+  /* everything a division's document holds for one objective, its end record left out: what reading "read-only" covers
+     (moveObjectivePayload's reach, December 21) */
+  function objectiveData(doc, objId) {
+    doc = doc || {};
+    var out = {}, mine = function (x) { return !!x && x.objectiveId === objId; };
+    ['keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'risks', 'catchupPlans', 'stageGateSets', 'assumptions', 'issues', 'dependencies', 'planVersions'].forEach(function (k) { out[k] = (doc[k] || []).filter(mine); });
+    var kp = {}, sg = {};
+    out.kpis.forEach(function (k) { kp[k.id] = 1; }); out.stageGates.forEach(function (g) { sg[g.id] = 1; });
+    out.kpiUpdates = (doc.kpiUpdates || []).filter(function (u) { return u && kp[u.kpiId]; });
+    out.stageGateEdges = (doc.stageGateEdges || []).filter(function (e) { return e && (sg[e.fromGate] || sg[e.toGate]); });
+    ['gateMode', 'etbTrees', 'raidSeq'].forEach(function (k) { out[k] = doc[k] && Object.prototype.hasOwnProperty.call(doc[k], objId) ? doc[k][objId] : null; });
+    out.chainGatesByDate = {};
+    Object.keys(doc.chainGatesByDate || {}).forEach(function (g) { if (sg[g]) out.chainGatesByDate[g] = doc.chainGatesByDate[g]; });
+    return out;
+  }
+  /* doc with one objective's records as another copy has them, in their places among the rest (changes doc) */
+  function withObjectiveData(doc, from, objId) {
+    var was = objectiveData(doc, objId), is = objectiveData(from, objId);
+    Object.keys(is).forEach(function (k) {
+      if (Array.isArray(is[k])) {
+        var cur = doc[k] || [], mine = was[k], at = -1, out = [];
+        cur.forEach(function (x) { if (mine.indexOf(x) >= 0) { if (at < 0) at = out.length; } else out.push(x); });
+        Array.prototype.splice.apply(out, [at < 0 ? out.length : at, 0].concat(JSON.parse(JSON.stringify(is[k]))));
+        if (doc[k] || is[k].length) doc[k] = out;
+        return;
+      }
+      if (k === 'chainGatesByDate') {
+        if (!doc[k] && !Object.keys(is[k]).length) return;
+        doc[k] = doc[k] || {};
+        Object.keys(was[k]).forEach(function (g) { delete doc[k][g]; });
+        Object.keys(is[k]).forEach(function (g) { doc[k][g] = is[k][g]; });
+        return;
+      }
+      if (is[k] == null) { if (doc[k]) delete doc[k][objId]; return; }
+      doc[k] = doc[k] || {};
+      doc[k][objId] = JSON.parse(JSON.stringify(is[k]));
+    });
+    return doc;
+  }
   function objectiveEndState(objectiveState, objId){
     var arr = objectiveState || [];
     for (var i=0;i<arr.length;i++){ var r=arr[i]; if(r && r.objectiveId===objId && (r.status==='achieved'||r.status==='abandoned')) return r; }
@@ -5480,7 +5559,7 @@
     validateClassification: validateClassification,
     sliceScore: sliceScore,
     cascade: cascade,
-    activeCatchupPlan: activeCatchupPlan, catchupEntry: catchupEntry, objectiveEndState: objectiveEndState,
+    activeCatchupPlan: activeCatchupPlan, catchupEntry: catchupEntry, objectiveEndState: objectiveEndState, finalOf: finalOf, finalScore: finalScore, closedIn: closedIn, objectiveData: objectiveData, withObjectiveData: withObjectiveData,
     planRevision: planRevision, planRevisionDay: planRevisionDay,
     planVersionsOf: planVersionsOf, latestPlanVersion: latestPlanVersion,
     nextPlanVersionNumber: nextPlanVersionNumber, capturePlanSnapshot: capturePlanSnapshot,

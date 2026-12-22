@@ -808,15 +808,15 @@ function SSPEC_open(s, kpiId) { s.c.renderVals(); const ctx = s.c.ctx; const k =
     s.eq('banner dismissed', s.vals.sh.banner, null);
     s.click('Close');
   });
-  s.step('save conflict (412): reload, your last change is lost', () => {
+  s.step('a teammate saved first (412): the two merge', () => {
     s.type('New reading for Specific energy, in kWh/kg', '50');
     s.click('Post', { within: 'KPI-EL-1-1-2-1' });
     s.ok(docOf(s).kpiUpdates.some((u) => u.value === 50), 'my reading is there');
     s.click('Settings');
     s.click('Simulate a save conflict');
-    s.ok(!docOf(s).kpiUpdates.some((u) => u.value === 50), 'my unsaved reading is gone');
-    s.expect('Another editor saved first — reloaded; re-apply your change.');
-    s.eq('save state', s.vals.ui.saveText, 'Reloaded after a conflict');
+    s.ok(docOf(s).kpiUpdates.some((u) => u.value === 50), 'my unsaved reading is kept');
+    s.expect('Updated from another editor.');
+    s.eq('saved, and nothing was lost', [s.vals.ui.saveText, (s.c.state.notices || []).length], ['Saved just now', 0]);
   });
   s.step('connection lost, then back', () => {
     s.click('Settings');

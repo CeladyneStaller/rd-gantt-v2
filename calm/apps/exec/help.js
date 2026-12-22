@@ -30,14 +30,15 @@ HELP.words({
   /* the objective */
   'exec.owner': { label: 'An owner', does: 'List only this person’s objectives in the sidebar. Click again to show everyone’s.', page: 'overview', group: 'The objective' },
   'exec.planning': { label: 'Planning', does: 'Open this objective in Planning, where its owners, quarter and planned window are set.', page: 'overview', group: 'The objective' },
-  'exec.end': { label: 'End objective', does: 'Close this objective as achieved or abandoned. Its schedule freezes, so its delays stop running into the next quarter. You can reopen it.', who: 'edit',
+  'exec.end': { label: 'End objective', does: 'Close this objective as achieved or abandoned. Its score is recorded as final, its schedule freezes and its whole page becomes read-only. You can reopen it.', who: 'owner',
     find: 'close an objective, finish an objective, abandon', page: 'overview', group: 'The objective' },
-  'exec.reopen': { label: 'Reopen', does: 'Open an ended objective again, so its schedule and score run as before.', who: 'edit', page: 'overview', group: 'The objective' },
+  'exec.reopen': { label: 'Reopen', does: 'Open an ended objective again, so it can be changed and its schedule and score run as before. Its final score is dropped: ending it again records a new one.', who: 'owner', page: 'overview', group: 'The objective' },
+  'exec.recordFinal': { label: 'Record as final', does: 'Keep today’s score as this objective’s final score. It ended before final scores were recorded, so its score could still move; after this, nothing changes it until it’s reopened.', who: 'owner', page: 'overview', group: 'The objective' },
   'exec.revise': { label: 'Revise', does: 'Revise the plan: re-date, add or remove stage-gates and whole workstreams, change their targets and details, then commit it as the next version. Earlier versions stay in Plan history.', who: 'edit',
     page: 'overview', group: 'The objective',
     sales: { label: 'Build revised plan', does: 'Commit new dates for the unfinished gates. A committed gate’s commitment moves to its new date.' } },
-  'exec.endOutcome': { label: 'Achieved or abandoned', does: 'Say how the objective ended. It shows in its head and in Planning.', who: 'edit' },
-  'exec.endSave': { label: 'End objective', does: 'End the objective with the outcome you picked. Its schedule freezes; you can reopen it.', who: 'edit' },
+  'exec.endOutcome': { label: 'Achieved or abandoned', does: 'Say how the objective ended. It shows in its head and in Planning.', who: 'owner' },
+  'exec.endSave': { label: 'End objective', does: 'End the objective with the outcome you picked, and record its final score. Its page is read-only until it’s reopened.', who: 'owner' },
 
   /* the tabs, and a link to one of them */
   'exec.tab.overview': { label: 'Overview', does: 'One table of everything in this objective, its key results, stage-gates, tiles and risks, with what needs attention first.', page: 'overview', group: 'Tabs' },
@@ -64,8 +65,8 @@ HELP.words({
   'exec.set.openLink': { label: 'Open a link', does: 'Build a link that opens the app at a division, quarter, product, objective or owner.' },
   'exec.set.goOffline': { label: 'Go offline', does: 'Sample only: act as if the connection dropped. Changes are kept here until you come back online.' },
   'exec.set.goOnline': { label: 'Back online', does: 'Sample only: come back online. Changes kept while offline save now.' },
-  'exec.set.conflict': { label: 'Back online after a teammate saved', does: 'Sample only: come back online as if a teammate had saved the same document meanwhile. Their version wins and your offline changes are discarded.',
-    off: 'Make a change while offline first: then there’s something for the conflict to discard.' },
+  'exec.set.conflict': { label: 'Back online after a teammate saved', does: 'Sample only: come back online as if a teammate had saved the same document meanwhile. Your offline changes merge with theirs, and a message says what was replaced or couldn’t be saved.',
+    off: 'Make a change while offline first: then there’s something to merge.' },
   'exec.set.teammate': { label: 'Receive a teammate’s change', does: 'Sample only: load a change as if a teammate had just saved one, to see how it shows up here.',
     off: 'Not while offline: come back online first.' },
   'exec.set.recoverScan': { label: 'Recover stranded execution data', does: 'Look for key results, KPIs, gates, boards or a logic tree left in another division’s document after their objective moved, and list them before anything moves.',
@@ -258,7 +259,7 @@ HELP.guide('exp-add', {
    Show me rings (or @<data-k> for a part of the page); `apps` narrows an item to the apps it's true in. */
 HELP.caps('The objective', [
   { text: 'See an objective’s score, pace and schedule at a glance, with what needs attention', where: 'The objective’s head', who: 'all', since: '2026-11-03', key: '@score-panel' },
-  { text: 'End an objective as achieved or abandoned, and reopen it', where: 'End objective', who: 'edit', since: '2026-11-03', key: 'exec.end' },
+  { text: 'End an objective as achieved or abandoned, with its final score, and reopen it', where: 'End objective', who: 'owner', since: '2026-11-03', key: 'exec.end' },
   { text: 'Put an objective under another so it counts toward that objective’s key result', where: 'Put it under another objective…', who: 'okr', since: '2026-12-07', key: 'xokr.putUnder' },
   { text: 'List objectives by division, quarter, product or owner', where: 'Sidebar', who: 'all', since: '2026-11-03', key: 'exec.side.division' },
   { text: 'See everything in the objective in one table, with what needs attention first', where: 'Overview › Needs attention', who: 'all', since: '2026-11-03', key: 'review.need' },

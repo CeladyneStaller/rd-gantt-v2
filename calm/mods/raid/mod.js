@@ -198,7 +198,8 @@ const RAID = {
   open(C, ctx, k, id, pre) {
     const x = RD.raidFind(ctx.doc, k, id);
     C.closeMenus();
-    C.openSheet('raid.item', { k: k, id: id }, Object.assign(RAID.draftOf(k, x), pre || {}));
+    if (!x && id) return;
+    C.openSheet('raid.item', { k: k, id: id }, Object.assign(RAID.draftOf(k, x), pre || {}), (X, at) => RAID.open(X, at(ctx.objId), k, id));
   },
   draftOf(k, x) {
     const iso = (d) => (d == null ? '' : F.iso(d));
@@ -226,7 +227,11 @@ const RAID = {
   },
   wrong(C, ctx, a, push) {
     C.closeMenus();
-    C[push ? 'pushSheet' : 'openSheet']('raid.wrong', { aid: a.aid }, { learned: '', follow: 'issue', why: '' });
+    const x = RD.raidFind(ctx.doc, 'a', a.aid);
+    if (!x) return;
+    /* given: that someone else settled it while this was open (kit/safe.js) */
+    const given = x.status === 'wrong' || x.status === 'holds' ? 'marked ' + (x.status === 'wrong' ? 'proved wrong' : 'as holding') + (x.decidedBy ? ' by ' + F.name(x.decidedBy) : '') + (x.outcome ? ' (“' + SAFE.clip(x.outcome, 60) + '”)' : '') : '';
+    C[push ? 'pushSheet' : 'openSheet']('raid.wrong', { aid: a.aid }, { learned: '', follow: 'issue', why: '', given: given }, (X, at) => RAID.wrong(X, at(ctx.objId), a, push));
   },
   /* an issue: in progress, or open again (its resolution goes: it did not hold) */
   issueStatus(C, ctx, it, status) {
@@ -477,6 +482,7 @@ function raidItemVM(C, ctx, sh) {
   const k = sh.data.k, id = sh.data.id, d = sh.d, today = ctx.today, D = C.D;
   const x = id ? RD.raidFind(ctx.doc, k, id) : null;
   if (id && !x) return { gone: true, title: 'Gone', sub: 'This ' + RAID_WORD[k] + ' was deleted.' };
+  if (!ctx.obj) return { gone: true, title: 'Gone', sub: 'Its objective isn’t on this page any more.' };
   const vm = { gone: false, isA: k === 'a', isI: k === 'i', isD: k === 'd', title: x ? F.cap(RAID_WORD[k]) + ' ' + RAID.tag(k, x) : 'New ' + RAID_WORD[k], sub: ctx.obj.statement,
     people: RAID.people(C, ctx, d.owner), owner: d.owner, onOwner: C.bindDraft('owner'),
     canDel: !!x, del: () => RAID.del(C, ctx, k, x), delLabel: 'Delete ' + RAID_WORD[k] };
@@ -742,3 +748,9 @@ function raidItemDep(C, id) {
 ITEMS.kind('asm', { label: 'Assumption', build: raidItemAsm });
 ITEMS.kind('iss', { label: 'Issue', build: raidItemIss });
 ITEMS.kind('dep', { label: 'Dependency', build: raidItemDep });
+SAFE.edit('raid.wrong', { given: SAFE.given('already settled'), learned: null, follow: null, why: null });
+SAFE.edit('raid.item', (function () {   // the fields, for what someone else changes while an entry is open (kit/safe.js)
+  const d = (l) => [l, SAFE.day], w = (l) => [l, SAFE.people];
+  return { text: ['assumption'], rides: ['what rides on it'], owner: w('owner'), checkBy: d('check-by date'), how: ['how it will be checked'], title: ['issue'], detail: ['detail'], priority: ['priority'], target: d('target date'), status: ['status'], next: ['next step'],
+    blocks: ['what it blocks', () => null], from: null, resolution: ['resolution'], what: ['dependency'], srcKind: null, srcObj: ['objective it comes from', () => null], srcGate: ['stage-gate it comes from', () => null], srcName: ['who it comes from'], srcPromised: d('promised date'), neededBy: d('needed-by date'), note: ['note'] };
+})());

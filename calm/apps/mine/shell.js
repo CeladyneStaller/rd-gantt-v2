@@ -582,7 +582,15 @@ function mineArranged(C, ctx) {
   return C.memo('mine.arr', () => {
     const dims = mineGbOf(C.state.mine_gb), sort = mineSortOf(C.state.mine_sort);
     const fx = mineFx(C, ctx);
-    const A = MINE.arrange(C.D, ctx.entries, dims, { me: ctx.me ? ctx.me.email : '', cmpObj: mineObjCmp(sort, fx), cmpGrp: mineGrpCmp(C, ctx, sort, fx) });
+    const opt = { me: ctx.me ? ctx.me.email : '', cmpObj: mineObjCmp(sort, fx), cmpGrp: mineGrpCmp(C, ctx, sort, fx) };
+    const A = MINE.arrange(C.D, ctx.entries.filter((e) => ctx.still.indexOf(e) < 0), dims, opt);
+    /* what is still open from earlier quarters goes on top, a group a quarter, the oldest first, grouped inside as the rest */
+    K.uniq(ctx.still.map((e) => e.o.quarter)).sort(mineQSort).reverse().forEach((q) => {
+      const es = ctx.still.filter((e) => e.o.quarter === q), top = 'still:' + q, B = MINE.arrange(C.D, es, dims, opt);
+      const pre = (g) => { g.key = top + '/' + g.key; g.path = [top].concat(g.path); (g.kids || []).forEach(pre); (g.subs || []).forEach(pre); };
+      B.groups.forEach(pre);
+      A.groups.unshift({ dim: 'still', val: q, path: [top], key: top, entries: es, kids: B.groups.length ? B.groups : null, init: null, divId: '' });
+    });
     return { dims: dims, sort: sort, groups: A.groups, flat: A.flat };
   });
 }
@@ -646,6 +654,7 @@ function mineGrpLabel(C, ctx, g) {
     const find = (list, id) => (list || []).find((x) => x && x.id === id) || null;
     const nm = (x, id) => (x ? x.name || x.id : id);
     const tag = mineDimWord(g.dim);
+    if (g.dim === 'still') return { tag: 'Still open', name: 'From ' + mineQLabel(v), sub: 'The quarter is over. End each one, or have it moved in Planning.' };
     if (g.dim === 'project') return { tag: tag, name: g.init ? g.init.name || g.init.id : 'No project', sub: '' };
     if (g.dim === 'division') {
       const d = find(P.divisions, v);
@@ -854,14 +863,37 @@ function APP_CTX(C) {
   const cur = F.qOfDay(D.today);
   const qs = K.uniq(MINE.quarters(all).concat([cur])).sort(mineQSort);
   const when = S.mine_q === '' || S.mine_q === '*' || qs.indexOf(S.mine_q) >= 0 ? S.mine_q : cur;
-  const entries = when === '*' ? all : all.filter((e) => MINE.inWhen(D, e.o, (D.docs || {})[e.docKey] || null, when));
+  const listed = when === '*' ? all : all.filter((e) => MINE.inWhen(D, e.o, (D.docs || {})[e.docKey] || null, when));
+  /* Still open (December 21, D-4): while nobody has picked a quarter, what is still open from earlier ones comes first,
+     each until it is ended or moved to a later quarter in Planning */
+  const picked = S.mine_q === '' || S.mine_q === '*' || qs.indexOf(S.mine_q) >= 0, nowQ = mineParseQ(cur);
+  const still = picked || !nowQ ? [] : all.filter((e) => { const q = mineParseQ(e.o.quarter), doc = (D.docs || {})[e.docKey]; return !!q && q.end < nowQ.start && !(doc && RD.objectiveEndState(doc.objectiveState, e.o.id)); });
+  const entries = still.concat(listed.filter((e) => still.indexOf(e) < 0));
   const sim = S.sim || {};
   return {
     app: APP, today: D.today, nowMs: C.now(), P: P, divs: P.divisions || [], loaded: loaded,
     me: W.me, lead: W.lead, top: W.top, choice: W.choice, teamDivs: W.teamDivs, view: view, when: when, quarters: qs,
-    allEntries: all, entries: entries, groups: MINE.group(D, entries),
+    allEntries: all, entries: entries, still: still, groups: MINE.group(D, entries),
     ro: C.isRo(), hub: !!sim.hub, offline: !!sim.offline
   };
+}
+/* "Q4 2026", "Q3 2026 and Q4 2026": the quarters the still-open objectives are from */
+function mineStillFrom(ctx) { return F.list(K.uniq(ctx.still.map((e) => e.o.quarter)).sort(mineQSort).map((q) => mineQLabel(q))); }
+/* This page is about many objectives, so each is asked about on its own: one that has ended is drawn, and answers, as on
+   the read-only view (December 21, D-10). The modules get the page with those answers changed; the rest is the page */
+function mineCx(C, octx) {
+  if (!octx.ended || C.state.ro) return C;
+  const id = octx.objId, no = () => { C.toast(SAFE.endedText(C, id), 'info'); return false; };
+  const own = { isClosed: () => id, isRo: () => true, roWhy: () => SAFE.endedText(C, id), guard: no, mutate: (fn, opts) => (opts && opts.allowRo ? C.mutate(fn, opts) : no()) };
+  return new Proxy(C, {
+    get: (t, k) => { if (Object.prototype.hasOwnProperty.call(own, k)) return own[k]; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set: (t, k, v) => { t[k] = v; return true; }
+  });
+}
+/* a sheet about an ended objective, opened from here (kit/core.js isClosed); an order's own sheets are about the order */
+function APP_CLOSED(C) {
+  const s = C.sheet ? C.sheet() : null, id = s && s.data && !/^ord\./.test(s.kind) ? s.data.objId || '' : '';
+  return id && SAFE.endOf(C, id) ? id : '';
 }
 /* the context the modules read for one objective: the fields Execution's shell gives them (apps/exec/shell.js),
    for that objective's division and document */
@@ -877,7 +909,7 @@ function mineOctx(C, ctx, ent) {
       app: APP, kind: MINE.kindOf(P, divId), today: today, nowMs: C.now(), P: P, divs: ctx.divs, div: div, divId: divId,
       docKey: ent.docKey, doc: doc, em: em, spec: D.spec,
       allObjs: (P.objectives || []).filter((x) => x && x.divisionId === divId), all: false, sideObjs: [], objs: [],
-      obj: o, objId: o.id, end: end, ended: !!end, ro: ctx.ro, tab: 'overview', view: '', loaded: true,
+      obj: o, objId: o.id, end: end, ended: !!end, ro: ctx.ro || !!end, tab: 'overview', view: '', loaded: true,
       unit: div && div.unitId ? (P.units || []).find((u) => u.id === div.unitId) || null : null,
       f: { quarter: '', product: '', owner: '' },
       casc: () => C.memo('mine.casc:' + divId, () => { try { return RD.cascade(P, em, today); } catch (e) { return null; } }),
@@ -1076,7 +1108,7 @@ function mineSetNode(C, ctx, g, fx) {
   g.entries.forEach((e) => { const f = fx.get(e); if (f) cnt[f.w.word] = (cnt[f.w.word] || 0) + 1; });
   const words = MINE_OBJ_ORDER.filter((w) => cnt[w]).map((w) => cnt[w] + ' ' + w.toLowerCase());
   const row = {
-    hasTag: true, tagCls: 'tag', tagText: lab.tag,
+    hasTag: true, tagCls: g.dim === 'still' ? 'tag mine-still' : 'tag', tagText: lab.tag,
     name: lab.name, sub: lab.sub, hasSub: !!lab.sub,
     owners: lab.emails ? mineAvatars(C, lab.emails) : [],
     score: F.score(sc), hasScore: sc != null,
@@ -1102,6 +1134,7 @@ function mineArrNodes(C, ctx, A, fx) {
 function mineObjNode(C, ctx, ent) {
   const o = ent.o;
   const octx = mineOctx(C, ctx, ent);
+  C = mineCx(C, octx);
   const doc = octx.doc, em = octx.em, td = ctx.today;
   const me = ctx.me ? ctx.me.email : '';
   const sc = RD.objectiveScore(o.id, em);
@@ -1160,7 +1193,7 @@ function mineObjNode(C, ctx, ent) {
   if (out && tc.inherited) bits.unshift(tc.status === 'dropped' ? 'Dropped with its project: not in ' + appWord : 'Tentative with its project: not in ' + appWord + ' until it’s committed');
   else if (out && tc.status === 'dropped') bits.unshift('Dropped in Planning: kept on record, outside every score, not in ' + appWord);
   else if (out) bits.unshift('Tentative: ' + (TENT.restsOn(tc.rec) || 'it rests on a decision') + '. Outside rollups and not in ' + appWord + ' until it’s committed');
-  const link = out ? null : mineObjLink(C, o, octx.kind, octx.ro);
+  const link = out ? null : mineObjLink(C, o, octx.kind, ctx.ro);
   const tag = out && !tc.inherited ? (tc.status === 'dropped' ? ['tag dropped', 'Dropped objective'] : ['tag tent', 'Tentative objective']) : ['tag', 'Objective'];
   const row = {
     hasTag: true, tagCls: tag[0], tagText: tag[1],
@@ -1201,7 +1234,7 @@ function mineGroupLink(C, octx, type) {
   const app = biz ? 'Sales' : 'Execution';
   const what = 'the ' + (type === 'risk' ? 'RAID log' : MINE_GROUPS[type]) + (LIVE && v[0] === 'view' ? ' view' : ' tab');   // risks: the RAID log tab (December 5)
   return {
-    href: LIVE ? page + '?objective=' + encodeURIComponent(octx.objId) + '&' + v[0] + '=' + v[1] + (octx.ro ? '&readonly' : '') : page,
+    href: LIVE ? page + '?objective=' + encodeURIComponent(octx.objId) + '&' + v[0] + '=' + v[1] + (C.state.ro ? '&readonly' : '') : page,
     target: LIVE ? '_blank' : '', rel: LIVE ? 'noopener' : '',
     title: 'Open ' + what + ' in ' + app + (LIVE ? ', in a new tab' : ''),
     go: LIVE ? null : () => C.handoff({ app: biz ? 'sales' : 'exec', objective: octx.objId, tab: v[1] })
@@ -1376,7 +1409,7 @@ function mineValueBtn(C, ctx, row, k, spec) {
     };
     return;
   }
-  if (ctx.ro) { Object.assign(row, { lineStatic: true, lineVal: spec.text }); return; }
+  if (C.isRo()) { Object.assign(row, { lineStatic: true, lineVal: spec.text }); return; }
   Object.assign(row, {
     valItem: spec.kind === 'pct' ? 'kr:' + spec.krId : 'mstep:' + spec.krId + '/' + spec.stepId, valAct: spec.kind === 'pct' ? 'Click to type a new %' : 'Click to type its %',
     lineBtn: true, btnCls: 'kpi-val review-val', btnAria: 'Update ' + spec.label + ', % complete', btnTitle: 'Click to update', btnExp: null, btnText: spec.text,
@@ -1403,7 +1436,7 @@ function mineCommitEdit(C, how) {
   C.mutate((D) => {
     const doc = (D.docs || {})[ed.docKey];
     const kr = doc && (doc.keyResults || []).find((x) => x && x.id === ed.krId);
-    if (!kr) return false;
+    if (!kr || SAFE.refuse(C, kr.objectiveId)) return false;   // ended while it was being typed
     if (ed.kind === 'pct') { if (kr.progress != null && Number(kr.progress) === v) return false; kr.progress = v; return true; }
     const st = (kr.steps || []).find((x) => x && x.id === ed.stepId);
     if (!st || st.orderId || Number(st.completion) === v) return false;   // a step from an order follows it
@@ -1899,8 +1932,13 @@ function mineRollFacts(C, ctx) {
   return C.memo('mine.roll', () => {
     const td = ctx.today;
     const clock = minePaceClock(ctx);
+    /* the panel is about its own quarter: what is still open from an earlier one is judged by that quarter's own clock, and
+       isn't in the panel's figures (counting it made a Q4 objective at 52 look on track in week 1 of Q1) */
+    const clock0 = clock;
     return ctx.entries.map((ent) => {
       const o = ent.o;
+      const oq = ctx.still.indexOf(ent) >= 0 ? mineParseQ(o.quarter) : null;
+      const clock = oq ? { start: oq.start, end: oq.end, td: td, label: oq.label, e: 100 } : clock0;
       const octx = mineOctx(C, ctx, ent);
       const doc = octx.doc, em = octx.em;
       const sc = RD.objectiveScore(o.id, em);
@@ -2162,7 +2200,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     const bar = !open && !!win;
     rows.push({
       k: 'tlp:' + g.key, item: 'group:' + g.key, kindText: lab.tag || '', cls: 'mine-tlrow is-grp ' + (isP ? 'is-proj' : 'is-set') + (depth ? '' : ' is-top'), isGrp: true, isProj: isP, isObj: false, name: name,
-      padStyle: '--lv: ' + depth, tagCls: isP ? 'tag mine-ptag' : 'tag', tagText: lab.tag,
+      padStyle: '--lv: ' + depth, tagCls: isP ? 'tag mine-ptag' : g.dim === 'still' ? 'tag mine-still' : 'tag', tagText: lab.tag,
       caretCls: 'mine-car' + (open ? ' open' : ''), caretExp: open ? 'true' : 'false', caretLabel: (open ? 'Fold ' : 'Open ') + name,
       toggle: () => C.setState({ mine_tl: Object.assign({}, C.state.mine_tl || {}, { [g.key]: !open }) }),
       count: open ? '' : F.plural(gents.length, 'objective'), hasCount: !open,
@@ -2193,7 +2231,12 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
 function mineRollVM(C, ctx, dueCount) {
   const R = mineRollFacts(C, ctx);
   const clock = minePaceClock(ctx);
-  return { score: mineScoreVM(C, ctx, R, dueCount, clock), tl: mineTimelineVM(C, ctx, R, mineArranged(C, ctx), clock, mineFx(C, ctx)) };
+  const st = ctx.still.length, sv = mineScoreVM(C, ctx, R.filter((r) => ctx.still.indexOf(r.ent) < 0), dueCount, clock);
+  if (st) {
+    sv.hasLeft = true;
+    sv.leftText = 'Without the ' + (st === 1 ? 'one' : st) + ' still open from ' + mineStillFrom(ctx) + ', listed below';
+  }
+  return { score: sv, tl: mineTimelineVM(C, ctx, R, mineArranged(C, ctx), clock, mineFx(C, ctx)) };
 }
 
 /* ------------------------------------------------------------- the rows on screen */
@@ -2269,7 +2312,7 @@ function mineLede(C, ctx) {
   const own = ctx.entries.filter((e) => e.own).length;
   const others = ctx.entries.filter((e) => !e.full);
   const bits = [];
-  if (own) bits.push(own === 1 ? 'the objective you own' : 'the ' + own + ' objectives you own');
+  if (own) bits.push((own === 1 ? 'the objective you own' : 'the ' + own + ' objectives you own') + (ctx.still.length ? ', ' + (ctx.still.length === own ? 'still' : ctx.still.length + ' of them still') + ' open from ' + mineStillFrom(ctx) : ''));
   if (others.length) {
     let exps = 0, tiles = 0;
     others.forEach((e) => { exps += e.exps.length; tiles += e.tiles.length; });
@@ -2475,7 +2518,7 @@ function mineSettingsVM(C, ctx) {
     roHint: roByLink ? 'This page was opened with ?readonly, so it stays read-only. Open it without ?readonly to edit.' : 'The view a link with ?readonly opens: nothing saves and values are not buttons.',
     toggleRo: (e) => { if (!roByLink) set({ ro: mineChecked(e, !C.state.ro), mine_edit: null, kpi_ed: null }); },
     hub: C.viewerVM(),
-    build: LIVE ? 'Build: ' + NET.CLIENT + ' (My Projects).' : 'Build: ' + MINE_BUILD + ' (My Projects board, sample data of ' + F.dayY(C.D.today) + ').',
+    build: LIVE ? VER.line(C) || 'Build: ' + NET.CLIENT + ' (My Projects).' : 'Build: ' + MINE_BUILD + ' (My Projects board, sample data of ' + F.dayY(C.D.today) + ').',
     reset: LIVE ? null : () => C.confirm({ title: 'Restore the sample data?', body: 'Every change you made in this prototype is discarded.', ok: 'Restore', danger: true, onOk: () => C.resetData() })
   };
 }
@@ -2489,3 +2532,5 @@ ITEMS.kind('group', { label: 'Group' });
    score leaves it out, with every initiative under it) */
 function mineInitName(P, id) { const i = (P.initiatives || []).find((x) => x && x.id === id); return i ? i.name || i.id : id || ''; }
 function mineOwnOut(P, id) { const t = TENT.of(P, 'initiative', id); return !t.inherited && (t.status === 'tentative' || t.status === 'dropped'); }
+/* the context for one objective outside a drawing (kit/core.js rebaseSheets): its own division's */
+function APP_CTX_FOR(C, ctx, objId) { const e = (ctx.allEntries || []).find((x) => x.o && x.o.id === objId); return e ? mineOctx(C, ctx, e) : null; }

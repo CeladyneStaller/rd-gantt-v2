@@ -52,9 +52,9 @@ function reply(status, data) {
   return { status: status, ok: status >= 200 && status < 300, json: () => (data === undefined ? Promise.reject(new SyntaxError('no body')) : Promise.resolve(clone(data))) };
 }
 const B = {
-  token: TOKEN, seq: 0, state: {}, users: [], prefs: {}, analysis: { schema: 2, runs: [] }, log: [], rules: [], foreign: [],
+  token: TOKEN, seq: 0, state: {}, users: [], prefs: {}, analysis: { schema: 2, runs: [] }, log: [], answers: [], rules: [], foreign: [],
   reset(docs, users) {
-    this.seq = 0; this.state = {}; this.prefs = {}; this.log = []; this.rules = []; this.token = TOKEN;
+    this.seq = 0; this.state = {}; this.prefs = {}; this.log = []; this.answers = []; this.rules = []; this.token = TOKEN;
     this.users = clone(users || []);
     Object.keys(docs).forEach((id) => this.put(id, docs[id]));
   },
@@ -119,7 +119,7 @@ const B = {
   }
 };
 /* no real request can leave this process */
-const fakeFetch = (url, opts) => B.handle(url, opts);
+const fakeFetch = (url, opts) => { const n = B.log.length, p = B.handle(url, opts), e = B.log[n]; return p.then((r) => { if (e) B.answers.push({ method: e.method, id: e.id, status: r.status }); return r; }); };
 global.fetch = fakeFetch;
 
 /* ------------------------------------------------------------------ the sample, as broker documents */
@@ -625,7 +625,7 @@ step('Open a link leaves out a quarter the page picked by itself', async () => {
 });
 
 /* ------------------------------------------------------------------------ 5. saving through the UI */
-step('a reading posted in the UI is saved: PUT of this division\'s document, client calm-1', async () => {
+step('a reading posted in the UI is saved: PUT of this division\'s document, client calm-2', async () => {
   const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
   const etag0 = B.state[K_.key].etag, v0 = B.state[K_.key].version;
   s.click('Record readings');
@@ -639,7 +639,7 @@ step('a reading posted in the UI is saved: PUT of this division\'s document, cli
   const puts = B.puts();
   s.eq('one write, to ' + K_.key, puts.map((x) => x.id), [K_.key]);
   const put = puts[0] || {};
-  s.eq('If-Match the loaded etag, client calm-1', [put.ifMatch, put.body && put.body.client], [etag0, 'calm-1']);
+  s.eq('If-Match the loaded etag, client calm-2', [put.ifMatch, put.body && put.body.client], [etag0, 'calm-2']);
   const r = ((put.body && put.body.doc && put.body.doc.kpiUpdates) || []).filter((u) => u.kpiId === K_.kpiId).slice(-1)[0] || {};
   s.eq('the reading is in the written document', [r.value, r.by], [Number(K_.kpiValue), 'corey@celadyne.com']);
   s.eq('the broker has it', B.state[K_.key].version, v0 + 1);
@@ -666,7 +666,7 @@ step('the plan lock: Revise OKR on a locked objective saves its division’s doc
   s.click(s.vals.plk.shRv.commitLabel);
   await saveNow(s);
   const puts = B.puts();
-  s.eq('one write, to ' + K_.key + ', by calm-1', puts.map((x) => [x.id, x.body && x.body.client]), [[K_.key, 'calm-1']]);
+  s.eq('one write, to ' + K_.key + ', by calm-2', puts.map((x) => [x.id, x.body && x.body.client]), [[K_.key, 'calm-2']]);
   const vs = RD.planVersionsOf(puts[0].body.doc, K_.objA);
   s.eq('the Locked version from its record, then Key results', vs.slice(n0).map((v) => [v.kind, v.reason, v.committedBy]), [['lock', 'Freeze for the review', 'corey@celadyne.com'], ['okr', 'A live revision', 'corey@celadyne.com']]);
   s.click(s.vals.plk.head.label);
@@ -693,7 +693,7 @@ if (!SALES) {
     const s = await boot({ search: '?objective=' + Q, hub: 'corey@celadyne.com', docs: docs });
     await saveNow(s);
     const puts = B.puts();
-    s.eq('one write, Electrolyzer’s document, by calm-1', puts.map((x) => [x.id, x.body && x.body.client]), [['EXEC-DIV-EL', 'calm-1']]);
+    s.eq('one write, Electrolyzer’s document, by calm-2', puts.map((x) => [x.id, x.body && x.body.client]), [['EXEC-DIV-EL', 'calm-2']]);
     const g = puts[0] && puts[0].body.doc.stageGates.find((x) => x.id === SGA5);
     s.eq('SG-A5 passed on load, today, automatically', g && [g.actualDate, g.completionMethod], [s.c.D.today, 'auto']);
     s.clean('passed on load');
@@ -733,7 +733,7 @@ step('a reading posted on the Overview\'s review table is saved the same way', a
   const puts = B.puts();
   s.eq('one write, to ' + K_.key, puts.map((x) => x.id), [K_.key]);
   const put = puts[0] || {};
-  s.eq('If-Match the loaded etag, client calm-1', [put.ifMatch, put.body && put.body.client], [etag0, 'calm-1']);
+  s.eq('If-Match the loaded etag, client calm-2', [put.ifMatch, put.body && put.body.client], [etag0, 'calm-2']);
   const r = ((put.body && put.body.doc && put.body.doc.kpiUpdates) || []).filter((u) => u.kpiId === K_.kpiId).slice(-1)[0] || {};
   s.eq('the reading is in the written document, signed', [r.value, r.by], [Number(K_.kpiValue), 'corey@celadyne.com']);
   s.eq('saved', [s.c.state.save.state, s.ns.NET.info(s.c).pending], ['saved', 0]);
@@ -762,7 +762,7 @@ if (!SALES) {
     await saveNow(s);
     const pp = B.puts('portfolio');
     s.eq('portfolio written once', pp.length, 1);
-    s.eq('If-Match and client', pp[0] ? [pp[0].ifMatch, pp[0].body.client] : [], [pe0, 'calm-1']);
+    s.eq('If-Match and client', pp[0] ? [pp[0].ifMatch, pp[0].body.client] : [], [pe0, 'calm-2']);
     s.eq('new planned finish on the broker', B.doc('portfolio').objectives.find((o) => o.id === 'OBJ-EL-2026Q4-01').plannedEnd, day('2027-01-08'));
     s.eq('the plan version went to EXEC-DIV-EL', B.puts().map((x) => x.id).sort(), ['EXEC-DIV-EL', 'portfolio']);
     s.eq('v3 on the broker', ((B.doc('EXEC-DIV-EL').planVersions || []).filter((v) => v.objectiveId === 'OBJ-EL-2026Q4-01').map((v) => v.v)), [1, 2, 3]);
@@ -789,7 +789,7 @@ if (!SALES) {
   });
 } else {
   step('End objective is saved to BIZ-DIV-BD only', async () => {
-    const s = await boot({ search: '?objective=' + K_.objA });
+    const s = await boot({ search: '?objective=' + K_.objA, hub: 'sam@celadyne.com' });   // its owner
     s.click('End objective', { within: 'objective-head' });
     s.click('End objective', { within: 'Editor' });
     await saveNow(s);
@@ -798,29 +798,263 @@ if (!SALES) {
   });
 }
 
-step('412: another editor saved first, the document reloads with today\'s message', async () => {
-  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
-  const theirs = B.doc(K_.key);
-  const kr = theirs.keyResults.find((k) => k.objectiveId === K_.objA);
-  kr.statement = 'Edited by another editor';
-  B.put(K_.key, theirs);
-  const n0 = (s.c.D.docs[K_.key].kpiUpdates || []).length;
+/* ---- safe saving (December 21, D-1 to D-6): two people on one document. `second` opens another page on the same broker,
+   with its own sign-in and storage, does something there and saves; then the first page's browser is back in front */
+async function second(o, act) {
+  const keep = [W.localStorage, W.sessionStorage, W.location];
+  const t = await boot(Object.assign({ keepBroker: true }, o));
+  await act(t);
+  await saveNow(t);
+  t.eq('the other page saved', [t.c.state.save.state, t.ns.NET.info(t.c).pending], ['saved', 0]);
+  W.localStorage = keep[0]; W.sessionStorage = keep[1]; W.location = keep[2];
+  return t;
+}
+/* the messages that stay: [title, [where, text, button], …, foot] */
+const notes = (s) => (s.vals.ui.notices || []).map((n) => [n.title].concat(n.lines.map((l) => [l.where, l.text, l.label])).concat(n.hasFoot ? [n.foot] : []));
+const NOTE = (n) => ({ within: 'notice-' + (n || 1) });
+const statuses = (id) => B.answers.filter((x) => x.method === 'PUT' && (!id || x.id === id)).map((x) => x.status);
+const krOf = (d, id) => (d.keyResults || []).find((k) => k.id === id);
+const KR_ = SALES ? { a: 'KR-BD-2026Q4-01-1', kpi: 'KR-BD-2026Q4-01-2', tag: 'KR-M1', kpiTag: 'KR2' } : { a: 'KR-EL-2026Q4-01-2', kpi: 'KR-EL-2026Q4-01-3', tag: 'KR2', kpiTag: 'KR3' };
+const postReading = (s, v) => {
   s.click('Record readings');
   s.click(POST(K_.kpiName), { within: 'Editor' });   // in the sheet: the review table behind it has the same button
-  s.type('New value for ' + K_.kpiName, K_.kpiValue);
+  s.type('New value for ' + K_.kpiName, v || K_.kpiValue);
   s.key('New value for ' + K_.kpiName, 'Enter');
   closeSheets(s);
+};
+/* a key result's statement, through its editor */
+const restate = (s, tag, text) => {
+  s.click('Key results', { within: 'Objective sections' });
+  s.click('Actions for ' + tag);
+  s.click('Edit key result', { within: 'Actions for ' + tag });
+  s.type('Statement', text, { within: 'kr-sheet' });
+  s.click('Save key result');
+};
+
+step('412: someone else saved first: this page’s change is made again on theirs and saved, with nothing to say', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  await second({ search: '?objective=' + K_.objA, hub: SALES ? 'sam@celadyne.com' : 'toru@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Edited by another editor'); });
+  const n0 = (s.c.D.docs[K_.key].kpiUpdates || []).length;
+  postReading(s);
   await saveNow(s);
-  const puts = B.puts(K_.key);
-  s.eq('one refused write', puts.length, 1);
-  s.eq('the broker keeps their version', B.doc(K_.key).keyResults.find((k) => k.id === kr.id).statement, 'Edited by another editor');
-  s.eq('their version is loaded here', s.c.D.docs[K_.key].keyResults.find((k) => k.id === kr.id).statement, 'Edited by another editor');
-  s.eq('my unsaved reading is dropped', (s.c.D.docs[K_.key].kpiUpdates || []).length, n0);
-  s.eq('today\'s message', [banner(s), s.vals.sh.banner.cls], ['Another editor saved first — reloaded; re-apply your change.', 'banner t-bad']);
-  s.eq('registered at their etag', s.c.net.reg[K_.key].etag, B.state[K_.key].etag);
-  s.eq('nothing left to save', s.ns.NET.info(s.c).pending, 0);
-  s.expect('Edited by another editor');
-  s.clean('after the conflict');
+  s.eq('theirs, mine refused, then both together', statuses(K_.key), [200, 412, 200]);
+  const b = B.doc(K_.key);
+  s.eq('both on the broker', [krOf(b, KR_.a).statement, b.kpiUpdates.length, b.kpiUpdates.slice(-1)[0].value], ['Edited by another editor', n0 + 1, Number(K_.kpiValue)]);
+  s.eq('and on this page, at the broker’s etag', [JSON.stringify(s.c.D.docs[K_.key]) === JSON.stringify(b), s.c.net.reg[K_.key].etag], [true, B.state[K_.key].etag]);
+  s.eq('nothing said, nothing left to save', [notes(s), banner(s), s.c.state.save.state, s.ns.NET.info(s.c).pending], [[], '', 'saved', 0]);
+  await saveNow(s);
+  s.eq('no write after it', B.puts(K_.key).length, 3);
+  s.clean('after the merge');
+});
+
+step('two readings of one target at once: both are kept', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  const has = (d) => d.kpiUpdates.filter((u) => u.kpiId === K_.kpiId);
+  const n0 = has(B.doc(K_.key)).length;
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { postReading(t, '3.5'); });
+  postReading(s, '4');
+  await saveNow(s);
+  const got = has(B.doc(K_.key));
+  s.eq('both there, each with its own id, by its own person', [got.length, got.slice(-2).map((u) => u.value).sort(), got.slice(-2).map((u) => u.by).sort(), new Set(got.map((u) => u.id)).size], [n0 + 2, [3.5, 4], ['corey@celadyne.com', 'dana@celadyne.com'], n0 + 2]);
+  s.eq('nothing said', notes(s), []);
+});
+
+step('the same field, changed by both: the later save wins, says what it replaced, and can put it back (D-1, D-6)', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Dana’s wording'); });
+  restate(s, KR_.tag, 'Corey’s wording');
+  await saveNow(s);
+  s.eq('the later save wins', krOf(B.doc(K_.key), KR_.a).statement, 'Corey’s wording');
+  s.eq('and says so', notes(s), [['Your save replaced someone else’s change', [KR_.tag + ', statement', 'Yours replaced theirs: “Dana’s wording”.', 'Put theirs back']]]);
+  s.expect('Your save replaced someone else’s change');
+  await saveNow(s); s.advance(60000);
+  s.eq('it stays until it is closed', notes(s).length, 1);
+  s.click('Put theirs back', NOTE());
+  await saveNow(s);
+  s.eq('theirs again, on the page and the broker', [krOf(s.c.D.docs[K_.key], KR_.a).statement, krOf(B.doc(K_.key), KR_.a).statement], ['Dana’s wording', 'Dana’s wording']);
+  s.eq('the message goes', notes(s), []);
+  hasToast(s, 'Statement is back to “Dana’s wording”.');
+  s.clean('put back');
+});
+if (!SALES) {
+  step('a number changed by both is named with both values', async () => {
+    const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' });
+    const slide = (x, v) => { x.c.setState({ kr_open: { [KR_.a]: true } }); x.render(); x.type('Progress of ' + KR_.tag, v); };
+    await second({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'toru@celadyne.com' }, async (t) => { slide(t, '95'); });
+    slide(s, '80');
+    await saveNow(s);
+    s.eq('both values', notes(s), [['Your save replaced someone else’s change', ['KR2, progress', 'Your 80% replaced their 95%.', 'Put 95% back']]]);
+    s.click('Put 95% back', NOTE());
+    await saveNow(s);
+    s.eq('back', krOf(B.doc(K_.key), KR_.a).progress, 95);
+    hasToast(s, 'Progress is back to 95%.');
+  });
+  step('what is saved already isn’t played again when a later save merges', async () => {
+    const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' });
+    const slide = (x, v) => { x.c.setState({ kr_open: { [KR_.a]: true } }); x.render(); x.type('Progress of ' + KR_.tag, v); };
+    slide(s, '80'); s.advance(400); slide(s, '85');
+    s.ok(s.c.net.reg[K_.key].log.length > 0, 'two unsaved steps');
+    await saveNow(s);
+    s.eq('saved, and the steps are done with', [krOf(B.doc(K_.key), KR_.a).progress, s.c.net.reg[K_.key].log.length], [85, 0]);
+    await second({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'toru@celadyne.com' }, async (t) => { slide(t, '95'); });
+    s.click('Overview', { within: 'Objective sections' });
+    postReading(s);
+    await saveNow(s);
+    s.eq('their 95 stands, the reading is in, and there is nothing to say', [krOf(B.doc(K_.key), KR_.a).progress, B.doc(K_.key).kpiUpdates.slice(-1)[0].value, notes(s)], [95, Number(K_.kpiValue), []]);
+  });
+}
+step('an open editor takes in what the poll brings, and Save keeps both (F-2)', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' });
+  s.click('Actions for ' + KR_.tag); s.click('Edit key result', { within: 'Actions for ' + KR_.tag });
+  s.type('Statement', 'Reworded here', { within: 'kr-sheet' });
+  const theirs = B.doc(K_.key), f = SALES ? 'weight' : 'progress', v = SALES ? 3 : 95;
+  krOf(theirs, KR_.a)[f] = v; B.put(K_.key, theirs);
+  await s.ns.NET.poll(s.c); await settle(s);
+  s.ok(Object.keys((s.c.sheet() || {}).marks || {}).length > 0 || SALES, 'marked in the editor');
+  s.click('Save key result');
+  await saveNow(s);
+  s.eq('both on the broker', [krOf(B.doc(K_.key), KR_.a).statement, krOf(B.doc(K_.key), KR_.a)[f]], ['Reworded here', v]);
+  s.eq('nothing to say', notes(s), []);
+});
+step('what they deleted stays deleted; the other changes still save (D-5)', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  const n0 = B.doc(K_.key).kpiUpdates.filter((u) => u.kpiId === K_.kpiId).length;
+  await second({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'dana@celadyne.com' }, async (t) => {
+    t.click('Actions for ' + KR_.kpiTag); t.click('Delete key result', { within: 'Actions for ' + KR_.kpiTag }); t.click('Delete key result', { within: 'Delete ' + KR_.kpiTag + '?' });
+  });
+  s.ok(!krOf(B.doc(K_.key), KR_.kpi), 'they deleted it');
+  postReading(s);
+  restate(s, KR_.tag, 'Still saved');
+  await saveNow(s);
+  const b = B.doc(K_.key);
+  s.eq('it stays deleted, with its target and readings', [!krOf(b, KR_.kpi), b.kpis.some((k) => k.id === K_.kpiId), b.kpiUpdates.some((u) => u.kpiId === K_.kpiId)], [true, false, false]);
+  s.eq('the other change is saved', krOf(b, KR_.a).statement, 'Still saved');
+  const n = notes(s);
+  s.eq('one message', [n.length, n[0][0], n[0][n[0].length - 1]], [1, 'One of your changes wasn’t saved', 'Your other change is saved.']);
+  s.eq('counted for the Usage page as not saved, once', s.ns.USAGE.peek().counts.filter((c) => c[1] === 'refused').map((c) => [c[2], c[4]]), [['conflict', 1]]);
+  s.ok(/^Someone deleted this key result while you were changing it\. Your new reading, .+, wasn’t saved\.$/.test(n[0][1][1]), 'by name, with the value: ' + n[0][1].join(' | '));
+  s.click('Close', NOTE());
+  s.eq('closed', notes(s), []);
+  s.ok(n0 >= 0);
+  s.clean('deleted under a change');
+});
+step('what I was deleting, they changed: it stays, with one press to delete it anyway (D-5)', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' });
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Reworded meanwhile'); });
+  s.click('Actions for ' + KR_.tag); s.click('Delete key result', { within: 'Actions for ' + KR_.tag }); s.click('Delete key result', { within: 'Delete ' + KR_.tag + '?' });
+  await saveNow(s);
+  s.eq('still there, as they have it', (krOf(B.doc(K_.key), KR_.a) || {}).statement, 'Reworded meanwhile');
+  s.eq('and says so', notes(s), [['One of your changes wasn’t saved', ['Reworded meanwhile', 'Someone reworded it while you were deleting it, so it’s still here.', 'Delete it anyway']]]);
+  s.click('Delete it anyway', NOTE());
+  await saveNow(s);
+  s.eq('deleted now', [!krOf(B.doc(K_.key), KR_.a), notes(s)], [true, []]);
+  hasToast(s, 'Key result deleted.');
+});
+
+step('they ended the objective meanwhile: nothing goes in, its final score stands, and the page is read-only (D-3, D-10)', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { t.click('End objective', { within: 'objective-head' }); t.click('End objective', { within: 'Editor' }); });
+  const rec = RD.objectiveEndState(B.doc(K_.key).objectiveState, K_.objA);
+  s.eq('ended, with its final score as the page had it', [rec.status, rec.scoredDay === s.c.D.today, Math.round(rec.score)], ['abandoned', true, SALES ? 57 : 73]);
+  const frozen = JSON.stringify(RD.objectiveData(B.doc(K_.key), K_.objA));
+  postReading(s);
+  await saveNow(s);
+  s.eq('its records are as they were when it ended', JSON.stringify(RD.objectiveData(B.doc(K_.key), K_.objA)) === frozen, true);
+  const n = notes(s);
+  s.eq('it says so', [n.length, n[0][0], /^Someone ended this objective while you were editing\. Your new reading, .+, wasn’t saved\.$/.test(n[0][1][1])], [1, 'One of your changes wasn’t saved', true]);
+  s.expect('Final score');
+  s.eq('read-only here now', [s.c.ctx.ro, s.has('Record readings'), s.has('End objective', { within: 'objective-head' }), s.has('Reopen', { within: 'objective-head' })], [true, false, false, true]);
+  s.eq('saved', s.c.state.save.state, 'saved');
+  s.clean('ended meanwhile');
+});
+
+if (!SALES) {
+  step('they locked the plan meanwhile: readings go in, plan changes wait for a revision, which opens with them (D-1)', async () => {
+    const O = K_.objA, G = 'SG-EL-2026Q4-01-2';
+    const docs = clone(SAMPLE.docs);
+    const base = docs.portfolio.objectives.find((x) => x.id === O), t0 = Math.floor((new Date().getTime() - Date.UTC(2020, 0, 1)) / 86400000);   // the real day, as the page has it
+    base.plannedStart = t0 - 1; base.plannedEnd = t0 + 77; base.quarter = NOWQ;   // it started yesterday, so it isn't locked by date yet
+    docs.portfolio.planLock = { on: true, days: 14, since: t0 - 300 };
+    const s = await boot({ docs: docs, search: '?objective=' + O, hub: 'toru@celadyne.com' });
+    await second({ search: '?objective=' + O, hub: 'corey@celadyne.com' }, async (t) => { t.click(t.vals.plk.head.label); t.click('Lock now…'); t.type('Reason', 'Locked by Corey', ED); t.click('Lock now', ED); });
+    s.ok(RD.planVersionsOf(B.doc(K_.key), O).slice(-1)[0].kind === 'lock', 'they locked it');
+    const g0 = B.doc(K_.key).stageGates.find((g) => g.id === G);
+    s.c.mutate((D) => { D.docs[K_.key].stageGates.find((g) => g.id === G).name = 'Durability screen, 700 h'; });
+    postReading(s);
+    await saveNow(s);
+    const b = B.doc(K_.key);
+    s.eq('the plan is as they locked it; the reading is in', [b.stageGates.find((g) => g.id === G).name, b.kpiUpdates.slice(-1)[0].value], [g0.name, Number(K_.kpiValue)]);
+    s.eq('it says so, with the way to do it', notes(s), [['One of your changes wasn’t saved', ['Durability screen, 500 h', 'The plan was locked while you were editing. Your new name, “Durability screen, 700 h”, wasn’t saved.', 'Revise plan'], 'Your other change is saved.']]);
+    s.click('Revise plan', NOTE());
+    const names = [].concat(...s.vals.gates.shRev.blocks.map((x) => x.rows.map((r) => r.name)));
+    s.ok(names.indexOf('Durability screen, 700 h') >= 0, 'the revision opens with it filled in: ' + names.join(', '));
+    s.eq('the message goes', notes(s), []);
+    s.type('Why this revision', 'Longer screen', ED);
+    s.click(s.vals.gates.shRev.commitLabel, ED);
+    await saveNow(s);
+    s.eq('committed', [B.doc(K_.key).stageGates.find((g) => g.id === G).name, RD.planVersionsOf(B.doc(K_.key), O).slice(-1)[0].reason], ['Durability screen, 700 h', 'Longer screen']);
+    s.clean('locked meanwhile');
+  });
+}
+
+step('offline for a long time: its steps are kept, not without end, and all of it saves once it is back', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  B.once({ method: 'PUT', path: '/state/' + K_.key, offline: true });
+  const kr = (d) => krOf(d, KR_.a);
+  s.c.mutate((D) => { kr(D.docs[K_.key]).statement = 'Step 0'; }); await saveNow(s);
+  for (let i = 1; i <= 60; i++) { s.advance(200); s.c.mutate((D) => { kr(D.docs[K_.key]).statement = 'Step ' + i; }); }
+  s.ok(s.c.net.reg[K_.key].log.length <= 40 && s.c.net.reg[K_.key].log.length >= 15, 'steps kept: ' + s.c.net.reg[K_.key].log.length);
+  s.ok(/isn’t|aren’t saved yet/.test(s.ns.VER.unsaved(s.c)), 'a newer version waits: ' + s.ns.VER.unsaved(s.c));
+  const theirs = B.doc(K_.key), n = theirs.keyResults.filter((k) => k.objectiveId === K_.objA).length; krOf(theirs, KR_.kpi).weight = 4; B.put(K_.key, theirs);
+  await s.ns.NET.poll(s.c); await settle(s); await saveNow(s);
+  s.eq('the last step and theirs, both there', [kr(B.doc(K_.key)).statement, krOf(B.doc(K_.key), KR_.kpi).weight, B.doc(K_.key).keyResults.filter((k) => k.objectiveId === K_.objA).length, notes(s)], ['Step 60', 4, n, []]);
+  s.eq('and nothing waits any more', s.ns.VER.unsaved(s.c), '');
+});
+step('a merge is told once it is saved, not before', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Dana’s wording'); });
+  restate(s, KR_.tag, 'Corey’s wording');
+  B.once({ method: 'PUT', path: '/state/' + K_.key, status: 412 });             // the page's save, refused
+  B.once({ method: 'PUT', path: '/state/' + K_.key, offline: true });          // the merged one, lost on the way
+  await saveNow(s);
+  s.eq('not on the broker yet, so nothing is said', [s.c.state.save.state, krOf(B.doc(K_.key), KR_.a).statement, notes(s)], ['offline', 'Dana’s wording', []]);
+  await s.ns.NET.poll(s.c); await settle(s); await saveNow(s);
+  s.eq('saved, then said, once', [krOf(B.doc(K_.key), KR_.a).statement, notes(s).map((n) => n[0])], ['Corey’s wording', ['Your save replaced someone else’s change']]);
+});
+step('a change to a closed objective, however it came about, is put back before a save (D-3)', async () => {
+  const docs = clone(SAMPLE.docs);
+  docs[K_.key].objectiveState = [{ objectiveId: K_.objA, status: 'achieved', endedDay: 2470, note: '', score: 73, raw: 90, krs: {}, scoredDay: 2470 }];
+  const s = await boot({ docs: docs, search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  const was = JSON.stringify(RD.objectiveData(s.c.D.docs[K_.key], K_.objA)), warn = console.warn;
+  console.warn = () => {};
+  s.c.mutate((D) => { krOf(D.docs[K_.key], KR_.a).statement = 'Slipped through'; }, { allowRo: true });
+  await saveNow(s);
+  console.warn = warn;
+  s.eq('nothing written, and the page is as it was', [B.puts(K_.key).length, JSON.stringify(RD.objectiveData(s.c.D.docs[K_.key], K_.objA)) === was, s.c.state.save.state], [0, true, 'saved']);
+});
+
+step('offline while they saved: nothing is lost, and both are there once it is back', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  B.once({ method: 'PUT', path: '/state/' + K_.key, offline: true });
+  postReading(s);
+  await saveNow(s);
+  s.eq('offline, kept here', [s.c.state.save.state, s.ns.NET.info(s.c).pending], ['offline', 1]);
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Saved while Corey was offline'); });
+  await s.ns.NET.poll(s.c);
+  await settle(s); await saveNow(s);
+  const b = B.doc(K_.key);
+  s.eq('both', [krOf(b, KR_.a).statement, b.kpiUpdates.slice(-1)[0].value], ['Saved while Corey was offline', Number(K_.kpiValue)]);
+  s.eq('back online, nothing to say', [s.c.state.save.state, notes(s)], ['saved', []]);
+});
+step('a page that keeps losing the race keeps its change and saves it when it can', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
+  let n = 0;
+  for (let i = 0; i < 5; i++) B.once({ method: 'PUT', path: '/state/' + K_.key, status: 412, before: () => { n++; const d = B.doc(K_.key); krOf(d, KR_.a).statement = 'Save ' + n; B.put(K_.key, d); } });
+  postReading(s);
+  await saveNow(s);
+  const b = B.doc(K_.key);
+  s.eq('one save, tried again at once until it went in: the last of theirs, and mine', [n, krOf(b, KR_.a).statement, b.kpiUpdates.slice(-1)[0].value, s.c.state.save.state], [5, 'Save 5', Number(K_.kpiValue), 'saved']);
+  s.eq('nothing to say', notes(s), []);
 });
 
 step('another editor\'s change arrives with the poll', async () => {
@@ -919,7 +1153,7 @@ step('the live portfolio\'s owners, one email each: the pulled sheet opens, list
 });
 
 step('offline while saving: kept here, Try again saves', async () => {
-  const s = await boot({ search: '?objective=' + K_.objA });
+  const s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
   B.once({ method: 'PUT', path: '/state/' + K_.key, offline: true });
   s.click('End objective', { within: 'objective-head' });
   s.click('End objective', { within: 'Editor' });
@@ -944,14 +1178,14 @@ step('offline while saving: kept here, Try again saves', async () => {
 });
 
 step('a refused save (426, 401) keeps the page and says why', async () => {
-  let s = await boot({ search: '?objective=' + K_.objA });
+  let s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
   B.once({ method: 'PUT', path: '/state/' + K_.key, status: 426 });
   s.click('End objective', { within: 'objective-head' });
   s.click('End objective', { within: 'Editor' });
   await saveNow(s);
   s.eq('outdated', [banner(s), s.c.state.sh_load, s.c.ctx.loaded], ['This page is out of date. Reload it to keep working.', 'ok', true]);
   s.expect('Not saved: reload this page.');
-  s = await boot({ search: '?objective=' + K_.objA });
+  s = await boot({ search: '?objective=' + K_.objA, hub: 'corey@celadyne.com' });
   B.once({ method: 'PUT', path: '/state/' + K_.key, status: 401 });
   s.click('End objective', { within: 'objective-head' });
   s.click('End objective', { within: 'Editor' });
@@ -1086,7 +1320,7 @@ step('an editable view saves through the broker', async () => {
   s.click((el) => el.on.onClick && /^Chained: /.test(el.attrs['aria-label'] || ''));
   await saveNow(s);
   const puts = B.puts(K_.key);
-  s.eq('one PUT of this division\'s document, from this page', [puts.length, puts[0] && puts[0].body && puts[0].body.client], [1, 'calm-1']);
+  s.eq('one PUT of this division\'s document, from this page', [puts.length, puts[0] && puts[0].body && puts[0].body.client], [1, 'calm-2']);
   s.eq('the workstream is independent on the broker', B.doc(K_.key).stageGateSets.find((x) => x.objectiveId === VIEW_OBJ).chained, false);
   s.ok(/Saved/.test(pill(s)), 'the top label: ' + pill(s));
   s.eq('the Stage-gates panel', s.vals.sh.head.facts.map((f) => f.label), ['Stage-gates', 'Gate health', 'Next gate', 'Schedule', 'RAID log']);
@@ -1194,7 +1428,7 @@ if (SALES) {
     s.ok(at('GET', SRC) >= 0 && at('GET', SRC) < at('PUT', MINE) && at('PUT', MINE) < at('PUT', SRC), 'fresh read, then this division, then the source: ' + calls.map((x) => x.method + ' ' + x.id).join(', '));
     const pm = calls[at('PUT', MINE)], ps = calls[at('PUT', SRC)];
     s.eq('If-Match: registered etag here, the fresh read\'s etag there', [pm.ifMatch, ps.ifMatch], [mineEtag, srcEtag]);
-    s.eq('client', [pm.body.client, ps.body.client], ['calm-1', 'calm-1']);
+    s.eq('client', [pm.body.client, ps.body.client], ['calm-2', 'calm-2']);
     s.eq('moved here on the broker (nothing lost or doubled)', cnt(B.doc(MINE)), plus(here0, there0));
     s.eq('gone from the source on the broker', cnt(B.doc(SRC)), ZERO);
     s.ok(B.doc(MINE).kpiUpdates.some((u) => u.id === 'UPD-HL-1') && !B.doc(SRC).kpiUpdates.some((u) => u.id === 'UPD-HL-1'), 'the reading moved with its KPI');
@@ -1365,14 +1599,14 @@ function ordersChange(s) {
   s.click('Answer', { within: 'Technical agreement' });
   s.click('Record agreement');
 }
-step('orders: a change is saved to the Orders document, client calm-1', async () => {
+step('orders: a change is saved to the Orders document, client calm-2', async () => {
   const s = await ordersPage();
   s.eq('the Orders tab, from the link', [s.c.ctx.objId, s.c.ctx.tab], [ORD_OBJ, 'orders']);
   const etag0 = B.state.orders.etag;
   ordersChange(s);
   await saveNow(s);
   const puts = B.puts('orders');
-  s.eq('one write, If-Match the loaded etag, client calm-1', [puts.length, puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [1, etag0, 'calm-1']);
+  s.eq('one write, If-Match the loaded etag, client calm-2', [puts.length, puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [1, etag0, 'calm-2']);
   const mine = SALES ? ordersOf(B.doc('orders')).find((o) => o.customer === 'Bluefin Hydrogen') : ordersOf(B.doc('orders')).find((o) => o.no === 1043);
   s.ok(SALES ? !!mine && mine.no === 1044 : !!(mine && mine.agreement && mine.agreement.by === 'toru@celadyne.com'), 'the broker has it');
   /* Execution's answer also makes the order's gates in the delivering objective's document (Patch 2, November 9) */
@@ -1409,7 +1643,7 @@ step('orders: another editor saved first (412): merged field by field and saved 
     s.ok(toasts(s).some((t) => /PO-1044 is now PO-1045: another order took its number\./.test(t)), 'and says so');
   } else {
     s.eq('this page\'s answer is kept', o43.agreement && o43.agreement.by, 'toru@celadyne.com');
-    s.ok(toasts(s).indexOf('Saved, merged with a change another editor saved first.') >= 0, 'merged message');
+    s.eq('nothing to say (December 21)', [notes(s), toasts(s).filter((t) => /merged|another editor/i.test(t))], [[], []]);
   }
   s.eq('the page has the merged document', JSON.stringify(s.c.D.orders), JSON.stringify(got));
   s.clean('after the merge');
@@ -1476,8 +1710,8 @@ step('usage: the page counts its opening, tabs, sheets, saves and active minutes
     B.once({ method: 'PUT', path: '/state/portfolio', status: 412 });
     s.c.mutate((d) => { d.portfolio.usageProbe = 2; });
     await saveNow(s);
-    s.eq('a save someone else got to first: refused, conflict', num('refused', 'conflict'), 1);
-    s.eq('and the merged save that followed counts', num('save', 'portfolio'), 2);
+    s.eq('a save someone else got to first, merged and saved: nothing was lost, so nothing is counted as refused (December 21)', num('refused', 'conflict'), 0);
+    s.eq('and the merged save counts', num('save', 'portfolio'), 2);
     B.once({ method: 'PUT', path: '/state/portfolio', offline: true });
     s.c.mutate((d) => { d.portfolio.usageProbe = 3; });
     await saveNow(s);
@@ -1490,11 +1724,11 @@ step('usage: the page counts its opening, tabs, sheets, saves and active minutes
     s.eq('a minute after the first count, the counts went (POST /usage)', usagePosts().length, base + 1);
     const first = usagePosts()[base];
     const b = (first && first.body) || {};
-    s.eq('who, which app, where, device, client', [b.email, b.app, b.src, b.dev, b.client], ['corey@celadyne.com', APPNAME, 'direct', 'desktop', 'calm-1']);
+    s.eq('who, which app, where, device, client', [b.email, b.app, b.src, b.dev, b.client], ['corey@celadyne.com', APPNAME, 'direct', 'desktop', 'calm-2']);
     s.eq('with the broker token, not kept alive (the page is still open)', [first && first.auth, first && first.keepalive], ['Bearer ' + TOKEN, false]);
     const got = {};
     (b.counts || []).forEach((c) => { got[c[1] + ':' + c[2]] = (got[c[1] + ':' + c[2]] || 0) + c[4]; });
-    s.eq('everything counted, in one request', got, { 'open:': 1, 'tab:overview': 1, 'tab:gates': 1, 'sheet:shell.settings': 1, 'save:portfolio': 2, 'refused:conflict': 1, 'refused:offline': 1, 'active:': 1 });
+    s.eq('everything counted, in one request', got, { 'open:': 1, 'tab:overview': 1, 'tab:gates': 1, 'sheet:shell.settings': 1, 'save:portfolio': 2, 'refused:offline': 1, 'active:': 1 });
     const kinds = ['open', 'tab', 'sheet', 'save', 'refused', 'active'];
     s.ok((b.counts || []).every((c) => c.length === 5 && /^\d{4}-\d{2}-\d{2}$/.test(c[0]) && kinds.indexOf(c[1]) >= 0 && /^([a-z0-9][a-z0-9._:-]*)?$/.test(c[2]) && /^([a-z0-9][a-z0-9._:-]*)?$/.test(c[3]) && Number.isInteger(c[4]) && c[4] > 0),
       'only days, kinds, code names and counts');

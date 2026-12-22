@@ -138,7 +138,7 @@ const ruleBand = (x) => (x == null ? 'No score yet' : x >= 80 ? 'On track' : x >
   s.step('H2 hub link; H3 app switcher marks Product spec', () => {
     const hub = s.all((el) => el.tag === 'a' && el.attrs.href === 'https://celadynestaller.github.io/CeladyneHQ/');
     s.eq('one hub link, same URL as today', hub.length, 1);
-    s.eq('hub link labelled like today', [hub[0].attrs.title, hub[0].attrs['aria-label']], ['Back to all apps', 'Back to all apps']);
+    s.eq('hub link labelled like today, its card the tooltip (help’s patch 2)', [hub[0].attrs.title, hub[0].attrs['aria-label'], hub[0].attrs['data-help']], [undefined, 'Back to all apps', 'spec.home']);
     const cur = s.all((el) => el.tag === 'a' && el.attrs['aria-current'] === 'page')[0];
     s.eq('current app', cur && textOf(cur), 'Product spec');
     s.ok(!/[⌂▤]/.test(s.text), 'no ⌂ or ▤ glyphs');
@@ -1293,8 +1293,8 @@ const ruleBand = (x) => (x == null ? 'No score yet' : x >= 80 ? 'On track' : x >
     s.eq('saved', s.c.state.save.state, 'saved');
     openSettings(s);
     s.click('Simulate a save conflict');
-    s.eq('412: your last change is lost, the teammate\'s is kept', EL(s).kpiUpdates.some((u) => u.kpiId === 'KPI-EL-1-1-2-1' && u.value === 52), false);
-    s.ok(/^Another editor saved first — reloaded; re-apply your change\./.test(s.vals.sh.banner.text), 'today\'s message');
+    s.eq('412: your last change and the teammate\'s are both kept (changed, December 21: today yours is lost)', [EL(s).kpiUpdates.some((u) => u.kpiId === 'KPI-EL-1-1-2-1' && u.value === 52), (s.c.state.notices || []).length], [true, 0]);
+    s.ok(/^Updated from another editor\./.test(s.vals.sh.banner.text), 'and says theirs arrived');
     openSettings(s);
     const n0 = EL(s).kpiUpdates.length;
     s.click('Check for changes now');
@@ -1344,8 +1344,9 @@ const ruleBand = (x) => (x == null ? 'No score yet' : x >= 80 ? 'On track' : x >
   const mine = sites.filter((k) => {
     const m = s0.parsed.srcmap[k.split('@')[1]];
     if (!m) return false;
-    /* not the December 8 sites (Add from objectives…, the suggestions, a KPI's Read from objective KPIs…): test/sc_ssrc.js fires those */
-    if (m[0] === 'mods/ssub/slot-main.html') { const src = require('fs').readFileSync(path.join(__dirname, '..', m[0]), 'utf8').split('\n')[m[1] - 1] || ''; return /ssub\.prod|\{\{pk\./.test(src) && !/addFrom|readAll|pk\.src\}\}/.test(src); }
+    /* not the December 8 sites (Add from objectives…, the suggestions, a KPI's Read from objective KPIs…): test/sc_ssrc.js fires those;
+       help's keys are not handlers (ssub.prodRead names the December 8 Read it) */
+    if (m[0] === 'mods/ssub/slot-main.html') { const src = (require('fs').readFileSync(path.join(__dirname, '..', m[0]), 'utf8').split('\n')[m[1] - 1] || '').replace(/ data-(help|hid)="[^"]*"/g, ''); return /ssub\.prod|\{\{pk\./.test(src) && !/addFrom|readAll|pk\.src\}\}/.test(src); }
     return m[0] === 'shell' && /onkeydown/i.test(k) && /aria-label="Editor"/.test(require('fs').readFileSync(path.join(__dirname, '..', 'apps/spec/shell.html'), 'utf8').split('\n')[m[1] - 1] || '');
   });
   const missed = mine.filter((k) => !HIT.has(k.toLowerCase()));

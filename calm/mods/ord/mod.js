@@ -175,7 +175,13 @@ const ORDERS = (function () {
   function execWritable(key) { return (APP === 'exec' || APP === 'mine' || APP === 'orders') && /^EXEC-/.test(String(key || '')); }
   function execDoc(C, o) { const k = execKey(C, o && o.deliveringObjectiveId); return k && C.D.docs && C.D.docs[k] ? C.D.docs[k] : null; }
   function boundOf(C, o) { const d = execDoc(C, o); return d ? ORD.bound(o, d) : null; }
-  function canTrack(C, o) { return !!o && execWritable(execKey(C, o.deliveringObjectiveId)) && !!execDoc(C, o); }
+  /* the document an order's tile, gates and targets are written in: null when this page doesn't write it, and once its
+     objective has ended, whose records stay as they were (December 21, D-3) */
+  function openDoc(C, o, docs) {
+    const k = execKey(C, o && o.deliveringObjectiveId), d = execWritable(k) ? (docs || C.D.docs || {})[k] : null;
+    return d && !RD.objectiveEndState(d.objectiveState, o.deliveringObjectiveId) ? d : null;
+  }
+  function canTrack(C, o) { return !!openDoc(C, o); }
   /* an order can be tracked once there is no answer to wait for: technical answered (an approval may still be pending,
      and the agreement gate waits for it), or the agreement step was skipped or isn't in the process. A From stock order
      of catalog items skips it on its own; until November 10 such orders never could be tracked. */
@@ -505,15 +511,16 @@ const ORDERS = (function () {
   }
 
   /* -------- the rule sheet (board 3.2): from the Orders tab */
-  function openRule(C, objId) {
+  /* pids: the processes whose rule is being edited, when it opens afresh (kit/core.js rebaseSheets) */
+  function openRule(C, objId, pids) {
     const doc = docOf(C);
     if (!doc) return;
     const procs = ORD.processList(doc);
     const used = procs.find((p) => ordersOf(C, objId).some((o) => o.processId === p.id && !ORD.isClosed(o) && !o.cancelled)) || procs[0];
     if (!used) { C.toast('There is no order process yet. Sales sets them in Settings.', 'info'); return; }
     const r = {};
-    r[used.id] = ruleDraft(C, objId, ORD.normRule(ORD.savedRule(doc, objId, used.id), used.steps));
-    pushOr(C, 'ord.rule', { objId: objId }, { procId: used.id, r: r });
+    procs.filter((p) => p.id === used.id || (pids || []).indexOf(p.id) >= 0).forEach((p) => { r[p.id] = ruleDraft(C, objId, ORD.normRule(ORD.savedRule(doc, objId, p.id), p.steps)); });
+    pushOr(C, 'ord.rule', { objId: objId }, { procId: used.id, r: r }, (X) => openRule(X, objId, Object.keys((X.sheet().d || {}).r || {})));
   }
   function ruleVM(C, s) {
     const doc = docOf(C);
@@ -528,7 +535,7 @@ const ORDERS = (function () {
     const canEdit = canRule(C, objId);
     const open = ordersOf(C, objId).filter((o) => !ORD.isClosed(o) && !o.cancelled);
     const pick = (x) => () => {
-      if (!(d.r && d.r[x.id])) C.setDraftPath('r.' + x.id, ruleDraft(C, objId, ORD.normRule(ORD.savedRule(doc, objId, x.id), x.steps)));
+      if (!(d.r && d.r[x.id])) C.draftMore('r.' + x.id, ruleDraft(C, objId, ORD.normRule(ORD.savedRule(doc, objId, x.id), x.steps)));
       C.setDraft({ procId: x.id });
     };
     /* open orders of this process the rule, as drafted, would track another way */
@@ -588,7 +595,7 @@ const ORDERS = (function () {
     if (!o) return;
     const own = o.tracking && o.tracking.custom && o.tracking.rule ? Object.assign(ORD.normRule(o.tracking.rule, o.steps), { source: 'custom' }) : ruleOf(C, o);
     const bd = boundOf(C, o);
-    pushOr(C, 'ord.custom', { id: id }, ruleDraft(C, o.deliveringObjectiveId, own, bd || startsNow(C, o, own) ? 'now' : 'agree'));
+    pushOr(C, 'ord.custom', { id: id }, ruleDraft(C, o.deliveringObjectiveId, own, bd || startsNow(C, o, own) ? 'now' : 'agree'), (X) => openCustom(X, id));
   }
   function customVM(C, s) {
     const o = byId(C, s.data.id);
@@ -728,8 +735,7 @@ const ORDERS = (function () {
       ids.forEach((id) => {
         const oo = od && od.orders ? od.orders[id] : null;
         if (!oo) return;
-        const key = execKey(C, oo.deliveringObjectiveId);
-        const ed = execWritable(key) ? D.docs[key] : null;
+        const ed = openDoc(C, oo, D.docs);
         if (!ed) return;
         if (uncustom) { oo.tracking = Object.assign({}, oo.tracking || {}, { custom: false }); delete oo.tracking.rule; }
         const m = ORD.applyTracking(oo, ed, ORD.ruleFor(od, oo), trackOpts(C, oo));
@@ -752,8 +758,7 @@ const ORDERS = (function () {
     const out = [];
     ORD.orderList(doc).forEach((o) => {
       if (o.cancelled || (o.tracking && o.tracking.madeOn != null)) return;
-      const key = execKey(C, o.deliveringObjectiveId);
-      const ed = execWritable(key) && C.D.docs ? C.D.docs[key] : null;
+      const ed = openDoc(C, o);
       if (!ed || ORD.bound(o, ed)) return;
       const rule = ORD.ruleFor(doc, o);
       if (rule.source === 'default' || !makesAny(rule)) return;
@@ -780,7 +785,7 @@ const ORDERS = (function () {
       : 'No rule yet: each order gets ' + lowFirst(ruleWords(C, objId, ORD.normRule(null, []))) + '.';
     const todo = vs.filter((v) => { if (v.closed || v.cancelled) return false; const t = trackState(C, v.o); return (t.differs && t.source === 'rule') || t.due; });
     const can = canRule(C, objId);
-    const w = execWritable(execKey(C, objId)) && !C.isRo() && signedIn(C);
+    const w = !!openDoc(C, { deliveringObjectiveId: objId }) && !C.isRo() && signedIn(C);
     return {
       text: text,
       canEdit: can, editLabel: saved.length ? 'Edit rule' : 'Set a rule', edit: () => openRule(C, objId),
@@ -1142,7 +1147,7 @@ const ORDERS = (function () {
   function krWritable(key) { key = String(key || ''); return APP === 'sales' ? /^BIZ-/.test(key) : APP === 'exec' ? /^EXEC-/.test(key) : APP === 'mine' && /^(EXEC|BIZ)-/.test(key); }
   function canUseKr(C, objId) {
     const key = krKey(C, objId);
-    return !!(key && krWritable(key) && C.D.docs && C.D.docs[key] && docOf(C) && signedIn(C) && !C.isRo() && typeof PULL !== 'undefined' && PULL.canOrders && PULL.canOrders(C, objId));
+    return !!(key && krWritable(key) && C.D.docs && C.D.docs[key] && !RD.objectiveEndState(C.D.docs[key].objectiveState, objId) && docOf(C) && signedIn(C) && !C.isRo() && typeof PULL !== 'undefined' && PULL.canOrders && PULL.canOrders(C, objId));
   }
   /* what finishes a step: a kind of step every order's process has, or a step of each by its id (Built and tested) */
   function atChoices(list) {
@@ -1662,7 +1667,7 @@ const ORDERS = (function () {
       const doc = C.D.docs[key];
       if (!krWritable(key) || !doc) return;
       (doc.keyResults || []).forEach((kr) => {
-        if (!kr || kr.trackingType !== 'milestone' || !(kr.steps || []).some((x) => x && x.orderId)) return;
+        if (!kr || kr.trackingType !== 'milestone' || !(kr.steps || []).some((x) => x && x.orderId) || RD.objectiveEndState(doc.objectiveState, kr.objectiveId)) return;   // a closed objective's steps stay (December 21)
         const live = {};
         RD.milestoneLiveSteps(kr, null).forEach((x) => { live[x.id] = x; });
         let ch = false;
@@ -1693,12 +1698,13 @@ const ORDERS = (function () {
     if (push && C.sheet()) C.pushSheet('ord.order', { id: id }, d); else C.openSheet('ord.order', { id: id }, d);
     C.setState({ ord_hi: id });
   }
-  function pushOr(C, kind, data, d) { if (C.sheet()) C.pushSheet(kind, data, d); else C.openSheet(kind, data, d); }
+  /* again: the same panel opened afresh, when the orders change under it (December 21, C.rebaseSheets) */
+  function pushOr(C, kind, data, d, again) { if (C.sheet()) C.pushSheet(kind, data, d, again); else C.openSheet(kind, data, d, again); }
   function openAnswer(C, id) {
     const o = byId(C, id);
     if (!o) return;
     const a = o.agreement && o.agreement.answer === 'pushback' ? o.agreement : null;
-    pushOr(C, 'ord.answer', { id: id }, { answer: 'agree', deviations: '', reasons: a ? a.reasons || '' : '', shipOn: iso(o.shipBy), note: '', tg: {} });
+    pushOr(C, 'ord.answer', { id: id }, { answer: 'agree', deviations: '', reasons: a ? a.reasons || '' : '', shipOn: iso(o.shipBy), note: '', tg: {}, given: SAFE.act(C, 'agreement', o.agreement) }, (X) => openAnswer(X, id));
   }
   function openApprove(C, id) { pushOr(C, 'ord.approve', { id: id }, { choice: 'approve', note: '' }); }
   function openShip(C, id, tile) {
@@ -1706,14 +1712,15 @@ const ORDERS = (function () {
     if (!o) return;
     const got = ORD.shippedOf(o), qty = {};
     (o.lines || []).forEach((l) => { const left = Math.max(0, (l.qty || 0) - (got[l.id] || 0)); qty[l.id] = left ? ORD.qtyText(left) : '0'; });
-    pushOr(C, 'ord.ship', { id: id, tile: tile || null }, { qty: qty, on: F.iso(C.D.today), carrier: '', tracking: '', exporterRef: '', fileName: '', fileUrl: '' });
+    pushOr(C, 'ord.ship', { id: id, tile: tile || null }, { qty: qty, on: F.iso(C.D.today), carrier: '', tracking: '', exporterRef: '', fileName: '', fileUrl: '' }, (X) => openShip(X, id, tile));
   }
   function openMark(C, id, what, idx, tile, mid) {
     const o = byId(C, id);
     if (!o) return;
     const today = F.iso(C.D.today);
     const v = ORD.view(o, env(C));
-    let d = { on: today, note: '', fileName: '', fileUrl: '' };
+    const st0 = what === 'manual' && (o.steps || [])[idx], by0 = st0 && st0.doneBy ? ' by ' + F.name(st0.doneBy) : '';
+    let d = { on: today, note: '', fileName: '', fileUrl: '', given: what === 'deliver' ? SAFE.act(C, 'acceptance', o.acceptance) : what === 'invoice' && !v.plan ? SAFE.act(C, 'invoice', o.invoice) : st0 && num(st0.doneOn) != null ? 'marked done on ' + F.dayAuto(st0.doneOn, C.D.today) + by0 : '' };
     if (what === 'deliver') d = Object.assign(d, { name: '', condition: 'good', indicators: '', verdict: 'accepts' });
     /* on a schedule (Patch 3): the milestone's invoice, or the payment on one invoice sent */
     const miv = what === 'invoice' && v.plan ? v.invoices.find((x) => x.id === mid && !x.invoiced) || v.invoices.find((x) => !x.invoiced && x.ready) || null : null;
@@ -1722,7 +1729,16 @@ const ORDERS = (function () {
     if (what === 'invoice') d = Object.assign(d, { number: '', amount: plainMoney(miv ? miv.amount : v.value), dueOn: F.iso(C.D.today + (o.terms == null ? 30 : o.terms)), mid: miv ? miv.id : '' });
     if (what === 'pay') d = Object.assign(d, { amount: plainMoney(piv ? piv.balance : v.balance != null ? v.balance : v.value), ref: '', inv: piv ? piv.id : '' });
     if (what === 'manual') d = Object.assign(d, { choice: 'mark' });
-    pushOr(C, 'ord.mark', { id: id, what: what, idx: idx == null ? -1 : idx, tile: tile || null }, d);
+    const step = idx != null && idx >= 0 ? (o.steps || [])[idx] : null;
+    pushOr(C, 'ord.mark', { id: id, what: what, idx: idx == null ? -1 : idx, tile: tile || null }, d, (X) => {
+      /* the step itself, wherever a change of the order's process has put it */
+      const steps = (byId(X, id) || {}).steps || [], to = step ? steps.findIndex((x) => x && x.id === step.id) : idx;
+      if (step && to < 0 && byId(X, id)) { X.toast('Someone else took this step out of the order while it was open.', 'info'); return; }
+      /* a milestone's invoice, or the payment on one, is about that milestone and no other */
+      const now = byId(X, id), nv = now && (miv || piv) ? ORD.view(now, env(X)) : null, iv = nv && (nv.invoices || []).find((x) => x.id === (miv || piv).id);
+      if (nv && (!iv || (miv ? iv.invoiced : iv.balance <= 0.005))) { X.toast(!iv ? 'Someone else took this milestone out of the payment schedule while it was open.' : miv ? 'Someone else recorded this invoice while it was open.' : 'Someone else recorded the rest of this payment while it was open.', 'info'); return; }
+      openMark(X, id, what, to, tile, (miv || piv || {}).id || mid);
+    });
   }
 
   /* ------------------------------------------------------------ the order sheet */
@@ -2274,7 +2290,7 @@ const ORDERS = (function () {
       lines[l.id] = Object.assign({ names: m.names != null ? m.names : null, count: m.count != null ? str(m.count) : str(l.qty), proc: proc, dims: specDraft(m.dims), dimsText: m.dimsText || '', notes: m.notes || '' },
         ORD.buildKind(ORD.lineKind(P(C), l)) ? buildDraft(m) : {});
     });
-    pushOr(C, 'ord.update', { id: id }, { lines: lines, finished: iso(o.made && o.made.finishedOn), shipOn: '', exporterRef: '', carrier: '', tracking: '', site: {} });
+    pushOr(C, 'ord.update', { id: id }, { lines: lines, finished: iso(o.made && o.made.finishedOn), shipOn: '', exporterRef: '', carrier: '', tracking: '', site: {} }, (X) => openUpdate(X, id));
   }
   /* the names each line's items take: an older order not shipped, its customer's next CT names, given when the update is
      saved (December 1); one that shipped, from the PO number, with the counts as typed (its labels and certificates) */
@@ -2586,13 +2602,12 @@ const ORDERS = (function () {
   function confirmStop(C, id) {
     const o = byId(C, id);
     if (!o) return;
-    const key = execKey(C, o.deliveringObjectiveId);
-    const ed = execWritable(key) && C.D.docs ? C.D.docs[key] : null;
+    const ed = openDoc(C, o);
     const c = ed ? ORD.stopCounts(o, ed) : null;
     const go = () => change(C, id, (oo, x) => {
       if (!oo.cancelled || oo.cancelled.stoppedAt) return false;
       oo.cancelled.stoppedAt = x.now; oo.cancelled.stoppedBy = x.who;
-      const r = c && C.D.docs[key] ? ORD.stopTracking(oo, C.D.docs[key]) : null;
+      const doc = c ? openDoc(C, oo) : null, r = doc ? ORD.stopTracking(oo, doc) : null;
       const w = r ? stopWords(r) : '';
       log(oo, x, 'Confirmed work stopped' + (w ? '. ' + w : ''));
     }, 'Confirmed: work stopped.' + (c && (c.tile || c.gates) ? ' ' + stopWords(c) : ''));
@@ -2740,7 +2755,6 @@ const ORDERS = (function () {
       }
       if (ans === 'deviate' && !String(d.deviations || '').trim() && !later && !devAuto) { C.sheetErr('Describe the deviations, such as a value you can’t meet.'); return; }
     }
-    const key = execKey(C, o.deliveringObjectiveId);
     let made = null, refreshed = null;
     const st = (o.steps || []).find((x) => x.done === 'answer');
     const appr = st ? ORD.approversOf(st, o, P(C), users(C)) : [];
@@ -2769,7 +2783,7 @@ const ORDERS = (function () {
         : ans === 'deviate' || later ? 'Agreement recorded. Sales is asked to confirm the deviation with ' + (oo.customer || 'the customer') + '.' : 'Agreement recorded.';
       /* the tile and gates: brought in line with this answer when they exist, else made by the order's rule (its
          objective's for its process, or its own), once */
-      const ed = key && execWritable(key) && C.D.docs ? C.D.docs[key] : null;
+      const ed = openDoc(C, oo);
       if (ed && ORD.bound(oo, ed)) {
         refreshed = ORD.refreshTracking(oo, ed, P(C), users(C));
         if (refreshed.added || refreshed.changed || refreshed.removed || refreshed.planned) log(oo, x, 'Its gates follow the new answer' + (refreshed.removed ? '; ' + F.plural(refreshed.removed, 'target') + ' removed' + (refreshed.readings ? ' with ' + F.plural(refreshed.readings, 'reading') : '') : ''));
@@ -3240,7 +3254,7 @@ const ORDERS = (function () {
       d.salesObjectiveId = src && opts.some((x) => x.id === src.salesObjectiveId) ? src.salesObjectiveId : objId && opts.some((x) => x.id === objId) ? objId : opts.length === 1 ? opts[0].id : free ? NONE : '';
     } else if (APP === 'orders') d.salesObjectiveId = o.salesObjectiveId || (freeHand(C) ? NONE : '');
     if (orderId && more && more.fix) d.fx = fixDraft(C, o);   // correcting a completed order (November 19)
-    C.openSheet('ord.add', { objId: APP === 'orders' && !orderId ? '' : objId, id: orderId || null, copyOf: src ? src.id : null, fix: !!(orderId && more && more.fix) }, d);
+    C.openSheet('ord.add', { objId: APP === 'orders' && !orderId ? '' : objId, id: orderId || null, copyOf: src ? src.id : null, fix: !!(orderId && more && more.fix) }, d, orderId ? (X) => openAdd(X, objId, orderId, more) : null);
   }
   /* the objectives that take orders a person may add one for, in the Orders app: their own (owners), their division's
      (leads), any (the CTO and CEO); newest quarter first */
@@ -4026,7 +4040,7 @@ const ORDERS = (function () {
     if (!D || !D.docs || !D.orders || !D.orders.orders) return;
     Object.keys(D.docs).forEach((key) => {
       if (!execWritable(key) || !D.docs[key]) return;
-      (D.docs[key].keyResults || []).forEach((kr) => ((kr && kr.steps) || []).forEach((st) => {
+      (D.docs[key].keyResults || []).filter((kr) => kr && !RD.objectiveEndState(D.docs[key].objectiveState, kr.objectiveId)).forEach((kr) => (kr.steps || []).forEach((st) => {
         const o = st && st.orderId ? D.orders.orders[st.orderId] : null, nm = o ? ORD.renamed(st.name, o) : null;
         if (o && nm !== st.name) st.name = nm;
       }));
@@ -4210,7 +4224,8 @@ const ORDERS = (function () {
     const doc = docOf(C);
     if (!doc) { C.toast('The orders aren’t loaded yet.', 'info'); return; }
     const p = doc.processes[pid] || ORD.processList(doc)[0] || null;
-    if (C.sheet()) C.pushSheet('ord.procs', {}, procDraft(p)); else C.openSheet('ord.procs', {}, procDraft(p));
+    const again = p ? (X) => { if (docOf(X).processes[p.id]) openProcs(X, p.id); } : null;
+    if (C.sheet()) C.pushSheet('ord.procs', {}, procDraft(p), again); else C.openSheet('ord.procs', {}, procDraft(p), again);
   }
   function procsVM(C, s) {
     const doc = docOf(C);
@@ -4397,7 +4412,7 @@ const ORDERS = (function () {
     /* in Execution: what goes, as when work stops on a cancelled order */
     const t = { tile: 0, gates: 0, targets: 0, readings: 0, kept: 0 };
     os.forEach((o) => {
-      const key = execKey(C, o.deliveringObjectiveId), ed = execWritable(key) && C.D.docs ? C.D.docs[key] : null, c = ed ? ORD.stopCounts(o, ed) : null;
+      const ed = openDoc(C, o), c = ed ? ORD.stopCounts(o, ed) : null;
       if (c) { t.tile += c.tile ? 1 : 0; t.gates += c.gates; t.targets += c.targets; t.readings += c.readings; t.kept += c.kept; }
     });
     const ex = [];
@@ -4426,8 +4441,8 @@ const ORDERS = (function () {
           const doc = D.orders;
           if (!doc || !doc.orders) return false;
           ids.forEach((id) => {
-            const o = doc.orders[id], key = o ? execKey(C, o.deliveringObjectiveId) : '';
-            if (o && execWritable(key) && D.docs && D.docs[key]) ORD.stopTracking(o, D.docs[key]);
+            const o = doc.orders[id], ed = o ? openDoc(C, o, D.docs) : null;
+            if (ed) ORD.stopTracking(o, ed);
           });
           gone = ORD.deleteOrders(doc, ids, { who: who, now: now, reason: reason });
           return gone.length ? undefined : false;
@@ -4593,7 +4608,7 @@ const ORDERS = (function () {
     const cs = ORD.codes(doc), cust = {}, types = {};
     Object.keys(cs).forEach((k) => { cust[k] = cs[k].code; });
     ORD.KINDS.forEach((k) => { types[k[0]] = ORD.typeCode(doc, k[0]); });
-    pushOr(C, 'ord.po', {}, { cust: cust, types: types });
+    pushOr(C, 'ord.po', {}, { cust: cust, types: types }, (X) => openPo(X));
   }
   function poVM(C, s) {
     const doc = docOf(C), d = s.d || {};
@@ -4876,3 +4891,15 @@ MODS.ord = {
   },
   search(C, ctx, q) { return ORDERS.search(C, ctx, q); }
 };
+/* the order editor's fields, for what someone else changes while it's open (kit/safe.js) */
+SAFE.edit('ord.add', { customer: ['customer'], customerPo: ['customer PO'], receivedOn: ['received', SAFE.day], shipBy: ['ship-by date', SAFE.day], firmness: ['how firm the date is', () => null], terms: ['payment terms'], files: ['files', () => null], lines: ['lines', () => null], requirements: ['requirements', () => null],
+  kind: ['type', () => null], custCode: ['customer code'], contact: ['contact'], shipAddr: ['ship-to address'], shipCountry: ['country'], notes: ['notes'], customerReqs: ['customer requirements'] });
+SAFE.edit('ord.procs', { pid: null, name: ['name'], steps: ['steps', () => null] });
+SAFE.edit('ord.update', { lines: ['what was made', () => null], finished: ['finished date', SAFE.day], site: ['site steps', () => null] });
+SAFE.edit('ord.answer', { given: SAFE.given('answer'), shipOn: ['ship date', SAFE.day], reasons: ['reasons'], tg: null });
+SAFE.edit('ord.mark', { given: SAFE.given('already recorded'), amount: ['amount'], dueOn: ['due date', SAFE.day], on: ['date', SAFE.day], mid: null, inv: null });
+SAFE.edit('ord.ship', { qty: ['what is left to ship', () => null], on: ['date', SAFE.day] });
+SAFE.edit('ord.rule', { procId: null, r: ['the rule', () => null] });
+SAFE.edit('ord.custom', (function () { const x = (l) => [l, () => null]; return { start: x('when it starts'), layout: x('gates'), setId: x('workstream'), setName: x('workstream'), per: x('gates'), gates: x('gates'), targetsAt: x('where the targets go'),
+  tileOn: x('Kanban tile'), boardId: x('board'), lanes: x('swimlanes'), laneId: x('swimlane'), stages: x('stages') }; })());
+SAFE.edit('ord.po', { cust: ['customer codes', () => null], types: ['type codes', () => null] });

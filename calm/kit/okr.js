@@ -197,6 +197,7 @@ const OKRL = {
 
   /* ---------------------------------------------------------------- the link sheet (opened by mods/okrl) */
   allowed(C, ctx, o) {
+    if (o && SAFE.endOf(C, o.id)) return false;   // it has ended: read-only until it's reopened (December 21)
     if (APP === 'plan') return !ctx.ro;
     return typeof XOKR !== 'undefined' && XOKR.canLink(C, ctx, o);
   },

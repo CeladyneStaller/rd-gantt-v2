@@ -12,20 +12,20 @@
    What an app loads and may save comes from its shell's APP_LIVE_PLAN(C). Modules never talk to the
    broker: they change C.D through C.mutate, and NET saves every writable document whose content changed
    (a whole-document PUT, like today) 0.7 s after the last change and within 2.5 s while editing.
-   A refused save (412): the portfolio merges field by field (MERGE.three: your fields, their everything
-   else) and saves again, and so does the shared Orders document ("orders", November 9: ORD.merge, which also
-   gives two orders added at once different numbers); any other document reloads and your unsaved change is
-   dropped, as today.
+   A refused save (412), since December 21 (safe saving, D-1 and D-5): whatever the document, this page's unsaved
+   changes are replayed on what the others saved, a step at a time, and saved again (SAFE.merge). Nothing is dropped
+   without a word: what couldn't go in, and what replaced someone else's value, is told once the save has landed
+   (SAFE.tell). The steps come from mark(), which C.mutate calls before each change: the versions between the last one
+   the broker had and the one on screen (reg[id].log). Before this, only the portfolio and the orders merged, and any
+   other document reloaded and dropped what wasn't saved (the October 14 rule).
    A dropped connection keeps unsaved changes in the page and retries; closing the page with unsaved
    changes asks first. A load that fails for a passing reason (offline, a 5xx) tries again by itself.
 
    Shell hooks (all optional):
      APP_LIVE_PLAN(C) -> { roster, prefs, autoPass, createPortfolio, docs(P) -> [ids], writable(id) -> bool,
-                           quiet(id) -> bool, merges(id) -> bool }
+                           quiet(id) -> bool }
                                 createPortfolio: with no portfolio on the broker, load a blank one (Planning)
                                 quiet: a document whose changes the poll takes in without "Updated from another editor."
-                                merges: a division's document that merges like the portfolio when another editor saved
-                                first (Planning's plan-lock versions, December 8); other division documents reload
      APP_LIVE_READY(C, url)     after a load; `url` (the page's parameters, lower-case keys) on the first
                                 successful load only, null after that
      APP_LIVE_STATUS(C, s)      s = { phase, status } with phase 'loading' | 'ok' | 'notoken' | 'badtoken' |
@@ -37,9 +37,12 @@
    ========================================================================== */
 const NET = (function () {
   const BROKER = 'https://web-production-b17a2.up.railway.app';
-  const CLIENT = 'calm-1';
+  const CLIENT = 'calm-2';   // December 21 (safe saving): the broker turns the pages before it away, once, so no old tab writes over the new records
   const TOKEN_KEY = 'rd_broker_token';
   const POLL_MS = 25000, DEBOUNCE_MS = 700, MAXWAIT_MS = 2500;
+  const STEP_MS = 120;     // changes closer together than this are one step (a slider being dragged)
+  const LOG_MAX = 40;      // unsaved versions kept for one document; past it, every other one of the older half goes
+  const TURNS = 6;         // how many times in a row a save merges with ones that keep getting in first
   /* a read the broker hasn't answered in 20 s is given up as a dropped connection (December 17, W-5 A: before this a
      stuck request waited on the browser for good), so the page's own retries and the load card's Try again can go on.
      Writes keep waiting: a save given up on could still land, and its retry would then meet its own change */
@@ -65,7 +68,7 @@ const NET = (function () {
   }
   function plan(C) {
     const p = typeof APP_LIVE_PLAN === 'function' ? APP_LIVE_PLAN(C) : null;
-    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false, merges: () => false }, p || {});
+    return Object.assign({ roster: true, prefs: false, autoPass: false, createPortfolio: false, docs: () => [], writable: () => false }, p || {});
   }
   function now() { return Date.now(); }
 
@@ -158,7 +161,7 @@ const NET = (function () {
     const writable = !!p.writable(id);
     if (!passLater && kind === 'exec' && p.autoPass && writable && !C.state.ro && REPAIR.autoPass(doc, divOf(id), C.D.portfolio, C.D.today, C.D.spec) && C.net) C.net.sinceSave = true;
     setObj(C, id, doc);
-    reg[id] = { id: id, kind: kind, writable: writable, etag: resp ? String(resp.etag) : '0', version: resp ? Number(resp.version) || 0 : 0, base: base, missing: !resp };
+    reg[id] = { id: id, kind: kind, writable: writable, etag: resp ? String(resp.etag) : '0', version: resp ? Number(resp.version) || 0 : 0, base: base, log: [], missing: !resp };
     return doc;
   }
   function passOnLoad(C, id, p) {
@@ -183,7 +186,7 @@ const NET = (function () {
     [['docs', D.docs || {}], ['spec', D.spec || {}]].forEach((pair) => {
       Object.keys(pair[1]).forEach((id) => {
         if (n.reg[id] || !pair[1][id]) return;
-        n.reg[id] = { id: id, kind: kindOf(id), writable: !!p.writable(id), etag: '0', version: 0, base: JSON.stringify(pair[1][id]), missing: true };
+        n.reg[id] = { id: id, kind: kindOf(id), writable: !!p.writable(id), etag: '0', version: 0, base: JSON.stringify(pair[1][id]), log: [], missing: true };
       });
     });
     const out = [];
@@ -324,6 +327,7 @@ const NET = (function () {
       C.setState({ sim: Object.assign({}, C.state.sim, { offline: false }), save: { state: 'saved', at: now() }, rev: (C.state.rev || 0) + 1 });
       /* the page says it is loaded (a first load's words wait for the card to leave: LOAD.hold), then the card goes */
       status(C, pr ? 'ok' : 'noportfolio', null, { first: first });
+      if (first) VER.back(C);   // reloaded for a newer version: the view the person had (kit/version.js)
       if (first) LOAD.done(C); else busy(C, { load: false, asked: false });
       if (dirty(C).length && !C.state.ro) schedule(C);
       startPoll(C);
@@ -369,6 +373,28 @@ const NET = (function () {
     n.debounce = setTimeout(() => flush(C), DEBOUNCE_MS);
     if (!n.maxWait) n.maxWait = setTimeout(() => flush(C), MAXWAIT_MS);
   }
+  /* the steps between saves: C.mutate calls this before each change, so what was done just before it is a version of its
+     own. With nothing unsaved there is nothing to keep, which is most of the time */
+  function mark(C) {
+    const n = C.net;
+    if (!n || !n.loaded || !n.sinceSave) return;
+    const at = now();
+    if (at - (n.stepAt || 0) < STEP_MS) { n.stepAt = at; return; }
+    n.stepAt = at;
+    dirty(C).forEach((x) => keep(n.reg[x.id], x.json));
+  }
+  function keep(r, json) {
+    r.log = r.log || [];
+    if (json === (r.log.length ? r.log[r.log.length - 1] : r.base)) return;
+    r.log.push(json);
+    if (r.log.length > LOG_MAX) { const h = LOG_MAX / 2; r.log = r.log.filter((x, i) => i >= h || i % 2 === 1); }
+  }
+  /* the broker has this version now: the steps up to it are done with */
+  function landed(r, json) {
+    const i = (r.log || []).lastIndexOf(json);
+    r.log = i >= 0 ? r.log.slice(i + 1) : [];
+    r.base = json;
+  }
   function changed(C) {
     const n = C.net;
     if (!n || !n.loaded || C.state.ro) return;
@@ -392,8 +418,10 @@ const NET = (function () {
        Planning's present mode) still save: sinceSave is only ever set while the page was editable (December 8: the
        random walk left one "Saving…" for good) */
     if (!n.loaded || (C.state.ro && !n.sinceSave)) return true;
-    const list = dirty(C);
-    if (!list.length) { if (!n.offline) setSave(C, 'saved'); return true; }
+    let list = dirty(C);
+    /* a closed objective's records never change under it, whatever tried (safe saving, D-3): put back before saving */
+    if (list.length && SAFE.hold(C, list.filter((x) => kindOf(x.id) === 'exec').map((x) => ({ id: x.id, base: n.reg[x.id].base, steps: n.reg[x.id].log })))) { C.bump(); list = dirty(C); }
+    if (!list.length) { if (!n.offline) setSave(C, 'saved'); n.sinceSave = false; return true; }
     /* every change should come through C.mutate; a document that changed without one is a bug to find
        (a view sorting a stored list in place, say). It is still saved: data is never dropped silently. */
     if (!n.sinceSave) warnOnce('saving ' + list.map((x) => x.id).join(', ') + ' although nothing called C.mutate since the last save');
@@ -411,86 +439,92 @@ const NET = (function () {
     const n = C.net;
     const r = n.reg[item.id];
     if (!r) return true;
+    keep(r, item.json);
     try {
       const res = await call('PUT', '/state/' + enc(item.id), { doc: JSON.parse(item.json), client: CLIENT }, r.etag || '0');
       r.etag = String(res.etag);
       r.version = Number(res.version) || 0;
-      r.base = item.json;
+      landed(r, item.json);
       r.missing = false;
       USAGE.save(kindOf(item.id));
       if (n.offline) backOnline(C, true);
+      told(C, item.id);
       return true;
     } catch (e) {
-      if (e.status === 412) { USAGE.refused('conflict'); await conflict(C, item.id); return true; }
-      if (e.status === 401) { status(C, 'badtoken', 401); setSave(C, 'error', { why: 'Not saved: the broker refused the token.' }); return 'stop'; }
-      if (e.status === 426) { USAGE.refused('outdated'); status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
-      /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
-      if (e.status === 500 && item.id === 'orders' && /ORDERS_BIN/.test(String((e.data && e.data.detail) || ''))) { setSave(C, 'error', { why: 'Orders not saved: the broker has no ORDERS_BIN yet.' }); return 'stop'; }
-      if (transient(e)) { USAGE.refused('offline'); goOffline(C); return 'stop'; }
-      setSave(C, 'error', { why: 'Not saved (' + e.status + ').' });
-      return 'stop';
+      if (e.status === 412) return await conflict(C, item.id);
+      return refused(C, item.id, e);
     }
   }
+  /* a save the broker refused for good, or couldn't be asked */
+  function refused(C, id, e) {
+    if (e.status === 401) { status(C, 'badtoken', 401); setSave(C, 'error', { why: 'Not saved: the broker refused the token.' }); return 'stop'; }
+    if (e.status === 426) { USAGE.refused('outdated'); status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
+    /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
+    if (e.status === 500 && id === 'orders' && /ORDERS_BIN/.test(String((e.data && e.data.detail) || ''))) { setSave(C, 'error', { why: 'Orders not saved: the broker has no ORDERS_BIN yet.' }); return 'stop'; }
+    if (transient(e)) { USAGE.refused('offline'); goOffline(C); return 'stop'; }
+    setSave(C, 'error', { why: 'Not saved (' + e.status + ').' });
+    return 'stop';
+  }
+  function fixDoc(id, doc) { const k = kindOf(id); (k === 'orders' ? REPAIR.orders : k === 'portfolio' ? REPAIR.portfolio : k === 'spec' ? REPAIR.spec : REPAIR.exec)(doc); }
+  /* someone else saved this document first: replay this page's unsaved steps on theirs and save that. A page that keeps
+     losing the race tries TURNS times, then waits for its next save; what it holds is never thrown away */
   async function conflict(C, id) {
     const n = C.net;
     const r = n.reg[id];
-    let fresh;
-    try { fresh = await call('GET', '/state/' + enc(id)); } catch (e) {
-      if (transient(e)) { goOffline(C); return; }
-      notice(C, 'bad', 'Save conflict couldn’t resolve (' + (e.status || 'error') + ').');
-      return;
-    }
-    const execMerge = r.kind === 'exec' && !!(n.plan && n.plan.merges && n.plan.merges(id));   // Planning's plan-lock versions
-    if (r.kind === 'portfolio' || r.kind === 'orders' || execMerge) {
-      const ord = r.kind === 'orders';
-      const fix = ord ? REPAIR.orders : execMerge ? REPAIR.exec : REPAIR.portfolio;
-      const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' ? fresh.doc : REPAIR.blank(r.kind);
-      fix(theirs);
-      const base0 = JSON.parse(r.base);
-      const mine = execMerge ? MERGE.versionsAfter(base0, getObj(C, id), theirs) : getObj(C, id);   // versions both added: this page's after theirs
-      const m = ord ? ORD.merge(base0, mine, theirs, MERGE.three) : MERGE.three(base0, mine, theirs);
-      if (!m.ok) {
-        warnOnce(r.kind + ' merge gave up: ' + m.clashes.join('; '));
+    for (let turn = 0; turn < TURNS; turn++) {
+      let fresh;
+      try { fresh = await call('GET', '/state/' + enc(id)); } catch (e) { return refused(C, id, e); }
+      const theirs = fresh && fresh.doc && typeof fresh.doc === 'object' && !Array.isArray(fresh.doc) ? fresh.doc : REPAIR.blank(r.kind);
+      fixDoc(id, theirs);
+      const states = [r.base].concat(r.log || []).map((j) => JSON.parse(j)).concat([MERGE.clone(getObj(C, id))]);
+      const was = JSON.stringify(theirs);
+      let out;
+      try { out = SAFE.merge(C, id, states, theirs); } catch (e) {
+        /* a document the merge can't read: theirs is loaded and the page says so, as before December 21 */
+        try { console.error('[calm] merging ' + id + ' failed', e); } catch (x) { /* no console */ }
+        USAGE.refused('conflict');
         adopt(C, id, fresh);
-        notice(C, 'bad', ord ? 'Another editor changed the same order first. Their version is loaded; re-apply your change.' : 'Another editor changed the same part of the plan first. Their version is loaded; re-apply your change.');
-        C.bump();
-        return;
+        notice(C, 'bad', 'Another editor saved first, and your last change couldn’t be merged with theirs. Their version is loaded; make your change again.');
+        after(C);
+        return true;
       }
-      fix(m.value);
-      setObj(C, id, m.value);
+      fixDoc(id, out.value);
+      setObj(C, id, out.value);
       r.etag = fresh ? String(fresh.etag) : '0';
       r.version = fresh ? Number(fresh.version) || 0 : 0;
-      r.base = JSON.stringify(theirs);
-      const json = JSON.stringify(m.value);
+      r.base = was;
+      r.log = [];
+      out.states.slice(0, -1).forEach((x) => keep(r, JSON.stringify(x)));
+      r.told = (r.told || []).concat([out]);
+      if (out.lost.length) USAGE.refused('conflict');   // counted only when something of this page's didn't go in
+      after(C);
+      const json = JSON.stringify(out.value);
+      if (json === was) { told(C, id); return true; }   // nothing of this page's is left to save
+      keep(r, json);
       try {
-        const res = await call('PUT', '/state/' + enc(id), { doc: m.value, client: CLIENT }, r.etag);
+        const res = await call('PUT', '/state/' + enc(id), { doc: JSON.parse(json), client: CLIENT }, r.etag);
         r.etag = String(res.etag);
         r.version = Number(res.version) || 0;
-        r.base = json;
-        USAGE.save(kindOf(id));   // the merged save went through
-        /* an order renumbered, or its customer's code taken by a customer added at the same time (November 13) */
-        const num = (m.moved || []).filter((x) => x.from !== x.to).map((x) => (x.fromRef || 'PO-' + x.from) + ' is now ' + (x.toRef || 'PO-' + x.to));
-        const code = (m.moved || []).filter((x) => x.from === x.to).map((x) => x.fromRef + ' is now ' + x.toRef);
-        /* serial numbers another order was given at the same time (November 19): "TAM-MEM-1052's CT-11 thru CT-15 are now CT-16 thru CT-20" */
-        const sn = (m.serials || []).map((x) => x.label + '’s ' + x.from + (/,| thru /.test(x.from) ? ' are' : ' is') + ' now ' + x.to);
-        notice(C, 'ok', 'Saved, merged with a change another editor saved first.' + (num.length ? ' ' + num.join(', ') + ': another order took its number.' : '') + (code.length ? ' ' + code.join(', ') + ': another customer took its code.' : '') +
-          (sn.length ? ' ' + sn.join('; ') + ': another order was given ' + (sn.length > 1 || /,| thru /.test(m.serials[0].from) ? 'those serial numbers' : 'that serial number') + ' at the same time.' : ''));
-      } catch (e2) {
-        if (transient(e2)) { goOffline(C); C.bump(); return; }
-        if (e2.status === 412) {
-          let again = null;
-          try { again = await call('GET', '/state/' + enc(id)); } catch (e3) { again = fresh; }
-          adopt(C, id, again);
-          notice(C, 'bad', r.kind === 'orders' ? 'The orders changed again while your change was merging. The latest version is loaded; re-apply your change.' : 'The plan changed again while your change was merging. The latest version is loaded; re-apply your change.');
-        } else notice(C, 'bad', 'Save failed (' + (e2.status || 'error') + ').');
+        landed(r, json);
+        r.missing = false;
+        USAGE.save(kindOf(id));
+        told(C, id);
+        return true;
+      } catch (e) {
+        if (e.status !== 412) return refused(C, id, e);
       }
-      C.bump();
-      return;
     }
-    adopt(C, id, fresh);
-    notice(C, 'bad', 'Another editor saved first — reloaded; re-apply your change.');
-    C.bump();
+    return true;   // still unsaved: saveAll schedules the next try
   }
+  /* what the merges since the last save did, once it is true for everyone */
+  function told(C, id) {
+    const r = C.net.reg[id], list = (r && r.told) || [];
+    if (!list.length) return;
+    r.told = [];
+    list.forEach((out) => { try { SAFE.tell(C, id, Object.assign({}, out, { value: getObj(C, id) || out.value })); } catch (e) { try { console.error('[calm] merge message failed', e); } catch (x) { /* no console */ } } });
+  }
+  /* the data changed under the page: open editors take in what nobody touched here */
+  function after(C) { if (typeof C.rebaseSheets === 'function') C.rebaseSheets(); C.bump(); }
 
   /* ------------------------------------------------------------ connection */
   function goOffline(C) {
@@ -555,7 +589,7 @@ const NET = (function () {
       if (changedIds.length || added) {
         /* a document the plan reads quietly (Execution and Sales: the other app's, read for pulled KPIs) updates without a word */
         if (changedIds.some((id) => !(n.plan.quiet && n.plan.quiet(id)))) notice(C, 'info', 'Updated from another editor.');
-        C.bump();
+        after(C);
         if (!C.state.ro && dirty(C).length) schedule(C);   // gates that reached their targets in the update
       }
     } finally {
@@ -630,8 +664,9 @@ const NET = (function () {
   function analysis(C) {
     const n = C.net;
     if (!n) return Promise.reject(new Error('not connected'));
-    if (n.analysisP) return n.analysisP;
+    if (n.analysisP) return n.analysisP;             // one read at a time
     n.analysisP = call('GET', '/analysis').then((idx) => {
+      n.analysisP = null;
       C.D.analysis = idx && typeof idx === 'object' ? idx : { schema: 2, runs: [] };
       C.bump();
       return C.D.analysis;
@@ -647,10 +682,12 @@ const NET = (function () {
     takeUrlToken();
     if (Object.prototype.hasOwnProperty.call(C.net.url, 'readonly')) C.setState({ ro: true });
     listen(C);
+    VER.start(C);
     load(C);
   }
   function stop(C) {
     const n = C.net;
+    VER.stop(C);
     if (!n) return;
     stopPoll(C);
     clearTimeout(n.debounce);
@@ -709,6 +746,8 @@ const NET = (function () {
     storeToken(String(t || '').trim());
     return reload(C);
   }
+  /* something of this page's that the broker doesn't have yet: a change waiting, a save on its way or failed */
+  function unsaved(C) { const n = C.net; return !!(n && n.loaded && ((C.state.save || {}).state === 'saving' || dirty(C).length)); }
   function info(C) {
     const n = C.net || {};
     return { loaded: !!n.loaded, phase: n.phase || '', lastLoad: n.lastLoad || 0, offline: !!n.offline, hasToken: !!token(), pending: n.loaded ? dirty(C).length : 0, docs: Object.keys(n.reg || {}),
@@ -741,8 +780,8 @@ const NET = (function () {
   }
   return {
     BROKER: BROKER, CLIENT: CLIENT, TOKEN_KEY: TOKEN_KEY,
-    boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
-    token: token, saveToken: saveToken, info: info, dirty: dirty,
+    boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, mark: mark, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
+    token: token, saveToken: saveToken, info: info, dirty: dirty, unsaved: unsaved,
     pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage,
     get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
   };

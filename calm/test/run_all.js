@@ -22,6 +22,8 @@ SUITES.push(['sc_mine.js', B('Mine-A.dc.html')]);
 SUITES.push(['sc_roles.js', DIR]);
 SUITES.push(['audit_a1.js', B('Main.dc.html')], ['audit_a1.js', B('Sales-A.dc.html')], ['audit_a2.js', B('Main.dc.html')], ['audit_a2.js', B('Sales-A.dc.html')], ['audit_a3.js', B('Plan-A.dc.html')], ['audit_a4.js', B('Spec-A.dc.html')]);
 SUITES.push(['merge.js', '']);
+SUITES.push(['saving.js', B('Main.dc.html')], ['version.js', DIR]);   // safe saving: merges, what they say, a closed objective's records and score; a newer version of the page (December 21)
+['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A', 'Spec-A'].forEach((b) => { SUITES.push(['sc_saving.js', B(b + '.dc.html')]); });   // and on the pages: editors, ended objectives, what is still open, what a lock kept out
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
 SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what the scores leave out (December 4)
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens

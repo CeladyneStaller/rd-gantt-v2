@@ -27,7 +27,7 @@ HELP.words({
   'spec.link.open': { label: 'Open with these parameters', does: 'Open Product spec as the link says: its division, product and model.' },
   'spec.link.copy': { label: 'Copy link', does: 'Copy a link that opens Product spec at this model.' },
   'spec.set.poll': { label: 'Check for changes now', does: 'Sample only: look for a teammate’s saved changes now, not at the next check.' },
-  'spec.set.conflict': { label: 'Simulate a save conflict', does: 'Sample only: the next save meets a teammate’s change, to see what Product spec does then.' },
+  'spec.set.conflict': { label: 'Simulate a save conflict', does: 'Sample only: your last change meets a teammate’s newer save, and the two merge.' },
   'spec.set.slowLoad': { label: 'Load other divisions slowly', does: 'Sample only: other divisions’ specifications arrive late, to see sub-products load.' },
   'spec.set.reset': { label: 'Restore the sample data', does: 'Sample only: put the sample specifications back as they were. Every change made here is discarded.' },
 

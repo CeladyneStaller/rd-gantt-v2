@@ -30,7 +30,7 @@ python3 test/live/fakebin.py --selftest               # fakebin on its own
 
 ```
 python3 test/live/broker_up.py [--seed sample|mapped|<dir>] [--port 0] [--admin-port 0]
-    [--broker-dir DIR] [--app broker:app] [--token test-token] [--origins '*'] [--client calm-1]
+    [--broker-dir DIR] [--app broker:app] [--token test-token] [--origins '*'] [--client calm-2]
     [--env NAME=VALUE]... [--unset NAME]... [--import-timeout 90] [--exit-with-parent]
     [--ready-file PATH] [--no-ua-check] [--verbose]
 ```
@@ -52,7 +52,7 @@ BROKER_URL=http://127.0.0.1:<p1>
   every `/state` document (`PORTFOLIO_BIN`, `GANTT_VIEW_BIN`, `EXEC_<DIV>_BIN`, `SPEC_<DIV>_BIN`,
   `BIZ_<DIV>_BIN`) and the manifest's raw bins (`USERS_BIN`, `ANALYSIS_INDEX_BIN`, `PREFS_BIN`). Bin ids
   are readable: `fakebin-portfolio`, `fakebin-exec-div-fc`, `fakebin-users`. `--env` adds or overrides
-  a variable (e.g. `RD_ALLOWED_CLIENTS=calm-1`), `--unset` removes one (e.g. `USERS_BIN`, to see the 503).
+  a variable (e.g. `RD_ALLOWED_CLIENTS=calm-2,ops`), `--unset` removes one (e.g. `USERS_BIN`, to see the 503).
   Proxy variables are removed. The legacy tracker routes (`JSONBIN_BIN_HUB`, ...) are left unconfigured.
 - **Reset and restart** re-import the broker modules in the same process and swap the served app, so the
   port stays open and pages already pointed at `BROKER_URL` keep working. The new broker starts with cold
@@ -85,7 +85,7 @@ On `ADMIN_URL` (no auth; loopback only). `<name>` is a `/state` document id (`po
 | `GET /__admin/config` | | URLs, seed, divisions, name to bin id, the broker's env (all fake values) |
 | `GET /__admin/docs` | | every bin: name, bin id, version, bytes, writes |
 | `GET /__admin/docs/<name>` | | the stored record as JSONBin holds it (`record`); for wrapper bins also `version`, `updatedAt`, `doc` |
-| `POST /__admin/docs/<name>/edit` | `{doc, ifMatch?, extra?}` | **another editor saves**: `GET /state/<name>/version`, then `PUT /state/<name>` with the token, `If-Match` (the current etag unless `ifMatch` is given) and `client: "calm-1"`. Answers with the broker's own status and body (200, 412, 426, 502...) |
+| `POST /__admin/docs/<name>/edit` | `{doc, ifMatch?, extra?}` | **another editor saves**: `GET /state/<name>/version`, then `PUT /state/<name>` with the token, `If-Match` (the current etag unless `ifMatch` is given) and `client: "calm-2"`. Answers with the broker's own status and body (200, 412, 426, 502...) |
 | `PUT /__admin/docs/<name>` | `{record, create?}` | overwrite the bin out of band, exactly as given (see the cache note) |
 | `DELETE /__admin/docs/<name>` | | delete the bin; JSONBin then answers 404 for it |
 | `POST /__admin/fail` | `{target, mode, status?, ops?, times?, delay?, after?, hang?, body?}` | inject a fault (below); `target: "*"` is every bin |
@@ -185,7 +185,7 @@ T.done();                                                            // "N passe
   `echoStderr: true` streams it).
 - `Broker`: `api(path, {method, body, headers, token, ifMatch})` always sends the token unless
   `token: null`; `get(id)` / `version(id)`; `put(id, doc, {ifMatch, client, extra})` sends
-  `{doc, client: "calm-1"}` (`client: null` omits it; `ifMatch` defaults to `"0"`, the new-document
+  `{doc, client: "calm-2"}` (`client: null` omits it; `ifMatch` defaults to `"0"`, the new-document
   etag); `saveAs(id, docOrFn)`; `readDoc`, `writeRaw`, `editViaAdmin`, `fail`, `recover`, `reset`,
   `restart`, `jsonbinLog`, `clearLog`, `config`, `stop`. The same names exist as plain functions on the
   module (`live.api`, `live.saveAs`, ...) for the most recently started broker.
@@ -258,7 +258,7 @@ did before, and says why in the console.
 ## smoke.js
 
 (a) The broker on `sample`: every document, `/roster` (fields match the users bin; no credentials),
-`/analysis` and `/prefs` match the seed; a PUT with `If-Match` and `client: "calm-1"` bumps the version and
+`/analysis` and `/prefs` match the seed; a PUT with `If-Match` and `client: "calm-2"` bumps the version and
 reaches the bin; a stale `If-Match` (etag or bare version) gets 412; `saveAs` and the admin edit route
 land. It prints what the broker does with requests that break its rules (no token, no client, no
 If-Match). (b) An `execution_app.html` from before the Calm patch (`RD_OLD_EXEC_APP=<file>`; skipped

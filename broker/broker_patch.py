@@ -30,7 +30,7 @@ This file is additive and self-contained. To deploy:
      ORDERS_BIN holds the shared customer-orders document (Sales, Execution and My Projects write it,
      Planning reads it, and writes it when a product's type switches to Varies by model); make it with
      ONLY=orders python ops/create_bins.py
-     Optional: RD_ALLOWED_CLIENTS (default "calm-1,ops").
+     Optional: RD_ALLOWED_CLIENTS (default "calm-1,calm-2,ops").
 
 The JSONBin read/write is implemented below (urllib, no extra dependency). The
 version is a monotonically increasing integer kept inside each bin; the etag is its
@@ -112,11 +112,13 @@ def require_token(authorization: str = Header(default="")) -> None:
 
 
 # ---- client gate: only current front-ends may write a /state document ---------
-# The Calm pages send "client": "calm-1" in every PUT /state body; ops scripts send "ops". A tab still
+# The Calm pages send "client": "calm-2" in every PUT /state body ("calm-1" until December 21, 2026: safe saving
+# changed what they store); ops scripts send "ops". Both names are let in while the new pages go out: a day after
+# they are published, set RD_ALLOWED_CLIENTS=calm-2,ops, which turns the last old tabs away once. A tab still
 # running a replaced app sends no client at all, and must stop saving rather than write its older model of
 # a document over the new one. Missing, unknown or non-string -> 426 with a message the page can show.
 # RD_ALLOWED_CLIENTS (comma-separated) is read per request; unset or blank means the default.
-_DEFAULT_ALLOWED_CLIENTS = "calm-1,ops"
+_DEFAULT_ALLOWED_CLIENTS = "calm-1,calm-2,ops"
 _CLIENT_OUT_OF_DATE = {"reason": "client out of date",
                        "message": "This page is out of date. Reload it to keep working."}
 
@@ -353,7 +355,7 @@ def _version_payload(doc_id: str, wrapped: Dict[str, Any]) -> Dict[str, Any]:
 
 class StatePut(BaseModel):
     doc: Any  # the full document payload (portfolio / exec-<div> / gantt-view)
-    # Which front-end is writing ("calm-1", "ops"). Typed loosely on purpose: anything that is not an allowed
+    # Which front-end is writing ("calm-2", "ops"). Typed loosely on purpose: anything that is not an allowed
     # string is "out of date" (426), never a 422. Checked, not stored.
     client: Any = None
 

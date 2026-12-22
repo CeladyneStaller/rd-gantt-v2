@@ -103,6 +103,8 @@ function APP_INIT(C, st) {
 }
 function APP_RESET(C) { const st = {}; APP_INIT(C, st); C.setState(st); }
 /* no APP_USAGE_TAB: the Usage page doesn't count itself (kit/usage.js stays off here) */
+/* the page Help's This page opens on (mods/help, help's patch 2): a person's page is People's */
+function APP_HELP_PAGE(C) { const p = C.state.us_page; return p === 'person' ? 'people' : p || 'overview'; }
 
 /* ------------------------------------------------------------- live builds (LIVE.md) */
 function APP_LIVE_PLAN(C) {
@@ -350,6 +352,14 @@ function usBars(C, id, vals, max, ticks, labels, aria, tipOf, ref) {
     aria: aria(-1)
   };
 }
+/* the changes the pages couldn't save (December 21): in the tile, and why in the table's cell */
+function usLostTile(T) { return T.lost ? T.lost + ' more ' + (T.lost === 1 ? 'wasn’t' : 'weren’t') + ' saved. ' : ''; }
+function usLostWhy(a) {
+  const by = a.lostBy || {}, out = [];
+  if (by.conflict) out.push(by.conflict + ': someone else had just deleted, locked or ended what was being changed');
+  if (by.outdated) out.push(by.outdated + ': the page was out of date');
+  return out.length ? out.join('. ') : 'Every change was saved';
+}
 function usNiceMax(m) { const steps = [4, 8, 10, 20, 30, 40, 60, 80, 100, 150, 200, 300, 400, 600, 800, 1000]; return steps.find((s) => s >= m * 1.15) || Math.ceil(m * 1.2); }
 function usTicks(max) { return [0, max / 4, max / 2, 3 * max / 4, max].map((x) => Math.round(x * 10) / 10); }
 function usSpark(vals) {
@@ -384,7 +394,7 @@ function usOverviewVM(C, ctx) {
     ['us-t-people', 'People active', String(T.people), 'of ' + T.of, Pv.people + ' ' + before],
     ['us-t-days', 'Active days', String(T.activeDays), '', Pv.activeDays + ' ' + before],
     ['us-t-time', 'Time in the apps', usH(T.minutes), '', usH(Pv.minutes) + ' ' + before + (T.people ? '; ' + usH(T.medianMinutes) + ' each at the median' : '')],
-    ['us-t-saves', 'Changes saved', String(T.saves), '', Pv.saves + ' ' + before],
+    ['us-t-saves', 'Changes saved', String(T.saves), '', usLostTile(T) + Pv.saves + ' ' + before],
     ['us-t-regs', 'Regulars', String(fig.regs.length), 'of ' + T.of, '2 or more days in 3 of the last 4 weeks']
   ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
   const lab = wk.map((x, i) => (i % 4 === 0 || i === wk.length - 1 ? usDay(x.start) : ''));
@@ -400,7 +410,7 @@ function usOverviewVM(C, ctx) {
     const sp = usSpark(a.weekly);
     const since = a.first && a.first > wk[0].start ? 'Since ' + usDay(a.first) : '';
     return { k: 'us-app-' + a.app, name: a.name, since: since, hasSince: !!since, fill: 'width: ' + (team ? Math.round(100 * a.people / team) : 0) + '%', people: a.people + ' of ' + team,
-      pts: sp.pts, ex: sp.ex, ey: sp.ey, sparkAria: a.name + ', people active each week: ' + a.weekly.join(', '), time: usH(a.minutes), saves: String(a.saves),
+      pts: sp.pts, ex: sp.ex, ey: sp.ey, sparkAria: a.name + ', people active each week: ' + a.weekly.join(', '), time: usH(a.minutes), saves: String(a.saves), lost: String(a.lost), lostCls: 'r num ' + (a.lost ? 'us-lost' : 'muted'), lostTitle: usLostWhy(a),
       open: () => usGo(C, 'apps', { us_app: a.app }), openAria: 'Open ' + a.name + ' in Apps and features' };
   });
   const quiet = fig.quiet.map((q) => {
@@ -435,7 +445,7 @@ function usOverviewAt(C, ctx) {
     ['us-t-people', 'People active', String(T.people), 'of ' + T.of, Pv.people + ' ' + before],
     ['us-t-days', 'Active ' + R.units, String(T.activeDays), '', Pv.activeDays + ' ' + before],
     ['us-t-time', 'Time in the apps', usH(T.minutes), '', usH(Pv.minutes) + ' ' + before + (T.people ? '; ' + usH(T.medianMinutes) + ' each at the median' : '')],
-    ['us-t-saves', 'Changes saved', String(T.saves), '', Pv.saves + ' ' + before],
+    ['us-t-saves', 'Changes saved', String(T.saves), '', usLostTile(T) + Pv.saves + ' ' + before],
     ['us-t-regs', 'Regulars', String(fig.regs.length), 'of ' + T.of, '2 or more days in 3 of the last 4 weeks']
   ].map((t) => ({ k: t[0], label: t[1], value: t[2], of: t[3], hasOf: !!t[3], sub: t[4] }));
   const lab = ser.map((x) => usKeyLabel(R, x.key));
@@ -453,7 +463,7 @@ function usOverviewAt(C, ctx) {
     /* by the month, an app that began inside the twelve months says since when */
     const since = R.id === 'month' && fig.first[a.app] && USG.monthOf(fig.first[a.app]) > ks[0] ? 'Since ' + usDay(fig.first[a.app]) : '';
     return { k: 'us-app-' + a.app, name: a.name, since: since, hasSince: !!since, fill: 'width: ' + (team ? Math.round(100 * a.people / team) : 0) + '%', people: a.people + ' of ' + team,
-      pts: sp.pts, ex: sp.ex, ey: sp.ey, sparkAria: a.name + ', people active each ' + unit + ': ' + vals.join(', '), time: usH(a.minutes), saves: String(a.saves),
+      pts: sp.pts, ex: sp.ex, ey: sp.ey, sparkAria: a.name + ', people active each ' + unit + ': ' + vals.join(', '), time: usH(a.minutes), saves: String(a.saves), lost: String(a.lost), lostCls: 'r num ' + (a.lost ? 'us-lost' : 'muted'), lostTitle: usLostWhy(a),
       open: () => usGo(C, 'apps', { us_app: a.app }), openAria: 'Open ' + a.name + ' in Apps and features' };
   });
   const quiet = fig.quiet.map((q) => {

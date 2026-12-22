@@ -91,6 +91,7 @@ function pedOpen(C, ctx, type, id, opts) {
   opts = opts || {};
   if (!PED_SCHEMA[type]) return;
   if (!C.guard()) return;
+  if (id && type === 'objective' && SAFE.refuse(C, id)) return;   // it has ended: read-only until it's reopened (December 21, D-3)
   /* replacing the sheet stack would drop unsaved edits: ask first */
   if (!opts.push && !opts.force && planDirtySheets(C)) {
     C.confirm({ title: 'Discard your changes?', body: 'Your edits in the open panel are not saved yet.', ok: 'Discard changes', danger: true, onOk: () => pedOpen(C, ctx, type, id, Object.assign({}, opts, { force: true })) });
@@ -125,8 +126,9 @@ function pedOpen(C, ctx, type, id, opts) {
     if (r) { d.plannedStart = r.start; d.plannedEnd = r.end; }
   }
   const data = { type: type, id: id || null, d0: JSON.stringify(d) };
-  if (opts.push && C.sheet()) C.pushSheet('ped.edit', data, d);
-  else C.openSheet('ped.edit', data, d);
+  const again = id ? (X, at) => pedOpen(X, at(), type, id, Object.assign({}, opts, { force: true })) : null;
+  if (opts.push && C.sheet()) C.pushSheet('ped.edit', data, d, again);
+  else C.openSheet('ped.edit', data, d, again);
 }
 
 /* ---------------------------------------------------------------- save */
@@ -371,6 +373,7 @@ function pedSave(C, ctx) {
   if (!s || s.kind !== 'ped.edit') return;
   if (!C.guard()) return;
   const type = s.data.type, id = s.data.id;
+  if (id && type === 'objective' && SAFE.refuse(C, id)) return;
   const D = C.D, P = D.portfolio;
   const r = pedRead(type, s.d || {}, P);
   if (r.err) { C.sheetErr(r.err); return; }
@@ -658,6 +661,15 @@ function pedRunDelete(C, type, id, cascade, reason) {
   const P = C.D.portfolio;
   const kids = cascade ? pedCascadeSet(P, type, id) : [];
   const targets = kids.concat([{ ent: type, id: id }]);
+  /* an objective that has ended is kept, on its own or with what holds it, until it's reopened (December 21, D-3) */
+  const ended = targets.filter((t) => t.ent === 'objective' && SAFE.endOf(C, t.id)).map((t) => PLAN.byId(P, 'objective', t.id)).filter(Boolean);
+  if (ended.length) {
+    const one = ended.length === 1;
+    const say = type === 'objective' ? SAFE.endedText(C, id) : F.list(ended.map((o) => '“' + PLAN.nameOf(o) + '”')) + (one ? ' has ended, so it' : ' have ended, so they') + ' can’t be deleted with this ' + type
+      + '. Reopen ' + (one ? 'it' : 'them') + ' first, or delete the ' + type + ' only, which keeps ' + (one ? 'it.' : 'them.');
+    if (C.sheet()) C.sheetErr(say); else C.toast(say, 'info');
+    return;
+  }
   /* a locked objective deletes with a reason, recorded as its Deleted version (Corey, December 8, 14:50); reached
      from the plain confirm (it locked since), the delete sheet asks for one */
   const locked = pedLocked(C, targets.filter((t) => t.ent === 'objective').map((t) => t.id));
@@ -702,6 +714,7 @@ function pedTakeOut(C, msId, initId) {
 function pedDel(C, ctx, type, id, opts) {
   if (!PED_SCHEMA[type]) return;
   if (!C.guard()) return;
+  if (type === 'objective' && SAFE.refuse(C, id)) return;
   const P = C.D.portfolio;
   const rec = PLAN.byId(P, type, id);
   if (!rec) return;
@@ -1121,12 +1134,13 @@ function pedOpenTarget(C, hostType, hostId, kpiId) {
   if (!C.guard()) return;
   const P = C.D.portfolio;
   const ex = kpiId ? (P.kpis || []).find((k) => k.id === kpiId) : null;
+  if (kpiId && !ex) return;
   const d = ex ? {
     name: ex.name || '', targetType: ex.targetType || 'demonstration', direction: ex.direction === 'down' ? 'down' : 'up',
     target: ex.target != null && typeof ex.target !== 'object' ? String(ex.target) : '', unit: ex.unit || '',
     statistic: ex.statistic || 'average', readCount: ex.readCount != null ? String(ex.readCount) : '', sources: (ex.sources || []).slice()
   } : { name: '', targetType: 'demonstration', direction: 'up', target: '', unit: '', statistic: 'average', readCount: '', sources: [] };
-  C.pushSheet('ped.target', { hostType: hostType, hostId: hostId, kpiId: kpiId || null, d0: JSON.stringify(d) }, d);
+  C.pushSheet('ped.target', { hostType: hostType, hostId: hostId, kpiId: kpiId || null, d0: JSON.stringify(d) }, d, ex ? (X) => pedOpenTarget(X, hostType, hostId, kpiId) : null);
 }
 /* KR KPIs in the milestone's initiative, as Objective (quarter) > key result > KPI */
 function pedSourceTree(C, ctx, msId) {
@@ -1611,3 +1625,12 @@ MODS.ped = {
     };
   }
 };
+/* the editor's fields, for what someone else changes while it's open (kit/safe.js) */
+SAFE.edit('ped.edit', (function () {
+  const rec = (list) => (v, C) => { const x = ((C.D.portfolio || {})[list] || []).find((r) => r && r.id === v); return x ? x.name || x.statement || x.id : ''; }, d = (l) => [l, SAFE.day], no = () => null;
+  return { statement: ['statement'], name: ['name'], desc: ['description'], divisionId: ['division', rec('divisions')], initiativeId: ['initiative', rec('initiatives')], parentId: ['initiative above it', rec('initiatives')], unitId: ['unit', rec('units')],
+    productId: ['product', rec('products')], modelId: ['model', rec('models')], quarter: ['quarter', (v) => (v ? F.q(v) : '')], owner: ['owners', SAFE.people], plannedStart: d('planned start'), plannedEnd: d('planned end'), plannedDate: d('planned date'), completedDate: d('completed date'),
+    milestoneIds: ['milestones', no], waitsFor: ['what it waits for', no], alsoIn: ['other initiatives', no], external: ['external', (v) => (v ? 'yes' : 'no')], partner: ['partner'], trl: ['TRL'], mrl: ['MRL'], code: ['code'], kind: ['kind'], orders: ['orders', no], orderProcessId: ['order process', no],
+    okrParent: ['objective above it', rec('objectives')], okrHow: ['how it counts there', no], okrKr: ['key result it counts toward', no], okrFeeds: ['KPIs it feeds', no], order: null, _inh: null, _why: null };
+})());
+SAFE.edit('ped.target', { name: ['name'], targetType: ['target type'], direction: ['direction', (v) => (v === 'down' ? 'at most' : 'at least')], target: ['target'], unit: ['unit'], statistic: ['statistic'], readCount: ['read count'], sources: ['sources', () => null] });

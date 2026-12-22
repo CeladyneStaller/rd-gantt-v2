@@ -104,11 +104,14 @@ const base = {
   const r2 = MERGE.three(b0, first, other);
   eq('the first records, made on two pages', [Array.isArray(b0.commitState), r2.ok, r2.value.commitState.map((x) => x.id)], [true, true, ['CMT-2', 'CMT-1']]);
 }
-/* 10. lists without ids (owners): mine wins when both changed, theirs when only they did */
+/* 10. lists without ids (owners) merge as sets (safe saving, December 21): each side's additions and removals; one that
+   both replaced is the same thing changed twice, and mine wins */
 {
   const mine = clone(base); mine.objectives[0].owners = ['a@x', 'c@x'];
   const theirs = clone(base); theirs.objectives[0].owners = ['d@x'];
-  eq('plain list, both changed', MERGE.three(base, mine, theirs).value.objectives[0].owners, ['a@x', 'c@x']);
+  eq('plain list, both changed', MERGE.three(base, mine, theirs).value.objectives[0].owners, ['d@x', 'c@x']);
+  mine.objectives[0].owners = ['c@x'];
+  eq('plain list, one replaced by both', MERGE.three(base, mine, theirs).value.objectives[0].owners, ['c@x']);
   const mine2 = clone(base);
   eq('plain list, theirs only', MERGE.three(base, mine2, theirs).value.objectives[0].owners, ['d@x']);
 }

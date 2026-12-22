@@ -38,11 +38,11 @@ markers so `build_rdcore.py` can check every copy.
 ## Layout
 
 - `kit/` — shared by every app: `core.js` (component, formatting, dialogs, save state, Hub sign-in),
-  `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge for the
-  portfolio), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
+  `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge, a page's unsaved steps
+  replayed on what the others saved), `safe.js` (the rules a document adds to it, an ended objective, and what a merge
+  says, December 21), `version.js` (a newer version of the page, December 21), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
   counts for the Usage page), `repair.js` (load-time clean-up of stored documents), `okr.js` (layered OKRs: what
-  counts toward a key result and the rules of a link, December 7), `kit.css`. `merge.js` also merges a division's
-  document for Planning's plan-lock versions (December 8).
+  counts toward a key result and the rules of a link, December 7), `kit.css`.
 - `mods/<name>/` — feature modules (key results, KPIs, pulled KPIs, stage gates, kanban, FMEA, experiments,
   initiative metrics, the Overview's review table, Gantt, specifications …): `mod.js`, its templates and
   CSS, and `seed.js` for the sample data.
@@ -68,11 +68,25 @@ a real broker on this machine are described in `test/live/README.md`.
 - The broker token comes from the Hub's links (`?token=`, then removed from the address bar) or Settings, and
   is kept in this browser as `rd_broker_token`. Every call sends it.
 - Saves are whole-document PUTs with `If-Match`, 0.7 s after the last change (2.5 s at most while typing),
-  and carry `"client": "calm-1"`. The broker refuses saves from pages that don't (an old tab after an
+  and carry `"client": "calm-2"`. The broker refuses saves from pages that don't (an old tab after an
   update) with 426, and the page asks to be reloaded.
-- Someone else saved first (412): the portfolio merges field by field and saves again, and so does the
-  Orders document (order by order; a new order whose number another editor took moves to the next free
-  number); any other document reloads and the unsaved change has to be re-applied, as before.
+- Someone else saved first (412; safe saving, December 21, `kit/merge.js`, `kit/safe.js`, claude/suite-audit.md):
+  every document merges and saves again. The page replays its unsaved changes, oldest first, on what the others
+  saved, and says nothing when nothing was lost. Two people in the same field: the later save goes in, and a message
+  that stays until closed names both values, with a button that puts the other one back. Something one person deleted
+  while the other changed it: the first save stands, and the second person is told by name what wasn't applied. A plan
+  locked meanwhile keeps its lock: the refused changes open filled in in Revise plan or Revise OKR. Two people adding
+  a key result, gate, order or RAID entry at once each keep theirs, the later one under the next free number.
+- An editor left open while someone else saves takes in what they changed (`C.rebaseSheets`), marks it, and saves
+  only what this person changed. If its record was deleted, or its objective ended, it says so and can't be saved.
+- An objective that has ended is read-only everywhere until it's reopened, by its owners, its division's lead, the CTO
+  or the CEO. Ending it records its final score in its end record (`RD.finalScore`); one ended before December 21 shows
+  today's score, says so, and offers to record it.
+- Execution, Sales and My Projects open on the current quarter with what is still open from earlier quarters above it,
+  each under its own quarter, until it is ended or moved.
+- A page looks for a newer version of itself (`version.json` beside the pages, `kit/version.js`) every five minutes and
+  when its tab comes back. It then shows New version, and loads it by itself once its tab is in the background or
+  untouched for ten minutes with nothing open or unsaved, opening where the person was.
 - Every page polls for other editors' changes every 25 s, keeps unsaved changes through a dropped connection
   and retries, and asks before closing with unsaved changes.
 - Who you are comes only from the Hub sign-in. Planning edits are limited to the CTO and CEO; `?readonly`
@@ -437,5 +451,6 @@ a real broker on this machine are described in `test/live/README.md`.
   possible results beside Conclude the current step. It points at Add experiment, Add key read and Add result in
   turn and says what to fill in for each.
 
-Bumping `CLIENT` in `kit/net.js` (say to `calm-2`) together with the broker's `RD_ALLOWED_CLIENTS` is how a
-future release turns away tabs left open on this one.
+Bumping `CLIENT` in `kit/net.js` (it is `calm-2` since December 21) together with the broker's `RD_ALLOWED_CLIENTS` is
+how a future release turns away tabs left open on this one. Since pages reload themselves (`kit/version.js`), only a
+release that changes stored data needs it. The order: let the broker take both, publish the pages, then drop the old one.

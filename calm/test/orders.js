@@ -536,6 +536,17 @@ function core(ORD) {
     step('build').expectedOn = D('2026-12-08');
     eq('an expected date set on the order moves the gate', [ORD.sync(ordersDoc, docs, before, opt()).map((c) => c.kind), built.plannedDate], [['planned'], D('2026-12-08')]);
     delete step('build').expectedOn; built.plannedDate = D('2026-12-04');
+    /* its objective ended (December 21): the order goes on, and nothing it does reaches the objective's gates; a gate's own
+       change still reaches the order, and reopened, the next change passes the gate */
+    before = ORD.snap(ordersDoc, docs, keyOf);
+    doc.objectiveState = [{ objectiveId: 'OBJ-T', status: 'achieved', scoredDay: 1, finalScore: 90 }];
+    step('build').doneOn = D('2026-12-03'); step('build').doneBy = 'priya@x.com';
+    eq('ended: a step marked done on the order leaves the gate as it was', [ORD.sync(ordersDoc, docs, before, opt()).map((c) => c.kind), built.actualDate], [[], null]);
+    doc.objectiveState = [];
+    eq('reopened: the next change passes it', [ORD.sync(ordersDoc, docs, null, opt()).map((c) => c.kind), built.actualDate], [['passed'], D('2026-12-03')]);
+    before = ORD.snap(ordersDoc, docs, keyOf);
+    delete step('build').doneOn; delete step('build').doneBy; ORD.sync(ordersDoc, docs, before, opt());
+    eq('and back as it was', built.actualDate, null);
     /* the agreement gate follows its step: reopened, then answered again with an approver */
     const agr = b.gateOf.agree;
     before = ORD.snap(ordersDoc, docs, keyOf);
@@ -832,6 +843,16 @@ function core(ORD) {
     const odV = { v: 1, processes: ORD.defaultProcesses(), orders: { 'o-1': oV } };
     eq('every order, but only in the documents this page writes', [ORD.calcAll(odV, { 'EXEC-DIV-SE': docV }, { keyOf: () => 'EXEC-DIV-SE', writable: () => false }), reads('A'), ORD.calcAll(odV, { 'EXEC-DIV-SE': docV }, { keyOf: () => 'EXEC-DIV-SE', writable: (k) => k === 'EXEC-DIV-SE' }), reads('A')],
       [0, [[60230.1, 10, true]], 2, [[60200, 12, true]]]);
+    /* its objective ended (December 21): what was worked out stays, whatever is read after; another's end changes nothing */
+    post('W', 210, 14, 'run 2'); post('L', 302, 14, 'run 2');
+    const calcV = () => ORD.calcAll(odV, { 'EXEC-DIV-SE': docV }, { keyOf: () => 'EXEC-DIV-SE', writable: () => true });
+    docV.objectiveState = [{ objectiveId: 'OBJ-T', status: 'achieved', scoredDay: 1, finalScore: 90 }];
+    eq('an ended objective’s area and volume stay', [calcV(), reads('A')], [0, [[60200, 12, true]]]);
+    docV.objectiveState = [{ objectiveId: 'OBJ-T', status: 'abandoned' }];
+    eq('an abandoned one’s too', [calcV(), reads('A')], [0, [[60200, 12, true]]]);
+    docV.objectiveState = [{ objectiveId: 'OBJ-OTHER', status: 'achieved' }];
+    eq('another objective’s end changes nothing: worked out again', [calcV() > 0, reads('A').length], [true, 2]);
+    docV.kpiUpdates = docV.kpiUpdates.filter((u) => u.timestamp !== 14); docV.objectiveState = []; calcV();
     docV.kpiUpdates = docV.kpiUpdates.filter((u) => u.kpiId !== kOf('T').id);
     eq('the thicknesses removed: the volumes go', [ORD.calcReadings(oV, docV), reads('V'), reads('A').length], [1, [], 1]);
     oV.requirements[0].calc = { A: '' };
@@ -2391,7 +2412,12 @@ const MUTANTS = [
   ['units pair across batches', 'return xs.filter((x) => batchOf(x.u) === b)', 'return xs.filter(() => true)'],
   ['an area is dated by its first size', 'ts = Math.max(ts, l[i].timestamp || 0);', 'ts = ts || l[i].timestamp || 0;'],
   ['a reading posted on an area by hand stays', 'if (sig(have) === sig(want) && have.every((u) => u.calc)) return;', 'if (sig(have) === sig(want) || have.some((u) => !u.calc)) return;'],
-  ['area readings are written where the page can’t', 'if (!doc || !(opt.writable && opt.writable(key))) return;', 'if (!doc) return;'],
+  ['area readings are written where the page can’t', 'if (!doc || !(opt.writable && opt.writable(key)) || closedFor(o, doc)) return;', 'if (!doc || closedFor(o, doc)) return;'],
+  /* an ended objective is read only (December 21) */
+  ['area readings are written into an ended objective', 'if (!doc || !(opt.writable && opt.writable(key)) || closedFor(o, doc)) return;', 'if (!doc || !(opt.writable && opt.writable(key))) return;'],
+  ['an order passes an ended objective’s gates', 'const canExec = !!(opt.writable && opt.writable(key)) && !closedFor(o, doc);', 'const canExec = !!(opt.writable && opt.writable(key));'],
+  ['any objective’s end closes the order’s', 'r.objectiveId === o.deliveringObjectiveId && (r.status', 'r.objectiveId && (r.status'],
+  ['an abandoned objective still open to its orders', "(r.status === 'achieved' || r.status === 'abandoned')", "(r.status === 'achieved')"],
   /* what's ordered and PO numbers (November 13) */
   ['a line’s own type is ignored', "return !l ? '' : isKind(l.kind) ? l.kind : (l.modelId ? modelKind(P, l.modelId) : '') || productKind(P, l.productId);", "return !l ? '' : productKind(P, l.productId);"],
   ['a mixed order takes its last typed line’s type', 'for (let i = 0; i < ls.length; i++) { const k = lineKind(P, ls[i]); if (k) return k; }', 'for (let i = ls.length - 1; i >= 0; i--) { const k = lineKind(P, ls[i]); if (k) return k; }'],
@@ -2411,7 +2437,6 @@ const MUTANTS = [
   ['names change where Execution can’t be written', "if (canExec && typeof o.ref === 'string' && o.ref) {", "if (typeof o.ref === 'string' && o.ref) {"],
   ['merge leaves a moved order’s PO number', "if (typeof o.ref === 'string' && /-\\d+$/.test(o.ref)) o.ref = o.ref.replace(/\\d+$/, String(top));", ''],
   ['merge leaves two customers one code', 'ks.filter((k) => !was[k] && !theirC[k]).forEach(', '[].forEach('],
-  ['numbering started on both sides loses theirs', 'if ([base, mine, theirs].some((d) => rec(d) && rec(d.numbering))) {', 'if (false) {'],
   /* each type's spec (November 13, Patch 2) */
   ['the rated current ignores the active area', 'const I = act != null && j != null ? act * j : null;', 'const I = j != null ? j : null;'],
   ['hydrogen counts one electron a molecule', 'I * cells / (2 * FARADAY)', 'I * cells / FARADAY'],
@@ -2500,7 +2525,6 @@ const MUTANTS = [
   ['an order named twice deleted twice', 'if (rec(o) && gone.indexOf(o) < 0) gone.push(o);', 'if (rec(o)) gone.push(o);'],
   ['the log oldest first', '(num(b.at) || 0) - (num(a.at) || 0) || b.i - a.i', '(num(a.at) || 0) - (num(b.at) || 0) || b.i - a.i'],
   ['at one time, the first added first', '|| b.i - a.i', '|| a.i - b.i'],
-  ['two editors’ logs lost in a merge', 'const nd = (d) => (rec(d) && !rec(d[key]) ? Object.assign({}, d, { [key]: {} }) : d);', 'const nd = (d) => d;'],
   /* a change reopens agreement by what it changes (November 19) */
   ['the spec’s own checks reopen an imported order', 'P ? withSpecReqs(P, before) : before && before.requirements', 'before && before.requirements'],
   /* PO numbers by customer (November 19) */

@@ -58,7 +58,8 @@ const SEED = (() => {
   const s0 = new Sim(SAMPLE);
   /* Execution's documents too: Product spec reads them since December 4 (the KPIs that link up to products and models) */
   const exec = {};
-  Object.keys(s0.c.D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id)) exec[id] = s0.c.D.docs[id]; });
+  Object.keys(s0.c.D.docs || {}).forEach((id) => { if (/^(EXEC|BIZ)-/.test(id)) exec[id] = s0.c.D.docs[id]; });
+  if (s0.c.D.orders) exec.orders = s0.c.D.orders;   // and Sales', with the orders, since December 21 (what an objective's order-fed KPI reads)
   return clone({ portfolio: s0.c.D.portfolio, spec: { 'SPEC-DIV-FC': s0.c.D.spec['SPEC-DIV-FC'], 'SPEC-DIV-EL': s0.c.D.spec['SPEC-DIV-EL'] }, exec: exec, roster: s0.c.D.roster });
 })();
 const L = load(FILE);   // installs the driver's browser stubs; each scenario completes them below
@@ -154,6 +155,8 @@ async function boot(w) { w.C.componentDidMount(); return settle(w); }
 async function saveCycle(w) { w.s.flush(3000); return settle(w); }
 const banner = (w) => (w.C.state.sh_banner ? w.C.state.sh_banner.text : '');
 const bannerTone = (w) => (w.C.state.sh_banner ? w.C.state.sh_banner.tone : '');
+/* the messages that stay (December 21): [title, [where, text, button], …, foot] */
+const notes = (w) => (w.s.vals.ui.notices || []).map((n) => [n.title].concat(n.lines.map((l) => [l.where, l.text, l.label])).concat(n.hasFoot ? [n.foot] : []));
 const saw = (w, t) => w.toasts.some((x) => x.indexOf(t) >= 0);
 const heard = (w, t) => w.said.some((x) => x.indexOf(t) >= 0) && !saw(w, t);   // said as the loading card left, not a toast
 const sheetKind = (w) => { const sh = w.C.state.sheets || []; return sh.length ? sh[sh.length - 1].kind : ''; };
@@ -180,11 +183,12 @@ async function main() {
     });
     await boot(w);
     await step(s, 'APP_LIVE_PLAN: roster, portfolio, every R&D division\'s SPEC document', async () => {
-      s.eq('requests in order: Execution’s documents read after the specifications (December 4)', w.B.log.map((r) => r.method + ' ' + r.path), ['GET /roster', 'GET /state/portfolio', 'GET /state/SPEC-DIV-FC', 'GET /state/SPEC-DIV-EL', 'GET /state/EXEC-DIV-FC', 'GET /state/EXEC-DIV-EL']);
+      s.eq('requests in order: Execution’s documents after the specifications (December 4), then Sales’ and the orders (December 21)', w.B.log.map((r) => r.method + ' ' + r.path), ['GET /roster', 'GET /state/portfolio', 'GET /state/SPEC-DIV-FC', 'GET /state/SPEC-DIV-EL', 'GET /state/EXEC-DIV-FC', 'GET /state/EXEC-DIV-EL', 'GET /state/BIZ-DIV-BD', 'GET /state/BIZ-DIV-PT', 'GET /state/orders']);
       s.ok(w.B.log.every((r) => r.host === NET.BROKER && r.auth === 'Bearer tok-live'), 'every request goes to the broker with the token');
-      s.eq('plan: Execution’s documents read, quietly, never written (December 4)', (() => { const p = planOf(w.C); return [p.roster, p.prefs, p.autoPass, p.docs(w.C.D.portfolio), ['portfolio', 'SPEC-DIV-EL', 'SPEC-DIV-BD', 'EXEC-DIV-EL', 'BIZ-DIV-BD'].map(p.writable), ['EXEC-DIV-EL', 'SPEC-DIV-EL', 'portfolio'].map(p.quiet)]; })(),
-        [true, false, false, ['SPEC-DIV-FC', 'SPEC-DIV-EL', 'EXEC-DIV-FC', 'EXEC-DIV-EL'], [true, true, true, false, false], [true, false, false]]);
+      s.eq('plan: Execution’s and Sales’ documents and the orders read, quietly, never written (December 4 and 21)', (() => { const p = planOf(w.C); return [p.roster, p.prefs, p.autoPass, p.docs(w.C.D.portfolio), ['portfolio', 'SPEC-DIV-EL', 'SPEC-DIV-BD', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'orders'].map(p.writable), ['EXEC-DIV-EL', 'BIZ-DIV-BD', 'orders', 'SPEC-DIV-EL', 'portfolio'].map(p.quiet)]; })(),
+        [true, false, false, ['SPEC-DIV-FC', 'SPEC-DIV-EL', 'EXEC-DIV-FC', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT', 'orders'], [true, true, true, false, false, false], [true, true, true, false, false]]);
       s.eq('Execution’s documents installed as the broker has them', [w.C.D.docs['EXEC-DIV-FC'], w.C.D.docs['EXEC-DIV-EL']], [w.B.docs['EXEC-DIV-FC'].doc, w.B.docs['EXEC-DIV-EL'].doc]);
+      s.eq('and Sales’, with the orders: a product KPI that reads an objective’s order-fed KPI has them', [w.C.D.docs['BIZ-DIV-BD'], w.C.D.docs['BIZ-DIV-PT'], w.C.D.orders], [w.B.docs['BIZ-DIV-BD'].doc, w.B.docs['BIZ-DIV-PT'].doc, w.B.docs.orders.doc]);
       s.eq('documents installed as the broker has them', [w.C.D.spec['SPEC-DIV-FC'], w.C.D.spec['SPEC-DIV-EL'], w.C.D.portfolio], [w.B.docs['SPEC-DIV-FC'].doc, w.B.docs['SPEC-DIV-EL'].doc, w.B.docs.portfolio.doc]);
       s.eq('no business-division document', Object.keys(w.C.D.spec).sort(), ['SPEC-DIV-EL', 'SPEC-DIV-FC']);
       s.eq('loaded', [w.C.net.loaded, w.C.net.phase], [true, 'ok']);
@@ -209,7 +213,7 @@ async function main() {
       await settle(w);
       s.eq('no PUT', w.B.puts().length, 0);
       s.eq('nothing pending', NET.dirty(w.C).length, 0);
-      s.eq('poll asked for versions only', w.B.log.filter((r) => r.version).map((r) => r.id), ['portfolio', 'SPEC-DIV-FC', 'SPEC-DIV-EL', 'EXEC-DIV-FC', 'EXEC-DIV-EL']);
+      s.eq('poll asked for versions only', w.B.log.filter((r) => r.version).map((r) => r.id), ['portfolio', 'SPEC-DIV-FC', 'SPEC-DIV-EL', 'EXEC-DIV-FC', 'EXEC-DIV-EL', 'BIZ-DIV-BD', 'BIZ-DIV-PT', 'orders']);
     });
     await step(s, 'switch division: no simulated failure, rd_division follows, nothing written', async () => {
       s.click('~Tera 25-30-R5');
@@ -219,14 +223,14 @@ async function main() {
       await settle(w);
       s.eq('still no PUT', w.B.puts().length, 0);
     });
-    await step(s, 'edit a specification: PUT SPEC-DIV-EL with its etag and client calm-1, nothing else', async () => {
+    await step(s, 'edit a specification: PUT SPEC-DIV-EL with its etag and client calm-2, nothing else', async () => {
       s.click('Edit S1');
       s.type('Specification', 'Rated stack power, 26 kW');
       s.click('Update specification');
       s.eq('saving', w.C.state.save.state, 'saving');
       await saveCycle(w);
       const p = w.B.puts();
-      s.eq('one PUT', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/SPEC-DIV-EL', 'e1-SPEC-DIV-EL', 'calm-1']]);
+      s.eq('one PUT', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/SPEC-DIV-EL', 'e1-SPEC-DIV-EL', 'calm-2']]);
       s.eq('the whole document, with the change', p[0].body.doc.keyResults.find((k) => k.id === 'KR-EL-1-1-1').statement, 'Rated stack power, 26 kW');
       s.eq('the broker has it', w.B.docs['SPEC-DIV-EL'].doc, w.C.D.spec['SPEC-DIV-EL']);
       s.eq('saved', [w.C.state.save.state, NET.dirty(w.C).length], ['saved', 0]);
@@ -243,7 +247,7 @@ async function main() {
       s.ok(saw(w, 'Product KPI saved.'), 'toast');
       await saveCycle(w);
       const p = w.B.puts().slice(before);
-      s.eq('one portfolio PUT', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/portfolio', 'e1-portfolio', 'calm-1']]);
+      s.eq('one portfolio PUT', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/portfolio', 'e1-portfolio', 'calm-2']]);
       const k = p[0].body.doc.kpis.find((x) => x.name === 'Stack cost');
       s.eq('the product KPI in the portfolio', k && [k.hostType, k.hostId, k.direction, k.target, k.unit], ['product', 'PRD-EL-1', 'down', 1800, '$/kW']);
       s.eq('the broker has it', w.B.docs.portfolio.doc, w.C.D.portfolio);
@@ -263,7 +267,7 @@ async function main() {
       s.ok(saw(w, '“Rated stack power” reads 1 objective KPI.'), 'toast');
       await saveCycle(w);
       const p = w.B.puts().slice(before);
-      s.eq('one portfolio PUT', p.map((r) => [r.path, r.body.client]), [['/state/portfolio', 'calm-1']]);
+      s.eq('one portfolio PUT', p.map((r) => [r.path, r.body.client]), [['/state/portfolio', 'calm-2']]);
       s.eq('the product KPI names it', p[0].body.doc.kpis.find((k) => k.id === 'KPI-PRD-EL-1-1').sources, ['KPI-EL-2026Q4-01-1-1']);
       s.eq('the broker has it', w.B.docs.portfolio.doc, w.C.D.portfolio);
       s.ok(!w.B.puts().some((r) => /\/state\/(EXEC|BIZ)-/.test(r.path)), 'Execution’s and Sales’ documents are never written');
@@ -309,28 +313,53 @@ async function main() {
       const P = w.B.docs.portfolio.doc;
       s.eq('both changes kept', [P.initiatives.find((i) => i.id === 'INIT-EL-02').desc, P.kpiUpdates.filter((u) => u.value === 2100).length], ['Take 20% out of the stack bill of materials.', 1]);
       s.eq('this page has the merged portfolio', w.C.D.portfolio, P);
-      s.ok(saw(w, 'Saved, merged with a change another editor saved first.'), 'merge toast');
+      s.eq('nothing to say: nothing was lost or replaced (December 21)', [notes(w), saw(w, 'Saved, merged with a change another editor saved first.')], [[], false]);
       s.eq('no error banner', bannerTone(w), '');
       s.eq('saved', [w.C.state.save.state, NET.dirty(w.C).length], ['saved', 0]);
     });
-    await step(s, 'a 412 on the SPEC document reloads it with today\'s message', async () => {
+    /* safe saving (December 21): a specification document merges as the others do */
+    await step(s, 'a 412 on the SPEC document: both changes are kept, with nothing to say', async () => {
       w.B.edit('SPEC-DIV-EL', (d) => { d.keyResults.find((k) => k.id === 'KR-EL-1-1-2').statement = 'Their statement'; });
       const before = w.B.puts('SPEC-DIV-EL').length;
       s.click('Edit S1');
       s.type('Specification', 'My statement');
       s.click('Update specification');
       await saveCycle(w);
-      s.eq('one refused PUT', w.B.puts('SPEC-DIV-EL').length - before, 1);
-      s.eq('banner (today\'s message)', [banner(w), bannerTone(w)], ['Another editor saved first — reloaded; re-apply your change.', 'err']);
-      s.expect('Another editor saved first — reloaded; re-apply your change.');
+      s.eq('refused, then saved merged', w.B.puts('SPEC-DIV-EL').length - before, 2);
       const d = w.C.D.spec['SPEC-DIV-EL'];
-      s.eq('their version is loaded, my change dropped', [d.keyResults.find((k) => k.id === 'KR-EL-1-1-2').statement, d.keyResults.find((k) => k.id === 'KR-EL-1-1-1').statement], ['Their statement', 'Rated stack power, 26 kW']);
+      s.eq('theirs and mine', [d.keyResults.find((k) => k.id === 'KR-EL-1-1-2').statement, d.keyResults.find((k) => k.id === 'KR-EL-1-1-1').statement], ['Their statement', 'My statement']);
       s.eq('equal to the broker\'s', d, w.B.docs['SPEC-DIV-EL'].doc);
+      s.eq('no banner, no message', [banner(w), notes(w)], ['', []]);
       await saveCycle(w);
-      s.eq('nothing re-sent', w.B.puts('SPEC-DIV-EL').length - before, 1);
-      s.click('Dismiss message');
-      s.eq('dismissed', w.C.state.sh_banner, null);
-      s.clean('after the conflicts');
+      s.eq('nothing re-sent', w.B.puts('SPEC-DIV-EL').length - before, 2);
+      s.clean('after the merge');
+    });
+    await step(s, 'a 412 where both changed the same specification: mine wins, with theirs one press away', async () => {
+      w.B.edit('SPEC-DIV-EL', (d) => { d.keyResults.find((k) => k.id === 'KR-EL-1-1-1').statement = 'Their S1'; });
+      s.click('Edit S1');
+      s.type('Specification', 'My S1');
+      s.click('Update specification');
+      await saveCycle(w);
+      s.eq('mine', w.B.docs['SPEC-DIV-EL'].doc.keyResults.find((k) => k.id === 'KR-EL-1-1-1').statement, 'My S1');
+      const n = notes(w);
+      s.eq('named', n, [['Your save replaced someone else’s change', ['S1, statement', 'Yours replaced theirs: “Their S1”.', 'Put theirs back']]]);
+      s.click('Put theirs back', { within: 'notice-1' });
+      await saveCycle(w);
+      s.eq('theirs again', [w.B.docs['SPEC-DIV-EL'].doc.keyResults.find((k) => k.id === 'KR-EL-1-1-1').statement, notes(w)], ['Their S1', []]);
+      s.clean('put back');
+    });
+    await step(s, 'a specification they deleted while I changed it stays deleted', async () => {
+      w.B.edit('SPEC-DIV-EL', (d) => { d.keyResults = d.keyResults.filter((k) => k.id !== 'KR-EL-1-1-2'); d.kpis = d.kpis.filter((k) => k.hostId !== 'KR-EL-1-1-2'); });
+      s.click('Edit S2');
+      s.type('Specification', 'Changed as it went');
+      s.click('Update specification');
+      await saveCycle(w);
+      s.ok(!w.B.docs['SPEC-DIV-EL'].doc.keyResults.some((k) => k.id === 'KR-EL-1-1-2'), 'gone');
+      const n = notes(w);
+      s.eq('and says so', [n.length, n[0][0], n[0][1][0], n[0][1][1]], [1, 'One of your changes wasn’t saved', 'Their statement', 'Someone deleted this specification while you were changing it. Your new statement, “Changed as it went”, wasn’t saved.']);
+      s.click('Close', { within: 'notice-2' });
+      s.eq('closed', notes(w), []);
+      s.clean('deleted under a change');
     });
     await step(s, 'switching with an unsaved change saves it at once (today flushPersist)', async () => {
       const before = w.B.puts('SPEC-DIV-EL').length;
@@ -350,6 +379,8 @@ async function main() {
       s.eq('adopted', w.C.D.spec['SPEC-DIV-FC'].modelSpec['MDL-FC-1-1'].notes, 'Hold for the RH sweep.');
       s.eq('banner', [banner(w), bannerTone(w)], ['Updated from another editor.', 'info']);
       s.expect('Hold for the RH sweep.');
+      s.click('Dismiss message');
+      s.eq('dismissed', w.C.state.sh_banner, null);
     });
   }
 
@@ -376,7 +407,7 @@ async function main() {
       s.click('Save spec details');
       await saveCycle(w);
       const p = w.B.puts();
-      s.eq('PUT with If-Match 0', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/SPEC-DIV-FC', '0', 'calm-1']]);
+      s.eq('PUT with If-Match 0', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/SPEC-DIV-FC', '0', 'calm-2']]);
       s.eq('created', [w.B.docs['SPEC-DIV-FC'].version, w.B.docs['SPEC-DIV-FC'].doc.modelSpec['MDL-FC-1-1'].application], [1, 'Heavy-duty truck fuel cell']);
       const etag1 = w.B.docs['SPEC-DIV-FC'].etag;
       s.click('Edit spec details');
@@ -545,7 +576,7 @@ async function main() {
       s.ok(saw(w, 'Imported.'), 'toast');
       await saveCycle(w);
       const p = w.B.puts();
-      s.eq('PUT replaces this division\'s document', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/SPEC-DIV-EL', 'e1-SPEC-DIV-EL', 'calm-1']]);
+      s.eq('PUT replaces this division\'s document', p.map((r) => [r.path, r.ifMatch, r.body.client]), [['/state/SPEC-DIV-EL', 'e1-SPEC-DIV-EL', 'calm-2']]);
       const d = p[0].body.doc;
       s.eq('repaired as on load', [d.kpis[1].hostType, d.kpis[1].linkParent, d.stageGates.map((g) => g.id), d.modelSpec], ['component', 'K1', ['SG-EL-1-1-2', 'SG-EL-1-1-3'], {}]);
       s.eq('nothing else written', w.B.puts('portfolio').length, 0);

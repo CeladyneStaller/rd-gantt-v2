@@ -287,7 +287,9 @@ const STEP = (function () {
     const entry = ETB.entry(C, ctx, tid); const exp = entry && entry.view.experiments[expId]; if (!exp) return;
     const vals = {}, pre = {};
     (exp.key_reads || []).forEach((k) => { const p = prefill(C, ctx, exp, k); vals[k.id] = p; pre[k.id] = p; });
-    C[push ? 'pushSheet' : 'openSheet']('step.rec', { tid: tid, expId: expId }, { vals: vals, pre: pre, pick: null, date: F.iso(C.today()) });
+    const ao = exp.actual_outcome, res = ao && (exp.possible_results || []).find((r) => r.id === ao.result_id);
+    C[push ? 'pushSheet' : 'openSheet']('step.rec', { tid: tid, expId: expId }, { vals: vals, pre: pre, pick: null, date: F.iso(C.today()), given: ao ? 'recorded' + (res && res.label ? ' as “' + res.label + '”' : '') + (ao.recorded_by ? ' by ' + ao.recorded_by : '') : '' },
+      (Y, at) => openRecorder(Y, at(ctx.objId), tid, expId, push));
   }
   function recStat(C, ctx, k) { return EXEC ? ETB.krStat(C, ctx, k) : { statistical: false, statistic: null, readCount: null }; }
   function recReadings(C, ctx, exp, vals) {
@@ -654,3 +656,4 @@ const STEP = (function () {
   }
   ITEMS.kind('kread', { label: 'Key read', build: kreadItem });
 })(STEP);
+SAFE.edit('step.rec', { given: SAFE.given('outcome'), vals: ['readings', () => null], pre: null, pick: null, date: null });   // kit/safe.js

@@ -2248,7 +2248,7 @@ const ETB = (function () {
     const rawText = dd.json != null ? String(dd.json) : JSON.stringify(exp, null, 2);
     const moreOpen = C.state.menu === menuMore;
     return {
-      missing: false, ok: true, ro: ro, canEdit: canEdit,
+      missing: false, ok: true, ro: ro, roText: C.isClosed() ? C.roWhy() : 'Read-only view. Nothing here can be changed.', canEdit: canEdit,
       title: (exp.code || expId) + ' ' + (exp.name || 'Unnamed experiment'),
       statusW: E.statusWord(st), statusCls: E.statusCls(st), hasReach: !!reach, reachW: reach ? E.REACH[reach] : '',
       hasAfter: !!pe, afterText: afterText, goAfter: () => { if (pe) C.pushSheet('etb.exp', { tid: tid, expId: pe.id }, { f: {}, hl: pr ? pr.id : null }); },
@@ -2337,7 +2337,7 @@ const ETB = (function () {
       reads: jclone(exp.key_reads || []), rows: rows, next: next, left: left, sig: (exp.key_reads || []).map((k) => k.id).join(','), err: '',
       repeatOf: exp.repeat_of || null, filled: {}, written: written(exp)
     };
-    C[opts.push ? 'pushSheet' : 'openSheet']('etb.write', { tid: entry.tid, expId: expId }, { w: w });
+    C[opts.push ? 'pushSheet' : 'openSheet']('etb.write', { tid: entry.tid, expId: expId }, { w: w }, (X2, at) => E.openWriterOn(X2, at(ctx.objId), tid, expId, opts));
   };
   const wPayload = (w) => ({ mode: w.mode, expId: w.expId, after: w.after, repeatOf: w.mode === 'new' ? w.repeatOf : null, name: w.name, hypothesis: w.hypothesis, toggle: w.toggle, test: w.test, reads: w.reads, rows: w.rows, next: w.next });
   /* the branch as it will be added, drawn by the graph's own layout: the result it follows, the experiment, and
@@ -2961,3 +2961,5 @@ const ETB = (function () {
   ITEMS.kind('exp', { label: 'Experiment', build: expItem });
   ITEMS.kind('tree', { label: 'Logic tree', build: treeItem });
 })(ETB);
+/* an open editor's fields, for what someone else changes while it's open (kit/safe.js) */
+SAFE.edit('etb.write', { w: ['the experiment', () => null] });

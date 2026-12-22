@@ -136,17 +136,26 @@ const PTG = {
   },
 
   /* ------------------------------------------------------------ opening the sheets */
+  /* one of them opened afresh when the plan changes under it (kit/core.js rebaseSheets). want: the status it is about;
+     someone else committed or dropped it meanwhile, so there is nothing left to do here, which it says */
+  afresh(want, kind, id, open) {
+    return (X, at) => {
+      const ctx = at(), is = PTG.rec(ctx.P, kind, id) ? PTG.status(ctx.P, kind, id) : '';
+      if (is && want.indexOf(is) < 0) { X.toast('Someone else ' + (is === 'dropped' ? 'dropped this' : is === 'tentative' ? 'made this tentative' : 'committed this as a real goal') + ' while it was open.'); return; }
+      if (is) open(X, ctx);
+    };
+  },
   openCommit(C, ctx, kind, id, push) {
     if (!C.guard()) return;
     const r = PTG.rec(ctx.P, kind, id);
     if (!r) return;
     const d = { why: '', on: F.iso(ctx.today), dates: 'keep', start: F.iso(kind === 'milestone' ? r.plannedDate : r.plannedStart), keep: {} };
-    if (push && C.sheet()) C.pushSheet('ptg.commit', { kind: kind, id: id }, d); else C.openSheet('ptg.commit', { kind: kind, id: id }, d);
+    C[push && C.sheet() ? 'pushSheet' : 'openSheet']('ptg.commit', { kind: kind, id: id }, d, PTG.afresh(['tentative'], kind, id, (X, cx) => PTG.openCommit(X, cx, kind, id, push)));
   },
   openDrop(C, ctx, kind, id, push) {
     if (!C.guard()) return;
     const d = { why: '', mv: {} };
-    if (push && C.sheet()) C.pushSheet('ptg.drop', { kind: kind, id: id }, d); else C.openSheet('ptg.drop', { kind: kind, id: id }, d);
+    C[push && C.sheet() ? 'pushSheet' : 'openSheet']('ptg.drop', { kind: kind, id: id }, d, PTG.afresh(['tentative'], kind, id, (X, cx) => PTG.openDrop(X, cx, kind, id, push)));
   },
   openMark(C, ctx, kind, id, push) {
     if (!C.guard()) return;
@@ -158,7 +167,7 @@ const PTG = {
       decideBy: last && last.decideBy != null && isFinite(last.decideBy) ? F.iso(Math.max(last.decideBy, ctx.today + 30)) : F.iso(ctx.today + 60),
       decides: (last && last.decides) || '', why: ''
     };
-    if (push && C.sheet()) C.pushSheet('ptg.mark', { kind: kind, id: id, reopen: reopen }, d); else C.openSheet('ptg.mark', { kind: kind, id: id, reopen: reopen }, d);
+    C[push && C.sheet() ? 'pushSheet' : 'openSheet']('ptg.mark', { kind: kind, id: id, reopen: reopen }, d, PTG.afresh(['committed', 'dropped'], kind, id, (X, cx) => PTG.openMark(X, cx, kind, id, push)));
   },
   /* the actions every view's "…" menu adds for one initiative, objective or milestone: [label, fn] */
   menuItems(C, ctx, kind, id) {

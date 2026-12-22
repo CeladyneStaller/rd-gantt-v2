@@ -252,7 +252,7 @@ step('the Hub sign-in decides whose projects these are', async () => {
   s.click('Settings');
   s.eq('the picker is fixed to the Hub person', [s.vals.sh.settings.hub.fixed, s.vals.sh.settings.hub.value], [true, 'priya@celadyne.com']);
   s.ok(!s.has('Restore the sample data'), 'no sample data to restore');
-  s.expect('Build: calm-1 (My Projects).');
+  s.expect('Build: calm-2 (My Projects).');
   closeSheets(s);
   s.clean('Priya');
 });
@@ -381,7 +381,7 @@ step('a reading posted here saves to the objective’s own document and passes i
   await saveNow(s);
   const ps = B.puts();
   s.eq('one save, to Electrolyzer’s document', ps.map((x) => x.id), [EL]);
-  s.eq('by this client, on the version it loaded', [ps[0] && ps[0].body.client, ps[0] && ps[0].ifMatch], ['calm-1', etag0]);
+  s.eq('by this client, on the version it loaded', [ps[0] && ps[0].body.client, ps[0] && ps[0].ifMatch], ['calm-2', etag0]);
   const doc = B.doc(EL);
   const u = doc.kpiUpdates[doc.kpiUpdates.length - 1];
   s.eq('the reading, by her', [u.kpiId, u.value, u.by], [ICR, 9, 'priya@celadyne.com']);
@@ -437,26 +437,57 @@ step('an experiment’s linked key read posts to its KPI, in that document', asy
   s.clean('key read');
 });
 
-step('another editor saved first (412): their version loads and the change has to be made again', async () => {
+/* safe saving (December 21): the messages that stay, [title, [where, text, button], …, foot] */
+const notes = (s) => (s.vals.ui.notices || []).map((n) => [n.title].concat(n.lines.map((l) => [l.where, l.text, l.label])).concat(n.hasFoot ? [n.foot] : []));
+step('another editor saved first (412), elsewhere in the document: both are kept, with nothing to say', async () => {
   const s = await boot(Object.assign({ search: '?quarter=all' }, PRIYA));
-  const theirs = B.doc(EL);
-  theirs.keyResults.find((k) => k.id === KR1).progress = 64;
+  const theirs = B.doc(EL), other = theirs.keyResults.find((k) => k.id !== KR1);
+  other.statement = 'Reworded elsewhere';
   B.put(EL, theirs);                     // saved by someone else; this page hasn't polled yet
   s.click('Update KR1, % complete');
   s.type('New value for KR1, in %', '75');
   s.key('New value for KR1, in %', 'Enter');
   await saveNow(s);
   await settle(s, 40);
-  s.eq('one refused save, nothing written over theirs', B.puts().length, 1);
-  s.eq('theirs on the broker', B.doc(EL).keyResults.find((k) => k.id === KR1).progress, 64);
-  s.eq('theirs on screen', [s.c.D.docs[EL].keyResults.find((k) => k.id === KR1).progress, row(s, 'i:' + LOCK + ':kr:' + KR1).btnText], [64, '64%']);
-  s.eq('it says so', banner(s), 'Another editor saved first — reloaded; re-apply your change.');
+  s.eq('refused, then saved with theirs', B.puts().length, 2);
+  s.eq('both', [B.doc(EL).keyResults.find((k) => k.id === KR1).progress, B.doc(EL).keyResults.find((k) => k.id === other.id).statement], [75, 'Reworded elsewhere']);
+  s.eq('nothing said', [notes(s), banner(s)], [[], '']);
+  s.clean('412');
+});
+step('the same value changed by both (412): the later one wins, says what it replaced, and can put it back', async () => {
+  const s = await boot(Object.assign({ search: '?quarter=all' }, PRIYA));
+  const theirs = B.doc(EL);
+  theirs.keyResults.find((k) => k.id === KR1).progress = 64;
+  B.put(EL, theirs);
   s.click('Update KR1, % complete');
   s.type('New value for KR1, in %', '75');
   s.key('New value for KR1, in %', 'Enter');
   await saveNow(s);
-  s.eq('made again, it saves', [B.puts().length, B.doc(EL).keyResults.find((k) => k.id === KR1).progress], [2, 75]);
-  s.clean('412');
+  await settle(s, 40);
+  s.eq('mine', B.doc(EL).keyResults.find((k) => k.id === KR1).progress, 75);
+  const n = notes(s);
+  s.eq('named, with both values', [n.length, n[0][0], n[0][1].slice(1)], [1, 'Your save replaced someone else’s change', ['Your 75% replaced their 64%.', 'Put 64% back']]);
+  s.click('Put 64% back', { within: 'notice-1' });
+  await saveNow(s);
+  await settle(s, 40);
+  s.eq('theirs again, on the broker and on screen', [B.doc(EL).keyResults.find((k) => k.id === KR1).progress, row(s, 'i:' + LOCK + ':kr:' + KR1).btnText, notes(s)], [64, '64%', []]);
+  s.clean('put back');
+});
+step('the objective ended while I was changing it (412): it stays as it ended, the page says so, and its rows are read-only', async () => {
+  const s = await boot(Object.assign({ search: '?quarter=all' }, PRIYA));
+  const theirs = B.doc(EL), was = theirs.keyResults.find((k) => k.id === KR1).progress;
+  theirs.objectiveState = (theirs.objectiveState || []).concat([{ objectiveId: LOCK, status: 'achieved', endedDay: liveToday(), note: '', score: 88, raw: 88, krs: {}, scoredDay: liveToday() }]);
+  B.put(EL, theirs);
+  s.click('Update KR1, % complete');
+  s.type('New value for KR1, in %', '75');
+  s.key('New value for KR1, in %', 'Enter');
+  await saveNow(s);
+  await settle(s, 40);
+  s.eq('as it was', B.doc(EL).keyResults.find((k) => k.id === KR1).progress, was);
+  const n = notes(s);
+  s.eq('and says so', [n.length, n[0][0], n[0][1][1]], [1, 'One of your changes wasn’t saved', 'Someone ended this objective while you were editing. Your new progress, 75%, wasn’t saved.']);
+  s.ok(!s.has('Update KR1, % complete'), 'no control on it now');
+  s.clean('ended meanwhile');
 });
 
 step('?readonly: values are text, nothing saves, and Settings can’t turn it off', async () => {
@@ -543,7 +574,9 @@ step('the current quarter, and this quarter and later, count from today’s date
   Object.assign(docs.portfolio.objectives.find((o) => o.id === QUAL), { quarter: shiftQ(NOWQ, -1), plannedStart: today - 120, plannedEnd: today - 5 });
   Object.assign(docs.portfolio.objectives.find((o) => o.id === CUT), { quarter: shiftQ(NOWQ, 1), plannedStart: today + 100, plannedEnd: today + 180, owner: ['priya@celadyne.com'] });
   const s = await boot(Object.assign({ docs: docs }, PRIYA));
-  s.eq('the page opens on this quarter’s objective', [s.vals.sh.qsel.v, objIds(s)], [NOWQ, [LOCK]]);
+  s.eq('the page opens on this quarter’s objective, and last quarter’s, still open (December 21, D-4)', [s.vals.sh.qsel.v, objIds(s).sort()], [NOWQ, [QUAL, LOCK].sort()]);
+  s.expect('From ' + s.ns.F.q(shiftQ(NOWQ, -1)));
+  s.expect('The quarter is over. End each one, or have it moved in Planning.');
   s.type('Quarter', '');
   s.eq('this quarter and later: next quarter’s too; last quarter’s, past its end, is one pick away', objIds(s), [LOCK, CUT]);
   s.type('Quarter', '*');
@@ -646,7 +679,7 @@ step('Needs you: an approval given here is saved to the Orders document', async 
   s.click('Approve agreement');
   await saveNow(s);
   const puts = B.puts();
-  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [['orders'], etag0, 'calm-1']);
+  s.eq('one write, to the Orders document, at its etag', [puts.map((x) => x.id), puts[0] && puts[0].ifMatch, puts[0] && puts[0].body.client], [['orders'], etag0, 'calm-2']);
   const o = Object.values(B.doc('orders').orders).find((x) => x.no === 1042);
   s.eq('the broker has the approval', [o.agreement.approval.state, o.agreement.approval.by], ['approved', 'corey@celadyne.com']);
   s.eq('nothing waits on him now', s.vals.ord.needs, null);

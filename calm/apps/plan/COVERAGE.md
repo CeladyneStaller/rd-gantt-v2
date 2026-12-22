@@ -37,8 +37,8 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
 - [x] Docs: portfolio and gantt-view (read/write); EXEC-/BIZ- and SPEC- (read-only) — load message counts the division docs present: "Loaded portfolio + 3 exec + 2 spec docs." Planning writes only the portfolio.
 - [x] Load messages — no token: info "No broker token yet — add one in Settings to load live data. Showing local scratch."; success: ok "Loaded portfolio + N exec + M spec docs."; rejected token: err "Load failed (401). Check the token in Settings."; offline: "Load failed (no connection)…". A load replaces local scratch edits with the broker copy, as today.
 - [x] 25 s polling with "Updated from another editor." — "A teammate saves a change" applies a real teammate edit (Toru moves the design freeze a week; Erin records a thickness reading in EXEC-DIV-FC; Sam records pilot capacity) and toasts the message. [~] Fixed (bug 20): the teammate edit lands on top of local data instead of replacing it. Disabled with a reason when there is no token or the broker is offline.
-- [x] Manual Save with 412 reload — "Someone else saved first — reloading their version, then re-apply your change." then the load message; their change appears.
-- [x] Auto-save with 412 re-fetch and merge — "Next save: conflict that merges" → "<message> (merged with a concurrent change)" with their change merged; "…can't merge" → "Auto-save hit a conflict and couldn't merge (412) — reloaded; re-apply and use Save." and the change is lost (reloaded).
+- [x] Manual Save with 412 reload — changed December 21 (safe saving): it merges, as every save does.
+- [x] Auto-save with 412 re-fetch and merge — since December 21 every conflict merges, and nothing is lost by reloading: Settings arms someone saving just before your next change, or changing the same thing just before it, which the message then names with a button that puts theirs back.
 - [x] Other auto-save errors — offline: err "Auto-save failed (no connection). Your change is local — use Save to retry."; Save offline: "Save failed (no connection)."; back online the indicator says "Changes not saved yet" until Save.
 - [x] In-memory scratch mode without a token — every edit toasts "Saved locally — add a broker token in Settings to sync."; Save says "Add a broker token in Settings before saving."; indicator "Local scratch, not synced".
 - [~] localStorage: theme `rd_theme`; Gantt quarters `rd_gantt_quarters`, show-paused `rd_gantt_showpaused`, name width `rd_gantt_labelw` (mods/pgt, added by audit A3). Changed: the simulated token stays in shell state for the visit (no board stores it).
@@ -207,6 +207,11 @@ Sample data: `apps/plan/app.json` "seeds" runs the same module seeds as Executio
       block of each of its initiatives; its details name every initiative and product; Most delayed initiatives says
       where a passed-up slip comes from (the cascade's `initiativeEndFrom`). A division's hover card counts it too.
 - Tests: test/sc_lx_plan.js (Plan-A), test/init_class.js (the engine), test/audit_a3.js, test/live/e2e.js "Layers across the apps".
+
+## Safe saving (December 21, claude/suite-audit.md)
+- [x] An objective that has ended can't be edited, moved, dragged or deleted here until it's reopened in Execution or Sales, nor go with its initiative; the buttons and menus say why. The plan lock's lists leave ended objectives out.
+- [x] Two people editing the plan at once: field by field, the replaced value named; an open editor takes in what someone else saves.
+- Tests: test/sc_saving.js (Plan-A), sc_plan.js, sc_plan_live.js.
 
 ## For other modules
 - `ctx` contract documented at the top of `apps/plan/shell.js` (filters, rules, cascade, docs by kind).

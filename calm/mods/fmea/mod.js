@@ -109,8 +109,8 @@ const FMEA = {
     const p = rid ? (ctx.doc.risks || []).find((x) => x.rid === rid) : null;
     if (rid && !p) return;
     C.setState({ fmea_af: '' });
-    C.openSheet('fmea.edit', { rid: p ? p.rid : '' }, p ? K.clone(p) : FMEA.blank(ctx.objId));
-    if (p && path && FMEA_EXEC) C.pushSheet('fmea.exp', { path: path }, { sample: '' });
+    C.openSheet('fmea.edit', { rid: p ? p.rid : '' }, p ? K.clone(p) : FMEA.blank(ctx.objId), p ? (X, at) => FMEA.open(X, at(ctx.objId), p.rid) : null);
+    if (p && path && FMEA_EXEC) fmeaPushExp(C, p, path);
   }
 };
 
@@ -136,6 +136,22 @@ function fmeaNodeAt(prob, path) {
   const e = m.effects ? m.effects[path.ei] : null;
   if (!e || path.ci == null) return e || null;
   return (e.causes && e.causes[path.ci]) || null;
+}
+/* an experiment's panel keeps what it is about by its ids too: someone else's save can move it in the draft underneath
+   (kit/core.js rebaseSheets), and the panel follows it there, or says it went */
+function fmeaPushExp(C, prob, path) {
+  const m = (prob.modes || [])[path.mi] || {}, e = path.ei == null ? {} : (m.effects || [])[path.ei] || {}, c = path.ci == null ? {} : (e.causes || [])[path.ci] || {};
+  const x = RD.fmeaNodeExperiments(fmeaNodeAt(prob, path))[path.xi] || {};
+  C.pushSheet('fmea.exp', { path: path, ids: { m: m.mid, e: e.eid, c: c.cid, x: x.xid } }, { sample: '' });
+}
+function fmeaPathNow(prob, data) {
+  const p = data.path || { mi: -1 }, ids = data.ids;
+  if (!ids || !ids.x) return p;
+  const at = (l, k, v) => (l || []).findIndex((y) => y && y[k] === v), out = {};
+  out.mi = at(prob.modes, 'mid', ids.m);
+  if (p.ei != null) { out.ei = at(((prob.modes || [])[out.mi] || {}).effects, 'eid', ids.e); if (p.ci != null) out.ci = at((((prob.modes || [])[out.mi] || {}).effects || [])[out.ei] && prob.modes[out.mi].effects[out.ei].causes, 'cid', ids.c); }
+  out.xi = at(RD.fmeaNodeExperiments(fmeaNodeAt(prob, out)), 'xid', ids.x);
+  return out;
 }
 /* the problem editor somewhere in the sheet stack (the experiment sheet sits on top of it) */
 function fmeaParentIdx(C) {
@@ -456,7 +472,7 @@ function fmeaAddExp(C, path) {
   const x = { xid: 'fx_' + Math.random().toString(36).slice(2, 9), code: RD.fmeaNextExpCode(cur),
     hypothesis: '', toggle: '', test: '', samples: [], key_reads: [], values: {}, notes: '', verdict: '', conclusion: '' };
   C.setDraftPath(fmeaNodePath(path) + '.experiments', xs.concat([x]));
-  C.pushSheet('fmea.exp', { path: Object.assign({}, path, { xi: xs.length }) }, { sample: '' });
+  fmeaPushExp(C, C.draft() || {}, Object.assign({}, path, { xi: xs.length }));
 }
 /* the compact evidence rows under a node in the editor (today's fxRowsHtml) */
 function fmeaEdXs(C, node, path, label) {
@@ -469,7 +485,7 @@ function fmeaEdXs(C, node, path, label) {
       code: code, cls: 'st ' + F.tone(v.tone), word: v.chip,
       sub: x.toggle || x.hypothesis || 'No details yet',
       prog: pr.filled + ' of ' + pr.total + ' values',
-      open: () => C.pushSheet('fmea.exp', { path: Object.assign({}, path, { xi: xi }) }, { sample: '' }),
+      open: () => fmeaPushExp(C, C.draft() || {}, Object.assign({}, path, { xi: xi })),
       openAria: 'Open ' + code,
       del: () => fmeaDraftRemove(C, fmeaNodePath(path) + '.experiments', xi),
       delAria: 'Remove ' + code
@@ -617,7 +633,7 @@ function fmeaSave(C, ctx) {
 function fmeaExpVM(C, ctx, sh) {
   const pi = fmeaParentIdx(C);
   const parent = pi >= 0 ? C.state.sheets[pi] : null;
-  const path = (sh.data && sh.data.path) || { mi: -1 };
+  const path = parent ? fmeaPathNow(parent.d || {}, sh.data || {}) : { mi: -1 };
   const node = parent ? fmeaNodeAt(parent.d || {}, path) : null;
   const x = node && Array.isArray(node.experiments) ? node.experiments[path.xi] : null;
   const back = () => C.closeSheet();
@@ -855,3 +871,4 @@ function fmeaItemExp(C, xid) {
 }
 ITEMS.kind('risk', { label: 'Risk', build: fmeaItemRisk });
 ITEMS.kind('evx', { label: 'Evidence experiment', build: fmeaItemExp });
+SAFE.edit('fmea.edit', { problem: ['problem'], gateId: ['stage-gate', () => null], status: ['status'], knowns: ['what is known', () => null], modes: ['failure modes', () => null], rid: null, objectiveId: null });   // kit/safe.js

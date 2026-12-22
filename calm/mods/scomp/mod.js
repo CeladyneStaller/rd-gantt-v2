@@ -57,7 +57,7 @@ const SCOMP = {
     const g = id ? SCOMP.gate(ctx, id) : null;
     if (id && !g) return;
     const d = { name: g ? g.name || '' : '', ctype: g ? g.ctype || '' : '', status: g ? g.status || '' : '', notes: g ? g.notes || '' : '' };
-    C[C.sheet() ? 'pushSheet' : 'openSheet']('scomp.comp', { id: id || '' }, d);
+    C[C.sheet() ? 'pushSheet' : 'openSheet']('scomp.comp', { id: id || '' }, d, id ? (X, at) => SCOMP.openComponent(X, at(), id) : null);
   },
   compSheet(C, ctx, sh) {
     const id = (sh.data && sh.data.id) || '';
@@ -276,3 +276,4 @@ MODS.scomp = {
     });
   }
 };
+SAFE.edit('scomp.comp', { name: ['name'], ctype: ['type'], status: ['status'], notes: ['notes'] });   // what someone else changes while it's open (kit/safe.js)

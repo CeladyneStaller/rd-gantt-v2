@@ -1,0 +1,10 @@
+  <!-- messages that stay until closed (December 21, D-6): what a merge replaced or couldn't save (C.notice) -->
+  <sc-for list="{{ui.notices}}" as="n" hint-placeholder-count="0">
+    <section class="nt" data-k="{{n.k}}" aria-label="{{n.title}}">
+      <div class="nt-h"><span class="{{n.st}}"><span class="dot"></span>{{n.title}}</span><button data-help="ui.noticeClose" class="btn ic q nt-x" type="button" aria-label="Close" onClick="{{n.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <sc-for list="{{n.lines}}" as="l" hint-placeholder-count="1">
+        <div class="nt-l" data-k="{{l.k}}"><span class="col g2 grow"><span class="nt-w">{{l.where}}</span><span>{{l.text}}</span></span><sc-if value="{{l.hasAct}}" hint-placeholder-val="{{true}}"><button data-help="ui.noticeAct" class="btn sm" type="button" onClick="{{l.act}}">{{l.label}}</button></sc-if></div>
+      </sc-for>
+      <sc-if value="{{n.hasFoot}}" hint-placeholder-val="{{false}}"><div class="nt-f">{{n.foot}}</div></sc-if>
+    </section>
+  </sc-for>

@@ -30,7 +30,7 @@ const XOKR = {
     return !!(u && (u.leadDivisions || []).indexOf(o.divisionId) >= 0);
   },
   canLink(C, ctx, o) {
-    if (!o || ctx.ro || !OKRL.committed(C, o.id)) return false;
+    if (!o || ctx.ro || SAFE.endOf(C, o.id) || !OKRL.committed(C, o.id)) return false;
     return C.canEditPlan() || (XOKR.allowed(C) && XOKR.isOwnerOrLead(C, o));
   },
   tone(s) { return { 'on-track': 'ok', 'at-risk': 'warn', 'off-track': 'bad' }[RD.band(s)] || 'none'; },
@@ -75,7 +75,7 @@ const XOKR = {
         name: up.statement, who: OKRL.owners(up) + ', ' + OKRL.divName(C, up.divisionId), here: nav.here, away: nav.away, href: nav.href, go: nav.go, navTitle: nav.title,
         lines: XOKR.upLines(C, o),
         can: can, go2: () => OKRL.open(C, ctx, o.id),
-        hasNote: !can, note: !OKRL.committed(C, o.id) ? 'It counts once it is committed.' : ctx.ro ? 'Read-only view.'
+        hasNote: !can, note: !OKRL.committed(C, o.id) ? 'It counts once it is committed.' : ctx.ended ? 'This objective has ended.' : ctx.ro ? 'Read-only view.'
           : !XOKR.allowed(C) ? (XOKR.isOwnerOrLead(C, o) ? 'Links are set in Planning. The CTO and CEO can let owners and division leads change them here, in Settings.' : 'Links are set in Planning.')
             : 'Its owners and its division’s lead can change this link.'
       };

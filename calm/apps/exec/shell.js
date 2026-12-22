@@ -296,6 +296,19 @@ function shellAutoQuarter(C, divId, owner, want) {
   return q || '';
 }
 function shellQuarterAuto(C) { return LIVE && !!C.state.sh_qAuto; }
+/* Still open (December 21, D-4): while nobody has picked a quarter, the list starts with what is still open from earlier
+   ones, under its own quarter, until each is ended or moved to a later quarter in Planning. It only lists: the page still
+   opens on the current quarter's objective, and a quarter picked shows itself alone */
+function shellStillOpen(C, mine, f) {
+  const now = C.state.sh_qAuto && f.quarter ? shellParseQ(f.quarter) : null;
+  if (!now) return [];
+  return mine.filter((o) => {
+    const q = shellParseQ(o.quarter);
+    if (!q || q.end >= now.start || (f.product && RD.effProduct(o, C.D.portfolio) !== f.product)) return false;
+    const doc = C.D.docs[shellDocKey(o.divisionId)];
+    return !(doc && RD.objectiveEndState(doc.objectiveState, o.id));
+  });
+}
 
 /* ------------------------------------------------------------- navigation */
 function shellSwitchDivision(C, id) {
@@ -368,6 +381,17 @@ function shellOpenRevise(C, ctx) {
   if (APP === 'sales' && typeof GATES !== 'undefined' && GATES && typeof GATES.openRecommit === 'function') { GATES.openRecommit(C, C.ctx || ctx); return; }
   if (typeof GATES !== 'undefined' && GATES && typeof GATES.openRevise === 'function') { GATES.openRevise(C, C.ctx || ctx); return; }
   C.toast('The revise-plan editor is not in this build yet.', 'info');
+}
+/* someone locked the plan while this page was changing it, so those changes weren't saved (kit/safe.js): the button on that
+   message, which opens the revision with them filled in. null for people who can't revise the plan */
+function APP_REVISE(C, x) {
+  const o = (C.D.portfolio.objectives || []).find((y) => y && y.id === x.objId);
+  if (!o || !SAFE.mayEnd(C, o)) return null;   // the same people revise a locked plan (PLK.canRevise)
+  return { label: x.gate ? 'Revise plan' : 'Revise OKR', fn: () => {
+    if (!C.ctx || C.ctx.objId !== x.objId) shellOpenObjective(C, x.objId);
+    const ctx = APP_CTX(C);
+    return ctx.objId === x.objId && (x.gate ? GATES : PLK).reviseWith(C, ctx, x.steps) ? '' : false;   // false: it said why, and the message stays
+  } };
 }
 function shellHandoffPlanning(C, ctx) {
   const p = { app: 'plan' };
@@ -457,6 +481,7 @@ function shellTeammate(C) {
   const flush = shellFlushPatch(C);                 // the poll writes pending edits before comparing versions
   let desc = '';
   C.mutate((D) => { desc = shellTeammateChange(C, D, key); }, { quiet: true, allowRo: true });
+  C.rebaseSheets();                                 // open editors take it in, as when the live poll brings it
   C.setState(Object.assign(flush, { sh_team: desc || 'No visible change.', sh_banner: { tone: 'info', text: 'Updated from another editor.', detail: desc } }));
 }
 function shellGoOffline(C) {
@@ -473,13 +498,18 @@ function shellGoOnline(C, conflict) {
   const sim = Object.assign({}, S.sim, { offline: false });
   if (conflict) {
     if (!pending) { C.toast('Make a change while offline first. A conflict needs an unsaved change of yours.', 'info'); return; }
-    /* today's HTTP 412 path: re-read the server copy and adopt it; the local edit is discarded */
+    /* a save the broker would refuse (412): the teammate's version, with this page's changes replayed on it (safe
+       saving, December 21; the live pages do the same in kit/net.js) */
     const key = C.ctx && C.ctx.docKey ? C.ctx.docKey : shellDocKey(S.divId);
-    const srv = C._shSrv || {};
-    let desc = '';
-    C.mutate((D) => { if (srv[key]) D.docs[key] = K.clone(srv[key]); desc = shellTeammateChange(C, D, key); }, { quiet: true, allowRo: true });
+    const srv = C._shSrv || {}, mine = C.D.docs[key], base = srv[key] || mine;
+    const there = Object.assign({}, C.D, { docs: Object.assign({}, C.D.docs, { [key]: K.clone(base) }) });
+    const desc = shellTeammateChange(C, there, key);
+    const out = SAFE.merge(C, key, [base, mine], there.docs[key]);
+    C.mutate((D) => { D.docs[key] = out.value; }, { quiet: true, allowRo: true });
     C._shSrv = null;
-    C.setState({ sim: sim, save: { state: 'conflict', at: C.now() }, sh_team: desc || 'No visible change.', sh_banner: { tone: 'bad', text: 'Another editor saved first — reloaded; re-apply your change.', detail: desc } });
+    C.rebaseSheets();
+    C.setState({ sim: sim, save: { state: 'saved', at: C.now() }, sh_team: desc || 'No visible change.' });
+    SAFE.tell(C, key, out);
     return;
   }
   C._shSrv = null;
@@ -1022,13 +1052,14 @@ function APP_CTX(C) {
   /* Sales' All divisions: the sidebar lists every business division's objectives, and the objective on screen
      decides the division (its document, engine map, unit and breadcrumb) */
   const all = shellAllMode(C);
-  let sideObjs = [], f = null, objs = [], pick = null;
+  let sideObjs = [], f = null, objs = [], still = [], pick = null;
   if (all) {
     sideObjs = loaded ? shellSideObjs(D, '*') : [];
     const mine = shellMine(sideObjs, owner);
     f = filtersFor(mine);
-    objs = shellApply(P, mine, f);
-    pick = objs.find((o) => o.id === S.objId) || objs[0] || null;
+    still = shellStillOpen(C, mine, f);
+    objs = still.concat(shellApply(P, mine, f));
+    pick = objs.find((o) => o.id === S.objId) || objs[still.length] || objs[0] || null;
   }
   const div = (pick && divs.find((d) => d.id === pick.divisionId)) || divs.find((d) => d.id === S.divId) || divs[0] || null;
   const divId = div ? div.id : '';
@@ -1041,14 +1072,15 @@ function APP_CTX(C) {
     sideObjs = allObjs;
     const mine = shellMine(allObjs, owner);
     f = filtersFor(mine);
-    objs = shellApply(P, mine, f);
+    still = shellStillOpen(C, mine, f);
+    objs = still.concat(shellApply(P, mine, f));
   }
   let obj;
   if (view) obj = S.sh_viewMissing ? null : (allObjs.find((o) => o.id === S.objId) || null);   // a view page: its objective, never another
   else if (all) obj = pick;
   else {
     obj = objs.find((o) => o.id === S.objId) || null;
-    if (!obj && objs.length) obj = objs[0];
+    if (!obj && objs.length) obj = objs[still.length] || objs[0];
   }
   const objId = obj ? obj.id : '';
   const end = objId ? RD.objectiveEndState(doc.objectiveState, objId) : null;
@@ -1058,9 +1090,9 @@ function APP_CTX(C) {
   return {
     app: APP, kind: shellKind(), today: today, nowMs: C.now(),
     P, divs, div, divId, docKey, doc, em, spec: D.spec,
-    allObjs, all, sideObjs, objs, obj, objId, end, ended: !!end,
+    allObjs, all, sideObjs, objs, still, obj, objId, end, ended: !!end,
     /* a view page (?view=) shows that one tab; Orders only where the objective takes or delivers them */
-    ro: !!S.ro, tab: view || (S.tab === 'orders' && !shellOrdersOn(obj) ? 'overview' : S.tab), view: view,
+    ro: !!S.ro || !!end, tab: view || (S.tab === 'orders' && !shellOrdersOn(obj) ? 'overview' : S.tab), view: view,
     loaded, unit, f,
     casc: () => C.memo('shell.casc', () => { try { return RD.cascade(P, em, today); } catch (e) { return null; } }),
     hub: !!sim.hub, offline: !!sim.offline
@@ -1112,9 +1144,9 @@ function APP_SHELL(C, ctx) {
   /* sidebar: objective list grouped by quarter (dot + score or status); in All divisions, grouped by division
      in the picker's order (scores from each division's own document), with quarter subheadings while every
      quarter shows, and a short note under a division with nothing listed */
-  const objGroups = !loaded ? [] : ctx.all ? shellAllGroups(C, ctx) : shellQuarterGroups(ctx.objs).map((g, gi) => ({
+  const objGroups = !loaded ? [] : ctx.all ? shellAllGroups(C, ctx) : shellStillGroups(ctx.still).concat(shellQuarterGroups(ctx.objs.slice(ctx.still.length))).map((g, gi) => ({
     div: '', hasDiv: false, divCls: '',
-    label: g.label, hasLabel: true, cls: gi ? 'grp gap' : 'grp',
+    label: g.label, hasLabel: true, cls: (gi ? 'grp gap' : 'grp') + (g.still ? ' shl-still' : ''),
     objs: g.objs.map((x) => shellObjRow(C, ctx, x, ctx.doc, ctx.em)),
     isEmpty: false, emptyText: ''
   }));
@@ -1277,6 +1309,8 @@ function shellQuarterGroups(list) {
   qs.sort((a, b) => (!a ? 1 : !b ? -1 : shellQSort(a, b)));
   return qs.map((q) => ({ label: q ? shellQLabel(q) : 'No quarter', objs: list.filter((x) => (x.quarter || '') === q) }));
 }
+/* the objectives still open from earlier quarters (D-4): one group a quarter, the oldest first, as the list runs */
+function shellStillGroups(list) { return shellQuarterGroups(list).map((g) => Object.assign(g, { label: 'Still open from ' + g.label, still: true })); }
 /* one sidebar row: dot, name, and the score or status (doc and em: the objective's own division's) */
 function shellObjRow(C, ctx, x, doc, em) {
   const sc = RD.objectiveScore(x.id, em);
@@ -1305,19 +1339,19 @@ function shellAllGroups(C, ctx) {
   const subs = !ctx.f.quarter;
   const out = [];
   ctx.divs.forEach((d, di) => {
-    const list = ctx.objs.filter((x) => x.divisionId === d.id);
+    const list = ctx.objs.slice(ctx.still.length).filter((x) => x.divisionId === d.id), still = ctx.still.filter((x) => x.divisionId === d.id);
     const here = d.id === ctx.divId;
     const doc = here ? ctx.doc : (D.docs[shellDocKey(d.id)] || shellBlankDoc());
     const em = here ? ctx.em : C.engineMap({ [d.id]: doc });
     const head = { div: d.name || d.id, hasDiv: true, divCls: di ? 'shl-dgrp gap' : 'shl-dgrp' };
     const none = { div: '', hasDiv: false, divCls: '' };
-    if (!list.length) {
+    if (!list.length && !still.length) {
       out.push(Object.assign({}, head, { label: '', hasLabel: false, cls: '', objs: [], isEmpty: true, emptyText: shellDivNone(ctx, d.id) }));
       return;
     }
-    const parts = subs ? shellQuarterGroups(list) : [{ label: '', objs: list }];
+    const parts = shellStillGroups(still).concat(subs ? shellQuarterGroups(list) : list.length ? [{ label: still.length ? shellQLabel(ctx.f.quarter) : '', objs: list }] : []);
     parts.forEach((g, gi) => out.push(Object.assign({}, gi ? none : head, {
-      label: g.label, hasLabel: subs, cls: gi ? 'grp shl-qsub gap' : 'grp shl-qsub',
+      label: g.label, hasLabel: !!g.label, cls: (gi ? 'grp shl-qsub gap' : 'grp shl-qsub') + (g.still ? ' shl-still' : ''),
       objs: g.objs.map((x) => shellObjRow(C, ctx, x, doc, em)),
       isEmpty: false, emptyText: ''
     })));
@@ -1583,6 +1617,7 @@ function shellKanbanFacts(C, ctx, fact) {
 
 function shellHeadVM(C, ctx) {
   const o = ctx.obj, doc = ctx.doc, em = ctx.em, td = ctx.today, ro = ctx.ro;
+  const S = C.state;
   const id = o.id;
   const set = (p) => C.setState(p);
 
@@ -1610,6 +1645,8 @@ function shellHeadVM(C, ctx) {
   if (workEnd === undefined) workEnd = null;
   if (slip === undefined) slip = null;
   const es = ctx.end;
+  const may = SAFE.mayEnd(C, o);           // who ends and reopens it (D-12)
+  const fin = es && es.scoredDay != null;  // a final score was recorded when it ended, and nothing changes it (rdcore.js finalOf)
   /* a plan revision (Execution's plan v2 and up, Sales' revised plan) takes in the delays known that day: the
      schedule counts only what slips after it (RD.cascade) */
   const rev = es ? null : RD.planRevision(doc, id);
@@ -1639,7 +1676,7 @@ function shellHeadVM(C, ctx) {
 
   /* score and pace against time elapsed (planned window) */
   const scoreW = sc == null ? 0 : Math.max(0, Math.min(100, Math.round(sc)));
-  const hatch = sc != null && raw != null && raw > sc;
+  const hatch = sc != null && raw != null && raw > sc && !fin;
   const hl = hatch ? Math.max(0, Math.min(100, sc)) : 0;
   const hr = hatch ? Math.max(0, Math.min(100, raw)) : 0;
   let pace = null;
@@ -1659,10 +1696,10 @@ function shellHeadVM(C, ctx) {
   }
   const score = {
     big: F.score(sc),
-    word: sc == null ? 'No score yet' : F.bandWord(tone),
+    word: fin ? (sc == null ? 'No final score' : 'Final score') : sc == null ? 'No score yet' : F.bandWord(tone),
     cls: 'st ' + F.tone(tone),
-    sub: sc == null ? (krs.length ? 'None of its ' + F.plural(krs.length, 'key result') + ' has a score yet' : 'No key results yet, so no score') : 'Mean of ' + F.plural(krs.length, 'key result'),
-    partial: !!opc && raw != null,
+    sub: fin ? 'Recorded ' + F.dayAuto(es.scoredDay, td) : es && sc != null ? 'As of today. No final score was recorded' : sc == null ? (krs.length ? 'None of its ' + F.plural(krs.length, 'key result') + ' has a score yet' : 'No key results yet, so no score') : 'Mean of ' + F.plural(krs.length, 'key result'),
+    partial: !!opc && raw != null && !fin,
     partialText: raw != null ? 'Partial check-in, ' + Math.round(raw) + ' without discount' : '',
     fillCls: 'fill ' + F.tone(tone),
     fillStyle: 'width: ' + scoreW + '%',
@@ -1700,7 +1737,7 @@ function shellHeadVM(C, ctx) {
   }
   const facts = [
     fact('krs', 'Key results', String(krs.length), '', krOn + ' on track' + (opc ? ', ' + opc + ' partial' : '')),
-    fact('gates', 'Stage-gates', String(gates.length), '', gPass + ' passed, ' + gOver + ' overdue'),
+    fact('gates', 'Stage-gates', String(gates.length), '', gPass + ' passed, ' + (es ? gates.length - gPass + ' cancelled' : gOver + ' overdue')),
     fact('health', 'Gate health', gh == null ? '—' : Math.round(gh) + '%', gh == null ? 'none' : F.band(gh), ghDetail),
     schedFact,
     RAID.headFact(C, ctx, fact)   // where Open high risk was (December 5): what in the RAID log needs attention
@@ -1724,17 +1761,37 @@ function shellHeadVM(C, ctx) {
   const endWord = es ? (es.status === 'abandoned' ? 'Abandoned' : 'Achieved') + ' ' + F.dayY(es.endedDay) : '';
   const key = ctx.docKey;
   return {
-    canEnd: !es && !ro && onOverview,
-    openEnd: () => { if (!C.guard()) return; C.openSheet('shell.end', { objId: id }, { status: 'abandoned', date: F.iso(C.today()), note: '' }); },
+    canEnd: !es && !ro && onOverview && may,
+    openEnd: () => shellOpenEnd(C, id),
     ended: !!es,
     endCls: 'note shl-ended ' + (es && es.status === 'achieved' ? 't-ok' : ''),
     endSt: 'st ' + F.tone(es && es.status === 'achieved' ? 'ok' : 'none'),
     endWord: endWord,
     endNote: es && es.note ? es.note : '',
     hasEndNote: !!(es && es.note),
-    endHint: 'The schedule is frozen and unfinished stage-gates show as cancelled.',
-    canReopen: !!es && !ro && onOverview,
-    reopen: () => C.mutate((D) => { const d = D.docs[key]; d.objectiveState = (d.objectiveState || []).filter((r) => r.objectiveId !== id); }, { msg: 'Objective reopened.' }),
+    endHint: (may ? 'Everything on this page is read-only until it’s reopened.' : 'Everything on this page is read-only. Its owners, its division’s lead, the CTO or the CEO can reopen it.') + (gates.length > gPass ? ' Unfinished stage-gates show as cancelled.' : ''),
+    /* ended before final scores were kept (D-11): read-only too, and one click records the score it has today */
+    canRecord: !!es && !fin && sc != null && !S.ro && onOverview && may,
+    recordLabel: 'Record ' + F.score(sc) + ' as final',
+    record: () => {
+      if (S.ro) { C.guard(); return; }
+      if (!may) { C.toast(SHELL_END_WHO, 'info'); return; }
+      C.mutate((D) => {
+        const r = (D.docs[key].objectiveState || []).find((x) => x && x.objectiveId === id);
+        if (!r || r.scoredDay != null) return false;
+        Object.assign(r, RD.finalScore(id, ctx.em, C.today()));
+      }, { allowRo: true, msg: 'Final score recorded: ' + F.score(sc) + '.' });
+    },
+    canReopen: !!es && !S.ro && onOverview && may,
+    reopen: () => {
+      if (S.ro) { C.guard(); return; }
+      if (!may) { C.toast(SHELL_END_WHO, 'info'); return; }
+      C.confirm({
+        title: 'Reopen this objective?', ok: 'Reopen',
+        body: fin && sc != null ? 'Its final score of ' + F.score(sc) + ' is dropped. The next time it’s ended, a new one is recorded.' : 'Everything on it can be changed again until it’s ended.',
+        onOk: () => { C.mutate((D) => { const d = D.docs[key]; d.objectiveState = (d.objectiveState || []).filter((r) => r.objectiveId !== id); }, { allowRo: true, msg: 'Objective reopened.' }); }
+      });
+    },
     strip: strip,
     score: score,
     facts: viewFacts,
@@ -1755,7 +1812,19 @@ function shellHeadVM(C, ctx) {
   };
 }
 
+/* An objective that has ended is read-only until it's reopened, its whole page (December 21, D-3 and D-10): kit/core.js asks
+   this for every change, and the modules hide their controls as on the read-only view (ctx.ro) */
+function APP_CLOSED(C) { const x = C.ctx; return x && x.ended ? x.objId : ''; }
+
 /* ------------------------------------------------------------- End objective */
+const SHELL_END_WHO = 'An objective is ended and reopened by its owners, its division’s lead, the CTO or the CEO.';
+/* ended by someone else while it is open: it says so, as every editor of that objective does (kit/core.js rebaseSheets) */
+function shellOpenEnd(C, objId) {
+  const o = (C.D.portfolio.objectives || []).find((x) => x && x.id === objId);
+  if (!C.guard() || !o) return;
+  if (!SAFE.mayEnd(C, o)) { C.toast(SHELL_END_WHO, 'info'); return; }
+  C.openSheet('shell.end', { objId: objId }, { status: 'abandoned', date: F.iso(C.today()), note: '' }, (X, at) => { at(objId); shellOpenEnd(X, objId); });
+}
 function shellEndVM(C, ctx) {
   const top = C.sheet();
   if (!top || top.kind !== 'shell.end') return null;
@@ -1763,6 +1832,9 @@ function shellEndVM(C, ctx) {
   const objId = top.data && top.data.objId;
   const o = (ctx.P.objectives || []).find((x) => x.id === objId) || null;
   const open = (ctx.doc.stageGates || []).filter((g) => g.objectiveId === objId && g.actualDate == null).length;
+  /* its final score is the score now, whatever end date is given: a late reading goes in first (D-3) */
+  const fs = RD.objectiveScore(objId, ctx.em), fraw = RD.objectiveScore(objId, ctx.em, true), nk = (ctx.doc.keyResults || []).filter((k) => k.objectiveId === objId).length;
+  const less = fs != null && fraw != null && Math.round(fraw) > Math.round(fs);
   const key = ctx.docKey;
   const opts = [
     ['abandoned', 'Abandoned', 'Work stopped. The remaining gates are cancelled.'],
@@ -1775,6 +1847,11 @@ function shellEndVM(C, ctx) {
     name: o ? (o.statement || o.id) : objId || '',
     openText: open > 0 ? F.plural(open, 'unfinished stage-gate') + ' will show as cancelled.' : '',
     hasOpen: open > 0,
+    final: {
+      big: F.score(fs), st: 'st ' + F.tone(F.band(fs)), word: fs == null ? 'No score yet, so none is recorded' : F.bandWord(F.band(fs)) + ', mean of ' + F.plural(nk, 'key result'),
+      hint: fs == null ? '' : 'Nothing changes it after this, not even an order or a linked KPI, until the objective is reopened.', hasHint: fs != null,
+      partial: less, partialText: less ? 'Some readings are missing, so the score is discounted: ' + Math.round(fs) + ', not ' + Math.round(fraw) + '. Add them first if you have them.' : ''
+    },
     opts: opts,
     date: d.date || '',
     onDate: C.bindDraft('date'),
@@ -1791,11 +1868,13 @@ function shellEndVM(C, ctx) {
         day = v;
       }
       const note = String(cur.note || '').trim();
+      if (!SAFE.mayEnd(C, o)) { C.sheetErr(SHELL_END_WHO); return; }
+      const fin = RD.finalScore(objId, ctx.em, C.today());
       const ok = C.mutate((D) => {
         const doc = D.docs[key];
         doc.objectiveState = (doc.objectiveState || []).filter((r) => r.objectiveId !== objId);
-        doc.objectiveState.push({ objectiveId: objId, status: status, endedDay: day, note: note });
-      }, { msg: 'Objective ended — ' + status + '.' });
+        doc.objectiveState.push(Object.assign({ objectiveId: objId, status: status, endedDay: day, note: note }, fin));
+      }, { msg: 'Objective ended — ' + status + (fin.score != null ? '. Final score ' + F.score(fin.score) : '') + '.' });
       if (ok) C.closeSheet();
     }
   };
@@ -1849,7 +1928,7 @@ function shellSettingsVM(C, ctx) {
       goOnline: () => shellGoOnline(C, false),
       conflict: () => shellGoOnline(C, true),
       noPending: !pending,
-      conflictHint: sim.offline ? (pending ? 'Coming back after a teammate saved the same document is a save conflict: their version wins and your offline changes are discarded.' : 'Make a change while offline to see what a save conflict does to it.') : 'A save conflict happens when a teammate saves the same document while you have an unsaved change. Go offline and make a change to try it.',
+      conflictHint: sim.offline ? (pending ? 'Coming back after a teammate saved the same document: your offline changes merge with theirs, and a message says what was replaced or couldn’t be saved.' : 'Make a change while offline to see it merge with a teammate’s.') : 'When a teammate saves first, your unsaved changes merge with theirs. Go offline and make a change to try it.',
       teammate: () => shellTeammate(C),
       last: S.sh_team || '',
       hasLast: !!S.sh_team
@@ -1861,7 +1940,7 @@ function shellSettingsVM(C, ctx) {
       planNote: C.canEditPlan() ? 'You can change the plan in Planning.' : 'Planning is view only for you: the plan is changed by the CTO and CEO' + (C.planEditorsText() ? ' (' + C.planEditorsText() + ')' : '') + '.'
     }),
     recover: APP === 'sales' ? shellRecoverVM(C, ctx) : null,
-    build: LIVE ? 'Build: ' + NET.CLIENT + ' (' + (APP === 'sales' ? 'Sales' : 'Execution') + ').' : 'Build: ' + SHELL_BUILD + ' (' + (APP === 'sales' ? 'Sales' : 'Execution') + ' board, sample data of ' + F.dayY(D.today) + ').',
+    build: LIVE ? VER.line(C) || 'Build: ' + NET.CLIENT + ' (' + (APP === 'sales' ? 'Sales' : 'Execution') + ').' : 'Build: ' + SHELL_BUILD + ' (' + (APP === 'sales' ? 'Sales' : 'Execution') + ' board, sample data of ' + F.dayY(D.today) + ').',
     reset: LIVE ? null : () => C.confirm({ title: 'Restore the sample data?', body: 'Every change you made in this prototype is discarded.', ok: 'Restore', danger: true, onOk: () => { C._shSrv = null; C.resetData(); } })
   };
 }

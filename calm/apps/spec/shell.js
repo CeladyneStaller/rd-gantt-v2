@@ -339,6 +339,7 @@ function specPoll(C, ctx) {
   const sv = C.state.save && C.state.save.state === 'saving' ? { save: { state: 'saved', at: C.now() } } : {};
   let what = '';
   C.mutate((D) => { what = specTeammateEdit(C, ctx, D); if (!what) return false; }, { quiet: true, allowRo: true });
+  C.rebaseSheets();
   C.setState(Object.assign({ sh_lastPoll: C.now() }, sv));
   if (what) specBanner(C, 'Updated from another editor. ' + what, 'info');
   else C.toast('Checked for changes. Nothing new from other editors.', 'info');
@@ -348,18 +349,27 @@ function specConflict(C, ctx) {
   const prev = C._specPrev;
   if (C.state.sim && C.state.sim.offline) { C.toast('You are offline, so no save reaches the broker and none can conflict. Restore the connection first.', 'info'); return; }
   if (!prev || prev.key !== ctx.docKey) { C.toast('Make a change first. A conflict happens when your save meets a teammate’s newer save.', 'info'); return; }
-  let what = '';
-  C.mutate((D) => {
-    D.spec[ctx.docKey] = JSON.parse(prev.json);
-    specNormalizeDoc(D.spec[ctx.docKey]);
-    what = specTeammateEdit(C, ctx, D);
-  }, { quiet: true, allowRo: true });
+  /* a save the broker would refuse (412): the teammate's version with this page's change replayed on it (safe saving,
+     December 21; the live page does the same in kit/net.js) */
+  const base = JSON.parse(prev.json), mine = C.D.spec[ctx.docKey];
+  specNormalizeDoc(base);
+  const there = { spec: Object.assign({}, C.D.spec, { [ctx.docKey]: K.clone(base) }), portfolio: C.D.portfolio };
+  const what = specTeammateEdit(C, ctx, there);
+  const out = SAFE.merge(C, ctx.docKey, [base, mine], there.spec[ctx.docKey]);
+  C.mutate((D) => { D.spec[ctx.docKey] = out.value; }, { quiet: true, allowRo: true });
   C._specPrev = null;
-  C.setState({ save: { state: 'conflict', at: C.now() }, sheets: [], menu: '', sspec_reads: {} });
-  specBanner(C, 'Another editor saved first — reloaded; re-apply your change.' + (what ? ' Their change: ' + what : ''), 'err');
+  C.rebaseSheets();
+  C.setState({ save: { state: 'saved', at: C.now() }, sspec_reads: {} });
+  if (what) specBanner(C, 'Updated from another editor. ' + what, 'info');
+  SAFE.tell(C, ctx.docKey, out);
 }
 
 /* ---- shell view model */
+/* a model's application, maturity and notes: its editor, which takes in what someone else changes while it's open */
+function specOpenModel(C, ctx, id) {
+  const ms = (ctx.doc && ctx.doc.modelSpec && ctx.doc.modelSpec[id]) || {};
+  C.openSheet('shell.model', {}, { application: ms.application || '', maturity: ms.maturity || '', notes: ms.notes || '' }, (X, at) => specOpenModel(X, at(), id));
+}
 function APP_SHELL(C, ctx) {
   const S = C.state, D = C.D;
   const set = (p) => C.setState(p);
@@ -435,7 +445,7 @@ function APP_SHELL(C, ctx) {
       hasMaturity: !!ms.maturity, maturity: ms.maturity || '',
       hasNotes: !!ms.notes, notes: ms.notes || '',
       canEdit: !ro,
-      editDetails: () => C.openSheet('shell.model', {}, { application: ms.application || '', maturity: ms.maturity || '', notes: ms.notes || '' }),
+      editDetails: () => specOpenModel(C, ctx, m.id),
       score: F.score(sc),
       tone: 'st ' + F.tone(tone),
       band: F.bandWord(tone),
@@ -822,9 +832,14 @@ function specLiveEmpty(C) {
 function APP_LIVE_PLAN(C) {
   return {
     roster: true, prefs: false, autoPass: false,
-    docs: (P) => { const ds = specDivs({ portfolio: P }); return ds.map((d) => 'SPEC-' + d.id).concat(ds.map((d) => 'EXEC-' + d.id)); },
+    /* read only: every division's Execution or Sales document, and the orders, which a product's KPI can read (December 8,
+       mods/ssrc); without the last two such a KPI showed No reading here and its value in Planning (December 21) */
+    docs: (P) => {
+      const ds = specDivs({ portfolio: P }), biz = ((P && P.divisions) || []).filter((d) => d && d.id && RD.divisionKind(d) === 'biz');
+      return ds.map((d) => 'SPEC-' + d.id).concat(ds.map((d) => 'EXEC-' + d.id), biz.map((d) => 'BIZ-' + d.id), ['orders']);
+    },
     writable: (id) => id === 'portfolio' || /^SPEC-/.test(String(id || '')),
-    quiet: (id) => /^EXEC-/.test(String(id || ''))
+    quiet: (id) => /^(EXEC|BIZ)-|^orders$/.test(String(id || ''))
   };
 }
 
@@ -1042,3 +1057,4 @@ ITEMS.kind('subspec', { label: 'Sub-specification', build: specItemSub });
 ITEMS.kind('comp', { label: 'Component', build: specItemComp });
 ITEMS.kind('metric', { label: 'Metric', build: specItemMetric });
 ITEMS.kind('pkpi', { label: 'Product KPI', build: specItemMetric });
+SAFE.edit('shell.model', { application: ['application'], maturity: ['maturity'], notes: ['notes'] });   // kit/safe.js

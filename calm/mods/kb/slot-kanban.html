@@ -18,6 +18,7 @@
         <sc-for list="{{kb.boards}}" as="b" hint-placeholder-count="2"><button data-help="kb.board" data-item="{{b.item}}" data-item-first="1" type="button" aria-pressed="{{b.on}}" onClick="{{b.pick}}">{{b.name}}</button></sc-for>
       </div>
       <sc-if value="{{kb.edit}}" hint-placeholder-val="{{true}}"><button data-help="kb.addBoard" class="btn sm q" type="button" onClick="{{kb.addBoard}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add board</button></sc-if>
+      <sc-if value="{{kb.hasRoWhy}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="kb-ro">{{kb.roWhy}}</span></sc-if>
       <div class="kb-acts">
         <sc-if value="{{kb.edit}}" hint-placeholder-val="{{true}}">
           <button data-help="kb.addTile" class="btn sm" type="button" aria-label="Add tile" onClick="{{kb.addTile}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add tile</button>

@@ -68,7 +68,7 @@ handler site is exercised.
 - [x] Prefs GET/PATCH; roster fetch; prefs stay local inside iframes — as above.
 - [x] §21 Unconfirmed deletes in Kanban — fixed (stage, swimlane, tile and board all confirm with what is lost).
 - [~] §21 Unguarded kanban controls in read-only — changed to view-only, as above.
-- [~] §21 Background refreshes close dialogs — not reproduced: Calm re-renders from data, so a simulated teammate edit or 412 reload leaves an open tile or configure sheet in place; if its tile or board is gone it says so ("This tile is no longer on the board." / "This board was deleted.").
+- [~] §21 Background refreshes close dialogs — not reproduced: Calm re-renders from data, so a simulated teammate edit leaves an open tile or configure sheet in place, and since December 21 an open tile takes in what changed (`again`, CONTRACT.md §4); if its tile or board is gone it says so ("This tile is no longer on the board." / "This board was deleted.").
 - [x] Pilot pipeline (sample) — BD objective OBJ-BD-2026Q4-01 (already Kanban): stages Prospect / Discovery / Proposal / Closed, swimlanes Utilities (14 d, due Dec 18), Industrial gas (21 d), Mobility (14 d), 8 open deals across health states, 8 closed of different ages, 1 parked.
 
 ## Added in Calm (beyond today's kanban, same engine numbers)

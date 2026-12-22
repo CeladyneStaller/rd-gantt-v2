@@ -7,6 +7,7 @@
 
    Public (other modules and the shell call these):
      GATES.openRevise(C, ctx)        "Revise plan": Execution, and Sales on a locked plan (December 21)
+     GATES.reviseWith(C, ctx, steps) the same, with changes a lock kept out filled in (steps: [{ was, mine }])
      GATES.openRecommit(C, ctx)      Sales: "Build revised plan"
      GATES.openGate(C, ctx, gateId)  go to the gate's objective, Stage-gates tab, open its sheet
      GATES.label(doc, gateId)        'SG-A1' (workstream letter + due-date position), as today
@@ -264,6 +265,7 @@ function gxAutoPass(D, keys, before) {
     if (!doc) return;
     (doc.stageGates || []).forEach((g) => {
       const k = key + '|' + g.id;
+      if (g && RD.objectiveEndState(doc.objectiveState, g.objectiveId)) return;   // a closed objective's gates stay as they are (December 21)
       if (g && g.actualDate == null && after[k] && !(before && before[k]) && !REPAIR.followsStep(g)) {
         g.actualDate = D.today; g.completionMethod = 'auto';
         passed.push({ key: key, g: g });
@@ -329,7 +331,7 @@ function gxOpenEdit(C, ctx, gid) {
   const g = gxGate(ctx.doc, gid);
   if (!g) { C.toast('That gate no longer exists.', 'err'); return; }
   const live = gxLive(g);
-  C.openSheet('gates.edit', { id: gid, orig: live }, Object.assign({ predFrom: '', predLag: '' }, live));
+  C.openSheet('gates.edit', { id: gid, orig: live }, Object.assign({ predFrom: '', predLag: '' }, live), (X, at) => gxOpenEdit(X, at(ctx.objId), gid));
 }
 function gxOpenAdd(C, ctx, setId) {
   if (!C.guard() || !ctx.objId) return;
@@ -477,21 +479,23 @@ function gxStartDuplicate(C, ctx, gid) {
   if (gxSetsOf(ctx.doc, g.objectiveId).length < 2) { gxDuplicate(C, ctx, gid, g.setId); return; }
   C.openSheet('gates.dup', { id: gid }, { to: g.setId || '' });
 }
+/* given: that it passed while this was open, on someone else's word or by a reading (kit/safe.js) */
 function gxOpenMark(C, ctx, gid) {
   if (!C.guard()) return;
-  if (!gxGate(ctx.doc, gid)) return;
-  C.openSheet('gates.done', { id: gid }, { date: F.iso(ctx.today), just: '' });
+  const g = gxGate(ctx.doc, gid);
+  if (!g) return;
+  C.openSheet('gates.done', { id: gid }, { date: F.iso(ctx.today), just: '', given: g.actualDate != null ? 'completed ' + F.dayAuto(g.actualDate, ctx.today) + (g.completionMethod === 'auto' ? ' by its KPIs' : '') : '' }, (X, at) => gxOpenMark(X, at(ctx.objId), gid));
 }
 function gxOpenCompletion(C, ctx, gid, stacked) {
   const g = gxGate(ctx.doc, gid);
   if (!g) return;
-  C[stacked ? 'pushSheet' : 'openSheet']('gates.comp', { id: gid }, { date: F.iso(g.actualDate), just: g.overrideJustification || '' });
+  C[stacked ? 'pushSheet' : 'openSheet']('gates.comp', { id: gid }, { date: F.iso(g.actualDate), just: g.overrideJustification || '' }, (X, at) => gxOpenCompletion(X, at(ctx.objId), gid, stacked));
 }
 function gxOpenWs(C, ctx, setId) {
   if (!C.guard() || !ctx.objId) return;
   if (gxLockRefuse(C, ctx)) return;
   const s = setId ? (ctx.doc.stageGateSets || []).find((x) => x.id === setId) : null;
-  C.openSheet('gates.ws', { id: s ? s.id : '' }, { name: s ? (s.name || '') : '', chained: s ? s.chained !== false : true });
+  C.openSheet('gates.ws', { id: s ? s.id : '' }, { name: s ? (s.name || '') : '', chained: s ? s.chained !== false : true }, s ? (X, at) => gxOpenWs(X, at(ctx.objId), s.id) : null);
 }
 function gxDelWs(C, ctx, setId, stacked) {
   if (!C.guard()) return;
@@ -612,24 +616,71 @@ function gxOpenRevise(C, ctx) {
   if (!ctx || !ctx.objId) return;
   if (gxLocked(C, ctx) && !PLK.canRevise(C, ctx, PLK.ctxObj(C, ctx))) { C.toast('The plan is locked: only its owners, its division’s lead, the CTO and the CEO can revise it.', 'info'); return; }
   const doc = ctx.doc, objId = ctx.objId;
+  const obj = ((ctx.P && ctx.P.objectives) || []).find((o) => o.id === objId), fin = obj && obj.plannedEnd != null ? obj.plannedEnd : null;
+  const v = gxNextV(C, doc, objId);
+  C.setState({ gates_rp: { objId: objId, docKey: ctx.docKey, sets: gxRpSets(doc, objId), gates: gxRpRows(doc, objId), finish: fin, finish0: fin, reason: '', v: v, seq: 0 } });
+  C.openSheet('gates.revise', { objId: objId }, {});
+}
+/* a document's workstreams and gates as the draft holds them. The …0 fields are what the draft opened with: Commit writes
+   only what it changed, so what someone else revised meanwhile stays (December 21) */
+function gxRpSets(doc, objId) {
   /* workstreams too (November 24): renamed, added (isNew) or removed (del) in the draft; name0 is the name it opened with */
-  const sets = gxSetsOf(doc, objId).map((s) => ({ id: s.id, name: s.name || '', name0: s.name || '', isNew: false, del: false }));
+  return gxSetsOf(doc, objId).map((s) => ({ id: s.id, name: s.name || '', name0: s.name || '', isNew: false, del: false }));
+}
+function gxRpRows(doc, objId) {
   const hasK = typeof KPI !== 'undefined' && KPI && typeof KPI.draftItems === 'function';
-  const gates = gxGatesOf(doc, objId).slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map((g, i) => {
-    const preds = gxPredsOf(doc, g.id);
+  return gxGatesOf(doc, objId).slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map((g, i) => {
+    const preds = gxPredsOf(doc, g.id), ord = g.order == null ? i : g.order;
     return {
-      id: g.id, setId: g.setId || null, ws0: g.setId || null, name: g.name || '', planned: g.plannedDate == null ? null : g.plannedDate,
+      id: g.id, setId: g.setId || null, ws0: g.setId || null, name: g.name || '', name0: g.name || '', planned: g.plannedDate == null ? null : g.plannedDate,
       planned0: g.plannedDate == null ? null : g.plannedDate, base: g.baselineDate == null ? null : g.baselineDate,
-      passed: g.actualDate != null, order: g.order == null ? i : g.order, del: false, isNew: false,
+      passed: g.actualDate != null, order: ord, order0: ord, del: false, isNew: false,
       targets: hasK ? KPI.draftItems(doc, g.id) : [],
       intention: g.intention || '', intention0: g.intention || '', gid: g.gate_id || '', gid0: g.gate_id || '',
       preds: preds, preds0: JSON.stringify(preds)
     };
   });
-  const obj = ((ctx.P && ctx.P.objectives) || []).find((o) => o.id === objId);
-  const v = gxNextV(C, doc, objId);
-  C.setState({ gates_rp: { objId: objId, docKey: ctx.docKey, sets: sets, gates: gates, finish: obj && obj.plannedEnd != null ? obj.plannedEnd : null, reason: '', v: v, seq: 0 } });
-  C.openSheet('gates.revise', { objId: objId }, {});
+}
+/* Revise plan opened with changes a lock kept out (December 21): someone locked the plan while they were being made, so
+   they weren't saved. steps: [{ was, mine }], the document before and after each. What changed goes into the draft, to be
+   committed as a revision with its reason. True when it opened */
+function gxReviseWith(C, ctx, steps) {
+  gxOpenRevise(C, ctx);
+  const rp0 = gxRp(C), objId = ctx && ctx.objId;
+  if (!rp0 || rp0.objId !== objId) return false;
+  const rp = K.clone(rp0), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ids = {};
+  const id = (x) => ids[x] || x;
+  (steps || []).forEach((st) => {
+    const sa = gxRpSets(st.was, objId), sz = gxRpSets(st.mine, objId), a = gxRpRows(st.was, objId), z = gxRpRows(st.mine, objId);
+    sz.forEach((s) => {
+      const o = sa.find((x) => x.id === s.id), live = rp.sets.find((x) => x.id === s.id);
+      if (!o) { ids[s.id] = 'new-ws-' + (++rp.seq); rp.sets.push({ id: ids[s.id], name: s.name, name0: '', isNew: true, del: false }); } else if (live && o.name !== s.name) live.name = s.name;
+    });
+    sa.forEach((s) => { const live = rp.sets.find((x) => x.id === s.id); if (live && !sz.some((x) => x.id === s.id)) live.del = true; });
+    z.filter((g) => !a.some((x) => x.id === g.id)).forEach((g) => { ids[g.id] = 'new-' + (++rp.seq); });
+    z.forEach((g) => {
+      const o = a.find((x) => x.id === g.id), live = rp.gates.find((x) => x.id === id(g.id));
+      const fresh = (it) => Object.assign({}, it, { key: 'n:' + it.key, id: '', isNew: true, orig: null });
+      if (!o) {
+        rp.gates.push(Object.assign({}, g, { id: ids[g.id], setId: id(g.setId), ws0: null, name0: '', planned0: null, base: null, passed: false, isNew: true, intention0: '', gid0: '', preds0: '[]',
+          preds: g.preds.map((p) => Object.assign({}, p, { from: id(p.from) })), targets: g.targets.map(fresh) }));
+        return;
+      }
+      if (!live) return;
+      ['name', 'planned', 'order', 'intention', 'gid'].forEach((f) => { if (!same(o[f], g[f])) live[f] = g[f]; });
+      if (o.setId !== g.setId) live.setId = id(g.setId);
+      if (!same(o.preds, g.preds)) live.preds = g.preds.map((p) => Object.assign({}, p, { from: id(p.from) }));
+      g.targets.forEach((it) => {
+        const was = o.targets.find((x) => x.id === it.id), now = live.targets.find((x) => x.id === it.id);
+        if (!was) { live.targets.push(fresh(it)); return; }
+        if (now && now.kind === it.kind) Object.keys(Object.assign({}, was.rec, it.rec)).forEach((f) => { if (same(was.rec[f], it.rec[f])) return; if (it.rec[f] === undefined) delete now.rec[f]; else now.rec[f] = it.rec[f]; });
+      });
+      o.targets.forEach((it) => { const now = live.targets.find((x) => x.id === it.id); if (now && !g.targets.some((x) => x.id === it.id)) now.del = true; });
+    });
+    a.forEach((g) => { const live = rp.gates.find((x) => x.id === g.id); if (live && !live.passed && !z.some((x) => x.id === g.id)) live.del = true; });
+  });
+  C.setState({ gates_rp: rp });
+  return true;
 }
 function gxRp(C) { return C.state.gates_rp; }
 function gxRpSet(C, patch) { const rp = gxRp(C); if (rp) C.setState({ gates_rp: Object.assign({}, rp, patch) }); }
@@ -732,7 +783,7 @@ function gxRpAdd(C, setId) {
   if (!rp) return;
   const seq = (rp.seq || 0) + 1;
   const mx = rp.gates.length ? Math.max.apply(null, rp.gates.map((g) => g.order || 0)) : 0;
-  gxRpSet(C, { seq: seq, gates: rp.gates.concat([{ id: 'new-' + seq, setId: setId, name: '', planned: null, planned0: null, base: null, passed: false, order: mx + 1, del: false, isNew: true, targets: [],
+  gxRpSet(C, { seq: seq, gates: rp.gates.concat([{ id: 'new-' + seq, setId: setId, ws0: null, name: '', name0: '', planned: null, planned0: null, base: null, passed: false, order: mx + 1, del: false, isNew: true, targets: [],
     intention: '', intention0: '', gid: '', gid0: '', preds: [], preds0: '[]' }]) });
 }
 function gxRpDel(C, rowId) {
@@ -867,7 +918,10 @@ function gxCommitRevise(C, ctx) {
       if (!rec) return;
       /* a committed gate's commitment moves with its date (R-4); the version records both */
       if (!g.isNew && rec.baselineDate != null && g.planned != null && g.planned !== g.planned0) rec.baselineDate = g.planned;
-      rec.setId = setIds[g.setId] || g.setId; rec.name = gxTxt(g.name); rec.plannedDate = g.planned; rec.order = g.order;
+      if (g.isNew || g.setId !== g.ws0) rec.setId = setIds[g.setId] || g.setId;
+      if (g.isNew || gxTxt(g.name) !== gxTxt(g.name0)) rec.name = gxTxt(g.name);
+      if (g.isNew || g.planned !== g.planned0) rec.plannedDate = g.planned;
+      if (g.isNew || g.order !== g.order0) rec.order = g.order;
       /* its intention and gate id (R-5), written only when the draft changed them */
       if (g.isNew || gxTxt(g.intention) !== gxTxt(g.intention0)) rec.intention = gxTxt(g.intention) || null;
       if (g.isNew || gxTxt(g.gid) !== gxTxt(g.gid0)) rec.gate_id = gxTxt(g.gid) || null;
@@ -897,7 +951,7 @@ function gxCommitRevise(C, ctx) {
     });
     /* fixed: today the new committed finish only changed the in-memory portfolio and was never saved */
     const obj = ((P && P.objectives) || []).find((o) => o.id === objId);
-    if (obj && rp.finish != null) obj.plannedEnd = rp.finish;
+    if (obj && rp.finish != null && rp.finish !== rp.finish0) obj.plannedEnd = rp.finish;
     const v = RD.nextPlanVersionNumber(doc, objId);
     const pv = { id: 'PV-' + objId + '-' + v, objectiveId: objId, v: v, committedDay: D.today,
       reason: gxTxt(rp.reason), snapshot: RD.capturePlanSnapshot(doc, P, objId) };
@@ -919,7 +973,7 @@ function gxOpenRecommit(C, ctx) {
   if (!gates.length) { C.toast('No unfinished stage-gates to re-commit.', 'err'); return; }
   const dates = {};
   gates.forEach((g) => { const fc = casc.gateEffective[g.id]; dates[g.id] = F.iso(fc != null ? fc : g.plannedDate); });
-  C.openSheet('gates.recommit', { objId: ctx.objId }, { dates: dates });
+  C.openSheet('gates.recommit', { objId: ctx.objId }, { dates: dates }, (X, at) => gxOpenRecommit(X, at(ctx.objId)));
 }
 function gxEnact(C, ctx) {
   const sh = C.sheetOf('gates');
@@ -1897,6 +1951,7 @@ function gxSheetRecommit(C, ctx, sh) {
 /* ------------------------------------------------------------------ public */
 const GATES = {
   openRevise(C, ctx) { gxOpenRevise(C, ctx || C.ctx); },
+  reviseWith(C, ctx, steps) { return gxReviseWith(C, ctx || C.ctx, steps); },
   /* Sales' Build revised plan: the quick re-date of the unfinished gates (the head's and the banner's buttons) */
   openRecommit(C, ctx) { if (C.guard()) gxOpenRecommit(C, ctx || C.ctx); },
   openGate(C, ctx, gateId) {
@@ -1951,3 +2006,13 @@ MODS.gates = {
 /* the item cards (December 9; kit/items.js): a stage-gate's card is the kit's (ITEMS 'gate'); a workstream's heading
    is already its summary, so its card is the first line only (H-5) */
 ITEMS.kind('ws', { label: 'Workstream' });
+/* the gate and workstream editors' fields, for what someone else changes while they're open (kit/safe.js) */
+SAFE.edit('gates.edit', {
+  name: ['name'], intention: ['intention'], gid: ['gate ID'], planned: ['planned date', SAFE.day], actual: ['passed date', SAFE.day], predFrom: null, predLag: null,
+  setId: ['workstream', (v, C) => { const x = ((C.ctx && C.ctx.doc && C.ctx.doc.stageGateSets) || []).find((q) => q.id === v); return x ? x.name || x.id : ''; }],
+  status: ['status', (v) => ({ hit: 'passed', pending: 'not passed' }[v] || String(v || ''))]
+});
+SAFE.edit('gates.done', { given: SAFE.given('already complete'), date: null, just: null });
+SAFE.edit('gates.comp', { date: ['passed date', SAFE.day], just: ['reason it was passed'] });
+SAFE.edit('gates.recommit', { dates: ['dates', () => null] });
+SAFE.edit('gates.ws', { name: ['name'], chained: ['gates', (v) => (v ? 'one after another' : 'side by side')] });

@@ -240,7 +240,7 @@ const KB = (function () {
     const d = t
       ? { name: t.name || '', lane: t.lane || '', col: t.col || '', start: t.startDate || '', entered: t.enteredCol || '', asg: t.assignee ? String(t.assignee) : '' }
       : { name: '', lane: p.lane || '', col: p.col || '', start: '', entered: '', asg: '' };
-    C.openSheet('kb.tile', { boardId: boardId, tileId: tileId || '', lane: p.lane || '', col: p.col || '' }, d);
+    C.openSheet('kb.tile', { boardId: boardId, tileId: tileId || '', lane: p.lane || '', col: p.col || '' }, d, tileId ? (X) => openTile(X, boardId, tileId, prefill) : null);
   }
   function addBoard(C, ctx) {
     if (!C.guard()) return;
@@ -865,6 +865,7 @@ const KB = (function () {
       on: on, ro: ro, edit: !ro,
       count: board ? (board.tiles || []).length : 0,
       hasBoard: !!board, noBoards: !boards.length,
+      hasRoWhy: ro && !!board, roWhy: ro ? (C.isClosed() ? 'This objective has ended' : C.state.ro ? 'This page is read-only' : 'You can view this board, not change it') + ', so tiles can’t be moved.' : '',
       addBoard: () => addBoard(C, ctx),
       dragEnd: () => dragEnd(C),
       tile: tileSheetVM(C, ctx),
@@ -980,3 +981,8 @@ MODS.kb = {
   vm(C, ctx) { return KB._vm(C, ctx); },
   search(C, ctx, q) { return KB._search(C, ctx, q); }
 };
+/* the tile editor's fields, for what someone else changes while it's open (kit/safe.js) */
+SAFE.edit('kb.tile', (function () {
+  const nm = (list) => (v, C, s) => { let b = null; Object.keys(C.D.docs || {}).some((k) => { b = ((C.D.docs[k] || {}).boards || []).find((x) => x.id === s.data.boardId) || null; return !!b; }); const r = v && b ? (b[list] || []).find((x) => x.id === v) : null; return r ? r.name || r.id : v ? '' : 'the backlog'; };
+  return { name: ['name'], lane: ['swimlane', nm('swimlanes')], col: ['column', nm('columns')], start: ['start date', SAFE.day], entered: ['date in this column', SAFE.day], asg: ['assignee', SAFE.people] };
+})());

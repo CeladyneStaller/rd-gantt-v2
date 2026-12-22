@@ -7,7 +7,7 @@ body{margin:0}
 .cw{
   --bg:#F2F4F7; --surface:#FFFFFF; --surface-2:#F7F9FB; --surface-3:#FBFCFD; --hover:#F2F5F9; --press:#E9EDF2;
   --line:#E1E5EB; --line-2:#E8ECF1; --line-3:#EEF1F4; --field:#D3D9E1; --field-hover:#B9C2CE;
-  --ink:#17202C; --ink-2:#3A4656; --muted:#5B6878; --faint:#8C97A5; --ghost:#B9C2CE;
+  --ink:#17202C; --ink-2:#3A4656; --muted:#5B6878; --faint:#657181; --ghost:#B9C2CE;
   --accent:#2B57B5; --accent-ink:#1F4590; --accent-soft:#EAF0FB; --accent-line:#B7C8EC; --accent-ring:rgba(43,87,181,.18); --accent-wash:#F6F8FD;
   --ok:#12784A; --ok-ink:#0E6640; --ok-soft:#E6F3EC; --ok-line:#B9DCC9;
   --warn:#C98A16; --warn-ink:#8A5D07; --warn-soft:#FBF3E1; --warn-line:#EBD3A2;
@@ -25,7 +25,7 @@ body{margin:0}
 .cw[data-theme="dark"]{
   --bg:#0F141A; --surface:#161C24; --surface-2:#1B222B; --surface-3:#19202A; --hover:#202833; --press:#27303C;
   --line:#2A333F; --line-2:#252E39; --line-3:#222A34; --field:#3A4554; --field-hover:#4C5868;
-  --ink:#E6EBF1; --ink-2:#C5CEDA; --muted:#9AA6B4; --faint:#717D8C; --ghost:#55606E;
+  --ink:#E6EBF1; --ink-2:#C5CEDA; --muted:#9AA6B4; --faint:#7D8998; --ghost:#55606E;
   --accent:#86A8F2; --accent-ink:#AEC5F7; --accent-soft:#1D2840; --accent-line:#3A5180; --accent-ring:rgba(134,168,242,.25); --accent-wash:#18213A;
   --ok:#4DBE88; --ok-ink:#7FD4AA; --ok-soft:#14291F; --ok-line:#2A5A43;
   --warn:#E0AC4C; --warn-ink:#EBC47A; --warn-soft:#2B2213; --warn-line:#5E4A22;
@@ -269,6 +269,28 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .dlg h2{font-size:17px}
 .dlg .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
 
+/* ---------- messages that stay until closed (C.notice, December 21) ---------- */
+.nt{width:min(540px,calc(100vw - 32px));padding:12px 14px 14px 18px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-pop);color:var(--ink);font-size:13.5px;pointer-events:auto}
+.nt-h{display:flex;align-items:center;gap:10px;min-height:30px}
+.nt-h .st{font-weight:600;color:var(--ink);font-size:14px}
+.nt-x{margin-left:auto;width:28px;height:28px}
+.nt-l{display:flex;align-items:flex-start;gap:14px;padding:10px 4px 10px 0;border-top:1px solid var(--line-2);overflow-wrap:anywhere}
+.nt-h+.nt-l{margin-top:8px}
+.nt-l .btn{white-space:nowrap}
+.nt-w{font-weight:600}
+.nt-f{padding-top:10px;border-top:1px solid var(--line-2);color:var(--muted);font-size:12.5px}
+/* ---------- what someone else changed while an editor was open (C.chgVM) ---------- */
+.sheet>*{order:2}
+.sheet>.sh-head{order:0}
+.sheet>.chg-box{order:1;display:flex;flex-direction:column;gap:6px;padding:10px 22px;background:var(--surface-2);border-bottom:1px solid var(--line-2)}
+.chg{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:500;color:var(--accent-ink);overflow-wrap:anywhere}
+.chg::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;transform:translateY(-1px)}
+.chg.w{color:var(--warn-ink)}
+.chg.w::before{background:var(--warn)}
+.chg-l{font-weight:600}
+.chg .lnk{font:inherit;font-weight:600;padding:0;border:0;background:transparent;color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+.fld .in.chg-in{border-color:var(--accent-line);background:var(--accent-wash)}
+.fld .in.chg-w{border-color:var(--warn-line)}
 /* ---------- toasts and banners ---------- */
 .toasts{position:fixed;z-index:70;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 .toast{display:flex;align-items:center;gap:10px;max-width:560px;padding:10px 14px;border-radius:10px;background:var(--pri);color:var(--pri-ink);font-size:13.5px;box-shadow:var(--shadow-pop);pointer-events:auto}
@@ -407,3 +429,9 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
   .cl-bar>span{transition:none}
   .cw.cl-rise .main main>*{animation:none}
 }
+/* ---------- a newer version is out (kit/part-newver.html) ---------- */
+.nv-btn{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.nv-btn:hover,.nv-btn.on{border-color:var(--accent)}
+.nv-pop{right:0;top:calc(100% + 6px);width:340px}
+.nv-t{font-size:13.5px;color:var(--ink-2)}
+.nv-w{font-size:13px}

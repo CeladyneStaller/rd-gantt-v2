@@ -1,0 +1,9 @@
+<sc-if value="{{ui.nv}}" hint-placeholder-val="{{false}}"><div class="above" data-k="new-version">
+          <button data-help="ui.newver" class="{{ui.nv.cls}}" type="button" aria-haspopup="dialog" aria-expanded="{{ui.nv.open}}" onClick="{{ui.nv.toggle}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6"></path><path d="M20 5v6h-6"></path></svg>New version</button>
+          <sc-if value="{{ui.nv.open}}" hint-placeholder-val="{{false}}"><div class="pop nv-pop" role="dialog" aria-label="New version">
+            <div class="col g2"><span class="strong">A newer version is out</span><span class="sub">{{ui.nv.out}}</span></div>
+            <div class="nv-t">It loads by itself once this tab is in the background, or hasn’t been touched for 10 minutes. You come back to this same view.</div>
+            <sc-if value="{{ui.nv.hasWait}}" hint-placeholder-val="{{false}}"><div class="note t-warn nv-w">{{ui.nv.wait}}</div></sc-if>
+            <div class="row"><button data-help="ui.newverLoad" class="btn pri sm" type="button" disabled="{{ui.nv.off}}" onClick="{{ui.nv.load}}">{{ui.nv.label}}</button></div>
+          </div></sc-if>
+        </div></sc-if>

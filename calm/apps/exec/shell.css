@@ -52,7 +52,7 @@
 .shl-pt svg{color:var(--warn-ink)}
 .shl-pace{flex:1 1 380px;min-width:0}
 .shl-today{position:relative;height:18px;font-size:12.5px}
-.shl-today span{position:absolute;top:0;white-space:nowrap;font-weight:500;color:var(--ink)}
+.shl-today>span{position:absolute;top:0;white-space:nowrap;font-weight:500;color:var(--ink)}
 .shl-bar{position:relative;height:22px}
 .shl-bar .track{position:absolute;left:0;right:0;top:6px}
 .shl-tick{top:2px;bottom:2px;margin-left:-1px}
@@ -90,3 +90,4 @@
   .shl-notes{margin-left:16px;margin-right:16px}
   .shl-searchbox .search{width:220px}
 }
+.grp.shl-still{color:var(--warn-ink)}

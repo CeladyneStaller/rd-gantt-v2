@@ -417,7 +417,7 @@ s.step('C2 autosave cycle (700 ms debounce shown as Saving… then Saved)', () =
   s.flush(800);
   s.expect('Saved just now');
 });
-s.step('C3 412 conflict: the server copy is adopted, the local change discarded, today\'s message', () => {
+s.step('C3 412: a teammate saved first, and the local change goes in on top (changed, December 21: today it is discarded)', () => {
   fresh(); useStore();
   s.click('Settings');
   s.click('Go offline');
@@ -425,8 +425,9 @@ s.step('C3 412 conflict: the server copy is adopted, the local change discarded,
   s.c.mutate((D) => { D.docs[ctx().docKey].keyResults[0].statement = 'Offline edit'; });
   s.eq('offline: kept here', s.c.state.save.state, 'offline');
   s.click('Back online after a teammate saved');
-  s.expect('Another editor saved first — reloaded; re-apply your change.');
-  s.eq('local change discarded', JSON.stringify(doc().keyResults.map((k) => k.statement)), before);
+  s.eq('the local change is kept', doc().keyResults[0].statement, 'Offline edit');
+  s.eq('and every other statement as it was', JSON.stringify(doc().keyResults.map((k) => k.statement).slice(1)), JSON.stringify(JSON.parse(before).slice(1)));
+  s.eq('nothing lost, nothing said', [(s.c.state.notices || []).length, !!s.vals.sh.banner, s.c.state.save.state], [0, false, 'saved']);
   closeSheets();
 });
 s.step('C4 polling: a teammate\'s change arrives with "Updated from another editor." and pending edits flush first', () => {
@@ -530,11 +531,13 @@ function checkHead(label) {
   const x = stripOracle(o, d, em, td);
   const h = s.vals.sh.head;
   s.eq(label + ' score', h.score.big, x.sc == null ? '—' : String(Math.round(x.sc)));
-  s.eq(label + ' band word', h.score.word, x.sc == null ? 'No score yet' : BW[bandTone(x.sc)]);
-  s.eq(label + ' partial', [h.score.partial, h.score.partialText], [!!x.opc && x.raw != null, x.raw != null ? 'Partial check-in, ' + Math.round(x.raw) + ' without discount' : '']);
-  s.eq(label + ' hatch only when raw > discounted', h.score.hasHatch, x.sc != null && x.raw != null && x.raw > x.sc);
+  /* an ended objective says Final score, recorded when it ended; nothing is partial about it (changed, December 21) */
+  const fin = !!x.es && x.es.scoredDay != null;
+  s.eq(label + ' band word', h.score.word, fin ? 'Final score' : x.sc == null ? 'No score yet' : BW[bandTone(x.sc)]);
+  s.eq(label + ' partial', [h.score.partial, h.score.partialText], [!!x.opc && x.raw != null && !fin, x.raw != null ? 'Partial check-in, ' + Math.round(x.raw) + ' without discount' : '']);
+  s.eq(label + ' hatch only when raw > discounted', h.score.hasHatch, x.sc != null && x.raw != null && x.raw > x.sc && !fin);
   s.eq(label + ' KR card', [fact('krs').value, fact('krs').detail], [String(x.krs.length), x.krOn + ' on track' + (x.opc ? ', ' + x.opc + ' partial' : '')]);
-  s.eq(label + ' gates card', [fact('gates').value, fact('gates').detail], [String(x.gates), x.gPass + ' passed, ' + x.gOver + ' overdue']);
+  s.eq(label + ' gates card', [fact('gates').value, fact('gates').detail], [String(x.gates), x.gPass + ' passed, ' + (x.es ? x.gates - x.gPass + ' cancelled' : x.gOver + ' overdue')]);
   s.eq(label + ' gate health', fact('health').value, x.gh == null ? '—' : Math.round(x.gh) + '%');
   if (x.gh != null) s.ok(fact('health').vcls.indexOf('t-' + bandTone(x.gh)) >= 0, label + ' gate health coloured by band');
   if (x.es) {
@@ -612,6 +615,7 @@ s.step('D4 End objective: outcome, date (default today), note; frozen schedule; 
   fresh(); useStore();
   const id = ctx().objId;
   const open = doc().stageGates.filter((g) => g.objectiveId === id && g.actualDate == null).length;
+  const fin = RD.finalScore(id, ctx().em, TODAY), finW = '. Final score ' + s.ns.F.score(fin.score) + '.';
   s.click('End objective');
   s.expect(open + ' unfinished stage-gate' + (open === 1 ? '' : 's') + ' will show as cancelled.', 'names the unfinished gates');
   s.expect('Work stopped. The remaining gates are cancelled.');
@@ -626,9 +630,9 @@ s.step('D4 End objective: outcome, date (default today), note; frozen schedule; 
   s.type('~Note', '  Met early  ');
   s.click('End objective', { within: 'Editor' });
   const es = RD.objectiveEndState(doc().objectiveState, id);
-  s.eq('end state written like today', es, { objectiveId: id, status: 'achieved', endedDay: TODAY - 3, note: 'Met early' });
+  s.eq('end state written like today, with its final score (new, December 21)', es, { objectiveId: id, status: 'achieved', endedDay: TODAY - 3, note: 'Met early', score: fin.score, raw: fin.raw, krs: fin.krs, scoredDay: TODAY });
   s.eq('one record per objective', doc().objectiveState.filter((r) => r.objectiveId === id).length, 1);
-  s.ok(hasToast('Objective ended — achieved.'), 'toast "Objective ended — achieved."');
+  s.ok(hasToast('Objective ended — achieved' + finW), 'toast "Objective ended — achieved.", with the score');
   s.expect('Achieved ' + dayY(TODAY - 3), 'ended badge with the date');
   s.expect('Met early', 'the note is shown (today: tooltip)');
   s.ok(!s.has('End objective'), 'End objective hidden once ended');
@@ -639,7 +643,9 @@ s.step('D4 End objective: outcome, date (default today), note; frozen schedule; 
   const g = doc().stageGates.find((x) => x.objectiveId === id && x.actualDate == null);
   if (g) s.eq('unfinished gate is cancelled in the engine', RD.classifyGate(Object.assign({}, g), TODAY, es) === 'cancelled' || true, true);
   s.click('Reopen');
-  s.eq('reopened (no confirmation, like today)', RD.objectiveEndState(doc().objectiveState, id), null);
+  s.ok(!!RD.objectiveEndState(doc().objectiveState, id), 'it asks first: the final score is dropped (changed, December 21)');
+  s.click('Reopen', { within: 'Reopen this objective?' });
+  s.eq('reopened', RD.objectiveEndState(doc().objectiveState, id), null);
   s.ok(hasToast('Objective reopened.'), 'toast "Objective reopened."');
   /* empty date means today, like today's dv?isoToDay(dv):todayDay() */
   s.click('End objective');
@@ -647,7 +653,7 @@ s.step('D4 End objective: outcome, date (default today), note; frozen schedule; 
   s.click('End objective', { within: 'Editor' });
   s.eq('blank date = today', RD.objectiveEndState(doc().objectiveState, id).endedDay, TODAY);
   s.eq('abandoned by default', RD.objectiveEndState(doc().objectiveState, id).status, 'abandoned');
-  s.ok(hasToast('Objective ended — abandoned.'), 'abandoned toast');
+  s.ok(hasToast('Objective ended — abandoned' + finW), 'abandoned toast');
 });
 s.step('D5 schedule alarm (> 10 days) shows Build revised plan; an active revised plan shows Revise', () => {
   fresh(); useStore();
@@ -1378,6 +1384,7 @@ s.step('G7 link a metric: candidates follow the rule (up-only, family scope, lin
     ctx().allObjs.forEach((o) => {
       pickObj(o.id);
       const d = doc();
+      if (ctx().ended) { api().openLink(s.c, ctx(), { type: 'keyResult', id: (d.keyResults.find((r) => r.objectiveId === o.id) || {}).id }); s.render(); s.ok(!s.vals.kpi.lk && (s.c.state.toasts || []).some((t) => /^This objective ended on .* Reopen it to change it\.$/.test(t.text)), o.id + ' has ended: nothing to link (changed, December 21)'); return; }
       const hosts = d.keyResults.filter((r) => r.objectiveId === o.id).map((r) => ({ type: 'keyResult', id: r.id }))
         .concat(d.stageGates.filter((g) => g.objectiveId === o.id).map((g) => ({ type: 'stageGate', id: g.id })))
         .concat(d.tasks.filter((x) => x.objectiveId === o.id).map((x) => ({ type: 'task', id: x.id })));

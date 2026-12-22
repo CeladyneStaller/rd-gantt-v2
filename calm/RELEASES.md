@@ -1,6 +1,32 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-21 · Two people can save at once
+apps: planning, execution, sales, my projects, orders, product spec
+When someone else saves first, your changes now go in on top of theirs, field by field, and nothing has to be typed again. If you both changed the same thing, the later save wins, and a message names both values with a button that puts the other one back; it stays until you close it. If one of you deleted what the other changed, the first save stands and the second person is told what wasn’t applied. A plan locked while you worked keeps its lock: your changes to it open, filled in, in Revise plan or Revise OKR. A panel left open takes in what someone else saves and marks it, so saving it changes only what you changed. If its item was deleted or its objective ended meanwhile, it says so.
+
+## 2026-12-21 · Ended objectives keep a final score
+apps: execution, sales, my projects, planning
+show: exec.end
+End objective now records the objective’s final score, and nothing on its page changes after that, from any app, not even through an order or a linked KPI, until it’s reopened. Its owners, its division’s lead, the CTO and the CEO can end and reopen it. An objective that ended before today is read-only too: its page shows today’s score, says it isn’t a recorded one, and offers to record it as final.
+
+## 2026-12-21 · Last quarter’s open objectives come first
+apps: execution, sales, my projects
+When a new quarter starts, the objectives still open from earlier quarters stay in the list, at the top under their own quarter, until each is ended, or moved to a later quarter in Planning. The page still opens on this quarter’s objectives, and picking a quarter shows that quarter alone.
+
+## 2026-12-21 · Pages that update themselves
+apps: planning, execution, sales, my projects, orders, product spec
+When a newer version of a page is out, New version shows at the top right: press it to load it now. A page in the background, or untouched for 10 minutes, loads it by itself when nothing is open or unsaved, and comes back to the view you were in. It never does while you present. Settings and What’s new say which version you have.
+
+## 2026-12-21 · Small fixes
+apps: execution, sales, my projects, planning, orders, product spec
+quiet: yes
+Product spec now reads the orders and Sales’ objectives, so a target fed by them shows its value there too. Connect data looks for the portal’s new runs each time it opens. Where you can only view a Kanban, it says why its tiles don’t move. Time is up stays inside an objective’s score card, and the faintest gray text is darker.
+
+## 2026-12-21 · Changes that weren’t saved
+apps: usage
+The table of apps has a Not saved column: the changes a page couldn’t save because someone else had just deleted, locked or ended what was being changed, or because the page was out of date. Point at a number to see which. A save that met someone else’s and merged isn’t counted, and neither is one made offline, which saves later. Changes saved gives the total beside it.
+
 ## 2026-12-21 · Revise plan: targets and gate details in the draft
 apps: execution, sales
 show: gates.revTargets, gates.revDetails

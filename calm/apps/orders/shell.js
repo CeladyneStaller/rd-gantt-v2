@@ -1270,7 +1270,7 @@ function oaSettingsVM(C) {
     roOn: !!S.ro, roLocked: roByLink,
     roHint: roByLink ? 'This page was opened with ?readonly, so it stays read-only. Open it without ?readonly to edit.' : 'The view a link with ?readonly opens: nothing saves.',
     toggleRo: (e) => { if (!roByLink) set({ ro: oaChecked(e, !C.state.ro), menu: '' }); },
-    build: LIVE ? 'Build: ' + NET.CLIENT + ' (Orders).' : 'Build: ' + OA_BUILD + ' (Orders board, sample data of ' + F.dayY(C.D.today) + ').',
+    build: LIVE ? VER.line(C) || 'Build: ' + NET.CLIENT + ' (Orders).' : 'Build: ' + OA_BUILD + ' (Orders board, sample data of ' + F.dayY(C.D.today) + ').',
     reset: LIVE ? null : () => C.confirm({ title: 'Restore the sample data?', body: 'Every change you made in this prototype is discarded.', ok: 'Restore', danger: true, onOk: () => C.resetData() })
   };
 }

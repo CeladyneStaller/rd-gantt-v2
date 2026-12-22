@@ -50,6 +50,7 @@
       <div class="row push g12">
         <!--@slot top-->
         <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="st tx-warn"><span class="dot t-warn"></span>Read-only</span></sc-if>
+        <!--@include kit/part-newver.html-->
         <!--@if live--><sc-if value="{{sh.loaded}}" hint-placeholder-val="{{true}}"><!--@endif--><sc-if value="{{ui.isUpdating}}" hint-placeholder-val="{{false}}"><span class="upd-pill" role="status" data-k="updating">{{ui.updating}}</span></sc-if><sc-if value="{{ui.notUpdating}}" hint-placeholder-val="{{true}}"><span class="saveind {{ui.saveTone}}"><sc-if value="{{ui.saving}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{!ui.saving}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{ui.saveText}}</span></sc-if>
         <sc-if value="{{sh.canSave}}" hint-placeholder-val="{{true}}"><button data-help="spec.save" class="btn sm q" type="button" onClick="{{ui.saveNow}}">Save</button></sc-if><!--@if live--></sc-if><!--@endif-->
         <!--@slot help-top-->
@@ -120,6 +121,7 @@
 <sc-if value="{{ui.sheetOpen}}" hint-placeholder-val="{{false}}">
   <button data-help="none" class="sheet-scrim" type="button" aria-label="Close panel" onClick="{{ui.dismissAll}}"></button>
   <aside class="{{ui.sheetCls}}" role="dialog" aria-modal="true" aria-label="Editor" onKeyDown="{{ui.sheetKey}}">
+<!--@include kit/part-changed.html-->
     <sc-if value="{{sh.settings}}" hint-placeholder-val="{{false}}">
       <div class="sh-head">
         <div class="sh-title"><h2>Settings</h2><span class="sub"><!--@if practice-->Appearance, and starting over. These settings apply to this practice copy only.<!--@else-->Sync, appearance and this division’s document.<!--@if !live--> The broker is simulated in this prototype.<!--@endif--><!--@endif--></span></div>
@@ -184,6 +186,7 @@
           <label class="check"><input class="cb" type="checkbox" checked="{{sh.settings.roOn}}" onChange="{{sh.settings.toggleRo}}">Preview the read-only view</label>
           <div class="hint">Read-only is what ?readonly gives a viewer: everything shows, nothing can be changed or saved. There is no sign-in; access depends only on the broker token.</div>
         </section>
+<!--@include kit/part-version.html-->
         <section class="sh-sec">
           <h3>Link with parameters</h3>
           <div class="grid2">
@@ -296,6 +299,7 @@
 <!--@include kit/part-load.html-->
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
+<!--@include kit/part-notices.html-->
   <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
     <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
   </sc-for>

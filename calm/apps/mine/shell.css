@@ -236,3 +236,4 @@
 /* a narrow screen: the controls keep to the right edge, so the popover (hung from the button's right) stays on screen */
 @media (max-width: 760px){.cw .mine-search{width:100%}.mine-scope{justify-content:flex-end}}
 @media (prefers-reduced-motion: reduce){.mine-car,.mine-glink .mine-ext{transition:none}.cw .mine-dot:hover{transform:none}}
+.tag.mine-still{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-ink)}

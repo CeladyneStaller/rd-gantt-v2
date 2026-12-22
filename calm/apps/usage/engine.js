@@ -271,13 +271,19 @@ const USG = (function () {
     })).filter((p) => includeMe || p.email !== mine);
   }
 
+  /* a change a page couldn't save (December 21): someone else had deleted, locked or ended what it changed ('conflict'), or
+     the page was out of date ('outdated'). One refused while offline is saved later, so it isn't one. Until safe saving,
+     Planning and Orders counted a conflict for every save that met another and merged, which lost nothing */
+  const SAFE_SINCE = '2026-12-22';
+  function lost(r) { return r.kind === 'refused' && (r.key === 'outdated' || (r.key === 'conflict' && !(r.day < SAFE_SINCE && (r.app === 'plan' || r.app === 'orders')))); }
   /* per person and day: active minutes, saves, opens, and the same per app */
   function daily(rs, who) {
     const m = {};
     rs.forEach((r) => {
       if (who && !who[r.email]) return;
       const k = r.email + '|' + r.day;
-      const x = m[k] || (m[k] = { email: r.email, day: r.day, min: 0, saves: 0, apps: {} });
+      const x = m[k] || (m[k] = { email: r.email, day: r.day, min: 0, saves: 0, lost: 0, apps: {} });
+      if (lost(r)) x.lost += r.n;
       const a = x.apps[r.app] || (x.apps[r.app] = { min: 0, saves: 0 });
       if (r.kind === 'active') { x.min += r.n; a.min += r.n; } else if (r.kind === 'save') { x.saves += r.n; a.saves += r.n; }
     });
@@ -295,16 +301,16 @@ const USG = (function () {
   function totals(rs, ps, from, to) {
     const w = whoMap(ps), D = daily(rs.filter((r) => between(r.day, from, to)), w);
     const act = {}, mins = {};
-    let days = 0, minutes = 0, saves = 0;
+    let days = 0, minutes = 0, saves = 0, gone = 0;
     Object.keys(D).forEach((k) => {
       const x = D[k];
-      saves += x.saves;
+      saves += x.saves; gone += x.lost;
       if (x.min < 1) return;
       days++; minutes += x.min; act[x.email] = 1; mins[x.email] = (mins[x.email] || 0) + x.min;
     });
     const anon = rs.filter((r) => r.email === '' && r.kind === 'active' && between(r.day, from, to)).reduce((a, r) => a + r.n, 0);
     return { people: Object.keys(act).length, of: ps.filter((p) => !p.left).length, activeDays: days, minutes: minutes,
-      medianMinutes: median(Object.keys(mins).map((e) => mins[e])), saves: saves, anonMinutes: anon };
+      medianMinutes: median(Object.keys(mins).map((e) => mins[e])), saves: saves, lost: gone, anonMinutes: anon };
   }
   /* active days per person in each of the last four 7-day blocks to yesterday; a regular has 2+ in 3+ of them */
   function regulars(rs, ps, today) {
@@ -348,6 +354,9 @@ const USG = (function () {
       return {
         app: app, name: APP_NAME[app], people: Object.keys(ppl).length, minutes: minutes,
         saves: inW.filter((r) => r.kind === 'save').reduce((a, r) => a + r.n, 0),
+        /* not saved, and why: { conflict, outdated } */
+        lost: inW.filter(lost).reduce((a, r) => a + r.n, 0),
+        lostBy: inW.filter(lost).reduce((m, r) => { m[r.key] = (m[r.key] || 0) + r.n; return m; }, {}),
         embedPct: share((r) => r.src === 'embed'), phonePct: share((r) => r.dev === 'phone'),
         /* its active minutes with no one signed in (a Confluence embed; the portal in a browser not come through the tile) */
         anonMinutes: rs.filter((r) => r.app === app && r.email === '' && r.kind === 'active' && between(r.day, from, to)).reduce((a, r) => a + r.n, 0),

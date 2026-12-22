@@ -125,36 +125,43 @@ s.step('teammate edit (polling)', () => {
   s.ok(fcDoc.kpiUpdates.some((u) => u.value === 1.3 && u.kpiId === 'KPI-FC-2026Q4-01-1-1' && u.id.indexOf('UPD-TH-') === 0), 'second edit lands in an exec doc');
 });
 s.step('412 that merges', () => {
-  s.click('Next save: conflict that merges');
-  s.expect('Armed: the next save meets a 412 conflict and merges.');
+  s.click('Next save: someone saved first');
+  s.expect('Armed: someone saves just before your next change, and the two merge.');
   s.click('Close', { tag: 'button', within: 'Editor' });
   go('Structure');
   menu('Technical', 'Edit');
   s.type('Name', 'Technical programs');
   s.click('Save unit');
-  s.ok(hasToast('Unit saved. (merged with a concurrent change)'), 'merge message');
+  s.ok(hasToast('Unit saved.'), 'saved');
+  s.eq('nothing was replaced, so nothing is said', (s.c.state.notices || []).length, 0);
   s.eq('my change kept', byId('units', 'UNIT-TECHNI').name, 'Technical programs');
   s.ok((P().kpiUpdates || []).some((u) => u.kpiId === 'KPI-BD-01-1' && u.value === 1.5), 'their change merged in');
   s.eq('conflict disarmed', s.c.state.bk.conflict, '');
 });
-s.step('412 that cannot merge', () => {
+s.step('someone changed the same thing (D-1): yours goes in, and it says what it replaced', () => {
   openSettings();
-  s.click("Next save: conflict that can't merge");
+  s.click('Next save: someone changed the same thing');
+  s.expect('Armed: someone changes the same thing just before your next change.');
   s.click('Close', { tag: 'button', within: 'Editor' });
   menu('Business', 'Edit');
   s.type('Name', 'Commercial');
   s.click('Save unit');
-  s.ok(hasToast("Auto-save hit a conflict and couldn’t merge (412) — reloaded; re-apply and use Save."), 'merge failure message');
-  s.eq('change lost by the reload', byId('units', 'UNIT-BUSINE').name, 'Business');
-  s.expect('Reloaded after a conflict');
+  s.eq('yours is in', byId('units', 'UNIT-BUSINE').name, 'Commercial');
+  s.expect('Your save replaced someone else’s change');
+  s.expect('Yours replaced theirs: “Business, their wording”.');
+  s.click('Put theirs back');
+  s.eq('put back', [byId('units', 'UNIT-BUSINE').name, (s.c.state.notices || []).length], ['Business, their wording', 0]);
+  menu('Business, their wording', 'Edit');
+  s.type('Name', 'Business');
+  s.click('Save unit');
 });
 s.step('Save button meets a conflict', () => {
   openSettings();
-  s.click('Next save: conflict that merges');
+  s.click('Next save: someone saved first');
   s.click('Close', { tag: 'button', within: 'Editor' });
   s.click('Save');
-  s.ok(hasToast('Someone else saved first — reloading their version, then re-apply your change.'), 'manual save conflict message');
-  s.ok(hasToast('Loaded portfolio + 4 exec + 2 spec docs.'), 'then reloads');
+  s.ok(hasToast('Saved.'), 'the Save button merges and saves too');
+  s.eq('and nothing is said', [s.c.state.bk.conflict, (s.c.state.notices || []).length], ['', 0]);
 });
 fresh();
 s.step('offline', () => {
@@ -1172,6 +1179,12 @@ s.step('delete a product only: models lose the link', () => {
 s.step('delete a division and everything in it', () => {
   menu('Fuel Cell', 'Delete');
   s.expect('This division contains 1 product, 1 model, 2 initiatives, 5 objectives and 2 milestones. Delete those too, or keep them?');
+  /* one of its objectives has ended (December 21, D-3): its record stays until it is reopened */
+  s.click('Delete division and 11 items');
+  s.expect('has ended, so it can’t be deleted with this division. Reopen it first, or delete the division only, which keeps it.');
+  s.ok(P().objectives.some((o) => o.divisionId === 'DIV-FC') && !!byId('divisions', 'DIV-FC'), 'nothing deleted');
+  s.c.mutate((D) => { D.docs['EXEC-DIV-FC'].objectiveState = []; }, { quiet: true });
+  s.render();
   s.click('Delete division and 11 items');
   s.ok(hasToast('Division and 11 items deleted.'), 'cascade message');
   s.ok(!P().objectives.some((o) => o.divisionId === 'DIV-FC'), 'objectives gone');

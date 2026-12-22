@@ -950,7 +950,10 @@ const PULL = (function () {
     const d = draftFromKpi(k), m = measureOf(d.each, d.measure), r = d.tg[k.statistic];
     if (m && r && r.name === suggestName(m, d, k.statistic, result(C, k))) r.auto = true;   // a suggested name keeps following the settings
     const docKey = docKeyOf(C.D, divOfKpi(C, k)) || ctx.docKey;
-    C[C.sheet() ? 'pushSheet' : 'openSheet']('pull.build', { host: { type: k.hostType, id: k.hostId }, kpiId: k.id, divId: divOfKpi(C, k) || ctx.divId, docKey: docKey, objId: k.objectiveId }, d);
+    C[C.sheet() ? 'pushSheet' : 'openSheet']('pull.build', { host: { type: k.hostType, id: k.hostId }, kpiId: k.id, divId: divOfKpi(C, k) || ctx.divId, docKey: docKey, objId: k.objectiveId }, d, (X, at) => {
+      const now = ((((X.D.docs || {})[docKey]) || {}).kpis || []).concat((X.D.portfolio && X.D.portfolio.kpis) || []).find((x) => x && x.id === k.id);
+      if (now) openEdit(X, at(k.objectiveId), now);
+    });
   }
   /* the KPI target sheet as the KPI module opens a new one */
   function postedSheet(C, ctx, sh) {
@@ -1538,3 +1541,6 @@ MODS.pull = {
   /* the module's public namespace, for scenario tests (C.MODS.pull.api) */
   api: PULL
 };
+/* an open editor's fields, for what someone else changes while it's open (kit/safe.js) */
+SAFE.edit('pull.build', (function () { const x = (l) => [l, () => null], what = x('what it pulls'); return { tg: x('name and target'), threshold: ['threshold'], each: what, measure: what, stats: what, states: what, window: what, div: what, quarter: what, proj: what, owner: what,
+  narrow: what, follow: what, exclude: what, items: what, orders: what, product: what, customer: what, process: what, req: what, n: what, type: what, spec: what, fields: what }; })());

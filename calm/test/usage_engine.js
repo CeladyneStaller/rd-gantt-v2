@@ -145,6 +145,14 @@ function checks(U) {
   eq('weekly people in an app, 12 weeks', ex.weekly.slice(-3), [2, 1, 1]);
   eq('the first day an app has rows', [od.first, ap.find((a) => a.app === 'sales').first], ['2026-11-20', null]);
 
+  /* ---- not saved (December 21): a change someone else's stopped, or a page out of date; not one refused offline, which is
+     saved later, nor Planning's and Orders' conflicts from before safe saving, which merged and lost nothing */
+  const no = (app, key, day, n) => ({ day: day, email: 'toru@celadyne.com', app: app, kind: 'refused', key: key, tab: '', src: 'direct', dev: 'desktop', n: n });
+  const lostOf = (list, from, to) => { const a = U.apps(list, ps, '2026-12-28', from, to), t = U.totals(list, ps, from, to); return [t.lost].concat(['exec', 'plan', 'orders'].map((k) => a.find((x) => x.app === k).lost), [a.find((x) => x.app === 'exec').lostBy]); };
+  const L = [no('exec', 'conflict', '2026-12-24', 2), no('exec', 'outdated', '2026-12-24', 1), no('exec', 'offline', '2026-12-24', 5), no('plan', 'conflict', '2026-12-24', 1), no('orders', 'conflict', '2026-12-21', 4), no('plan', 'conflict', '2026-12-21', 3), no('exec', 'conflict', '2026-12-21', 6)];
+  eq('not saved, in all and by app, with why', lostOf(L, '2026-12-22', '2026-12-28'), [4, 3, 1, 0, { conflict: 2, outdated: 1 }]);
+  eq('before safe saving: Execution’s were real, Planning’s and Orders’ merged', lostOf(L, '2026-12-15', '2026-12-21').slice(0, 4), [6, 6, 0, 0]);
+
   /* ---- gone quiet */
   const q = U.quiet(rs, ps, TODAY);
   eq('gone quiet: Dana has nothing loaded, Ken 20 days; not Lena, who left', q.map((x) => [x.email, x.days]), [['dana@celadyne.com', null], ['ken@celadyne.com', 20]]);
@@ -349,7 +357,7 @@ function resolutionChecks(U) {
   const w15 = U.windowOf('15m', 4, AT, DEN);
   eq('the last hour, by the quarter hour: Toru (2 quarter hours, 37 min, 2 saves), Maya and Lena (who left: active, but not in "of"); Ken before it; '
     + 'Maya\'s quarter hour in progress, Corey and no one left out', [U.totals(r15, ps, w15.from, w15.to), U.totals(r15, ps, w15.prevFrom, w15.prevTo)],
-    [{ people: 3, of: 4, activeDays: 4, minutes: 44, medianMinutes: 5, saves: 2, anonMinutes: 6 }, { people: 1, of: 4, activeDays: 1, minutes: 4, medianMinutes: 4, saves: 0, anonMinutes: 0 }]);
+    [{ people: 3, of: 4, activeDays: 4, minutes: 44, medianMinutes: 5, saves: 2, lost: 0, anonMinutes: 6 }, { people: 1, of: 4, activeDays: 1, minutes: 4, medianMinutes: 4, saves: 0, lost: 0, anonMinutes: 0 }]);
   const w30 = U.windowOf('30m', 2, AT, DEN), wh = U.windowOf('1h', 1, AT, DEN), whi = U.windowOf('1h', 1, AT, IND);
   eq('the last hour by the half hour: 23:00 is in progress, so Toru\'s 15 min at 22:45 and Ken\'s 4 at 22:00', [U.totals(r30, ps, w30.from, w30.to).minutes, U.totals(r30, ps, w30.from, w30.to).activeDays], [19, 2]);
   eq('the last hour by the hour, in Denver and in India', [U.totals(rh, ps, wh.from, wh.to).minutes, U.totals(rhi, ps, whi.from, whi.to).minutes], [19, 4]);

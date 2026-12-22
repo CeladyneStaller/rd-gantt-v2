@@ -8,7 +8,9 @@
                                           # Hub sign-in, the suite's own browser keys) and write
                                           # planning_app.html, execution_app.html, sales_app.html,
                                           # product_designer.html, my_projects.html, orders_app.html and
-                                          # usage_app.html into DIR (default: live/)
+                                          # usage_app.html into DIR (default: live/), and version.json beside
+                                          # them: each page's version, which an open page compares with its
+                                          # own to know a newer one is out (kit/version.js, December 21)
     python3 standalone.py --practice [--out=DIR]
                                           # the practice copies (help's patch 2, board W3): build with
                                           # --flag=practice (the sample data, the practice banner and
@@ -52,6 +54,8 @@ VENDOR = [  # the canvas runtime loads exactly these builds, with these integrit
     ('standalone/vendor/react.production.min.js', 'sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z'),
     ('standalone/vendor/react-dom.production.min.js', 'sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1'),
 ]
+BUILD_MARK = '@@BUILD@@'
+VERSIONS = {}   # page -> its version, as version.json has it
 STORAGE_PREFIX = '' if LIVE else 'calm-practice:' if PRACTICE else 'calm-prototype:'
 # the loading card's words on a live page's first paint (December 17, kit/load.js: the same as LOAD's, which
 # test/load.js checks): the app takes this copy over when it mounts, so nothing moves
@@ -176,12 +180,36 @@ def package(board, page, app, vendor_js, runtime_js):
         '});\n'
         '</script>\n</body>\n</html>\n'
     )
+    if LIVE:
+        # the page's version: a hash of all it is made of, written into its own code (kit/version.js)
+        if html.count(BUILD_MARK) != 1:
+            raise PackError(f'{board}: expected {BUILD_MARK} once, for the page\'s version')
+        VERSIONS[page] = hashlib.sha256(html.encode('utf-8')).hexdigest()[:10]
+        html = html.replace(BUILD_MARK, VERSIONS[page])
     os.makedirs(DEPLOY, exist_ok=True)
     out = os.path.join(DEPLOY, page)
     with open(out, 'w', encoding='utf-8') as f:
         f.write(html)
     print(f'packaged {page:<24} {len(html.encode("utf-8")) / 1024:8.1f} KB  ({app}, from {board})')
     return out
+
+
+def write_versions():
+    """version.json, beside the live pages: { page: { v: its version, day: its newest release note's } }."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('calm_build', os.path.join(ROOT, 'build.py'))
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    notes = cb.read_notes(read(os.path.join(ROOT, 'RELEASES.md')))
+    keys = {'Execution': 'exec', 'Sales': 'sales', 'Planning': 'plan', 'Product spec': 'spec', 'My Projects': 'mine', 'Orders': 'orders', 'Usage': 'usage'}
+    out = {}
+    for _, page, app in BOARDS:
+        note = next(iter(cb.notes_for(keys[app], notes)), None)
+        out[page] = {'v': VERSIONS[page], 'day': note['id'][:10] if note else ''}
+    path = os.path.join(DEPLOY, 'version.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(out, indent=2, sort_keys=True) + '\n')
+    print('wrote version.json: ' + ', '.join(f'{p[:-5]} {VERSIONS[p]}' for p in sorted(VERSIONS)))
 
 
 def main():
@@ -201,6 +229,8 @@ def main():
     try:
         for board, page, app in BOARDS:
             package(board, page, app, vendor_js, runtime_js)
+        if LIVE:
+            write_versions()
     except PackError as e:
         sys.exit(f'PACKAGE FAILED: {e}')
 

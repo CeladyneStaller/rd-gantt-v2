@@ -20,7 +20,7 @@
    Broker: url, adminUrl, fakebinUrl, token, client, seed
      api(path, {method, body, headers, token, ifMatch, timeout}) -> {status, ok, headers, body, text}
      get(id) / version(id)            GET /state/<id>[/version] (throws unless 200; get(id) gives null on 404)
-     put(id, doc, {ifMatch, client, extra})   PUT /state/<id> {doc, client:'calm-1'} -> the raw response
+     put(id, doc, {ifMatch, client, extra})   PUT /state/<id> {doc, client:'calm-2'} -> the raw response
      saveAs(id, docOrFn, {ifMatch, allowFail})  another editor saves through the broker's PUT path
      readDoc(name) -> {name, binId, version, updatedAt, doc, record}   the raw stored bin (no broker cache)
      writeRaw(name, record, {create})   overwrite a bin out of band (a broker that already read that /state
@@ -48,7 +48,7 @@ const { spawn } = require('child_process');
 const PLAYWRIGHT = [process.env.PLAYWRIGHT_MODULE, 'playwright', '/opt/npm-tools/node_modules/playwright'].filter(Boolean);
 const PROD_BROKER = 'https://web-production-b17a2.up.railway.app';
 const TOKEN = 'test-token';
-const CLIENT = 'calm-1';
+const CLIENT = 'calm-2';
 const HERE = __dirname;
 const CALM = path.resolve(HERE, '..', '..');
 
@@ -291,7 +291,7 @@ function serve(opts) {
         body = Buffer.from(s, 'utf8');
       }
       served.push({ path: '/' + rel, status: 200, rewrites: rewrites });
-      res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', 'content-length': body.length });
+      res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', 'last-modified': fs.statSync(f).mtime.toUTCString(), 'content-length': body.length });   // GitHub Pages says when each was published
       res.end(req.method === 'HEAD' ? undefined : body);
     });
     srv.listen(opts.port || 0, '127.0.0.1', () => {

@@ -2160,23 +2160,8 @@ const ORD = (function () {
      new orders move to the numbers after the other editor's. Two new customers given one code at once: this page's
      moves to its next free letters (November 13), and its new orders' PO numbers follow */
   function merge(base, mine, theirs, three) {
-    /* the logs of deletions (November 18) and corrections (November 19) start empty on every side, so what was done on
-       both sides adds up */
-    ['deleted', 'corrections'].forEach((key) => {
-      if (![base, mine, theirs].some((d) => rec(d) && rec(d[key]))) return;
-      const nd = (d) => (rec(d) && !rec(d[key]) ? Object.assign({}, d, { [key]: {} }) : d);
-      base = nd(base); mine = nd(mine); theirs = nd(theirs);
-    });
-    /* the numbering settings start empty on every side, so codes added on both sides add up */
-    if ([base, mine, theirs].some((d) => rec(d) && rec(d.numbering))) {
-      const norm = (d) => {
-        if (!rec(d)) return d;
-        const n = rec(d.numbering) ? d.numbering : {};
-        if (rec(n.customers) && rec(n.types) && d.numbering === n) return d;
-        return Object.assign({}, d, { numbering: Object.assign({}, n, { customers: rec(n.customers) ? n.customers : {}, types: rec(n.types) ? n.types : {} }) });
-      };
-      base = norm(base); mine = norm(mine); theirs = norm(theirs);
-    }
+    /* the logs of deletions and corrections (November 18 and 19) and the numbering settings, started on both sides at once,
+       add up in the merge itself (kit/merge.js, December 21) */
     const r = three(base, mine, theirs);
     if (!r.ok || !rec(r.value)) return r;
     const v = r.value;
@@ -2772,6 +2757,8 @@ const ORD = (function () {
     });
     return n;
   }
+  /* its delivering objective has ended: what it holds stays as it was, whatever the order does next (December 21, D-3) */
+  function closedFor(o, doc) { return arr(doc.objectiveState).some((r) => r && r.objectiveId === o.deliveringObjectiveId && (r.status === 'achieved' || r.status === 'abandoned')); }
   /* every order's area and volume, in the Execution documents this page writes */
   function calcAll(ordersDoc, docs, opt) {
     opt = opt || {};
@@ -2780,7 +2767,7 @@ const ORD = (function () {
       if (o.cancelled) return;
       const key = opt.keyOf ? opt.keyOf(o.deliveringObjectiveId) : '';
       const doc = rec(docs) ? docs[key] : null;
-      if (!doc || !(opt.writable && opt.writable(key))) return;
+      if (!doc || !(opt.writable && opt.writable(key)) || closedFor(o, doc)) return;
       n += calcReadings(o, doc);
     });
     return n;
@@ -2813,7 +2800,7 @@ const ORD = (function () {
       const b = doc ? bound(o, doc) : null;
       if (!b) return;
       const was = (before && before[o.id]) || null;
-      const canExec = !!(opt.writable && opt.writable(key));
+      const canExec = !!(opt.writable && opt.writable(key)) && !closedFor(o, doc);
       /* an order given its PO number in the new format (November 13), or renumbered by customer (November 19): the tile,
          gates and set named with PO-1043, or with a number it had, follow */
       if (canExec && typeof o.ref === 'string' && o.ref) {

@@ -89,6 +89,7 @@ const PLK = {
     if (!o) return { locked: false };
     const P = PLK.P(C);
     if (typeof RD.isCommitted === 'function' && !RD.isCommitted(P, 'objective', o.id)) return { locked: false, tentative: true };
+    if (SAFE.endOf(C, o.id)) return { locked: false, ended: true };   // achieved or abandoned: all of it is read-only until it's reopened (December 21, D-3)
     const on = PLK.on(C), seg = PLK.segment(C, o, today);
     const from = seg && !seg.first ? seg.qStart : -Infinity;
     const recs = (P.planLockLog || []).filter((x) => x && x.objectiveId === o.id && (x.act === 'locked' || x.act === 'unlocked') && x.day >= from && x.day <= today);
@@ -504,7 +505,7 @@ const PLK = {
   lockIn(C, D, o, reason, today, me) {
     const P = D.portfolio, doc = D.docs[PLK.docKey(C, o)];
     const was = PLK.state(C, o, today), by = me ? me.email : '';
-    if (was.locked) return false;
+    if (was.locked || was.ended) return false;
     if (doc) {
       if (was.unlocked) PLK.push(doc, P, o.id, 'replan', today, by, (was.unlocked.reason || 're-planned') + ' (unlocked ' + F.day(was.unlocked.day) + ' to ' + F.day(today) + ')');
       else PLK.push(doc, P, o.id, 'lock', today, by, reason || (was.reopened ? 'plan as locked for ' + F.q(was.seg.q) + ', before its lock date' : 'plan as locked'));
@@ -823,31 +824,55 @@ const PLK = {
     const o = PLK.ctxObj(C, ctx);
     if (!o || !ctx.doc) return;
     if (!PLK.canRevise(C, ctx, o)) { C.toast('Only its owners, its division’s lead, the CTO and the CEO can revise its key results.', 'info'); return; }
-    const doc = ctx.doc, objId = o.id;
-    const pool = typeof krPool === 'function' ? krPool(C, ctx) : (doc.kpis || []);
+    const rv = { objId: o.id, docKey: ctx.docKey, reason: '', v: PLK.nextAfterBaseline(C, ctx), base: PLK.needsBaseline(C, ctx), krs: PLK.rvRows(C, ctx, ctx.doc, o.id), seq: 0 };
+    C.setState({ plk_rv: rv });
+    C.openSheet('plk.rv', { objId: o.id }, {});
+  },
+  /* a document's key results as the draft holds them. The …0 fields are what the draft opened with: Commit writes only what
+     it changed, so what someone else revised meanwhile stays (December 21) */
+  rvRows(C, ctx, doc, objId) {
+    const pool = typeof krPool === 'function' ? krPool(C, Object.assign({}, ctx, { doc: doc })) : (doc.kpis || []);
     const kpisOf = (id) => (doc.kpis || []).filter((k) => k && k.hostType === 'keyResult' && k.hostId === id);
     const isMember = (k) => k.linkParent != null || (!!k.groupId && !k.isDefiner);
-    const rv = {
-      objId: objId, docKey: ctx.docKey, reason: '', v: PLK.nextAfterBaseline(C, ctx), base: PLK.needsBaseline(C, ctx),
-      krs: (doc.keyResults || []).filter((r) => r && r.objectiveId === objId).map((r) => ({
-        id: r.id, isNew: false, del: false, type: r.trackingType || 'kpi', statement: r.statement || '', statement0: r.statement || '',
-        kpis: kpisOf(r.id).map((k) => {
-          const linked = isMember(k), lk = linked && typeof RD.linkOf === 'function' ? RD.linkOf(k, pool) : null;
-          const dir = (typeof RD.kpiDirection === 'function' ? RD.kpiDirection(k, pool) : k.direction) || 'up';
-          const eff = typeof RD.effTarget === 'function' ? RD.effTarget(k, pool) : k.target;
-          const t = PLK.tgtStr(k.target);
-          return { id: k.id, isNew: false, del: false, name: (typeof RD.kpiName === 'function' ? RD.kpiName(k, pool) : k.name) || k.name || '', dir: dir,
-            unit: (typeof RD.kpiUnit === 'function' ? RD.kpiUnit(k, pool) : k.unit) || '', target: t, target0: t, range: dir === 'range',
-            binary: ((RD.definerOf ? RD.definerOf(k, pool) || k : k).targetType) === 'binary', linked: linked, direct: !!(lk && lk.type === 'direct'),
-            eff: eff == null ? '' : PLK.tgtStr(eff) };
-        }),
-        steps: (r.steps || []).filter(Boolean).map((s) => ({ id: s.id, isNew: false, del: false, bound: !!s.orderId, name: s.name || '', name0: s.name || '',
-          due: s.due || '', due0: s.due || '', weight: s.weight == null ? '' : String(s.weight), weight0: s.weight == null ? '' : String(s.weight) }))
-      })),
-      seq: 0
-    };
+    return (doc.keyResults || []).filter((r) => r && r.objectiveId === objId).map((r) => ({
+      id: r.id, isNew: false, del: false, type: r.trackingType || 'kpi', statement: r.statement || '', statement0: r.statement || '',
+      kpis: kpisOf(r.id).map((k) => {
+        const linked = isMember(k), lk = linked && typeof RD.linkOf === 'function' ? RD.linkOf(k, pool) : null;
+        const dir = (typeof RD.kpiDirection === 'function' ? RD.kpiDirection(k, pool) : k.direction) || 'up';
+        const eff = typeof RD.effTarget === 'function' ? RD.effTarget(k, pool) : k.target;
+        const t = PLK.tgtStr(k.target);
+        return { id: k.id, isNew: false, del: false, name: (typeof RD.kpiName === 'function' ? RD.kpiName(k, pool) : k.name) || k.name || '', dir: dir,
+          unit: (typeof RD.kpiUnit === 'function' ? RD.kpiUnit(k, pool) : k.unit) || '', target: t, target0: t, range: dir === 'range',
+          binary: ((RD.definerOf ? RD.definerOf(k, pool) || k : k).targetType) === 'binary', linked: linked, direct: !!(lk && lk.type === 'direct'),
+          eff: eff == null ? '' : PLK.tgtStr(eff) };
+      }),
+      steps: (r.steps || []).filter(Boolean).map((s) => ({ id: s.id, isNew: false, del: false, bound: !!s.orderId, name: s.name || '', name0: s.name || '',
+        due: s.due || '', due0: s.due || '', weight: s.weight == null ? '' : String(s.weight), weight0: s.weight == null ? '' : String(s.weight) }))
+    }));
+  },
+  /* Revise OKR opened with changes a lock kept out (December 21; as Revise plan's gxReviseWith). steps: [{ was, mine }] */
+  reviseWith(C, ctx, steps) {
+    PLK.openRevise(C, ctx);
+    const rv0 = C.state.plk_rv, objId = ctx && ctx.objId;
+    if (!rv0 || rv0.objId !== objId) return false;
+    const rv = K.clone(rv0);
+    const newKpi = (k) => Object.assign({}, k, { id: 'NEW-' + (++rv.seq) + '-0', isNew: true, target0: '', eff: '' }), newStep = (s) => Object.assign({}, s, { id: 'NEWST-' + (++rv.seq), isNew: true, bound: false, name0: '', due0: '', weight0: '' });
+    (steps || []).forEach((st) => {
+      const a = PLK.rvRows(C, ctx, st.was, objId), z = PLK.rvRows(C, ctx, st.mine, objId);
+      z.forEach((r) => {
+        const o = a.find((x) => x.id === r.id), live = rv.krs.find((x) => x.id === r.id);
+        if (!o) { rv.krs.push(Object.assign({}, r, { id: 'NEWKR-' + (++rv.seq), isNew: true, statement0: '', kpis: r.kpis.map(newKpi), steps: r.steps.map(newStep) })); return; }
+        if (!live) return;
+        if (r.statement !== o.statement) live.statement = r.statement;
+        r.kpis.forEach((k) => { const w = o.kpis.find((x) => x.id === k.id), n = live.kpis.find((x) => x.id === k.id); if (!w) live.kpis.push(newKpi(k)); else if (n && w.target !== k.target) n.target = k.target; });
+        o.kpis.forEach((k) => { const n = live.kpis.find((x) => x.id === k.id); if (n && !r.kpis.some((x) => x.id === k.id)) n.del = true; });
+        r.steps.forEach((s) => { const w = o.steps.find((x) => x.id === s.id), n = live.steps.find((x) => x.id === s.id); if (!w) live.steps.push(newStep(s)); else if (n) ['name', 'due', 'weight'].forEach((f) => { if (w[f] !== s[f]) n[f] = s[f]; }); });
+        o.steps.forEach((s) => { const n = live.steps.find((x) => x.id === s.id); if (n && !n.bound && !r.steps.some((x) => x.id === s.id)) n.del = true; });
+      });
+      a.forEach((r) => { const live = rv.krs.find((x) => x.id === r.id); if (live && !z.some((x) => x.id === r.id)) live.del = true; });
+    });
     C.setState({ plk_rv: rv });
-    C.openSheet('plk.rv', { objId: objId }, {});
+    return true;
   },
   rvSet(C, patch) { const rv = C.state.plk_rv; if (rv) C.setState({ plk_rv: Object.assign({}, rv, patch) }); },
   rvKr(C, krId, fn) { const rv = C.state.plk_rv; if (!rv) return; PLK.rvSet(C, { krs: rv.krs.map((r) => (r.id === krId ? fn(Object.assign({}, r)) : r)) }); },
@@ -936,7 +961,7 @@ const PLK = {
           doc.keyResults.push(rec);
         }
         if (!rec) return;
-        rec.statement = String(r.statement).trim();
+        if (r.isNew || String(r.statement).trim() !== String(r.statement0).trim()) rec.statement = String(r.statement).trim();
         r.kpis.forEach((k) => {
           if (k.del) { if (!k.isNew) goneKpis.push(k.id); return; }
           const t = PLK.parseTarget(k.target, k.range);
@@ -959,16 +984,20 @@ const PLK = {
           }
         });
         if (r.type === 'milestone') {
-          const old = {}; (rec.steps || []).forEach((s) => { if (s) old[s.id] = s; });
+          const mine = {}; r.steps.forEach((s) => { if (!s.isNew) mine[s.id] = s; });
           let max = 0;   // new steps number on from the key result's own ('ST-4'), as its editor does
           (rec.steps || []).forEach((s) => { const m = /(\d+)$/.exec(String((s && s.id) || '')); if (m) max = Math.max(max, Number(m[1])); });
-          rec.steps = r.steps.filter((s) => !s.del || s.bound).map((s) => {
-            const was = old[s.id];
-            if (s.bound && was) return was;   // a step from an order follows it
-            const w = String(s.weight).trim() === '' ? null : K.num(s.weight);
-            if (was && !s.isNew) return Object.assign({}, was, { name: String(s.name).trim(), due: s.due || '', weight: w });
-            return { id: 'ST-' + (++max), name: String(s.name).trim(), weight: w, due: s.due || '', completion: 0 };
-          });
+          const wt = (s) => (String(s.weight).trim() === '' ? null : K.num(s.weight));
+          /* the steps as they stand, with what the draft changed or removed; one added since the draft opened stays */
+          rec.steps = (rec.steps || []).filter((x) => x && !(mine[x.id] && mine[x.id].del && !mine[x.id].bound)).map((x) => {
+            const s = mine[x.id];
+            if (!s || s.bound) return x;   // a step from an order follows it
+            const ch = {};
+            if (String(s.name).trim() !== String(s.name0).trim()) ch.name = String(s.name).trim();
+            if ((s.due || '') !== (s.due0 || '')) ch.due = s.due || '';
+            if (String(s.weight).trim() !== String(s.weight0).trim()) ch.weight = wt(s);
+            return Object.keys(ch).length ? Object.assign({}, x, ch) : x;
+          }).concat(r.steps.filter((s) => s.isNew && !s.del).map((s) => ({ id: 'ST-' + (++max), name: String(s.name).trim(), weight: wt(s), due: s.due || '', completion: 0 })));
         }
       });
       if (goneKpis.length) {
@@ -1285,7 +1314,7 @@ const PLK = {
     if (!on && !(P.planLockLog || []).length) return null;
     const q = F.qOfDay(td), qr = F.qRange(q), qd = PLK.qLockDay(C, q);
     const inQ = (o) => { const a = PLK.startDay(o), b = PLK.endDay(o); return a != null && b != null && a <= qr.end && b >= qr.start; };
-    const all = (P.objectives || []).filter((o) => o && !o.ended && (typeof RD.isCommitted !== 'function' || RD.isCommitted(P, 'objective', o.id)) && inQ(o));
+    const all = (P.objectives || []).filter((o) => o && !SAFE.endOf(C, o.id) && (typeof RD.isCommitted !== 'function' || RD.isCommitted(P, 'objective', o.id)) && inQ(o));
     const open = [], unl = [], rev = [];
     const span = (o) => F.day(PLK.startDay(o)) + ' to ' + F.day(PLK.endDay(o));
     /* an objective's versions committed this quarter, but Locked ones (the lede counts those) */
@@ -1345,7 +1374,7 @@ const PLK = {
     const qr = F.qRange(q), P = PLK.P(C);
     if (!qr) return [];
     return (P.objectives || []).filter((o) => {
-      if (!o || o.ended || (typeof RD.isCommitted === 'function' && !RD.isCommitted(P, 'objective', o.id))) return false;
+      if (!o || SAFE.endOf(C, o.id) || (typeof RD.isCommitted === 'function' && !RD.isCommitted(P, 'objective', o.id))) return false;
       const a = PLK.startDay(o), b = PLK.endDay(o);
       if (a == null || b == null || a > qr.end || b < qr.start || a > td) return false;
       const st = PLK.state(C, o, td);

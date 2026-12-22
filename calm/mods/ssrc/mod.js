@@ -169,7 +169,7 @@ const SSRC = {
     if (!rd) return;
     C.closeMenus();
     const fn = C.sheet() ? 'pushSheet' : 'openSheet';
-    C[fn]('ssrc.pick', { kpiId: kpiId, f: null, open: {} }, { sources: ((rd.k.sources || []).filter((id) => SSRC.where(C, ctx, id))).slice() });
+    C[fn]('ssrc.pick', { kpiId: kpiId, f: null, open: {} }, { sources: ((rd.k.sources || []).filter((id) => SSRC.where(C, ctx, id))).slice() }, (X, at) => SSRC.openPick(X, at(), kpiId));
   },
   openAdd(C, ctx, pid) {
     if (!C.guard()) return;
@@ -377,3 +377,4 @@ MODS.ssrc = {
     };
   }
 };
+SAFE.edit('ssrc.pick', { sources: ['what it reads', () => null] });   // what someone else changes while it's open (kit/safe.js)

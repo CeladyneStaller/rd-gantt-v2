@@ -735,7 +735,7 @@ const KPI = (function () {
       none: !reads.length,
       noneText: editable ? 'No readings yet. Add the first measurement below.' : 'No readings yet.',
       canEdit: editable,
-      roNote: T.ro ? 'Read-only view — editing is disabled.' : isCalc(k) ? calcNote(k) : (T.portfolioHost ? 'Readings for this target are posted in the Planning app.' : 'Readings can’t be added here.'),
+      roNote: T.ro ? C.roWhy() || 'Read-only view — editing is disabled.' : isCalc(k) ? calcNote(k) : (T.portfolioHost ? 'Readings for this target are posted in the Planning app.' : 'Readings can’t be added here.'),
       hasRoNote: !editable,
       v: C.state.kpi_rdFor === edKey ? (C.state.kpi_rdv || '') : '',
       vAria: 'New reading for ' + info.name,
@@ -1342,7 +1342,7 @@ const KPI = (function () {
       host: { type: host.type, id: host.id }, kpiId: pk ? pk.id : '', objId: ctx.objId, docKey: ctx.docKey,
       pending, onSave: typeof opts.onSave === 'function' ? opts.onSave : null, editing: !!(pk || opts.value),
       hint: opts.hint || '', selfId: opts.selfId || ''
-    }, d);
+    }, d, pk && !pending ? (X, at) => openTarget(X, at(ctx.objId), host, pk.id, opts) : null);
   }
   function parseCount(v) { const s = String(v == null ? '' : v).trim(); if (s === '') return ''; return K.num(s); }
   function validateTarget(d) {
@@ -1729,7 +1729,7 @@ const KPI = (function () {
       target: (own != null && typeof own !== 'object') ? String(own) : '',
       lo: (own && typeof own === 'object' && own.lo != null) ? String(own.lo) : '',
       hi: (own && typeof own === 'object' && own.hi != null) ? String(own.hi) : ''
-    });
+    }, (X, at) => openOverride(X, at(ctx.objId), kpiId));
   }
   function overrideVM(C, ctx) {
     const sh = C.sheet();
@@ -1844,10 +1844,10 @@ const KPI = (function () {
     };
     C[fn]('kpi.connect', data, { sel: {}, open: '', f: { an: '', mode: 'contains', name: '', T: '', RH: '', P: '' } });
     const finish = () => cdFinishLoad(C, ctx, tok);
-    if (LIVE) {   /* the broker's GET /analysis, read once per page like today */
-      if (C.D.analysis) finish();
-      else NET.analysis(C).then(() => { C.setState({ kpi_idxErr: '' }); finish(); }, (e) => {
-        C.setState({ kpi_idxErr: e && e.offline ? 'Analysis index unavailable (offline). Connect data reads the analysis portal; try again when you’re back online.' : 'Analysis index unavailable (' + ((e && e.status) || 'error') + '). Try again in a minute.' });
+    if (LIVE) {   /* the broker's GET /analysis, read again each time this opens, so a run uploaded since is offered (December 21; once a page before) */
+      NET.analysis(C).then(() => { C.setState({ kpi_idxErr: '' }); finish(); }, (e) => {
+        /* not now: the runs read the last time are still offered */
+        C.setState({ kpi_idxErr: C.D.analysis ? '' : e && e.offline ? 'Analysis index unavailable (offline). Connect data reads the analysis portal; try again when you’re back online.' : 'Analysis index unavailable (' + ((e && e.status) || 'error') + '). Try again in a minute.' });
         finish();
       });
     } else if (C.state.kpi_idxReady) finish();
@@ -2217,7 +2217,7 @@ const KPI = (function () {
       title: 'Readings',
       sub: o ? o.statement : '',
       groups, none: !groups.length,
-      roNote: C.isRo() ? 'Read-only view — editing is disabled.' : '', hasRoNote: C.isRo()
+      roNote: C.roWhy(), hasRoNote: C.isRo()
     };
   }
 
@@ -2433,3 +2433,7 @@ MODS.kpi = {
   /* the module's public namespace, for scenario tests (C.MODS.kpi.api) */
   api: KPI
 };
+/* the target editors' fields, for what someone else changes while they're open (kit/safe.js) */
+SAFE.edit('kpi.target', { name: ['name'], type: ['target type'], dir: ['direction', (v) => ({ decrease: 'at most', down: 'at most', range: 'between' }[v] || 'at least')], target: ['target'], rangeLo: ['low end'], rangeHi: ['high end'], rangeMode: ['range', (v) => (v === 'pct' ? 'average ± width %' : 'low to high')],
+  rangeCenter: ['average'], rangePct: ['width'], unit: ['unit'], statistic: ['statistic'], readCount: ['read count'], readsFrom: ['sample', () => null] });
+SAFE.edit('kpi.override', { name: ['name'], target: ['target'], lo: ['low end'], hi: ['high end'] });

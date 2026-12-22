@@ -36,22 +36,24 @@
 
     <sc-if value="{{help.sheet.isGuides}}" hint-placeholder-val="{{false}}">
       <section class="col g12" aria-label="Guides" data-k="help-guides">
-        <div class="help-intro">Short walk-throughs of real jobs. Start one and it points at each button in turn, and ticks each step as you do it. Guides work on your real data, so what you change is saved.</div>
+        <div class="help-intro">{{help.sheet.intro}}</div>
         <div class="help-gcards">
           <sc-for list="{{help.sheet.guides}}" as="g" hint-placeholder-count="4">
             <div class="{{g.cls}}" data-k="{{g.k}}">
               <div class="row g8"><span class="strong grow">{{g.title}}</span><span class="sub">{{g.meta}}</span></div>
               <ol class="help-gsteps"><sc-for list="{{g.steps}}" as="st" hint-placeholder-count="3"><li>{{st.text}}</li></sc-for></ol>
-              <div class="row"><button class="btn sm" type="button" data-help="help.guideStart" onClick="{{g.start}}">Start guide</button></div>
+              <div class="row g8"><button class="btn sm" type="button" data-help="help.guideStart" onClick="{{g.start}}">Start guide</button><sc-if value="{{g.hasPractice}}" hint-placeholder-val="{{false}}"><a class="btn sm q" href="{{g.practice}}" target="_blank" rel="noopener" data-help="help.practiceThis">Practice this</a></sc-if></div>
             </div>
           </sc-for>
         </div>
+        <sc-if value="{{help.sheet.practice}}" hint-placeholder-val="{{false}}"><div class="note t-info" data-k="help-practice-note"><span class="grow">{{help.sheet.practice.text}}</span><a class="btn sm" href="{{help.sheet.practice.href}}" target="_blank" rel="noopener" data-help="help.practiceCopy">Open the practice copy</a></div></sc-if>
       </section>
     </sc-if>
 
     <sc-if value="{{help.sheet.isNews}}" hint-placeholder-val="{{false}}">
       <section class="col" aria-label="What’s new" data-k="help-news">
         <div class="help-intro help-nlead">{{help.sheet.news.lead}}</div>
+        <sc-if value="{{ui.hasVer}}" hint-placeholder-val="{{false}}"><div class="sub" data-k="news-version">{{ui.ver}}</div></sc-if>
         <sc-for list="{{help.sheet.news.items}}" as="n" hint-placeholder-count="5">
           <div class="{{n.cls}}">
             <div class="help-ndate">{{n.date}}</div>

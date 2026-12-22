@@ -170,14 +170,14 @@ async function pickMeasure(ed, track, amount, stage, name) {
 
 add('Every page loads from the broker and writes nothing on load', async () => {
   const want = {
-    /* every page but Product spec reads the shared Orders document too (November 9) */
+    /* every page reads the shared Orders document too (November 9; Product spec since December 21) */
     planning: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     /* Execution and Sales read each other's documents too (October 19: a pulled KPI reaches any objective) */
     execution: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     sales: ['/roster', '/state/portfolio', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     /* Product spec: the specifications, and Execution's documents to read (December 4: readings that come up from key
-       results and gates reach the products and models) */
-    spec: ['/roster', '/state/portfolio', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL'],
+       results and gates reach the products and models), Sales' and the Orders document (December 21: a KPI fed by them) */
+    spec: ['/roster', '/state/portfolio', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/orders'],
     /* My Projects: every division's document of both apps (objectives from anywhere), and the specifications */
     mine: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/SPEC-DIV-FC', '/state/SPEC-DIV-EL', '/state/orders'],
     /* Orders (November 15): every division's document, the specifications (Add order's Product spec check) and the Orders document */
@@ -223,7 +223,8 @@ add('Planning: the CTO edits, another editor saves first, the plan merges', asyn
   T.eq('one portfolio PUT, accepted', puts(r).map((x) => x.path + ' ' + x.status), ['/state/portfolio 200']);
   await broker.saveAs('portfolio', (P) => { objOf(P, 'OBJ-EL-2026Q4-02').statement = 'Lock Tera components (Dana)'; });
   await planEdit(r.page, 'Run full roll-to-roll membrane production at 2 m/min', 'Run roll-to-roll production at 2 m/min');
-  await waitText(r, 'Saved, merged with a change another editor saved first.');
+  await live.waitFor(async () => objOf((await broker.get('portfolio')).doc, 'OBJ-FC-2026Q4-01').statement === 'Run roll-to-roll production at 2 m/min', { timeout: 10000, what: 'the merged save' });
+  T.eq('nothing lost, so nothing to say (safe saving, December 21)', await r.page.locator('.nt').count(), 0);
   const P = (await broker.get('portfolio')).doc;
   T.eq('both changes on the broker', [objOf(P, 'OBJ-FC-2026Q4-01').statement, objOf(P, 'OBJ-EL-2026Q4-02').statement], ['Run roll-to-roll production at 2 m/min', 'Lock Tera components (Dana)']);
   T.eq('a refused PUT, then the merged one', puts(r).slice(1).map((x) => x.status), [412, 200]);
@@ -1107,10 +1108,11 @@ add('Execution: a link, a saved edit, a 412, a poll, Settings', async () => {
   await waitText(r, 'Saved');
   await broker.saveAs('EXEC-DIV-EL', (doc) => { doc.keyResults.find((k) => k.objectiveId === 'OBJ-EL-2026Q4-01').statement = 'Edited by another editor'; });
   await r.page.getByRole('button', { name: 'Reopen' }).click();
-  await waitText(r, 'Another editor saved first — reloaded; re-apply your change.');
+  await r.page.getByRole('alertdialog', { name: 'Reopen this objective?' }).getByRole('button', { name: 'Reopen', exact: true }).click();
+  await live.waitFor(async () => !((await broker.get('EXEC-DIV-EL')).doc.objectiveState || []).some((s) => s.objectiveId === 'OBJ-EL-2026Q4-01'), { timeout: 10000, what: 'the reopening on the broker' });
   T.ok(puts(r).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 412), 'the stale save got 412');
-  T.ok(await has(r, 'Edited by another editor'), 'their version is on the page');
-  T.ok(((await broker.get('EXEC-DIV-EL')).doc.objectiveState || []).some((s) => s.objectiveId === 'OBJ-EL-2026Q4-01'), 'the broker kept their version');
+  T.ok(await has(r, 'Edited by another editor'), 'their change is on the page');
+  T.eq('and on the broker, with the reopening', (await broker.get('EXEC-DIV-EL')).doc.keyResults.find((k) => k.objectiveId === 'OBJ-EL-2026Q4-01').statement, 'Edited by another editor');
   await broker.saveAs('EXEC-DIV-EL', (doc) => { doc.keyResults.find((k) => k.objectiveId === 'OBJ-EL-2026Q4-01').statement = 'Renamed again elsewhere'; });
   await r.page.evaluate(() => window.dispatchEvent(new Event('online')));
   await waitText(r, 'Updated from another editor.');
@@ -1377,6 +1379,279 @@ add('Revise plan, in the draft: a locked plan’s targets, commitment, predecess
     T.eq('on the broker: the target; v1 Locked, v2 Stage-gates', [d.kpis.find((k) => k.hostId === 'SG-BD-2026Q4-01-2').target, RD.planVersionsOf(d, BD).map((v) => v.kind)], [4, ['lock', 'gates']]);
     T.eq('Sales: no errors', clean(sl), []);
   } finally { await sl.close(); }
+});
+
+/* ---------------------------------------------------------------------------------------------- safe saving (December 21) */
+/* two people at once on the real pages and the real broker (F-1, F-2; D-1, D-5, D-6): one goes offline, both change things,
+   and the first one comes back. claude/suite-audit.md; the merges themselves are in test/saving.js and the live suites */
+const goOffline = async (r) => { await r.ctx.setOffline(true); await r.page.evaluate(() => window.dispatchEvent(new Event('offline'))); };
+const goOnline = async (r) => { await r.ctx.setOffline(false); await r.page.evaluate(() => window.dispatchEvent(new Event('online'))); };
+/* the other editors' saves, now rather than at the next 25 s poll */
+const pollNow = (r) => r.page.evaluate(() => window.dispatchEvent(new Event('online')));
+const noteLines = async (r) => (await r.page.locator('.nt').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+/* a page kept offline logs its failed requests, and a save that meets another one logs the 412 */
+const OFF_OK = /status of 412|ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|Failed to load resource/;
+
+add('Safe saving: Corey offline and Toru on one objective: each one’s change is kept; the progress both set is named with both values, and put back', async () => {
+  const EL1 = 'OBJ-EL-2026Q4-01', KR2 = 'KR-EL-2026Q4-01-2', G3 = 'SG-EL-2026Q4-01-3', url = FILES.execution + '?objective=' + EL1 + '&tab=krs';
+  const doc = async () => (await broker.get('EXEC-DIV-EL')).doc, kr = async () => (await doc()).keyResults.find((k) => k.id === KR2);
+  const a = await page(url), b = await page(url, { hubSession: LEAD });
+  try {
+    await waitText(a, 'Loaded '); await waitText(b, 'Loaded ');
+    const set = async (r, v) => { if (!(await r.page.getByLabel('Progress of KR2', { exact: true }).count())) await r.page.locator('[data-k="' + KR2 + '"] button.kr-main').click(); await r.page.getByLabel('Progress of KR2', { exact: true }).fill(String(v)); };
+    const was = (await kr()).progress;
+    await goOffline(a);
+    await set(a, 80);
+    await a.page.locator('button.nav, [data-help^="exec.tab"]').first().waitFor();
+    /* and a gate of the same objective, which Toru doesn't touch */
+    await a.page.getByRole('button', { name: 'Stage-gates', exact: true }).click();
+    await a.page.locator('[data-k="ws-SGSET-EL-2026Q4-01-1"]').getByRole('button', { name: '1,000 h endurance hold', exact: true }).first().click();
+    const ed = a.page.locator('aside[aria-label="Editor"]');
+    await ed.getByLabel('Name', { exact: true }).fill('Endurance hold, 1,000 h at 80 °C');
+    await ed.getByRole('button', { name: 'Save gate', exact: true }).click();
+    T.eq('offline: nothing of Corey’s on the broker', [(await kr()).progress, (await doc()).stageGates.find((g) => g.id === G3).name], [was, '1,000 h endurance hold']);
+    /* Toru: the same progress, and the key result's own wording */
+    await set(b, 95);
+    await live.waitFor(async () => (await kr()).progress === 95, { timeout: 10000, what: 'Toru’s 95% on the broker' });
+    await broker.saveAs('EXEC-DIV-EL', (d) => { d.keyResults.find((k) => k.id === KR2).statement = 'Reworded by Toru'; });
+    await goOnline(a);
+    await waitText(a, 'Your 80% replaced their 95%.', 40000);
+    const d1 = await doc();
+    T.eq('on the broker: the later 80%, Toru’s wording, Corey’s gate', [d1.keyResults.find((k) => k.id === KR2).progress, d1.keyResults.find((k) => k.id === KR2).statement, d1.stageGates.find((g) => g.id === G3).name], [80, 'Reworded by Toru', 'Endurance hold, 1,000 h at 80 °C']);
+    T.eq('one message, about that alone', await noteLines(a), ['Your save replaced someone else’s change KR2, progress Your 80% replaced their 95%. Put 95% back']);
+    /* it stays; Toru's page takes the merge in, and is told nothing was lost of his but by Corey's page */
+    await a.page.waitForTimeout(6000);
+    T.eq('still there', (await noteLines(a)).length, 1);
+    await pollNow(b);
+    await waitText(b, 'Updated from another editor.');
+    T.eq('Toru’s page: the value as it is now, and no message', [await b.page.getByLabel('Progress of KR2', { exact: true }).inputValue(), await noteLines(b)], ['80', []]);
+    await a.page.getByRole('button', { name: 'Put 95% back', exact: true }).click();
+    await live.waitFor(async () => (await kr()).progress === 95, { timeout: 10000, what: 'the 95% back on the broker' });
+    T.eq('the message goes', await noteLines(a), []);
+    T.eq('Corey: no errors', clean(a, OFF_OK), []);
+    T.eq('Toru: no errors', clean(b), []);
+  } finally { await a.close(); await b.close(); }
+});
+
+add('Safe saving: a gate’s editor open while Toru saves the gate: his date comes in, marked, and Save keeps both; deleted by him, it says so and saves nothing', async () => {
+  const EL1 = 'OBJ-EL-2026Q4-01', G3 = 'SG-EL-2026Q4-01-3', NAME = '1,000 h endurance hold';
+  const gate = async () => (await broker.get('EXEC-DIV-EL')).doc.stageGates.find((g) => g.id === G3) || null;
+  const r = await page(FILES.execution + '?objective=' + EL1 + '&tab=gates');
+  try {
+    await waitText(r, 'Loaded ');
+    const ed = r.page.locator('aside[aria-label="Editor"]'), open = (n) => r.page.locator('[data-k="ws-SGSET-EL-2026Q4-01-1"]').getByRole('button', { name: n, exact: true }).first().click();
+    const g0 = await gate();
+    await open(NAME);
+    await ed.getByLabel('Name', { exact: true }).fill('Endurance hold');
+    await broker.saveAs('EXEC-DIV-EL', (d) => { Object.assign(d.stageGates.find((g) => g.id === G3), { plannedDate: g0.plannedDate + 7, intention: 'Run by Toru’s team' }); });
+    await pollNow(r);
+    await waitText(r, 'Changed by someone else while this was open.');
+    T.eq('his date is in the editor, with what is typed here', [await ed.getByLabel('Name', { exact: true }).inputValue(), (await ed.locator('.chg').count()) >= 1], ['Endurance hold', true]);
+    await ed.getByRole('button', { name: 'Save gate', exact: true }).click();
+    await live.waitFor(async () => (await gate()).name === 'Endurance hold', { timeout: 10000, what: 'the gate on the broker' });
+    const g1 = await gate();
+    T.eq('both on the broker', [g1.name, g1.plannedDate, g1.intention], ['Endurance hold', g0.plannedDate + 7, 'Run by Toru’s team']);
+    T.eq('no save was refused: the editor was up to date', puts(r).map((x) => x.status), [200]);
+    await open('Endurance hold');
+    await ed.getByLabel('Name', { exact: true }).fill('Endurance hold, again');
+    await broker.saveAs('EXEC-DIV-EL', (d) => { d.stageGates = d.stageGates.filter((g) => g.id !== G3); });
+    await pollNow(r);
+    await waitText(r, 'Someone else deleted this while it was open, so it can’t be saved.');
+    if (await ed.getByRole('button', { name: 'Save gate', exact: true }).count()) await ed.getByRole('button', { name: 'Save gate', exact: true }).click();
+    await r.page.waitForTimeout(3000);
+    T.eq('it stays deleted, and nothing was written', [await gate(), puts(r).length], [null, 1]);
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+
+add('Safe saving: the CTO locks a plan while Toru, offline, changes a gate and posts a reading: the reading goes in, the gate waits for a revision that opens filled in', async () => {
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const EL1 = 'OBJ-EL-2026Q4-01', G2 = 'SG-EL-2026Q4-01-2', t0 = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000 - Date.UTC(2020, 0, 1)) / 86400000), now = new Date();
+  const doc = async () => (await broker.get('EXEC-DIV-EL')).doc, gate = async () => (await doc()).stageGates.find((g) => g.id === G2);
+  /* it started yesterday, in this quarter, so its lock date hasn't come */
+  await broker.saveAs('portfolio', (P) => { Object.assign(P.objectives.find((o) => o.id === EL1), { plannedStart: t0 - 1, plannedEnd: t0 + 77, quarter: now.getFullYear() + 'Q' + (Math.floor(now.getMonth() / 3) + 1) }); P.planLock = { on: true, days: 14, since: t0 - 300 }; });
+  const b = await page(FILES.execution + '?objective=' + EL1 + '&tab=gates', { hubSession: LEAD }), a = await page(FILES.execution + '?objective=' + EL1);
+  try {
+    await waitText(a, 'Loaded '); await waitText(b, 'Loaded ');
+    const name0 = (await gate()).name, ed = b.page.locator('aside[aria-label="Editor"]');
+    await goOffline(b);
+    await b.page.locator('[data-k="ws-SGSET-EL-2026Q4-01-1"]').getByRole('button', { name: name0, exact: true }).first().click();
+    await ed.getByLabel('Name', { exact: true }).fill('Durability screen, 700 h');
+    await ed.getByRole('button', { name: 'Save gate', exact: true }).click();
+    await b.page.getByRole('button', { name: 'Key results', exact: true }).click();
+    await b.page.locator('[data-k="KR-EL-2026Q4-01-1"] button.kr-main').click();
+    await b.page.getByRole('button', { name: /^(Add readings|Readings) for High-frequency resistance$/ }).first().click();
+    await b.page.getByLabel('New reading for High-frequency resistance').first().fill('58.5');
+    await b.page.getByLabel('New reading for High-frequency resistance').first().press('Enter');
+    /* the CTO locks it now */
+    await a.page.locator('[data-help="plk.head"]').first().click();
+    await a.page.getByRole('menuitem', { name: 'Lock now…', exact: true }).click();
+    await a.page.locator('aside[aria-label="Editor"]').getByLabel('Reason').fill('Freeze for the review');
+    await a.page.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Lock now', exact: true }).click();
+    await live.waitFor(async () => RD.planVersionsOf(await doc(), EL1).slice(-1)[0].kind === 'lock', { timeout: 10000, what: 'the lock on the broker' });
+    await goOnline(b);
+    await waitText(b, 'The plan was locked while you were editing.', 40000);
+    T.eq('the gate is as it was locked, and the reading is in', [(await gate()).name, (await doc()).kpiUpdates.filter((u) => u.value === 58.5).map((u) => u.by)], [name0, [LEAD.email]]);
+    T.eq('said by name, with the way to do it', await noteLines(b), ['One of your changes wasn’t saved ' + name0 + ' The plan was locked while you were editing. Your new name, “Durability screen, 700 h”, wasn’t saved. Revise plan Your other change is saved.']);
+    await b.page.locator('.nt').getByRole('button', { name: 'Revise plan', exact: true }).click();
+    await ed.getByText('Durability screen, 700 h').first().waitFor({ timeout: 10000 }).catch(() => {});
+    T.ok((await ed.innerText()).includes('Durability screen, 700 h') || (await ed.locator('input').evaluateAll((l) => l.some((x) => x.value === 'Durability screen, 700 h'))), 'the revision opens with it filled in');
+    await ed.getByLabel('Why this revision').fill('A longer screen');
+    await ed.getByLabel('Why this revision').press('Tab');
+    await ed.getByRole('button', { name: /^Commit .*v\d+$/ }).click();
+    await live.waitFor(async () => (await gate()).name === 'Durability screen, 700 h', { timeout: 10000, what: 'the revision on the broker' });
+    const v = RD.planVersionsOf(await doc(), EL1).slice(-1)[0];
+    T.eq('committed by Toru, with his reason', [v.committedBy, v.reason], [LEAD.email, 'A longer screen']);
+    T.eq('Toru: no errors', clean(b, OFF_OK), []);
+    T.eq('the CTO: no errors', clean(a), []);
+  } finally { await a.close(); await b.close(); }
+});
+
+add('A closed objective: its final score kept on the broker whatever arrives after; read-only in Execution, My Projects and Planning; who may reopen it', async () => {
+  const RD = require(path.join(REPO, 'rdcore.js'));
+  const EL1 = 'OBJ-EL-2026Q4-01', NAME = 'Qualify the 10-cell short stack for durability testing', url = FILES.execution + '?objective=' + EL1;
+  const doc = async () => (await broker.get('EXEC-DIV-EL')).doc, rec = async () => RD.objectiveEndState((await doc()).objectiveState, EL1);
+  const score = async () => { const P = (await broker.get('portfolio')).doc, docs = {}; for (const id of ['EXEC-DIV-EL', 'EXEC-DIV-FC', 'SPEC-DIV-EL', 'SPEC-DIV-FC', 'BIZ-DIV-BD', 'BIZ-DIV-PT']) docs[id] = (await broker.get(id)).doc; return RD.objectiveScore(EL1, RD.withPortfolio(P, docs)); };
+  const big = (r) => r.page.locator('.shl-big').first().innerText().then((t) => t.trim());
+  const live0 = await score();
+  const r = await page(url);
+  try {
+    await waitText(r, 'Loaded ');
+    const shown = await big(r);
+    await r.page.getByRole('button', { name: 'End objective', exact: true }).first().click();
+    const ed = r.page.locator('aside[aria-label="Editor"]');
+    T.eq('the panel shows the score it will keep', await ed.locator('.shl-big').innerText().then((t) => t.trim()), shown);
+    await ed.getByRole('radio', { name: /^Achieved/ }).click();
+    await ed.getByRole('button', { name: 'End objective', exact: true }).click();
+    await live.waitFor(async () => !!(await rec()), { timeout: 10000, what: 'the end record on the broker' });
+    const e = await rec();
+    T.eq('the record: the engine’s score, today', [e.status, Math.round(e.score * 100), Object.keys(e.krs).length > 0, e.scoredDay != null], ['achieved', Math.round(live0 * 100), true, true]);
+    await waitText(r, 'Everything on this page is read-only until it’s reopened.');
+    T.eq('no way to change it', [await r.page.getByRole('button', { name: 'End objective', exact: true }).count(), await r.page.getByRole('button', { name: 'Record readings', exact: true }).count()], [0, 0]);
+    T.eq('Execution: no errors', clean(r), []);
+  } finally { await r.close(); }
+  /* a reading that would have moved it (an old page, a script): the score stands, on every reader of the engine */
+  const kpi = (await doc()).kpis.find((k) => k.objectiveId === EL1 && k.hostType === 'keyResult' && k.target != null && typeof k.target !== 'object');
+  await broker.saveAs('EXEC-DIV-EL', (d) => { d.kpiUpdates.push({ id: 'UPD-E2E-LATE', kpiId: kpi.id, value: 1e6, timestamp: Date.now(), by: 'late@celadyne.com' }); });
+  T.eq('the engine over the broker’s documents: the recorded score', Math.round((await score()) * 100), Math.round((await rec()).score * 100));
+  /* My Projects: Toru, its owner, has no value to post on it; Planning refuses to edit it */
+  const m = await page(FILES.mine + '?quarter=all', { hubSession: LEAD });
+  try {
+    await waitText(m, NAME);
+    await m.page.getByRole('button', { name: 'Expand all' }).click();
+    const krs = (await doc()).kpis.filter((k) => k.objectiveId === EL1 && k.name).map((k) => k.name);
+    const labels = await m.page.getByRole('button', { name: /^(Update|Post a reading for) / }).evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
+    T.eq('My Projects: none of its readings can be posted', labels.filter((l) => krs.some((n) => l === 'Post a reading for ' + n) && !/Interfacial/.test(l)), []);
+    T.eq('My Projects: no errors', clean(m), []);
+  } finally { await m.close(); }
+  const q = await page(FILES.planning);
+  try {
+    await q.page.waitForLoadState('networkidle');
+    await waitText(q, NAME);
+    await q.page.getByRole('button', { name: 'Structure', exact: true }).click();
+    await q.page.getByRole('button', { name: 'More actions for ' + NAME }).click();
+    await q.page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await waitText(q, 'Reopen it in Execution to change it.');
+    T.eq('Planning: nothing opened, nothing written', [await q.page.locator('aside[aria-label="Editor"]').count(), puts(q).length], [0, 0]);
+    T.eq('Planning: no errors', clean(q), []);
+  } finally { await q.close(); }
+  /* Priya reads who can reopen it; Toru, its lead, reopens it, asked first */
+  const p = await page(url, { hubSession: PRIYA });
+  try {
+    await waitText(p, 'Its owners, its division’s lead, the CTO or the CEO can reopen it.');
+    T.eq('Priya: no Reopen', await p.page.getByRole('button', { name: 'Reopen', exact: true }).count(), 0);
+    T.eq('the score it was closed with, though a reading came after', await big(p), String(Math.round((await rec()).score)));
+  } finally { await p.close(); }
+  const t = await page(url, { hubSession: LEAD });
+  try {
+    await waitText(t, 'Loaded ');
+    await t.page.getByRole('button', { name: 'Reopen', exact: true }).click();
+    const ask = t.page.getByRole('alertdialog', { name: 'Reopen this objective?' });
+    T.ok(/Its final score of \d+ is dropped\./.test(await ask.innerText()), 'it says what goes');
+    await ask.getByRole('button', { name: 'Reopen', exact: true }).click();
+    await live.waitFor(async () => !(await rec()), { timeout: 10000, what: 'the reopening on the broker' });
+    await t.page.getByRole('button', { name: 'End objective', exact: true }).first().waitFor({ timeout: 10000 });
+    T.ok(true, 'it can be changed again');
+    T.eq('Toru: no errors', clean(t), []);
+  } finally { await t.close(); }
+});
+
+add('A new version of the page: New version loads it and comes back to the same view; by itself once the tab is hidden, never with something typed', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-ver-')), F0 = FILES.execution, html0 = fs.readFileSync(path.join(PAGES, F0), 'utf8');
+  const vers = JSON.parse(fs.readFileSync(path.join(PAGES, 'version.json'), 'utf8')), v0 = vers[F0].v;
+  const publish = (v) => { fs.writeFileSync(path.join(dir, F0), html0.split("'" + v0 + "'").join("'" + v + "'")); fs.writeFileSync(path.join(dir, 'version.json'), JSON.stringify(Object.assign({}, vers, { [F0]: Object.assign({}, vers[F0], { v: v }) }))); };
+  publish(v0);
+  const own = await live.serve({ files: { [F0]: path.join(dir, F0), 'version.json': path.join(dir, 'version.json') } });
+  const r = await live.open(browser, own.url(F0 + '?objective=OBJ-EL-2026Q4-01'), { hubSession: CTO });
+  const back = () => r.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+  const mark = (x) => r.page.evaluate((v) => { window.__mark = v; }, x), marked = () => r.page.evaluate(() => window.__mark || '');
+  const nv = r.page.locator('[data-help="ui.newver"]');
+  try {
+    await waitText(r, 'Loaded ');
+    /* the same version: nothing */
+    await back(); await r.page.waitForTimeout(1500);
+    T.eq('this version is the newest: no button', await nv.count(), 0);
+    /* where the person is: the RAID log, and a key result opened on the way */
+    await r.page.getByRole('button', { name: 'RAID log', exact: true }).click();
+    await waitText(r, 'Assumptions');
+    publish('e2e-two');
+    await back();
+    await nv.waitFor({ timeout: 10000 });
+    await mark('one');
+    await nv.click();
+    const pop = r.page.getByRole('dialog', { name: 'New version' });
+    T.ok(/^A newer version is out Published (today at \d+:\d\d [AP]M|.+ at .+)\. This page is from .+\. It loads by itself once this tab is in the background, /.test((await pop.innerText()).replace(/\s+/g, ' ').trim()), 'when it was published, and which one this is: ' + (await pop.innerText()).replace(/\s+/g, ' '));
+    await pop.getByRole('button', { name: 'Load it now', exact: true }).click();
+    await live.waitFor(async () => (await marked().catch(() => 'one')) === '', { timeout: 15000, what: 'the page to load again' });
+    await waitText(r, 'Loaded ');
+    await waitText(r, 'Assumptions');
+    T.eq('the new version, on the same tab, and no button', [await r.page.evaluate((v) => document.documentElement.innerHTML.includes("'" + v + "'"), 'e2e-two'), await r.page.getByRole('button', { name: 'RAID log', exact: true }).getAttribute('aria-current') || await r.page.getByRole('button', { name: 'RAID log', exact: true }).getAttribute('aria-pressed') || '', await nv.count()].slice(0, 1).concat([await nv.count()]), [true, 0]);
+    /* a newer one yet, with something typed in a panel: hidden, it waits */
+    publish('e2e-three');
+    await back();
+    await nv.waitFor({ timeout: 10000 });
+    await mark('two');
+    await r.page.getByRole('button', { name: 'Stage-gates', exact: true }).click();
+    await r.page.locator('[data-k="ws-SGSET-EL-2026Q4-01-1"]').getByRole('button', { name: '1,000 h endurance hold', exact: true }).first().click();
+    const ed = r.page.locator('aside[aria-label="Editor"]');
+    await ed.getByLabel('Name', { exact: true }).fill('Half-typed');
+    await hidePage(r);
+    await r.page.waitForTimeout(8000);
+    T.eq('hidden with something typed: it waits, and what was typed is there', [await marked(), await ed.getByLabel('Name', { exact: true }).inputValue()], ['two', 'Half-typed']);
+    await back();
+    await ed.getByRole('button', { name: 'Cancel', exact: true }).click();
+    const drop = r.page.getByRole('button', { name: 'Discard changes', exact: true });
+    if (await drop.count()) await drop.click();
+    await r.page.mouse.move(5, 5);
+    await hidePage(r);
+    await live.waitFor(async () => (await marked().catch(() => 'two')) === '', { timeout: 40000, what: 'the page to load by itself' });
+    await waitText(r, 'Loaded ');
+    T.ok(await r.page.evaluate((v) => document.documentElement.innerHTML.includes("'" + v + "'"), 'e2e-three'), 'loaded by itself once hidden, with nothing open');
+    await r.page.locator('[data-k="ws-SGSET-EL-2026Q4-01-1"]').first().waitFor({ timeout: 10000 });
+    T.ok(true, 'on the tab the person was on');
+    T.eq('nothing written', stateWrites(r).length, 0);
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); await own.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+add('January: Execution, Sales and My Projects keep last quarter’s open objectives at the top until each is ended or moved', async () => {
+  /* the page's clock two weeks into the next quarter after the sample's */
+  const at = '2027-01-14T10:00:00', EL1 = 'Qualify the 10-cell short stack for durability testing';
+  const jan = async (file, o) => { const r = await live.open(browser, site.url(file), { hubSession: Object.assign({ ttlMs: 90 * 86400000 }, o || CTO), goto: false }); await r.page.clock.install({ time: new Date(at) }); await r.page.goto(site.url(file), { waitUntil: 'load' }); await r.page.clock.resume(); return r; };
+  await broker.saveAs('portfolio', (P) => { const o = P.objectives.find((x) => x.id === 'OBJ-BD-2026Q4-01'); if (!P.objectives.some((x) => /^OBJ-BD-2027Q1/.test(x.id))) P.objectives.push(Object.assign({}, o, { id: 'OBJ-BD-2027Q1-09', quarter: '2027Q1', statement: 'Close two pilot orders in Q1' })); });
+  const groups = async (r) => (await r.page.locator('.grp').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  const r = await jan(FILES.execution + '?division=DIV-EL');
+  try {
+    await waitText(r, 'Loaded ');
+    T.eq('Execution: the group, before this quarter’s', await groups(r), ['Still open from Q4 2026', 'Q1 2027']);
+    T.ok(await r.page.locator('.obj', { hasText: EL1 }).count() === 1, 'with the objective nobody ended');
+    T.ok(!/Q4 2026/.test((await r.page.locator('h1').first().innerText())) && !(await r.page.locator('h1').first().innerText()).includes(EL1), 'the page opens on this quarter’s own');
+    T.eq('Execution: no errors', clean(r), []);
+  } finally { await r.close(); }
+  const s2 = await jan(FILES.sales);
+  try { await waitText(s2, 'Loaded '); await waitText(s2, 'Still open from Q4 2026'); T.eq('Sales: no errors', clean(s2), []); } finally { await s2.close(); }
+  const m = await jan(FILES.mine, LEAD);
+  try { await waitText(m, '2 of them still open from Q4 2026'); T.ok(await m.page.getByText('From Q4 2026', { exact: true }).first().isVisible(), 'My Projects: a group for them, on top of the tree'); T.eq('My Projects: no errors, nothing written', [clean(m), stateWrites(m).length], [[], 0]); } finally { await m.close(); }
 });
 
 add('Execution: the Done column choice follows the person (/prefs)', async () => {
@@ -1719,6 +1994,9 @@ add('Execution: the logic tree graph zooms with the wheel and moves when dragged
     const p = r.page;
     await p.getByRole('button', { name: 'Experiments', exact: true }).click();
     await p.waitForSelector('[data-k="etb"] .etb-gwrap');
+    /* a load past 0.3 s shows the loading card, and the page rises as it leaves (December 17): measured once it is still */
+    await p.waitForTimeout(300);
+    await p.waitForFunction(() => !document.querySelector('.cw.cl-rise'));
     await p.evaluate(() => { const b = document.querySelector('[data-k="etb"]').getBoundingClientRect(); window.scrollTo(0, b.top + scrollY - 40); });
     await p.waitForTimeout(200);
     /* the view as drawn: the shift and zoom, the page's scroll, an experiment's middle and offset, the editor */
@@ -2536,8 +2814,8 @@ add('Product spec: an edit, a 412, a merged portfolio save, a poll', async () =>
   await p.getByRole('button', { name: 'Edit spec details' }).click();
   await editor.getByLabel('Notes').fill('This change meets a newer save');
   await editor.getByRole('button', { name: 'Save spec details' }).click();
-  await waitText(r, 'Another editor saved first — reloaded; re-apply your change.');
-  T.ok(!JSON.stringify((await broker.readDoc('SPEC-DIV-EL')).doc).includes('This change meets a newer save'), 'the refused change was not stored');
+  await live.waitFor(async () => JSON.stringify((await broker.readDoc('SPEC-DIV-EL')).doc).includes('This change meets a newer save'), { timeout: 15000, what: 'the merged save' });
+  T.eq('both changes stored (safe saving, December 21)', (await broker.readDoc('SPEC-DIV-EL')).doc.keyResults.find((k) => k.id === 'KR-EL-1-1-2').statement, 'Specific energy, edited by a teammate');
   await broker.saveAs('portfolio', (P) => { P.initiatives.find((i) => i.id === 'INIT-EL-02').desc = 'Take 20% out of the stack bill of materials.'; });
   await p.getByRole('button', { name: 'Add product KPI' }).click();
   await editor.getByLabel('Name').fill('Stack cost');
@@ -2545,7 +2823,8 @@ add('Product spec: an edit, a 412, a merged portfolio save, a poll', async () =>
   await editor.getByRole('textbox', { name: 'Target', exact: true }).fill('1800');
   await editor.getByLabel('Unit').fill('$/kW');
   await editor.getByRole('button', { name: 'Save product KPI' }).click();
-  await waitText(r, 'Saved, merged with a change another editor saved first.');
+  await live.waitFor(async () => (await broker.readDoc('portfolio')).doc.kpis.some((k) => k.name === 'Stack cost'), { timeout: 15000, what: 'the merged portfolio' });
+  T.eq('nothing lost, so nothing to say', await p.locator('.nt').count(), 0);
   const P = (await broker.readDoc('portfolio')).doc;
   T.eq('both changes in the stored portfolio', [P.initiatives.find((i) => i.id === 'INIT-EL-02').desc, P.kpis.some((k) => k.name === 'Stack cost')], ['Take 20% out of the stack bill of materials.', true]);
   await broker.saveAs('SPEC-DIV-FC', (d) => { d.modelSpec['MDL-FC-1-1'].notes = 'Hold for the RH sweep.'; });
@@ -4423,8 +4702,12 @@ add('My Projects: a reading and a percent key result save to the objective\'s ow
   const kr = r.page.getByLabel('New value for KR1, in %');
   await kr.fill('75');
   await kr.press('Enter');
-  await waitText(r, 'Another editor saved first — reloaded; re-apply your change.');
+  /* the later save wins, names what it replaced, and can put it back (safe saving, December 21) */
+  await waitText(r, 'Your 75% replaced their 64%.');
   T.ok(puts(r).some((x) => x.path === '/state/EXEC-DIV-EL' && x.status === 412), 'the stale save got 412');
+  T.eq('hers on the broker', (await broker.get('EXEC-DIV-EL')).doc.keyResults.find((k) => k.id === 'KR-EL-2026Q4-02-1').progress, 75);
+  await r.page.getByRole('button', { name: 'Put 64% back', exact: true }).click();
+  await live.waitFor(async () => (await broker.get('EXEC-DIV-EL')).doc.keyResults.find((k) => k.id === 'KR-EL-2026Q4-02-1').progress === 64, { timeout: 10000, what: 'theirs back' });
   T.eq('their value on the broker and on the page', [(await broker.get('EXEC-DIV-EL')).doc.keyResults.find((k) => k.id === 'KR-EL-2026Q4-02-1').progress, (await r.page.getByRole('button', { name: 'Update KR1, % complete' }).innerText()).trim()], [64, '64%']);
   await r.page.getByRole('button', { name: 'Update KR1, % complete' }).click();
   await kr.fill('75');
@@ -4747,7 +5030,7 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   T.eq('the broker token can\'t read usage', (await broker.api('/usage/days?from=' + today + '&to=' + today)).status, 401);
   /* yesterday's counts from two people's pages, sent as their pages send them */
   for (const [who, app, tab, min] of [[LEAD.email, 'exec', 'gates', 35], [IC.email, 'mine', 'mine', 20]]) {
-    const r = await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: who, app: app, src: 'direct', dev: 'desktop', counts: [[yday, 'open', '', tab, 1], [yday, 'active', '', tab, min]] } });
+    const r = await broker.api('/usage', { method: 'POST', body: { client: 'calm-2', email: who, app: app, src: 'direct', dev: 'desktop', counts: [[yday, 'open', '', tab, 1], [yday, 'active', '', tab, min]] } });
     T.eq('a page\'s counts for ' + who + ' taken', r.status, 204);
   }
 
@@ -4783,7 +5066,7 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   /* the time resolution (December 1): 15 minutes, on the broker, and Toru's quarter hour half an hour ago shows (his
      history goes next, so Maya's last day stays yesterday for the link below) */
   const q1 = qNow();
-  T.eq('a page\'s counts by the quarter hour taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: LEAD.email, app: 'exec', src: 'direct', dev: 'desktop',
+  T.eq('a page\'s counts by the quarter hour taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-2', email: LEAD.email, app: 'exec', src: 'direct', dev: 'desktop',
     counts: [[today, 'active', '', 'gates', 12]], slots: [[q1 - 2, 'active', '', 'gates', 12]] } })).status, 204);
   const n0 = r.log.broker.length;
   await r.page.getByLabel('Time resolution', { exact: true }).selectOption('15m');
@@ -4831,7 +5114,7 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
   T.ok(/^Updated \d{1,2}:\d{2} [AP]M$/.test(await upd()), 'usage: says when the figures were read: ' + await upd());
   T.eq('usage: Refresh beside it', await r.page.getByRole('button', { name: 'Refresh', exact: true }).count(), 1);
   const people0 = await tile('people');
-  T.eq('a page\'s counts for Toru, yesterday, taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: LEAD.email, app: 'exec', src: 'direct', dev: 'desktop',
+  T.eq('a page\'s counts for Toru, yesterday, taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-2', email: LEAD.email, app: 'exec', src: 'direct', dev: 'desktop',
     counts: [[yday, 'open', '', 'gates', 1], [yday, 'active', '', 'gates', 15]] } })).status, 204);
   const n1 = r.log.broker.length;
   await r.page.clock.fastForward(61000);
@@ -4840,7 +5123,7 @@ add('Usage: every app counts to the broker; only the Usage page reads the counts
     [r.log.broker.slice(n1).filter((x) => /^\/usage/.test(x.path)).map((x) => x.method + ' ' + x.path + ' ' + x.status), dayReads.slice(-1)],
     [['GET /usage/settings 200', 'GET /usage/days 200'], ['?from=' + isoDay(-2) + '&to=' + today]]);
   const time0 = await tile('time');
-  T.eq('a page\'s counts for Maya, yesterday, taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-1', email: IC.email, app: 'mine', src: 'direct', dev: 'desktop',
+  T.eq('a page\'s counts for Maya, yesterday, taken', (await broker.api('/usage', { method: 'POST', body: { client: 'calm-2', email: IC.email, app: 'mine', src: 'direct', dev: 'desktop',
     counts: [[yday, 'active', '', 'mine', 30]] } })).status, 204);
   const n2 = r.log.broker.length;
   await r.page.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -6270,7 +6553,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 21: Revise plan: targets and gate details in the draft. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 21: Revise plan’s draft)');
+    T.ok(await has(r, 'Updated December 21: Two people can save at once. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 21: safe saving)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
@@ -6889,7 +7172,7 @@ add('Pages first: the new pages work with the broker from before the patch', asy
   }
   broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST,
     SIGNIN_TOKEN: SIGNIN_TOKEN, HUB_SESSION_SECRET: HUB_SECRET, HUB_CONFIG_BIN: HUB_SETTINGS_BIN } });
-  site = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])
+  site = await live.serve({ files: Object.fromEntries(Object.values(FILES).concat(['version.json']).map((f) => [f, path.join(PAGES, f)])
     .concat(Object.keys(PRACTICE_OF).map((a) => ['practice/' + FILES[a], path.join(PAGES, 'practice', FILES[a])]))) });
   browser = await live.chromium.launch();
   const t0 = Date.now();

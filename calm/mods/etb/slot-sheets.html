@@ -31,7 +31,7 @@
   <sc-if value="{{etb.exp.missing}}" hint-placeholder-val="{{false}}"><div class="sh-body"><div class="note">This experiment no longer exists in the logic tree.</div></div></sc-if>
   <sc-if value="{{etb.exp.ok}}" hint-placeholder-val="{{true}}">
     <div class="sh-body">
-      <sc-if value="{{etb.exp.ro}}" hint-placeholder-val="{{false}}"><div class="note t-info">Read-only view. Nothing here can be changed.</div></sc-if>
+      <sc-if value="{{etb.exp.ro}}" hint-placeholder-val="{{false}}"><div class="note t-info">{{etb.exp.roText}}</div></sc-if>
       <sc-if value="{{etb.exp.isRepeat}}" hint-placeholder-val="{{false}}">
         <div class="note etb-repeat">
           <div class="col g10 grow">

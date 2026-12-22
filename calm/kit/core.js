@@ -243,7 +243,8 @@ class Component extends DCLogic {
       menu: '',               // id of the one open menu or popover ('' = none)
       sheets: [],             // right-hand editor stack: [{ kind:'mod.name', data:{}, d:{draft}, err:'' }]
       dlg: null,              // confirm / ask dialog
-      toasts: [], tseq: 0,
+      toasts: [], tseq: 0, nv: null,
+      notices: [], nseq: 0,        // messages that stay until closed (C.notice)
       save: { state: 'saved', at: this.D.nowMs },
       sim: { offline: false, hub: true },
       ro: false,              // read-only preview
@@ -499,12 +500,22 @@ class Component extends DCLogic {
 
   /* -------------------------------------------- data changes (simulated save) */
   /* read-only: the preview / link flag, or an app rule about who may edit (APP_LOCKED) */
-  isRo() { return !!this.state.ro || this.isLocked(); }
+  isRo() { return !!this.state.ro || this.isLocked() || !!this.isClosed(); }
+  /* the objective this page (or the sheet on top) is about, when it has ended: it is read-only until reopened
+     (December 21, D-3 and D-10). APP_CLOSED(C) -> its id, '' when there is none */
+  isClosed() { return typeof APP_CLOSED === 'function' ? APP_CLOSED(this) || '' : ''; }
+  /* why nothing can be changed here, in a sentence; '' when it can */
+  roWhy() {
+    if (this.state.ro) return 'Read-only view — editing is disabled.';
+    if (this.isLocked()) return (typeof APP_LOCK_MESSAGE === 'function' && APP_LOCK_MESSAGE(this)) || 'You can view this, but not change it.';
+    const id = this.isClosed();
+    return id ? SAFE.endedText(this, id) : '';
+  }
   isLocked() { return typeof APP_LOCKED === 'function' && !!APP_LOCKED(this); }
   guard() {
     if (this.state.ro) { this.toast('Read-only view — editing is disabled.', 'info'); return false; }
     if (LIVE && !(this.net && this.net.loaded)) { this.toast('Nothing is loaded from the broker yet, so nothing can be changed.', 'info'); return false; }
-    if (this.isLocked()) { this.toast((typeof APP_LOCK_MESSAGE === 'function' && APP_LOCK_MESSAGE(this)) || 'You can view this, but not change it.', 'info'); return false; }
+    if (this.isRo()) { this.toast(this.roWhy(), 'info'); return false; }
     return true;
   }
   /* Pulled KPIs read other documents (RD.pulledResult): the engine asks the page for every document it has
@@ -586,6 +597,9 @@ class Component extends DCLogic {
     opts = opts || {};
     this.pullHook();
     if (!opts.allowRo && !this.guard()) return false;
+    const top = opts.quiet || opts.anyway ? null : this.sheet();
+    if (top && top.gone) { this.sheetErr(top.gone); return false; }   // what the open editor was about went while it was open (rebaseSheets): there is nothing to save it to
+    if (LIVE) NET.mark(this);   // the version just before this change: a step of its own, should the save have to merge
     let r;
     try { r = fn(this.D); } catch (e) {
       console.error(e);
@@ -661,6 +675,22 @@ class Component extends DCLogic {
     this.setState({ toasts: list, tseq: id });
     this.later(() => this.setState({ toasts: (this.state.toasts || []).filter((t) => t.id !== id) }), kind === 'err' ? 9000 : 4200);
   }
+  /* a message that stays until it's closed (December 21, D-6): what a merge replaced or couldn't save, a line each, with
+     what the person can do about it. n: { title, tone, lines: [{ where, text, label?, fn? }], foot? }; fn() does it and
+     may return what to say. A line acted on leaves; the message goes with its last line */
+  notice(n) {
+    const id = (this.state.nseq || 0) + 1;
+    this.setState({ nseq: id, notices: (this.state.notices || []).concat([Object.assign({ id: id }, n)]).slice(-4) });
+  }
+  dropNotice(id) { this.setState({ notices: (this.state.notices || []).filter((x) => x.id !== id) }); }
+  noticeAct(id, i) {
+    const n = (this.state.notices || []).find((x) => x.id === id), l = n && n.lines[i];
+    if (!l || !l.fn) return;
+    const said = l.fn();
+    if (said === false) return;   // refused: the line stays
+    this.setState({ notices: (this.state.notices || []).map((x) => (x.id === id ? Object.assign({}, x, { lines: x.lines.filter((y) => y !== l && !(l.g && y.g === l.g)) }) : x)).filter((x) => x.lines.length) });
+    if (said) this.toast(said, 'ok');
+  }
   dropToast(id) { this.setState({ toasts: (this.state.toasts || []).filter((t) => t.id !== id) }); }
   /* a first load's "Loaded X." (December 17): the loading card says the page is ready, so no toast pops over it; the
      words go to the toasts' live region for screen readers, once the card starts to leave (LOAD.hold) */
@@ -727,8 +757,83 @@ class Component extends DCLogic {
   sheet() { const s = this.state.sheets || []; return s.length ? s[s.length - 1] : null; }
   sheetOf(prefix) { const s = this.sheet(); return s && s.kind.indexOf(prefix + '.') === 0 ? s : null; }
   /* HELP.saw: guides tick on what happens (a sheet opened, with the item it is for; a change saved) */
-  openSheet(kind, data, draft) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: [{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }], menu: '' }); }
-  pushSheet(kind, data, draft) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: (this.state.sheets || []).concat([{ kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }]), menu: '' }); }
+  /* again (December 21, F-2): how to open this editor afresh, for one that edits something the documents hold. It gets a
+     stand-in for C, whose openSheet hands back the draft the editor would open with now: again: (X, at) => openTile(X, …),
+     where at(objId) is the context now for an objective */
+  openSheet(kind, data, draft, again) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: [this.newSheet(kind, data, draft, again)], menu: '' }); }
+  pushSheet(kind, data, draft, again) { USAGE.sheet(kind); if (typeof HELP !== 'undefined') HELP.saw(this, 'sheet', kind, data); this.setState({ sheets: (this.state.sheets || []).concat([this.newSheet(kind, data, draft, again)]), menu: '' }); }
+  newSheet(kind, data, draft, again) { const x = { kind: kind, data: data || {}, d: draft || {}, d0: JSON.stringify(draft || {}), err: '' }; if (again) { x.again = again; x.data0 = JSON.stringify(x.data); x.ended = SAFE.endedNow(this); } return x; }
+  /* The documents changed under the open editors (another person's save came in, or a merge): each takes in what changed
+     and nobody touched here, so saving it can't put old values back; a field the person did change keeps theirs. What
+     changed is kept on the sheet (marks) and shown in it (chgVM). An editor whose record is gone says so */
+  rebaseSheets() {
+    const list = this.state.sheets || [];
+    if (!list.some((s) => s.again)) return;
+    const memo = this._memo;
+    this._memo = {};   // the last drawing's answers are about the data as it was
+    try { this.rebaseSheetsNow(list); } finally { this._memo = memo; }
+  }
+  rebaseSheetsNow(list) {
+    const ctx = typeof APP_CTX === 'function' ? APP_CTX(this) : this.ctx;
+    /* the context for an objective: this page's, or in My Projects that objective's own */
+    let asked = '';
+    const at = (objId) => { asked = objId || asked; return (objId && typeof APP_CTX_FOR === 'function' && APP_CTX_FOR(this, ctx, objId)) || ctx; };
+    let any = false;
+    const next = list.map((s) => {
+      if (!s.again) return s;
+      let now = null, why = '', other = false;
+      asked = '';
+      const X = Object.create(this, { ctx: { value: ctx, writable: true } });
+      X.openSheet = X.pushSheet = (kind, data, draft) => { if (kind === s.kind) now = { data: data || {}, d: draft || {} }; else other = true; };
+      X.guard = () => true; X.setState = X.setDraft = X.closeSheet = X.closeMenus = () => {}; X.sheet = () => s;
+      X.toast = X.sheetErr = (t) => { why = String(t || ''); };
+      try { s.again(X, at); } catch (e) { try { console.error('[calm] reopening ' + s.kind + ' failed', e); } catch (x) { /* no console */ } return s; }
+      /* an editor that opens blank when it can't find its record would add a new one: what it was about is gone */
+      if (now && Object.keys(s.data || {}).some((k) => /(^i|I)d$/.test(k) && s.data[k] && !now.data[k])) now = null;
+      if (now && asked && !(s.ended && s.ended[asked]) && SAFE.endOf(this, asked)) { now = null; other = false; why = SAFE.endedText(this, asked); }   // its objective was ended meanwhile: all of it is read-only (D-10)
+      if (!now) {
+        /* it wouldn't open now: its record is gone or became another kind of thing, or something else stops it (a plan locked meanwhile), which it says */
+        const err = other ? 'Someone else changed what this is while it was open, so it can’t be saved here. Close it and open it again.' : !why || /no longer exists/.test(why) ? 'Someone else deleted this while it was open, so it can’t be saved.' : why;
+        if (s.gone === err) return s;
+        any = true;
+        return Object.assign({}, s, { gone: err, err: err });
+      }
+      const r = MERGE.draft(JSON.parse(s.d0), JSON.parse(JSON.stringify(s.d || {})), JSON.parse(JSON.stringify(now.d)), s.marks);
+      /* what it is about, where that moved (a step's place in its order); what the person opened or filtered in it stays */
+      const was = JSON.parse(s.data0 || '{}'), data = {};
+      Object.keys(now.data).forEach((k) => { if (JSON.stringify(now.data[k]) !== JSON.stringify(was[k])) data[k] = now.data[k]; });
+      if (!r.changed && !s.gone && !Object.keys(data).length) return s;
+      any = true;
+      return Object.assign({}, s, { data: Object.assign({}, s.data, data), data0: JSON.stringify(now.data), d: r.draft, d0: JSON.stringify(now.d), marks: r.marks, gone: '', err: s.gone ? '' : s.err });
+    });
+    if (any) this.setState({ sheets: next });
+  }
+  /* what changed under the top editor, by its draft's field: { field: { on, mine, cls, text, use } }, and `list` for the
+     block at its top (kit/part-changed.html). words: { field: [label, value => text, mark => the whole line] } of the editor; without them the
+     field's own name and a plain value. drawn: the fields the editor marks in place */
+  chgVM(words, drawn) {
+    const s = this.sheet(), mk = (s && s.marks) || {}, out = { list: [], any: false };
+    (drawn || []).forEach((k) => { out[k] = null; });
+    if (s && s.gone) return out;   // it can't be saved any more, which its foot says: nothing to choose
+    Object.keys(mk).forEach((k) => {
+      const m = mk[k], w = (words && words[k]) || null;
+      if ((words && words[k] === null) || (m.mine && MERGE.same(s.d[k], m.theirs))) return;   // not a field people see, or the same value after all
+      const say = (v) => { try { const t = w && w[1] ? w[1](v, this, s) : typeof v === 'string' && v.trim() !== '' && isFinite(v) ? v : SAFE.valueText(this, k, v, null, null); return t === '' ? 'blank' : t == null ? '' : t; } catch (e) { return ''; } };
+      const label = F.cap((w && w[0]) || SAFE.LABEL[k] || k.replace(/([A-Z])/g, ' $1').toLowerCase());
+      const a = say(m.was), b = say(m.theirs), own = w && w[2] ? w[2](m, this, s) : null;
+      if (own === '') return;
+      const text = own || (m.mine ? 'Someone else changed this while you were editing' + (b ? ': ' + b : '') + '. Saving replaces it.'
+        : m.part ? 'Someone else changed part of this while it was open. Your changes are still in it.'
+          : 'Changed by someone else while this was open.' + (a ? ' It was ' + a + '.' : ''));
+      const x = { k: 'chg-' + k, on: true, mine: !!m.mine, cls: m.mine ? 'chg w' : 'chg', label: label, text: text,
+        use: () => { const top = this.sheet(); if (!top) return; const mm = Object.assign({}, top.marks); delete mm[k]; const l = this.state.sheets.slice(); l[l.length - 1] = Object.assign({}, top, { d: Object.assign({}, top.d, { [k]: JSON.parse(JSON.stringify(m.theirs === undefined ? null : m.theirs)) }), marks: mm }); this.setState({ sheets: l }); },
+        useLabel: b && b.length <= 12 && b.charAt(0) !== '“' ? 'Use ' + b : 'Use theirs' };
+      out[k] = x;
+      if (!(drawn || []).some((d) => d === k)) out.list.push(x);
+    });
+    out.any = out.list.length > 0;
+    return out;
+  }
   /* has this sheet's draft changed since it opened? (a module may move the baseline with setSheetData({ d0: JSON.stringify(d) }) after a save) */
   sheetDirty(s) {
     if (!s) return false;
@@ -765,6 +870,14 @@ class Component extends DCLogic {
     if (!s.length) return;
     const top = s[s.length - 1];
     s[s.length - 1] = Object.assign({}, top, { d: K.setPath(top.d || {}, path, value), err: '' });
+    this.setState({ sheets: s });
+  }
+  /* a part of the draft read only once the person gets to it: where they start from, not a change of theirs */
+  draftMore(path, value) {
+    const s = (this.state.sheets || []).slice();
+    if (!s.length) return;
+    const top = s[s.length - 1];
+    s[s.length - 1] = Object.assign({}, top, { d: K.setPath(top.d || {}, path, value), d0: JSON.stringify(K.setPath(JSON.parse(top.d0 || '{}'), path, K.clone(value))) });
     this.setState({ sheets: s });
   }
   /* replace the top sheet's data payload (rarely needed) */
@@ -849,7 +962,7 @@ class Component extends DCLogic {
     const busy = S.netBusy || {};
     const top = this.sheet();
     const sv = S.save || {};
-    const saveText = sv.state === 'saving' ? 'Saving…' : sv.state === 'offline' ? 'Offline, changes kept here' : sv.state === 'conflict' ? 'Reloaded after a conflict' : sv.state === 'error' ? (sv.why || 'Not saved') : 'Saved ' + F.ago(sv.at, this.now());
+    const saveText = sv.state === 'saving' ? 'Saving…' : sv.state === 'offline' ? 'Offline, changes kept here' : sv.state === 'error' ? (sv.why || 'Not saved') : 'Saved ' + F.ago(sv.at, this.now());
     const d = S.dlg;
     return {
       anyMenu: !!S.menu,
@@ -861,15 +974,21 @@ class Component extends DCLogic {
       sheetErr: top ? top.err || '' : '',
       hasSheetErr: !!(top && top.err),
       sheetCls: 'sheet' + (top && ((MODS[top.kind.split('.')[0]] || {}).wide || []).indexOf(top.kind) >= 0 ? ' wide' : '') + (top && ((MODS[top.kind.split('.')[0]] || {}).dialog || []).indexOf(top.kind) >= 0 ? ' dlgsheet' : ''),
+      chg: this.chgVM(top ? SAFE.words(top.kind) : null, top ? SAFE.drawn(top.kind) : null),   // what someone else changed under the open editor
       closeSheet: () => this.closeSheet(),
       closeAllSheets: () => this.closeAllSheets(),
       dismissSheet: (e) => this.dismissSheet(e),
       dismissAll: () => this.dismissAll(),
       sheetKey: (e) => { if (!e || e.key !== 'Escape') return; if (e.defaultPrevented || (typeof e.isDefaultPrevented === 'function' && e.isDefaultPrevented())) return; this.dismissSheet(e); },
+      notices: (S.notices || []).map((n) => ({
+        k: 'notice-' + n.id, title: n.title, st: 'st ' + F.tone(n.tone || 'warn'), foot: n.foot || '', hasFoot: !!n.foot, drop: () => this.dropNotice(n.id),
+        lines: n.lines.map((l, i) => ({ k: 'nl-' + i, where: l.where, text: l.text, hasAct: !!l.label, label: l.label || '', act: () => this.noticeAct(n.id, i) }))
+      })),
+      nv: VER.vm(this), hasVer: !!VER.own(), ver: VER.line(this),   // a newer version of the page (kit/version.js)
       toasts: (S.toasts || []).map((t) => ({ text: t.text, cls: 'toast ' + (t.kind === 'err' ? 'err' : t.kind === 'info' ? 'info' : ''), drop: () => this.dropToast(t.id) })),
       saving: sv.state === 'saving',
       saveText: saveText,
-      saveTone: sv.state === 'error' ? 't-bad' : sv.state === 'offline' || sv.state === 'conflict' ? 't-warn' : sv.state === 'saving' ? 't-info' : 't-ok',
+      saveTone: sv.state === 'error' ? 't-bad' : sv.state === 'offline' ? 't-warn' : sv.state === 'saving' ? 't-info' : 't-ok',
       saveNow: () => this.saveNow(),
       dlg: d ? {
         title: d.title, body: d.body, hasBody: !!d.body, ok: d.ok, cancel: d.cancel,

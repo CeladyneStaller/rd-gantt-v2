@@ -162,7 +162,8 @@ const PMS = {
     if (!ms) { C.toast('That milestone no longer exists.', 'err'); return; }
     const d = PMS.draftOf(ms);
     const data = { msId: msId, d0: JSON.stringify(d) };
-    if (C.sheet()) C.pushSheet('pms.report', data, d); else C.openSheet('pms.report', data, d);
+    const again = (X, at) => PMS.openReport(X, at(), msId);
+    if (C.sheet()) C.pushSheet('pms.report', data, d, again); else C.openSheet('pms.report', data, d, again);
   },
   /* Saving records what the report says now: a Measured cell left untouched is written as the live
      value it showed, as today (a saved report is a record, not a live view). */

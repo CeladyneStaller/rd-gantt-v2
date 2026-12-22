@@ -268,7 +268,7 @@ const PGT = {
     if (!dd) return false;
     const n = Math.abs(dd);
     const word = n === 7 ? 'a week' : F.plural(n, 'day');
-    if (entity === 'objective' && typeof PLK !== 'undefined' && PLK.refuse(C, id, 'objective')) return false;
+    if (entity === 'objective' && (SAFE.refuse(C, id) || (typeof PLK !== 'undefined' && PLK.refuse(C, id, 'objective')))) return false;
     return C.mutate((D) => {
       const P = D.portfolio;
       const list = entity === 'milestone' ? P.milestones : entity === 'initiative' ? P.initiatives : P.objectives;
