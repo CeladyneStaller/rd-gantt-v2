@@ -7,7 +7,8 @@
      tab       a tab or sidebar page was chosen: APP_USAGE_TAB(C) changed    core.js, every render
      sheet     a sheet opened, by its kind ('gates.revise')                  core.js openSheet / pushSheet
      save      a document saved, by its kind (exec, portfolio, orders, spec) NET
-     refused   a save refused: conflict (412), offline, outdated (426)       NET
+     refused   a save refused: conflict (412), offline, outdated (426), and  NET
+               since December 22 rule (403) and signin (401)
      active    a minute with a click, key, scroll or touch while the page shows
    Never what anyone typed, what documents say, or the names of objectives, orders, customers or files: keys
    are names from the code. Who: the Hub sign-in (C._hub), '' when the page can't see one (a Confluence embed).

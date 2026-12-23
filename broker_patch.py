@@ -28,7 +28,8 @@ This file is additive and self-contained. To deploy:
   2. set env vars: BROKER_TOKEN, JSONBIN_MASTER_KEY, UNIFIED_DIVISIONS, and one <DOC>_BIN per doc
      (PORTFOLIO_BIN, GANTT_VIEW_BIN, ORDERS_BIN, EXEC_DIV_FC_BIN, ... — create_bins.py prints them).
      ORDERS_BIN holds the shared customer-orders document (Sales, Execution and My Projects write it,
-     Planning reads it); make it with  ONLY=orders python ops/create_bins.py
+     Planning reads it, and writes it when a product's type switches to Varies by model); make it with
+     ONLY=orders python ops/create_bins.py
      Optional: RD_ALLOWED_CLIENTS (default "calm-1,calm-2,ops").
 
 The JSONBin read/write is implemented below (urllib, no extra dependency). The
@@ -357,6 +358,18 @@ class StatePut(BaseModel):
     # Which front-end is writing ("calm-2", "ops"). Typed loosely on purpose: anything that is not an allowed
     # string is "out of date" (426), never a 422. Checked, not stored.
     client: Any = None
+    # Who changed what (December 22, 2026; activity_routes.py): the page, its own today, that it can ask for a PIN, and
+    # that this save only puts back what the history shows. A page from before sends none of them.
+    app: Any = None
+    day: Any = None
+    sign: Any = None
+    back: Any = None
+
+
+# Who may make each change, and what is kept of it: activity_routes.py puts its Save here as the app starts. It is asked
+# before the document is locked (what it reads elsewhere is read then), again once the version is right, and told when the
+# save is in. None: every save goes in, as before December 22 (this file's own check, and tests of the store alone).
+GUARD: Any = None
 
 
 # ---- routes ----------------------------------------------------------------
@@ -768,6 +781,7 @@ def put_state(
     body: StatePut,
     response: Response,
     if_match: Optional[str] = Header(default=None, alias="If-Match"),
+    x_hub_session: str = Header(default="", alias="X-Hub-Session"),
 ):
     """
     Optimistic write. The client must send If-Match with the etag it last read.
@@ -775,7 +789,8 @@ def put_state(
     - 412 on mismatch -> client re-pulls, re-applies, retries once.
 
     Order of refusals: token (401, a dependency) -> client (426) -> If-Match present (428) ->
-    read-before-write (502 if JSONBin fails: nothing is written) -> version (412).
+    no sign-in while the rules are on (401) -> read-before-write (502 if JSONBin fails: nothing is written) ->
+    version (412) -> a rule broken while the rules are on (403).
 
     The lock is held across the read-modify-write, including the JSONBin PUT —
     that IS the serialization guarantee, and it is why the Procfile pins
@@ -785,6 +800,7 @@ def put_state(
     _require_current_client(body.client)
     if if_match is None:
         raise HTTPException(status_code=428, detail="If-Match header required")
+    guard = GUARD(doc_id, body, x_hub_session) if GUARD else None
 
     with _lock_for(doc_id):
         wrapped = _load_raw(doc_id, for_write=True)   # raises 502 on a JSONBin failure: never read as version 0
@@ -800,12 +816,16 @@ def put_state(
                         "currentEtag": current_etag},
             )
 
+        if guard:
+            guard.check(wrapped["doc"] if wrapped else None, body.doc)
         new_version = current_version + 1
         new_wrapped = {"version": new_version, "updatedAt": time.time(), "doc": body.doc}
         _save_raw(doc_id, new_wrapped)
+        if guard:
+            guard.done(new_version)      # with the document still locked, so two saves are kept in the order they went in
 
     response.headers["ETag"] = _etag_for(new_version, doc_id)
-    return _version_payload(doc_id, new_wrapped)
+    return dict(_version_payload(doc_id, new_wrapped), **(guard.says() if guard else {}))
 
 
 # ---- self-check (run: python broker_patch.py) ------------------------------

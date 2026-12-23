@@ -985,7 +985,7 @@ function mineRowBase(o) {
     isGroup: false, gname: '', gcount: '', gLink: false, gHref: '', gTarget: '', gRel: '', gTitle: '', gGo: null,
     isLink: false, isPlain: true, href: '', target: '', rel: '', go: null, linkTitle: '',
     item: '', itemAct: '', gItem: '', gAct: '', gKind: '', valItem: '', valAct: '',   /* the item cards (mods/help, December 9) */
-    name: '', hasSub: false, sub: '',
+    name: '', hasSub: false, sub: '', hist: null,
     hasDate: false, date: '', hasDateSub: false, dateSub: '',
     hasOwners: false, owners: [],
     hasScore: false, score: '',
@@ -1131,8 +1131,10 @@ function mineArrNodes(C, ctx, A, fx) {
 }
 
 /* ---- an objective ---- */
+/* who changed each objective last, for those this person sees the history of (mods/act, December 22) */
+function mineHist(C, ctx) { return C.memo('mine.hist', () => ACT.heads(C, K.uniq(ctx.entries.map((e) => e.o.id)))); }
 function mineObjNode(C, ctx, ent) {
-  const o = ent.o;
+  const o = ent.o, hist = mineHist(C, ctx)[o.id] || null;
   const octx = mineOctx(C, ctx, ent);
   C = mineCx(C, octx);
   const doc = octx.doc, em = octx.em, td = ctx.today;
@@ -1208,6 +1210,7 @@ function mineObjNode(C, ctx, ent) {
     hasTick: used != null, tickStyle: used != null ? 'left: ' + used + '%' : '',
     barAria: (sc == null ? 'No score yet' : 'Score ' + F.score(sc)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : '')
   };
+  row.hist = hist;
   row.hasOwners = row.owners.length > 0;
   mineStatus(row, w.tone, w.word);
   mineCap(row, bits.length ? bits.join('. ') : '');
@@ -2338,7 +2341,8 @@ function mineEmptyVM(C, ctx) {
     return out;
   }
   if (!ctx.me) {
-    if (LIVE) out.text = inEmbed() ? 'Inside a Confluence page the browser hides your Hub sign-in, so this page can’t tell what is yours. Open the full page.' : 'Sign in to the Hub, then reload this page: what is yours comes from your Hub sign-in.';
+    if (LIVE && WHO.out(C)) { out.text = 'What is yours comes from your Hub sign-in, and nobody is signed in here.'; act('Sign in', () => WHO.open(C, 'none')); }
+    else if (LIVE) out.text = inEmbed() ? 'Inside a Confluence page the browser hides your Hub sign-in, so this page can’t tell what is yours. Open the full page.' : 'Sign in to the Hub, then reload this page: what is yours comes from your Hub sign-in.';
     else { out.text = 'Signed out of the Hub, so nothing here is yours. Choose who you are in Settings.'; act('Open settings', settings); }
     return out;
   }

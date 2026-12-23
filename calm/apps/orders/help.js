@@ -173,6 +173,7 @@ HELP.caps('Orders', [
   { text: 'See every order of every objective in one table, where each one is and what it waits on', where: 'Ordered and shipped', who: 'all', since: '2026-11-15', key: 'orders.nav.table' },
   { text: 'Add an order with who takes it and who delivers it', where: 'Add order', who: 'edit', since: '2026-11-15', key: 'orders.add' },
   { text: 'Act on an order from its row: record a shipment, a delivery, an invoice or a payment', where: 'A row’s actions', who: 'edit', since: '2026-11-15', key: 'orders.rowMenu' },
+  { text: 'See who changed an order, and when', where: 'An order › under its name', who: 'owner', since: '2026-12-22', key: 'ord.open' },
   { text: 'Delete orders together, or correct completed ones with a reason', where: 'Select · Correct completed orders', who: 'admin', since: '2026-11-18', key: 'orders.pickMode' }
 ]);
 HELP.caps('The numbers', [

@@ -1,33 +1,38 @@
 {
   "apps/exec": {
-    "code": "270373e7cb4dcd2d",
+    "code": "f305ba257af02133",
     "day": "2026-12-22",
-    "words": "e5c1f1a56fd351db"
+    "words": "68a48d2a50f00901"
   },
   "apps/mine": {
-    "code": "91e17be882b78300",
+    "code": "9322509b3e526a66",
     "day": "2026-12-22",
-    "words": "9257519d1791764f"
+    "words": "1ff3159c91039e21"
   },
   "apps/orders": {
-    "code": "623cb8871c04b595",
+    "code": "f0c6cb19c97517e2",
     "day": "2026-12-22",
-    "words": "fc35ac37d2fcda76"
+    "words": "a1fcf574903579d6"
   },
   "apps/plan": {
-    "code": "698c656ef5fe7796",
+    "code": "6b910eb46354a712",
     "day": "2026-12-22",
-    "words": "6d62ffc1bbba6597"
+    "words": "cadfa1db4a0aee0c"
   },
   "apps/spec": {
-    "code": "408f739b3cbd540d",
+    "code": "0611d14147e905cc",
     "day": "2026-12-22",
     "words": "a1f320fc9fbfbfea"
   },
   "apps/usage": {
-    "code": "25e3019b6bd502aa",
+    "code": "7281dbc9bc138ac4",
     "day": "2026-12-22",
     "words": "c376a4b0614e6ef3"
+  },
+  "mods/act": {
+    "code": "253c455f7e805ec1",
+    "day": "2026-12-22",
+    "words": "41259b4c6f7ca5cd"
   },
   "mods/bak": {
     "code": "f622e5c8b25ac8ac",
@@ -45,14 +50,14 @@
     "words": "0322939ab68a4918"
   },
   "mods/gates": {
-    "code": "de0a8b538148ec41",
+    "code": "537cac03bc9476f9",
     "day": "2026-12-22",
     "words": "05b4a697b901001b"
   },
   "mods/help": {
-    "code": "5ed5c0b25d1e16a6",
+    "code": "c18fb91765f86268",
     "day": "2026-12-22",
-    "words": "19bb2fce0909fd57"
+    "words": "64f6acffcebe498a"
   },
   "mods/initm": {
     "code": "38936a6bff282348",
@@ -70,7 +75,7 @@
     "words": "1ed0fa37b2a95dbf"
   },
   "mods/kr": {
-    "code": "8da97509c5482837",
+    "code": "8a860338c988740c",
     "day": "2026-12-22",
     "words": "fe7fc1c4df5958a8"
   },
@@ -80,12 +85,12 @@
     "words": "dba8b4a48288f341"
   },
   "mods/ord": {
-    "code": "1c06b8bdb6169f8c",
+    "code": "01228d1478d377cb",
     "day": "2026-12-22",
     "words": "e5d58f3792ba93a7"
   },
   "mods/ped": {
-    "code": "9ea3345cad2e7e63",
+    "code": "515a10ae3c518104",
     "day": "2026-12-22",
     "words": "5e1c4f9682818318"
   },
@@ -100,8 +105,8 @@
     "words": "5d24592a51450482"
   },
   "mods/plk": {
-    "code": "f4e068cdced8a5de",
-    "day": "2026-12-21",
+    "code": "c84ee40905df2fbf",
+    "day": "2026-12-22",
     "words": "9acb47c89d320716"
   },
   "mods/pms": {

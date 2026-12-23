@@ -154,7 +154,12 @@ MODS.kr = {
     fields go in `SAFE.edit(kind, { field: ['name', value => text] })`, null for one people never see. Tested on every
     editor by `test/sc_saving.js`: a new editor adds itself to its table.
   - `SAFE.swap(C, now, then)` puts into words what one copy of a document does in the place of another (the backups,
-    December 22): what comes back, what goes, and what goes back to how it was, by name.
+    December 22): what comes back, what goes, and what goes back to how it was, by name. The history (mods/act) says every
+    save with it, so a new kind of record needs its name in kit/safe.js to read well there.
+  - Who may make a change is asked in two places (December 22): the page before it offers it (`C.guard()`,
+    `C.canEditPlan()`, `SAFE.mayEnd`, `PLK`, `ORDERS.rights`…), and the broker on every save (broker/activity_rules.py).
+    Let someone do something new and both must say yes, or the broker turns it down once the rules are on:
+    `node test/run_all.js --rules` finds that.
   - An objective that has ended is read-only: `C.isRo()`, `ctx.ro` and `C.guard()` already say so, `C.roWhy()` says why.
     A page about several objectives asks `SAFE.endOf(C, objId)` or `SAFE.refuse(C, objId)` for the one in hand. It is
     read as of the day its final score was recorded: `ctx.today` is `SAFE.asOf(C, ctx.end)` there, so nothing on it
@@ -341,6 +346,8 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
    fails the run, naming the document and the handler. A test's own direct edit (`kr.progress = 2; s.render()`)
    gets its bump from the driver, as `C.mutate` would give it. `test/memo.js` holds the engine memo to the engine's
    own answers, and `test/sc_memo.js` the pages to the same text with it as without.
+6. `node test/run_all.js --rules` (December 22) puts every change the suites make by clicking to the broker's rules, as
+   the person who made it, and fails when one would be turned down. Run it when a page lets someone do something new.
 
 ```js
 const { Sim, done } = require('./dc');

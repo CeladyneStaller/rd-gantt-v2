@@ -24,6 +24,7 @@ HELP.words({
   'plan.tab.structure': { label: 'Structure', does: 'The portfolio as a tree: units and divisions, products and models, initiatives with their objectives and milestones. Each name opens its lineage.',
     page: 'overview', group: 'Tabs' },
   'plan.tab.gantt': { label: 'Gantt', does: 'Initiatives, objectives and milestones on a timeline, with their planned dates, slips and what they wait on.', page: 'overview', group: 'Tabs' },
+  'plan.tab.activity': { label: 'Activity', does: 'Every saved change in every app: who made it, when and where, newest first. Only the CTO and the CEO have this tab.', who: 'admin', page: 'overview', group: 'Tabs', find: 'history, audit, who changed what, log, changes' },
   'plan.tab.milestones': { label: 'Milestones', does: 'Every milestone by division, product and model, with its planned date, its status and its report.', page: 'overview', group: 'Tabs' },
 
   /* the filter bar (Structure, Gantt and Milestones) */
@@ -80,6 +81,13 @@ HELP.page('milestones', {
   groups: ['The list', 'A milestone', 'The report', 'Filters']
 });
 
+HELP.page('activity', {
+  title: 'Activity',
+  intro: 'Every saved change in every app, newest first: the plan, the objectives, the orders, the specifications, and roles in the Hub. One person’s changes within ten minutes share a line. Narrow it by person, place or period, or search it; a search looks through everything the filters allow. Would be refused lists the changes that broke a rule in Settings › Who may change what. The history of one objective opens from under its title, in Execution or Sales, where a change can also be put back.',
+  guides: ['plan-activity'],
+  groups: ['The list']
+});
+
 /* ------------------------------------------------------------------ guides. The ones that change the plan are the CTO's
    and CEO's (who: admin); the three for viewers are everyone's (R-5). */
 HELP.guide('plan-tentative', {
@@ -132,6 +140,13 @@ HELP.guide('plan-close-quarter', {
     { say: 'Click Close. Each score is recorded as that quarter’s result, and what you didn’t choose stays open.', key: 'qc.save', done: 'saved:qc.close' }
   ]
 });
+HELP.guide('plan-activity', {
+  title: 'Find who changed something', apps: ['plan'], mins: 1, who: 'admin', find: 'history, who changed this, audit, activity, log, when did it change',
+  steps: [
+    { say: 'Open the Activity tab.', key: 'plan.tab.activity', done: 'tab:activity' },
+    { say: 'Pick how far back to look, narrow the list by person or place, or type what you’re looking for in its search box. To put a change to the plan back, open the item from Structure or Milestones and click the line under its name. One on an objective’s key results or gates goes back from its page in Execution or Sales.', key: 'plan.tab.structure', done: 'open:act.list' }
+  ]
+});
 HELP.guide('plan-restore', {
   title: 'Put something back from a backup', apps: ['plan'], mins: 2, who: 'admin', find: 'backup, restore, undo, deleted, deleted by mistake, lost, get back, recover, earlier version, go back',
   steps: [
@@ -164,6 +179,8 @@ HELP.caps('The portfolio', [
   { text: 'Close a quarter that is over, a division at a time: end what is still open, or continue it in the current quarter', where: 'Overview, once the quarter is over', who: 'admin', since: '2026-12-22', key: 'qc.panelClose' },
   { text: 'Lock each quarter’s plans, and see what was revised since', where: 'Overview › Plan locks', who: 'admin', since: '2026-12-07', key: 'plk.lockQ' },
   { text: 'See what a document looked like on any of the last 30 nights, and put it back', where: 'Settings › Backups', who: 'admin', since: '2026-12-22', key: 'plan.settings' },
+  { text: 'See every change in every app: who made it, when, and what it was before', where: 'Activity', who: 'admin', since: '2026-12-22', key: 'plan.tab.activity' },
+  { text: 'Have the broker refuse changes from people who may not make them, on trial first', where: 'Settings › Who may change what', who: 'admin', since: '2026-12-22', key: 'plan.settings' },
   { text: 'Back up every document before a big change, or download a backup', where: 'Settings › Backups', who: 'admin', since: '2026-12-22', key: 'plan.settings' },
   { text: 'Show the plan read-only on a screen, without the top bar and filters', where: 'Settings › Present mode', who: 'all', since: '2026-11-03', key: 'plan.settings' }
 ]);

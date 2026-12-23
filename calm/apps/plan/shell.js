@@ -82,7 +82,9 @@
    ========================================================================== */
 const PLAN_TABS = [['overview', 'Overview'], ['structure', 'Structure'], ['gantt', 'Gantt'], ['milestones', 'Milestones']];
 /* each page's help key (CONTRACT.md §10) */
-const PLAN_TAB_HKEYS = { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones' };
+const PLAN_TAB_HKEYS = { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones', activity: 'plan.tab.activity' };
+/* the CTO and the CEO have one more: every change, in every app (mods/act, December 22) */
+function planTabs(C) { return C.canEditPlan() && ACT.on(C) && !C.state.present ? PLAN_TABS.concat([['activity', 'Activity']]) : PLAN_TABS; }
 const PLAN_HUB = 'https://celadynestaller.github.io/CeladyneHQ/';
 const PLAN_URL = PLAN_HUB + 'planning_app.html';
 const PLAN_DIMS = [['unit', 'Unit'], ['division', 'Division'], ['product', 'Product'], ['model', 'Model'], ['quarter', 'Quarter'], ['owner', 'Owner'], ['initiative', 'Initiative']];
@@ -364,7 +366,7 @@ function planTeammate(C) {
 /* ------------------------------------------------------------ links */
 function planBuildLink(L, withToken) {
   const ps = [];
-  if (L.tab && L.tab !== 'overview') ps.push('tab=' + (L.tab === 'structure' ? 'portfolio' : L.tab));
+  if (L.tab && L.tab !== 'overview' && L.tab !== 'activity') ps.push('tab=' + (L.tab === 'structure' ? 'portfolio' : L.tab));
   if (L.division) ps.push('division=' + encodeURIComponent(L.division));
   if (L.product) ps.push('product=' + encodeURIComponent(L.product));
   if (L.unit) ps.push('unit=' + encodeURIComponent(L.unit));
@@ -737,7 +739,7 @@ function APP_CTX(C) {
     today: today, nowMs: C.now(), qNow: qNow, D: D, P: P,
     /* live: nothing is editable until the broker's plan is loaded (the kit's guard refuses the writes too),
        nor on a page the broker calls out of date (nothing it changes could be saved) */
-    ro: !!S.ro || !!S.present || !C.canEditPlan() || (LIVE && !planLiveEditable(S)), locked: !C.canEditPlan(), present: !!S.present, tab: S.tab,
+    ro: !!S.ro || !!S.present || !C.canEditPlan() || (LIVE && !planLiveEditable(S)), locked: !C.canEditPlan(), present: !!S.present, tab: planTabs(C).some((x) => x[0] === S.tab) ? S.tab : 'overview',
     execDocs: D.docs, execMap: execMap, em: em, specMap: D.spec || {}, fullEm: fullEm, pool: pool,
     docOf: (divId) => PLAN.docOf(D, divId),
     appOf: (divId) => PLAN.appOf(P, divId),
@@ -768,7 +770,7 @@ function APP_VIEWER_CHANGED(C) {
   if (Object.keys(patch).length) C.setState(patch);
 }
 function planLockVM(C, ctx) {
-  if (!ctx.locked || ctx.present) return null;
+  if (!ctx.locked || ctx.present || (LIVE && WHO.out(C))) return null;   // signed out: the banner that signs you in says it (kit/part-out.html)
   const v = C.viewer();
   const who = planEditorsClause(C, ': ', '');
   /* live, signed out inside a Confluence embed (the browser hides the Hub sign-in there): link to the full page */
@@ -790,14 +792,15 @@ function planLockVM(C, ctx) {
 function APP_SHELL(C, ctx) {
   const S = C.state;
   const t = {};
-  PLAN_TABS.forEach((x) => { t[x[0]] = ctx.tab === x[0]; });
-  const cur = PLAN_TABS.find((x) => x[0] === ctx.tab) || PLAN_TABS[0];
+  const tabs = planTabs(C);
+  tabs.forEach((x) => { t[x[0]] = ctx.tab === x[0]; });
+  const cur = tabs.find((x) => x[0] === ctx.tab) || PLAN_TABS[0];
   if (ctx.tab !== 'gantt') C._pgAt = 0;   // a phone's Gantt opens at today each time (mods/pgt atToday)
   const fb = planFilterVM(C, ctx);
   const top = C.sheet();
   const out = {
     me: C.meVM(),
-    tabs: PLAN_TABS.map((x) => ({ label: x[1], help: PLAN_TAB_HKEYS[x[0]], cls: ctx.tab === x[0] ? 'tab on' : 'tab', navCls: ctx.tab === x[0] ? 'nav on' : 'nav', cur: ctx.tab === x[0] ? 'page' : undefined, pick: () => C.setState({ tab: x[0], menu: '', sheets: [] }) })),
+    tabs: tabs.map((x) => ({ label: x[1], help: PLAN_TAB_HKEYS[x[0]], cls: ctx.tab === x[0] ? 'tab on' : 'tab', navCls: ctx.tab === x[0] ? 'nav on' : 'nav', cur: ctx.tab === x[0] ? 'page' : undefined, pick: () => C.setState({ tab: x[0], menu: '', sheets: [] }) })),
     t: t,
     tabName: cur[1],
     pageCls: 'page pl-page' + (ctx.tab === 'gantt' ? ' wide' : ''),

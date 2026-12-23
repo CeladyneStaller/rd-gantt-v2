@@ -1,0 +1,32 @@
+<!-- the history of one objective, order or record of the plan, or of one key result or stage-gate (mods/act, December 22) -->
+<sc-if value="{{act.list}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>{{act.list.title}}</h2><span class="sub">{{act.list.sub}}</span></div>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body act-body" data-k="act-list">
+    <sc-if value="{{act.list.hasKinds}}" hint-placeholder-val="{{true}}"><div class="act-kinds" role="group" aria-label="Show"><sc-for list="{{act.list.kinds}}" as="k" hint-placeholder-count="5"><button data-help="act.kind" class="{{k.cls}}" type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}">{{k.label}}<sc-if value="{{k.hasN}}" hint-placeholder-val="{{true}}"><span class="cnt">{{k.n}}</span></sc-if></button></sc-for></div></sc-if>
+    <sc-if value="{{act.list.err}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="status" data-k="act-err"><span class="grow">{{act.list.errText}}</span><button data-help="act.again" class="btn sm" type="button" onClick="{{act.list.again}}">{{act.list.againLabel}}</button></div></sc-if>
+    <sc-if value="{{act.list.wait}}" hint-placeholder-val="{{false}}"><div class="empty" role="status">Reading its history…</div></sc-if>
+    <sc-for list="{{act.list.days}}" as="d" hint-placeholder-count="3">
+      <section class="act-day" aria-label="{{d.title}}" data-k="{{d.k}}"><h3>{{d.title}}</h3>
+        <sc-for list="{{d.saves}}" as="v" hint-placeholder-count="2">
+          <div class="act-save" data-k="{{v.k}}"><span class="avatar" aria-hidden="true">{{v.initials}}</span>
+            <div class="act-who"><span class="strong">{{v.name}}</span><sc-if value="{{v.hasFrom}}" hint-placeholder-val="{{false}}"><span class="sub">{{v.from}}</span></sc-if><span class="sub num">{{v.time}}</span></div>
+            <ul class="act-ls"><sc-for list="{{v.lines}}" as="l" hint-placeholder-count="2">
+              <li class="{{l.cls}}" data-k="{{l.k}}">
+                <span><sc-if value="{{l.hasWhat}}" hint-placeholder-val="{{true}}"><b>{{l.what}}</b> </sc-if>{{l.text}}<sc-if value="{{l.hasVal}}" hint-placeholder-val="{{true}}"> <b class="{{l.vcls}}">{{l.val}}</b></sc-if><sc-if value="{{l.hasSub}}" hint-placeholder-val="{{true}}"><span class="sub">{{l.sub}}</span></sc-if></span>
+                <sc-if value="{{l.can}}" hint-placeholder-val="{{true}}"><button data-help="act.back" class="btn xs q act-back" type="button" aria-label="{{l.backAria}}" onClick="{{l.ask}}">{{l.back}}</button></sc-if><sc-if value="{{l.hasCmp}}" hint-placeholder-val="{{false}}"><button data-help="act.compare" class="btn xs q act-back" type="button" onClick="{{l.cmp}}">Compare</button></sc-if>
+                <sc-if value="{{l.asking}}" hint-placeholder-val="{{false}}"><div class="act-ask" role="group" aria-label="{{l.backAria}}"><span>{{l.say}}</span><div class="row"><sc-if value="{{l.ok}}" hint-placeholder-val="{{true}}"><button data-help="act.backGo" class="btn sm pri" type="button" data-k="act-go" onClick="{{l.go}}">{{l.goLabel}}</button></sc-if><button data-help="ui.cancel" class="btn sm q" type="button" data-k="act-no" onClick="{{l.no}}">{{l.noLabel}}</button></div></div></sc-if>
+              </li></sc-for></ul>
+          </div>
+        </sc-for>
+      </section>
+    </sc-for>
+    <sc-if value="{{act.list.none}}" hint-placeholder-val="{{false}}"><div class="empty">{{act.list.noneText}}</div></sc-if>
+    <sc-if value="{{act.list.more}}" hint-placeholder-val="{{false}}"><div class="row"><button data-help="act.more" class="btn sm" type="button" disabled="{{act.list.moreOff}}" data-k="act-more" onClick="{{act.list.readMore}}">{{act.list.moreLabel}}</button></div></sc-if>
+    <sc-if value="{{act.list.hasFoot}}" hint-placeholder-val="{{true}}"><div class="sub">{{act.list.foot}}</div></sc-if>
+  </div>
+  <sc-if value="{{act.list.whole}}" hint-placeholder-val="{{false}}"><div class="sh-foot"><button data-help="act.open" class="btn sm" type="button" onClick="{{act.list.showAll}}">{{act.list.allLabel}}</button></div></sc-if>
+</sc-if>

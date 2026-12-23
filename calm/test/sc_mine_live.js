@@ -87,6 +87,7 @@ const B = {
     const method = String(opts.method || 'GET').toUpperCase();
     const h = opts.headers || {};
     const p = decodeURIComponent(u.pathname);
+    if (p === '/who') return Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve({ detail: 'Not Found' }) });   // a broker from before December 22: the one that knows who is saving is test/sc_who_live.js’s
     let body;
     try { body = opts.body ? JSON.parse(opts.body) : undefined; } catch (e) { body = undefined; }
     const m = /^\/state\/([^/]+)(\/version)?$/.exec(p);

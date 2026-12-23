@@ -45,6 +45,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
 
+import activity_routes
 import auth_routes
 import auth_store
 import backup_store as store
@@ -337,7 +338,8 @@ def restore(copy_id: str, body: Any = Body(...), x_hub_session: str = Header(def
 
 def _put_back(copy_id, names, etags, saved, who):
     try:
-        was = {n: (bp._load_raw(n, for_write=True) or {}).get("version", 0) for n in names}
+        stood = {n: bp._load_raw(n, for_write=True) or {} for n in names}
+        was = {n: w.get("version", 0) for n, w in stood.items()}
     except HTTPException as e:
         raise _No(503, "unavailable", "Nothing was put back: " + _why(e) + ". Try again in a minute.")
     moved = [n for n in names if etags[n].strip().strip('"') not in (bp._etag_for(was[n], n), str(was[n]))]   # as PUT /state reads If-Match
@@ -357,5 +359,6 @@ def _put_back(copy_id, names, etags, saved, who):
             _log.warning("broker: put back %s of %s, then %s: %s", len(done), len(names), n, _why(e))
             raise _No(502, "save", _why(e), done=list(done), failed=n, left=names[i + 1:], before=before)
         done[n] = bp._version_payload(n, wrapped)
+        activity_routes.restored(n, stood[n].get("doc"), saved[n], who, was[n] + 1, copy_id)
     _log.info("broker: put back %s from the copy %s; as it stood is kept in %s", ", ".join(names), copy_id, before)
     return {"ok": True, "docs": done, "before": before}

@@ -6,7 +6,7 @@
    external requests are answered locally or blocked (lib.js).
 
      python build.py                                   (repo root: the seven pages)
-     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--skip WORD] [--steps N] [--portal DIR] [--hub DIR]
+     node calm/test/live/e2e.js [--pages DIR] [--only WORD] [--skip WORD] [--steps N] [--trial] [--portal DIR] [--hub DIR]
 
    --pages   where planning_app.html, execution_app.html, sales_app.html, product_designer.html, my_projects.html,
              orders_app.html and usage_app.html are, with practice/ beside them
@@ -14,6 +14,8 @@
    --only    run the sections whose title contains WORD (e.g. --only Sales)
    --skip    leave out the sections whose title contains WORD (e.g. --skip mapped: all but the real-snapshot rehearsal)
    --steps   random-walk length per page (default 150)
+   --trial   leave the broker's rules on trial (who may change what, December 22), as on the day it is deployed; without
+             it they are on from the start, so a page that offers what the broker would turn down fails
    --portal  the Analysis Portal's analysis-portal-lite folder (or RD_PORTAL_DIR), for the "Analysis Portal" section:
              its real server, run by portal_up.py, passing its page's counts on to this run's broker; skipped
              without it (the portal's Python packages are needed then)
@@ -66,6 +68,10 @@ async function firstNights() {
   old['EXEC-DIV-EL'].doc.keyResults.find((k) => k.trackingType === 'percentage').progress = 5;
   ['portfolio', 'EXEC-DIV-EL'].forEach((n) => { old[n].version = 0; });
   keepNights([{ ago: 1, docs: old, roster: roster }, { ago: 0, docs: now, roster: roster }]);
+}
+async function rulesOn(on) {
+  const r = await broker.api('/activity/rules', { method: 'POST', body: { on: on }, headers: broker.signed() });
+  if (r.status !== 200 || r.body.on !== on) throw new Error('POST /activity/rules -> ' + r.status + ' ' + r.text.slice(0, 200));
 }
 const CTO = { email: 'corey@celadyne.com', orgRole: 'cto' };
 const LEAD = { email: 'toru@celadyne.com', orgRole: 'lead' };
@@ -206,6 +212,9 @@ add('Every page loads from the broker and writes nothing on load', async () => {
        documents; nothing of usage without its key */
     usage: ['/roster', '/state/portfolio', '/state/EXEC-DIV-FC', '/state/EXEC-DIV-EL', '/state/BIZ-DIV-BD', '/state/BIZ-DIV-PT', '/state/orders']
   };
+  /* who is signed in, as the broker has it (all but Usage), and who changed what is on screen last (December 22) */
+  Object.keys(want).forEach((app) => { if (app !== 'usage') want[app].push('/who'); });
+  ['execution', 'sales', 'mine'].forEach((app) => want[app].push('/activity/last'));
   for (const app of Object.keys(FILES)) {
     const r = await page(FILES[app]);
     await r.page.waitForLoadState('networkidle');
@@ -261,14 +270,15 @@ add('Planning: a lead and a Confluence embed see it view only', async () => {
   T.ok(await has(r, 'Changes are made by the CTO and CEO'), 'the banner says who can change the plan');
   T.eq('nothing written', stateWrites(r).length, 0);
   await r.close();
-  /* inside an iframe the Hub sign-in isn't visible: view only, with a link to the full page */
+  /* inside an iframe the Hub sign-in isn't visible: view only, and the page asks for one there (December 22). With a broker
+     from before it links to the full page instead: "Pages first" */
   const frameHost = await live.serve({ files: { 'confluence.html': (() => { const f = path.join(require('os').tmpdir(), 'calm-e2e-confluence.html'); fs.writeFileSync(f, '<!doctype html><title>Wiki</title><iframe id="f" style="width:1300px;height:800px" src="' + site.url(FILES.planning + '?tab=gantt') + '"></iframe>'); return f; })() } });
   try {
     r = await live.open(browser, frameHost.url('confluence.html'), { hubSession: null });
     const fr = r.page.frameLocator('#f');
-    await fr.getByText('Open the full page to edit').waitFor({ timeout: 20000 });
-    const a = fr.getByRole('link', { name: 'Open the full page to edit' });
-    T.eq('the link opens the full page in a new tab', [await a.getAttribute('target'), /planning_app\.html\?tab=gantt$/.test(await a.getAttribute('href'))], ['_blank', true]);
+    await fr.getByText('View only: this page isn’t signed in to the Hub.').waitFor({ timeout: 20000 });
+    T.eq('one banner, with the way in', [await fr.getByRole('button', { name: /^Sign in( to make changes)?$/ }).count(), await fr.getByText('Changes are made by the CTO and CEO').count(), await fr.getByRole('link', { name: 'Open the full page to edit' }).count()], [1, 0, 0]);
+    T.eq('nothing written there either', stateWrites(r).length, 0);
     await r.close();
   } finally { await frameHost.close(); }
 });
@@ -1852,6 +1862,236 @@ add('Planning: a document put back from a backup, by the CTO alone, and seen by 
     T.eq('the broker: the CTO, a lead, a forged sign-in, none', [await as(tok(CTO)), await as(tok(LEAD)), await as({ 'X-Hub-Session': tok(CTO)['X-Hub-Session'].slice(0, -4) + 'AAAA' }), await as()], [200, 403, 401, 401]);
     T.eq('no errors', [clean(r, PROVOKED), clean(other)], [[], []]);
   } finally { await r.close(); await other.close(); }
+});
+
+/* ---------------------------------------------------------------------------------------------- who changed what, and who may (December 22; N-4) */
+/* The rules are on in this run unless a section goes back to the trial, so every other section shows too that nothing a
+   page lets someone do is turned down. claude/who-changed-what.md; the pages' side against a broker in memory:
+   test/sc_who_live.js; the broker's own: activity_broker.test.py */
+const NO_SIGN = /status of (401|403|429)/;
+/* these sections are about the rules being on, so they are, also in a run on trial */
+const rulesWere = () => ARGS.indexOf('--trial') < 0;
+const addOn = (title, fn) => add(title, async () => { await rulesOn(true); try { await fn(); } finally { await rulesOn(rulesWere()); } });
+const hubDo = async (act, body) => { const r = await broker.api('/hub/users/' + act, { method: 'POST', body: body, token: live.hubToken(live.hubSession(CTO.email, CTO.orgRole), HUB_SECRET) }); if (r.status !== 200) throw new Error('/hub/users/' + act + ' -> ' + r.status + ' ' + r.text.slice(0, 200)); return r.body; };
+const askHistory = (path, who) => broker.api(path, { headers: broker.signed(who) });
+const WHO_OBJ = 'OBJ-EL-2026Q4-01', WHO_KR = 'KR-EL-2026Q4-01-2';
+const elDoc = async () => (await broker.get('EXEC-DIV-EL')).doc, elKr = async () => (await elDoc()).keyResults.find((k) => k.id === WHO_KR);
+const setKr2 = async (r, v) => { if (!(await r.page.getByLabel('Progress of KR2', { exact: true }).count())) await r.page.locator('[data-k="' + WHO_KR + '"] button.kr-main').click(); await r.page.getByLabel('Progress of KR2', { exact: true }).fill(String(v)); };
+/* the dialog is on the screen, whole, and in front: what a person could read and use */
+const inView = (loc) => loc.evaluate((e) => { const b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && e.contains(t); });
+
+addOn('Who is saving: nobody signed in, so the page is view only until someone signs in on it; then it saves in that name, and the next page is signed in too', async () => {
+  await setPeople({ [LEAD.email]: { pin: '246810' } });
+  const r = await page(FILES.execution + '?objective=' + WHO_OBJ + '&tab=krs', { hubSession: null });
+  try {
+    await waitText(r, 'View only: this page isn’t signed in to the Hub.');
+    T.eq('no way to change anything yet', [await r.page.getByRole('button', { name: 'End objective', exact: true }).count(), await r.page.locator('[data-k="act-last"]').count()], [0, 0]);
+    await r.page.getByRole('button', { name: 'Sign in to make changes', exact: true }).click();
+    const d = r.page.getByRole('dialog', { name: 'Sign in to make changes' });
+    await d.waitFor();
+    T.ok(await inView(d), 'the dialog is whole on the screen, in front');
+    T.eq('the cursor is in Email', await r.page.evaluate(() => (document.activeElement || {}).type), 'email');
+    await d.getByLabel('Email').fill(LEAD.email);
+    await d.getByLabel('PIN').fill('000000');
+    await d.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await d.getByText('Email or PIN is incorrect. 4 more tries, then a 15-minute wait.').waitFor({ timeout: 10000 });
+    await d.getByLabel('PIN').fill('246810');
+    await d.getByLabel('PIN').press('Enter');
+    await waitText(r, 'Signed in as Toru Hayashi.');
+    T.eq('the dialog and the banner are gone', [await d.count(), await r.page.locator('[data-k="signed-out"]').count()], [0, 0]);
+    const h = await r.page.evaluate(() => JSON.parse(localStorage.getItem('hub_session_v1')));
+    T.eq('the Hub’s own record, with no PIN in it', [h.email, h.orgRole, h.leadDivisions, typeof h.token, h.expiresAt - h.issuedAt, JSON.stringify(h).includes('246810')], [LEAD.email, 'lead', ['DIV-EL'], 'string', 30 * 86400000, false]);
+    await setKr2(r, 66);
+    await live.waitFor(async () => (await elKr()).progress === 66, { timeout: 10000, what: 'the progress on the broker' });
+    const of = (await askHistory('/activity/of?ref=' + WHO_OBJ)).body;
+    T.eq('kept in Toru’s name, from Execution', [of.saves[0].by, of.saves[0].app, of.saves[0].kind], [LEAD.email, 'exec', 'save']);
+    await waitText(r, 'You changed it just now');
+    /* the next page in this browser: signed in, with nothing to ask */
+    const p2 = await r.ctx.newPage();
+    await p2.goto(site.url(FILES.mine), { waitUntil: 'load' });
+    await p2.waitForFunction(() => document.body.innerText.includes('You changed it'), null, { timeout: 20000 });
+    T.eq('My Projects is signed in too', await p2.locator('[data-k="signed-out"]').count(), 0);
+    T.eq('no errors', clean(r, NO_SIGN), []);
+  } finally { await r.close(); }
+});
+
+addOn('A sign-in that ends with a change on the page: the change waits there, the PIN is asked for, and it saves', async () => {
+  await setPeople({ [LEAD.email]: { pin: '246810' } });
+  const r = await page(FILES.execution + '?objective=' + WHO_OBJ + '&tab=krs', { hubSession: LEAD });
+  try {
+    await waitText(r, 'Loaded ');
+    const was = (await elKr()).progress;
+    await hubDo('reset-pin', { email: LEAD.email, pin: '135791' });          // an admin gives him a new PIN: every sign-in of his ends
+    await setKr2(r, 67);
+    const d = r.page.getByRole('dialog', { name: 'Sign in to save your changes' });
+    await d.waitFor({ timeout: 15000 });
+    T.ok(await inView(d), 'the dialog is whole on the screen, in front');
+    T.eq('his name is there, only the PIN is asked for', [await d.getByText('Toru Hayashi').count(), await d.getByLabel('Email').count(), await r.page.evaluate(() => (document.activeElement || {}).type)], [1, 0, 'password']);
+    T.eq('nothing saved, nothing lost', [(await elKr()).progress, puts(r).map((x) => x.status), await r.page.getByLabel('Progress of KR2', { exact: true }).inputValue()], [was, [401], '67']);
+    await d.getByRole('button', { name: 'Not now', exact: true }).click();
+    await waitText(r, 'What you changed isn’t saved yet: your Hub sign-in has ended.');
+    await r.page.getByRole('button', { name: 'Sign in to save it', exact: true }).click();
+    await d.getByLabel('PIN').fill('135791');
+    await d.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await waitText(r, 'Signed in. What you changed is saved.');
+    T.eq('on the broker', (await elKr()).progress, 67);
+    T.eq('no errors', clean(r, NO_SIGN), []);
+  } finally { await r.close(); }
+});
+
+addOn('A page inside Confluence: it asks for the sign-in there, saves there, and another embedded page is signed in too', async () => {
+  await setPeople({ [LEAD.email]: { pin: '246810' } });
+  const f = path.join(require('os').tmpdir(), 'calm-e2e-wiki.html');
+  fs.writeFileSync(f, '<!doctype html><title>Wiki</title><iframe id="a" style="width:1300px;height:900px" src="' + site.url(FILES.execution + '?objective=' + WHO_OBJ + '&tab=krs') + '"></iframe><iframe id="b" style="width:1300px;height:700px"></iframe>');
+  const host = await live.serve({ files: { 'wiki.html': f } });
+  const r = await live.open(browser, host.url('wiki.html'), { hubSession: null, viewport: { width: 1360, height: 1000 } });
+  try {
+    const a = r.page.frameLocator('#a');
+    await a.getByText('View only: this page isn’t signed in to the Hub.').waitFor({ timeout: 20000 });
+    await a.getByRole('button', { name: 'Sign in to make changes', exact: true }).click();
+    const d = a.getByRole('dialog', { name: 'Sign in to make changes' });
+    T.ok(/so other embedded pages open signed in too/.test(await d.innerText()), 'it says it once covers them all');
+    await d.getByLabel('Email').fill(LEAD.email);
+    await d.getByLabel('PIN').fill('246810');
+    await d.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await a.getByText('Signed in as Toru Hayashi.').waitFor({ timeout: 15000 });
+    await a.locator('[data-k="' + WHO_KR + '"] button.kr-main').click();
+    await a.getByLabel('Progress of KR2', { exact: true }).fill('68');
+    await live.waitFor(async () => (await elKr()).progress === 68, { timeout: 10000, what: 'the embedded page’s save' });
+    await r.page.evaluate((u) => { document.getElementById('b').src = u; }, site.url(FILES.mine));
+    const b = r.page.frameLocator('#b');
+    await b.getByText('You changed it').first().waitFor({ timeout: 20000 });
+    T.eq('the second one asks for nothing', await b.locator('[data-k="signed-out"]').count(), 0);
+  } finally { await r.close(); await host.close(); }
+});
+
+addOn('A change the broker turns down: Toru’s role changes while he works; what he may no longer do goes back and is said, his other change is saved', async () => {
+  await broker.saveAs('portfolio', (P) => { P.objectives.find((o) => o.id === WHO_OBJ).owner = [PRIYA.email]; });
+  const r = await page(FILES.execution + '?objective=' + WHO_OBJ + '&tab=krs', { hubSession: LEAD });
+  try {
+    await waitText(r, 'Loaded ');
+    await hubDo('edit', { email: LEAD.email, role: 'user', orgRole: 'ic', leadDivisions: [], leadUnits: [] });
+    await goOffline(r);
+    await setKr2(r, 69);
+    await r.page.waitForTimeout(1200);                       // a step of its own
+    await r.page.getByRole('button', { name: 'End objective', exact: true }).first().click();
+    const ed = r.page.locator('aside[aria-label="Editor"]');
+    await ed.getByRole('radio', { name: /^Abandoned/ }).click();
+    await ed.getByRole('button', { name: 'End objective', exact: true }).click();
+    await goOnline(r);
+    await waitText(r, 'One of your changes wasn’t saved', 40000);
+    T.eq('said: what, who may, and what the Hub has him as now', await noteLines(r), ['One of your changes wasn’t saved Qualify the 10-cell short stack for durability testing You ended it as abandoned. Only its owners, its division’s lead, the CTO and the CEO can end an objective, and the Hub has you as an engineer now. It’s open again here. Your other change is saved.']);
+    const d = await elDoc();
+    T.eq('on the broker: the progress, and the objective open', [d.keyResults.find((k) => k.id === WHO_KR).progress, (d.objectiveState || []).length], [69, 0]);
+    T.eq('refused once, then the rest saved', puts(r).map((x) => x.status), [403, 200]);
+    T.ok(await waitText(r, 'Saved'), 'and nothing is left to save');
+    T.eq('he no longer sees who changed it', await r.page.locator('[data-k="act-last"]').count(), 0);
+    const no = (await askHistory('/activity?would=1', CTO)).body.saves[0];
+    T.eq('the CTO’s list of what was refused has it', [no.kind, no.by, no.would.map((w) => w.rule)], ['refused', LEAD.email, ['end']]);
+    T.eq('no errors', clean(r, /status of 403|ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|Failed to load resource/), []);
+  } finally { await r.close(); }
+});
+
+add('Who changed what: an objective’s history from three people’s pages; one change put back, a deleted item brought back; one key result’s own; who sees it', async () => {
+  const url = FILES.execution + '?objective=' + WHO_OBJ + '&tab=krs';
+  /* the document as it was before this section: what a put back must come to */
+  const was = await elKr(), list = (r) => r.page.locator('[data-k="act-list"]'), lines = async (r) => (await list(r).locator('.act-l > span').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  const m = await page(FILES.mine + '?quarter=all', { hubSession: LEAD });
+  try {
+    await waitText(m, 'Qualify the 10-cell short stack for durability testing');
+    await m.page.getByRole('button', { name: 'Expand all' }).click();
+    await m.page.getByRole('button', { name: 'Post a reading for H₂ in O₂ after 500 h', exact: true }).first().click();
+    await m.page.getByLabel('New value for H₂ in O₂ after 500 h').fill('0.57');
+    await m.page.getByLabel('New value for H₂ in O₂ after 500 h').press('Enter');
+    await live.waitFor(async () => (await elDoc()).kpiUpdates.some((u) => u.value === 0.57), { timeout: 10000, what: 'Toru’s reading' });
+    T.eq('My Projects: no errors', clean(m), []);
+  } finally { await m.close(); }
+  const p = await page(url, { hubSession: PRIYA });
+  try {
+    await waitText(p, 'Loaded ');
+    T.eq('Priya doesn’t own this one: no line, and the broker says no too', [await p.page.locator('[data-k="act-last"]').count(), (await askHistory('/activity/of?ref=' + WHO_OBJ, PRIYA)).status], [0, 403]);
+    await setKr2(p, 33);
+    await live.waitFor(async () => (await elKr()).progress === 33, { timeout: 10000, what: 'Priya’s 33%' });
+  } finally { await p.close(); }
+  await broker.saveAs('EXEC-DIV-EL', (d) => { d.issues = d.issues.filter((i) => i.iid !== 'i_OBJ-EL-2026Q4-01_1'); }, { as: LEAD, extra: { app: 'exec', sign: 1 } });
+  const r = await page(url);
+  try {
+    await waitText(r, 'Toru changed it just now');
+    await r.page.locator('[data-k="act-last"]').first().click();
+    await list(r).locator('.act-save').first().waitFor({ timeout: 15000 });
+    const top = (await lines(r)).slice(0, 3);
+    T.ok(/^I\d issue deleted “/.test(top[0]) && /^KR2 progress from \d+% to 33% “/.test(top[1]) && /^“H₂ in O₂ after 500 h” new reading, 0\.57%$/.test(top[2]), 'the three, newest first: ' + JSON.stringify(top));
+    T.eq('by whom', (await list(r).locator('.act-who .strong').allInnerTexts()).slice(0, 3), ['Toru Hayashi', 'Priya Natarajan', 'Toru Hayashi']);
+    await r.page.getByRole('button', { name: 'Put back KR2', exact: true }).first().click();
+    const ask = r.page.locator('.act-ask');
+    T.eq('asked first', (await ask.innerText()).replace(/\s+/g, ' ').trim(), 'Progress goes back to ' + was.progress + '%. It’s saved as your change. Put ' + was.progress + '% back Cancel');
+    await ask.getByRole('button', { name: 'Put ' + was.progress + '% back', exact: true }).click();
+    await live.waitFor(async () => (await elKr()).progress === was.progress, { timeout: 10000, what: 'the progress put back' });
+    await live.waitFor(async () => /^KR2 put back: progress from 33% to/.test((await lines(r))[0] || ''), { timeout: 15000, what: 'it on top of the list' });
+    T.eq('kept as the CTO’s, marked as a put back', await askHistory('/activity/of?ref=' + WHO_OBJ).then((x) => [x.body.saves[0].by, x.body.saves[0].note]), [CTO.email, { back: 1 }]);
+    await r.page.getByRole('button', { name: /^Bring back I\d$/ }).first().click();
+    await r.page.locator('.act-ask').getByRole('button', { name: /^Bring .* back$|^Bring it back$/ }).click();
+    await live.waitFor(async () => (await elDoc()).issues.some((i) => i.iid === 'i_OBJ-EL-2026Q4-01_1'), { timeout: 10000, what: 'the issue back' });
+    /* one key result's own, from its menu */
+    await r.page.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await r.page.locator('[data-k="' + WHO_KR + '"]').getByRole('button', { name: /^(More actions|Actions) (for|on) /i }).first().click();
+    await r.page.getByRole('menuitem', { name: 'Activity', exact: true }).click();
+    await r.page.getByText('Activity on KR2').waitFor({ timeout: 10000 });
+    await list(r).locator('.act-save').first().waitFor({ timeout: 15000 });
+    T.ok((await lines(r)).every((t) => /^(Put back: progress |Progress |Reworded)/.test(t)), 'only what happened to it, without its name on each line: ' + JSON.stringify(await lines(r)));
+    T.eq('Execution: no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+
+add('The rules on trial, then on, from Planning: a page nobody is signed in on saves without a name, the CTO finds it, turns the rules on, and it no longer saves', async () => {
+  await rulesOn(false);
+  await setPeople({ [LEAD.email]: { pin: '246810' } });
+  const r = await page(FILES.execution + '?objective=' + WHO_OBJ + '&tab=krs', { hubSession: null });
+  let q = null;
+  try {
+    await waitText(r, 'This page isn’t signed in to the Hub. What you change is saved without your name.');
+    await setKr2(r, 41);
+    await live.waitFor(async () => (await elKr()).progress === 41, { timeout: 10000, what: 'the save with no name' });
+    q = await page(FILES.planning);
+    await q.page.waitForLoadState('networkidle');
+    await q.page.getByRole('button', { name: 'Activity', exact: true }).first().click();
+    const rows = () => q.page.locator('.act-r');
+    await rows().first().waitFor({ timeout: 15000 });
+    T.eq('the CTO’s list: from Execution, nobody signed in', (await rows().first().innerText()).replace(/\s+/g, ' ').replace(/^\S+ [AP]M /, '').trim(), '? Not signed in KR2 progress from 84% to 41% “Validate the accelerated stress-test protocol v2” Qualify the 10-cell short stack for durability testing Execution');
+    await q.page.getByRole('button', { name: /^Would be refused/ }).click();
+    await q.page.getByText('The page wasn’t signed in to the Hub.').first().waitFor({ timeout: 15000 });
+    await q.page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+    await q.page.getByRole('button', { name: 'See the rules', exact: true }).click();
+    await q.page.getByRole('button', { name: 'Turn the rules on', exact: true }).click();
+    await q.page.getByRole('alertdialog', { name: 'Turn the rules on?' }).getByRole('button', { name: 'Turn them on', exact: true }).click();
+    await waitText(q, 'The rules are on.');
+    T.eq('on the broker', (await askHistory('/activity/rules')).body.on, true);
+    await setKr2(r, 42);
+    const d = r.page.getByRole('dialog', { name: 'Sign in to save your changes' });
+    await d.waitFor({ timeout: 15000 });
+    T.eq('the page nobody is signed in on: kept there, asked for a sign-in', (await elKr()).progress, 41);
+    await d.getByLabel('Email').fill(LEAD.email);
+    await d.getByLabel('PIN').fill('246810');
+    await d.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await live.waitFor(async () => (await elKr()).progress === 42, { timeout: 10000, what: 'the save in Toru’s name' });
+    T.eq('Planning: no errors', clean(q), []);
+    T.eq('Execution: no errors', clean(r, NO_SIGN), []);
+  } finally { await r.close(); if (q) await q.close(); await rulesOn(rulesWere()); }
+});
+
+addOn('Random walks as a lead, engineers and Sales, the rules on: the broker turns down nothing the pages let them do', async () => {
+  const SAM = { email: 'sam@celadyne.com', orgRole: 'lead' };
+  let saved = 0;
+  for (const [who, app, q, seed] of [[LEAD, 'execution', '?objective=' + WHO_OBJ + '&tab=krs', 71], [PRIYA, 'execution', '?objective=OBJ-EL-2026Q4-02&tab=gates', 72], [IC, 'execution', '?objective=OBJ-FC-2026Q4-02&tab=risks', 73], [SAM, 'sales', '?tab=krs', 74]]) {
+    const r = await page(FILES[app] + q, { hubSession: who });
+    await r.page.waitForLoadState('networkidle');
+    await walk(r.page, Math.round(STEPS * 0.6), seed);
+    await settled(r);
+    saved += puts(r).filter((x) => x.status === 200).length;
+    T.eq(who.email.split('@')[0] + ' in ' + app + ': nothing turned down', puts(r).filter((x) => x.status === 401 || x.status === 403 || x.status === 503).map((x) => x.path + ' ' + x.status), []);
+    await r.close();
+  }
+  T.ok(saved >= 5, 'and there was something to turn down: ' + saved + ' saves');
 });
 
 add('A phone: Menu slides the live pages’ sidebar over the page, and picking an objective closes it', async () => {
@@ -6773,7 +7013,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 22: Close a quarter, and continue what’s left. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 22: closing a quarter)');
+    T.ok(await has(r, 'Updated December 22: See who changed what, and put it back. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 22: who changed what)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
@@ -7372,12 +7612,22 @@ add('Pages first: the new pages work with the broker from before the patch', asy
       T.ok(r.log.broker.some((x) => x.path === '/state/portfolio' && x.status === 200), app + ': loads from the old broker');
       /* the broker from before November 9 has no Orders document: its 404 is expected and the page carries on without it
          (Product spec doesn't load it) */
-      if (app !== 'spec') T.ok(r.log.broker.some((x) => x.path === '/state/orders' && x.status === 404), app + ': no Orders document on the old broker (404)');
-      T.eq(app + ': no errors', clean(r, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/state\/orders\)$/), []);
+      T.ok(r.log.broker.some((x) => x.path === '/who' && x.status === 404) || r.log.failed.some((x) => /\/who /.test(x)), app + ': asks who is signed in, which it can’t say');
+      T.eq(app + ': no errors', clean(r, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/(state\/orders|who)\)$|\/who' from origin .* has been blocked by CORS policy|net::ERR_FAILED \(http:\/\/[^)]*\/who\)|status of (404|503) \([^)]*\) \(http:\/\/[^)]*\/backups\)$/), []);
       await r.close();
     }
+    /* a broker that can't sign anyone in from here: nothing about signing in or the history, and an embedded Planning
+       links to the full page as before (December 22) */
+    const f = path.join(require('os').tmpdir(), 'calm-e2e-old-wiki.html');
+    fs.writeFileSync(f, '<!doctype html><title>Wiki</title><iframe id="f" style="width:1300px;height:800px" src="' + oldSite.url(FILES.planning + '?tab=gantt') + '"></iframe>');
+    const host = await live.serve({ files: { 'wiki.html': f }, broker: oldBroker }), w = await live.open(browser, host.url('wiki.html'), { hubSession: null, token: oldBroker.token });
+    const a = w.page.frameLocator('#f').getByRole('link', { name: 'Open the full page to edit' });
+    await a.waitFor({ timeout: 20000 });
+    T.eq('Planning inside Confluence: a link to the full page, in a new tab', [await a.getAttribute('target'), /planning_app\.html\?tab=gantt$/.test(await a.getAttribute('href')), await w.page.frameLocator('#f').locator('[data-k="signed-out"]').count()], ['_blank', true, 0]);
+    await w.close(); await host.close();
     const r = await live.open(browser, oldSite.url(FILES.execution + '?objective=OBJ-EL-2026Q4-01'), { hubSession: CTO, token: oldBroker.token });
     await waitText(r, 'Loaded Electrolyzer.');
+    T.eq('no history line, no sign-in banner', [await r.page.locator('[data-k="act-last"]').count(), await r.page.locator('[data-k="signed-out"]').count()], [0, 0]);
     await r.page.getByRole('button', { name: 'End objective' }).first().click();
     await r.page.locator('aside[aria-label="Editor"] .sh-foot').getByRole('button', { name: 'End objective' }).click();
     await live.waitFor(async () => r.log.broker.some((x) => x.method === 'PUT' && x.status === 200), { timeout: 10000, what: 'a save accepted by the old broker' });
@@ -7393,6 +7643,9 @@ add('Pages first: the new pages work with the broker from before the patch', asy
   broker = await live.startBroker({ seed: 'sample', env: { USAGE_DB: path.join(USAGE_DIR, 'usage.db'), USAGE_KEY: USAGE_KEY, USAGE_POST_TOKEN: USAGE_POST,
     SIGNIN_TOKEN: SIGNIN_TOKEN, HUB_SESSION_SECRET: HUB_SECRET, HUB_CONFIG_BIN: HUB_SETTINGS_BIN, RAILWAY_VOLUME_MOUNT_PATH: USAGE_DIR } });
   await firstNights();
+  /* who may change what (December 22): the rules are on from the start, so every section also shows that nothing a page
+     lets someone do is turned down by the broker (--trial: as they are the day the broker is deployed) */
+  if (rulesWere()) await rulesOn(true);
   site = await live.serve({ files: Object.fromEntries(Object.values(FILES).concat(['version.json']).map((f) => [f, path.join(PAGES, f)])
     .concat(Object.keys(PRACTICE_OF).map((a) => ['practice/' + FILES[a], path.join(PAGES, 'practice', FILES[a])]))) });
   browser = await live.chromium.launch();

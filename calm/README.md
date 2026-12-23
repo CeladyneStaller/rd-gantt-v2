@@ -96,6 +96,13 @@ a real broker on this machine are described in `test/live/README.md`.
   (`broker/backup_store.py`, `broker/backup_routes.py`; `broker/README.md` says how to turn them on). Planning's Settings
   lists them for the CTO and the CEO, says what putting a document back would change (`SAFE.swap`), and asks the broker to
   do it; the page never writes the document itself. Its Overview says so when a night is missing.
+- Who changed what (December 22, `mods/act`, claude/who-changed-what.md): the broker keeps every save with who made it and
+  what it changed (`broker/activity_store.py`). A line under an objective's title, on an order's sheet and in Planning's
+  editors opens its history, and one change can be put back, or something deleted brought back. An objective's owners, its
+  division's lead, the CTO and the CEO see it; Planning's Activity lists everything for the CTO and the CEO.
+- Who may change what (December 22, `kit/who.js`, `broker/activity_rules.py`): every save carries the person's Hub sign-in
+  and the broker checks each change against the rules the pages follow, on trial until the CTO or the CEO turns them on in
+  Planning's Settings. A page asks for the PIN where the person is, and takes back only what was turned down.
 - At 900 px and under the sidebar slides over the page from Menu; at 640 px and under the bar is one row, and Planning's
   filters and chart tools fold (December 22). Tables scroll in boxes of their own, so no page runs wider than the screen;
   up to 1,100 px every table that doesn't fit does, and up to 1,340 px the widest (`.tx.mid`).

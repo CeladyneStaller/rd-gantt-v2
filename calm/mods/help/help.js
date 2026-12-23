@@ -13,6 +13,9 @@ HELP.words({
   'ui.menuClose': { label: 'Close sidebar', does: 'Slide the sidebar away again.' },
   'ui.find': { label: 'Search', does: 'Open the search under the bar, or close it.' },
   /* two people in one place, and a newer version of the page (December 21, kit/part-notices.html, part-changed.html, part-newver.html) */
+  'ui.signin': { label: 'Sign in', does: 'Asks for your Hub PIN here, without leaving the page. What you change is then saved in your name.' },
+  'ui.signGo': { label: 'Sign in', does: 'Signs this browser in to the Hub. What was waiting on the page is saved.', off: 'The broker is checking your PIN.' },
+  'ui.signLater': { label: 'Not now', does: 'Close this without signing in. What you changed stays on the page, not saved yet.' },
   'ui.noticeClose': { label: 'Close', does: 'Hide this message. What it lists stays as it is.' },
   'ui.noticeAct': { label: 'Put theirs back, delete it anyway, or revise the plan', does: 'Do what the button says about that line: put the other person’s value back, delete it anyway, or open the revision with your change filled in.' },
   'ui.useTheirs': { label: 'Use theirs', does: 'Take what someone else saved while this panel was open, in place of what you typed.' },

@@ -328,6 +328,7 @@ def build(app, publish=False):
         '/* ================= kit/okr.js */\n' + read('kit/okr.js'),
         '/* ================= kit/repair.js */\n' + read('kit/repair.js'),
         '/* ================= kit/net.js */\n' + read('kit/net.js'),
+        '/* ================= kit/who.js */\n' + read('kit/who.js'),
         '/* ================= kit/version.js */\n' + read('kit/version.js'),
         '/* ================= kit/load.js */\n' + read('kit/load.js'),
         '/* ================= kit/usage.js */\n' + read('kit/usage.js'),

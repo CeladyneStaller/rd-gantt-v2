@@ -274,13 +274,18 @@ app.include_router(hub_router)
 from backup_routes import backup_router
 import backup_routes
 app.include_router(backup_router)
+# who changed what, and who may (December 22, 2026): every save checked and kept. activity_routes.py, activity_rules.py,
+# activity_store.py
+from activity_routes import activity_router
+import activity_routes
+app.include_router(activity_router)
 
 _origins = [o.strip() for o in _env('ALLOWED_ORIGINS').split(',') if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins or ['*'] or ["https://celadynestaller.github.io"],
     allow_methods=['GET', 'PUT', 'POST', 'PATCH', 'OPTIONS'],
-    # X-Hub-Session: the person's Hub sign-in, which the backups' routes check (backup_routes.py)
+    # X-Hub-Session: the person's Hub sign-in, which every save (activity_routes.py) and the backups' routes check
     allow_headers=['Authorization', 'Content-Type', 'If-Match', 'X-Hub-Session'],
     expose_headers=['ETag'],
     # how long a browser may reuse a preflight's answer: 2 hours, Chrome's limit (December 9,
@@ -309,6 +314,7 @@ def health():
         'signin': auth_routes.configured(),
         'hub': {'signin': hub_routes.configured(), 'settings': bool(_env('HUB_CONFIG_BIN'))},
         'backups': backup_routes.health(),
+        'activity': activity_routes.health(),
     }
 
 

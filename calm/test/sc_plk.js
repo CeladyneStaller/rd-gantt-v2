@@ -247,7 +247,7 @@ function execution() {
   s.step('locked: plan edits go; check-ins, readings and Connect data stay', () => {
     krTab(); nav({ objId: EL1, tab: 'krs', kr_open: { [KR1]: true, [KR2]: true, [KR3]: true } });
     s.ok(!s.has('Add key result'), 'no Add key result');
-    s.eq('KR1’s menu: Connect data only', (s.click('Actions for KR1'), s.all((el) => el.attrs.role === 'menuitem', { within: 'Actions for KR1' }).map(textOf)), ['Connect data']);
+    s.eq('KR1’s menu: its history and Connect data only', (s.click('Actions for KR1'), s.all((el) => el.attrs.role === 'menuitem', { within: 'Actions for KR1' }).map(textOf)), ['Activity', 'Connect data']);
     s.c.closeMenus(); s.render();
     s.ok(!s.has('Edit', { tag: 'button', within: 'kr-panel' }), 'no Edit under a key result');
     s.ok(!s.has('High-frequency resistance', { tag: 'button' }), 'a KPI’s name no longer opens its editor');
@@ -263,7 +263,7 @@ function execution() {
     const g = gate('Durability screen, 500 h');
     s.eq('a gate: no plan edits, Mark complete and Connect data stay', [g.canEdit, g.hasMenu, g.canMark], [false, true, true]);
     s.click(g.menuLabel);
-    s.eq('its menu', s.all((el) => el.attrs.role === 'menuitem', { within: g.menuLabel }).map(textOf), ['Connect data']);
+    s.eq('its menu', s.all((el) => el.attrs.role === 'menuitem', { within: g.menuLabel }).map(textOf), ['Connect data', 'Activity']);
     s.c.closeMenus(); s.render();
     s.click('Durability screen, 500 h', { tag: 'button' });
     const e = s.vals.gates.shEdit;
@@ -380,6 +380,11 @@ function execution() {
     s.click('Plan history', { within: 'Key results' });
     s.click('Close', { within: 'Editor' });
     s.eq('closed', sheetKind(), '');
+    s.click('key:act.open'); s.click('key:act.compare', { nth: 0 });      // from what changed on the objective (December 22)
+    s.eq('opened from there', sheetKind(), 'plk.hist');
+    s.click('Back', { within: 'Editor' });
+    s.eq('Back goes there', sheetKind(), 'act.list');
+    s.c.closeAllSheets(); s.render();
     gatesTab();
     s.eq('Execution’s Plan history under the gates is the same history', s.vals.gates.hist.rows.map((r) => [r.v, r.tag]), [['v4', 'Key results, live'], ['v3', 'Locked'], ['v2', 'Stage-gates'], ['v1', 'Original']]);
     s.clean('history');

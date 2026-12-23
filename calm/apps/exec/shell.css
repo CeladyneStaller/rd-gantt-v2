@@ -34,6 +34,7 @@
 
 /* objective head */
 .shl-title{align-items:baseline}
+[data-k="objective-head"]>.row.top>.col.grow{flex:1 1 420px}
 .shl-meta{gap:6px 18px;align-items:center;font-size:13px}
 .shl-meta svg{color:var(--faint)}
 .shl-ink{color:var(--ink-2)}

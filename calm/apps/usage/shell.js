@@ -358,6 +358,7 @@ function usLostWhy(a) {
   const by = a.lostBy || {}, out = [];
   if (by.conflict) out.push(by.conflict + ': someone else had just deleted, locked or ended what was being changed');
   if (by.outdated) out.push(by.outdated + ': the page was out of date');
+  if (by.rule) out.push(by.rule + ': the person may not make that change');
   return out.length ? out.join('. ') : 'Every change was saved';
 }
 function usNiceMax(m) { const steps = [4, 8, 10, 20, 30, 40, 60, 80, 100, 150, 200, 300, 400, 600, 800, 1000]; return steps.find((s) => s >= m * 1.15) || Math.ceil(m * 1.2); }

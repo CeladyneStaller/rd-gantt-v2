@@ -1,7 +1,10 @@
 /* Every Calm suite against the sample boards (build them first: python build.py). Cross-platform twin of
    run_all.sh, used by the repo's sweep.py.
 
-     node test/run_all.js [buildDir]        (default out)
+     node test/run_all.js [buildDir] [--rules]        (default out)
+
+   --rules: every change they make by clicking is also put to the broker's rules, as the person who made it, and what the
+   broker would turn down is listed and fails the run (test/rules_rec.js).
 
    Prints one line per suite, then "<N> calm assertions green" when everything passed (the phrase sweep.py
    counts), or "<N> passed, <M> failed" and exit code 1. */
@@ -10,7 +13,8 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIR = (process.argv[2] || 'out').replace(/[\\/]+$/, '');
+const DIR = (process.argv.slice(2).find((a) => !/^--/.test(a)) || 'out').replace(/[\\/]+$/, '');
+const RULES = process.argv.indexOf('--rules') > 0 ? fs.mkdtempSync(path.join(require('os').tmpdir(), 'calm-rules-')) : '';
 const B = (name) => path.join(DIR, name);
 const SUITES = [];
 ['sc_shell', 'sc_kr', 'sc_kpi', 'sc_pull', 'sc_gates', 'sc_kb', 'sc_fmea', 'sc_exp', 'sc_initm', 'sc_review', 'sc_views'].forEach((t) => {
@@ -28,6 +32,8 @@ SUITES.push(['quarter.js', '']);   // closing a quarter (December 22): what goes
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_quarter.js', B(b + '.dc.html')]); });   // and its screens: the sheet, both objectives' pages, who may, two people at once
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_menu.js', B(b + '.dc.html')]); });   // small screens: the sidebar over the page, a phone's folds, tables in boxes (their look: browser_small.js)
 SUITES.push(['sc_backups.js', B('Plan-A.dc.html')]);   // the nightly backups in Planning (December 22): Settings, the list, one of them, putting back and undoing it
+SUITES.push(['rules.js', B('Main.dc.html')], ['act.js', B('Main.dc.html')]);   // who changed what (December 22; N-4): the broker's rules against the pages' own; the history's words on what the broker keeps, put back and brought back
+['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_act.js', B(b + '.dc.html')]); });   // and its screens
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
 SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what the scores leave out (December 4)
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens
@@ -64,7 +70,7 @@ SUITES.push(['ptype.js', '']);   // product types by model: a model's type, a li
 ['Plan-A', 'Sales-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptype.js', B(b + '.dc.html')]); });   // and their screens
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_plk.js', B(b + '.dc.html')]); });   // the plan lock: its rules, then every board (December 8)
 ['Main', 'Sales-A'].forEach((b) => { SUITES.push(['sc_revise.js', B(b + '.dc.html')]); });   // Revise plan's draft: targets, details, commitments; the lock's scope (December 21)
-['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js', 'sc_load_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
+['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js', 'sc_load_live.js', 'sc_who_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
 
 const LIMIT = Math.max(2, Math.min(8, require('os').cpus().length));
 let pass = 0, fail = 0, bad = 0, i = 0, running = 0;
@@ -74,7 +80,7 @@ function runOne(k) {
   const [t, arg] = SUITES[k];
   running++;
   const args = [path.join('test', t)].concat(arg ? [arg] : []);
-  execFile(process.execPath, args, { cwd: ROOT, maxBuffer: 1 << 26, timeout: 600000 }, (err, stdout, stderr) => {
+  execFile(process.execPath, args, { cwd: ROOT, maxBuffer: 1 << 26, timeout: 600000, env: RULES ? Object.assign({}, process.env, { RD_RULES_DIR: RULES }) : process.env }, (err, stdout, stderr) => {
     running--;
     const out = String(stdout || '') + String(stderr || '');
     const lines = out.trim().split('\n');
@@ -96,6 +102,12 @@ function next() {
   while (running < LIMIT && i < SUITES.length) runOne(i++);
   if (running === 0 && i >= SUITES.length) {
     results.forEach((l) => console.log(l));
+    if (RULES) {
+      const r = require('child_process').spawnSync(process.env.RD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-B', path.join(__dirname, 'rules_rec.py'), 'report', RULES], { encoding: 'utf8' });
+      console.log(String(r.stdout + r.stderr).trim());
+      fs.rmSync(RULES, { recursive: true, force: true });
+      if (r.status) { bad++; fail++; }
+    }
     if (bad) { console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; }
     else console.log(pass + ' calm assertions green');
   }

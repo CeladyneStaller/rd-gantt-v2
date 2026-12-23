@@ -103,7 +103,7 @@ try:
     eq(T.post("/usage", json=batch([[D0, "open", "", "", 1]])).status_code, 401, "POST /usage without the broker token: 401")
     eq(T.post("/usage", json=batch([[D0, "open", "", "", 1]]), headers=UKEY).status_code, 401, "POST /usage with the usage key instead: 401")
     r = T.post("/usage", json=batch([[D0, "open", "", "gates", 1], [D0, "tab", "gates", "gates", 2], [D0, "sheet", "gates.revise", "gates", 1],
-                                     [D0, "save", "exec", "gates", 3], [D0, "refused", "conflict", "gates", 1], [D0, "active", "", "gates", 7]]),
+                                     [D0, "save", "exec", "gates", 3], [D0, "refused", "conflict", "gates", 1], [D0, "refused", "rule", "gates", 2], [D0, "refused", "signin", "gates", 1], [D0, "active", "", "gates", 7]]),
                headers=AUTH)
     eq(r.status_code, 204, "a page's counts: 204")
     ok(os.path.exists(DB), "the store's file is made on the first write")
@@ -111,9 +111,9 @@ try:
     eq(r.status_code, 200, "GET /usage/days with the usage key: 200")
     j = r.json()
     eq(j["cols"], ["day", "email", "app", "kind", "key", "tab", "src", "dev", "n"], "the columns")
-    eq(len(j["rows"]), 6, "six rows kept")
+    eq(len(j["rows"]), 8, "eight rows kept")
     got = {(x[3], x[4]): x[8] for x in j["rows"]}
-    eq(got, {("open", ""): 1, ("tab", "gates"): 2, ("sheet", "gates.revise"): 1, ("save", "exec"): 3, ("refused", "conflict"): 1, ("active", ""): 7},
+    eq(got, {("open", ""): 1, ("tab", "gates"): 2, ("sheet", "gates.revise"): 1, ("save", "exec"): 3, ("refused", "conflict"): 1, ("refused", "rule"): 2, ("refused", "signin"): 1, ("active", ""): 7},
        "each kind with its count")
     ok(all(x[0] == D0 and x[1] == "toru@celadyne.com" and x[2] == "exec" and x[5] == "gates" and x[6] == "direct" and x[7] == "desktop"
            for x in j["rows"]), "day, person, app, tab, where and device on every row")

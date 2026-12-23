@@ -145,12 +145,12 @@ function checks(U) {
   eq('weekly people in an app, 12 weeks', ex.weekly.slice(-3), [2, 1, 1]);
   eq('the first day an app has rows', [od.first, ap.find((a) => a.app === 'sales').first], ['2026-11-20', null]);
 
-  /* ---- not saved (December 21): a change someone else's stopped, or a page out of date; not one refused offline, which is
-     saved later, nor Planning's and Orders' conflicts from before safe saving, which merged and lost nothing */
+  /* ---- not saved (December 21): a change someone else's stopped, a page out of date, or (December 22) one a rule turned
+     down; not one refused offline or for want of a sign-in, which is saved later, nor Planning's and Orders' conflicts from before safe saving, which merged and lost nothing */
   const no = (app, key, day, n) => ({ day: day, email: 'toru@celadyne.com', app: app, kind: 'refused', key: key, tab: '', src: 'direct', dev: 'desktop', n: n });
   const lostOf = (list, from, to) => { const a = U.apps(list, ps, '2026-12-28', from, to), t = U.totals(list, ps, from, to); return [t.lost].concat(['exec', 'plan', 'orders'].map((k) => a.find((x) => x.app === k).lost), [a.find((x) => x.app === 'exec').lostBy]); };
-  const L = [no('exec', 'conflict', '2026-12-24', 2), no('exec', 'outdated', '2026-12-24', 1), no('exec', 'offline', '2026-12-24', 5), no('plan', 'conflict', '2026-12-24', 1), no('orders', 'conflict', '2026-12-21', 4), no('plan', 'conflict', '2026-12-21', 3), no('exec', 'conflict', '2026-12-21', 6)];
-  eq('not saved, in all and by app, with why', lostOf(L, '2026-12-22', '2026-12-28'), [4, 3, 1, 0, { conflict: 2, outdated: 1 }]);
+  const L = [no('exec', 'conflict', '2026-12-24', 2), no('exec', 'outdated', '2026-12-24', 1), no('exec', 'offline', '2026-12-24', 5), no('exec', 'signin', '2026-12-24', 4), no('exec', 'rule', '2026-12-24', 3), no('plan', 'conflict', '2026-12-24', 1), no('orders', 'conflict', '2026-12-21', 4), no('plan', 'conflict', '2026-12-21', 3), no('exec', 'conflict', '2026-12-21', 6)];
+  eq('not saved, in all and by app, with why', lostOf(L, '2026-12-22', '2026-12-28'), [7, 6, 1, 0, { conflict: 2, outdated: 1, rule: 3 }]);
   eq('before safe saving: Execution’s were real, Planning’s and Orders’ merged', lostOf(L, '2026-12-15', '2026-12-21').slice(0, 4), [6, 6, 0, 0]);
 
   /* ---- gone quiet */
@@ -404,7 +404,7 @@ const shellSrc = (a) => fs.readFileSync(path.join(ROOT, 'apps', a === 'sales' ? 
 const execTabs = /const SHELL_TABS = \[([\s\S]*?)\]\.concat/.exec(shellSrc('exec'))[1].match(/\['([a-z]+)', '([^']+)'\]/g).map((x) => x.match(/'([a-z]+)', '([^']+)'/).slice(1));
 eq('Execution\'s tabs as in its shell', U.TABS.exec, execTabs.concat([['exp', 'Experiments']]));
 eq('Sales\' tabs: no Experiments', U.TABS.sales, execTabs);
-eq('Planning\'s tabs as in its shell', U.TABS.plan, JSON.parse(/const PLAN_TABS = (\[.*?\]);/.exec(shellSrc('plan'))[1].replace(/'/g, '"')));
+eq('Planning\'s tabs as in its shell, and Activity, which only the CTO and the CEO have', U.TABS.plan, JSON.parse(/const PLAN_TABS = (\[.*?\]);/.exec(shellSrc('plan'))[1].replace(/'/g, '"')).concat([JSON.parse(/PLAN_TABS\.concat\(\[(\[.*?\])\]\)/.exec(shellSrc('plan'))[1].replace(/'/g, '"'))]));
 const kinds = JSON.parse(/const OA_KINDS = (\[.*?\]);/.exec(shellSrc('orders'))[1].replace(/'/g, '"'));
 eq('Orders\' type pages are tabs', kinds.every((k) => U.TABS.orders.some((t) => t[0] === k)), true);
 let code = '';

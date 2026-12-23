@@ -1,0 +1,15 @@
+<!-- signing in to the Hub without leaving the page (December 22, W-1 A; kit/who.js) -->
+<sc-if value="{{ui.sign}}" hint-placeholder-val="{{false}}">
+  <button data-help="ui.signLater" class="dlg-scrim" type="button" tabIndex="-1" aria-label="{{ui.sign.laterLabel}}" onClick="{{ui.sign.later}}"></button>
+  <div class="signin" role="dialog" aria-modal="true" aria-label="{{ui.sign.title}}" data-k="sign">
+    <h2>{{ui.sign.title}}</h2>
+    <div class="muted">{{ui.sign.body}}</div>
+    <sc-if value="{{ui.sign.fixed}}" hint-placeholder-val="{{true}}"><div class="signin-me"><span class="avatar" aria-hidden="true">{{ui.sign.initials}}</span><span class="col g2"><span class="strong">{{ui.sign.name}}</span><span class="sub">{{ui.sign.email}}</span></span></div>
+      <label class="fld">PIN<input class="in" type="password" inputMode="numeric" autoComplete="current-password" value="{{ui.sign.pin}}" onChange="{{ui.sign.onPin}}" onKeyDown="{{ui.sign.key}}" autoFocus=""></label></sc-if>
+    <sc-if value="{{ui.sign.ask}}" hint-placeholder-val="{{false}}"><label class="fld">Email<input class="in" type="email" autoComplete="username" value="{{ui.sign.email}}" onChange="{{ui.sign.onEmail}}" onKeyDown="{{ui.sign.key}}" autoFocus=""></label>
+      <label class="fld">PIN<input class="in" type="password" inputMode="numeric" autoComplete="current-password" value="{{ui.sign.pin}}" onChange="{{ui.sign.onPin}}" onKeyDown="{{ui.sign.key}}"></label></sc-if>
+    <sc-if value="{{ui.sign.hasErr}}" hint-placeholder-val="{{false}}"><div class="err" role="alert">{{ui.sign.err}}</div></sc-if>
+    <label class="check"><input class="cb" type="checkbox" checked="{{ui.sign.remember}}" onChange="{{ui.sign.onRemember}}">Remember this device for 30 days</label>
+    <div class="row"><button data-help="ui.signGo" class="btn pri grow" type="button" disabled="{{ui.sign.busy}}" data-k="sign-go" onClick="{{ui.sign.go}}">{{ui.sign.goLabel}}</button><button data-help="ui.signLater" class="btn q" type="button" onClick="{{ui.sign.later}}">{{ui.sign.laterLabel}}</button></div>
+  </div>
+</sc-if>

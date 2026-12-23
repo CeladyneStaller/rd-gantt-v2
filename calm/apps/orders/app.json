@@ -17,7 +17,8 @@
     "help",
     "gates",
     "ord",
-    "plk"
+    "plk", "act"
   ],
-  "flags": []
+  "flags": [],
+  "help": true
 }

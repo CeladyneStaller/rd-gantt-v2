@@ -149,6 +149,7 @@
 <!--@if exec-->
                     <button data-help="gates.connect" class="mi" type="button" role="menuitem" onClick="{{g.connect}}">Connect data</button>
 <!--@endif-->
+<!--@include mods/act/part-item-text.html AT=g.activity-->
 <sc-if value="{{g.canEdit}}" hint-placeholder-val="{{true}}"><div class="msep"></div>
 <button data-help="gates.del" class="mi bad" type="button" role="menuitem" onClick="{{g.del}}">Delete gate</button></sc-if>
                   </div>

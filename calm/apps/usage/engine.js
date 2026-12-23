@@ -31,19 +31,19 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc'],
-    sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc'],
-    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc', 'bak'],
+    exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc', 'act'],
+    sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc', 'act'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc', 'bak', 'act'],
     spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
-    mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk'],
-    orders: ['help', 'gates', 'ord', 'plk'],
+    mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk', 'act'],
+    orders: ['help', 'gates', 'ord', 'plk', 'act'],
     portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
   const TABS = {
     exec: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log'], ['exp', 'Experiments']],
     sales: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log']],
-    plan: [['overview', 'Overview'], ['structure', 'Structure'], ['gantt', 'Gantt'], ['milestones', 'Milestones']],
+    plan: [['overview', 'Overview'], ['structure', 'Structure'], ['gantt', 'Gantt'], ['milestones', 'Milestones'], ['activity', 'Activity']],
     mine: [['mine', 'My Projects'], ['owned', 'Owned Projects'], ['team', 'Team Projects']],
     orders: [['overview', 'Overview'], ['table', 'Ordered and shipped'], ['ship', 'Ship Out Samples'], ['membrane', 'Membrane'], ['ccm', 'CCM'],
       ['uccm', 'Unitized CCM'], ['mea', 'MEA'], ['stack', 'Stack'], ['system', 'System'], ['settings', 'Settings']],
@@ -71,7 +71,7 @@ const USG = (function () {
     'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'pex.dlg': 'Export image', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
-    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter', 'bak.list': 'Backups', 'bak.copy': 'Open a backup',
+    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter', 'bak.list': 'Backups', 'bak.copy': 'Open a backup', 'act.list': 'Who changed what', 'act.rules': 'Who may change what',
     'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
     'help.main': 'Help',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
@@ -273,10 +273,11 @@ const USG = (function () {
   }
 
   /* a change a page couldn't save (December 21): someone else had deleted, locked or ended what it changed ('conflict'), or
-     the page was out of date ('outdated'). One refused while offline is saved later, so it isn't one. Until safe saving,
+     the page was out of date ('outdated'), or a rule turned it down ('rule', December 22: who may change what). One refused
+     while offline, or for want of a sign-in ('signin'), is saved later, so it isn't one. Until safe saving,
      Planning and Orders counted a conflict for every save that met another and merged, which lost nothing */
   const SAFE_SINCE = '2026-12-22';
-  function lost(r) { return r.kind === 'refused' && (r.key === 'outdated' || (r.key === 'conflict' && !(r.day < SAFE_SINCE && (r.app === 'plan' || r.app === 'orders')))); }
+  function lost(r) { return r.kind === 'refused' && (r.key === 'outdated' || r.key === 'rule' || (r.key === 'conflict' && !(r.day < SAFE_SINCE && (r.app === 'plan' || r.app === 'orders')))); }
   /* per person and day: active minutes, saves, opens, and the same per app */
   function daily(rs, who) {
     const m = {};

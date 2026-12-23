@@ -252,6 +252,7 @@ class Component extends DCLogic {
       save: { state: 'saved', at: this.D.nowMs },
       sim: { offline: false, hub: true },
       ro: false,              // read-only preview
+      roWho: false, signin: null,   // read-only because nobody is signed in here; the sign-in being typed (kit/who.js)
       theme: 'light',         // 'light' | 'dark' | 'system'; light until a choice is saved (decided October 14; 'Match system' follows the OS)
       q: '', searchOpen: false,
       settings: false,
@@ -315,7 +316,7 @@ class Component extends DCLogic {
      the Hub's storage is not visible. The expiry is real time, so this uses the clock, not the sample's today. */
   hubSession() {
     let raw = null;
-    try { raw = window.localStorage ? window.localStorage.getItem('hub_session_v1') : null; } catch (e) { return null; }
+    try { raw = WHO.raw(); } catch (e) { return null; }   // signed in here, in a browser that keeps nothing: held for this page (kit/who.js)
     if (!raw || typeof RD.hubSessionEmail !== 'function') return null;
     const email = RD.hubSessionEmail(raw, Date.now());
     if (!email) return null;
@@ -411,7 +412,7 @@ class Component extends DCLogic {
     if (LIVE && !this._hub) {
       return {
         fixed: true, value: '', opts: [{ v: '', label: 'Not signed in to the Hub' }], pick: () => {},
-        hint: inEmbed()
+        hint: WHO.out(this) ? 'Sign in with the button at the top of this page.' : inEmbed()
           ? 'Inside a Confluence page the browser hides your Hub sign-in. Open the full page to sign in and edit.'
           : 'Sign in to the Hub, then reload this page.'
       };
@@ -513,6 +514,7 @@ class Component extends DCLogic {
   isClosed() { return typeof APP_CLOSED === 'function' ? APP_CLOSED(this) || '' : ''; }
   /* why nothing can be changed here, in a sentence; '' when it can */
   roWhy() {
+    if (this.state.roWho) return 'This page isn’t signed in to the Hub. Sign in to make changes.';
     if (this.state.ro) return 'Read-only view — editing is disabled.';
     if (this.isLocked()) return (typeof APP_LOCK_MESSAGE === 'function' && APP_LOCK_MESSAGE(this)) || 'You can view this, but not change it.';
     const id = this.isClosed();
@@ -520,6 +522,7 @@ class Component extends DCLogic {
   }
   isLocked() { return typeof APP_LOCKED === 'function' && !!APP_LOCKED(this); }
   guard() {
+    if (this.state.roWho) { WHO.open(this, 'none'); return false; }   // view only until someone signs in: ask for it (kit/who.js)
     if (this.state.ro) { this.toast('Read-only view — editing is disabled.', 'info'); return false; }
     if (LIVE && !(this.net && this.net.loaded)) { this.toast('Nothing is loaded from the broker yet, so nothing can be changed.', 'info'); return false; }
     if (this.isRo()) { this.toast(this.roWhy(), 'info'); return false; }
@@ -607,6 +610,7 @@ class Component extends DCLogic {
     const top = opts.quiet || opts.anyway ? null : this.sheet();
     if (top && top.gone) { this.sheetErr(top.gone); return false; }   // what the open editor was about went while it was open (rebaseSheets): there is nothing to save it to
     if (LIVE) NET.mark(this);   // the version just before this change: a step of its own, should the save have to merge
+    else if (typeof seed_act !== 'undefined' && !this._actBook) seed_act.look(this);   // the sample's own broker (mods/act): what stood before the first change
     let r;
     try { r = fn(this.D); } catch (e) {
       console.error(e);
@@ -615,6 +619,7 @@ class Component extends DCLogic {
     }
     if (r === false) return false;
     this.D.version = (this.D.version || 0) + 1;
+    this.backAt = opts.back ? this.D.version : 0;   // something put back from the history (mods/act): it is kept as that
     if (!opts.quiet && typeof HELP !== 'undefined') HELP.saw(this, 'save');   // a guide's saved rule: a change that saves
     if (opts.quiet) this.bump(); else this.markDirty(opts.msg);
     return true;
@@ -640,6 +645,7 @@ class Component extends DCLogic {
         const sv = this.state.save || {};
         if (seq === this._saveSeq || (sv.state === 'saving' && this.now() - this._dirtySince >= 2500)) {
           this._dirtySince = 0;
+          if (typeof seed_act !== 'undefined') seed_act.look(this);
           this.setState({ save: { state: 'saved', at: this.now() } });
         }
       }, wait);
@@ -991,6 +997,7 @@ class Component extends DCLogic {
         k: 'notice-' + n.id, title: n.title, st: 'st ' + F.tone(n.tone || 'warn'), foot: n.foot || '', hasFoot: !!n.foot, drop: () => this.dropNotice(n.id),
         lines: n.lines.map((l, i) => ({ k: 'nl-' + i, where: l.where, text: l.text, hasAct: !!l.label, label: l.label || '', act: () => this.noticeAct(n.id, i) }))
       })),
+      out: LIVE ? WHO.outVM(this) : null, sign: LIVE ? WHO.signVM(this) : null,   // nobody signed in here, and signing in where you are (kit/who.js)
       nv: VER.vm(this), hasVer: !!VER.own(), ver: VER.line(this),   // a newer version of the page (kit/version.js)
       toasts: (S.toasts || []).map((t) => ({ text: t.text, cls: 'toast ' + (t.kind === 'err' ? 'err' : t.kind === 'info' ? 'info' : ''), drop: () => this.dropToast(t.id) })),
       saving: sv.state === 'saving',

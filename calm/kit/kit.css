@@ -270,6 +270,12 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .dlg{position:fixed;z-index:61;left:50%;top:22%;transform:translateX(-50%);width:min(460px,calc(100% - 32px));display:flex;flex-direction:column;gap:14px;padding:20px 22px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-pop)}
 .dlg h2{font-size:17px}
 .dlg .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
+/* signing in to the Hub without leaving the page (December 22, kit/part-sign.html) */
+.signin{position:fixed;z-index:61;left:50%;top:16%;transform:translateX(-50%);width:min(400px,calc(100% - 32px));max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:14px;padding:22px 24px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-pop)}
+.cw .signin h2{font-size:18px}
+.signin-me{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--surface-2)}
+.signin .btn.pri,.signin .in{height:40px}
+@media (max-width:640px){.signin{top:16px}}
 
 /* ---------- messages that stay until closed (C.notice, December 21) ---------- */
 .nt{width:min(540px,calc(100vw - 32px));padding:12px 14px 14px 18px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-pop);color:var(--ink);font-size:13.5px;pointer-events:auto}
@@ -340,6 +346,7 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
   header.top .crumb>[title^="Unit"],header.top .crumb>[title^="Unit"]+.sep{display:none}
   header.top,.page,.banner{padding-left:16px;padding-right:16px}
   .banner>.grow{flex:1 1 200px}
+  .banner[data-k="whats-new"]>.grow{flex-basis:130px}
   /* a wide table scrolls in a box of its own, so the page never runs wider than the screen; a row's open menu or panel has room */
   .tx,.cw .tbox,.cw .oa-tbox{position:relative;overflow-x:auto}
   .tx:has(.menu,.pop),.cw .tbox:has(.menu,.pop),.cw .oa-tbox:has(.menu,.pop){padding-bottom:min(340px,50vh)}

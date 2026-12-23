@@ -1144,6 +1144,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     menuOpen: C.isMenu(menuId) ? 'true' : 'false', showMenu: C.isMenu(menuId),
     toggleMenu: () => C.toggleMenu(menuId),
     menuLabel: 'Actions for ' + label,
+    activity: typeof ACT !== 'undefined' && ACT.sees(C, ctx.objId) ? () => ACT.open(C, ctx.objId, { id: g.id, name: '“' + (g.name || g.id) + '”', sub: 'Stage-gate' }) : null,
     dup: () => gxStartDuplicate(C, ctx, g.id),
     del: () => gxDeleteGate(C, ctx, g.id)
   };

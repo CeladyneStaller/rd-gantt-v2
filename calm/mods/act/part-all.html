@@ -1,0 +1,24 @@
+<!-- Planning's Activity view: every change, in every app (mods/act, December 22). For the CTO and the CEO -->
+<sc-if value="{{act.all}}" hint-placeholder-val="{{true}}">
+  <div class="col g16" data-k="act-all">
+    <div class="col g2"><h1 class="h1">Activity</h1><span class="muted">{{act.all.sub}}</span></div>
+    <section class="panel" aria-label="Filters"><div class="act-bar">
+      <div class="seg" role="group" aria-label="Show"><sc-for list="{{act.all.views}}" as="v" hint-placeholder-count="2"><button data-help="act.view" type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}">{{v.label}}<sc-if value="{{v.hasN}}" hint-placeholder-val="{{true}}"> <span class="cnt">{{v.n}}</span></sc-if></button></sc-for></div>
+      <div class="seg" role="group" aria-label="Period"><sc-for list="{{act.all.spans}}" as="v" hint-placeholder-count="4"><button data-help="act.span" type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}">{{v.label}}</button></sc-for></div>
+      <select class="sel" aria-label="Person" value="{{act.all.who}}" onChange="{{act.all.onWho}}"><sc-for list="{{act.all.whoOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
+      <select class="sel" aria-label="Where" value="{{act.all.where}}" onChange="{{act.all.onWhere}}"><sc-for list="{{act.all.whereOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}" label="{{o.label}}"></option></sc-for></select>
+      <span class="search push"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><input aria-label="Search the changes" placeholder="Search the changes" value="{{act.all.q}}" onChange="{{act.all.onQ}}"></span>
+    </div></section>
+    <sc-if value="{{act.all.err}}" hint-placeholder-val="{{false}}"><div class="note t-warn" role="status" data-k="act-err"><span class="grow">{{act.all.errText}}</span><button data-help="act.again" class="btn sm" type="button" onClick="{{act.all.again}}">{{act.all.againLabel}}</button></div></sc-if>
+    <sc-if value="{{act.all.wait}}" hint-placeholder-val="{{false}}"><section class="panel"><div class="empty" role="status">Reading the changes…</div></section></sc-if>
+    <sc-if value="{{act.all.table}}" hint-placeholder-val="{{true}}"><section class="panel act-t" aria-label="Changes">
+      <sc-for list="{{act.all.days}}" as="d" hint-placeholder-count="3"><div class="act-day2" data-k="{{d.k}}"><h2>{{d.title}}</h2>
+        <sc-for list="{{d.rows}}" as="r" hint-placeholder-count="4"><div class="act-r" data-k="{{r.k}}"><span class="sub num t">{{r.time}}</span><span class="who"><span class="avatar" aria-hidden="true">{{r.initials}}</span><span class="ellip">{{r.name}}</span></span>
+          <span class="what"><sc-for list="{{r.lines}}" as="l" hint-placeholder-count="2"><span><sc-if value="{{l.hasWhat}}" hint-placeholder-val="{{true}}"><b>{{l.what}}</b> </sc-if>{{l.text}}<sc-if value="{{l.hasVal}}" hint-placeholder-val="{{true}}"> <b class="{{l.vcls}}">{{l.val}}</b></sc-if><sc-if value="{{l.hasSub}}" hint-placeholder-val="{{false}}"><span class="sub">{{l.sub}}</span></sc-if></span></sc-for><sc-if value="{{r.hasMore}}" hint-placeholder-val="{{false}}"><button data-help="act.rows" class="lnk act-more" type="button" aria-expanded="{{r.exp}}" onClick="{{r.toggle}}">{{r.more}}</button></sc-if><sc-if value="{{r.hasRule}}" hint-placeholder-val="{{false}}"><span class="act-rule">{{r.rule}}</span></sc-if></span>
+          <span class="at"><span>{{r.where}}</span><span class="sub">{{r.app}}</span><sc-if value="{{r.hasFrom}}" hint-placeholder-val="{{false}}"><span class="sub">{{r.from}}</span></sc-if><sc-if value="{{r.hasSaved}}" hint-placeholder-val="{{false}}"><span class="sub">{{r.saved}}</span></sc-if></span></div></sc-for></div></sc-for>
+    </section></sc-if>
+    <sc-if value="{{act.all.looking}}" hint-placeholder-val="{{false}}"><div class="muted" role="status" data-k="act-look">{{act.all.lookText}}</div></sc-if>
+    <sc-if value="{{act.all.more}}" hint-placeholder-val="{{false}}"><div class="row"><button data-help="act.more" class="btn sm" type="button" disabled="{{act.all.moreOff}}" data-k="act-more" onClick="{{act.all.readMore}}">{{act.all.moreLabel}}</button></div></sc-if>
+    <sc-if value="{{act.all.none}}" hint-placeholder-val="{{false}}"><section class="panel"><div class="empty">{{act.all.noneText}}</div></section></sc-if>
+  </div>
+</sc-if>

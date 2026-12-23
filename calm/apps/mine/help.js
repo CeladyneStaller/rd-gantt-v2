@@ -91,6 +91,7 @@ HELP.caps('My Projects', [
   { text: 'See everything you own or work on, across both apps, in one tree', where: 'My Projects', who: 'all', since: '2026-11-03', key: 'mine.rowOpen', apps: ['mine'] },
   { text: 'Post a reading on any of your KPIs without leaving the tree', where: 'A KPI’s value', who: 'edit', since: '2026-11-03', key: 'mine.rowValue', apps: ['mine'] },
   { text: 'Show only the readings that are due', where: 'Needs a check-in', who: 'all', since: '2026-11-03', key: 'mine.needsCheckin', apps: ['mine'] },
+  { text: 'See who changed one of your objectives last, and everything changed on it', where: 'An objective’s row', who: 'owner', since: '2026-12-22', key: 'act.open', apps: ['mine'] },
   { text: 'Group the tree by division, project, quarter or owner, and sort it', where: 'Group and sort', who: 'all', since: '2026-11-03', key: 'mine.arrange', apps: ['mine'] },
   { text: 'See every project in the divisions you lead, or only the ones you own', where: 'Owned Projects and Team Projects', who: 'lead', since: '2026-11-03', key: 'mine.view.team', apps: ['mine'] }
 ]);

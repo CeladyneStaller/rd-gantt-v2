@@ -30,6 +30,33 @@ at November's size. Every night's copy is kept for 30 nights, then each month's 
 - **Without the page:** download a copy there, or with `railway volume files download /backups/2026-12-23.zip
   ./2026-12-23.zip`. Unzip it and run `python ops/backup_docs.py --restore DIR` (what it would do), then with `--yes`.
 
+## Who changed what, and who may (December 22, 2026)
+
+Every save (`PUT /state/{doc}`) carries the person's Hub sign-in as `X-Hub-Session`. The broker reads who that is in the
+users bin, checks that they may make each change by the rules the pages follow, and keeps what changed: who, when, in
+which app, and the records a save touched, before and after. The rules: `activity_rules.py`. What is kept:
+`activity_store.py`. The routes, and what a save is answered: `activity_routes.py`.
+
+- **Turning it on:** nothing to set when a volume is attached and the Hub signs people in here (`HUB_SESSION_SECRET`,
+  `USERS_BIN`). The history goes in `activity.db` on the volume, a few MB a year at today's size, and nothing is ever
+  removed from it. `/health` says `activity: {on: true, rules: "trial", failed: null}`. `on: false` means no volume: the
+  pages then show no history, and the rules can't be turned on.
+- **The rules start on trial.** Every save goes in, also one nobody is signed in for, and what a rule would have stopped
+  is noted. The CTO or the CEO turns them on in Planning > Settings > Who may change what, and can go back to the trial
+  there at any time. Once on, a save that breaks a rule changes nothing (403, naming what and who may), and one with no
+  sign-in is asked for one (401; 426 for a page from before December 22, which can't ask).
+- **Nobody is held up by the checking.** A document the rules can't make sense of is saved and listed as unchecked. When
+  JSONBin can't give the users, the copy from earlier in the day does. A history that can't be written stops no save:
+  `/health` says why in `failed`.
+- **Who sees it:** an objective's history goes to its owners, its division's lead, the CTO and the CEO; an order's, to
+  those of the objectives that take and deliver it; everything, and the rules, to the CTO and the CEO.
+- **A rule changed on the pages changes here too.** `calm/test/rules.js` asks both the same questions, and
+  `cd calm && node test/run_all.js --rules` puts every change the page suites make to these rules, as whoever made it.
+- **It only holds while nothing else can write the bins.** Anyone with the old JSONBin master key can still change a
+  document past the broker: see "Retiring the old JSONBin key" below.
+- **Scripts:** `ops/backup_docs.py --restore` signs its saves as the CTO, so run it with `railway run` (it needs
+  `HUB_SESSION_SECRET`). They are listed as a maintenance script's.
+
 ## The Hub's sign-in (December 3, 2026)
 
 The Hub page holds no JSONBin key and never sees a PIN hash. It signs in with `POST /hub/signin` and sends the

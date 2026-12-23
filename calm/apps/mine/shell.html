@@ -48,6 +48,7 @@
     <sc-if value="{{sh.banner}}" hint-placeholder-val="{{false}}">
       <div class="{{sh.banner.cls}}" role="status" data-k="banner"><span>{{sh.banner.text}}</span><button data-help="ui.dismiss" class="btn sm q push" type="button" aria-label="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
     </sc-if>
+    <!--@include kit/part-out.html-->
     <!--@slot help-banner-->
 
     <main class="page">
@@ -256,6 +257,7 @@
                         </sc-if>
                         <sc-if value="{{mr.hasCap}}" hint-placeholder-val="{{true}}"><span class="{{mr.capCls}}">{{mr.cap}}</span></sc-if>
                         <sc-if value="{{mr.hasAct}}" hint-placeholder-val="{{false}}"><span><a data-help="mine.rowAct" data-hid="{{mr.k}}" class="small" href="{{mr.actHref}}" target="{{mr.actTarget}}" rel="{{mr.actRel}}" onClick="{{mr.actGo}}">{{mr.actText}}</a></span></sc-if>
+                        <!--@include mods/act/part-last.html AT=mr.hist CLS=mine-cap-->
                       </div>
                     </div>
                   </div>
@@ -374,6 +376,7 @@
 </sc-if>
 <!--@slot help-overlay-->
 <!--@include kit/part-load.html-->
+<!--@include kit/part-sign.html-->
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->

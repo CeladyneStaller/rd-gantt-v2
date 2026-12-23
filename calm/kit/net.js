@@ -7,6 +7,9 @@
      PUT  /state/{id}  { doc, client }   If-Match: <etag> ("0" for a new document); 412 if someone saved first
      GET  /roster   GET /analysis   GET|PATCH /prefs/{email}
      /backups/…     the nightly copies, for the CTO and the CEO (mods/bak)
+     GET  /who     /activity/…     who is signed in, whether the rules are on, and the history (December 22; kit/who.js)
+   A save also carries the person's Hub sign-in and which page it is (WHO.head, WHO.body), once /who has answered. The broker
+   can refuse it for want of a sign-in (401 signin) or for a change this person may not make (403 rule: WHO.undo).
    Every call sends Authorization: Bearer <rd_broker_token>. `client` names this build so the broker can
    turn away pages that predate it (an old tab still open after the update).
 
@@ -282,6 +285,7 @@ const NET = (function () {
     n.asked = false;
     const watch = n.watch = { stops: new Set() };
     if (!token()) { n.loaded = false; status(C, 'notoken'); LOAD.fail(C, 'notoken'); C.bump(); return; }
+    WHO.ask(C, { watch: watch });   // beside the load, never in its way: the page takes the answer in when it comes
     if (first) LOAD.starting(C); else busy(C, { load: true, asked: asked });
     status(C, 'loading');
     try {
@@ -401,6 +405,7 @@ const NET = (function () {
   function changed(C) {
     const n = C.net;
     if (!n || !n.loaded || C.state.ro) return;
+    n.back = C.backAt === C.D.version && (n.back || !n.sinceSave);   // nothing in this save but what was put back from the history
     n.sinceSave = true;
     if (n.offline) setSave(C, 'offline', { pending: true });
     else setSave(C, 'saving');
@@ -433,33 +438,50 @@ const NET = (function () {
       const r = await saveOne(C, list[i]);
       if (r === 'stop') return false;
     }
+    WHO.tell(C);   // what a rule turned down in this round, whatever document it was in, in one message
     if (dirty(C).length) { schedule(C); return false; }
-    n.sinceSave = false;
+    n.sinceSave = n.back = false;
     setSave(C, 'saved');
     return true;
   }
+  /* the one PUT every save goes through: the document, this build, the page, and the person's sign-in */
+  function send(C, id, json, etag) { return call('PUT', '/state/' + enc(id), Object.assign({ doc: JSON.parse(json), client: CLIENT }, WHO.body(C)), etag || '0', { headers: WHO.head(C) }); }
   async function saveOne(C, item) {
     const n = C.net;
     const r = n.reg[item.id];
     if (!r) return true;
     keep(r, item.json);
     try {
-      const res = await call('PUT', '/state/' + enc(item.id), { doc: JSON.parse(item.json), client: CLIENT }, r.etag || '0');
+      const res = await send(C, item.id, item.json, r.etag);
       r.etag = String(res.etag);
       r.version = Number(res.version) || 0;
       landed(r, item.json);
       r.missing = false;
+      r.turned = 0;
+      WHO.heard(C, res);
       USAGE.save(kindOf(item.id));
       if (n.offline) backOnline(C, true);
       told(C, item.id);
       return true;
     } catch (e) {
       if (e.status === 412) return await conflict(C, item.id);
+      if (byRule(e)) return await without(C, item.id, e);
       return refused(C, item.id, e);
     }
   }
+  /* a rule turned this save down (December 22, N-4): what this person may not change goes back, and the rest is saved */
+  function byRule(e) { return e.status === 403 && why(e) === 'rule'; }
+  function why(e) { const d = e && e.data && e.data.detail; return d && typeof d === 'object' ? d.reason || '' : ''; }
+  async function without(C, id, e) {
+    USAGE.refused('rule');
+    const json = WHO.undo(C, id, e.data.detail);
+    if (json === C.net.reg[id].base) { C.net.reg[id].turned = 0; told(C, id); return true; }   // nothing else of this page's is left to save
+    return await saveOne(C, { id: id, json: json });
+  }
   /* a save the broker refused for good, or couldn't be asked */
   function refused(C, id, e) {
+    /* no sign-in, or one that has ended, while the rules are on: the change stays here, and the page asks for the PIN */
+    if (e.status === 401 && why(e) === 'signin') { USAGE.refused('signin'); setSave(C, 'error', { why: C._hub ? 'Not saved: your sign-in has ended' : 'Not saved: this page isn’t signed in' }); WHO.stopped(C); return 'stop'; }
     if (e.status === 401) { status(C, 'badtoken', 401); setSave(C, 'error', { why: 'Not saved: the broker refused the token.' }); return 'stop'; }
     if (e.status === 426) { USAGE.refused('outdated'); status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
     /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
@@ -505,15 +527,18 @@ const NET = (function () {
       if (json === was) { told(C, id); return true; }   // nothing of this page's is left to save
       keep(r, json);
       try {
-        const res = await call('PUT', '/state/' + enc(id), { doc: JSON.parse(json), client: CLIENT }, r.etag);
+        const res = await send(C, id, json, r.etag);
         r.etag = String(res.etag);
         r.version = Number(res.version) || 0;
         landed(r, json);
         r.missing = false;
+        r.turned = 0;
+        WHO.heard(C, res);
         USAGE.save(kindOf(id));
         told(C, id);
         return true;
       } catch (e) {
+        if (byRule(e)) return await without(C, id, e);
         if (e.status !== 412) return refused(C, id, e);
       }
     }
@@ -567,6 +592,7 @@ const NET = (function () {
     if (checking) busy(C, { check: true });
     try {
       if (!C.state.ro && dirty(C).length) await flush(C);
+      WHO.again(C);
       const changedIds = [];
       const ids = Object.keys(n.reg);
       for (let i = 0; i < ids.length; i++) {
@@ -617,7 +643,7 @@ const NET = (function () {
         if (document.visibilityState === 'hidden') { if (!C.state.ro && dirty(C).length) flush(C); }
         else wake();
       },
-      focus: () => { if (n.plan && n.plan.prefs) pullPrefs(C); },
+      focus: () => { WHO.look(C); if (n.plan && n.plan.prefs) pullPrefs(C); },
       leave: (e) => {
         if (!n.loaded || C.state.ro || !dirty(C).length) return;
         flush(C);
@@ -762,7 +788,7 @@ const NET = (function () {
     const n = C.net;
     const r = n.reg[id] || (n.reg[id] = { id: id, kind: kindOf(id), writable: true, etag: '0', version: 0, base: '', missing: true });
     const json = JSON.stringify(doc);
-    const res = await call('PUT', '/state/' + enc(id), { doc: JSON.parse(json), client: CLIENT }, r.etag || '0');
+    const res = await send(C, id, json, r.etag);
     r.etag = String(res.etag);
     r.version = Number(res.version) || 0;
     r.base = json;
@@ -771,14 +797,13 @@ const NET = (function () {
     return res;
   }
   function putAs(C, id, doc, etag) {
-    return call('PUT', '/state/' + enc(id), { doc: doc, client: CLIENT }, etag || '0');
+    return send(C, id, JSON.stringify(doc), etag);
   }
   /* the nightly backups (December 22, mods/bak), for the CTO and the CEO. The request carries the person's Hub sign-in,
      when the Hub gave one (hub_session_v1's token, since December 3): once the broker signs people in, that is how it
      knows who is asking. file: the answer is a file, given as a Blob */
   function backups(method, path, body, file) {
-    let hub = '';
-    try { const s = JSON.parse(window.localStorage.getItem('hub_session_v1') || 'null'); hub = s && typeof s.token === 'string' ? s.token : ''; } catch (e) { hub = ''; }
+    const hub = WHO.token();
     return call(method, '/backups' + path, body, null, { headers: hub ? { 'X-Hub-Session': hub } : {}, file: !!file });
   }
   /* POST /usage: a page's usage counts (kit/usage.js). Fire and forget: no retry, no toast, and the page's
@@ -794,6 +819,6 @@ const NET = (function () {
     boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, mark: mark, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
     token: token, saveToken: saveToken, info: info, dirty: dirty, unsaved: unsaved,
     pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage, backups: backups,
-    get: get, put: put, putAs: putAs, adopt: adopt, transient: transient
+    get: get, put: put, putAs: putAs, adopt: adopt, transient: transient, call: call, keep: keep
   };
 })();

@@ -10,7 +10,7 @@ One row per local day, person, app, kind, key, tab, where and device, holding a 
           tab      a tab or sidebar page was chosen                key the tab ('gates', 'ship')
           sheet    a sheet opened                                  key its kind ('gates.revise')
           save     a document saved                                key its kind ('exec', 'orders', 'portfolio', 'spec')
-          refused  a save was refused                              key 'conflict' | 'offline' | 'outdated'
+          refused  a save was refused                              key 'conflict' | 'offline' | 'outdated' | 'rule' | 'signin'
           active   a minute with a click, key, scroll or touch     key ''
     email the Hub sign-in, lower case; '' when the page couldn't see one (a Confluence embed)
     src   'direct' | 'embed'        dev 'desktop' | 'phone'
@@ -143,7 +143,7 @@ def _count_ok(kind, key, tab, n):
         return False
     if kind in ("open", "active") and key:
         return False
-    if kind == "refused" and key not in ("conflict", "offline", "outdated"):
+    if kind == "refused" and key not in ("conflict", "offline", "outdated", "rule", "signin"):      # the last two since December 22: who may change what
         return False
     return not isinstance(n, bool) and isinstance(n, int) and 1 <= n <= MAX_N
 

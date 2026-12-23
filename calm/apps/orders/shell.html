@@ -53,6 +53,7 @@
       <div class="{{sh.banner.cls}}" role="status" data-k="banner"><span>{{sh.banner.text}}</span><button data-help="ui.dismiss" class="btn sm q push" type="button" aria-label="Dismiss" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
     </sc-if>
 
+    <!--@include kit/part-out.html-->
     <!--@slot help-banner-->
     <main class="page oa-page">
       <sc-if value="{{sh.empty}}" hint-placeholder-val="{{false}}">
@@ -514,6 +515,7 @@
 </sc-if>
 <!--@slot help-overlay-->
 <!--@include kit/part-load.html-->
+<!--@include kit/part-sign.html-->
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->

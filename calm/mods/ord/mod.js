@@ -146,7 +146,7 @@ const ORDERS = (function () {
   function kindWords(C, o) { return ORD.orderKinds(P(C), o).map((k) => ORD.KIND_WORD[k]).join(', '); }
   function act(C) {
     if (!C.guard()) return false;
-    if (!signedIn(C)) { C.toast('Sign in to the Hub first: every order step records who marked it.', 'info'); return false; }
+    if (!signedIn(C)) { if (LIVE && WHO.out(C)) WHO.open(C, 'none'); else C.toast('Sign in to the Hub first: every order step records who marked it.', 'info'); return false; }
     if (!docOf(C)) { C.toast('The orders aren’t loaded yet.', 'info'); return false; }
     return true;
   }

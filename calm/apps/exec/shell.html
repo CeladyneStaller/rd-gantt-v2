@@ -112,7 +112,7 @@
             </sc-if>
           </div>
         </sc-if>
-        <sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="Nothing saves and editing controls are hidden"><span class="dot"></span>Read-only</span></sc-if>
+        <sc-if value="{{!ui.out}}" hint-placeholder-val="{{true}}"><sc-if value="{{sh.roOn}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="Nothing saves and editing controls are hidden"><span class="dot"></span>Read-only</span></sc-if></sc-if>
         <!--@include kit/part-newver.html-->
         <sc-if value="{{ui.isUpdating}}" hint-placeholder-val="{{false}}"><span class="upd-pill" role="status" data-k="updating">{{ui.updating}}</span></sc-if>
         <sc-if value="{{sh.showSave}}" hint-placeholder-val="{{true}}">
@@ -136,7 +136,7 @@
         <span class="sep" aria-hidden="true">/</span><span class="shl-vnow" aria-current="page">{{sh.vw.label}}</span>
       </nav>
       <div class="row push g12 wrap" data-k="view-status">
-        <sc-if value="{{sh.vw.ro}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="{{sh.vw.roTitle}}"><span class="dot"></span>Read-only</span></sc-if>
+        <sc-if value="{{!ui.out}}" hint-placeholder-val="{{true}}"><sc-if value="{{sh.vw.ro}}" hint-placeholder-val="{{false}}"><span class="st t-warn" title="{{sh.vw.roTitle}}"><span class="dot"></span>Read-only</span></sc-if></sc-if>
         <!--@include kit/part-newver.html-->
         <sc-if value="{{ui.isUpdating}}" hint-placeholder-val="{{false}}"><span class="upd-pill" role="status" data-k="updating">{{ui.updating}}</span></sc-if><sc-if value="{{sh.vw.edit}}" hint-placeholder-val="{{true}}"><sc-if value="{{ui.notUpdating}}" hint-placeholder-val="{{true}}"><span class="saveind {{ui.saveTone}}" role="status"><sc-if value="{{ui.saving}}" hint-placeholder-val="{{false}}"><span class="spin"></span></sc-if><sc-if value="{{!ui.saving}}" hint-placeholder-val="{{true}}"><span class="dot"></span></sc-if>{{ui.saveText}}</span></sc-if></sc-if>
         <button data-help="exec.openApp" class="btn sm shl-vopen" type="button" onClick="{{sh.vw.openApp}}">Open in {{sh.appName}}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h5v5"></path><path d="M19 5l-8 8"></path><path d="M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4"></path></svg></button>
@@ -150,6 +150,7 @@
       <div class="{{sh.banner.cls}}" role="status" data-k="message"><span class="strong">{{sh.banner.text}}</span><sc-if value="{{sh.banner.hasDetail}}" hint-placeholder-val="{{false}}"><span>{{sh.banner.detail}}</span></sc-if><button data-help="ui.dismiss" class="btn xs ic q push" type="button" aria-label="Dismiss message" onClick="{{sh.banner.dismiss}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
     </sc-if>
     <!--@slot banner-->
+    <!--@include kit/part-out.html-->
     <!--@slot help-banner-->
 
     <main class="page">
@@ -170,6 +171,7 @@
                 <sc-if value="{{sh.hasUnit}}" hint-placeholder-val="{{true}}"><span class="row g4" title="Unit, grouped in Planning"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg>{{sh.unitName}} unit</span></sc-if>
                 <sc-if value="{{sh.obj.hasInitiative}}" hint-placeholder-val="{{true}}"><span class="row g4" title="Initiative"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg>{{sh.obj.initiative}}</span></sc-if>
                 <sc-if value="{{sh.obj.hasWindow}}" hint-placeholder-val="{{true}}"><span class="row g4" title="Planned window"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>{{sh.obj.window}}</span></sc-if>
+                <!--@include mods/act/part-last.html AT=act.head CLS=-->
               </div>
             </div>
             <div class="row g8 wrap">
@@ -485,6 +487,7 @@
 
 <!--@slot help-overlay-->
 <!--@include kit/part-load.html-->
+<!--@include kit/part-sign.html-->
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->

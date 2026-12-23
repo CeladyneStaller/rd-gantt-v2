@@ -20,7 +20,8 @@
    Broker: url, adminUrl, fakebinUrl, token, client, seed
      api(path, {method, body, headers, token, ifMatch, timeout}) -> {status, ok, headers, body, text}
      get(id) / version(id)            GET /state/<id>[/version] (throws unless 200; get(id) gives null on 404)
-     put(id, doc, {ifMatch, client, extra})   PUT /state/<id> {doc, client:'calm-2'} -> the raw response
+     put(id, doc, {ifMatch, client, extra, as})   PUT /state/<id> {doc, client:'calm-2'} -> the raw response. as: who is
+                                        signed in (default the CTO; {email, orgRole}, or null for nobody: signed(as))
      saveAs(id, docOrFn, {ifMatch, allowFail})  another editor saves through the broker's PUT path
      readDoc(name) -> {name, binId, version, updatedAt, doc, record}   the raw stored bin (no broker cache)
      writeRaw(name, record, {create})   overwrite a bin out of band (a broker that already read that /state
@@ -86,13 +87,16 @@ function httpJson(method, url, opts) {
 }
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* saves on their way: a document is there to read a moment before the page that sent it has its answer, and what a test
+   counts next is the answers (December 22: the broker writes the history in between) */
+const PUTTING = new Set();
 async function waitFor(fn, opts) {
   opts = opts || {};
   const until = Date.now() + (opts.timeout || 10000);
   let last;
   for (;;) {
     last = await fn();
-    if (last) return last;
+    if (last) { for (let i = 0; PUTTING.size && i < 25; i++) await sleep(20); return last; }
     if (Date.now() > until) throw new Error('waitFor: timed out' + (opts.what ? ' waiting for ' + opts.what : ''));
     await sleep(opts.interval || 100);
   }
@@ -133,7 +137,13 @@ class Broker {
     opts = opts || {};
     const body = Object.assign({ doc: doc, client: opts.client === undefined ? this.client : opts.client }, opts.extra || {});
     if (body.client === null) delete body.client;
-    return this.api('/state/' + encodeURIComponent(id), { method: 'PUT', body: body, ifMatch: opts.ifMatch == null ? '0' : opts.ifMatch, token: opts.token });
+    return this.api('/state/' + encodeURIComponent(id), { method: 'PUT', body: body, ifMatch: opts.ifMatch == null ? '0' : opts.ifMatch, token: opts.token, headers: this.signed(opts.as) });
+  }
+  /* someone's Hub sign-in, as every page sends it with a save (December 22) */
+  signed(as) {
+    if (!this.hubSecret || as === null) return {};
+    const who = as || { email: 'corey@celadyne.com', orgRole: 'cto' };
+    return { 'X-Hub-Session': hubToken(hubSession(who.email, who.orgRole), this.hubSecret) };
   }
   /* another editor saves: read the current document and etag, apply the change, PUT with If-Match and the
      client id. `change` is the new document, or a function that edits a copy (or returns a new one). */
@@ -144,7 +154,7 @@ class Broker {
     let doc = before;
     if (typeof change === 'function') { const out = await change(doc, cur); if (out !== undefined) doc = out; } else doc = clone(change);
     const ifMatch = opts.ifMatch != null ? opts.ifMatch : cur ? cur.etag : '0';
-    const r = await this.put(id, doc, { ifMatch: ifMatch, extra: opts.extra });
+    const r = await this.put(id, doc, { ifMatch: ifMatch, extra: opts.extra, as: opts.as });
     if (!r.ok && !opts.allowFail) throw new Error('saveAs ' + id + ': PUT -> ' + r.status + ' ' + r.text.slice(0, 300));
     return r;
   }
@@ -384,12 +394,15 @@ async function open(browser, url, opts) {
       errors.push('console: ' + entry.text + (entry.url ? ' (' + entry.url + ')' : ''));
     } else if (m.type() === 'warning') log.warnings.push(m.text());
   });
-  page.on('requestfailed', (r) => { const f = r.failure(); log.failed.push(r.method() + ' ' + r.url() + ' ' + (f ? f.errorText : '')); });
+  const putting = (r) => (r.method() === 'PUT' && brokerOrigin() && r.url().indexOf(brokerOrigin() + '/state/') === 0);
+  page.on('request', (r) => { if (putting(r)) PUTTING.add(r); });
+  page.on('requestfailed', (r) => { PUTTING.delete(r); const f = r.failure(); log.failed.push(r.method() + ' ' + r.url() + ' ' + (f ? f.errorText : '')); });
   page.on('response', (r) => {
     const o = brokerOrigin();
     if (!o) return;
     const u = new URL(r.url());
     if (u.origin === o && r.request().method() !== 'OPTIONS') log.broker.push({ method: r.request().method(), path: u.pathname, status: r.status() });
+    PUTTING.delete(r.request());
   });
   page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : d.dismiss()).catch(() => {}));
   if (opts.goto !== false) await page.goto(url, { waitUntil: opts.waitUntil || 'load', timeout: opts.timeout || 30000 });
@@ -402,7 +415,7 @@ async function open(browser, url, opts) {
   return {
     ctx: ctx, page: page, p: page, errors: errors, log: log, unexpected: unexpected,
     text: async () => (await page.locator('body').innerText()).replace(/\s+/g, ' '),
-    close: () => ctx.close()
+    close: () => { PUTTING.forEach((r) => { try { if (r.frame().page() === page) PUTTING.delete(r); } catch (e) { PUTTING.delete(r); } }); return ctx.close(); }
   };
 }
 

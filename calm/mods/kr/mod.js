@@ -230,6 +230,7 @@ function krRow(C, ctx, kr, b, pool) {
     hasMenu: !ro && (!locked || APP === 'exec'), canPlan: !ro && !locked, menuOpen: C.isMenu(menuId), menuLabel: 'Actions for ' + b.tag,
     aboveCls: C.isMenu(menuId) ? 'above' : 'anchor',
     toggleMenu: () => C.toggleMenu(menuId),
+    activity: typeof ACT !== 'undefined' && ACT.sees(C, ctx.objId) ? () => ACT.open(C, ctx.objId, { id: kr.id, name: b.tag, sub: kr.statement }) : null,
     edit: () => { C.closeMenus(); KR.openEditor(C, ctx, kr.id); },
     dup: () => krDuplicate(C, ctx, kr.id),
     del: () => krAskDelete(C, ctx, kr.id),

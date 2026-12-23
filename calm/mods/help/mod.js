@@ -48,7 +48,7 @@ const HP_GO = {
   exec: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' },
   sales: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks' },
   mine: { owned: 'mine.view.owned', team: 'mine.view.team' },
-  plan: { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones' },
+  plan: { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones', activity: 'plan.tab.activity' },
   orders: { overview: 'orders.nav.overview', table: 'orders.nav.table', ship: 'orders.nav.ship', membrane: 'orders.nav.type@membrane', ccm: 'orders.nav.type@ccm',
     uccm: 'orders.nav.type@uccm', mea: 'orders.nav.type@mea', stack: 'orders.nav.type@stack', system: 'orders.nav.type@system', none: 'orders.nav.type@none' },
   usage: { overview: 'usage.nav.overview', people: 'usage.nav.people', apps: 'usage.nav.apps', settings: 'usage.nav.settings' }

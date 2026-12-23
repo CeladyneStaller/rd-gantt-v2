@@ -90,7 +90,7 @@ HELP.words({
 HELP.page('overview', {
   title: 'Overview',
   intro: 'The Overview puts everything in this objective in one table: key results, stage-gates, kanban tiles and risks, each with its status. Needs attention shows only what is off track, at risk or overdue. A row’s name opens it where it lives, and a KPI’s value takes a reading right here. Beside the table: the current step from Experiments and the division’s initiative metrics.',
-  guides: ['review', 'post', 'share'],
+  guides: ['review', 'post', 'undo', 'share'],
   groups: ['The table', 'A row', 'Beside the table', 'The objective', 'Tabs', 'Around the page'],
   sales: { intro: 'The Overview puts everything in this objective in one table: key results, stage-gates, kanban tiles and risks, each with its status. Needs attention shows only what is off track, at risk or overdue. A row’s name opens it where it lives, and a KPI’s value takes a reading right here. Beside the table: the division’s initiative metrics.' }
 });
@@ -216,6 +216,14 @@ HELP.guide('close-quarter', {
     { say: 'Click Close. Each score is recorded as that quarter’s result, and what you didn’t choose stays open.', key: 'qc.save', done: 'saved:qc.close' }
   ]
 });
+HELP.guide('undo', {
+  title: 'See who changed something, and put it back', apps: ['exec', 'sales'], mins: 1, who: 'owner', find: 'history, who changed this, undo, put back, restore, deleted by mistake, wrong change, activity',
+  steps: [
+    { say: 'Under the objective’s name, click the line that says who changed it last. For one key result or stage-gate, its menu has Activity.', key: 'act.open', done: 'open:act.list' },
+    { say: 'Find the change: the newest are at the top, and the buttons above the list keep to one part of the objective. Then click Put back, or Bring back for something deleted.', key: 'act.back', done: 'seen:act.backGo' },
+    { say: 'Read what it goes back to, then confirm. Only this change is undone: what was changed since stays.', key: 'act.backGo', done: 'saved:act.list' }
+  ]
+});
 HELP.guide('kanban', {
   title: 'Move a tile to its next stage', apps: ['exec', 'sales'], mins: 1,
   steps: [
@@ -274,6 +282,7 @@ HELP.guide('exp-add', {
 HELP.caps('The objective', [
   { text: 'See an objective’s score, pace and schedule at a glance, with what needs attention', where: 'The objective’s head', who: 'all', since: '2026-11-03', key: '@score-panel' },
   { text: 'End an objective as achieved or abandoned, with its final score, and reopen it', where: 'End objective', who: 'owner', since: '2026-11-03', key: 'exec.end' },
+  { text: 'See who changed what on an objective, and put one change back', where: 'Under the objective’s name', who: 'owner', since: '2026-12-22', key: 'act.open' },
   { text: 'Close a quarter that is over: end what is still open from it, or continue it in the current quarter', where: 'Sidebar › Still open', who: 'owner', since: '2026-12-22', key: 'exec.closeQuarter' },
   { text: 'Put an objective under another so it counts toward that objective’s key result', where: 'Put it under another objective…', who: 'okr', since: '2026-12-07', key: 'xokr.putUnder' },
   { text: 'List objectives by division, quarter, product or owner', where: 'Sidebar', who: 'all', since: '2026-11-03', key: 'exec.side.division' },

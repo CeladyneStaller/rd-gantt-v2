@@ -28,7 +28,7 @@
     "okrl",
     "xokr",
     "plk",
-    "qc"
+    "qc", "act"
   ],
   "flags": ["revplan"],
   "help": true

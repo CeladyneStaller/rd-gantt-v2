@@ -11,6 +11,8 @@
      APP_REVISE(C, { docId, objId, gate, steps })   the app's, when it has Revise plan (Execution, Sales): { label, fn } for
                                          what a lock kept out, or null when this person can't revise the plan
      SAFE.hold(C, list)                  before a save: a closed objective's records as the broker has them
+     SAFE.turnedLine(C, id, x, can, now) a step the broker turned down (kit/who.js), as a line of a message: what it was,
+                                         and who can make it
      SAFE.docOf(C, id)                   a document by its id
      SAFE.asOf(C, end record)            the day an ended objective is read as of
      SAFE.endOf(C, objId)                an objective's end record, or null; SAFE.endedText(C, objId) says it is read-only
@@ -104,10 +106,12 @@ const SAFE = (function () {
     const r = ORD.merge(b, m, t, MERGE.three);
     return r.ok ? r : { ok: false, clashes: [{ path: [], why: 'both' }] };
   }
-  function merge(C, id, states, theirs) {
+  /* stop(b, m) -> a step's own refusal, before the document's rules: what the broker turned down (WHO.undo) */
+  function merge(C, id, states, theirs, stop) {
     const kind = kindOf(id), said = [];
     const opt = kind === 'exec' ? { before: MERGE.versionsAfter, refuse: (b, m, t) => refuseExec(C, b, m, t), after: (v, b, m) => settleExec(C, v, b, m, said) }
       : kind === 'portfolio' ? { refuse: refusePlan } : kind === 'orders' ? { join: joinOrders } : {};
+    if (stop) { const own = opt.refuse; opt.refuse = (b, m, t) => stop(b, m) || (own ? own(b, m, t) : null); }
     const out = MERGE.rebase(states, theirs, opt);
     out.lost = out.lost.filter((x) => x.why !== 'same');
     out.numbers = said;
@@ -424,16 +428,20 @@ const SAFE = (function () {
     else text = 'Yours replaced theirs.';
     return { where: whereOf(C, doc, x.path) + (lb ? ', ' + lb : ''), text: text, label: label, fn: () => putBack(C, id, x, lb, act ? '' : b) };
   }
+  /* does the lock of the plan that path is in cover what `make` does to its document? */
+  function locks(C, id, path, make) {
+    if (kindOf(id) !== 'exec' || typeof PLK === 'undefined') return false;
+    const doc = docOf(C, id), o = objOf(doc, path) || (path[1] && MERGE.get(doc, path) === undefined ? objOf(make(MERGE.clone(doc)), path) : '');
+    return !!o && PLK.lockedObj(C, o) && !same(planOf(C, doc, o), planOf(C, make(MERGE.clone(doc)), o));
+  }
   /* a change from a message's button, on an objective that may not be the one on screen: refused, saying why, once the
      objective has ended, or when the plan has locked since and `make` changes what the lock covers. true when refused */
   function stopped(C, id, path, make) {
     if (kindOf(id) !== 'exec') return false;
-    const doc = docOf(C, id), o = objOf(doc, path);
+    const o = objOf(docOf(C, id), path);
     if (!o) return false;
     if (refuse(C, o)) return true;
-    if (typeof PLK === 'undefined' || !PLK.lockedObj(C, o)) return false;
-    const next = make(MERGE.clone(doc));
-    return !same(planOf(C, doc, o), planOf(C, next, o)) && PLK.refuse(C, o, /^(stageGate|chainGates)/.test(MERGE.pathText(path)) ? 'gates' : 'okr');
+    return locks(C, id, path, make) && PLK.refuse(C, o, /^(stageGate|chainGates)/.test(MERGE.pathText(path)) ? 'gates' : 'okr');
   }
   function putBack(C, id, x, lb, b) {
     let ok = false;
@@ -530,6 +538,20 @@ const SAFE = (function () {
     const p = headOf(b, goneIn(b, t), x.path), w = named(C, b, p);
     return { k: 'gone|' + MERGE.pathText(p), where: w.name || F.cap(w.one), text: 'Someone deleted this ' + w.one + ' while you were changing it. ' + mineText(C, b, m) };
   }
+  /* a step a rule turned down (December 22, N-4): what this page had done, and who can do it. can: [who, to do what];
+     now: what the Hub says this person is, when that changed since the page read it */
+  function turnedLine(C, id, x, can, now) {
+    const b = x.before, m = x.after, n = x.note || {}, o = n.obj || '', name = objName(C, o);
+    if (n.rule === 'end') {
+      const is = RD.closedIn(m)[o], was = RD.closedIn(b)[o];
+      return { where: name || 'An objective', text: (is && !was ? 'You ended it as ' + is.status + '. ' : !is && was ? 'You reopened it. ' : 'You changed how it ended. ')
+        + 'Only ' + can[0] + ' can ' + (is ? 'end' : 'reopen') + ' an objective' + now + '. ' + (is && !was ? 'It’s open again here.' : 'It’s back to how it was here.') };
+    }
+    const p = firstPath(b, m), w = p.length ? subject(C, MERGE.get(m, p) !== undefined ? m : b, p) : { name: '', tag: '' };
+    const where = (w.tag && w.name ? w.tag + ', ' + w.name : w.name || w.tag) || name || (p.length ? whereOf(C, MERGE.get(m, p) !== undefined ? m : b, p) : 'Your change');
+    if (n.rule === 'ended') return { where: where, text: 'Its objective has ended, so nothing on it changes until it’s reopened. ' + mineText(C, b, m) };
+    return { where: where, text: mineText(C, b, m) + ' Only ' + can[0] + ' can ' + can[1] + now + '.' };
+  }
   function redo(C, id, b, m, w, path) {
     if (stopped(C, id, path, (doc) => MERGE.redo(doc, b, m))) return false;
     const ok = C.mutate((D) => { setDoc(D, id, MERGE.redo(docOf(C, id), b, m)); }, { anyway: true });
@@ -542,7 +564,40 @@ const SAFE = (function () {
      result, not its targets. Fields of one thing share a line. back, gone: { k, one, list, name, tag, of: the objective or
      model it is in (a reading: what it is on), n: how many readings, plan versions of an objective,
      experiments in its logic trees, or plans locked (name: locked, unlocked, deleted) }; was: { k, one, name, tag, where, of, parts:
-     [{ label, from, to }] }, from and to null when a value has no short form, '' when there is none */
+     [{ label, from, to }] }, from and to null when a value has no short form, '' when there is none.
+     For the history (December 22, mods/act) each line also says what it is about: obj, item (its key result, stage-gate,
+     tile…), rec, path, where, and, of a change, paths: [{ path, from, to, also }], the values themselves */
+  /* the item a change is about: a KPI, a target or a reading is its key result's or its stage-gate's */
+  function itemOf(doc, path) {
+    const x = chain(doc, path)[0];
+    if (!x || !x.rec) return '';
+    if (x.list === 'kpis') return x.rec.hostId || x.rec.id;
+    if (x.list === 'kpiUpdates') { const k = (doc.kpis || []).find((y) => y && y.id === x.rec.kpiId); return k ? k.hostId || k.id : ''; }
+    if (x.list === 'boards') { const y = chain(doc, path)[1]; return y ? y.id : x.id; }
+    if (x.list === 'stageGateEdges') return x.rec.toGate || x.id;      // what a gate waits for is its own
+    return x.id;
+  }
+  /* `then` with one thing it has lost put back (k, a line of swap's `gone`): the record in its place, what went with it, and
+     its id where a list or a field that named it let go of it. now, then: the document before and after the loss */
+  function withIt(now, then, k) {
+    const lost = goneIn(now, then), out = MERGE.clone(then), ids = {}, all = MERGE.diff(now, then), at = (p) => MERGE.pathText(p);
+    all.filter((c) => c.op === 'del' && at(headOf(now, lost, c.path)) === k).forEach((c) => {
+      const last = c.path[c.path.length - 1], up = c.path.slice(0, -1), was = MERGE.get(now, up), is = MERGE.get(out, up);
+      Object.keys(MERGE.idsIn(c.from)).forEach((id) => { ids[id] = 1; });
+      if (typeof last !== 'object' || !Array.isArray(was) || !Array.isArray(is)) { MERGE.put(out, c.path, c.from); return; }
+      let n = 0;                                 // after the nearest one before it that is still there
+      const i = was.indexOf(MERGE.get(now, c.path)), id = (x) => x && x[last.k];
+      for (let j = i - 1; j >= 0; j--) { const h = is.findIndex((x) => id(x) != null && id(x) === id(was[j])); if (h >= 0) { n = h + 1; break; } }
+      is.splice(n, 0, MERGE.clone(c.from));
+    });
+    all.forEach((c) => {
+      if (c.op === 'order' || typeof c.path[c.path.length - 1] === 'object' || MERGE.get(out, c.path.slice(0, -1)) == null) return;
+      const f = c.from, t = c.op === 'del' ? undefined : c.to;
+      if (typeof f === 'string' && ids[f] && (t == null || t === '')) MERGE.put(out, c.path, f);
+      else if (Array.isArray(f) && f.some((x) => ids[x]) && (t == null || (Array.isArray(t) && t.every((x) => f.indexOf(x) >= 0) && f.every((x) => ids[x] || t.indexOf(x) >= 0)))) MERGE.put(out, c.path, f);
+    });
+    return out;
+  }
   function swap(C, now, then) {
     const X = Object.create(C);
     X.ctx = {};                             // no objective is on screen here: each is named
@@ -567,7 +622,7 @@ const SAFE = (function () {
         const p = headOf(doc, lost, c.path), w = named(X, doc, p), reading = w.list === 'kpiUpdates', k = reading ? 'readings|' + w.rec.kpiId : at(p);
         if (seen[k]) { if (reading) seen[k].n++; return; }
         const on = reading ? subject(X, doc, p) : null;
-        l.push(seen[k] = { k: k, one: w.one, list: w.list, name: w.name, tag: w.tag, of: on && on.name && on.name !== w.name ? on.name : inIt(doc, p), n: 1 });
+        l.push(seen[k] = { k: k, rec: w.rec, path: p, obj: objOf(doc, p), item: itemOf(doc, p), one: w.one, list: w.list, name: w.name, tag: w.tag, where: whereOf(X, doc, p), of: on && on.name && on.name !== w.name ? on.name : inIt(doc, p), n: 1 });
       });
       return l;
     };
@@ -576,7 +631,8 @@ const SAFE = (function () {
     const held = {};
     toTell(now, all.filter((c) => c.op === 'set' || !isRec(c.path)).map((c) => ({ path: c.path, mine: c.from, theirs: c.to }))).forEach((x) => {
       const h = holderOf(now, x.path), k = at(h) || String(x.path[0]), label = fieldOf(now, x.path).label || '';
-      if (!held[k]) { const w = h.length ? named(X, now, h) : {}; out.was.push(held[k] = { k: k, one: w.one || '', name: w.name || '', tag: w.tag || '', where: whereOf(X, now, x.path), of: inIt(now, x.path), parts: [] }); }
+      if (!held[k]) { const w = h.length ? named(X, now, h) : {}; out.was.push(held[k] = { k: k, list: w.list || '', rec: w.rec || null, obj: objOf(now, x.path), item: itemOf(now, x.path), paths: [], one: w.one || '', name: w.name || '', tag: w.tag || '', where: whereOf(X, now, x.path), of: inIt(now, x.path), parts: [] }); }
+      held[k].paths.push({ path: x.path, from: x.mine, to: x.theirs, also: x.also });
       const p = held[k].parts.find((y) => y.label === label);
       if (p) { p.from = p.to = null; return; }        // two values under one name: said, not spelled out
       held[k].parts.push({ label: label, from: textOf(X, now, x.path, x.mine), to: textOf(X, then, x.path, x.theirs) });
@@ -655,5 +711,5 @@ const SAFE = (function () {
   /* an act's panel (an order's answer, its invoice…): what someone else recorded while it was open, by its `given` */
   const given = (label) => [label, null, (m) => (m.theirs ? F.cap(String(m.theirs)) + ', while this was open. Saving replaces it.' : 'It was taken back while this was open.')];
 
-  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, swap: swap, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL, clip: clip };
+  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, turnedLine: turnedLine, clip: clip, swap: swap, withIt: withIt, locks: locks, textOf: textOf, kpiName: kpiName, objName: objName, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL };
 })();

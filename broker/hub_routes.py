@@ -354,6 +354,18 @@ def _target(users, email):
     return u
 
 
+def _role_of(u):
+    """What decides who may do what: the Hub's role, the role in the company, the divisions led."""
+    return {"role": u.get("role") or "user", "orgRole": u.get("orgRole") or "ic", "leads": sorted(str(d) for d in (u.get("leadDivisions") or []))}
+
+
+def _told(by, act, email, **more):
+    """Kept with the documents' history (December 22, 2026): who changed what someone may do. activity_routes.py asks this
+    module who is signed in, so it is imported here only when there is something to tell."""
+    import activity_routes
+    activity_routes.person_changed((by or {}).get("email"), act, email, **more)
+
+
 def _keep_an_admin(users):
     if not hs.has_admin(users):
         raise _No(409, "last-admin", hs.LAST_ADMIN)
@@ -369,7 +381,7 @@ def list_users(authorization: str = Header(default="")):
 @hub_router.post("/hub/users/add")
 @_answers
 def add_user(body: Any = Body(...), authorization: str = Header(default="")):
-    _admin(authorization, USERS_ONLY)
+    _, me_ = _admin(authorization, USERS_ONLY)
     body = _body(body)
     email = _email(body)
     pin = _new_pin(body, "pin")
@@ -385,31 +397,36 @@ def add_user(body: Any = Body(...), authorization: str = Header(default="")):
         users.append(u)
         return hs.project(u), demoted
     user, demoted = _write_users(apply)
+    _told(me_, "added", email, to=_role_of(user), demoted=demoted)
     return {"ok": True, "user": user, "demoted": demoted}
 
 
 @hub_router.post("/hub/users/edit")
 @_answers
 def edit_user(body: Any = Body(...), authorization: str = Header(default="")):
-    _admin(authorization, USERS_ONLY)
+    _, me_ = _admin(authorization, USERS_ONLY)
     body = _body(body)
     email = _email(body)
     roles = _roles(body)
+    was = {}
 
     def apply(users):
         t = _target(users, email)
+        was.update(_role_of(t))
         hs.set_roles(t, roles)
         demoted = hs.demote_others(users, email, roles["orgRole"])
         _keep_an_admin(users)
         return hs.project(t), demoted
     user, demoted = _write_users(apply)
+    if was != _role_of(user):
+        _told(me_, "roles", email, **{"from": was, "to": _role_of(user), "demoted": demoted})
     return {"ok": True, "user": user, "demoted": demoted}
 
 
 @hub_router.post("/hub/users/disable")
 @_answers
 def disable_user(body: Any = Body(...), authorization: str = Header(default="")):
-    _admin(authorization, USERS_ONLY)
+    _, me_ = _admin(authorization, USERS_ONLY)
     body = _body(body)
     email = _email(body)
     disabled = body.get("disabled")
@@ -424,7 +441,9 @@ def disable_user(body: Any = Body(...), authorization: str = Header(default=""))
             t["sessionsFrom"] = now
         _keep_an_admin(users)
         return hs.project(t)
-    return {"ok": True, "user": _write_users(apply)}
+    user = _write_users(apply)
+    _told(me_, "disabled" if disabled else "enabled", email)
+    return {"ok": True, "user": user}
 
 
 @hub_router.post("/hub/users/remove")
@@ -439,6 +458,7 @@ def remove_user(body: Any = Body(...), authorization: str = Header(default="")):
         if not hs.remove(users, email):
             raise _No(404, "missing", "User no longer exists.")
     _write_users(apply)
+    _told(me_, "removed", email)
     return {"ok": True}
 
 
@@ -456,6 +476,7 @@ def reset_pin(body: Any = Body(...), authorization: str = Header(default="")):
         t.update(fields)
         t["sessionsFrom"] = now
     _write_users(apply)
+    _told(me_, "pin", email)
     out = {"ok": True}
     if email == store.norm_email(me_.get("email")):       # your own: this device stays in
         out.update(token=_token_for(email, now, claims["x"]), issuedAt=now, expiresAt=claims["x"])

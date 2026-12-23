@@ -18,10 +18,15 @@ the current version (GET /state/<id>/version), then PUTs {doc, client: "ops"} wi
 version's etag. Without --yes it prints what it would do and writes nothing. The roster is not restored:
 the broker has no write path to the users bin.
 
+Since December 22, 2026 the broker checks who saves. This script saves as the CTO: `railway run python
+ops/backup_docs.py --restore DIR --yes` hands it the broker's HUB_SESSION_SECRET, and it signs in with that. Without
+it a restore goes in with no name while the rules are on trial, and is refused once they are on.
+
 Standard library only (urllib) — no pip install required.
 
 Env:
   BROKER_TOKEN   the broker's bearer token (required)
+  HUB_SESSION_SECRET   to save as the CTO; `railway run` has it (only for --restore --yes)
   BROKER_URL     the broker (default https://web-production-b17a2.up.railway.app — the BROKER constant
                  in the app templates)
 
@@ -107,6 +112,9 @@ def explain(method, path, status, body):
     detail = body.get("detail") if isinstance(body, dict) else body
     msg = detail.get("message") if isinstance(detail, dict) else detail
     where = f"{method} {path}"
+    if status == 401 and isinstance(detail, dict) and detail.get("reason") == "signin":
+        return (f"{where}: the broker only saves for someone signed in now (401). Run this with `railway run`, which "
+                f"hands it HUB_SESSION_SECRET, so it can save as the CTO.")
     if status == 401:
         return f"{where}: the broker refused the token (401). Set BROKER_TOKEN to the broker's current token."
     if status == 426:
@@ -236,6 +244,25 @@ def _saved_entries(src_dir):
             if name.endswith(".json") and name not in (MANIFEST, ROSTER_FILE)]
 
 
+def sign_in(broker):
+    """({"X-Hub-Session": ...}, who) for the saves: the CTO's sign-in, or the CEO's, signed here with the broker's own
+    secret; ({}, "") without it."""
+    secret = (os.environ.get("HUB_SESSION_SECRET") or "").strip()
+    if not secret:
+        return {}, ""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "broker"))
+    import hub_store
+    status, roster = broker.request("GET", "/roster")
+    if status != 200 or not isinstance(roster, dict):
+        raise BrokerError(explain("GET", "/roster", status, roster) + " Nothing was written.")
+    on = [u for u in roster.get("users") or [] if isinstance(u, dict) and u.get("email") and not u.get("disabled")]
+    who = next((u["email"] for role in ("cto", "ceo") for u in on if str(u.get("orgRole") or "").lower() == role), None)
+    if who is None:
+        raise BrokerError("the Hub's users have no CTO or CEO to save as. Nothing was written.")
+    now = int(time.time() * 1000)
+    return {"X-Hub-Session": hub_store.sign(who, now, now + 15 * 60 * 1000, secret)}, who
+
+
 def restore(broker, src_dir, yes, log=print):
     if not os.path.isdir(src_dir):
         raise BrokerError(f"{src_dir} is not a folder")
@@ -257,6 +284,9 @@ def restore(broker, src_dir, yes, log=print):
         f"to {broker.url}")
     if os.path.exists(os.path.join(src_dir, ROSTER_FILE)):
         log(f"  {ROSTER_FILE}: skipped — the roster is read-only through the broker")
+    signed, who = sign_in(broker) if yes else ({}, "")
+    if who:
+        log(f"  saving as {who}")
     done = []
     for i, (doc_id, saved) in enumerate(plan):
         vpath = _path(doc_id) + "/version"
@@ -267,8 +297,8 @@ def restore(broker, src_dir, yes, log=print):
         if not yes:
             log(f"  would PUT {line} (If-Match {cur['etag']})")
             continue
-        status, res = broker.request("PUT", _path(doc_id), {"doc": saved["doc"], "client": CLIENT},
-                                     headers={"If-Match": cur["etag"]})
+        status, res = broker.request("PUT", _path(doc_id), {"doc": saved["doc"], "client": CLIENT, "sign": 1},
+                                     headers=dict(signed, **{"If-Match": cur["etag"]}))
         if status != 200:
             raise BrokerError(explain("PUT", _path(doc_id), status, res) + _progress(done, plan[i:]))
         done.append(doc_id)

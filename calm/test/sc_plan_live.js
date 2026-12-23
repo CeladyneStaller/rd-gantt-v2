@@ -144,6 +144,7 @@ async function serve(B, url, opts) {
   const base = NET().BROKER;
   if (String(url).indexOf(base + '/') !== 0) { FOREIGN.push(String(url)); throw new TypeError('refused: not the broker'); }
   const p = String(url).slice(base.length);
+  if (p === '/who') return { status: 404, ok: false, json: async () => ({ detail: 'Not Found' }) };   // a broker from before December 22: the one that knows who is saving is test/sc_who_live.js’s
   const method = (opts && opts.method) || 'GET';
   const h = (opts && opts.headers) || {};
   const r = { method: method, path: p, ifMatch: h['If-Match'] == null ? null : String(h['If-Match']), auth: h.Authorization || '' };

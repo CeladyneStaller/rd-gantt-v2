@@ -1077,6 +1077,19 @@ FLOWS['plan-restore'] = () => {
   s.eq('restore: what comes back, by name; ticking alone doesn’t end it', [s.see('Initiative “Second-source ionomer”'), stepsDone()[3]], [true, false]);
   s.check((x) => x.tag === 'input' && x.parent && / bak-sure /.test(' ' + (x.parent.attrs.class || '') + ' '), true); s.click('key:bak.restore');
 };
+/* who changed what (December 22): the sample's own two weeks */
+FLOWS.undo = () => {
+  s.click('key:act.open'); tick(); s.eq('undo: its history', [sheetKind(), stepsDone()], ['act.list', [true, false, false]]);
+  s.click('key:act.back', { nth: 0 }); tick(); s.eq('undo: asked first, nothing saved yet', stepsDone(), [true, true, false]);
+  s.click('key:act.backGo');
+};
+FLOWS['plan-activity'] = () => {
+  s.click('key:plan.tab.activity'); tick(); s.eq('activity: the tab', stepsDone(), [true, false]);
+  s.type('Search the changes', 'planned date'); tick();
+  s.click('key:plan.tab.milestones'); tick(); s.eq('activity: nothing opened yet', stepsDone(), [true, false]);
+  s.click('Pilot line ready for customer audit', { nth: 0 }); tick(); s.eq('activity: its editor', sheetKind(), 'ped.edit');
+  s.click('key:act.open');
+};
 /* what a guide needs before it starts: a tentative goal to commit (the sample has none), and a quarter that is over */
 const PREP = {
   'close-quarter': january,

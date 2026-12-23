@@ -1,6 +1,21 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-22 · See who changed what, and put it back
+apps: execution, sales, my projects, orders
+show: act.open, act.item
+Under an objective’s name, and on an order, a line now says who changed it last and when. Click it for everything that has changed there, by day and by person, with each value before and after; the buttons at its top keep to one part of the objective. A key result’s and a stage-gate’s menu has Activity for that one alone. Put back returns one change to how it was and leaves what was changed since, and Bring back returns something that was deleted, with what went with it. It says first what will happen, and it’s saved as your change. An objective’s owners, its division’s lead, the CTO and the CEO see its history, which starts the day this arrives. The practice copy has two weeks of it to try.
+
+## 2026-12-22 · Sign in without leaving the page
+apps: planning, execution, sales, my projects, orders, product spec
+show: ui.signin
+What you change is now saved in the name you’re signed in to the Hub with. When a page has no sign-in, or yours has ended, it says so and asks for your PIN right there, inside Confluence too. What you had changed stays on the page and is saved once you’re in. Signing in on one page signs you in on the others and in the Hub.
+
+## 2026-12-22 · Every change, and who may make it
+apps: planning
+show: plan.tab.activity, act.rulesOpen
+For the CTO and the CEO, Activity lists every change saved in any app: who made it, when, and what it was before, by period, person and place, with a search. The broker also checks each save against the rules the pages already follow, such as who may change the plan or revise one that’s locked; Who may change what in Settings lists them all. The rules start on trial: everything is saved, and Activity shows what would have been refused. Turn them on there and a change that breaks one is no longer saved: the page takes that one back, says who can make it, and saves the rest. A change to an initiative, an objective or a milestone can be put back from its editor, under its name.
+
 ## 2026-12-22 · A restore names every gate and target
 apps: planning
 quiet: yes

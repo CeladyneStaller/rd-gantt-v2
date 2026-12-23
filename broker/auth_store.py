@@ -197,11 +197,20 @@ class Users:
         self._at = 0
         self._users = None
 
-    def get(self, now):
+    def get(self, now, age=None, stale=0):
+        """For a save's check (activity_routes.py), which can do with an older read. age: how old one may be before the bin
+        is read again; stale: how old one may be when it can't be, asked again a minute later."""
         with self._lock:
-            if self._users is not None and now - self._at < USERS_TTL_MS:
+            if self._users is not None and now - self._at < (USERS_TTL_MS if age is None else age):
                 return self._users
-        users = self._read()
+        try:
+            users = self._read()
+        except Exception:
+            with self._lock:
+                if self._users is None or age is None or now - self._at >= stale:
+                    raise
+                self._at = max(self._at, now - age + 60000)
+                return self._users
         with self._lock:
             self._users, self._at = users, now
         return users

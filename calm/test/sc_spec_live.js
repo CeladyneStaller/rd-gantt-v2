@@ -84,6 +84,7 @@ function makeBroker(docs, token) {
       let u;
       try { u = new URL(String(url)); } catch (e) { u = null; }
       if (!u || u.origin !== NET.BROKER) { FOREIGN.push(String(url)); return Promise.reject(new TypeError('refused: not the broker')); }
+      if (u.pathname === '/who') return Promise.resolve({ status: 404, ok: false, json: () => Promise.resolve({ detail: 'Not Found' }) });   // a broker from before December 22: the one that knows who is saving is test/sc_who_live.js’s
       const method = o.method || 'GET';
       const h = o.headers || {};
       const m = /^\/state\/([^/]+)(\/version)?$/.exec(u.pathname);

@@ -65,6 +65,21 @@ first; this file adds what changes when Calm talks to the real broker.
   is one: once the broker signs people in, it checks the role itself. GET /backups once the first load is in, as Settings
   opens and every six hours; the rest on a click. A restore is one POST: the page flushes its own changes first, sends each
   document's etag as it was compared (412: someone saved it, compare again), and then reads those documents again. No PUT.
+- Who is saving, and who may (December 22; N-4, claude/who-changed-what.md; kit/who.js, broker/activity_routes.py). As it
+  loads, and when a poll finds the answer older than 5 minutes, a page asks `GET /who` with the Hub's signed token
+  (`X-Hub-Session`): `C.net.who = { rules: 'trial' | 'on', signed, history }`, null with a broker from before, to which no
+  such header is sent. Every PUT then carries the header, and in its body `app`, `day` (the page's own today), `sign: 1`
+  (this page can ask for a PIN) and `back: 1` for a save that only puts back what the history shows. Nobody signed in: a
+  banner (`ui.out`, kit/part-out.html); with the rules on the page is view only (`C.state.roWho`) and `C.guard()` opens
+  the dialog (`ui.sign`, kit/part-sign.html), which signs in with `POST /hub/signin` and keeps the Hub's own record, so the
+  Hub and the other apps are signed in too. A save answered 401 keeps the change on the page and asks for the PIN; 403
+  gives `refused: [{ rule, obj, paths, who }]`: `WHO.undo` takes back each step that touches one of them, saves the rest,
+  and `WHO.tell` says what and who may; 503 `unchecked` is tried again. The dialog and the banner go outside `.toasts`,
+  which is moved by a transform.
+- The history (December 22, mods/act, in every app but Product spec and Usage): `GET /activity/last?refs=` for the line
+  under a title, once per version of the documents; `/activity/of?ref=&item=` as a history opens, a page at a time;
+  `/activity` and `/activity/rules` in Planning, for the CTO and the CEO. It answers with the records a save touched before
+  and after, and `ACT.lines` words them with `SAFE.swap`. Put back is an ordinary change of this page's.
 - Usage counts (kit/usage.js, November 30): `USAGE.start(C)` on mount and `USAGE.stop(C)` on unmount (live only; not
   on the Usage page). Counted per local day with the tab, `src` (direct | embed) and `dev` (desktop | phone): `open`
   (NET's first load), `tab` (APP_USAGE_TAB changed; checked every render), `sheet` (openSheet / pushSheet, by kind),

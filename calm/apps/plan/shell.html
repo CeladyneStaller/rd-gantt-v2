@@ -56,6 +56,7 @@
     <sc-if value="{{sh.lock}}" hint-placeholder-val="{{false}}">
       <div class="banner t-info pl-lock" role="note" aria-label="{{sh.lock.title}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span class="strong">{{sh.lock.title}}.</span><span>{{sh.lock.text}}</span><!--@if live--><sc-if value="{{sh.lock.full}}" hint-placeholder-val="{{false}}"><a data-help="plan.openFull" class="lnk pl-full" href="{{sh.lock.fullHref}}" target="_blank" rel="noopener">Open the full page to edit</a></sc-if><!--@endif--></div>
     </sc-if>
+    <!--@include kit/part-out.html-->
     <!--@slot help-banner-->
     <main class="{{sh.pageCls}}"><!--@if live--><sc-if value="{{sh.ready}}" hint-placeholder-val="{{true}}"><!--@endif-->
       <sc-if value="{{sh.fold}}" hint-placeholder-val="{{false}}">
@@ -121,6 +122,7 @@
       <sc-if value="{{sh.t.structure}}" hint-placeholder-val="{{false}}"><!--@slot structure--></sc-if>
       <sc-if value="{{sh.t.gantt}}" hint-placeholder-val="{{false}}"><!--@slot gantt--></sc-if>
       <sc-if value="{{sh.t.milestones}}" hint-placeholder-val="{{false}}"><!--@slot milestones--></sc-if>
+      <sc-if value="{{sh.t.activity}}" hint-placeholder-val="{{false}}"><!--@include mods/act/part-all.html--></sc-if>
     <!--@if live--></sc-if><!--@endif--></main>
   </div>
 </div>
@@ -212,15 +214,18 @@
           </div>
         </section>
         <!--@slot settings-->
+        <!--@include mods/act/part-settings.html-->
 <!--@include kit/part-version.html-->
         <!--@if !live--><section class="sh-sec">
           <h3>Sample data</h3>
           <div class="row"><button data-help="plan.set.reset" class="btn sm" type="button" onClick="{{sh.settings.reset}}">Restore the sample data</button></div>
         </section><!--@endif--><!--@endif-->
-        <!--@if practice--><!--@include mods/bak/slot-settings.html--><!--@endif-->
+        <!--@if practice--><!--@include mods/bak/slot-settings.html-->
+        <!--@include mods/act/part-settings.html--><!--@endif-->
       </div>
     </sc-if>
     <!--@slot sheets-->
+    <!--@include mods/act/part-rules.html-->
     <!--@slot help-sheets-->
   </aside>
 </sc-if>
@@ -244,6 +249,7 @@
 
 <!--@slot help-overlay-->
 <!--@include kit/part-load.html-->
+<!--@include kit/part-sign.html-->
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->
