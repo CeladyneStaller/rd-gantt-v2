@@ -1,6 +1,11 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-22 · A restore names every gate and target
+apps: planning
+quiet: yes
+When a plan had been revised or locked since a backup, Backups listed a stage-gate or a target added in that time as one more plan version. Each is now listed by its own name, whether it would come back or be removed.
+
 ## 2026-12-22 · A backup every night, and a way back
 apps: planning
 show: bak.open

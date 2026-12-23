@@ -514,6 +514,16 @@ const endO = (o) => (d) => { d.objectiveState = (d.objectiveState || []).concat(
   eq('nor an entry in the plan’s own log that says no act', swap(change((p) => { p.planLockLog = [{ id: 'L9', at: 'x' }]; }, P), P).n, 0);
   eq('the RAID log’s next number: not told', swap(change((d) => { d.raidSeq = { [EL1]: 9 }; }), DOC).n, 0);
 
+  /* a plan version keeps a copy of the plan, ids and all: what was added or deleted beside it is still told by its own name
+     (until later on December 22 each gate and target was told as one more plan version) */
+  const v2 = DOC.planVersions.find((x) => x.objectiveId === EL1 && x.v === 2), g1 = DOC.stageGates.find((g) => g.objectiveId === EL1 && !DOC.kpis.some((k) => k.hostId === g.id)), g2 = DOC.stageGates.find((g) => g.objectiveId === EL1 && g !== g1 && DOC.kpis.some((k) => k.hostId === g.id));
+  ok('the sample’s second version has both gates in its copy', !!v2 && !!g1 && !!g2 && [g1, g2].every((g) => JSON.stringify(v2.snapshot).indexOf(g.id) > 0));
+  const revised = change((d) => { d.kpis.push({ id: 'KPI-LATER', objectiveId: EL1, hostType: 'stageGate', hostId: g2.id, name: 'A target added later', targetType: 'demonstration', direction: 'up', target: 5 }); });
+  const before = J(DOC); before.planVersions = before.planVersions.filter((x) => x.id !== v2.id); before.stageGates = before.stageGates.filter((g) => g.id !== g1.id);
+  const told3 = [['plan version', '', '', stack], ['stage-gate', '', g1.name, stack], ['target', '', 'A target added later', stack]].map(String).sort(), one3 = (l) => l.map((x) => String([x.one, x.tag, x.list === 'planVersions' ? '' : x.name, x.of])).sort();
+  eq('a revision, the gate it added and a target added after it: three lines', one3(swap(revised, before).gone), told3);
+  eq('and back again', one3(swap(before, revised).back), told3);
+
   /* the plan and the orders */
   r = swap(P, change((p) => { p.objectives = p.objectives.filter((o) => o.id !== EL2); p.milestones[0].plannedDate += 7; p.initiatives.push(Object.assign(J(p.initiatives[0]), { id: 'INIT-OLD', name: 'Second-source ionomer' })); }, P));
   eq('the plan: an initiative back, an objective gone, a milestone’s date', [r.back.map(line), r.gone.map(line), r.was.map(was)],
@@ -537,6 +547,10 @@ const endO = (o) => (d) => { d.objectiveState = (d.objectiveState || []).concat(
     if (JSON.stringify(x.gone.map(line).sort()) !== JSON.stringify(y.back.map(line).sort()) || x.was.length !== y.was.length) { bad++; console.log('  round ' + n + ': not the reverse'); }
     const words = JSON.stringify([x.back.map(line), x.gone.map(line), x.was.map(was)]);
     if (/undefined|\[object|null|"[A-Z]{2,4}-[A-Z]{2}-\d{4}/.test(words)) { bad++; console.log('  round ' + n + ': ' + words.slice(0, 300)); }
+    /* with a plan version, a deleted plan's copy or an end record going too, the rest is told word for word as without it */
+    const copy = [['planVersions', { id: 'PV-X', objectiveId: EL1, v: 9, at: 'x', by: 'y', reason: 'z', snapshot: J(DOC) }], ['planLockLog', { id: 'L-X', objectiveId: EL1, act: 'deleted', day: 1, by: 'y', doc: J(DOC) }], ['objectiveState', { objectiveId: EL2, status: 'achieved', endedDay: 1, krs: DOC.keyResults.map((k) => ({ id: k.id, score: 1 })) }]][n % 3];
+    const kept = change((d) => { d[copy[0]] = [copy[1]].concat(d[copy[0]] || []); }), with2 = swap(kept, then).gone.filter((z) => z.list !== copy[0]).map(line).sort(), none2 = x.gone.map(line).sort();
+    if (JSON.stringify(with2) !== JSON.stringify(none2)) { bad++; console.log('  round ' + n + ': with a copy in ' + copy[0] + ' gone too', JSON.stringify(with2).slice(0, 200), JSON.stringify(none2).slice(0, 200)); }
     if (x.n) told++;
   }
   eq('120 rounds: every change told, no id in the words, and the reverse the other way', bad, 0);

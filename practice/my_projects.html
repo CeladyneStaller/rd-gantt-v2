@@ -13225,9 +13225,12 @@ const SAFE = (function () {
     }
     return cur;
   }
+  /* records that keep copies of others: a plan version's snapshot, a deleted plan's document, an objective's final score. The
+     ids in a copy aren't the record's own, so what they name is told by itself, not as part of the version (December 22) */
+  const COPIES = { planVersions: 1, planLockLog: 1, objectiveState: 1 };
   function goneIn(a, z) {
     const out = {};
-    MERGE.diff(a, z).forEach((c) => { if (c.op !== 'del' || typeof c.path[c.path.length - 1] !== 'object') return; Object.keys(MERGE.idsIn(c.from)).forEach((id) => { out[id] = out[id] || c.path; }); });
+    MERGE.diff(a, z).forEach((c) => { if (c.op !== 'del' || typeof c.path[c.path.length - 1] !== 'object') return; Object.keys(MERGE.idsIn(COPIES[c.path[0]] ? { id: c.from && c.from.id } : c.from)).forEach((id) => { out[id] = out[id] || c.path; }); });
     return out;
   }
   /* a step's own changes, without what the page wrote along with them */

@@ -11462,9 +11462,12 @@ const SAFE = (function () {
     }
     return cur;
   }
+  /* records that keep copies of others: a plan version's snapshot, a deleted plan's document, an objective's final score. The
+     ids in a copy aren't the record's own, so what they name is told by itself, not as part of the version (December 22) */
+  const COPIES = { planVersions: 1, planLockLog: 1, objectiveState: 1 };
   function goneIn(a, z) {
     const out = {};
-    MERGE.diff(a, z).forEach((c) => { if (c.op !== 'del' || typeof c.path[c.path.length - 1] !== 'object') return; Object.keys(MERGE.idsIn(c.from)).forEach((id) => { out[id] = out[id] || c.path; }); });
+    MERGE.diff(a, z).forEach((c) => { if (c.op !== 'del' || typeof c.path[c.path.length - 1] !== 'object') return; Object.keys(MERGE.idsIn(COPIES[c.path[0]] ? { id: c.from && c.from.id } : c.from)).forEach((id) => { out[id] = out[id] || c.path; }); });
     return out;
   }
   /* a step's own changes, without what the page wrote along with them */
@@ -17617,7 +17620,7 @@ const NET = (function () {
    Tested by test/version.js, and on the real pages by live/e2e.js.
    ========================================================================== */
 const VER = (function () {
-  const BUILD = '8a40242cb9';             // standalone.py writes a live page's version here
+  const BUILD = 'a657b4573c';             // standalone.py writes a live page's version here
   const FILE = 'version.json', KEY = 'rd_comeback';
   const FIRST_MS = 20000, EVERY_MS = 300000, TICK_MS = 15000, HIDDEN_MS = 5000, IDLE_MS = 600000, BACK_MS = 300000;
   const PAGES = { plan: 'planning_app.html', exec: 'execution_app.html', sales: 'sales_app.html', spec: 'product_designer.html', mine: 'my_projects.html', orders: 'orders_app.html', usage: 'usage_app.html' };
