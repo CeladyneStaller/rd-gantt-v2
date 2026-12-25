@@ -8,11 +8,12 @@
     <section class="sh-sec">
       <sc-if value="{{kpi.tg.pulledSeg}}" hint-placeholder-val="{{false}}"><div class="fld" data-k="readings-source"><span class="lab">Readings</span><div class="seg" role="group" aria-label="Readings"><button data-help="kpi.tgPosted" type="button" aria-pressed="true">Posted here</button><sc-if value="{{kpi.tg.pulledSeg.hasWork}}" hint-placeholder-val="{{true}}"><button data-help="kpi.tgPulled" type="button" aria-pressed="false" onClick="{{kpi.tg.pulledSeg.pick}}">Pulled from other work</button></sc-if><sc-if value="{{kpi.tg.pulledSeg.hasOrders}}" hint-placeholder-val="{{false}}"><button data-help="kpi.tgOrders" type="button" aria-pressed="false" onClick="{{kpi.tg.pulledSeg.pickOrders}}">From the orders</button></sc-if></div><span class="hint">{{kpi.tg.pulledSeg.hint}}</span></div></sc-if>
       <label class="fld"><span class="lab">Name</span><input class="in" type="text" value="{{kpi.tg.name}}" onChange="{{kpi.tg.onName}}" onKeyDown="{{kpi.tg.onKey}}" placeholder="e.g. Power density" disabled="{{kpi.tg.ro}}" autoFocus=""></label>
-      <div class="fld">
+      <sc-if value="{{kpi.tg.follow}}" hint-placeholder-val="{{false}}"><div class="note" data-k="kpi-follow">{{kpi.tg.follow}}</div></sc-if>
+      <sc-if value="{{kpi.tg.typed}}" hint-placeholder-val="{{true}}"><div class="fld">
         <span class="lab">Target type</span>
         <div class="seg" role="group" aria-label="Target type"><sc-for list="{{kpi.tg.types}}" as="kpi_x" hint-placeholder-count="3"><button data-help="kpi.targetType" type="button" aria-pressed="{{kpi_x.on}}" onClick="{{kpi_x.pick}}" disabled="{{kpi.tg.ro}}">{{kpi_x.label}}</button></sc-for></div>
         <span class="hint">{{kpi.tg.typeHint}}</span>
-      </div>
+      </div></sc-if>
     </section>
     <sc-if value="{{kpi.tg.isStat}}" hint-placeholder-val="{{false}}">
       <section class="sh-sec">
@@ -60,7 +61,7 @@
         </sc-if>
       </section>
     </sc-if>
-    <div class="hint">{{kpi.tg.hint}}</div>
+    <sc-if value="{{kpi.tg.hint}}" hint-placeholder-val="{{true}}"><div class="hint">{{kpi.tg.hint}}</div></sc-if>
   </div>
   <div class="sh-foot">
     <sc-if value="{{kpi.tg.canDelete}}" hint-placeholder-val="{{false}}"><button data-help="kpi.tgDel" class="btn danger" type="button" onClick="{{kpi.tg.del}}">{{kpi.tg.delLabel}}</button></sc-if>
@@ -166,7 +167,7 @@
             <sc-for list="{{kpi_g.rows}}" as="kpi_c" hint-placeholder-count="2">
               <div class="kpi-cd-crow">
                 <input class="cb" type="checkbox" checked="{{kpi_c.on}}" onChange="{{kpi_c.toggle}}" aria-label="{{kpi_c.aria}}">
-                <span class="col g2 grow"><span>{{kpi_c.keyName}}</span><span class="sub">{{kpi_c.meta}}</span></span>
+                <span class="col g2 grow"><span>{{kpi_c.keyName}}</span><span class="sub">{{kpi_c.meta}}</span><sc-if value="{{kpi_c.hasAgain}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="cd-again">{{kpi_c.again}}</span></sc-if></span>
                 <span class="col g2"><span class="kpi-cd-val">{{kpi_c.val}}</span><sc-if value="{{kpi_c.hasScaled}}" hint-placeholder-val="{{false}}"><span class="sub">{{kpi_c.scaledNote}}</span></sc-if></span>
                 <select class="sel sm" value="{{kpi_c.tv}}" onChange="{{kpi_c.retarget}}" aria-label="{{kpi_c.taria}}"><sc-for list="{{kpi_c.topts}}" as="kpi_o" hint-placeholder-count="2"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select>
               </div>

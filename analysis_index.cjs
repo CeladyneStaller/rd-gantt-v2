@@ -171,6 +171,59 @@ function INDEX() {
   ok(C.buildImportUpdates([], [], "2026-07-21T00:00:00Z").updates.length === 0, "no picks writes nothing");
 })();
 
+// ---------- units and which way is better, from the portal's own table (December 23) ----------
+(function () {
+  const m = (a, k) => C.analysisMetric(a, k);
+  ok(m('polcurve', 'j @ 0.6 V').unit === 'A/cm\u00B2' && m('polcurve', 'j @ 0.6 V').better === 1, "current density at a voltage: A/cm\u00B2, higher is better");
+  ok(m('polcurve', V1).better === 1 && m('elx_polcurve', V1).better === -1, "the voltage at 1 A/cm\u00B2 counts higher on a fuel cell and lower on an electrolyzer");
+  const h = m('eis', 'HFR');
+  ok(h.stored === '\u03A9\u00B7cm\u00B2' && h.unit === 'm\u03A9\u00B7cm\u00B2' && h.scale === 1000 && h.better === -1, "HFR is stored in \u03A9\u00B7cm\u00B2, shown in m\u03A9\u00B7cm\u00B2, and lower is better");
+  ok(m('crossover', 'j_xover corrected').better === -1 && m('crossover', 'R_short').better === 1, "a crossover counts lower as better, a short's resistance higher");
+  ok(m('polcurve', 'nope') === null && m('toString', 'x') === null && m(null, 'OCV') === null, "a value or analysis the table doesn't hold is null, never a throw");
+  ok(C.analysisKeyUnit('Duration') === '' && C.analysisKeyUnit('Duration', 'activation') === 'min' && C.analysisKeyUnit('Duration', 'durability') === 'h', "a name with two units has none alone, and its own with its analysis");
+  ok(C.analysisKeyUnit('j @ 0.6 V') === 'A/cm\u00B2' && C.analysisKeyUnit('OCV decay rate', 'fc_durability') === '\u00B5V/h', "every value of the table has its unit");
+  const all = Object.keys(C.ANALYSIS_METRICS).reduce((n, a) => n + C.ANALYSIS_METRICS[a][2].length, 0);
+  ok(all === 39, "the table holds the 39 values the portal puts in its list (" + all + ")");
+})();
+
+// ---------- a sample analyzed again: its reading is known by the measurement, not by the job (December 23) ----------
+(function () {
+  // the portal's list holds one entry per sample, with its latest job
+  const list = (job, at, v, extra) => ({ schema: 2, runs: [{ job_id: job, sample_name: '261117_LR-10', script: 'Full Analysis', timestamp: at, bin_id: 'b1',
+    Data: [{ Analysis: 'polcurve', step: 'b20', Conditions: { T_C: 80, RH_pct: 20 }, key_values: { 'j @ 0.6 V': v } }] }].concat(extra || []) });
+  const pick = (idx, over) => Object.assign({ kpiId: 'K' }, C.analysisSampleValues(C.analysisIndexSamples(idx)[0])[0], over);
+  const one = list('j-1', '2026-11-18T10:00:00Z', 0.371);
+  const first = C.buildImportUpdates([pick(one)], [], '2026-11-18T12:00:00Z', one).updates;
+  ok(first.length === 1, "a first import adds its reading");
+  const same = list('j-2', '2026-11-20T10:00:00Z', 0.371), r2 = C.buildImportUpdates([pick(same)], first, '2026-11-20T12:00:00Z', same);
+  ok(r2.updates.length === 0 && r2.duplicates.length === 1 && r2.changed.length === 0, "analyzed again with the same result: importing it again adds nothing");
+  const other = list('j-3', '2026-11-21T10:00:00Z', 0.389), r3 = C.buildImportUpdates([pick(other)], first, '2026-11-21T12:00:00Z', other);
+  ok(r3.updates.length === 0 && r3.duplicates.length === 0 && r3.changed.length === 1, "...with another result: no second reading either");
+  const ch = r3.changed[0] || { src: {} };
+  ok(ch.id === first[0].id && ch.value === 0.389 && ch.src.job_id === 'j-3' && ch.timestamp === Date.parse('2026-11-21T10:00:00Z'), "...but the one there, with the new result, its job and its day");
+  ok(C.buildImportUpdates([pick(other, { kpiId: 'K2' })], first, '2026-11-21T12:00:00Z', other).updates.length === 1, "on another KPI it's a first import");
+  // two jobs still listed apart (entries from before the list was one per sample) are two measurements
+  const apart = list('j-2', '2026-11-20T10:00:00Z', 0.389, one.runs);
+  ok(C.buildImportUpdates([pick(apart)], first, '2026-11-20T12:00:00Z', apart).updates.length === 1, "two jobs still listed apart stay two measurements");
+  // another step or other conditions: another measurement
+  const step = list('j-4', '2026-11-22T10:00:00Z', 0.36); step.runs[0].Data[0].step = 'e20';
+  ok(C.buildImportUpdates([pick(step)], first, '2026-11-22T12:00:00Z', step).updates.length === 1, "another step of the sample is another reading");
+  const cond = list('j-4', '2026-11-22T10:00:00Z', 0.36); cond.runs[0].Data[0].Conditions = { T_C: 80, RH_pct: 30 };
+  ok(C.buildImportUpdates([pick(cond)], first, '2026-11-22T12:00:00Z', cond).updates.length === 1, "...and other conditions too");
+  ok(C.buildImportUpdates([pick(same)], first, '2026-11-20T12:00:00Z').updates.length === 1, "without the list, a reading is known by its job alone, as before");
+  // what's connected
+  const docs = { d: { kpiUpdates: first } }, ctx = (index) => ({ index, kpis: [{ id: 'K' }], execDocs: docs });
+  const c2 = C.reconstructConnected([{ id: 'k', source_kpi_gid: 'K' }], ctx(same));
+  ok(c2.orphans.length === 0 && c2.samples.length === 1 && c2.samples[0].readings[0].matched && c2.samples[0].readings[0].now === undefined, "analyzed again, a connected reading still finds its sample");
+  const c3 = C.reconstructConnected([{ id: 'k', source_kpi_gid: 'K' }], ctx(other));
+  ok(c3.orphans.length === 0 && c3.samples[0].readings[0].value === 0.371 && c3.samples[0].readings[0].now === 0.389, "...and says what the portal has now when that differs");
+  const scaled = { d: { kpiUpdates: [Object.assign({}, first[0], { value: 371, src: Object.assign({}, first[0].src, { scale: 1000, value_raw: 0.371 }) })] } };
+  ok(C.reconstructConnected([{ id: 'k', source_kpi_gid: 'K' }], Object.assign(ctx(same), { execDocs: scaled })).samples[0].readings[0].now === undefined, "a scaled reading compares by the value it was read as");
+  const auto = { d: { kpiUpdates: [Object.assign({}, first[0], { src: Object.assign({}, first[0].src, { follow: 1 }) })] } };
+  const ca = C.reconstructConnected([{ id: 'k', source_kpi_gid: 'K' }], Object.assign(ctx(same), { execDocs: auto }));
+  ok(ca.samples.length === 0 && ca.orphans.length === 0, "a reading that follows the portal isn't one connected by hand");
+})();
+
 out.forEach(l => { if (l.startsWith('FAIL')) console.log(l); });
 const fails = out.filter(x => x.startsWith('FAIL'));
 console.log(fails.length ? `\n${fails.length}/${out.length} FAILED` : `\nPASS - ${out.length} analysis-index engine assertions green`);

@@ -153,7 +153,10 @@ def _say_broken(e):
 
 
 def _doc(name):
-    """A document as it stands, from memory: start() has read those a check needs."""
+    """A document as it stands, from memory: start() has read those a check needs. "analysis": the portal's list as last read
+    here, for whose a sample is; None before anyone has asked for it."""
+    if name == "analysis":
+        return bp._analysis_cache["payload"]
     w = bp._CACHE.get(name)
     return w.get("doc") if isinstance(w, dict) else None
 
@@ -196,7 +199,7 @@ class Save:
     def check(self, old, new):
         """With the document locked and its version right. Raises when the rules are on and one is broken: nothing is
         saved then, and the refusal is kept."""
-        self.old, self.new = old if isinstance(old, dict) else {}, new if isinstance(new, dict) else {}
+        self.old, self.new = rules.sided(old if isinstance(old, dict) else {}, new if isinstance(new, dict) else {})
         try:
             self.changes = [c for c in rules.diff(self.old, self.new) if not rules.noise(c)]
             # ops/backup_docs.py puts a whole document back as the CTO, approvals and all
@@ -241,6 +244,16 @@ def restored(name, old, new, who, version, copy_id):
     try:
         a, b = old if isinstance(old, dict) else {}, new if isinstance(new, dict) else {}
         store.add(_now_ms(), who, "plan", name, version, "restore", store.parts(name, a, b, rules.diff(a, b)), note={"copy": copy_id})
+    except Exception as e:  # noqa: BLE001
+        _say_broken(e)
+
+
+def by_portal(name, old, new, who, version, note):
+    """What the Analysis Portal's samples changed by themselves (portal_routes.py): kept as a save of its own kind."""
+    if not store.enabled():
+        return
+    try:
+        store.add(_now_ms(), rules.low(who), "portal", name, version, "portal", store.parts(name, old, new, rules.diff(old, new)), note=note)
     except Exception as e:  # noqa: BLE001
         _say_broken(e)
 

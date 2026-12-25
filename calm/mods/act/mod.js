@@ -15,7 +15,7 @@
    On the canvas, in the practice copy and in the tests the broker is seed_act.book (seed.js): the sample's own past, and
    what is changed on the page.
    ========================================================================== */
-const ACT_APP = { exec: 'Execution', sales: 'Sales', plan: 'Planning', spec: 'Product spec', mine: 'My Projects', orders: 'Orders', hub: 'Hub', ops: 'A maintenance script' };
+const ACT_APP = { exec: 'Execution', sales: 'Sales', plan: 'Planning', spec: 'Product spec', mine: 'My Projects', orders: 'Orders', hub: 'Hub', portal: 'Analysis Portal', ops: 'A maintenance script' };
 const ACT_KIND = { keyResults: 'krs', stageGates: 'gates', stageGateSets: 'gates', stageGateEdges: 'gates', planVersions: 'gates', tiles: 'kanban', boards: 'kanban', assumptions: 'raid', issues: 'raid', dependencies: 'raid', risks: 'raid' };
 const ACT_PART = /^(steps|subKrs|key_reads|possible_results|criteria|accomplishments|actions|pay|lines|shipments|invoices|payments|files|requirements)$/;
 const ACT_NAMES = [['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['raid', 'RAID log'], ['exp', 'Experiments'], ['orders', 'Orders'], ['plan', 'In Planning']];
@@ -32,6 +32,7 @@ const ACT_RULES = [
   ['Putting an objective under another', F.cap(ACT_TOP) + '. Its owners and lead too, when Settings allows it'],
   ['KPIs that read other work', 'Its division’s lead, the CTO and the CEO. One that reads orders: its owners too'],
   ['How an objective’s orders are tracked', F.cap(ACT_OWN)],
+  ['What an objective takes from the Analysis Portal, and how its KPIs read it', F.cap(ACT_OWN) + '. Leaving a sample out: whoever analyzed it too'],
   ['Approving an order', 'The approver its process names'],
   ['Order processes', 'Sales leads, the CTO and the CEO'],
   ['Deleting or renumbering an order, or correcting a finished one', F.cap(ACT_TOP)],
@@ -42,7 +43,7 @@ const ACT_RULES = [
 const ACT_STOP = {
   signin: 'The page wasn’t signed in to the Hub.', plan: 'The plan is for ' + ACT_TOP + '.', lock: 'The plan was locked: a revision is for ' + ACT_OWN + '.',
   end: 'Ending or reopening an objective is for ' + ACT_OWN + '.', parent: 'Putting an objective under another is for ' + ACT_TOP + '.', pull: 'KPIs that read other work are for its division’s lead, the CTO and the CEO.',
-  track: 'How an objective’s orders are tracked is for ' + ACT_OWN + '.', approve: 'Approving an order is for the approver its process names.', process: 'Order processes are for Sales leads, the CTO and the CEO.',
+  track: 'How an objective’s orders are tracked is for ' + ACT_OWN + '.', portal: 'What an objective takes from the Analysis Portal is for ' + ACT_OWN + '.', approve: 'Approving an order is for the approver its process names.', process: 'Order processes are for Sales leads, the CTO and the CEO.',
   order: 'Deleting or renumbering an order, or correcting a finished one, is for ' + ACT_TOP + '.', ended: 'The objective had ended, so nothing on it changes until it’s reopened.'
 };
 
@@ -223,7 +224,13 @@ const ACT = {
 function actDay(ms) { return F.dayOfMs(LIVE ? ms - new Date(ms).getTimezoneOffset() * 60000 : ms); }
 function actTime(ms) { return LIVE ? new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\u202f/g, ' ') : F.time(ms); }
 function actWhen(C, ms) { const t = C.D.today, d = actDay(ms); return d === t ? 'Today' : d === t - 1 ? 'Yesterday' : F.weekday(d) + ', ' + F.dayAuto(d, t); }
-function actWho(e) { return e.by ? F.name(e.by) : e.app === 'ops' ? 'A maintenance script' : 'Not signed in'; }
+function actWho(e) { return e.by ? F.name(e.by) : e.app === 'ops' ? 'A maintenance script' : e.app === 'portal' ? 'The Analysis Portal' : 'Not signed in'; }
+/* what a save came from, when it wasn't someone's own change: a backup put back, or samples in the Analysis Portal (December 23) */
+const ACT_WHY = { stored: 'Analyzed', claimed: 'Claimed', corrected: 'Corrected in the portal', removed: 'Removed from the portal' };
+function actFrom(C, e) {
+  const n = e.note || {}, l = n.samples || [];
+  return e.kind === 'restore' ? 'From the backup of ' + actCopy(C, e) : e.kind === 'portal' ? (l.length ? (ACT_WHY[n.why] || 'From the portal') + ': ' + l.slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '') : 'Worked out again from the portal’s samples') : '';
+}
 function actN(n) { return Number(n || 0).toLocaleString('en-US'); }
 function actQ(t) { return '“' + SAFE.clip(t, 76) + '”'; }
 function actShort(t) { return String(t || '').length < 25 ? 'v' : ''; }     // kept on one line
@@ -292,8 +299,9 @@ function actWords(C, e, p) {
     const r = ACT.rec(C, i);
     out.push(actLine(e, 'commit-' + k, { what: r ? actQ(r.r.statement || r.r.name || i) : i, text: { tentative: 'made tentative', dropped: 'dropped', committed: 'committed' }[st(z)], sub: z && z.reason ? actQ(z.reason) : '', obj: i, item: i, kind: 'plan' }));
   });
+  actPortal(C, e, p, kpi).forEach((l) => out.push(l));
   sw.back.forEach((x) => {
-    if (x.list === 'objectiveState' || x.list === 'commitState') return;
+    if (x.list === 'objectiveState' || x.list === 'commitState' || x.list === 'portal') return;
     const l = base(x);
     if (x.list === 'kpiUpdates') {
       const k = kpi(x.rec.kpiId), had = {}, vals = (b.kpiUpdates || []).filter((u) => u.kpiId === x.rec.kpiId);
@@ -304,7 +312,7 @@ function actWords(C, e, p) {
     }
     if (x.list === 'planVersions') {
       (b.planVersions || []).filter((v) => !(a.planVersions || []).some((z) => z.id === v.id)).forEach((v) => {
-        const w = { lock: 'locked on its lock date', orders: 'changed by an order, now', replan: 're-planned, now', deleted: 'deleted; kept as' }[v.kind] || (Number(v.v) === 1 ? 'committed, as' : 'revised, now');
+        const w = { lock: 'locked on its lock date', samples: 'changed in what it takes from the portal, now', orders: 'changed by an order, now', replan: 're-planned, now', deleted: 'deleted; kept as' }[v.kind] || (Number(v.v) === 1 ? 'committed, as' : 'revised, now');
         out.unshift(actLine(e, 'pv-' + v.id, { what: 'The plan', text: w, val: v.kind === 'lock' ? '' : 'version ' + v.v, sub: v.reason ? actQ(v.reason) : '', kind: 'gates', obj: v.objectiveId || '', auto: v.kind === 'lock' || v.kind === 'orders', plan: true }));
       });
       return;
@@ -318,15 +326,15 @@ function actWords(C, e, p) {
     out.push(Object.assign(l, { text: x.one.replace(/ of$/, '') + ' added' }));
   });
   sw.was.forEach((x) => {
-    if (x.list === 'objectiveState' || x.list === 'commitState' || /^commitState|^objectiveState/.test(x.k)) return;
+    if (x.list === 'objectiveState' || x.list === 'commitState' || x.list === 'portal' || /^commitState|^objectiveState/.test(x.k)) return;
     const all = x.parts, y = (n) => all.find((z) => z.label === n), pass = y('passed date'), why = y('reason it was passed'), col = y('column'), st = y('status'), pd = y('planned date'), cd = y('committed date'), nm = y('name') || y('statement'), done = y('done date');
     /* a gate's commitment moves with its date, and a RAID entry's day and person go with its verdict: said once */
     const ps = all.filter((z) => !(z === cd && pd && pd.to === cd.to) && !(st && /^(date (decided|resolved)|who decided it|what followed it|outcome|)$/.test(z.label)));
     const l = Object.assign(base(x), { labels: all.map((z) => z.label) }), one = ps.length === 1 ? ps[0] : null, r = x.rec || {};
     if (nm && nm.to) { if (x.tag) l.sub = nm.to; else if (nm.from && l.what.indexOf(nm.from) >= 0) l.what = l.what.replace(nm.from, nm.to); else if (!ACT_PART.test(x.list)) l.what = nm.to; }      // by the name it has since
     if (pass && pass.to) {
-      const auto = by(b.stageGates, x.item).completionMethod === 'auto';
-      Object.assign(l, auto ? { text: 'passed by itself: every target is met', auto: true } : { text: 'passed by hand, dated', val: pass.to, sub: why && why.to ? why.to : '' });
+      const g = by(b.stageGates, x.item), auto = g.completionMethod === 'auto', who = Array.isArray(g.passedBy) ? g.passedBy : [];
+      Object.assign(l, auto ? { text: 'passed by itself: every target is met', auto: true, sub: who.length ? 'By ' + F.list(who) : l.sub } : { text: 'passed by hand, dated', val: pass.to, sub: why && why.to ? why.to : '' });
     } else if (pass) Object.assign(l, { text: 'no longer passed; it was', val: pass.from || '' });
     else if (col) Object.assign(l, { text: (col.from ? 'moved from ' + actBare(col.from) : 'moved') + ' to', val: actBare(col.to) });
     else if (done && x.list === 'steps') Object.assign(l, done.to ? { text: 'done, dated', val: done.to } : { text: 'no longer done; it was', val: done.from || '' });
@@ -342,12 +350,42 @@ function actWords(C, e, p) {
     out.push(l);
   });
   sw.gone.forEach((x) => {
-    if (x.list === 'objectiveState' || x.list === 'commitState') return;
+    if (x.list === 'objectiveState' || x.list === 'commitState' || x.list === 'portal') return;
     const l = base(x), read = x.list === 'kpiUpdates', log = /^plan(Versions|LockLog)$/.test(x.list);
     out.push(Object.assign(l, read ? { what: actQ(x.name || x.of), sub: '', text: F.plural(x.n, 'reading') + ' deleted' } : { text: x.one.replace(/ of$/, '') + ' deleted' }, { gone: true, can: !read && !log && !!x.path }));
   });
   if (e.note && e.note.back) out.forEach((l) => { if (!l.can && l.x && !l.gone && / added$/.test(l.text)) l.text = 'brought back'; });
   return out.map((l) => (actHides(l) && !ORDERS.seesMoney(C) ? Object.assign(l, { val: '', text: F.list((l.labels || []).filter(Boolean)) + (l.labels ? ' changed' : l.text), sub: '', can: false, x: null }) : l));
+}
+/* what the Analysis Portal's samples and an objective's rule on them changed (December 23, mods/port): which sample each KPI reads now, and
+   the rule itself. The readings come in and go by themselves, so none of these is put back here: that is done under Samples */
+function actPortal(C, e, p, kpi) {
+  const a = p.a, b = p.b, out = [], R = RD.portal, nm = (x) => F.name(x), add = (k, l) => out.push(actLine(e, p.ref + ':port-' + k, Object.assign({ kind: 'krs', obj: p.ref || '' }, l)));
+  /* a sample's reading is known by its id; the broker keeps some of them by id and value alone (activity_store.py) */
+  const nameIn = (u) => (u.src && u.src.sample) || String(u.id).slice(('UPD-PORT-' + u.kpiId + '-').length), reads = (d) => { const o = {}; (d.kpiUpdates || []).forEach((u) => { if (u && /^UPD-PORT-/.test(String(u.id))) (o[u.kpiId] = o[u.kpiId] || []).push(u); }); return o; }, was = reads(a), is = reads(b), key = (l) => l.map((u) => u.id + u.value).sort().join();
+  Object.keys(Object.assign({}, b.portal, a.portal)).forEach((id) => {
+    const x = (a.portal || {})[id] || null, y = (b.portal || {})[id] || null, on = (r) => !!(r && r.on), put = (k, text, val, sub) => add(id + k, { what: 'Samples', text: text, val: val || '', sub: sub || '', obj: id });
+    if (on(y) && !on(x)) put('on', 'come from the Analysis Portal now:', R.modeWord(y.mode).toLowerCase(), F.cap(R.ruleText(y, nm)));
+    else if (on(x) && !on(y)) put('off', 'no longer come from the Analysis Portal');
+    else if (x && y) {
+      if (x.mode !== y.mode) put('mode', 'how KPIs get their values from ' + R.modeWord(x.mode).toLowerCase() + ' to', R.modeWord(y.mode).toLowerCase());
+      if (!MERGE.same(x.people || [], y.people || [])) put('who', 'whose samples count from ' + R.peopleText(x.people, nm) + ' to', R.peopleText(y.people, nm));
+      if (!MERGE.same(x.build || [], y.build || [])) put('build', 'cell build from ' + (R.buildText(x.build) || 'any') + ' to', R.buildText(y.build) || 'any');
+      if ((x.pin || '') !== (y.pin || '')) add(id + 'pin', y.pin ? { what: y.pin, text: 'pinned: every KPI reads it', obj: id } : { what: x.pin, text: 'no longer pinned', obj: id });
+    }
+    const l0 = (x && x.left) || {}, l1 = (y && y.left) || {};
+    Object.keys(l1).forEach((s) => { if (!l0[s]) add(id + 'l-' + s, { what: s, text: 'left out', sub: l1[s].why ? actQ(l1[s].why) : '', obj: id }); });
+    Object.keys(l0).forEach((s) => { if (!l1[s] && y) add(id + 'b-' + s, { what: s, text: 'counts again', obj: id }); });
+  });
+  Object.keys(Object.assign({}, was, is)).forEach((id) => {
+    const x = was[id] || [], y = is[id] || [], k = (b.kpis || []).find((z) => z && z.id === id);
+    if (!k || key(x) === key(y) || (!y.length && (b.kpiUpdates || []).some((u) => u && u.kpiId === id && /^UPD-KEPT-/.test(String(u.id))))) return;   // its KPI went, or it is typed by hand again: that is said by itself
+    const val = (v) => SAFE.valueText(C, 'value', v, k, b, 'value'), stat = k.targetType === 'statistical', of = (l) => (stat ? RD.computeStat(k.statistic || 'average', l.map((u) => Number(u.value))) : l[0] && Number(l[0].value));
+    const names = (l) => l.map(nameIn), came = names(y).filter((s) => names(x).indexOf(s) < 0), left = names(x).filter((s) => names(y).indexOf(s) < 0), some = (l) => l.slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '');
+    add('k-' + id, { what: actQ(SAFE.kpiName(C, k, b) || 'A KPI'), item: k.hostId || '', obj: k.objectiveId || p.ref || '', auto: true, kind: k.hostType === 'stageGate' ? 'gates' : 'krs', text: y.length ? 'reads' : 'reads no sample any more', val: y.length && !(p.some || []).some((z) => z === id) ? val(Number(Number(of(y)).toPrecision(4))) : '',
+      sub: !y.length ? 'It read ' + some(names(x)) : stat ? F.plural(y.length, 'sample') + (came.length ? ', with ' + some(came) : '') + (left.length ? (came.length ? ' and' : ',') + ' without ' + some(left) : '') : 'From ' + names(y)[0] + (x.length && !stat ? (left.length ? ', in place of ' + val(Number(x[0].value)) + ' from ' + some(names(x)) : ', analyzed again') : '') });
+  });
+  return out;
 }
 /* the parts of one thing that changed, in a line */
 function actParts(ps) {
@@ -367,7 +405,7 @@ function actGroups(C, list, lineVM) {
     const w = actWhen(C, x.e.at);
     let d = days[days.length - 1];
     if (!d || d.title !== w) days.push(d = { k: 'd-' + actDay(x.e.at), title: w, saves: [] });
-    const p = d.saves[d.saves.length - 1], from = x.e.kind === 'restore' ? 'From the backup of ' + actCopy(C, x.e) : '';
+    const p = d.saves[d.saves.length - 1], from = actFrom(C, x.e);
     if (p && p.by === x.e.by && p.app === x.e.app && !p.from && !from && p.last - x.e.at < ACT_BLOCK) { p.lines = p.lines.concat(x.lines.map((l) => lineVM(x.e, l))); p.last = x.e.at; return; }
     d.saves.push({ k: 's-' + x.e.id, by: x.e.by, app: x.e.app, last: x.e.at, name: actWho(x.e), initials: x.e.by ? F.initials(x.e.by) : '?', time: actTime(x.e.at), from: from, hasFrom: !!from, lines: x.lines.map((l) => lineVM(x.e, l)) });
   });
@@ -435,7 +473,7 @@ function actAllVM(C) {
     let d = days[days.length - 1];
     if (!d || d.title !== w) days.push(d = { k: 'a-' + actDay(e.at), title: w, rows: [] });
     const p = d.rows[d.rows.length - 1], lines = x.lines.map((l) => ({ k: l.k, what: l.what, hasWhat: !!l.what, text: l.text, val: l.val, hasVal: !!l.val, vcls: actShort(l.val), sub: l.sub, hasSub: !!l.sub })), at = x.lines.map((l) => place(e, l)).filter(Boolean);
-    const from = e.kind === 'restore' ? 'From the backup of ' + actCopy(C, e) : '', odd = e.note && e.note.unchecked ? 'The broker couldn’t check this one, so it was saved.' : '';
+    const from = actFrom(C, e), odd = e.note && e.note.unchecked ? 'The broker couldn’t check this one, so it was saved.' : '';
     if (p && !ref && !from && !p.from && !odd && !p.odd && p.by === e.by && p.appId === e.app && p.last - e.at < ACT_BLOCK) { p.all = p.all.concat(lines); p.at = p.at.concat(at); p.last = e.at; return; }
     d.rows.push({ k: 'r-' + e.id, by: e.by, appId: e.app, last: e.at, time: actTime(e.at), name: actWho(e), initials: e.by ? F.initials(e.by) : '?', all: lines, at: at, from: from, app: ACT_APP[e.app] || '', odd: odd, rule: odd || K.uniq(stop).join(' '), hasRule: !!odd || (ref && stop.length > 0), saved: e.kind === 'refused' ? 'Not saved' : '' });
   });

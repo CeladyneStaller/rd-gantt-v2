@@ -17,6 +17,9 @@
   </div>
   <sc-if value="{{plk.gates}}" hint-placeholder-val="{{false}}"><div class="plk-notewrap"><div class="{{plk.gates.noteCls}}" data-k="plk-gatenote"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{plk.gates.note}}</span></div></div></sc-if>
 
+<!--@if exec-->
+  <!--@include mods/port/part-says.html AT=port.gline-->
+<!--@endif-->
   <sc-if value="{{gates.tab.cu}}" hint-placeholder-val="{{false}}">
     <div class="gates-banner">
       <div class="note t-info" role="status">

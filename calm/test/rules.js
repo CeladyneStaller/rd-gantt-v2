@@ -26,6 +26,7 @@ function broker(qs) {
     '    if f == "ended": return sorted(R.ended_in(q["doc"]))',
     '    if f == "diff": return [[c["op"], [s if isinstance(s, str) else [s["k"], s["v"]] for s in c["path"]]] for c in R.diff(q["a"], q["b"])]',
     '    if f == "covered":',
+    '        q["a"], q["b"] = R.sided(q["a"], q["b"])',
     '        ch = [c for c in R.diff(q["a"], q["b"]) if not R.noise(c) and R.obj_of(q["a"], c["path"], q["b"]) == q["obj"]]',
     '        return len(R.covered(q["a"], q["b"], q["obj"], ch))',
     '    if f == "who": return [[R.leads(q["u"], q["div"], q["plan"]), R.owner_or_lead(q["u"], o, q["plan"])] for o in q["objs"]]',
@@ -113,6 +114,30 @@ s.step('what a lock covers: nothing the pages call open, and nothing they call p
   const real = under.filter((i) => !/setId|stageGateSets|(^|; )order /.test(tell(i)) && !/\.order (?!.*(name|target|plannedDate|statement))/.test(tell(i)));
   s.eq('part of the plan on the pages, let through here', real.map(tell).slice(0, 6), []);
   s.ok(want.filter(Boolean).length > 60, 'changes to a plan: ' + want.filter(Boolean).length + '; let through as tidying: ' + (under.length - real.length));
+});
+
+s.step('what a lock covers of what follows the Analysis Portal', () => {
+  const X = require('./portal_cells.js'), a0 = X.plan(clone(D.docs[X.FC])), qs = [], want = [], n = { yes: 0, no: 0 };
+  const VAL = { on: [true, false, 1], mode: ['one', 'best', 'stat', 'x', undefined], people: [[], ['Maya@celadyne.com', 'erin@celadyne.com'], ['erin@celadyne.com', 'maya@celadyne.com'], ['priya@celadyne.com'], null], pin: ['', 'a', '261012_LR-SSC-13'],
+    build: [[], null, [{ f: 'membrane', v: ['HP6-12'] }, { f: 'loading', lo: 0.15, hi: 0.25 }], [{ f: 'membrane', v: ['HP6-12'] }, { f: 'loading', lo: 0.15, hi: 0.25 }, { f: 'stand' }], [{ f: 'stand', v: [] }, { f: 'area', lo: null, hi: null }], [{ f: 'loading', lo: 0 }]], left: [{}, { a: { why: 'x' } }, undefined] };
+  const F1 = { a: ['polcurve', 'eis', ''], key: ['OCV', 'j @ 0.6 V', undefined], step: ['best', '', 'last', 'b14', undefined], way: ['', 'best', 'stat', undefined], stat: ['average', 'median', '', undefined], n: [3, 5, '3', 0, undefined], of: ['new', 'all', 'pick', undefined], picks: [[], ['a']], pickedBy: ['maya@celadyne.com'],
+    cond: [{}, null, X.DRY, { T_C: 80, RH_pct: 20, P_value: 150 }, { T_C: '80', RH_pct: 20, P_value: 150, P_unit: 'kPa' }, { T_C: 80, RH_pct: 20, P_value: 150, P_unit: 'bar' }, { T_C: 80, RH_pct: 20, P_value: 150, gas: 'air' }] };
+  const set = (r, m) => { const k = pick(Object.keys(m)), v = pick(m[k]); if (v === undefined) delete r[k]; else r[k] = clone(v); };
+  for (let i = 0; i < 600; i++) {
+    const a = clone(a0), ks = (d) => d.kpis.filter((k) => k.objectiveId === X.OBJ);
+    if (maybe(3)) { set(a.portal[X.OBJ], VAL); set(pick(ks(a)).follow, F1); }
+    if (maybe(8)) delete a.portal;
+    const b = clone(a), how = rnd(8);
+    if (how < 3 && b.portal) set(b.portal[X.OBJ], VAL); else if (how < 6) set(pick(ks(b)).follow || {}, F1);
+    else if (how === 6) { const g = pick(b.stageGates.filter((x) => x.objectiveId === X.OBJ)); g.ownSamples = pick([false, true, null, 0]); }
+    else { const k = pick(ks(b)); if (maybe(2)) delete k.follow; else Object.assign(k, { targetType: pick(['statistical', 'demonstration']), statistic: 'cv', readCount: 4 }); }
+    if (maybe(9)) { b.portal = b.portal || {}; b.portal[X.OBJ] = pick([{ on: true, mode: 'stat' }, { on: false }, undefined]); if (!b.portal[X.OBJ]) delete b.portal[X.OBJ]; }
+    const w = !MERGE.same(SAFE.planOf(C, a, X.OBJ), SAFE.planOf(C, b, X.OBJ)); n[w ? 'yes' : 'no']++;
+    qs.push({ fn: 'covered', a: clone(a), b: clone(b), obj: X.OBJ }); want.push(w);
+  }
+  const got = broker(qs), bad = got.map((g, i) => i).filter((i) => (got[i] > 0) !== want[i]);
+  s.eq('of ' + qs.length + ' changes, answered differently', bad.slice(0, 5).map((i) => want[i] + ' ' + MERGE.diff(qs[i].a, qs[i].b).map((c) => c.op + ' ' + MERGE.pathText(c.path) + ' ' + JSON.stringify(c.from) + ' > ' + JSON.stringify(c.to)).join('; ').slice(0, 300)), []);
+  s.ok(n.yes > 150 && n.no > 150, 'part of the plan ' + n.yes + ' times, not ' + n.no);
 });
 
 /* ---- who ---- */

@@ -248,7 +248,7 @@ const RD_MUTANTS = [
   ['the memo works while off', 'if (!MEMO || !MEMO.live || !o || typeof o !== \'object\') return null;', 'if (!MEMO || !o || typeof o !== \'object\') return null;'],
   ['a new stamp keeps the old memo', 'if (!MEMO || MEMO.stamp !== stamp) MEMO = {', 'if (!MEMO) MEMO = {'],
   ['readings handed out, not copied', 'var hr=ri.get(kpiId); return hr?hr.slice():[];', 'var hr=ri.get(kpiId); return hr||[];'],
-  ['readings not sorted', 'ri.forEach(function(ra){ ra.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); }); }); }', '}'],
+  ['readings not sorted', 'ri.set(id, ra=ra.filter(fromPortal)); ra.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); }); }); }', 'ri.set(id, ra=ra.filter(fromPortal)); }); }'],
   ['children handed out, not copied', 'var hc=ci.get(kpiId); return hc?hc.slice():[]; }', 'var hc=ci.get(kpiId); return hc||[]; }'],
   ['KPIs by host handed out, not copied', 'return hh ? hh.slice() : [];', 'return hh || [];'],
   ['KPIs by host id alone', 'var hb = hi.get(hostType), hh = hb ? hb.get(hostId) : null;', 'var hh = null; hi.forEach(function (m) { var x = m.get(hostId); if (x) hh = (hh || []).concat(x); });'],

@@ -26,7 +26,8 @@
    OLD_BROKER_DIR=<dir>     a broker/ folder from before the patch, for the "pages first" section; skipped
                             without it
 
-   Needs Python 3 with fastapi + uvicorn (the broker), Node, and Playwright with Chromium.
+   Needs Python 3 with broker/requirements.txt (fastapi, uvicorn, and quickjs-ng for the nights' scores), Node, and
+   Playwright with Chromium.
    Ends with "N passed, M failed".
    ========================================================================== */
 'use strict';
@@ -51,13 +52,14 @@ const FILES = { planning: 'planning_app.html', execution: 'execution_app.html', 
 const USAGE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-usage-'));
 const USAGE_KEY = 'e2e-usage-key';
 /* and its nightly backups (December 22) beside it, as on the volume Railway gives it. Last night's and an older night's are
-   there from the start, kept by the broker's own code: a night with its copy is what every page finds on any day, and the
-   nightly run has nothing to read while a section counts what is asked of JSONBin */
+   there from the start, kept by the broker's own code and scored by it (December 23): a night with its copy is what every
+   page finds on any day, and the nightly run has nothing to read while a section counts what is asked of JSONBin */
 const BACKUPS = path.join(USAGE_DIR, 'backups');
+const PYTHON = process.env.RD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 function keepNights(nights) {
-  execFileSync(process.env.RD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-B', '-c',
-    'import json, sys, time\nsys.path.insert(0, sys.argv[1])\nimport backup_store as b\nfor n in json.load(sys.stdin): b.write("night", n["docs"], time.time() - 86400 * n["ago"], roster=n["roster"])', path.join(REPO, 'broker')],
-  { env: Object.assign({}, process.env, { BACKUP_DIR: BACKUPS }), input: JSON.stringify(nights) });
+  execFileSync(PYTHON, ['-B', '-c',
+    'import json, sys, time\nsys.path.insert(0, sys.argv[1])\nimport backup_store as b\nfor n in json.load(sys.stdin): b.write("night", n["docs"], time.time() - 86400 * n["ago"], roster=n["roster"])\nimport score_routes\nscore_routes.tick()', path.join(REPO, 'broker')],
+  { env: Object.assign({}, process.env, { BACKUP_DIR: BACKUPS, SCORES_DB: path.join(USAGE_DIR, 'scores.db'), BROKER_TOKEN: 'test-token' }), input: JSON.stringify(nights) });
 }
 async function firstNights() {
   const now = {}, roster = (await broker.api('/roster')).body;
@@ -129,10 +131,11 @@ async function walk(p, steps, seed, skip) {
     const n = await p.evaluate((skipSrc) => {
       const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
       const all = Array.from(document.querySelectorAll('button, a[href], input, select, textarea'));
+      const menu = Array.from(document.querySelectorAll('.scrim')).some(vis);   // an open menu covers the page, what is off the screen too (December 23)
       const reachable = (el) => {
         const r = el.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) return true;
+        if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) return !menu;
         const top = document.elementFromPoint(cx, cy);
         if (!top) return false;
         if (top === el || el.contains(top) || top.contains(el)) return true;
@@ -215,6 +218,7 @@ add('Every page loads from the broker and writes nothing on load', async () => {
   /* who is signed in, as the broker has it (all but Usage), and who changed what is on screen last (December 22) */
   Object.keys(want).forEach((app) => { if (app !== 'usage') want[app].push('/who'); });
   ['execution', 'sales', 'mine'].forEach((app) => want[app].push('/activity/last'));
+  ['planning', 'execution', 'sales', 'mine'].forEach((app) => want[app].push('/scores'));   // every score as each night ended (December 23)
   for (const app of Object.keys(FILES)) {
     const r = await page(FILES[app]);
     await r.page.waitForLoadState('networkidle');
@@ -2150,6 +2154,142 @@ add('Execution: Connect data reads the analysis index', async () => {
   await r.close();
 });
 
+/* ---------------------------------------------------------------- KPIs that follow the Analysis Portal (December 24; N-6) */
+/* The real broker and the real pages on made-up cells (test/portal_cells.js), the list kept packed, as the portal keeps it
+   once it is large. The portal's own server is played by the one call it makes, POST /portal/samples; with --portal the real
+   one makes it (the section "Analysis Portal: a sample analyzed there"). */
+const CELLS = require('../portal_cells');
+const portalKeeps = (runs, people) => broker.writeRaw('analysis', { schema: 2, people: people || {}, runs: [{ job_id: '', bin_id: '', script: '', Data: [], timestamp: '2026-12-01T00:00:00Z',
+  sample_name: '[' + runs.length + ' samples, do not remove: only a newer version of this portal can list them]', packed: { encoding: 'gzip+base64', data: zlib.gzipSync(JSON.stringify(runs)).toString('base64') } }] });
+const portalTells = (names, why, by) => broker.api('/portal/samples', { method: 'POST', body: { names: names, why: why, by: by || '' }, token: SIGNIN_TOKEN });
+/* a cell built as the others are, with its own current density and crossover */
+const laterCell = (n, name, at, j, x) => CELLS.entry(n, name, at, CELLS.M, CELLS.B({ membrane_lot: 'R08' }), [CELLS.unit('polcurve', 'b20', CELLS.DRY, { OCV: 0.95, 'j @ 0.6 V': j }), CELLS.unit('polcurve', 'b14', CELLS.WET, { OCV: 0.96, 'V @ 1 A/cm²': 0.669 }),
+  CELLS.unit('eis', 'b20', CELLS.DRY, { HFR: 0.0876 }), CELLS.unit('crossover', 'c02', CELLS.N2, { 'j_xover corrected': x }), CELLS.unit('ecsa', 'd03', CELLS.N2, { 'Average ECSA': 46.9 })]);
+const flat = (t) => String(t).replace(/\s+/g, ' ').trim();
+/* the page looks for others' changes now, as it does when someone comes back to its tab */
+const lookAgain = (r) => r.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+add('Execution: an objective follows the Analysis Portal: Maya sets it up from its packed list; a cell analyzed later reaches the open page; a gate passes on three in a row; one left out; the history and My Projects; then stopped', async () => {
+  const ID = CELLS.FC, J1 = 'KPI-FC-2026Q4-03-1-1', HFR = 'KPI-FC-2026Q4-03-2-2', G2 = 'SG-FC-2026Q4-03-2', url = FILES.execution + '?objective=' + CELLS.OBJ;
+  /* the two analyzed later are analyzed today, whatever day this runs, and were tested in the objective's quarter */
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Boise' }), at = new Date(Date.now() - 60000).toISOString();
+  const ix = CELLS.index(), S14 = Object.assign(laterCell(40, '261215_LR-SSC-14', today, 0.4, 1.7), { timestamp: at }), S15 = Object.assign(laterCell(41, '261216_LR-SSC-15', today, 0.405, 1.6), { timestamp: at });
+  await portalKeeps(ix.runs, ix.people);
+  await broker.saveAs(ID, (d) => { CELLS.plan(d, { follow: false }); }, { as: CTO, extra: { app: 'exec', sign: 1 } });
+  await broker.restart();
+  const stored = async () => broker.get(ID), reads = (d, k) => d.kpiUpdates.filter((u) => u.kpiId === k && /^UPD-PORT-/.test(u.id)).map((u) => [u.src.sample.slice(7), u.value]), gate = (d, id) => d.stageGates.find((g) => g.id === id);
+  const r = await page(url + '&tab=krs', { hubSession: IC });
+  let m = null, q = null;
+  try {
+    await waitText(r, 'Loaded Fuel Cell.');
+    const p = r.page, ed = p.locator('aside[aria-label="Editor"]'), panel = p.locator('[data-k="pt-panel"]');
+    await p.getByRole('button', { name: 'Follow the portal', exact: true }).click();
+    await ed.getByText('10 of 10 matched by name, unit and conditions').waitFor({ timeout: 15000 });
+    T.ok(r.log.broker.some((x) => x.path === '/analysis' && x.status === 200), 'the list came from the broker, unpacked');
+    T.eq('whose: its owners, with how many each', (await ed.locator('[data-k="pt-people"] button[aria-pressed="true"]').allInnerTexts()).map(flat), ['Maya Okafor 11', 'Erin Walsh 4']);
+    await ed.getByLabel('Add a condition on the cell build').selectOption('membrane');
+    await ed.getByLabel('Add a condition on the cell build').selectOption('loading');
+    await ed.getByLabel('Cathode loading, at least').fill('0.15'); await ed.getByLabel('Cathode loading, at most').fill('0.25');
+    await ed.getByText('12 of 15 samples count').waitFor({ timeout: 10000 });
+    const n0 = r.log.broker.length;
+    await ed.getByRole('button', { name: 'Follow the portal', exact: true }).click();
+    await live.waitFor(async () => { const d = (await stored()).doc; return d.portal && d.portal[CELLS.OBJ]; }, { timeout: 10000, what: 'the rule on the broker' });
+    await panel.getByText('12 of 15 count').waitFor({ timeout: 10000 });
+    let w = await stored();
+    T.eq('saved in one PUT, in the objective’s own document', stateWrites(r, n0).map((x) => [x.method, x.path, x.status]), [['PUT', '/state/' + ID, 200]]);
+    T.eq('the rule', [w.doc.portal[CELLS.OBJ].on, w.doc.portal[CELLS.OBJ].mode, w.doc.portal[CELLS.OBJ].people], [true, 'best', [CELLS.M, CELLS.E]]);
+    T.eq('each KPI reads its best sample; the first gate passed by the cell that reached it, on its day', [reads(w.doc, J1), reads(w.doc, HFR), gate(w.doc, 'SG-FC-2026Q4-03-1').passedBy, gate(w.doc, 'SG-FC-2026Q4-03-1').actualDate],
+      [[['LR-SSC-09', 0.391]], [['LR-SSC-11', 61]], ['261008_LR-SSC-09'], CELLS.day('2026-10-09')]);
+    /* a moment later the broker applies the same rules to the save, and finds nothing to change */
+    await p.waitForTimeout(4000);
+    T.eq('the broker, applying them after the save, agrees with the page: nothing more is written', [(await stored()).version, (await broker.api('/health', { token: null })).body.portal.follow], [w.version, 1]);
+
+    /* a cell analyzed in the portal: its server tells the broker, which answers what it counts toward and puts it in */
+    await portalKeeps(ix.runs.concat([S14]), ix.people);
+    let a = await portalTells([S14.sample_name], 'stored', IC.email);
+    T.eq('what the portal shows under it', [a.status, a.body.follow, a.body.changed, a.body.says[S14.sample_name].map((x) => [x.state, x.objective.statement, flat(x.lead + ' ' + x.objective.statement + x.tail)])],
+      [200, 1, [CELLS.OBJ], [['in', 'Show a 20% RH polarization-curve gain', 'Counts toward Show a 20% RH polarization-curve gain, for all 5 of its KPIs.']]]);
+    w = await stored();
+    T.eq('its value is in, the best so far', reads(w.doc, J1), [['LR-SSC-14', 0.4]]);
+    await lookAgain(r);
+    const row = panel.locator('[data-k="ps:' + S14.sample_name + '"]');
+    await row.waitFor({ timeout: 20000 });
+    T.ok(/New/.test(await row.innerText()) && /0\.400/.test(await row.innerText()), 'the open page has it, marked New: ' + flat(await row.innerText()));
+    await panel.getByText('13 of 16 count').waitFor({ timeout: 10000 });
+
+    /* a second: the newest three meet both targets, so the gate on three in a row passes by itself */
+    await portalKeeps(ix.runs.concat([S14, S15]), ix.people);
+    a = await portalTells([S15.sample_name], 'stored', IC.email);
+    T.ok(a.status === 200 && a.body.says[S15.sample_name][0].state === 'in', 'told of the second');
+    w = await stored();
+    T.eq('the gate on three cells in a row passed by itself, by the three, on the day the third was analyzed', [gate(w.doc, G2).completionMethod, gate(w.doc, G2).passedBy.map((x) => x.slice(7)).sort(), gate(w.doc, G2).actualDate], ['auto', ['LR-SSC-13', 'LR-SSC-14', 'LR-SSC-15'], CELLS.day(today)]);
+    await lookAgain(r);
+    await panel.locator('[data-k="ps:' + S15.sample_name + '"]').waitFor({ timeout: 20000 });
+    await p.getByRole('button', { name: 'Open Stage-gates', exact: true }).click();
+    await waitText(r, 'Passed ' + new Date(today + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) + ' by 3 samples');
+    T.ok(true, 'the page says which passed it');
+
+    /* the history: the portal's, by whoever analyzed the sample; the broker keeps what the words need */
+    const h = await askHistory('/activity/of?ref=' + CELLS.OBJ);
+    T.eq('kept as the portal’s, by Maya, about that sample', h.body.saves.slice(0, 2).map((x) => [x.app, x.kind, x.by, x.note.samples, x.note.why]), [['portal', 'portal', IC.email, [S15.sample_name], 'stored'], ['portal', 'portal', IC.email, [S14.sample_name], 'stored']]);
+    await p.reload({ waitUntil: 'load' });
+    await waitText(r, 'Loaded Fuel Cell.');
+    await p.locator('[data-k="act-last"]').first().click();
+    const act = p.locator('[data-k="act-list"]');
+    await act.locator('.act-save').first().waitFor({ timeout: 15000 });
+    const first = flat(await act.locator('.act-save').first().innerText());
+    T.ok(/Analyzed: 261216_LR-SSC-15/.test(first) && /passed by itself: every target is met/.test(first) && /0\.405/.test(first), 'and in words: ' + first.slice(0, 400));
+    await p.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+    /* left out, with a reason: its values go, and neither the broker nor the portal puts them back */
+    await p.getByRole('tab', { name: /^Samples/ }).or(p.getByRole('button', { name: /^Samples( \d+)?$/ })).first().click();
+    await panel.waitFor({ timeout: 10000 });
+    const r15 = panel.locator('[data-k="ps:' + S15.sample_name + '"]');
+    await r15.getByRole('button', { name: /^More for |^Actions/ }).click();
+    await r15.getByRole('menuitem', { name: 'Leave it out, with a reason', exact: true }).click();
+    const box = p.locator('[aria-modal="true"]').last();
+    await box.getByLabel('Why').fill('Its gasket leaked');
+    await box.getByRole('button', { name: 'Leave it out', exact: true }).click();
+    await live.waitFor(async () => (await stored()).doc.portal[CELLS.OBJ].left[S15.sample_name], { timeout: 10000, what: 'it left out on the broker' });
+    w = await stored();
+    T.eq('left out by Maya, with her reason; the best is the one before again; the gate stays passed', [w.doc.portal[CELLS.OBJ].left[S15.sample_name].by, w.doc.portal[CELLS.OBJ].left[S15.sample_name].why, reads(w.doc, J1), gate(w.doc, G2).completionMethod],
+      [IC.email, 'Its gasket leaked', [['LR-SSC-14', 0.4]], 'auto']);
+    a = await portalTells([S15.sample_name], 'corrected', LEAD.email);
+    await p.waitForTimeout(2500);
+    T.eq('corrected in the portal, it says why it doesn’t count, and stays out', [a.body.says[S15.sample_name].map((x) => [x.state, flat(x.say || (x.lead + ' ' + x.objective.statement + x.tail))]), reads((await stored()).doc, J1), a.body.changed],
+      [[['left', 'It was left out by hand: its gasket leaked.']], [['LR-SSC-14', 0.4]], []]);
+    T.eq('Execution: no errors', clean(r), []);
+
+    /* someone who doesn't own the objective looks, and changes nothing of it */
+    q = await page(url + '&tab=samples', { hubSession: PRIYA });
+    await q.page.locator('[data-k="pt-panel"]').getByText('13 of 17 count').waitFor({ timeout: 20000 });
+    T.eq('Priya sees the samples; nothing to change', [await q.page.getByRole('button', { name: 'Change what counts' }).count(), stateWrites(q).length, clean(q)], [0, 0, []]);
+
+    /* My Projects: where her samples went, and from there to the Samples tab */
+    m = await page(FILES.mine, { hubSession: IC });
+    const mine = m.page.locator('[data-k="pt-mine"]');
+    await mine.waitFor({ timeout: 20000 });
+    const rows = (await mine.locator('[role="listitem"]').allInnerTexts()).map(flat);
+    T.ok(/^LR-SSC-15|261216_LR-SSC-15/.test(rows[0]) && /Left out by Maya/.test(rows[0]) && /Counts/.test(rows[1]), 'her newest samples, and where each went: ' + JSON.stringify(rows.slice(0, 2)));
+    const [tab] = await Promise.all([m.ctx.waitForEvent('page', { timeout: 15000 }), mine.locator('[data-help="port.mineGo"]').first().click()]);
+    await tab.waitForLoadState('domcontentloaded');
+    T.ok(/execution_app\.html\?objective=OBJ-FC-2026Q4-03&tab=samples$/.test(tab.url()), 'its objective’s samples, in Execution: ' + tab.url().replace(/^https?:\/\/[^/]+/, ''));
+    await tab.close();
+    T.eq('My Projects: no errors, nothing written', [clean(m), stateWrites(m).length], [[], 0]);
+
+    /* stopped: every KPI keeps the value it has, as an ordinary reading, and the portal's samples go nowhere */
+    await p.getByRole('button', { name: 'Change what counts', exact: true }).click();
+    await ed.getByRole('button', { name: 'Stop following', exact: true }).click();
+    await p.locator('[aria-modal="true"]').last().getByRole('button', { name: 'Stop following', exact: true }).click();
+    await live.waitFor(async () => !(await stored()).doc.portal[CELLS.OBJ].on, { timeout: 10000, what: 'the rule stopped' });
+    w = await stored();
+    T.eq('the value kept, as a reading; no KPI follows', [w.doc.kpiUpdates.filter((u) => u.kpiId === J1).map((u) => [/^UPD-KEPT-/.test(u.id), u.value]), w.doc.kpis.filter((k) => k.objectiveId === CELLS.OBJ && k.follow).length], [[[true, 0.4]], 0]);
+    a = await portalTells([S14.sample_name], 'stored', IC.email);
+    T.eq('and the portal has nothing to show under a sample', [a.status, a.body.follow, a.body.says], [200, 0, {}]);
+    T.eq('Execution: no errors at the end', clean(r), []);
+  } finally { await r.close(); if (m) await m.close(); if (q) await q.close(); }
+});
+
 add('Execution: offline keeps the change and saves it when back', async () => {
   const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
   await waitText(r, 'Loaded Electrolyzer.');
@@ -3067,9 +3207,10 @@ add('Sales: the kanban drag saves BIZ-DIV-BD only', async () => {
   const p = r.page;
   await p.getByRole('button', { name: 'Kanban', exact: true }).click();
   await p.waitForSelector('[data-k="kb"]');
-  /* both ends on screen first: scrolling in the middle of a drag drops it */
-  await p.locator('[data-k="kb-cell:lane-ut:col-di"]').scrollIntoViewIfNeeded();
-  await p.locator('[data-k="kb-tile:tile-snake"]').scrollIntoViewIfNeeded();
+  /* both ends whole on screen first, once nothing above them is still coming in: scrolling in the middle of a drag drops it */
+  await p.waitForLoadState('networkidle');
+  await p.locator('[data-k="kb-cell:lane-ut:col-di"]').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(400);
   await p.locator('[data-k="kb-tile:tile-snake"]').dragTo(p.locator('[data-k="kb-cell:lane-ut:col-di"]'));
   await live.waitFor(async () => puts(r).some((x) => x.path === '/state/BIZ-DIV-BD' && x.status === 200), { timeout: 10000, what: 'PUT BIZ-DIV-BD' });
   const b = (await broker.get('BIZ-DIV-BD')).doc.boards.find((x) => x.id === 'BRD-BD-PIPE');
@@ -5649,6 +5790,8 @@ function startPortal(dir, o) {
   if (o.signinToken) args.push('--signin-token', o.signinToken, '--session-secret', o.sessionSecret);
   if (o.signin) args.push('--signin', o.signin);
   if (o.frameAncestors) args.push('--frame-ancestors', o.frameAncestors);
+  if (o.store) args.push('--store-url', o.store.url, '--store-key', o.store.key, '--store-index', o.store.index);
+  if (o.executionUrl) args.push('--execution-url', o.executionUrl);
   const group = process.platform !== 'win32';
   const proc = require('child_process').spawn(process.env.RD_PYTHON || (group ? 'python3' : 'python'), args, { cwd: os.tmpdir(), stdio: ['ignore', 'pipe', 'pipe'], detached: group });
   const err = [];
@@ -6004,6 +6147,104 @@ add('Analysis Portal: its own sign-in, and its use counted through its server in
     if (otherSite) await otherSite.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+/* a sample analyzed in the portal reaches the objective that follows it (December 24; N-6): the portal's real server
+   stores it in this run's JSONBin, in the packed list the broker reads, and tells the broker (app/objectives.py) */
+add('Analysis Portal: a sample analyzed there, by whoever is signed in, reaches the objective that follows it; the line under it says so and leads to it; one without the build asked for says that; one corrected there comes in; removed, it goes', async () => {
+  if (!PORTAL_DIR || !fs.existsSync(path.join(PORTAL_DIR, 'app', 'main.py'))) { console.log('   skipped: pass --portal <the analysis-portal-lite folder>'); return; }
+  if (!fs.existsSync(path.join(PORTAL_DIR, 'app', 'objectives.py'))) { console.log('   skipped: this portal is from before December 24'); return; }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-portal2-')), OBJ = 'OBJ-EL-2026Q4-01', KR = 'KR-EL-2026Q4-01-1', V1 = 'KPI-E2E-V1', NAMES = ['261207_E2E-ELX-01', '261208_E2E-ELX-02', '261209_E2E-ELX-03'];
+  fs.mkdirSync(path.join(tmp, 'jobs'));
+  const files = NAMES.map((n, i) => { const f = path.join(tmp, n + '.csv'); fs.writeFileSync(f, polcurveCsv(0.03 - i * 0.015)); return f; });   // each a little better than the one before
+  await setPeople({ [LEAD.email]: { pin: '4821' } });
+  await broker.writeRaw('analysis', { schema: 2, runs: [] });
+  await broker.restart();
+  const store = { url: broker.fakebinUrl, key: 'fakebin-master-key-for-tests', index: (await broker.readDoc('analysis')).binId };
+  /* a KPI on Toru's objective that the portal measures, typed by hand so far */
+  await broker.saveAs('EXEC-DIV-EL', (d) => { d.kpis.push({ id: V1, objectiveId: OBJ, hostType: 'keyResult', hostId: KR, name: 'Cell voltage at 1 A/cm²', unit: 'V', direction: 'down', target: 1.5, targetType: 'demonstration', order: 9 }); }, { as: CTO, extra: { app: 'exec', sign: 1 } });
+  const doc = async () => (await broker.get('EXEC-DIV-EL')).doc, reads = async () => (await doc()).kpiUpdates.filter((u) => u.kpiId === V1).map((u) => u.src && u.src.sample);
+  let portal = null, r = null, x = null;
+  try {
+    portal = await startPortal(PORTAL_DIR, { usageUrl: broker.url, usageToken: USAGE_POST, jobsDir: path.join(tmp, 'jobs'), adminCode: 'e2e-admin-code', signinToken: SIGNIN_TOKEN, sessionSecret: SESSION_SECRET,
+      store: store, executionUrl: site.url(FILES.execution) });
+    r = await live.open(browser, portal.url + '/', { token: null, cdn: PORTAL_CDN });
+    await r.page.waitForSelector('#signinEmail', { timeout: 30000 });
+    await r.page.fill('#signinEmail', LEAD.email); await r.page.fill('#signinPin', '4821'); await r.page.click('#signinBtn');
+    await r.page.waitForSelector('#tab-trends', { timeout: 30000 });
+    await r.page.waitForFunction(() => Array.from(document.querySelectorAll('#sel option')).some((o) => o.value === 'Electrolyzer Pol Curve'), null, { timeout: 30000 });
+    /* membrane: what its cell was built with; '' leaves the build blank, which the page asks about once */
+    const analyze = async (i, membrane) => {
+      const before = await r.page.locator('.job').count();
+      await r.page.selectOption('#sel', 'Electrolyzer Pol Curve');
+      await r.page.locator('#param-sample_name').fill(NAMES[i]);
+      await r.page.setInputFiles('#fi', files[i]);
+      if (membrane) await r.page.locator('#param-membrane').fill(membrane);
+      await r.page.locator('#go:not([disabled])').click();
+      if (!membrane) { await waitText(r, 'or run again to leave it blank'); await r.page.locator('#go:not([disabled])').click(); }
+      await live.waitFor(async () => (await r.page.locator('.job').count()) === before + 1, { timeout: 30000, what: NAMES[i] + '\'s job' });
+      const id = await r.page.locator('.job').first().getAttribute('id');
+      await r.page.waitForSelector('#' + id + ' .tag-complete, #' + id + ' .tag-failed', { timeout: 180000 });
+      return r.page.locator('#' + id);
+    };
+    /* the first, before anything follows the portal: stored, in the packed list, and nothing said under it */
+    const j1 = await analyze(0, 'HP6-20');
+    const list = async () => (await broker.api('/analysis')).body.runs;
+    await live.waitFor(async () => { const rec = (await broker.readDoc('analysis')).record; return rec.runs.length === 1 && rec.runs[0].packed; }, { timeout: 30000, what: 'the sample in the list, packed' });
+    await r.page.waitForTimeout(2500);
+    T.eq('nothing follows the portal yet: nothing under the analysis', await j1.locator('.job-cnts').count(), 0);
+    T.eq('kept as Toru’s, tested on the day its name says', (await list()).map((e) => [e.sample_name, e.run_date, e.by, e.build.values]), [[NAMES[0], '2026-12-07', [LEAD.email], { membrane: 'HP6-20' }]]);
+
+    /* Toru has the objective follow it, in Execution: only cells on HP6-20 */
+    x = await page(FILES.execution + '?objective=' + OBJ + '&tab=krs', { hubSession: LEAD });
+    await waitText(x, 'Loaded Electrolyzer.');
+    const ed = x.page.locator('aside[aria-label="Editor"]'), panel = x.page.locator('[data-k="pt-panel"]');
+    await x.page.getByRole('button', { name: 'Follow the portal', exact: true }).click();
+    await ed.getByLabel('Add a condition on the cell build').selectOption('membrane');
+    T.eq('it reads what the portal measured, and asks for the membrane it was built with', [await ed.getByLabel('Portal value for Cell voltage at 1 A/cm²').inputValue(), flat(await ed.locator('[data-k="pt-build"] button[aria-pressed="true"]').first().innerText())], ['elx_polcurve|V @ 1 A/cm²', 'HP6-20 1']);
+    await ed.getByText('1 of 1 sample counts').waitFor({ timeout: 10000 });
+    await ed.getByRole('button', { name: 'Follow the portal', exact: true }).click();
+    await live.waitFor(async () => (await reads())[0] === NAMES[0], { timeout: 10000, what: 'the first sample read by the KPI' });
+
+    /* another, analyzed there now: in the KPI by the time the line under it says so */
+    const j2 = await analyze(1, 'HP6-20');
+    const line = j2.locator('.job-cnts .job-cnt');
+    await live.waitFor(async () => (await line.count()) === 1 && !/Looking up/.test(await line.innerText()), { timeout: 30000, what: 'the line under it' });
+    const st = (await broker.get('portfolio')).doc.objectives.find((o) => o.id === OBJ).statement;
+    T.eq('the line under it: what it counts toward, and a link there', [flat(await line.innerText()).replace(/ (The objective (goes|scores)) .*$/, ' $1'), await line.locator('a').getAttribute('href')],
+      /* the average of 10 it had for 2 A/cm² stays one; the new KPI takes the best */
+      ['Counts toward ' + st + ', for 2 of its 3 KPIs. It’s the best so far for cell voltage at 1 A/cm². It’s in the statistic for cell voltage at 2 A/cm². The objective goes', site.url(FILES.execution) + '?objective=' + OBJ + '&tab=samples']);
+    T.eq('its better value is what the KPI reads', await reads(), [NAMES[1]]);
+    T.eq('kept in the history as the portal’s, by Toru', await askHistory('/activity/of?ref=' + OBJ).then((h) => [h.body.saves[0].app, h.body.saves[0].by, h.body.saves[0].note]), ['portal', LEAD.email, { samples: [NAMES[1]], why: 'stored' }]);
+    await lookAgain(x);
+    await panel.locator('[data-k="ps:' + NAMES[1] + '"]').waitFor({ timeout: 20000 });
+    T.ok(/New/.test(await panel.locator('[data-k="ps:' + NAMES[1] + '"]').innerText()), 'and Toru’s open Samples tab has it, marked New');
+
+    /* one with no build: it says what is missing, and opens the sample to add it */
+    const j3 = await analyze(2, ''), l3 = j3.locator('.job-cnts .job-cnt');
+    await live.waitFor(async () => (await l3.count()) === 1 && !/Looking up/.test(await l3.innerText()), { timeout: 30000, what: 'the line under the third' });
+    T.eq('one without a cell build doesn’t count yet, and why', flat(await l3.innerText()), 'Doesn’t count yet toward ' + st + ': it has no cell build. It asks for its base membrane. Add its build');
+    T.eq('so the KPI still reads the second', await reads(), [NAMES[1]]);
+    await l3.getByRole('button', { name: 'Add its build', exact: true }).click();
+    await r.page.locator('#sdName').waitFor({ timeout: 20000 });
+    T.ok((await r.page.locator('#sdVeil').innerText()).includes(NAMES[2]), 'Add its build opens that sample’s details');
+    /* its build added in Admin: the broker is told, and it comes in */
+    const admin = (what, body) => r.page.evaluate(async ([p, b]) => { const a = await fetch('/api/admin/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code: 'e2e-admin-code' }, b)) }); return { status: a.status, body: await a.json() }; }, [what, body]);
+    const key = (await list()).find((e) => e.sample_name === NAMES[2]).bin_id;
+    const plan = await admin('build', { keys: [key], set: { membrane: 'HP6-20' } });
+    await r.page.waitForTimeout(1500);
+    T.eq('looked at first: nothing changed, the KPI as it was', [plan.status, plan.body.applied || false, await reads()], [200, false, [NAMES[1]]]);
+    const did = await admin('build', { keys: [key], set: { membrane: 'HP6-20' }, apply: true, token: plan.body.token || '' });
+    T.eq('its build saved', [did.status, did.body.applied], [200, true]);
+    await live.waitFor(async () => (await reads())[0] === NAMES[2], { timeout: 20000, what: 'the corrected sample in the KPI' });
+    T.eq('by whoever corrected it', await askHistory('/activity/of?ref=' + OBJ).then((h) => [h.body.saves[0].by, h.body.saves[0].note.why]), [LEAD.email, 'corrected']);
+    /* deleted from the portal: its value goes, and the next best takes its place */
+    const gone = await admin('delete', { keys: [key], purge: true, apply: true });
+    T.ok(gone.status === 200 && gone.body.applied, 'deleted there');
+    await live.waitFor(async () => (await reads())[0] === NAMES[1], { timeout: 20000, what: 'the deleted sample out of the KPI' });
+    T.eq('Execution: no errors', clean(x), []);
+    T.eq('the portal: no errors', clean(r), []);
+  } finally { if (r) await r.close(); if (x) await x.close(); if (portal) await portal.stop(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
 /* ---------------------------------------------------------------------------------------------- the Hub (December 3) */
@@ -7013,7 +7254,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 22: See who changed what, and put it back. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 22: who changed what)');
+    T.ok(await has(r, 'Updated December 24: KPIs that follow the Analysis Portal. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 24: KPIs that follow the portal)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
@@ -7237,7 +7478,7 @@ add('Help in Planning, Orders, Product spec and the Usage page: a card on a real
       T.eq(x.app + ': no errors', clean(r), []);
     } finally { await r.close(); }
   }
-  /* an engineer in Planning: the three guides that only look (R-5), and one done by real clicks */
+  /* an engineer in Planning: the guides that only look (R-5; what moved since December 23), and one done by real clicks */
   const r = await page(FILES.planning, { hubSession: IC });
   const p = r.page;
   try {
@@ -7248,7 +7489,7 @@ add('Help in Planning, Orders, Product spec and the Usage page: a card on a real
     await p.locator('[data-help="help.sec.guides"]').click();
     await p.locator('[data-k="help-guides"]').waitFor({ timeout: 5000 });
     const ids = await p.locator('[data-k="help-guides"] [data-k^="help-g-"]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-k').slice(7)));
-    T.eq('Planning, an engineer: the three guides that only look', ids, ['plan-lineage', 'plan-quarter', 'plan-report']);
+    T.eq('Planning, an engineer: the four guides that only look', ids, ['plan-moved', 'plan-lineage', 'plan-quarter', 'plan-report']);
     await p.locator('[data-k="help-g-plan-quarter"] [data-help="help.guideStart"]').click();
     const g = p.locator('[data-k="help-guide"]');
     await g.waitFor({ timeout: 5000 });
@@ -7309,16 +7550,16 @@ add('Practice copies: the six apps on the sample data; no request beyond the pag
     const card = p.locator('[data-k="practice-card"]');
     await card.waitFor({ timeout: 20000 });
     await p.waitForLoadState('networkidle');
-    T.ok((await card.innerText()).includes('0 of 7 done'), 'Planning practice: seven exercises for the CTO, none done');
+    T.ok((await card.innerText()).includes('0 of 8 done'), 'Planning practice: eight exercises for the CTO, none done');
     await p.locator('[data-help="plan.tab.gantt"]').click();
     await p.locator('[data-help="pgt.timeframe"]').click();
     await p.locator('[data-help="pgt.tfQuarter"][data-hid="2027Q1"]').click();
-    await live.waitFor(async () => (await card.innerText()).includes('1 of 7 done'), { timeout: 3000, what: 'the exercise ticked' });
+    await live.waitFor(async () => (await card.innerText()).includes('1 of 8 done'), { timeout: 3000, what: 'the exercise ticked' });
     T.ok(await card.locator('[data-k="help-x-p-quarter"].done').count() === 1, 'Show only Q1 2027 on the Gantt: ticked by its rule');
     T.eq('kept in the practice store', await p.evaluate(() => localStorage.getItem('calm-practice:rd_help_practice')), JSON.stringify({ plan: ['p-quarter'] }));
     T.eq('and nothing unprefixed', await p.evaluate(() => localStorage.getItem('rd_help_practice')), null);
     await p.locator('[data-k="practice-banner"] [data-help="help.startOver"]').click();
-    await live.waitFor(async () => (await card.innerText()).includes('0 of 7 done'), { timeout: 3000, what: 'Start over' });
+    await live.waitFor(async () => (await card.innerText()).includes('0 of 8 done'), { timeout: 3000, what: 'Start over' });
     T.eq('Start over: every exercise to do again', await p.evaluate(() => localStorage.getItem('calm-practice:rd_help_practice')), null);
     T.eq('nothing to the broker', r.log.broker, []);
     T.eq('no errors', clean(r), []);
@@ -7578,6 +7819,97 @@ add('Rehearsal on the real snapshot (mapped/)', async () => {
   }
 });
 
+/* ---------------------------------------------------------------------------------------------- scores over time (December 23) */
+/* on a broker of its own, with the sample's nights on its volume: each made from the sample's documents as they stood
+   (test/nights.js asOf), written as that night's copy and scored by the broker's own code (nights.py). The pages' clock is the
+   sample's day; the broker's is this machine's, and it sends 460 nights back from that, so this holds until January 2028. The
+   words and numbers are test/sc_trend.js's: here, that the real broker gives them, what a browser draws from them, and what
+   test/sc_trend.js can't have: another computer, a phone, and the folders of ops/backup_docs.py */
+async function nightsOn(b, volume, days) {
+  const D = { docs: {}, spec: {} }, asOf = require('../nights.js').asOf;
+  for (const n of Object.keys((await b.config()).docs)) {
+    const x = await b.get(n).catch(() => null);
+    if (!x || !x.doc) continue;
+    if (n === 'portfolio' || n === 'orders') D[n] = x.doc; else if (/^SPEC-/.test(n)) D.spec[n] = x.doc; else if (/^(EXEC|BIZ)-/.test(n)) D.docs[n] = x.doc;
+  }
+  const out = JSON.parse(execFileSync(PYTHON, ['-B', path.join(__dirname, 'nights.py'), volume], { input: JSON.stringify({ nights: days.map((d) => ({ day: d, docs: asOf(D, d) })), keep: false }), maxBuffer: 1 << 28 }).toString());
+  if (out.kept !== days.length) throw new Error('nights.py kept ' + out.kept + ' of ' + days.length + ' nights ' + JSON.stringify(out.failed) + '; is broker/requirements.txt installed?');
+}
+add('Scores over time: the lines from the broker’s nights, what moved and why, one choice for every computer, and a folder’s older night', async () => {
+  const vol = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-e2e-nights-')), DAY = '2026-10-13T16:00:00Z', EL1 = 'OBJ-EL-2026Q4-01', range = (a, z) => Array.from({ length: z - a + 1 }, (_, i) => a + i);
+  const b = await live.startBroker({ seed: 'sample', env: { RAILWAY_VOLUME_MOUNT_PATH: vol, HUB_SESSION_SECRET: HUB_SECRET } });
+  const own = await live.serve({ files: Object.fromEntries(Object.values(FILES).concat(['version.json']).map((f) => [f, path.join(PAGES, f)])), broker: b });
+  const on = async (file, o, more) => {
+    const r = await live.open(browser, own.url(file), Object.assign({ hubSession: Object.assign({ ttlMs: 400 * 86400000 }, o || CTO), token: b.token, goto: false }, more || {}));
+    await r.page.clock.install({ time: new Date(DAY) }); await r.page.goto(own.url(file), { waitUntil: 'load' }); await r.page.clock.resume();
+    await r.page.waitForLoadState('networkidle');
+    return r;
+  };
+  const say = async (r, k) => (await r.page.locator('[data-k="' + k + '"]').first().innerText()).replace(/\s+/g, ' ').trim();
+  const ops = (file, args) => execFileSync(PYTHON, ['-B', path.join(REPO, 'ops', file)].concat(args), { env: Object.assign({}, process.env, { BROKER_URL: b.url, BROKER_TOKEN: b.token, HUB_SESSION_SECRET: HUB_SECRET }), encoding: 'utf8' });
+  try {
+    T.eq('/health says how it stands', (await b.api('/health')).body.scores, { on: true, nights: 0, last: null, failed: (await b.api('/health')).body.scores.failed });
+    let r = await on(FILES.planning);
+    T.eq('before the first night: today’s score, and when the line starts', [await say(r, 'tr-company'), await say(r, 'tr-note'), await r.page.locator('[data-k="tr-moved"]').count()], ['Q4 2026 56', 'Recorded each night from tonight.', 0]);
+    await r.close();
+
+    /* four nights, and one only a folder knows, sent with the script the README gives */
+    await nightsOn(b, vol, range(2473, 2476));
+    const dir = path.join(vol, 'made', 'backup-20261002-190000');
+    fs.mkdirSync(path.dirname(dir)); ops('backup_docs.py', ['--out', dir]);
+    T.ok(/so it would be the night of October 2, 2026 \(\d+ documents\)[\s\S]*nothing was sent/.test(ops('score_backups.py', [dir, '--day', '2026-10-02'])), 'the script says which night a folder stands for, and sends nothing by itself');
+    T.ok(/The night of October 2, 2026 is kept, \d+ scores/.test(ops('score_backups.py', [dir, '--day', '2026-10-02', '--yes'])), 'with --yes it is kept');
+    T.ok(/was there already, and stays as it is/.test(ops('score_backups.py', [dir, '--day', '2026-10-02', '--yes'])), 'once');
+    r = await on(FILES.planning);
+    T.eq('the first nights, said in a line', [await say(r, 'tr-note'), await r.page.locator('.tr-hero .tr-one').count()], ['Recorded each night since Oct 9. Oct 2 comes from a backup made by hand.', 1]);
+    await r.close();
+
+    /* the sample's whole record, but for that one night, which stays as it was sent */
+    await nightsOn(b, vol, range(2378, 2465).concat(range(2467, 2472)));
+    const raw = await rawGet('GET', b.url + '/scores', { Authorization: 'Bearer ' + b.token, 'Accept-Encoding': 'gzip' }), rec = JSON.parse(zlib.gunzipSync(raw.body).toString('utf8'));
+    T.eq('the record: three months of nights in a few KB', [raw.status, rec.nights, rec.hand, raw.body.length < 6000], [200, [[2378, 2476]], [2466], true]);
+    r = await on(FILES.planning);
+    T.eq('the company’s score this quarter, and its change', await say(r, 'tr-company'), 'Q4 2026 56 34 since last week');
+    const box = await r.page.locator('.tr-hero .tr-plot').boundingBox(), ln = await r.page.locator('.tr-hero path.tr-line').evaluate((e) => { const q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height, stroke: getComputedStyle(e).stroke }; }), dot = await r.page.locator('.tr-hero .tr-dot').boundingBox();
+    T.ok(ln.w > box.width * 0.1 && ln.h > box.height * 0.4 && ln.x >= box.x - 1 && ln.y >= box.y - 1 && ln.stroke !== 'none', 'its line is drawn inside its box: ' + JSON.stringify(ln));
+    T.ok(Math.abs(dot.x + dot.width / 2 - (ln.x + ln.w)) < 3 && Math.abs(dot.y + dot.height / 2 - ln.y) < 4, 'and ends on today’s point');
+    const hit = r.page.locator('.tr-hero [data-k="n-2472"]'); await hit.hover();
+    T.ok(await hit.locator('.tr-tip').isVisible(), 'pointing at a night says what it was'); T.ok(/^Oct 8\s*\d+[\s\S]*Electrolyzer\s*\d+/.test((await hit.locator('.tr-tip').innerText()).trim()), (await hit.locator('.tr-tip').innerText()).replace(/\s+/g, ' '));
+    T.eq('what moved', [await r.page.locator('[data-k="tr-moved"] h2').innerText(), await r.page.locator('[data-k="tr-moved"] .tr-row').count()], ['What moved since last week', 6]);
+    await r.page.locator('[data-k="mv-' + EL1 + '"] .tr-name button').click(); await r.page.getByRole('button', { name: 'See every change' }).click();
+    await r.page.locator('[data-k="tr-days"]').waitFor();
+    T.eq('every change to one of them, the two around the folder’s night among them', [await r.page.locator('[data-k="tr-days"] .tr-li').count(), /Cell voltage at 2 A\/cm² read 1\.84 V/.test(await say(r, 'tr-days'))], [13, true]);
+    await r.page.locator('.sh-foot').getByRole('button', { name: 'Close', exact: true }).click();
+    await r.page.locator('[data-k="since-m"]').click();
+    await live.waitFor(async () => r.log.broker.some((x) => x.method === 'PATCH' && /^\/prefs\//.test(x.path) && x.status === 200), { timeout: 10000, what: 'the choice kept on the account' });
+    T.eq('nothing else written, no errors', [stateWrites(r), clean(r)], [[], []]);
+    await r.close();
+    r = await on(FILES.planning); await waitText(r, 'What moved in 4 weeks'); T.ok(true, 'on another computer the choice is there'); await r.close();
+    r = await on(FILES.planning, LEAD); T.eq('someone else has their own, and sees the same lines', [await r.page.locator('[data-k="tr-moved"] h2').innerText(), await say(r, 'tr-company')], ['What moved since last week', 'Q4 2026 56 34 since last week']); await r.close();
+
+    /* Execution: a change of today's moves the last point, and the nights stay */
+    r = await on(FILES.execution + '?division=DIV-EL&objective=' + EL1, LEAD);
+    const mini = r.page.locator('[data-k="tr-open"]');
+    T.eq('Execution: beside the score', (await mini.innerText()).replace(/\s+/g, ' ').trim(), '58 since last week');
+    const first = await mini.locator('path.tr-line').getAttribute('d');
+    await b.saveAs('EXEC-DIV-EL', (d) => { d.keyResults.find((k) => k.id === 'KR-EL-2026Q4-01-2').progress = 24; });
+    await r.page.clock.fastForward(31000); await live.waitFor(async () => (await mini.innerText()).replace(/\s+/g, ' ').trim() === '38 since last week', { timeout: 20000, what: 'someone else’s change on the line' });
+    const then = await mini.locator('path.tr-line').getAttribute('d');
+    T.ok(then !== first && then.split('L').slice(0, -1).join('L') === first.split('L').slice(0, -1).join('L'), 'someone else’s change moves today’s point alone');
+    await mini.click(); await r.page.locator('[data-k="tr-days"]').waitFor();
+    T.eq('its first line is today', (await r.page.locator('[data-k="tr-days"] .tr-lday').first().innerText()).trim(), 'Today');
+    T.eq('Execution: nothing written, no errors', [stateWrites(r), clean(r)], [[], []]); await r.close();
+
+    /* a phone: nothing wider than the screen, and a tap says what a night was */
+    r = await on(FILES.planning, CTO, { viewport: { width: 390, height: 844 } });
+    T.eq('on a phone nothing runs past the edge', await r.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await r.page.locator('.tr-hero').scrollIntoViewIfNeeded(); await r.page.locator('.tr-hero [data-k="n-2474"]').click(); T.ok(await r.page.locator('.tr-hero [data-k="n-2474"] .tr-tip').isVisible(), 'and a tap on a night says it');
+    const tip = await r.page.locator('.tr-hero [data-k="n-2474"] .tr-tip').boundingBox(); T.ok(tip.x >= 0 && tip.x + tip.width <= 390, 'inside the screen: ' + JSON.stringify(tip));
+    T.eq('phone: no errors', clean(r), []); await r.close();
+    r = await on(FILES.mine, LEAD); T.ok(/^\d+ since last week$/.test(await say(r, 'roll-since')), 'My Projects: the mean’s change: ' + await say(r, 'roll-since')); T.eq('My Projects: no errors, nothing written', [clean(r), stateWrites(r)], [[], []]); await r.close();
+  } finally { await own.close(); await b.stop(); fs.rmSync(vol, { recursive: true, force: true }); }
+});
+
 /* ---------------------------------------------------------------------------------------------- the update itself */
 add('An old tab after the update cannot save (426)', async () => {
   const old = process.env.RD_OLD_EXEC_APP;
@@ -7604,6 +7936,8 @@ add('Pages first: the new pages work with the broker from before the patch', asy
   if (!dir || !fs.existsSync(path.join(dir, 'broker.py'))) { console.log('   skipped: set OLD_BROKER_DIR to a broker/ folder from before the patch'); return; }
   const oldBroker = await live.startBroker({ seed: 'sample', brokerDir: dir });
   const oldSite = await live.serve({ files: Object.fromEntries(Object.values(FILES).map((f) => [f, path.join(PAGES, f)])), broker: oldBroker });
+  const scoresAt = (await oldBroker.api('/scores')).status;   // 200 from December 23 on, with no nights kept here; 404 before
+  const knowsWho = (await oldBroker.api('/who')).status === 200;   // a broker of December 22 or later says who is signed in; one from before it can't
   try {
     for (const app of ['planning', 'execution', 'sales', 'spec']) {
       const r = await live.open(browser, oldSite.url(FILES[app]), { hubSession: CTO, token: oldBroker.token });
@@ -7612,8 +7946,9 @@ add('Pages first: the new pages work with the broker from before the patch', asy
       T.ok(r.log.broker.some((x) => x.path === '/state/portfolio' && x.status === 200), app + ': loads from the old broker');
       /* the broker from before November 9 has no Orders document: its 404 is expected and the page carries on without it
          (Product spec doesn't load it) */
-      T.ok(r.log.broker.some((x) => x.path === '/who' && x.status === 404) || r.log.failed.some((x) => /\/who /.test(x)), app + ': asks who is signed in, which it can’t say');
-      T.eq(app + ': no errors', clean(r, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/(state\/orders|who)\)$|\/who' from origin .* has been blocked by CORS policy|net::ERR_FAILED \(http:\/\/[^)]*\/who\)|status of (404|503) \([^)]*\) \(http:\/\/[^)]*\/backups\)$/), []);
+      T.ok(r.log.broker.some((x) => x.path === '/who' && x.status === (knowsWho ? 200 : 404)) || (!knowsWho && r.log.failed.some((x) => /\/who /.test(x))), app + ': asks who is signed in, which it ' + (knowsWho ? 'says' : 'can’t say'));
+      if (app !== 'spec') T.eq(app + ': asks for the nights’ scores, which it keeps none of, and draws no lines (December 23)', [r.log.broker.filter((x) => x.path === '/scores').map((x) => x.status), await r.page.locator('[class^="tr-"]:not(.tr-sc), [class*=" tr-"]:not(.tr-sc)').count()], [[scoresAt], 0]);
+      T.eq(app + ': no errors', clean(r, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/(state\/orders|who|scores)\)$|\/who' from origin .* has been blocked by CORS policy|net::ERR_FAILED \(http:\/\/[^)]*\/who\)|status of (404|503) \([^)]*\) \(http:\/\/[^)]*\/backups\)$/), []);
       await r.close();
     }
     /* a broker that can't sign anyone in from here: nothing about signing in or the history, and an embedded Planning
@@ -7633,6 +7968,29 @@ add('Pages first: the new pages work with the broker from before the patch', asy
     await live.waitFor(async () => r.log.broker.some((x) => x.method === 'PUT' && x.status === 200), { timeout: 10000, what: 'a save accepted by the old broker' });
     T.ok(((await oldBroker.get('EXEC-DIV-EL')).doc.objectiveState || []).some((s) => s.objectiveId === 'OBJ-EL-2026Q4-01'), 'a save from the new page lands on the old broker');
     await r.close();
+    /* objectives that follow the Analysis Portal (December 24): a broker that can't put samples in by itself leaves it to the pages;
+       one that doesn't know the packed list hands it over packed, and the page says so instead of finding no samples */
+    if ((await oldBroker.api('/portal/samples', { method: 'POST', body: {}, token: 'x' })).status === 404) {
+      const ix = CELLS.index(), url = oldSite.url(FILES.execution + '?objective=' + CELLS.OBJ);
+      await oldBroker.saveAs(CELLS.FC, (d) => { CELLS.plan(d, { follow: false }); }, { as: CTO, extra: { app: 'exec', sign: 1 } });
+      await oldBroker.writeRaw('analysis', ix);
+      await oldBroker.restart();
+      const f = await live.open(browser, url + '&tab=krs', { hubSession: CTO, token: oldBroker.token }), ed = f.page.locator('aside[aria-label="Editor"]');
+      await f.page.getByRole('button', { name: 'Follow the portal', exact: true }).click();
+      await ed.getByText('15 of 15 samples count').waitFor({ timeout: 15000 });
+      await ed.getByRole('button', { name: 'Follow the portal', exact: true }).click();
+      const J1 = async () => (await oldBroker.get(CELLS.FC)).doc.kpiUpdates.filter((u) => u.kpiId === 'KPI-FC-2026Q4-03-1-1').map((u) => u.value);
+      await live.waitFor(async () => (await J1()).length === 1, { timeout: 10000, what: 'the page’s own reading of the samples on the old broker' });
+      T.eq('an objective follows the portal on the old broker, by the page alone', await J1(), [0.408]);
+      T.eq('...no errors', clean(f, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/(state\/orders|who|scores)\)$|\/who' from origin .* has been blocked by CORS policy|net::ERR_FAILED \(http:\/\/[^)]*\/who\)|status of (404|503)/), []);
+      await f.close();
+      await oldBroker.writeRaw('analysis', { schema: 2, runs: [{ job_id: '', bin_id: '', script: '', Data: [], timestamp: '', sample_name: '[18 samples, do not remove]', packed: { encoding: 'gzip+base64', data: zlib.gzipSync(JSON.stringify(ix.runs)).toString('base64') } }] });
+      await oldBroker.restart();
+      const g = await live.open(browser, url + '&tab=samples', { hubSession: CTO, token: oldBroker.token });
+      await waitText(g, 'The portal’s list of samples can’t be read here');
+      T.eq('a packed list on the old broker: it says so, and the samples it reads stay', [/broker/.test(await g.page.locator('[data-k="pt-panel"]').innerText()), await J1()], [true, [0.408]]);
+      await g.close();
+    } else console.log('   (that broker puts the portal’s samples in by itself: the pages alone aren’t checked)');
   } finally { await oldSite.close(); await oldBroker.stop(); }
 });
 

@@ -205,13 +205,16 @@ T.done();                                                            // "N passe
 - `T.ok / T.eq / T.section / T.done`, `waitFor(fn, {timeout})`, `httpJson`, `hubSession(email, orgRole, ttlMs)`.
   With a broker started with `HUB_SESSION_SECRET`, `open` adds the Hub's signed token to it (`hubToken`), as the Hub does.
 - The e2e's broker keeps nightly backups in its temporary folder, with two nights there from the start (December 22).
+  `nights.py VOLUME < {"nights": [{"day", "docs"}], "keep": false}` puts more there and has the broker's own code score them
+  (December 23): `test/nights.js` makes the sample's documents as they stood on a day (`asOf`).
 
 ## portal_up.py
 
 ```
 python3 -I test/live/portal_up.py <analysis-portal-lite> [--usage-url URL --usage-token TOKEN] [--jobs-dir DIR]
                                   [--admin-code CODE] [--signin-token TOKEN --session-secret SECRET] [--signin off]
-                                  [--frame-ancestors ORIGINS] [--exit-with-parent]
+                                  [--frame-ancestors ORIGINS] [--store-url URL --store-key KEY --store-index BIN]
+                                  [--execution-url URL] [--exit-with-parent]
 ```
 
 The Analysis Portal's own server (December 1), imported by path from the portal folder (run it with `-I`, from
@@ -223,7 +226,9 @@ broker at `USAGE_URL` about PINs), `SIGNIN=off` from `--signin off` (no sign-in,
 from `--frame-ancestors`; without them the portal opens nothing. Every other `JSONBIN_*`, `USAGE_*`, `SIGNIN*`,
 `SESSION_SECRET` or `FRAME_ANCESTORS` variable and every proxy variable is removed and the process refuses connections
 to any other host, so analyses run and nothing is stored or read elsewhere: Recall, Comparisons, Trends and Admin,
-which read the stored runs, answer 502.
+which read the stored runs, answer 502. With `--store-url` (this run's fakebin), `--store-key` and `--store-index`
+(December 24) it stores what it analyzes there as it does in JSONBin, its list packed from the first entry on, in the
+bin this run's broker reads as `ANALYSIS_INDEX_BIN`; `--execution-url` is where the line under an analysis leads.
 
 `e2e.js --portal <folder>` starts this run's broker with `USAGE_POST_TOKEN` and `SIGNIN_TOKEN`, gives two of the
 sample's people PINs in the users bin as the Hub stores them (the Hub's `deriveHash`, line for line in Node's
@@ -237,6 +242,14 @@ sign-in; Sign out; five wrong PINs locking an email; inside the wiki page, its o
 and its counts in that name, a change asked by the wiki page refused, a browser that won't keep the sign-in offered a
 new tab, and a site not in `FRAME_ANCESTORS` refused the frame; someone disabled in the Hub out at the next check;
 the test portal open with no sign-in, its counts reaching nothing; and the Usage page.
+
+A second section with it (December 24) runs one more portal with a store: two cells analyzed in it reach an objective
+that follows the portal, set up by clicks in Execution, and the line under each says so; one without its cell build says
+that; one corrected and one deleted in Admin change what the KPI reads, by whoever did it.
+
+Objectives that follow the Analysis Portal, without a portal ("Execution: an objective follows ..."): the cells are
+`test/portal_cells.js`'s, the list is stored packed, and the test makes the portal's one call, `POST /portal/samples`.
+"Pages first" (`OLD_BROKER_DIR`) also has an objective follow the portal on a broker without that route.
 
 `e2e.js --hub <folder>` (December 3; or `RD_HUB_DIR`) runs the Hub's own `index.html`, served with its broker address
 pointed at this run's broker, which is started with `HUB_SESSION_SECRET` and a Hub settings bin (`HUB_CONFIG_BIN`,

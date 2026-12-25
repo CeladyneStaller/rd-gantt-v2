@@ -96,10 +96,19 @@ a real broker on this machine are described in `test/live/README.md`.
   (`broker/backup_store.py`, `broker/backup_routes.py`; `broker/README.md` says how to turn them on). Planning's Settings
   lists them for the CTO and the CEO, says what putting a document back would change (`SAFE.swap`), and asks the broker to
   do it; the page never writes the document itself. Its Overview says so when a night is missing.
+- Scores over time (December 23, `mods/trend`, claude/scores-over-time.md): the broker works every score out as each night
+  ends, with the engine the pages load (`RD.nightScores`; `broker/score_*.py`), and keeps it. Planning's Overview draws the
+  company's, each unit's and each division's score for the quarter and says what moved since last week, and why; a
+  division's and an objective's sheets draw theirs. In Execution and Sales an objective's line stands beside its score and
+  opens every change to it; My Projects says how each score changed. A KPI that reads other work has a line in its readings.
 - Who changed what (December 22, `mods/act`, claude/who-changed-what.md): the broker keeps every save with who made it and
   what it changed (`broker/activity_store.py`). A line under an objective's title, on an order's sheet and in Planning's
   editors opens its history, and one change can be put back, or something deleted brought back. An objective's owners, its
   division's lead, the CTO and the CEO see it; Planning's Activity lists everything for the CTO and the CEO.
+- KPIs that follow the Analysis Portal (December 23, `mods/port`, claude/portal-kpis.md): an objective in Execution can
+  read every sample its people analyze in its quarter. The broker puts them in within about a minute of the analysis
+  (`broker/portal_routes.py`, the engine's `RD.portal`); the Samples tab says which count, what each measured and what the
+  objective reads, and My Projects lists each person's own. Follow the portal, on Key results, sets it up.
 - Who may change what (December 22, `kit/who.js`, `broker/activity_rules.py`): every save carries the person's Hub sign-in
   and the broker checks each change against the rules the pages follow, on trial until the CTO or the CEO turns them on in
   Planning's Settings. A page asks for the PIN where the person is, and takes back only what was turned down.

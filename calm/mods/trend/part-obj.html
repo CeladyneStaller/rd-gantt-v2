@@ -1,0 +1,9 @@
+<!-- an objective's score over time, on Planning's sheet (mods/trend) -->
+<sc-if value="{{trend.obj}}" hint-placeholder-val="{{true}}">
+<section class="sh-sec" aria-label="Score over time" data-k="tr-obj">
+  <h3>Score over time</h3>
+  <div class="tr-cur"><span class="{{trend.obj.cls}}">{{trend.obj.score}}</span><!--@include mods/trend/part-delta.html AT=trend.obj.d--><span class="sub">{{trend.obj.since}}</span><sc-if value="{{trend.obj.gap}}" hint-placeholder-val="{{true}}"><span class="sub push">{{trend.obj.gap}}</span></sc-if></div>
+  <!--@include mods/trend/part-chart.html AT=trend.obj.chart CLS=tr-sheet-c-->
+  <div class="tr-hf"><span class="tr-key"><span class="tr-pk"></span>Even pace, from its planned start to its planned end</span><button data-help="trend.open" class="lnk push" type="button" data-k="tr-open" onClick="{{trend.obj.open}}">See every change</button></div>
+</section>
+</sc-if>

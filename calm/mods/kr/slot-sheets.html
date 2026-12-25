@@ -39,7 +39,8 @@
                     <label class="fld">Name<input class="in" value="{{kk.nameVal}}" onChange="{{kk.onName}}" placeholder="e.g. ECSA retention"></label>
                     <label class="fld">Unit<input class="in" value="{{kk.unit}}" onChange="{{kk.onUnit}}" placeholder="e.g. %"></label>
                   </div>
-                  <div class="fld"><span class="lab">Target type</span><div class="seg" role="group" aria-label="Target type"><sc-for list="{{kk.types}}" as="o" hint-placeholder-count="3"><button data-help="kr.targetType" type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+                  <sc-if value="{{kk.follow}}" hint-placeholder-val="{{false}}"><div class="note" data-k="kr-follow">{{kk.follow}}</div></sc-if>
+                  <sc-if value="{{kk.typed}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lab">Target type</span><div class="seg" role="group" aria-label="Target type"><sc-for list="{{kk.types}}" as="o" hint-placeholder-count="3"><button data-help="kr.targetType" type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div></sc-if>
                   <sc-if value="{{kk.isStat}}" hint-placeholder-val="{{false}}">
                     <div class="grid3">
                       <label class="fld">Read count<input class="{{kk.readCountCls}}" type="number" min="1" step="1" value="{{kk.readCount}}" onChange="{{kk.onReadCount}}" placeholder="e.g. 10"></label>

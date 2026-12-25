@@ -784,7 +784,7 @@ const PULL = (function () {
       title: 'Readings for ' + (k.name || 'this KPI'), close: () => toggleDrawer(C, edKey, k.id, false),
       statLine: statLabel(k, m) + ' = ' + valText(k, res.value),
       cnt: F.plural(res.n, shipNoun(res, 1, (n) => nounFor(k.pull.measure, k.pull.each, n)), shipNoun(res, 2, (n) => nounFor(k.pull.measure, k.pull.each, n))) + (isOrderEach(k.pull.each) ? ' counted' : ' pulled') + (nOut ? ', ' + nOut + ' waiting or left out' : ''), cntCls: 'st t-none',
-      tgt: 'Target ' + targetText(k),
+      tgt: 'Target ' + targetText(k), tr: typeof TR !== 'undefined' && TR.rec(C) ? TR.kpi(C, k, res, tgtOf(k)) : null,
       borrowed: true, borrowText: pullText(C.D, k, m) + (() => { const bl = k.target == null || k.target === '', at = bl ? ordTarget(k) : null; return at ? ' Its target comes from the orders: ' + tgtHow(C.D, k, m, at) + '.' : bl && ordWaits(k) ? ' Its target comes from the orders once one gives it; none does yet.' : ''; })(),
       partial: false, pt: null,
       rows: counted.map(rowOf).concat(waiting.map(rowOf)),

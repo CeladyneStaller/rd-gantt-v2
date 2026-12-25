@@ -41,6 +41,8 @@ function has(label, kind, id, want, key) {
   s.ok(!miss.length, label + (miss.length ? '\n     missing: ' + JSON.stringify(miss) + '\n     card:    ' + JSON.stringify(got) : ''));
 }
 const XS = APP === 'exec' || APP === 'sales' || APP === 'mine';
+/* an objective's card says how its score moved since last week, in the apps that show scores over time (December 23) */
+const SINCE = (t) => (s.ns.TR ? ' / ' + t : '');
 
 /* ---------------------------------------------------------------------------------------------- shared: the kit */
 s.step('every kind this app registers is named, and the kit’s two are here', () => {
@@ -53,7 +55,7 @@ if (APP !== 'usage') s.step('the objective: score against time used, key results
   has('OBJ-EL-2026Q4-01, as on Execution’s canvas board', 'obj', 'OBJ-EL-2026Q4-01', [
     'OBJ-EL-2026Q4-01 Qualify the 10-cell short stack for durability testing',
     'Toru Hayashi · Oct 1 to Dec 18 · 66 days left',
-    'score: 73 At risk | Mean of 3 key results · 91 without the partial discount',
+    'score: 73 At risk | Mean of 3 key results · 91 without the partial discount' + SINCE('Up 58 since last week, from 15'),
     'bar: Today, 15% of the time used | On schedule, Dec 18',
     'rows: Key results | Score',
     '  KR1 Demonstrate cell-to-cell uniformity across the 10-cell build = 35',
@@ -62,10 +64,10 @@ if (APP !== 'usage') s.step('the objective: score against time used, key results
     'gates: Gates 1 of 5 passed A:ok,prog2,n3 B:n1,n2',
     'att: bad 6 RAID log items need attention, of 16']);
   has('OBJ-FC-2026Q4-02: the schedule alarm comes first', 'obj', 'OBJ-FC-2026Q4-02', [
-    'Maya Okafor · Oct 5 to Dec 11 · 59 days left', 'score: 45 Off track | Mean of 1 key result', 'bar: Today, 12% of the time used | Planned Dec 11',
+    'Maya Okafor · Oct 5 to Dec 11 · 59 days left', 'score: 45 Off track | Mean of 1 key result' + SINCE('Up 35 since last week, from 10'), 'bar: Today, 12% of the time used | Planned Dec 11',
     'gates: Gates 0 of 2 passed A:n1,n2', 'att: bad 18 days behind schedule, past the 10-day alarm']);
   has('OBJ-FC-2026Q4-01: nothing in its RAID log, so its worst open risk', 'obj', 'OBJ-FC-2026Q4-01', [
-    'score: 79 At risk | Mean of 2 key results · 99 without the partial discount', 'gates: Gates 2 of 5 passed A:ok,ok,n3 B:n1,n2',
+    'score: 79 At risk | Mean of 2 key results · 99 without the partial discount' + SINCE('Up 63 since last week, from 16'), 'gates: Gates 2 of 5 passed A:ok,ok,n3 B:n1,n2',
     'att: warn Medium risk open: Coating defects on the roll-to-roll line, RPN 160']);
   /* the RAID log's count is the RAID log's head fact (mods/raid RAID.sum) where that module is on the page */
   if (typeof s.ns.RAID !== 'undefined' && s.ns.RAID) {
@@ -173,7 +175,7 @@ if (APP === 'spec') s.step('Product spec: a model, a product, a specification, a
   if (pk) has('a product KPI', 'pkpi', pk.id, [pk.name, 'Product KPI of Tera stack']);
 });
 if (APP === 'mine') s.step('My Projects: the kit’s objective card, the same as Execution’s', () => {
-  has('OBJ-FC-2026Q4-02, as on the canvas’ My Projects board', 'obj', 'OBJ-FC-2026Q4-02', ['score: 45 Off track | Mean of 1 key result', 'att: bad 18 days behind schedule, past the 10-day alarm']);
+  has('OBJ-FC-2026Q4-02, as on the canvas’ My Projects board', 'obj', 'OBJ-FC-2026Q4-02', ['score: 45 Off track | Mean of 1 key result' + SINCE('Up 35 since last week, from 10'), 'att: bad 18 days behind schedule, past the 10-day alarm']);
   has('KR1 of it, by score', 'kr', 'KR-FC-2026Q4-02-1', ['KR1 Identify the dominant degradation mechanism', '% completion, set by hand · due Dec 11, in 59 days', 'score: 45 Off track | 33 pts ahead of pace, 12% of time elapsed', 'Counts for: All of the objective’s score'], 'mine.rowValue');
 });
 

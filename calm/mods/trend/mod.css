@@ -1,0 +1,151 @@
+/* trend: scores over time (tokens only) */
+.tr-d{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap;color:var(--muted)}
+.tr-d svg{fill:currentColor}
+.tr-d.up{color:var(--ok-ink)} .tr-d.down{color:var(--bad-ink)} .tr-d.first{color:var(--accent-ink)} .tr-d.same{font-weight:500}
+.tr-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.tr-line,.tr-gap,.tr-pace{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.tr-line{stroke:var(--accent);stroke-width:2}
+.tr-area{fill:var(--accent);opacity:.08}
+.tr-gap{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:1 5;opacity:.75}
+.tr-pace{stroke:var(--faint);stroke-width:1.5;stroke-dasharray:1 6}
+.tr-dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
+.tr-one{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.tr-sp{position:relative;display:block;height:40px;border-bottom:1px solid var(--line)}
+.tr-sp.in-row{height:26px;width:104px}
+.tr-sp .tr-dot{width:7px;height:7px;margin:-3.5px 0 0 -3.5px}
+/* the chart */
+.tr-chart{display:flex;flex-direction:column;gap:7px;min-width:0}
+.tr-plot{position:relative;height:128px;margin-left:30px;margin-right:4px}
+.tr-gr{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--line-3)}
+.tr-gr.base{border-color:var(--field)}
+.tr-gr>span{position:absolute;right:calc(100% + 9px);top:0;transform:translateY(-50%);font-size:11.5px;color:var(--muted)}
+.tr-ref{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--ok-line)}
+.tr-ref>span{position:absolute;left:0;bottom:3px;font-size:11.5px;line-height:1;color:var(--muted)}
+.tr-ref.r>span{left:auto;right:0}
+.tr-end{position:absolute;margin:0 0 0 10px;transform:translateY(-50%);padding:0 3px;border-radius:4px;font-size:13px;font-weight:650;line-height:1.25;color:var(--ink);background:var(--surface)}
+/* at the right edge: under the last point, over it, or to its left */
+.tr-end.l{margin:0;transform:translate(calc(-100% + 6px),8px);background:none}
+.tr-end.l.l-up{transform:translate(calc(-100% + 6px),-25px)}
+.tr-end.l.l-by{transform:translate(calc(-100% - 7px),-50%)}
+.tr-mk{position:absolute;bottom:-4px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--surface);border:1.5px solid var(--ink-2)}
+.tr-tks{position:relative;height:16px;margin-left:30px;margin-right:4px;font-size:11.5px;line-height:16px;color:var(--muted)}
+.tr-tk{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.tr-tk.a{transform:none} .tr-tk.z{transform:translateX(-100%)}
+.tr-tk.now{color:var(--accent-ink);font-weight:600}
+/* one night: pointing at it (or a tap, which a phone takes for pointing on what looks like a button) shows its number, with no redraw */
+.tr-hit{position:absolute;top:-6px;bottom:-4px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tr-hit::before{content:"";position:absolute;left:50%;top:6px;bottom:4px;width:1px;background:var(--accent-line);opacity:0}
+.tr-hit>i{position:absolute;left:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);opacity:0;pointer-events:none}
+.tr-tip{position:absolute;z-index:6;left:calc(50% + 12px);top:0;display:none;grid-template-columns:minmax(0,auto);gap:3px;width:max-content;min-width:150px;max-width:300px;padding:9px 12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow-pop);font-size:12.5px;line-height:1.4;color:var(--ink-2);pointer-events:none}
+.tr-hit.l .tr-tip{left:auto;right:calc(50% + 12px)}
+.tr-tip b{display:flex;gap:16px;color:var(--ink);font-weight:600}
+.tr-tip .num{margin-left:auto;padding-left:12px;font-weight:600;color:var(--ink);white-space:nowrap}
+.tr-tip .r{display:flex;align-items:baseline}
+.tr-hit:hover{z-index:5} .tr-hit:hover::before,.tr-hit:hover>i{opacity:1} .tr-hit:hover>.tr-tip{display:grid}
+/* the company */
+.pov-hero.tr-hero{display:grid;grid-template-columns:minmax(210px,250px) minmax(0,1fr);gap:14px 34px;align-items:start;padding:20px 24px 16px}
+.tr-hl{display:flex;flex-direction:column;gap:18px;padding-top:2px}
+.tr-htop{display:flex;align-items:center;gap:16px}
+.tr-hq{display:flex;flex-direction:column;gap:2px;padding-top:14px;border-top:1px solid var(--line-2)}
+.tr-hqr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.tr-hqn{font-size:22px;font-weight:650;line-height:1.15;letter-spacing:-.01em}
+.tr-hr{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tr-hh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.tr-hh .push{margin-left:auto}
+.tr-hh .row{gap:10px}
+/* a division's card, a unit's line, an objective's tile */
+.tr-card{display:flex;flex-direction:column;gap:6px}
+.tr-cap{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:12.5px;color:var(--muted)}
+.tr-cap .push{margin-left:auto}
+.tr-uq{display:inline-flex;align-items:baseline;gap:7px}
+.tr-sc{display:inline-flex;align-items:baseline;gap:7px;white-space:nowrap}
+/* what moved */
+.tr-row{display:grid;grid-template-columns:66px minmax(200px,1.15fr) 104px 74px minmax(220px,1.5fr);gap:6px 18px;align-items:center;padding:12px 20px;border-top:1px solid var(--line-2)}
+.tr-row .tr-d{font-size:14px}
+.tr-row .tr-d.first{font-size:12.5px;white-space:normal}
+.tr-name{display:flex;flex-direction:column;gap:1px;min-width:0}
+.tr-ch{white-space:nowrap;text-align:right}
+.tr-ch .strong{font-size:15px}
+.tr-why{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:13px;color:var(--ink-2)}
+.tr-kr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
+.tr-krn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-kr .sub{grid-column:1/-1}
+.tr-still{display:grid;grid-template-columns:66px minmax(0,1fr);gap:18px;padding:12px 20px;border-top:1px solid var(--line-2);font-size:13px;color:var(--muted)}
+.tr-still .strong{color:var(--ink-2);font-size:12.5px}
+.tr-still ul{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+.tr-still li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+/* sheets */
+.tr-cur{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.tr-cur .push{margin-left:auto}
+.tr-big{font-size:30px;font-weight:650;line-height:1;letter-spacing:-.02em}
+.tr-sheet-c{margin-top:6px}
+.tr-sheet-c .tr-plot{height:150px}
+.tr-hh .seg.push{margin-left:auto}
+.tr-hh>h3{font-size:14px;font-weight:600}
+.tr-key{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.tr-key .tr-mk{position:static;margin:0}
+.tr-pk{width:18px;height:0;border-top:2px dotted var(--faint)}
+.tr-rows{display:flex;flex-direction:column}
+.tr-rh,.tr-rr{display:grid;grid-template-columns:minmax(0,1fr) 96px 46px 34px 82px;gap:0 14px;align-items:center}
+.tr-rh{padding:0 0 6px;font-size:12.5px;color:var(--muted)}
+.tr-rh .r,.tr-rr .r{text-align:right}
+.tr-rr{padding:9px 0;border-top:1px solid var(--line-3)}
+.tr-rn{min-width:0;line-height:1.35}
+.tr-rn .tid{margin-right:7px}
+.tr-rr .tr-sp.in-row{width:96px}
+.tr-list{display:flex;flex-direction:column}
+.tr-li{display:grid;grid-template-columns:52px 68px 60px minmax(0,1fr);gap:4px 14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line-3)}
+.tr-lday{display:flex;flex-direction:column;font-weight:500}
+.tr-lday .sub{font-weight:400}
+.tr-lch{white-space:nowrap}
+/* an objective's header, and the line under its chart */
+.tr-hf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12.5px}
+.tr-hf .push{margin-left:auto}
+.cw .tr-mini{display:flex;align-items:center;gap:12px;margin-top:2px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font:inherit;text-align:left;cursor:pointer}
+.cw .tr-mini:hover{border-color:var(--field-hover);background:var(--surface-3)}
+.tr-sp.mini{width:112px;height:30px}
+.tr-minit{display:flex;flex-direction:column;gap:1px}
+.tr-minit .tr-d{font-size:14px}
+/* My Projects: the change under a row's score */
+.mine-cscore .tr-d{font-size:11.5px;gap:3px}
+.mine-cscore .tr-d svg{width:8px;height:8px}
+
+/* narrower windows: what moved it goes under each row, and dates close to today give way */
+@media (max-width: 1180px){
+  .tr-hero-c .tr-tk.near{display:none}
+  .tr-row{grid-template-columns:66px minmax(0,1fr) 104px 74px}
+  .tr-row>.tr-why{grid-column:2/-1}
+}
+/* the company's line under its score, before the buttons over it have to wrap */
+@media (max-width: 1040px){
+  .pov-hero.tr-hero{grid-template-columns:minmax(0,1fr);gap:18px}
+  .tr-hl{flex-direction:row;flex-wrap:wrap;gap:14px 34px}
+  .tr-hq{justify-content:center;padding:0 0 0 34px;border-top:0;border-left:1px solid var(--line-2)}
+}
+/* phones */
+@media (max-width: 760px){
+  .pov-hero.tr-hero{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}
+  .tr-hl{flex-direction:column;gap:14px}
+  .tr-hq{padding:14px 0 0;border-left:0;border-top:1px solid var(--line-2)}
+  .tr-hh .row.push{margin-left:0;flex-wrap:wrap}
+  .tr-hero .tr-hh>.strong,.tr-hero .tr-hh>.sub{display:none}
+  .tr-tk.near{display:none}
+  .tr-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 20px}
+  .tr-row>.tr-d{grid-column:2;grid-row:1;justify-self:end}
+  .tr-row>.tr-name{grid-column:1;grid-row:1}
+  .tr-row>.tr-sp{grid-column:1;grid-row:2;margin-top:5px}
+  .tr-row>.tr-ch{grid-column:2;grid-row:2}
+  .tr-row>.tr-why{grid-column:1/-1;margin-top:4px}
+  .tr-still{grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 20px}
+  .tr-rh,.tr-rr{grid-template-columns:minmax(0,1fr) 44px 32px 64px;gap:0 9px}
+  .tr-rh>span{white-space:nowrap}
+  .tr-rh>:nth-child(2),.tr-rr>:nth-child(2){display:none}
+  .tr-li{grid-template-columns:52px 64px minmax(0,1fr)}
+  .tr-li>.tr-why{grid-column:1/-1}
+}
+/* a KPI's readings */
+.tr-kpi{display:flex;flex-direction:column;gap:8px;padding:12px 14px 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.tr-kpi-c .tr-plot{height:96px}
+.tr-note{font-size:12.5px;color:var(--muted)}
+.tr-sheet-c .tr-tip{max-width:236px}
+.tr-sheet-c .tr-tip .r>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

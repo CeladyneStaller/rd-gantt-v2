@@ -13,8 +13,8 @@ HELP.words({
   'pov.lineage': { label: 'Show lineage', does: 'See what it sits under and what’s under it, a level at a time.' },
   /* the Overview's tiles and division cards (December 9): each is already its summary, so resting on one shows the
      first line of its item card only (kit/items.js, H-5) */
-  'pov.divCard': { act: 'Click to open details', label: 'A division', does: 'Open its details: its score by quarter, how its objectives stand and its worst slip.', page: 'overview', group: 'Divisions' },
-  'pov.objTile': { act: 'Click to open details', label: 'An objective', does: 'Open its details: its key results, gates, risks and schedule.', page: 'overview', group: 'Active this quarter' },
+  'pov.divCard': { act: 'Click to open details', label: 'A division', does: 'Open its details: its score over time, for a quarter or overall, how its objectives stand and its worst slip.', page: 'overview', group: 'Divisions' },
+  'pov.objTile': { act: 'Click to open details', label: 'An objective', does: 'Open its details: its score over time, its key results, gates, risks and schedule.', page: 'overview', group: 'Active this quarter' },
   'pov.msTile': { act: 'Click to open details', label: 'A milestone', does: 'Open its details: its targets, its date and what it waits on.', page: 'overview', group: 'Active this quarter' },
   'pov.modelTile': { act: 'Click to open details', label: 'A model', does: 'Open its details: its specifications, components and how the objectives on it score.', page: 'overview', group: 'Models' }
 });

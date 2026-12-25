@@ -748,6 +748,49 @@ c.step('Connect data on a gate: filters, matches a target, create one new KPI pe
   c.eq('row score = engine', row(c, DEC).score, round(RD.kpiScoreParts(kpi(c, DEC), P, em).score));
 });
 
+/* a sample analyzed again (December 23): the portal's list keeps one entry per sample, with its latest job, so its
+   reading is known by the measurement (sample, analysis, value, step, conditions), never added twice */
+const g = new Sim(file);
+g.step('Connect data: a sample analyzed again brings its reading up to date', () => {
+  const run = g.c.D.analysis.runs.find((r) => r.sample_name === 'TS10-B2-C03' && r.script === 'polcurve.py'), hfr = g.c.D.analysis.runs.find((r) => r.sample_name === 'TS10-B2-C03' && r.script === 'eis_fit.py');
+  const was = doc(g).kpiUpdates.find((u) => u.id === 'UPD-V-3'), n0 = doc(g).kpiUpdates.length;
+  g.eq('before: read as 1.82 V', [was.value, was.src.job_id === run.job_id], [1.82, true]);
+  run.job_id = 'job-again-1'; run.timestamp = '2026-10-13T16:00:00Z'; run.Data[0].key_values['V @ 2 A/cm²'] = 1.79;
+  hfr.job_id = 'job-again-2'; hfr.timestamp = '2026-10-13T16:05:00Z';                       // again, with the same result
+  g.c.D.version = (g.c.D.version || 0) + 1; g.render();
+  openReadings(g);
+  g.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); g.flush();
+  let cd = g.vals.kpi.cd;
+  g.eq('its readings are still connected, none gone', [cd.connGroups.some((x) => x.sample === 'TS10-B2-C03'), cd.orphans.map((x) => x.keyName)], [true, ['HFR']]);
+  const rows = cd.connGroups.find((x) => x.sample === 'TS10-B2-C03').rows;
+  g.eq('the one with another result says so, the other doesn’t', rows.map((r) => [r.keyName, r.hasAgain]).sort(), [['HFR', false], ['V @ 2 A/cm²', true]]);
+  g.expect('Analyzed again since: the portal has 1.79 V now. Import it below to bring this one up to date.');
+  g.click('~TS10-B2-C03');
+  g.check('Import V @ 2 A/cm² from TS10-B2-C03 (polcurve)', true);
+  g.type('Import V @ 2 A/cm² from TS10-B2-C03 (polcurve) into', CV);
+  g.check('Import HFR from TS10-B2-C03 (eis)', true);
+  g.type('Import HFR from TS10-B2-C03 (eis) into', HFR);
+  g.type('Scale HFR from TS10-B2-C03 (eis)', '1000');
+  g.click('Apply changes');
+  g.expect('1 brought up to date, 1 already connected.');
+  const now = doc(g).kpiUpdates.find((u) => u.id === 'UPD-V-3');
+  g.eq('no second reading', doc(g).kpiUpdates.length, n0);
+  g.eq('the one there reads the new result, of its new job, in its batch', [now.value, now.src.job_id, now.src.run_t, now.timestamp, now.batch, now.by], [1.79, 'job-again-1', '2026-10-13T16:00:00Z', Date.parse('2026-10-13T16:00:00Z'), was.batch, 'corey@celadyne.com']);
+  g.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); g.flush();
+  g.eq('nothing left to bring up to date', g.vals.kpi.cd.connGroups.find((x) => x.sample === 'TS10-B2-C03').rows.some((r) => r.hasAgain), false);
+  g.click('Close'); g.clean('after bringing a reading up to date');
+});
+g.step('Connect data: a new KPI takes the portal’s unit and direction', () => {
+  g.c.closeAllSheets(); openReadings(g);
+  g.click('Connect data', { within: 'kpi-t:all:stageGate:' + SGA2 }); g.flush();
+  g.type('Sample name', 'TS10-B2-C05'); g.click('~TS10-B2-C05');
+  g.check('Import HFR from TS10-B2-C05 (eis)', true); g.type('Import HFR from TS10-B2-C05 (eis) into', '__new__'); g.type('Scale HFR from TS10-B2-C05 (eis)', '1000');
+  g.check('Import OCV from TS10-B2-C05 (polcurve)', true); g.type('Import OCV from TS10-B2-C05 (polcurve) into', '__new__');
+  const k0 = doc(g).kpis.map((k) => k.id);
+  g.click('Import');
+  g.eq('resistance counts lower as better, in the unit it was scaled to; OCV higher', doc(g).kpis.filter((k) => k0.indexOf(k.id) < 0).map((k) => [k.name, k.unit, k.direction]).sort(), [['HFR', 'mΩ·cm²', 'down'], ['OCV', 'V', 'up']]);
+});
+
 c.step('Connect data sheet: Back and Close', () => {
   c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 });
   c.flush();
@@ -807,7 +850,7 @@ c.step('Connect data for an experiment’s key reads (KPI.openConnect record mod
   c.expect('2 readings added.');
   c.eq('linked key read posts a KPI reading', readsOf(c, CV).length, n0 + 1);
   c.eq('unlinked key read handed to the experiment', [Object.keys(local.imports), local.imports.kr_ocv[0].value, !!local.batch, local.linkedAdded], [['kr_ocv'], 1.43, true, 1]);
-  c.eq('afterApply called', after, { added: 2, removed: 0, skipped: 0 });
+  c.eq('afterApply called', after, { added: 2, removed: 0, skipped: 0, updated: 0 });
 });
 
 /* ------------------------------------------------ read-only (fresh board) */

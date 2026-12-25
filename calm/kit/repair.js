@@ -29,7 +29,7 @@ const REPAIR = (function () {
   function obj(o, keys) { keys.forEach((k) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); }
   const PORTFOLIO_LISTS = ['units', 'divisions', 'products', 'models', 'initiatives', 'milestones', 'milestoneEdges', 'objectives', 'objectiveEdges', 'kpis', 'kpiDefs', 'kpiUpdates', 'composition', 'commitState', 'planLockLog'];   // planLockLog: the plan lock's records (December 8), so two pages' first ones merge
   const EXEC_LISTS = ['objectiveState', 'keyResults', 'kpis', 'stageGates', 'tasks', 'boards', 'planVersions', 'kpiUpdates', 'stageGateEdges', 'risks', 'stageGateSets', 'catchupPlans', 'assumptions', 'issues', 'dependencies'];
-  const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees', 'raidSeq'];
+  const EXEC_MAPS = ['gateMode', 'chainGatesByDate', 'etbTrees', 'raidSeq', 'portal'];   // portal: what its objectives take from the Analysis Portal (December 23)
   const SPEC_LISTS = ['keyResults', 'stageGates', 'kpis', 'kpiUpdates'];
 
   function blank(kind) {
@@ -120,6 +120,15 @@ const REPAIR = (function () {
   /* a gate bound to an order's agreement or shipment passes with that step only, whatever its targets read
      (November 10: one gate per order carries the requirements and passes when the order ships) */
   function followsStep(g) { return !!g.orderId && (g.orderPasses === 'answer' || g.orderPasses === 'shipped'); }
+  /* a gate whose targets are all met passes today, or, when it reads the Analysis Portal's samples (December 23), by them and on the day
+     the last was analyzed; one somebody un-passed waits for a sample analyzed since. false: it stays open */
+  function passes(g, em, divId, today) {
+    const p = RD.portal.passedIn(em, divId, g.id, today);
+    if (p && p.open) return false;
+    g.actualDate = p ? p.day : today; g.completionMethod = 'auto';
+    if (p) { g.passedBy = p.by; delete g.openSince; }
+    return true;
+  }
   function autoPass(doc, divId, P, today, spec) {
     if (!doc || !(doc.stageGates || []).length) return 0;
     const m = {};
@@ -127,10 +136,10 @@ const REPAIR = (function () {
     const em = RD.withPortfolio(P, Object.assign(m, spec || {}));   // a target inherited from Product spec counts (December 8)
     let n = 0;
     doc.stageGates.forEach((g) => {
-      if (g && g.actualDate == null && !followsStep(g) && !RD.objectiveEndState(doc.objectiveState, g.objectiveId) && RD.gateAtTarget(g.id, em)) { g.actualDate = today; g.completionMethod = 'auto'; n++; }
+      if (g && g.actualDate == null && !followsStep(g) && !RD.objectiveEndState(doc.objectiveState, g.objectiveId) && RD.gateAtTarget(g.id, em) && passes(g, em, divId, today)) n++;
     });
     return n;
   }
   function orders(doc) { return ORD.repair(doc); }
-  return { blank: blank, portfolio: portfolio, exec: exec, spec: spec, orders: orders, autoPass: autoPass, followsStep: followsStep, PORTFOLIO_LISTS: PORTFOLIO_LISTS, EXEC_LISTS: EXEC_LISTS };
+  return { blank: blank, portfolio: portfolio, exec: exec, spec: spec, orders: orders, autoPass: autoPass, passes: passes, followsStep: followsStep, PORTFOLIO_LISTS: PORTFOLIO_LISTS, EXEC_LISTS: EXEC_LISTS };
 })();

@@ -189,7 +189,7 @@ function calmSample() {
       { id: 'TSK-EL-2026Q4-02-1', objectiveId: 'OBJ-EL-2026Q4-02', name: 'Collect second-source bipolar plate quotes', plannedStart: D('2026-10-01'), plannedEnd: D('2026-10-23'), percentComplete: 50, actualStart: D('2026-10-02'), actualEnd: null }
     ],
     boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [], objectiveState: [],
-    gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
+    gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}, portal: {}
   };
 
   var FC = {
@@ -241,7 +241,7 @@ function calmSample() {
     ],
     boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [],
     objectiveState: [{ objectiveId: 'OBJ-FC-2026Q3-01', status: 'achieved', endedDay: D('2026-09-25'), note: 'Passed 80 °C qualification on schedule.' }],
-    gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
+    gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}, portal: {}
   };
 
   var BD = {
@@ -272,7 +272,7 @@ function calmSample() {
       { id: 'TSK-BD-2026Q4-01-2', objectiveId: 'OBJ-BD-2026Q4-01', name: 'Book the Ironwood Industrial site visit', plannedStart: D('2026-10-12'), plannedEnd: D('2026-10-15'), percentComplete: 0, actualStart: null, actualEnd: null }
     ],
     boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [], objectiveState: [],
-    gateMode: { 'OBJ-BD-2026Q4-01': 'kanban' }, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
+    gateMode: { 'OBJ-BD-2026Q4-01': 'kanban' }, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}, portal: {}
   };
 
   S.docs = { 'EXEC-DIV-FC': FC, 'EXEC-DIV-EL': EL, 'BIZ-DIV-BD': BD };

@@ -62,7 +62,7 @@ HELP.page('mine', {
   title: 'My Projects',
   intro: 'Everything you own or work on, across every division of Execution and Sales, in one tree: each objective with its key results, stage-gates and KPIs. Post a reading right here, and see what needs a check-in. Above the tree, a scorecard and a timeline of every project in view.',
   guides: ['post'],
-  groups: ['Scorecard and timeline', 'The tree', 'A row', 'Around the page']
+  groups: ['Scorecard and timeline', 'Your portal samples', 'The tree', 'A row', 'Around the page']
 });
 HELP.page('owned', {
   title: 'Owned Projects',
@@ -91,7 +91,9 @@ HELP.caps('My Projects', [
   { text: 'See everything you own or work on, across both apps, in one tree', where: 'My Projects', who: 'all', since: '2026-11-03', key: 'mine.rowOpen', apps: ['mine'] },
   { text: 'Post a reading on any of your KPIs without leaving the tree', where: 'A KPI’s value', who: 'edit', since: '2026-11-03', key: 'mine.rowValue', apps: ['mine'] },
   { text: 'Show only the readings that are due', where: 'Needs a check-in', who: 'all', since: '2026-11-03', key: 'mine.needsCheckin', apps: ['mine'] },
+  { text: 'See how each score here changed since last week', where: 'Under each score, and in the scorecard', who: 'all', since: '2026-12-23', key: '@roll-since', apps: ['mine'] },
   { text: 'See who changed one of your objectives last, and everything changed on it', where: 'An objective’s row', who: 'owner', since: '2026-12-22', key: 'act.open', apps: ['mine'] },
+  { text: 'See every sample you analyzed in the Analysis Portal this quarter, and which objective it counts toward', where: 'Your portal samples', who: 'all', since: '2026-12-24', key: 'port.mineGo', apps: ['mine'] },
   { text: 'Group the tree by division, project, quarter or owner, and sort it', where: 'Group and sort', who: 'all', since: '2026-11-03', key: 'mine.arrange', apps: ['mine'] },
   { text: 'See every project in the divisions you lead, or only the ones you own', where: 'Owned Projects and Team Projects', who: 'lead', since: '2026-11-03', key: 'mine.view.team', apps: ['mine'] }
 ]);

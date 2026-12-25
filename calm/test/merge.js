@@ -228,6 +228,37 @@ const base = {
   [['OBJ-FC-2027Q1-C26Q4-01'], ['SG-FC-2026Q4-01-3~2026Q4'], ['r_seal~2026Q4', 'rid'], ['h-deliver-OBJ-FC-2027Q1-C26Q4-01'], ['h-sales-OBJ-BD-2027Q1-C26Q4-01#2']].forEach((x) => eq(x[0] + ' made on both sides is one', both(x[0], x[1]), [0, [x[0]]]));
   eq('an objective added on both sides is two', both('OBJ-FC-2027Q1-02'), [0, ['OBJ-FC-2027Q1-02', 'OBJ-FC-2027Q1-03']]);
 }
+/* readings a KPI takes from the portal's samples (December 23): worked out from the rule by the broker and by the page alike, so two
+   saves never clash over them. A KPI's are this page's where its own step changed them, else the other side's */
+{
+  const R = (k, n, v) => ({ id: 'UPD-PORT-' + k + '-' + n, kpiId: k, value: v, src: { follow: 1, sample: n } }), T = (id, k, v) => ({ id: id, kpiId: k, value: v });
+  const b = { kpis: [{ id: 'K1', target: 1 }, { id: 'K2', target: 1 }, { id: 'K3', target: 1 }], portal: { O1: { mode: 'best', left: {}, people: ['a@x'] } }, stageGates: [{ id: 'G1', name: 'Gate', actualDate: null }], kpiUpdates: [T('t1', 'K3', 1), R('K1', 's1', 5), R('K2', 's1', 7), T('t2', 'K3', 2)] };
+  const ids = (d) => d.kpiUpdates.map((u) => u.id.replace('UPD-PORT-', ''));
+  /* here: s1 left out, so K1 and K2 read s0. There: a new sample s2 is best for K2 */
+  const m = clone(b); m.portal.O1.left.s1 = { why: 'leak' }; m.kpiUpdates = [T('t1', 'K3', 1), R('K1', 's0', 4), T('t2', 'K3', 2), T('t3', 'K3', 3)];
+  m.kpiUpdates.push(R('K2', 's1', 7));
+  const t = clone(b); t.kpiUpdates = [T('t1', 'K3', 1), R('K1', 's1', 5), R('K2', 's2', 8), T('t2', 'K3', 2), T('t4', 'K3', 4)]; Object.assign(t.stageGates[0], { actualDate: 9, completionMethod: 'auto', passedBy: ['s2'] });
+  let r = MERGE.rebase([b, m], t, {});
+  eq('no clash, the rule and the typed readings of both', [r.lost.length, r.value.portal.O1.left, r.value.kpiUpdates.filter((u) => /^t/.test(u.id)).map((u) => u.id)], [0, { s1: { why: 'leak' } }, ['t1', 't2', 't4', 't3']]);
+  eq('K1 reads what this page put in, K2 what the other side did', r.value.kpiUpdates.filter((u) => u.src).map((u) => [u.kpiId, u.src.sample, u.value]).sort(), [['K1', 's0', 4], ['K2', 's2', 8]]);
+  eq('the gate their sample passed', r.value.stageGates[0], { id: 'G1', name: 'Gate', actualDate: 9, completionMethod: 'auto', passedBy: ['s2'] });
+  eq('the same, merged whole', (() => { const x = MERGE.three(b, m, t); return [x.ok, ids(x.value).sort()]; })(), [true, ids(r.value).sort()]);
+  /* both changed the same KPI's: this page's, whole, never a mix of two answers */
+  const t2 = clone(b); t2.kpiUpdates = [T('t1', 'K3', 1), R('K1', 's2', 9), R('K1', 's3', 9.5), R('K2', 's1', 7), T('t2', 'K3', 2)];
+  r = MERGE.rebase([b, m], t2, {});
+  eq('one KPI changed on both sides has this page’s, never some of each', [r.lost.length, r.value.kpiUpdates.filter((u) => u.kpiId === 'K1').map((u) => u.src.sample)], [0, ['s0']]);
+  /* a KPI deleted on either side takes its readings with it */
+  const m3 = clone(b); m3.kpis.shift(); m3.kpiUpdates = m3.kpiUpdates.filter((u) => u.kpiId !== 'K1');
+  r = MERGE.rebase([b, m3], t2, {}); eq('a KPI deleted here: none of its samples come back', [r.value.kpis.map((k) => k.id), r.value.kpiUpdates.filter((u) => u.kpiId === 'K1')], [['K2', 'K3'], []]);
+  const t3 = clone(b); t3.kpis.shift(); t3.kpiUpdates = t3.kpiUpdates.filter((u) => u.kpiId !== 'K1');
+  r = MERGE.rebase([b, m], t3, {}); eq('...nor for one deleted there', r.value.kpiUpdates.filter((u) => u.kpiId === 'K1'), []);
+  /* a document with none is left as the lists have it */
+  const p = { kpis: [{ id: 'K3' }], kpiUpdates: [T('t1', 'K3', 1)] }, q = clone(p), z = clone(p); q.kpiUpdates.push(T('t5', 'K3', 5)); z.kpiUpdates.push(T('t6', 'K3', 6));
+  eq('typed ones only: as before', MERGE.rebase([p, q], z, {}).value.kpiUpdates.map((u) => u.id), ['t1', 't6', 't5']);
+  /* a gate un-passed here while it was given another name there */
+  const g0 = { stageGates: [{ id: 'G1', name: 'Gate', actualDate: 9, completionMethod: 'auto', passedBy: ['s1'] }] }, g1 = clone(g0), g2 = clone(g0); Object.assign(g1.stageGates[0], { actualDate: null, completionMethod: null, openSince: 77 }); delete g1.stageGates[0].passedBy; g2.stageGates[0].name = 'Renamed';
+  eq('un-passed here, renamed there: both, whole', MERGE.rebase([g0, g1], g2, {}).value.stageGates[0], { id: 'G1', name: 'Renamed', actualDate: null, completionMethod: null, openSince: 77 });
+}
 
 console.log(PASS + ' passed, ' + FAIL + ' failed');
 if (FAIL) process.exitCode = 1;

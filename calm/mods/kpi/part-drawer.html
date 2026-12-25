@@ -8,6 +8,10 @@
     <span class="{{$KD.cntCls}}"><span class="dot"></span>{{$KD.cnt}}</span>
     <span class="sub">{{$KD.tgt}}</span>
   </div>
+  <sc-if value="{{$KD.tr}}" hint-placeholder-val="{{false}}"><div class="tr-kpi" data-k="tr-kpi"><div class="tr-cur"><span class="strong">{{$KD.tr.head}}</span><span class="push row g8"><!--@include mods/trend/part-delta.html AT=$KD.tr.d--><span class="sub">{{$KD.tr.since}}</span></span></div><!--@include mods/trend/part-chart.html AT=$KD.tr CLS=tr-kpi-c--></div></sc-if>
+<!--@if !sales-->
+  <!--@include mods/port/part-behind.html AT=$KD.port-->
+<!--@endif-->
   <sc-if value="{{$KD.borrowed}}" hint-placeholder-val="{{false}}"><div class="note">{{$KD.borrowText}}</div></sc-if>
   <sc-if value="{{$KD.partial}}" hint-placeholder-val="{{false}}">
     <div class="kpi-ptb">
@@ -19,6 +23,9 @@
   <div class="kpi-dlist" role="list" aria-label="Readings, newest first">
     <sc-for list="{{$KD.rows}}" as="kpi_d" hint-placeholder-count="3">
       <div class="{{kpi_d.cls}}" role="listitem">
+<!--@if !sales-->
+        <!--@include mods/port/part-tick.html AT=kpi_d-->
+<!--@endif-->
         <span class="kpi-dv">{{kpi_d.v}}</span>
         <span class="sub">{{kpi_d.when}}</span>
         <sc-if value="{{kpi_d.hasBy}}" hint-placeholder-val="{{false}}"><span class="sub">{{kpi_d.by}}</span></sc-if>
@@ -39,5 +46,5 @@
     <sc-if value="{{$KD.hasErr}}" hint-placeholder-val="{{false}}"><div class="err" role="alert">{{$KD.err}}</div></sc-if>
   </sc-if>
   <sc-if value="{{$KD.hasRoNote}}" hint-placeholder-val="{{false}}"><div class="sub">{{$KD.roNote}}</div></sc-if>
-  <div class="hint">{{$KD.hint}}</div>
+  <sc-if value="{{$KD.hint}}" hint-placeholder-val="{{true}}"><div class="hint">{{$KD.hint}}</div></sc-if>
 </div>

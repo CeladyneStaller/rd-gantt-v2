@@ -35,7 +35,7 @@ function seed_shell(S) {
         { id: 'TSK-BD-2027Q1-01-1', objectiveId: 'OBJ-BD-2027Q1-01', name: 'Map the regional hydrogen-hub applicants', plannedStart: D('2027-01-04'), plannedEnd: D('2027-01-22'), percentComplete: 0, actualStart: null, actualEnd: null }
       ],
       boards: [], risks: [], assumptions: [], issues: [], dependencies: [], planVersions: [], catchupPlans: [], objectiveState: [],
-      gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}
+      gateMode: {}, chainGatesByDate: {}, etbTrees: {}, raidSeq: {}, portal: {}
     };
   }
 

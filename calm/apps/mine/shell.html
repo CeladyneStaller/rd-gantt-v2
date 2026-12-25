@@ -109,6 +109,7 @@
                 <span class="col g2">
                   <span class="{{sh.roll.score.cls}}"><span class="dot"></span>{{sh.roll.score.word}}</span>
                   <span class="sub">{{sh.roll.score.sub}}</span>
+                  <sc-if value="{{sh.roll.score.tr}}" hint-placeholder-val="{{true}}"><span class="tr-cap" data-k="roll-since"><!--@include mods/trend/part-delta.html AT=sh.roll.score.tr--><span>{{sh.roll.score.since}}</span></span></sc-if>
                   <sc-if value="{{sh.roll.score.hasSub2}}" hint-placeholder-val="{{true}}"><span class="sub">{{sh.roll.score.sub2}}</span></sc-if>
                   <sc-if value="{{sh.roll.score.hasLeft}}" hint-placeholder-val="{{false}}"><span class="sub tx-info" data-k="roll-left">{{sh.roll.score.leftText}}</span></sc-if>
                 </span>
@@ -169,6 +170,7 @@
           </div>
         </section>
       </sc-if>
+      <!--@slot mine-port-->
 
       <sc-if value="{{sh.hasTree}}" hint-placeholder-val="{{true}}">
         <section class="panel" aria-label="My projects" data-k="tree">
@@ -206,7 +208,7 @@
                     <div class="mine-c" role="cell">
                       <sc-if value="{{mr.hasOwners}}" hint-placeholder-val="{{false}}"><span class="mine-own"><sc-for list="{{mr.owners}}" as="ow" hint-placeholder-count="1"><span class="avatar xs" title="{{ow.name}}">{{ow.ini}}</span></sc-for></span></sc-if>
                     </div>
-                    <div class="mine-c mine-cscore" role="cell"><sc-if value="{{mr.hasScore}}" hint-placeholder-val="{{true}}"><span class="mine-score">{{mr.score}}</span></sc-if></div>
+                    <div class="mine-c mine-cscore" role="cell"><sc-if value="{{mr.hasScore}}" hint-placeholder-val="{{true}}"><span class="mine-score">{{mr.score}}</span></sc-if><!--@include mods/trend/part-delta.html AT=mr.tr--></div>
                     <div class="mine-c" role="cell">
                       <sc-if value="{{mr.hasStatus}}" hint-placeholder-val="{{true}}"><span class="{{mr.stCls}}"><sc-if value="{{mr.stDone}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></sc-if>{{mr.stWord}}</span></sc-if>
                     </div>

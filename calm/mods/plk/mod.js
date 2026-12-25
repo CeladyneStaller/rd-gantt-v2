@@ -27,7 +27,8 @@
        'deleted' (with statement and doc, its division's document): a locked objective deleted in Planning; the
        Overview lists it from here, whatever happens to its division. A lock's state reads locks and unlocks only.
      EXEC-/BIZ- planVersions [{ id, objectiveId, v, kind, committedDay, committedBy, reason, snapshot }]
-       kind 'lock' | 'okr' | 'gates' | 'replan' | 'objective' | 'orders' | 'deleted'; none: a stage-gate revision from before the
+       kind 'lock' | 'okr' | 'gates' | 'replan' | 'objective' | 'orders' | 'samples' (what it takes from the Analysis Portal, mods/port;
+       December 23) | 'deleted'; none: a stage-gate revision from before the
        lock, or v1, the plan as first committed. The snapshot is RD.capturePlanSnapshot: gates, key results and the
        objective's own fields.
    A time lock isn't written the day it happens: its Locked version is written with the first change after it (the
@@ -36,7 +37,7 @@
    ========================================================================== */
 const PLK_KIND = {
   lock: ['Locked', 'st t-info'], okr: ['Key results', 'st t-none'], gates: ['Stage-gates', 'st t-none'], replan: ['Re-planned', 'st t-warn'],
-  objective: ['Objective', 'st t-none'], orders: ['From orders', 'st t-none'], first: ['Original', 'st t-none'],
+  objective: ['Objective', 'st t-none'], orders: ['From orders', 'st t-none'], samples: ['Samples', 'st t-none'], first: ['Original', 'st t-none'],
   deleted: ['Deleted', 'st t-bad']
 };
 const PLK_DIR = { down: 'at most', up: 'at least', range: 'between' };
@@ -173,6 +174,7 @@ const PLK = {
     if (typeof o === 'string') o = PLK.obj(C, o);
     if (!o || !PLK.state(C, o, C.D.today).locked) return false;
     const msg = 'The plan is locked: ' + (what === 'objective' ? 'its statement, quarter, dates and owners change in Edit objective, in Planning, with a reason.'
+      : what === 'samples' ? 'what it takes from the Analysis Portal, and how it’s read, changes under Samples, in Execution, with a reason.'
       : what === 'gates' ? 'stage-gates, their dates and targets change through ' + PLK.revWord() + ', with a reason.'
         : 'key results and their targets change through Revise OKR, with a reason.');
     if (C.sheet && C.sheet()) C.sheetErr(msg); else C.toast(msg, 'info');
@@ -291,7 +293,7 @@ const PLK = {
     const doc = ctx.doc, o = PLK.ctxObj(C, ctx), vs = doc && o ? RD.planVersionsOf(doc, o.id) : [];
     if (!vs.length) return '';
     const a = vs[vs.length - 1].snapshot, b = PLK.snap(doc, PLK.P(C), o.id);
-    return PLK.gateChipsOf(a, b).concat(PLK.krChips(PLK.krDiff(a, b)), PLK.objChips(PLK.objDiff(a, b))).map((c) => c.t.charAt(0).toLowerCase() + c.t.slice(1)).join(', ');
+    return PLK.gateChipsOf(a, b).concat(PLK.krChips(PLK.krDiff(a, b)), PLK.portDiff(a, b).chips, PLK.objChips(PLK.objDiff(a, b))).map((c) => c.t.charAt(0).toLowerCase() + c.t.slice(1)).join(', ');
   },
   /* the key results' tags as the Key results tab shows them (krTags): KR2 is the second, KR-M1 the first milestone one */
   tags(krs) {
@@ -316,7 +318,7 @@ const PLK = {
       (r.kpis || []).forEach((k) => {
         const p = ok[k.id];
         if (!p) { out.c.kpiAdd++; hit({ k: 'ka-' + k.id, t: tag + ': KPI added, ' + k.name + ', ' + PLK.tv(k), cls: 'plk-add' }); return; }
-        if (JSON.stringify(p.target) !== JSON.stringify(k.target) || (p.direction || '') !== (k.direction || '') || (p.type || '') !== (k.type || '')) {
+        if (JSON.stringify(p.target) !== JSON.stringify(k.target) || (p.direction || '') !== (k.direction || '') || (!p.reads && !k.reads && (p.type || '') !== (k.type || ''))) {   // how one that follows the portal reads is told apart (portDiff)
           out.c.targets++; hit({ k: 't-' + k.id, t: tag + ' ' + (k.name || p.name) + ': target ' + PLK.tv(p) + ' to ' + PLK.tv(k) });
         }
       });
@@ -348,6 +350,33 @@ const PLK = {
     if (c.stepMoved) x.push({ t: F.plural(c.stepMoved, 'step') + ' moved', cls: 'tag' });
     if (c.stepRen) x.push({ t: F.plural(c.stepRen, 'step') + ' renamed', cls: 'tag' });
     return x;
+  },
+  /* what an objective takes from the Analysis Portal, and how each KPI and gate target reads it (December 23, K-6; mods/port): what changed,
+     in lines and chips. Nothing for versions from before it was kept */
+  portDiff(a, b) {
+    const d = RD.diffPlanPortal(a, b), out = { lines: [], chips: [] }, R = RD.portal, nm = (e) => F.name(e);
+    if (!d) return out;
+    const tags = PLK.tags((b && b.krs) || []), gn = {}, how = (f, gate) => R.howText(f, gate), what = (f) => R.whatText(f);
+    ((b && b.gates) || []).forEach((g) => { gn[g.id] = g.name || g.id; });
+    if (d.rule) {
+      const x = d.rule.from, y = d.rule.to, put = (k, t) => out.lines.push({ k: 'p-' + k, t: t });
+      if (!x) put('on', 'Follows the Analysis Portal: ' + R.ruleText(y, nm));
+      else if (!y) put('off', 'No longer follows the Analysis Portal (was ' + R.ruleText(x, nm) + ')');
+      else {
+        if (x.mode !== y.mode) put('mode', 'How KPIs get their values: ' + R.modeWord(x.mode) + ' to ' + R.modeWord(y.mode));
+        if (JSON.stringify(x.people) !== JSON.stringify(y.people)) put('who', 'Whose samples count: ' + R.peopleText(x.people, nm) + ' to ' + R.peopleText(y.people, nm));
+        if (JSON.stringify(x.build) !== JSON.stringify(y.build)) put('build', 'Cell build: ' + (R.buildText(x.build) || 'any') + ' to ' + (R.buildText(y.build) || 'any'));
+      }
+      out.chips.push(!x ? { t: 'Follows the portal', cls: 'tag gates-add' } : !y ? { t: 'Stopped following the portal', cls: 'tag gates-rem' } : { t: 'What counts changed', cls: 'tag plk-chg' });
+    }
+    d.kpis.forEach((k) => {
+      const f = k.from, t = k.to, same = f && t && what(f) === what(t), say = (r) => (!r ? 'typed by hand' : same ? how(r, k.gate) : what(r) + ', ' + how(r, k.gate));
+      out.lines.push({ k: 'p-k-' + k.id, t: (k.gate ? (gn[k.host] || k.host) + ', ' : (tags[k.host] || '') + ' ') + (k.name || 'a KPI') + ': ' + say(f) + ' to ' + say(t) });
+    });
+    d.same.forEach((g) => out.lines.push({ k: 'p-s-' + g.id, t: (g.name || g.id) + ': its targets read ' + (g.to ? 'the same samples' : 'samples of their own') }));
+    const n = d.kpis.length + d.same.length;
+    if (n && !(d.rule && (!d.rule.from || !d.rule.to))) out.chips.push({ t: n === 1 ? '1 KPI reads another way' : n + ' KPIs read another way', cls: 'tag plk-chg' });
+    return out;
   },
   /* a version's chips: its gates', key results' and, but for a gate, key result or orders version, the objective's
      own (whose dates say what Finish moved would) */
@@ -393,7 +422,7 @@ const PLK = {
       const od = prev ? PLK.objDiff(prev.snapshot, r.snapshot) : null;
       const g = r.pending ? { chips: prev ? PLK.gateChipsOf(prev.snapshot, r.snapshot) : [], first: !prev } : PLK.gateChips(doc, objId, r.v);
       const kind = r.kind || (g.first ? 'first' : 'gates');
-      const changes = PLK.chipsFor(kind, g.chips, kd, od);
+      const changes = PLK.chipsFor(kind, g.chips, kd, od).concat(prev ? PLK.portDiff(prev.snapshot, r.snapshot).chips : []);
       const chips = kind === 'lock' ? [{ t: 'Plan locked', cls: 'tag plk-lockchip' }].concat(changes) : changes;
       const K2 = PLK_KIND[kind] || PLK_KIND.gates;
       const both = kind === 'lock' && !!prev && changes.length > 0;
@@ -562,7 +591,7 @@ const PLK = {
     const d = RD.diffPlanSnapshots(a, b), kd = PLK.krDiff(a, b), od = PLK.objDiff(a, b);
     return d.added.length + d.removed.length + d.moved.length + d.retargeted.length + d.renamed.length + d.wsAdded.length + d.wsRemoved.length + d.wsRenamed.length + (d.finishChanged ? 1 : 0) > 0
       || (typeof RD.diffGateDetails === 'function' && RD.diffGateDetails(a, b).length > 0)
-      || !!(kd && kd.lines.length) || !!(od && od.lines.length);
+      || !!(kd && kd.lines.length) || !!(od && od.lines.length) || !!RD.diffPlanPortal(a, b);
   },
   /* after a change: a From orders version for each locked plan that changed beyond its last version. -> how many */
   ordersAfter(C, pre, caught) {
@@ -742,6 +771,7 @@ const PLK = {
       out.cls = 'plk-chip on'; out.label = 'Plan locked' + (live ? ', v' + live : '');
       out.lines.push(PLK.lockedLine(st, td));
       out.lines.push('Key results change through Revise OKR and stage-gates through ' + PLK.revWord() + ', each with a reason; its statement, dates and owners through Edit objective in Planning. Check-ins stay open.');
+      if (RD.portal.rule(ctx.doc, o.id)) out.lines.push('What it takes from the Analysis Portal, and how its KPIs read it, changes under Samples, with a reason too. Samples come in by themselves, and one can be left out any time.');
       if (PLK.hasOrders(o)) out.lines.push('Orders it ' + (o.orders.delivers ? 'delivers' : 'takes') + ' can still add or move their own gates, targets and steps; each change is recorded in Plan history as From orders.');
       if (on) out.lines.push('It runs into ' + F.q(on.q) + ': it re-opens ' + F.dayAuto(on.opens, td) + ' and locks again ' + F.dayAuto(on.locks, td) + '.');
       out.items.push({ k: 'h', label: 'Plan history', help: 'plk.hist', fn: hist, cls: 'mi' });
@@ -1142,9 +1172,10 @@ const PLK = {
       return { gone: false, title: 'v' + r.v + (kind === 'lock' || kind === 'replan' ? ', the plan as it locked' : ', the plan as committed'), sub: (r.committedDay != null ? F.dayY(r.committedDay) : '') + who,
         reason: '“' + (r.reason || '') + '”', hasReason: !!r.reason, lines: lines, has: lines.length > 0, none: !lines.length, noneText: 'Nothing was recorded.' };
     }
-    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), d = PLK.krDiff(p.snapshot, r.snapshot), gl = PLK.gateLines(p.snapshot, r.snapshot, PLK.kpiOf(C, ctx)), out = [];
+    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), d = PLK.krDiff(p.snapshot, r.snapshot), gl = PLK.gateLines(p.snapshot, r.snapshot, PLK.kpiOf(C, ctx)), pl = PLK.portDiff(p.snapshot, r.snapshot).lines, out = [];
     if (od && od.lines.length) out.push({ k: 'h-o', t: 'Objective', cls: 'plk-vh' }, ...od.lines);
     if (d && d.lines.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' }, ...d.lines);
+    if (pl.length) out.push({ k: 'h-p', t: 'Samples from the portal', cls: 'plk-vh' }, ...pl);
     if (gl.length) out.push({ k: 'h-g', t: 'Stage-gates', cls: 'plk-vh' }, ...gl);
     const lines = fin(out);
     return {
@@ -1187,10 +1218,11 @@ const PLK = {
     if (krs.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' });
     krs.forEach((r) => {
       out.push({ k: 'v-' + r.id, t: tags[r.id] + '  ' + r.statement, cls: 'strong' });
-      (r.kpis || []).forEach((k) => out.push({ k: 'vk-' + k.id, t: k.name + ': ' + PLK.tv(k), cls: 'plk-vsub' }));
+      (r.kpis || []).forEach((k) => out.push({ k: 'vk-' + k.id, t: k.name + ': ' + PLK.tv(k) + (k.reads ? '. Reads ' + RD.portal.whatText(k.reads) + ', ' + RD.portal.howText(k.reads, false) : ''), cls: 'plk-vsub' }));
       (r.steps || []).forEach((st) => out.push({ k: 'vs-' + st.id, t: st.name + (st.due ? ', due ' + F.dayY(F.fromIso(st.due)) : ''), cls: 'plk-vsub' }));
       if (r.type === 'percentage') out.push({ k: 'vp-' + r.id, t: '% completion', cls: 'plk-vsub' });
     });
+    if (sn && sn.portal) out.push({ k: 'h-p', t: 'Samples from the portal', cls: 'plk-vh' }, { k: 'vp-r', t: RD.portal.ruleText(sn.portal, (e) => F.name(e)), cls: 'plk-vsub' });
     const gates = (sn && sn.gates) || [], sets = ((sn && sn.sets) || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
     if (gates.length) out.push({ k: 'h-g', t: 'Stage-gates', cls: 'plk-vh' });
     sets.forEach((ws) => {

@@ -1,3 +1,5 @@
 fastapi>=0.115,<0.140
 uvicorn[standard]>=0.30,<0.40
 requests>=2.31,<3
+# runs rdcore.js for the night's scores (score_engine.py); this version alone, and none on a Python it isn't made for
+quickjs-ng==0.18.0.2; python_version >= "3.10"

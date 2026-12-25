@@ -160,7 +160,7 @@ const WHO = (function () {
   const OWN = 'its owners, its division’s lead, the CTO and the CEO', TOP = 'the CTO and the CEO';
   const can = {
     plan: [TOP, 'change the plan'], lock: [OWN, 'revise a locked plan'], end: [OWN, 'end or reopen an objective'], parent: [TOP, 'put an objective under another'],
-    pull: ['its division’s lead, the CTO and the CEO', 'change a KPI that reads other work'], track: [OWN, 'change how an objective’s orders are tracked'], approve: ['the approver its process names', 'approve an order'],
+    pull: ['its division’s lead, the CTO and the CEO', 'change a KPI that reads other work'], track: [OWN, 'change how an objective’s orders are tracked'], portal: [OWN, 'change what an objective takes from the Analysis Portal'], approve: ['the approver its process names', 'approve an order'],
     process: ['Sales leads, the CTO and the CEO', 'change an order process'], order: [TOP, 'delete or renumber an order, or correct a finished one'], ended: ['nobody', 'change an objective that has ended until it’s reopened']
   };
   function under(p, at) { return !at || p === at || p.indexOf(at + '.') === 0 || p.indexOf(at + '[') === 0; }

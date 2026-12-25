@@ -79,7 +79,7 @@ function seed_act(S) { /* nothing to add to the documents themselves */ }
     }
     if (name === 'portfolio') return [r && typeof r === 'object' ? String({ composition: r.parent, commitState: r.itemId, planLockLog: r.objectiveId, kpis: r.hostId, objectiveEdges: r.toObj, milestoneEdges: r.toMs }[p[0]] || r.id || '') : ''];
     if (p[0] === 'objectiveState') return [typeof p[1] === 'object' ? p[1].v : ''];
-    if (/^(etbTrees|gateMode|raidSeq|modelSpec)$/.test(p[0])) return [typeof p[1] === 'string' ? p[1] : ''];
+    if (/^(etbTrees|gateMode|raidSeq|modelSpec|portal)$/.test(p[0])) return [typeof p[1] === 'string' ? p[1] : ''];
     r = o = r && typeof r === 'object' ? r : {};
     if (p[0] === 'kpiUpdates') o = (b.kpis || []).concat(a.kpis || []).find(function (k) { return k && k.id === r.kpiId; }) || {};
     if (p[0] === 'stageGateEdges') o = (b.stageGates || []).concat(a.stageGates || []).find(function (g) { return g && (g.id === r.fromGate || g.id === r.toGate); }) || {};

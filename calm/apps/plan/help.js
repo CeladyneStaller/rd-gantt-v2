@@ -58,9 +58,9 @@ HELP.words({
 /* ------------------------------------------------------------------ This page, for every tab */
 HELP.page('overview', {
   title: 'Overview',
-  intro: 'The portfolio’s scores at a glance. The company score is the mean of the divisions’, and each unit’s is a flat mean of its objectives. Per quarter and by status show where the objectives stand. Tentative goals rest on a decision outside the plan, so they count toward no score until they’re committed. Below: what’s active this quarter, and scores by product and model.',
-  guides: ['plan-tentative', 'plan-restore'],
-  groups: ['Tentative goals', 'Plan locks', 'Tabs', 'Around the page']
+  intro: 'The portfolio’s scores at a glance, and how they got here. The company score is the mean of the divisions’, and each unit’s is a flat mean of its objectives. The lines follow this quarter’s objectives, with a point for each night; What moved lists the objectives whose score changed since last week, and the key results and readings behind it. Tentative goals rest on a decision outside the plan, so they count toward no score until they’re committed. Below: what’s active this quarter, and scores by product and model.',
+  guides: ['plan-moved', 'plan-tentative', 'plan-restore'],
+  groups: ['Scores over time', 'Tentative goals', 'Plan locks', 'Tabs', 'Around the page']
 });
 HELP.page('structure', {
   title: 'Structure',
@@ -90,6 +90,14 @@ HELP.page('activity', {
 
 /* ------------------------------------------------------------------ guides. The ones that change the plan are the CTO's
    and CEO's (who: admin); the three for viewers are everyone's (R-5). */
+HELP.guide('plan-moved', {
+  title: 'See what moved since last week, and why', apps: ['plan'], mins: 1, find: 'trend, over time, since last week, change, progress, review, weekly review, what changed, score history',
+  steps: [
+    { say: 'Open the Overview tab.', key: 'plan.tab.overview', done: 'tab:overview' },
+    { say: 'What moved lists the objectives whose score changed, what went down first, with the key results and readings behind each. Beside the line above it, pick how far back to compare. Then click an objective.', key: 'trend.row', done: 'open:pov.detail' },
+    { say: 'Its line runs against an even pace from its planned start to its planned end. Click See every change for each night the score moved, and what moved it.', key: 'trend.open', done: 'open:trend.days' }
+  ]
+});
 HELP.guide('plan-tentative', {
   title: 'Commit or drop a tentative goal', apps: ['plan'], mins: 1, who: 'admin',
   steps: [
@@ -175,6 +183,7 @@ HELP.guide('plan-report', {
 /* ------------------------------------------------------------------ what Planning can do, by area */
 HELP.caps('The portfolio', [
   { text: 'See the company’s, each unit’s and each division’s score, by quarter and by status', where: 'Overview', who: 'all', since: '2026-11-03', key: 'plan.tab.overview' },
+  { text: 'See how the company’s and each division’s score got where it is, night by night, and what moved since last week', where: 'Overview', who: 'all', since: '2026-12-23', key: 'trend.since' },
   { text: 'Keep tentative goals out of every score until their decision comes through, then commit or drop them', where: 'Overview › Tentative goals', who: 'admin', since: '2026-12-04', key: 'pov.commit' },
   { text: 'Close a quarter that is over, a division at a time: end what is still open, or continue it in the current quarter', where: 'Overview, once the quarter is over', who: 'admin', since: '2026-12-22', key: 'qc.panelClose' },
   { text: 'Lock each quarter’s plans, and see what was revised since', where: 'Overview › Plan locks', who: 'admin', since: '2026-12-07', key: 'plk.lockQ' },
@@ -214,6 +223,7 @@ HELP.caps('Sharing and finding', [
    The ones that change the plan are the CTO's and CEO's; practice as Corey to try them. */
 HELP.exercise('p-lineage', { text: 'Trace the lineage of “Qualify the 10-cell short stack for durability testing”.', key: 'pst.lineage@OBJ-EL-2026Q4-01',
   done: 'open:ped.lineage@OBJ-EL-2026Q4-01', apps: ['plan'] });
+HELP.exercise('p-moved', { text: 'In What moved, open “Qualify the 10-cell short stack for durability testing”, then see every change to its score.', key: 'trend.row@OBJ-EL-2026Q4-01', done: 'open:trend.days@OBJ-EL-2026Q4-01', apps: ['plan'] });
 HELP.exercise('p-quarter', { text: 'Show only Q1 2027 on the Gantt.', key: 'pgt.tfQuarter@2027Q1', open: 'pgt.timeframe', done: 'seen:pgt.tfClear', apps: ['plan'] });
 HELP.exercise('p-report', { text: 'Open the report of “10-cell stack built and leak-tested”.', key: 'pms.report@MS-EL-01-01', done: 'open:pms.report@MS-EL-01-01', apps: ['plan'] });
 HELP.exercise('p-addobj', { text: 'Add an objective to the Stack cost-down initiative.', key: 'pst.menu@INIT-EL-02', done: 'saved:ped.edit', apps: ['plan'], who: 'admin' });

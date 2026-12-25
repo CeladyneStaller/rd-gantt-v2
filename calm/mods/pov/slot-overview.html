@@ -1,3 +1,7 @@
+<sc-if value="{{trend.ov}}" hint-placeholder-val="{{true}}">
+<!--@include mods/trend/part-company.html-->
+</sc-if>
+<sc-if value="{{!trend.ov}}" hint-placeholder-val="{{false}}">
 <section class="panel pov-hero" aria-label="Company score">
   <div class="{{pov.company.scoreCls}}">{{pov.company.score}}</div>
   <div class="col g2">
@@ -6,9 +10,13 @@
   </div>
   <span class="{{pov.company.stCls}}"><span class="dot"></span>{{pov.company.word}}</span>
 </section>
+</sc-if>
 
 <!--@include mods/bak/part-warn.html-->
 <!--@include mods/qc/part-panel.html-->
+<sc-if value="{{trend.ov}}" hint-placeholder-val="{{true}}">
+<!--@include mods/trend/part-moved.html-->
+</sc-if>
 <sc-if value="{{pov.noDivs}}" hint-placeholder-val="{{false}}">
   <div class="panel"><div class="empty">No divisions yet. Add one in the Structure tab to begin.</div></div>
 </sc-if>
@@ -21,6 +29,7 @@
     <div class="pov-unit-head">
       <h2 class="h2">{{u.name}}</h2>
       <sc-if value="{{u.hasScore}}" hint-placeholder-val="{{true}}"><span class="{{u.scoreCls}}">{{u.score}}</span><span class="{{u.stCls}}"><span class="dot"></span>{{u.word}}</span><span class="sub">Unit score, a flat mean of its objectives</span></sc-if>
+      <sc-if value="{{u.tr}}" hint-placeholder-val="{{true}}"><span class="tr-uq"><span class="sub">{{u.tr.q}}</span><span class="{{u.tr.cls}}">{{u.tr.score}}</span><!--@include mods/trend/part-delta.html AT=u.tr.d--></span></sc-if>
     </div>
     <div class="pov-cards">
       <sc-for list="{{u.divs}}" as="d" hint-placeholder-count="2">
@@ -34,6 +43,7 @@
             <div class="row wrap pov-qs" aria-label="Per quarter"><sc-for list="{{d.qs}}" as="q" hint-placeholder-count="2"><span class="pov-q"><span class="sub">{{q.q}}</span> <span class="{{q.cls}}">{{q.score}}</span></span></sc-for></div>
           </sc-if>
           <sc-if value="{{d.noQs}}" hint-placeholder-val="{{false}}"><span class="sub">No quarters set on its objectives</span></sc-if>
+          <sc-if value="{{d.tr}}" hint-placeholder-val="{{true}}"><div class="tr-card"><!--@include mods/trend/part-spark.html AT=d.tr.spark CLS=card SAY=d.tr.aria--><div class="tr-cap"><span>{{d.tr.q}}</span><span class="push row g4"><!--@include mods/trend/part-delta.html AT=d.tr.d--><span>{{d.tr.since}}</span></span></div></div></sc-if>
           <div class="row wrap pov-mix" aria-label="Objectives by status"><sc-for list="{{d.mix}}" as="x" hint-placeholder-count="4"><span class="{{x.cls}}" title="{{x.label}}" aria-label="{{x.label}}"><span class="dot"></span>{{x.n}}</span></sc-for></div>
           <div class="col g2"><span class="sub">{{d.meta}}</span><span class="{{d.slipCls}}">{{d.slip}}</span></div>
           <sc-if value="{{d.hasTent}}" hint-placeholder-val="{{false}}"><span class="ptg-card"><span class="dot t-tent" aria-hidden="true"></span>{{d.tent}}</span></sc-if>
@@ -106,7 +116,7 @@
                   <div class="row top">
                     <div class="col g2 grow"><span class="strong clamp2" title="{{o.name}}">{{o.name}}</span>
                       <span class="row wrap" style="gap: 2px 8px"><span class="{{o.subCls}}">{{o.sub}}</span><sc-if value="{{o.hasSlip}}" hint-placeholder-val="{{false}}"><span class="pill t-bad">{{o.slip}}</span></sc-if></span></div>
-                    <span class="{{o.scoreCls}}">{{o.score}}</span>
+                    <span class="tr-sc"><span class="{{o.scoreCls}}">{{o.score}}</span><!--@include mods/trend/part-delta.html AT=o.tr--></span>
                   </div>
                   <div class="row wrap g12"><sc-if value="{{o.hasEnd}}" hint-placeholder-val="{{false}}"><span class="{{o.endCls}}"><span class="dot"></span>{{o.endText}}</span></sc-if><span class="{{o.stCls}}"><span class="dot"></span>{{o.word}}</span></div>
                   <sc-if value="{{o.hasKrs}}" hint-placeholder-val="{{false}}">

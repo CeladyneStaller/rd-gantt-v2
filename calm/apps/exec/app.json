@@ -30,7 +30,8 @@
     "okrl",
     "xokr",
     "plk",
-    "qc", "act"
+    "port",
+    "qc", "act", "trend"
   ],
   "flags": ["revplan"],
   "help": true

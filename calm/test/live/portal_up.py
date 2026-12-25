@@ -5,7 +5,7 @@ test of its usage counts (e2e.js, "Analysis Portal" section; December 1, 2026).
 
     python3 -I portal_up.py PORTAL_DIR [--usage-url URL --usage-token TOKEN] [--jobs-dir DIR] [--admin-code CODE]
                             [--signin-token TOKEN --session-secret SECRET] [--signin off] [--frame-ancestors ORIGINS]
-                            [--exit-with-parent]
+                            [--store-url URL --store-key KEY --store-index BIN] [--execution-url URL] [--exit-with-parent]
 
 PORTAL_DIR is the analysis-portal-lite folder (the one holding app/ and scripts/). Its app is imported from there
 by path; run this with -I, from another folder, so nothing else is picked up on the way. When it answers it prints,
@@ -21,9 +21,15 @@ process refuses to connect to any host but this one. The portal's own sign-in (D
 SESSION_SECRET from --signin-token and --session-secret (it asks the broker at USAGE_URL about PINs), SIGNIN from
 --signin (off: no sign-in, as a test portal), FRAME_ANCESTORS from --frame-ancestors; any other SIGNIN*,
 SESSION_SECRET or FRAME_ANCESTORS is removed too, so without them the portal opens nothing.
+
+With --store-url (this run's fakebin, broker.fakebinUrl) it stores what it analyzes there as it does in JSONBin, with
+--store-key, listing it in the bin --store-index: the one this run's broker reads as the portal's list. So a sample
+analyzed here reaches the objectives that follow the portal (December 24, 2026), and the line under it links to
+--execution-url. Its list is packed from the first entry on, as the live one is by its size.
 """
 
 import argparse
+import importlib.util
 import ipaddress
 import os
 import socket
@@ -44,6 +50,10 @@ def main():
     p.add_argument("--session-secret", default="")
     p.add_argument("--signin", default="")
     p.add_argument("--frame-ancestors", default="")
+    p.add_argument("--store-url", default="")
+    p.add_argument("--store-key", default="")
+    p.add_argument("--store-index", default="")
+    p.add_argument("--execution-url", default="")
     p.add_argument("--exit-with-parent", action="store_true")
     args = p.parse_args()
 
@@ -52,7 +62,7 @@ def main():
         sys.exit("portal_up: no app/main.py under " + root)
 
     for k in list(os.environ):
-        if k.startswith(("JSONBIN", "USAGE_", "SIGNIN", "SESSION_SECRET", "FRAME_ANCESTORS")) or k.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
+        if k.startswith(("JSONBIN", "USAGE_", "SIGNIN", "SESSION_SECRET", "FRAME_ANCESTORS", "EXECUTION_URL")) or k.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
             del os.environ[k]
     if args.usage_url:
         os.environ["USAGE_URL"] = args.usage_url
@@ -64,9 +74,11 @@ def main():
     if args.admin_code:
         os.environ["ADMIN_CODE"] = args.admin_code
     for k, v in (("SIGNIN_TOKEN", args.signin_token), ("SESSION_SECRET", args.session_secret), ("SIGNIN", args.signin),
-                 ("FRAME_ANCESTORS", args.frame_ancestors)):
+                 ("FRAME_ANCESTORS", args.frame_ancestors), ("EXECUTION_URL", args.execution_url)):
         if v:
             os.environ[k] = v
+    if args.store_url:
+        os.environ.update(JSONBIN_API_KEY=args.store_key, JSONBIN_INDEX_BIN_ID=args.store_index, JSONBIN_COLLECTION_ID="e2e-collection", JSONBIN_INDEX_PACK_OVER="1")
 
     # nothing leaves this machine: a connection to any host but this one is refused
     real_connect = socket.socket.connect
@@ -83,6 +95,13 @@ def main():
         return real_connect(self, address)
 
     socket.socket.connect = local_only
+
+    if args.store_url:
+        # fakebin.py, beside this file, by its path: this runs isolated (-I), so its folder isn't searched
+        spec = importlib.util.spec_from_file_location("fakebin", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fakebin.py"))
+        fakebin = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fakebin)
+        fakebin.install_redirect(args.store_url)
 
     sys.path.insert(0, root)
     import uvicorn

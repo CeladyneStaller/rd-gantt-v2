@@ -1,0 +1,5 @@
+<!-- the samples behind a KPI, over its readings (mods/kpi part-drawer.html): each on one line, and which of them it reads. AT: kpiRow()'s drawer.port -->
+<sc-if value="{{$AT}}" hint-placeholder-val="{{false}}">
+  <sc-if value="{{$AT.hasStrip}}" hint-placeholder-val="{{true}}"><div class="pt-ds" data-k="pt-strip"><!--@include mods/port/part-strip.html AT=$AT.strip--><span class="sub">{{$AT.legend}}</span><button data-help="port.toTab" class="lnk push" type="button" onClick="{{$AT.go}}">Open Samples</button></div></sc-if>
+  <sc-if value="{{$AT.which}}" hint-placeholder-val="{{false}}"><div class="pt-wh" data-k="pt-which"><span class="strong">Which samples</span><div class="seg" role="group" aria-label="Which samples it reads"><sc-for list="{{$AT.which}}" as="pw" hint-placeholder-count="3"><button data-help="port.which" data-hid="{{pw.k}}" type="button" aria-pressed="{{pw.on}}" data-k="{{pw.k}}" onClick="{{pw.pick}}">{{pw.label}}</button></sc-for></div><sc-if value="{{$AT.hasAlike}}" hint-placeholder-val="{{false}}"><span class="sub">{{$AT.alike}}</span></sc-if></div></sc-if>
+</sc-if>

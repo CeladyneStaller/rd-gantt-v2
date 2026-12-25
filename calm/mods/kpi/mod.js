@@ -632,8 +632,12 @@ const KPI = (function () {
       prov: provOpen ? provVM(doc, k.id, imp) : null
     };
     if (k.pull) pulledRow(T, k, row, name, edKey);
+    if (follows(k)) PORT.kpiRow(C, ctx, T, k, row, { name: name, edKey: edKey });
     return row;
   }
+  /* a KPI whose readings come from the Analysis Portal (December 23, mods/port): one for each sample that counts, put in by the broker,
+     so nobody types or removes them. The port module draws its row */
+  const follows = (k) => !!(k && k.follow && !k.final && typeof PORT !== 'undefined');
   /* a pulled KPI (mods/pull): its value is pulled from other work, so it takes no readings. The pull module
      draws the row; without it the row shows its value only. */
   function pulledRow(T, k, row, name, edKey) {
@@ -677,9 +681,9 @@ const KPI = (function () {
   function readSig(u) { return (u.id || '') + '@' + (u.timestamp || 0) + '#' + u.value; }
   function drawerVM(T, k, edKey, info) {
     const { C, ctx, P, em, doc } = T;
-    const editable = T.editable && !isCalc(k);
     const def = info.def;
-    const src = RD.readingSourceId(k, P);
+    const src = RD.readingSourceId(k, P), fromPortal = !!(P.find((x) => x.id === src) || {}).follow;   // it borrows samples that come from the portal
+    const editable = T.editable && !isCalc(k) && !fromPortal;
     const stat = def.statistic || 'average';
     const statLbl = STAT_WORD[stat] || stat;
     const unit = stat === 'cv' ? '%' : info.unit;
@@ -705,8 +709,8 @@ const KPI = (function () {
       statLine: statLbl + ' = ' + (computed == null ? '—' : withUnit(fmtNum(Math.round(computed * 1000) / 1000), unit)),
       cnt: exp ? n + ' of ' + exp + ' samples' : plural(n, 'reading'),
       cntCls: 'st ' + (complete ? 't-ok' : 't-warn'),
-      tgt: 'Target ' + critText(dir, tgt, unit, false),
-      borrowed, borrowText: borrowed ? 'This KPI borrows the sample of “' + (srcK ? RD.kpiName(srcK, P) : src) + '”. Readings added here go to that sample.' : '',
+      tgt: 'Target ' + critText(dir, tgt, unit, false), tr: null,   // tr: its value each night, for one that reads other work (mods/pull)
+      borrowed, borrowText: borrowed ? 'This KPI borrows the sample of “' + (srcK ? RD.kpiName(srcK, P) : src) + '”. ' + (fromPortal ? 'They come from the Analysis Portal by themselves.' : 'Readings added here go to that sample.') : '',
       partial: !!pp.partial,
       pt: pp.partial ? {
         score: F.score(s), scoreCls: 'strong tx-' + F.band(s),
@@ -735,7 +739,7 @@ const KPI = (function () {
       none: !reads.length,
       noneText: editable ? 'No readings yet. Add the first measurement below.' : 'No readings yet.',
       canEdit: editable,
-      roNote: T.ro ? C.roWhy() || 'Read-only view — editing is disabled.' : isCalc(k) ? calcNote(k) : (T.portfolioHost ? 'Readings for this target are posted in the Planning app.' : 'Readings can’t be added here.'),
+      roNote: T.ro ? C.roWhy() || 'Read-only view — editing is disabled.' : isCalc(k) ? calcNote(k) : fromPortal ? 'Nobody types these: which samples count is set under Samples.' : (T.portfolioHost ? 'Readings for this target are posted in the Planning app.' : 'Readings can’t be added here.'),
       hasRoNote: !editable,
       v: C.state.kpi_rdFor === edKey ? (C.state.kpi_rdv || '') : '',
       vAria: 'New reading for ' + info.name,
@@ -766,8 +770,9 @@ const KPI = (function () {
     if (num == null) { C.setState({ kpi_rdErr: v ? 'Use a number, like 1.85.' : 'Type a value first.', kpi_rdFor: edKey }); return; }
     const P = buildPool(C, ctx);
     const k = P.find((x) => x.id === kpiId);
-    if (!k || k.pull || isCalc(k)) return;                            // a pulled KPI takes no readings, nor a worked-out one
+    if (!k || k.pull || k.follow || isCalc(k)) return;                // a pulled KPI takes no readings, nor a worked-out one, nor one that follows the portal
     const src = RD.readingSourceId(k, P);
+    if (src !== k.id && (P.find((x) => x.id === src) || {}).follow) return;
     const pend = C.state.kpi_rdFor === edKey ? (C.state.kpi_rdBatch || '') : '';
     C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
@@ -788,7 +793,7 @@ const KPI = (function () {
     C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const i = (doc.kpiUpdates || []).findIndex((u) => readSig(u) === sig);
-      if (i < 0 || doc.kpiUpdates[i].calc) return false;               // a worked-out reading follows its sizes
+      if (i < 0 || doc.kpiUpdates[i].calc || (doc.kpiUpdates[i].src && doc.kpiUpdates[i].src.follow)) return false;   // a worked-out reading follows its sizes, a sample's follows the portal
       doc.kpiUpdates.splice(i, 1);
     }, { msg: 'Reading removed.' });
     C.setState({ kpi_rdArm: '' });
@@ -801,7 +806,7 @@ const KPI = (function () {
     const k = P.find((x) => x.id === kpiId);
     if (!k) return;
     const def = RD.definerOf(k, P) || k;
-    if (def.targetType === 'statistical' || k.pull) {                 // a pulled KPI's value shows what it pulled
+    if (def.targetType === 'statistical' || k.pull || k.follow) {     // a pulled KPI's value shows what it pulled, one that follows the portal its samples
       const open = !(C.state.kpi_rd && C.state.kpi_rd.k === edKey);
       toggleDrawer(C, edKey, kpiId, open);
       return;
@@ -831,7 +836,7 @@ const KPI = (function () {
     const v = String(ed.v == null ? '' : ed.v).trim();
     const P = buildPool(C, ctx);
     const k = P.find((x) => x.id === kpiId);
-    if (!k || k.pull) { C.setState({ kpi_ed: null }); return; }
+    if (!k || k.pull || k.follow) { C.setState({ kpi_ed: null }); return; }
     const doc = docOf(C, ctx);
     if (v === '') {
       /* BLANK = CLEAR this KPI's own readings, so a linked KPI reads its link again (explicit Enter only) */
@@ -1117,7 +1122,7 @@ const KPI = (function () {
       const edit = () => {
         C.closeMenus();
         if (it.kind === 'link') { openOverride(C, ctx, it.id || null, { draft: { rec: it.rec, id: it.id, host: host, objId: objId, hint: hint, onSave: (p) => upd(it.key, (x) => Object.assign(x, { rec: Object.assign({}, x.rec, p) })), onUnlink: () => upd(it.key, (x) => Object.assign(x, { unlink: true })), onRemove: () => remove() } }); return; }
-        openTarget(C, ctx, host, null, { value: Object.assign({}, it.rec), selfId: it.id || '', hint: hint, onSave: (t) => upd(it.key, (x) => Object.assign(x, { rec: t })) });
+        openTarget(C, ctx, host, null, { value: Object.assign({}, it.rec), selfId: it.id || '', follow: live && live.follow ? live.follow : null, hint: hint, onSave: (t) => upd(it.key, (x) => Object.assign(x, { rec: t })) });
       };
       const remove = () => { C.closeMenus(); if (it.isNew) set(items.filter((x) => x.key !== it.key)); else upd(it.key, (x) => Object.assign(x, { del: true })); };
       const menu = [];
@@ -1141,7 +1146,7 @@ const KPI = (function () {
         cur: cur, curTitle: '', noRead: cv == null, curCls: 'kpi-val' + (cv == null ? ' none' : ''),
         canPost: false, showStatic: true, valBtn: false, valClick: null, valAria: '', valTitle: '', valExpanded: null, valText: '',
         editing: false, ed: null,
-        sub: isStat ? (STAT_WORD[def.statistic || 'average'] || 'Average') + (def.readCount ? ', ' + def.readCount + ' samples expected' : '') : '', subCls: 'kpi-sub', hasSub: isStat,
+        sub: live && live.follow ? F.cap(RD.portal.howText(live.follow, host.type === 'stageGate')) + ', from the portal' : isStat ? (STAT_WORD[def.statistic || 'average'] || 'Average') + (def.readCount ? ', ' + def.readCount + ' samples expected' : '') : '', subCls: 'kpi-sub', hasSub: isStat || !!(live && live.follow),
         chip: false, chipTitle: '', chipOpen: 'false', chipAria: '', toggleProv: null,
         score: s == null ? '—' : F.score(s), hasScore: s != null, scoreCls: 'kpi-score-v', barFill: 'width: ' + Math.max(0, Math.min(100, s || 0)) + '%', barCls: 'fill ' + F.band(s), hasHatch: false, hatchStyle: '',
         partial: false, math: '', mathTitle: '', stWord: st[0], stCls: st[1],
@@ -1341,7 +1346,7 @@ const KPI = (function () {
     C[fn]('kpi.target', {
       host: { type: host.type, id: host.id }, kpiId: pk ? pk.id : '', objId: ctx.objId, docKey: ctx.docKey,
       pending, onSave: typeof opts.onSave === 'function' ? opts.onSave : null, editing: !!(pk || opts.value),
-      hint: opts.hint || '', selfId: opts.selfId || ''
+      hint: opts.hint || '', selfId: opts.selfId || '', follow: pk ? pk.follow || null : opts.follow || null
     }, d, pk && !pending ? (X, at) => openTarget(X, at(ctx.objId), host, pk.id, opts) : null);
   }
   function parseCount(v) { const s = String(v == null ? '' : v).trim(); if (s === '') return ''; return K.num(s); }
@@ -1400,6 +1405,7 @@ const KPI = (function () {
   }
   function applyTarget(pk, d) {
     pk.name = String(d.name).trim();
+    if (pk.follow) { applyDirTarget(pk, d); pk.unit = String(d.unit || '').trim() || null; return pk; }   // how it reads its samples is set under Samples (mods/port)
     pk.targetType = d.type;
     if (d.type === 'binary') {
       pk.direction = null; pk.target = null; pk.unit = null;
@@ -1495,8 +1501,9 @@ const KPI = (function () {
       ro,
       name: d.name || '', onName: set('name'),
       types: seg([['demonstration', 'Demonstration'], ['statistical', 'Statistical'], ['binary', 'Binary (pass or fail)']], d.type, 'type'),
+      follow: data.follow ? 'Reads ' + RD.portal.whatText(data.follow) + ' from the Analysis Portal, ' + RD.portal.howText(data.follow, isGate) + '. That is set under Samples.' : '', typed: !data.follow,
       typeHint: isBin ? 'A reading of 1 or more passes; 0 fails.' : isStat ? 'Scores a statistic over a sample of readings.' : 'Scores the latest reading against the target.',
-      isStat, isBin, notBin: !isBin, isRange, showTarget: !isBin && !isRange, isPct, isMinMax: !isPct,
+      isStat: isStat && !data.follow, isBin, notBin: !isBin, isRange, showTarget: !isBin && !isRange, isPct, isMinMax: !isPct,
       readCount: d.readCount == null ? '' : String(d.readCount), onReadCount: set('readCount'),
       statistic: d.statistic || 'average', onStatistic: set('statistic'),
       statOpts: STAT_OPTS.map((o) => ({ v: o[0], label: o[1] })),
@@ -1510,7 +1517,7 @@ const KPI = (function () {
       rangeCenter: d.rangeCenter || '', onRangeCenter: set('rangeCenter'), rangePct: d.rangePct || '', onRangePct: set('rangePct'),
       preview: rangePreview(d),
       unit: d.unit || '', onUnit: set('unit'),
-      hint: data.hint ? data.hint : data.pending ? 'This target is saved when you add the gate.' : 'Readings are posted from ' + (isGate ? 'the gate’s target table' : host.type === 'task' ? 'Record readings on the Overview' : 'this key result’s KPI table') + '; statistical targets aggregate the current batch.',
+      hint: data.hint ? data.hint : data.follow ? '' : data.pending ? 'This target is saved when you add the gate.' : 'Readings are posted from ' + (isGate ? 'the gate’s target table' : host.type === 'task' ? 'Record readings on the Overview' : 'this key result’s KPI table') + '; statistical targets aggregate the current batch.',
       saveLabel: 'Save ' + noun,
       save: () => saveTarget(C, ctx),
       canDelete: editingExisting && !ro,
@@ -1903,9 +1910,11 @@ const KPI = (function () {
     if (data.record) return (data.keyReads || []).map((k) => ({ id: k.id, name: k.name || k.id, unit: k.unit || '' }));
     const doc = C.D.docs[data.docKey] || docOf(C, ctx);
     const P = pool(C, ctx);
-    return (doc.kpis || []).filter((k) => k.hostType === data.host.type && k.hostId === data.host.id && !k.pull && !isCalc(k))   // a pulled KPI takes no readings, nor a worked-out one
+    return (doc.kpis || []).filter((k) => k.hostType === data.host.type && k.hostId === data.host.id && !k.pull && !isCalc(k) && !k.follow)   // a pulled KPI takes no readings, nor a worked-out one, nor one that follows the portal
       .map((k) => ({ id: k.id, name: RD.kpiName(k, P) || k.name || k.id, unit: RD.kpiUnit(k, P) || '' }));
   }
+  /* the analyses to filter by: today's four, then any other the list holds values of */
+  function cdAnalyses(C, index) { return C.keep('kpi.cdAnalyses' + ((C.net && C.net.analysisAt) || ''), () => CD_BUCKETS.concat(K.uniq(RD.analysisIndexSamples(index).reduce((a, s) => a.concat(s.units.map((u) => u.Analysis)), [])).filter((b) => b && CD_BUCKETS.indexOf(b) < 0).sort())); }
   function cdGuess(targets, record, key) {
     const t = targets.find((x) => String(x.name).toLowerCase() === String(key).toLowerCase());
     if (t) return t.id;
@@ -1995,6 +2004,7 @@ const KPI = (function () {
         scaledNote: scaled ? 'Scaled ×' + fmtNum(r.src.scale) + ' on import (was ' + fmtNum(r.src.value_raw) + (r.unit ? ' ' + r.unit : '') + ')' : '',
         hasScaled: !!scaled,
         aria: 'Keep ' + (r.key || 'reading') + ' from ' + (r.sample || 'this sample'),
+        again: r.now == null ? '' : 'Analyzed again since: the portal has ' + withUnit(compact(r.now), r.unit || '') + ' now. Import it below to bring this one up to date.', hasAgain: r.now != null,
         toggle: (e) => {
           const want = !!(e && e.target ? e.target.checked : !on);
           setSel((nx) => { if (want) { if (!nx[k]) nx[k] = selFromConn(r); } else delete nx[k]; });
@@ -2019,7 +2029,7 @@ const KPI = (function () {
           rows: Object.keys(u.key_values).map((key) => {
             const selId = u.uid + '|' + key;
             const on = !!sel[selId];
-            const unit = RD.analysisKeyUnit(key);
+            const unit = RD.analysisKeyUnit(key, u.Analysis);
             const cur = on ? sel[selId].target : cdGuess(targets, data.record, key);
             const matched = targets.some((x) => String(x.name).toLowerCase() === key.toLowerCase());
             const chosen = targets.find((x) => x.id === cur);
@@ -2070,7 +2080,7 @@ const KPI = (function () {
       title: data.title, sub: ctxLabel,
       loading: !data.ready && !data.err, failed: !!data.err, err: data.err || '', ready: !!data.ready,
       hasConn, connSum: plural(nSamp, 'sample') + ', ' + plural(nRead, 'reading'), connGroups, orphans, hasOrphans: orphans.length > 0, orphanCount: String(orphans.length),
-      fAn: (d.f && d.f.an) || '', anOpts: [{ v: '', label: 'Any' }].concat(CD_BUCKETS.map((b) => ({ v: b, label: b }))), onAn: setF('an'),
+      fAn: (d.f && d.f.an) || '', anOpts: [{ v: '', label: 'Any' }].concat((data.ready ? cdAnalyses(C, index) : CD_BUCKETS).map((b) => ({ v: b, label: b }))), onAn: setF('an'),
       fMode: (d.f && d.f.mode) || 'contains', modeOpts: [{ v: 'contains', label: 'contains' }, { v: 'exact', label: 'is exactly' }, { v: 'starts', label: 'starts with' }], onMode: setF('mode'),
       fName: (d.f && d.f.name) || '', onName: setF('name'),
       fT: (d.f && d.f.T) || '', onT: setF('T'), fRH: (d.f && d.f.RH) || '', onRH: setF('RH'), fP: (d.f && d.f.P) || '', onP: setF('P'),
@@ -2092,18 +2102,20 @@ const KPI = (function () {
     const iso = new Date(C.now()).toISOString();
     const batch = diff.imports.length ? RD.newBatchId() : null;   // one import = one batch (replaces the statistic)
     const who = me(C);
-    let added = 0, removed = 0, skipped = 0;
-    const P = buildPool(C, ctx);
+    let added = 0, removed = 0, skipped = 0, updated = 0;
+    const P = buildPool(C, ctx), index = analysisIndex(C);
     const buildFor = (doc, picks) => {
       /* per pick, so each update carries its own scale and script; duplicates are checked across the whole import */
       const out = [];
       picks.forEach((p) => {
-        const res = RD.buildImportUpdates([p], (doc.kpiUpdates || []).concat(out), iso);
+        const res = RD.buildImportUpdates([p], (doc.kpiUpdates || []).concat(out), iso, index);
+        const how = (u) => { if (p.scale && p.scale !== 1) { u.src.scale = p.scale; u.src.value_raw = p.value_raw; } if (p.script) u.src.script = p.script; };
         skipped += res.duplicates.length;
+        /* the same measurement, analyzed again since: the reading already here takes the new result, and keeps its place in its batch */
+        res.changed.forEach((x) => { const u = (doc.kpiUpdates || []).concat(out).find((y) => y.id === x.id); if (!u) return; how(x); u.value = x.value; u.timestamp = x.timestamp; u.src = x.src; if (who) u.by = who; updated++; });
         res.updates.forEach((u) => {
           if (batch) u.batch = batch;
-          if (p.scale && p.scale !== 1) { u.src.scale = p.scale; u.src.value_raw = p.value_raw; }
-          if (p.script) u.src.script = p.script;
+          how(u);
           if (who) u.by = who;
           u.id = uniqueReadingId({ kpiUpdates: (doc.kpiUpdates || []).concat(out) }, u.id);
           out.push(u);
@@ -2144,8 +2156,8 @@ const KPI = (function () {
           } else localImports[tid] = byTarget[tid];
         });
         if (data.applyLocal && (localRemovals.length || Object.keys(localImports).length || linkedAdded)) {
-          const r = data.applyLocal(D, { removals: localRemovals, imports: localImports, batch, linkedAdded }) || {};
-          added += Number(r.added) || 0; removed += Number(r.removed) || 0; skipped += Number(r.skipped) || 0;
+          const r = data.applyLocal(D, { removals: localRemovals, imports: localImports, batch, linkedAdded, index }) || {};
+          added += Number(r.added) || 0; removed += Number(r.removed) || 0; skipped += Number(r.skipped) || 0; updated += Number(r.updated) || 0;
         }
       } else {
         (diff.removals || []).forEach((r) => {
@@ -2161,7 +2173,9 @@ const KPI = (function () {
           if (kpiId === '__new__') {
             if (!created[p.key]) {
               const id = RD.allocId('kpi', data.objId, (doc.kpis || []).map((x) => x.id));
-              doc.kpis.push({ id, objectiveId: data.objId, hostType: data.host.type, hostId: data.host.id, groupId: null, isDefiner: false, name: p.key, unit: p.unit || null, targetType: 'statistical', direction: 'up', target: null });
+              /* which way is better, and the unit, as the portal's own table has them (December 23): resistance and crossover count lower as better */
+              const m = RD.analysisMetric(p.analysis, p.key), unit = m && p.scale === m.scale && m.scale !== 1 ? m.unit : p.unit;
+              doc.kpis.push({ id, objectiveId: data.objId, hostType: data.host.type, hostId: data.host.id, groupId: null, isDefiner: false, name: p.key, unit: unit || null, targetType: 'statistical', direction: m && m.better < 0 ? 'down' : 'up', target: null });
               created[p.key] = id;
             }
             kpiId = created[p.key];
@@ -2174,17 +2188,18 @@ const KPI = (function () {
         /* a new KPI that ended up with no reading (every value unusable) is not kept */
         Object.keys(created).forEach((key) => { const id = created[key]; if (!ups.some((u) => u.kpiId === id)) doc.kpis = doc.kpis.filter((k) => k.id !== id); });
       }
-      result = { added, removed, skipped };
-      if (!added && !removed) return false;
+      result = { added, removed, skipped, updated };
+      if (!added && !removed && !updated) return false;
     }, { msg: null });
     const parts = [];
     if (added) parts.push(plural(added, 'reading') + ' added');
     if (removed) parts.push(removed + ' removed');
+    if (updated) parts.push(updated + ' brought up to date');
     if (skipped) parts.push(skipped + ' already connected');
     const msg = parts.length ? F.cap(parts.join(', ')) + '.' : 'No changes.';
     C.closeSheet();
     C.toast(msg, ok ? 'ok' : 'info');
-    if (data.afterApply) { try { data.afterApply(C, result || { added, removed, skipped }); } catch (e) { console.error(e); } }
+    if (data.afterApply) { try { data.afterApply(C, result || { added, removed, skipped, updated }); } catch (e) { console.error(e); } }
   }
 
   /* ===================================================== readings sheet */
@@ -2226,8 +2241,8 @@ const KPI = (function () {
     const doc = docOf(C, ctx), objId = ctx.objId;
     if (!objId) return { has: false, none: true, rows: [], count: '', open: () => {}, openLabel: 'Record readings', canOpen: false, emptyText: '' };
     const P = pool(C, ctx), em = ctx.em;
-    const mine = new Set((doc.kpis || []).filter((k) => k.objectiveId === objId).map((k) => k.id));
-    const all = (doc.kpiUpdates || []).filter((u) => mine.has(u.kpiId) && u.value != null && !isNaN(Number(u.value)))
+    const mine = new Set((doc.kpis || []).filter((k) => k.objectiveId === objId).map((k) => k.id)), portal = new Set((doc.kpis || []).filter((k) => k.follow && !k.final).map((k) => k.id));
+    const all = (doc.kpiUpdates || []).filter((u) => mine.has(u.kpiId) && u.value != null && !isNaN(Number(u.value)) && (!portal.has(u.kpiId) || !!(u.src && u.src.follow)))   // one typed on a KPI that follows the portal waits, unread
       .slice().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     const rows = all.slice(0, 5).map((u) => {
       const k = (doc.kpis || []).find((x) => x.id === u.kpiId) || P.find((x) => x.id === u.kpiId);
@@ -2251,14 +2266,14 @@ const KPI = (function () {
         go: () => openAll(C, ctx, u.kpiId)
       };
     });
-    const nK = mine.size;
+    const nK = mine.size, byHand = [...mine].some((id) => !portal.has(id));          // every one of them follows the portal: nothing to type
     return {
       has: rows.length > 0, none: !rows.length, rows,
       count: all.length > rows.length ? rows.length + ' of ' + all.length : '',
       canOpen: nK > 0,
-      openLabel: C.isRo() ? 'View readings' : 'Record readings',
+      openLabel: C.isRo() || (nK && !byHand) ? 'View readings' : 'Record readings',
       open: () => openAll(C, ctx, null),
-      emptyText: nK ? 'No readings on this objective yet. Post the first one from a KPI table.' : 'No KPIs on this objective yet. Add one to a key result or a stage-gate, and its readings show here.'
+      emptyText: nK && !byHand ? 'No sample has given a value yet. They come in from the portal by themselves.' : nK ? 'No readings on this objective yet. Post the first one from a KPI table.' : 'No KPIs on this objective yet. Add one to a key result or a stage-gate, and its readings show here.'
     };
   }
 
@@ -2325,8 +2340,10 @@ const KPI = (function () {
       tags.push(lk && lk.type === 'direct' ? 'Inherited' : k.target != null ? 'Override' : 'Inherited');
     }
     if (calc) tags.push('Worked out');
+    const pt = follows(k) ? PORT.brief(C, k) : null;                      // one that follows the portal says its samples (mods/port)
+    if (pt) tags.push.apply(tags, pt.tags);
     const own = member && !(lk && lk.type === 'direct') && k.target != null;
-    const how = b.isStat ? (STAT_WORD[def.statistic || 'average'] || 'Average') + (b.expected ? ', ' + Math.min(b.n, b.expected) + ' of ' + b.expected + ' samples' : ' of its readings')
+    const how = pt ? pt.how : b.isStat ? (STAT_WORD[def.statistic || 'average'] || 'Average') + (b.expected ? ', ' + Math.min(b.n, b.expected) + ' of ' + b.expected + ' samples' : ' of its readings')
       : b.isBin ? 'Pass or fail' : calc ? 'Worked out from other readings' : 'One reading at a time';
     const T = ITEMS.part;
     const parts = [
@@ -2336,7 +2353,11 @@ const KPI = (function () {
     const rs = RD.readingsFor(RD.readingSourceId(k, P), em);
     const val = (u) => (b.isBin ? (Number(u.value) >= 1 ? 'Pass' : 'Fail') : withUnit(fmtNum(u.value), b.unit));
     const who = (u) => (u.by ? F.first(u.by) : '');
-    if (b.isStat) {
+    if (pt) {
+      if (pt.rows.length) parts.push(T.rows(pt.stat ? 'Samples it reads' : 'Its sample', pt.rows.slice(0, 3).map((y) => ({ name: [y.name, F.dayAuto(y.day, td), y.by ? F.first(y.by) : ''].filter(Boolean).join(' · '), value: y.v })),
+        pt.rows.length > 3 ? 'And ' + (pt.rows.length - 3) + ' more' : ''));
+      parts.push(T.facts([{ k: 'Reads', v: pt.reads }]));
+    } else if (b.isStat) {
       parts.push(rs.length ? T.rows('Latest readings', rs.slice(0, 3).map((u) => ({ name: [F.stamp(u.timestamp), who(u), u.src && u.src.portal === 'analysis' ? 'Analysis' : ''].filter(Boolean).join(' · '), value: val(u) })),
         'Scores ' + F.score(b.score) + (b.expected > b.n ? ' · ' + (b.expected - b.n) + ' to go' : ''))
         : T.facts([{ k: 'Readings', v: 'None yet' }]));
@@ -2349,7 +2370,7 @@ const KPI = (function () {
     }
     /* a value you click: a statistical KPI opens its readings rather than taking one in place (H-4) */
     let act = '';
-    if (at.key === 'kpi.value' || at.key === 'review.value') act = calc ? 'Click to see its readings' : b.isStat ? (C.isRo() ? 'Click to see its readings' : 'Click to see its readings and add one') : C.isRo() ? 'Click to see its readings' : '';
+    if (at.key === 'kpi.value' || at.key === 'review.value') act = pt ? 'Click to see its samples' : calc ? 'Click to see its readings' : b.isStat ? (C.isRo() ? 'Click to see its readings' : 'Click to see its readings and add one') : C.isRo() ? 'Click to see its readings' : '';
     return { kindLabel: isGate ? 'Gate target' : 'KPI', act: act, name: b.name, sub: sub, parts: parts };
   }
   ITEMS.kind('kpi', { label: 'KPI', build: itemCard });

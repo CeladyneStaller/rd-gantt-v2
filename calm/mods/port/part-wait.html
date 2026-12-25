@@ -1,0 +1,2 @@
+<!-- the portal's list isn't here (yet). AT: listState() -->
+<div class="pt-wait" role="status" data-k="pt-wait"><sc-if value="{{!$AT.bad}}" hint-placeholder-val="{{true}}"><span class="spin"></span></sc-if><span>{{$AT.text}}</span><sc-if value="{{$AT.again}}" hint-placeholder-val="{{false}}"><button data-help="port.retry" class="lnk" type="button" onClick="{{$AT.again}}">Try again</button></sc-if></div>

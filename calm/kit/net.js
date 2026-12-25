@@ -8,6 +8,7 @@
      GET  /roster   GET /analysis   GET|PATCH /prefs/{email}
      /backups/…     the nightly copies, for the CTO and the CEO (mods/bak)
      GET  /who     /activity/…     who is signed in, whether the rules are on, and the history (December 22; kit/who.js)
+     GET  /scores                  every score as each night ended (December 23; mods/trend)
    A save also carries the person's Hub sign-in and which page it is (WHO.head, WHO.body), once /who has answered. The broker
    can refuse it for want of a sign-in (401 signin) or for a change this person may not make (403 rule: WHO.undo).
    Every call sends Authorization: Bearer <rd_broker_token>. `client` names this build so the broker can
@@ -294,6 +295,7 @@ const NET = (function () {
       const rosterP = n.plan.roster ? loadRoster(C, watch) : Promise.resolve();
       const portfolioP = call('GET', '/state/portfolio', undefined, null, { watch: watch });
       portfolioP.catch(() => {});   // awaited below; this only keeps a failure from showing as unhandled meanwhile
+      if (typeof TR !== 'undefined') TR.ask(C, { watch: watch });   // the scores of the nights before (mods/trend, December 23): after those two, never waited for, usually in with the documents
       await rosterP;
       if (first) LOAD.step(C, 'plan');
       const pr = await portfolioP;
@@ -593,6 +595,7 @@ const NET = (function () {
     try {
       if (!C.state.ro && dirty(C).length) await flush(C);
       WHO.again(C);
+      if (typeof TR !== 'undefined') TR.again(C);
       const changedIds = [];
       const ids = Object.keys(n.reg);
       for (let i = 0; i < ids.length; i++) {
@@ -697,6 +700,7 @@ const NET = (function () {
     n.analysisP = call('GET', '/analysis').then((idx) => {
       n.analysisP = null;
       C.D.analysis = idx && typeof idx === 'object' ? idx : { schema: 2, runs: [] };
+      n.analysisAt = Date.now();                     // when it was read, for whoever keeps something worked out from it (mods/port, mods/kpi)
       C.bump();
       return C.D.analysis;
     }, (e) => { n.analysisP = null; throw e; });

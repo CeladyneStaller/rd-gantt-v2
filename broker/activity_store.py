@@ -9,8 +9,10 @@ rules stay on trial. Kept for good (W-6 A): what 25 real days changed is about 2
 
     saves   one row per save: id, at (ms), who (email, '' when no sign-in stood), app, doc, version, kind, note, would
               kind   save | restore (from a backup) | script (ops/) | refused (the rules were on: nothing was saved)
+                     | portal (what the Analysis Portal's samples changed by themselves, portal_routes.py)
                      | people (a role, an account: the Hub's Users) | rules (the trial ended, or began again)
-              note   JSON: the backup restored, the person a change in the Hub is about, {back: 1} for a change put back
+              note   JSON: the backup restored, the person a change in the Hub is about, {back: 1} for a change put back,
+                     {samples, why} for the portal's
               would  JSON, what a rule stopped or, on trial, would have: [{rule, obj, who}]; null when nothing
     parts   what a save changed, by what it is about: (ref, save) -> {a, b}, two small documents that hold the touched
               records as they were and as they became. ref: an objective, an order, a model, or a record of the plan;
@@ -33,6 +35,8 @@ from activity_rules import flat, get, key_of, noise, obj_of, rows
 
 PART_MAX = 600_000          # one part's JSON: past it, only how much changed is kept
 LIST_MAX = 60               # saves in one answer
+SAMPLE = "UPD-PORT-"         # a sample's reading (rdcore.js RD.portal)
+SAMPLES_MAX = 300           # and how many of those a save's part says, on either side, beside the ones it changed
 ANSWER_MAX = 2_000_000      # and as much text as that: the rest comes with the next page
 SKIP = {"history", "audit_log", "log", "pastAgreements"}          # logs a page writes along with a change: it says the same
 SKIP_TOP = {"deleted", "corrections", "seq", "seeded", "raidSeq", "v", "schema"}     # and what a document counts or logs as a whole
@@ -212,11 +216,38 @@ class _Part:
                 for k in ("columns", "swimlanes"):
                     if r is not None and full is not None and k not in r and isinstance(full.get(k), list):
                         r[k] = [{q: y[q] for q in ("id", "name") if q in y} for y in full[k] if isinstance(y, dict)]
+        some = self._samples(a, b)
         for side in (a, b):
             for top, fields in WHOLE_OUT.items():
                 if isinstance(side.get(top), list):
                     side[top] = [{k: v for k, v in x.items() if k not in fields} if isinstance(x, dict) else x for x in side[top]]
-        return {"a": a, "b": b}
+        return dict({"a": a, "b": b}, **({"some": some} if some else {}))
+
+    def _samples(self, a, b):
+        """A KPI that follows the Analysis Portal is told by what it reads there, and a statistic by every sample it reads, not only the
+        ones that came or went. Those of more than SAMPLES_MAX stay out: its id is in what this returns, and the page says no value."""
+        for side, doc in ((a, self.old), (b, self.new)):
+            full = {flat(k.get("id")): k for k in rows(doc, "kpis")} if rows(side, "kpis") else {}
+            for k in rows(side, "kpis"):
+                f = (full.get(flat(k.get("id"))) or {}).get("follow")
+                if isinstance(f, dict):
+                    k["follow"] = f
+        ids, some, room = [], [], SAMPLES_MAX
+        for u in rows(a, "kpiUpdates") + rows(b, "kpiUpdates"):
+            if str(flat(u.get("id"))).startswith(SAMPLE) and flat(u.get("kpiId")) not in ids:
+                ids.append(flat(u.get("kpiId")))
+        told = {flat(u.get("id")) for u in rows(a, "kpiUpdates") + rows(b, "kpiUpdates")}
+        for kid in ids:
+            rest = [{f: u[f] for f in ("id", "kpiId", "value") if f in u} for u in rows(self.new, "kpiUpdates")
+                    if u.get("kpiId") == kid and str(flat(u.get("id"))).startswith(SAMPLE) and flat(u.get("id")) not in told]      # the same before and after
+            if len(rest) > room:
+                some.append(kid)
+                continue
+            room -= len(rest)
+            for side in (a, b):
+                if isinstance(side.setdefault("kpiUpdates", []), list):
+                    side["kpiUpdates"].extend(rest)
+        return some
 
 
 def _takers(name, old, new, p):

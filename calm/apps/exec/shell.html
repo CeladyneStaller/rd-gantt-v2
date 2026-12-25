@@ -211,6 +211,7 @@
                   <sc-if value="{{sh.head.score.partial}}" hint-placeholder-val="{{false}}"><span class="sub row g4 shl-pt"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"></path></svg>{{sh.head.score.partialText}}</span></sc-if>
                 </span>
               </div>
+              <sc-if value="{{trend.head}}" hint-placeholder-val="{{true}}"><!--@include mods/trend/part-head.html--></sc-if>
               <div class="col g4 shl-pace" role="img" aria-label="{{sh.head.score.aria}}">
                 <sc-if value="{{sh.head.score.hasPace}}" hint-placeholder-val="{{true}}"><div class="shl-today"><span style="{{sh.head.score.todayStyle}}">{{sh.head.score.todayLabel}}</span></div></sc-if>
                 <div class="shl-bar">
@@ -269,7 +270,8 @@
           </div>
         </sc-if>
         <sc-if value="{{sh.t.krs}}" hint-placeholder-val="{{false}}"><!--@slot krs--></sc-if>
-        <sc-if value="{{sh.t.gates}}" hint-placeholder-val="{{false}}"><!--@slot gates--></sc-if>
+<!--@if exec-->        <sc-if value="{{sh.t.samples}}" hint-placeholder-val="{{false}}"><!--@slot samples--></sc-if>
+<!--@endif-->        <sc-if value="{{sh.t.gates}}" hint-placeholder-val="{{false}}"><!--@slot gates--></sc-if>
         <sc-if value="{{sh.t.kanban}}" hint-placeholder-val="{{false}}"><!--@slot kanban--></sc-if>
         <sc-if value="{{sh.t.orders}}" hint-placeholder-val="{{false}}"><!--@slot orders--></sc-if>
         <sc-if value="{{sh.t.risks}}" hint-placeholder-val="{{false}}"><div class="raid-stack"><!--@slot raid-head--><sc-if value="{{raid.showR}}" hint-placeholder-val="{{true}}"><!--@slot risks--></sc-if><!--@slot raid--></div></sc-if>

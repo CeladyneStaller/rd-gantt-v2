@@ -3,16 +3,27 @@
     <h2 class="h2">Key results</h2>
     <span class="cnt">{{kr.count}}</span>
     <sc-if value="{{kr.canEdit}}" hint-placeholder-val="{{true}}">
-      <div class="act"><button data-help="kr.add" class="btn sm" type="button" onClick="{{kr.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add key result</button></div>
+      <div class="act">
+<!--@if exec-->
+        <!--@include mods/port/part-start.html-->
+<!--@endif-->
+        <button data-help="kr.add" class="btn sm" type="button" onClick="{{kr.add}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add key result</button></div>
     </sc-if>
 <!--@if !mine-->
     <sc-if value="{{plk.kr}}" hint-placeholder-val="{{false}}"><sc-if value="{{plk.kr.locked}}" hint-placeholder-val="{{false}}">
-      <div class="act"><button data-help="kr.lockHist" class="btn sm q" type="button" onClick="{{plk.kr.hist}}">Plan history</button><sc-if value="{{plk.kr.canRevise}}" hint-placeholder-val="{{true}}"><button data-help="kr.lockRevise" class="btn sm pri" type="button" onClick="{{plk.kr.revise}}">Revise OKR</button></sc-if></div>
+      <div class="act">
+<!--@if exec-->
+        <!--@include mods/port/part-start.html-->
+<!--@endif-->
+        <button data-help="kr.lockHist" class="btn sm q" type="button" onClick="{{plk.kr.hist}}">Plan history</button><sc-if value="{{plk.kr.canRevise}}" hint-placeholder-val="{{true}}"><button data-help="kr.lockRevise" class="btn sm pri" type="button" onClick="{{plk.kr.revise}}">Revise OKR</button></sc-if></div>
     </sc-if></sc-if>
 <!--@endif-->
   </div>
 <!--@if !mine-->
   <sc-if value="{{plk.kr}}" hint-placeholder-val="{{false}}"><div class="plk-notewrap"><div class="{{plk.kr.noteCls}}" data-k="plk-krnote"><svg class="plk-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{plk.kr.note}}</span></div></div></sc-if>
+<!--@endif-->
+<!--@if exec-->
+  <!--@include mods/port/part-says.html AT=port.line-->
 <!--@endif-->
   <sc-if value="{{kr.none}}" hint-placeholder-val="{{false}}">
     <div class="empty kr-empty"><span>{{kr.emptyText}}</span><span class="faint">{{kr.emptyHint}}</span></div>

@@ -279,6 +279,18 @@ app.include_router(backup_router)
 from activity_routes import activity_router
 import activity_routes
 app.include_router(activity_router)
+# every score as each night ended, worked out from that night's copy, and the lines the pages draw (December 23, 2026):
+# score_routes.py, score_store.py, score_engine.py
+from score_routes import score_router
+import score_routes
+app.include_router(score_router)
+backup_routes.AFTER.append(score_routes.tick)
+# objectives that follow the Analysis Portal: its samples' values, put into their KPIs and stage-gates (December 23,
+# 2026): portal_routes.py, worked out by score_engine.py
+from portal_routes import portal_router
+import portal_routes
+app.include_router(portal_router)
+backup_routes.BEFORE.append(portal_routes.tick)
 
 _origins = [o.strip() for o in _env('ALLOWED_ORIGINS').split(',') if o.strip()]
 app.add_middleware(
@@ -315,6 +327,8 @@ def health():
         'hub': {'signin': hub_routes.configured(), 'settings': bool(_env('HUB_CONFIG_BIN'))},
         'backups': backup_routes.health(),
         'activity': activity_routes.health(),
+        'scores': score_routes.health(),
+        'portal': portal_routes.health(),
     }
 
 

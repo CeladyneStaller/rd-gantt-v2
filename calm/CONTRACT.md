@@ -257,6 +257,26 @@ start from the same data, so the story agrees across apps.
   KPI is its objective's quarter (`RD.pullWindow`), and one that went on counts since the quarter it began in
   (`scope.since`). It is saved in three documents, the plan first: `RD.undoContinue` lets the plan and the orders go of
   one whose division's document was refused.
+- Scores over time (December 23, claude/scores-over-time.md, T-1 to T-6 A): a score's past comes from the record of its
+  nights (`C.D.scores`, live `C.net.scores`; `mods/trend` reads it as `TR`), never from today's documents: nothing here
+  can say what a document held last week. The last point of a line is the score the page works out now. A change is the
+  difference of the two whole numbers shown (`F.score`), so it adds up on screen; use `TR.delta`. `RD.nightScores` is what
+  the broker keeps: a score someone should see over time goes in there first, and its line starts the night that ships.
+  With no record every part of it is null and the page draws as it did. `TR.held` keeps what was worked out until the
+  documents, the record, the day or the choice of since changes. The sample's nights (`mods/trend/seed.js`) are
+  made from its documents and its history: after changing either, `node test/nights.js --write`.
+- Objectives that follow the Analysis Portal (December 23, claude/portal-kpis.md, K-1 to K-8 A; `RD.portal` in rdcore.js says
+  the record; `mods/port`): `doc.portal[objectiveId]` is the rule (whose samples, the cell build, the way: one, best or stat)
+  and `kpi.follow` what a KPI or a gate's target reads. The values are ordinary readings, `UPD-PORT-<kpi>-<sample>` with
+  `src.follow`, so scores, roll-ups and links need nothing. Only `RD.portal.changes` and `RD.portal.put` write them: here
+  after each change to the objective on screen (`PORT`'s hook in `C.mutate`), and in the broker for every objective. Nothing
+  is written on load. A KPI that follows takes no other reading: `RD.readingsFor` passes over a typed one until it stops
+  following, `KPI.post` offers none, and whatever posts or asks for readings leaves it out (`k.follow`, beside `k.pull`).
+  A copy of one (`wasFollow`) starts unmeasured. A gate says which samples passed it (`passedBy`); un-passed by hand, it
+  waits for one analyzed since (`openSince`, `RD.portal.unpass`), and `REPAIR.passes` is the one place a gate passes by
+  itself. The portal's list is `C.D.analysis`, live `C.net.analysis`, null until it is asked for (`need` in mods/port);
+  without it everything shows what the document holds. The sample's own objectives don't follow it: `test/portal_cells.js` carries
+  sixteen made-up cells for the suites, and `mods/port/seed.js` eleven for the practice copy.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with

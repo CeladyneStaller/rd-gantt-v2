@@ -29,6 +29,8 @@
    A few fields change together (TOGETHER): a KPI's target with its direction and unit, a gate's passing. When both
    sides changed one of them, this page's go in together. What someone gives as one act (ACTS), such as an order's answer,
    is never made of two people's.
+   Readings a KPI takes from the Analysis Portal's samples (December 23, SAMPLE) are worked out from the objective's rule, by
+   the broker and by the page that changes the rule, so no step clashes over one: they go in after the merge.
    ========================================================================== */
 const MERGE = (function () {
   /* the same data: field order doesn't matter, and a field holding undefined is one that isn't there (as in JSON) */
@@ -70,8 +72,8 @@ const MERGE = (function () {
   }
   /* made from what they are about, not given out: an objective's revised plan, a reading the page works out, the objective
      that continues another, the copies the closed one keeps and the line in an order handed over (RD.continuedId,
-     RD.copyIdOf, rdcore.js orderLine). Two of one name are one thing */
-  const SOLE = /^catchup:|-calc-\d+$|~\d{4}Q[1-4]$|^OBJ-.*-C\d\dQ[1-4]-|^h-(deliver|sales)-/;
+     RD.copyIdOf, rdcore.js orderLine), a sample's reading (RD.portal). Two of one name are one thing */
+  const SOLE = /^catchup:|-calc-\d+$|~\d{4}Q[1-4]$|^OBJ-.*-C\d\dQ[1-4]-|^h-(deliver|sales)-|^UPD-PORT-/;
   function given(k, id) { return !!MADE[k] && !SOLE.test(id); }
   function byKey(a, k) { const m = {}; a.forEach((x) => { m[keyOf(x, k)] = x; }); return m; }
   function keysOf() {
@@ -94,7 +96,7 @@ const MERGE = (function () {
   const TOGETHER = [
     [/\.kpis\[[^\]]*\]$/, ['targetType', 'statistic', 'readCount', 'direction', 'target', 'unit', 'rangeSpec']],
     [/\.kpis\[[^\]]*\]$/, ['linkParent', 'linkType', 'linkPriority', 'groupId']],
-    [/\.stageGates\[[^\]]*\]$/, ['actualDate', 'status', 'completionMethod', 'overrideJustification']],
+    [/\.stageGates\[[^\]]*\]$/, ['actualDate', 'status', 'completionMethod', 'overrideJustification', 'passedBy', 'openSince']],
     [/\.tiles\[[^\]]*\]$/, ['lane', 'col', 'enteredCol']],
     [/\.tasks\[[^\]]*\]$/, ['percentComplete', 'actualStart', 'actualEnd']],
     [/^\.orders\.[^.[]+\.steps\[[^\]]*\]$/, ['doneOn', 'doneAt', 'doneBy', 'via']],
@@ -401,10 +403,35 @@ const MERGE = (function () {
     return out;
   }
 
+  /* ---------- readings worked out from the portal's samples ---------- */
+  const SAMPLE = /^UPD-PORT-/;
+  const ofSample = (u) => rec(u) && SAMPLE.test(String(u.id));
+  /* a document without them (itself, when it has none) */
+  function bare(d) { return rec(d) && Array.isArray(d.kpiUpdates) && d.kpiUpdates.some(ofSample) ? Object.assign({}, d, { kpiUpdates: d.kpiUpdates.filter((u) => !ofSample(u)) }) : d; }
+  /* put them back into a merged document: a KPI's are this page's where its step changed them, else theirs; none for a KPI
+     that went. The others keep their places in the list */
+  function withSamples(value, b, m, t) {
+    const by = (d) => { const o = {}; ((rec(d) && Array.isArray(d.kpiUpdates) && d.kpiUpdates) || []).filter(ofSample).forEach((u) => { (o[u.kpiId] = o[u.kpiId] || []).push(u); }); return o; };
+    const B = by(b), M = by(m), T = by(t), mine = {}, on = {};
+    if (!rec(value) || !Array.isArray(value.kpiUpdates) || !(Object.keys(M).length + Object.keys(T).length)) return value;
+    (value.kpis || []).forEach((k) => { if (k) on[k.id] = 1; });
+    Object.keys(Object.assign({}, B, M)).forEach((k) => { const s = (l) => (l || []).slice().sort((x, y) => (x.id < y.id ? -1 : 1)); if (!same(s(B[k]), s(M[k]))) mine[k] = 1; });
+    const list = [], left = value.kpiUpdates.slice();
+    t.kpiUpdates.forEach((u) => {
+      if (ofSample(u)) { if (on[u.kpiId] && !mine[u.kpiId]) list.push(clone(u)); return; }
+      const i = left.findIndex((x) => x && u && x.id === u.id);
+      if (i >= 0 && u.id != null) list.push(left.splice(i, 1)[0]);
+    });
+    value.kpiUpdates = list.concat(left);
+    Object.keys(mine).forEach((k) => { if (on[k]) (M[k] || []).forEach((u) => value.kpiUpdates.push(clone(u))); });
+    return value;
+  }
+
   /* one step of this page's (before -> after) on the others' version.
      -> { ok, value, clashes: [{ path, why: 'theirs' (they changed what this step deletes) | 'gone' (they deleted what it
           changes or adds to) | 'both' }] } */
-  function join(b, m, t) {
+  function join(b0, m0, t0) {
+    const b = bare(b0), m = bare(m0), t = bare(t0);
     const cx = { ok: true, clashes: [], at: [] };
     const value = merge(b, m, t, cx, '');
     const dm = diff(b, m), dt = diff(b, t);
@@ -418,7 +445,7 @@ const MERGE = (function () {
     uses(dt, mineGone).forEach((u) => add(mineGone[u.gone].path, 'theirs'));
     uses(dm, theirsGone).forEach((u) => add(theirsGone[u.gone].path, 'gone'));
     if (!cx.ok && !out.length) out.push({ path: [], why: 'both' });
-    return { ok: !out.length, value: value, clashes: out };
+    return { ok: !out.length, value: withSamples(value, b0, m0, t0), clashes: out };
   }
   /* what a changed field is told as: a target's two ends are one value, and so is a value that changes whole */
   function unitOf(b, m, t, path) {
@@ -430,6 +457,7 @@ const MERGE = (function () {
   }
   /* what this page's value took the place of: fields both sides changed, to different values */
   function tookOver(b, m, t, value) {
+    b = bare(b); m = bare(m); t = bare(t);
     const list = [], out = {
       some: (fn) => list.some(fn),
       push: (x) => { const p = unitOf(b, m, t, x.path); if (p.length === x.path.length) list.push(x); else if (!list.some((y) => pathText(y.path) === pathText(p))) list.push({ path: p, theirs: clone(get(t, p)), mine: clone(get(value, p)) }); }

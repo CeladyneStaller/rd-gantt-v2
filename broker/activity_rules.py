@@ -6,7 +6,8 @@ says which of the changes this person may not make. The routes and the save itse
     check(name, old, new, who, look, day) -> [{rule, obj, paths, who}]
         name    the document: portfolio, orders, EXEC-<div>, BIZ-<div>, SPEC-<div>, gantt-view
         who     the person's record from the users bin, or None when the save carries no sign-in that stands
-        look    look(name) -> another document as it is stored, or None (the plan, a division's, the orders)
+        look    look(name) -> another document as it is stored, or None (the plan, a division's, the orders; "analysis", the
+                portal's list)
         day     the page's own today: days since 2020-01-01, as every document counts them
         rule    one of RULES; obj the objective (or order) it is about; paths the changes it stops, as the pages write a
                 path (calm/kit/merge.js); who the emails of the people who may make it now
@@ -20,6 +21,8 @@ The rules (the page Planning > Settings > Who may change what lists them, calm/m
     parent    putting an objective under another                    both; its owners and lead when the plan allows it
     pull      a KPI that reads other work      its division's lead, both; one that reads orders: its owners too
     track     how an objective's orders are tracked                               its owners, its division's lead, both
+    portal    what an objective takes from the Analysis Portal, and how its KPIs and stage-gates read it      the same;
+              leaving a sample out: whoever analyzed or claimed it too
     approve   approving an order, or sending its answer back                          the approver its process names
     process   the order processes                                                             leads of Sales, both
     order     deleting or renumbering an order, correcting a finished one                         the CTO and the CEO
@@ -36,7 +39,7 @@ import math
 import re
 
 EPOCH = datetime.date(2020, 1, 1)
-RULES = ("signin", "plan", "lock", "end", "parent", "pull", "track", "approve", "process", "order", "ended")
+RULES = ("signin", "plan", "lock", "end", "parent", "pull", "track", "portal", "approve", "process", "order", "ended")
 TOP = ("cto", "ceo")
 
 
@@ -371,6 +374,42 @@ def _iso(day):
     return (EPOCH + datetime.timedelta(days=int(day))).isoformat()
 
 
+def _number(v):
+    """A number, or one written as text (rdcore.js _finiteNum)."""
+    if isinstance(v, str):
+        try:
+            v = float(v)
+        except ValueError:
+            return None
+    return num(v)
+
+
+def _asked(b):
+    return isinstance(b, dict) and (b.get("lo") is not None or b.get("hi") is not None or bool(b.get("v")))
+
+
+def _portal_of(doc, obj_id):
+    """What an objective takes from the Analysis Portal, as a version keeps it (rdcore.js planPortal); None when nothing."""
+    p = doc.get("portal") if isinstance(doc.get("portal"), dict) else {}
+    r = p.get(obj_id)
+    if not isinstance(r, dict) or not r.get("on"):
+        return None
+    listed = lambda k: r[k] if isinstance(r.get(k), list) else []   # noqa: E731
+    return {"mode": r["mode"] if r.get("mode") in ("one", "best", "stat") else "best", "people": sorted(low(e) for e in listed("people")),
+            "build": [b for b in listed("build") if _asked(b)]}
+
+
+def _reads(k):
+    """How a KPI reads the portal's samples (rdcore.js planReads), but for which ones someone picked by hand; None when it doesn't."""
+    f = k.get("follow")
+    if not isinstance(f, dict) or not f:
+        return None
+    c = f.get("cond") if isinstance(f.get("cond"), dict) else {}
+    cond = {x: _number(c.get(x)) for x in ("T_C", "RH_pct", "P_value") if _number(c.get(x)) is not None}
+    return {"a": _v(f, "a"), "key": _v(f, "key"), "step": _v(f, "step", "best"), "way": _v(f, "way"), "stat": _v(f, "stat", "average"),
+            "n": max(_number(f.get("n")) or 0, 0) or 3, "all": f.get("of") == "all", "cond": dict(cond, gas=_v(c, "gas"), unit=_v(c, "P_unit", "kPa") if "P_value" in cond else "")}
+
+
 def plan_of(doc, obj_id):
     """The part of an objective's plan in its division's document that its lock covers, each record under its id. The
     objective's own fields are the plan's document's (LOCKED_FIELDS)."""
@@ -382,10 +421,11 @@ def plan_of(doc, obj_id):
             continue
         gates[g.get("id")] = {
             "set": g.get("setId") or None, "name": _v(g, "name"), "planned": g.get("plannedDate"), "intention": _v(g, "intention"),
-            "gid": _v(g, "gate_id"), "committed": g.get("baselineDate"),
+            "gid": _v(g, "gate_id"), "committed": g.get("baselineDate"), "own": bool(g.get("ownSamples")),
             "preds": sorted([str(e.get("fromGate")), num(e.get("lagDays")) or 0] for e in edges if e.get("toGate") == g.get("id")),
             "kpis": {flat(k.get("id")): {"name": _v(k, "name"), "direction": _v(k, "direction"), "target": k.get("target"), "unit": _v(k, "unit"),
-                                   "type": _v(k, "targetType"), "linked": _linked(k), "parent": k.get("linkParent"), "local": str(k.get("localName") or "").strip() and k.get("localName")}
+                                   "type": "" if k.get("follow") else _v(k, "targetType"), "reads": _reads(k),
+                                   "linked": _linked(k), "parent": k.get("linkParent"), "local": str(k.get("localName") or "").strip() and k.get("localName")}
                      for k in kpis if k.get("hostType") == "stageGate" and k.get("hostId") == g.get("id")}}
     krs = {}
     for r in rows(doc, "keyResults"):
@@ -394,12 +434,12 @@ def plan_of(doc, obj_id):
         krs[r.get("id")] = {
             "statement": _v(r, "statement"), "type": _v(r, "trackingType", "kpi"),
             "kpis": {flat(k.get("id")): {"name": _v(k, "name"), "direction": _v(k, "direction"), "target": k.get("target"), "unit": _v(k, "unit"),
-                                   "type": _v(k, "targetType"), "linked": _linked(k)}
+                                   "type": "" if k.get("follow") else _v(k, "targetType"), "reads": _reads(k), "linked": _linked(k)}
                      for k in kpis if k.get("hostType") == "keyResult" and k.get("hostId") == r.get("id")},
             "steps": {flat(x.get("id")): {"name": _v(x, "name"), "due": _iso(x["due"]) if num(x.get("due")) is not None else _v(x, "due"),
                                     "weight": None if x.get("weight") in (None, "") else x["weight"]}
                       for x in rows(r, "steps")}}
-    return {"sets": sets, "gates": gates, "krs": krs}
+    return {"sets": sets, "gates": gates, "krs": krs, "portal": _portal_of(doc, obj_id)}
 
 
 def tidied(doc):
@@ -433,7 +473,7 @@ def _loose(doc, obj_id):
 # ---- an objective's records in its division's document (rdcore.js objectiveData) ----------------------------------------
 MINE = ("keyResults", "kpis", "stageGates", "tasks", "boards", "risks", "catchupPlans", "stageGateSets", "assumptions", "issues",
         "dependencies", "planVersions")
-MAPS = ("gateMode", "etbTrees", "raidSeq")
+MAPS = ("gateMode", "etbTrees", "raidSeq", "portal")
 
 
 def obj_of(doc, path, other=None):
@@ -553,14 +593,14 @@ COVERS = ("stageGateSets", "stageGates", "kpis", "stageGateEdges", "keyResults")
 def covered(old, new, obj_id, changes):
     """Of one objective's changes, those its lock covers: each is tried alone, on the document before it and taken back
     from the one after it, and counts when either way the plan the lock keeps would differ."""
-    part = lambda d: {k: [x for x in rows(d, k)] for k in COVERS}   # noqa: E731
+    part = lambda d: dict({k: [x for x in rows(d, k)] for k in COVERS}, portal=dict(d["portal"]) if isinstance(d.get("portal"), dict) else {})   # noqa: E731
     a, b = part(tidied(old)), part(tidied(new))
     pa, pb = _loose(a, obj_id), _loose(b, obj_id)
     if pa == pb:
         return []
     out = []
     for c in changes:
-        if c["path"][0] not in COVERS:
+        if c["path"][0] not in COVERS and (c["path"][0] != "portal" or len(c["path"]) < 2):
             continue
         for base, plan0, v, gone in ((a, pa, c["to"], c["op"] == "del"), (b, pb, c["from"], c["op"] == "add")):
             d = dict(base)
@@ -587,11 +627,55 @@ def _copied(v, path):
     return c
 
 
+def _analyzed(who, sample, look):
+    """Whether this person analyzed or claimed a sample in the portal. True when the list can't be read here: the pages say
+    no first, and this file is the more lenient of the two."""
+    index = look("analysis")
+    runs = index.get("runs") if isinstance(index, dict) else None
+    if not isinstance(runs, list):
+        return True
+    me = low((who or {}).get("email"))
+    for e in runs:
+        if isinstance(e, dict) and e.get("sample_name") == sample:
+            by = [low(x) for x in e.get("by") or [] if isinstance(x, str)] + [low(c.get("e")) for c in e.get("claims") or [] if isinstance(c, dict)]
+            if me in by:
+                return True
+    return False
+
+
+def _portal(c, who, look):
+    """Whether a change is one of what an objective takes from the portal that this person, not its owner or lead, may not make."""
+    p = c["path"]
+    if p[0] == "portal":
+        if len(p) > 2 and p[2] == "left":
+            names = [p[3]] if len(p) > 3 else [n for v in (c["from"], c["to"]) if isinstance(v, dict) for n in v]
+            return not all(_analyzed(who, n, look) for n in names)
+        return True
+    if p[0] == "stageGates" and len(p) > 2 and p[2] == "ownSamples":
+        return True
+    if p[0] != "kpis":
+        return False
+    if len(p) == 2:
+        return c["op"] == "add" and bool((c["to"] or {}).get("follow"))
+    return p[2] == "follow"
+
+
 # versions a page writes by itself: the plan as a lock found it, and what orders changed in a locked plan
 BY_ITSELF = ("lock", "orders")
 
 
+def sided(old, new):
+    """The two sides of a save, each with the portal's rules when either has any: the first one a document gets is then a
+    change of its objective's, not of the document as a whole."""
+    if isinstance(new.get("portal"), dict) and "portal" not in old:
+        old = dict(old, portal={})
+    if isinstance(old.get("portal"), dict) and "portal" not in new:
+        new = dict(new, portal={})
+    return old, new
+
+
 def _division(name, old, new, who, look, day, found):
+    old, new = sided(old, new)
     plan = look("portfolio") or {}
     div = re.sub(r"^(EXEC|BIZ)-", "", name)
     if is_top(who) and not ended_in(old):
@@ -627,14 +711,18 @@ def _division(name, old, new, who, look, day, found):
             continue
         if is_top(who):
             continue
-        mine = owner_or_lead(who, o, plan)
+        mine, held = owner_or_lead(who, o, plan), []
         if not mine and o is not None and locked(plan, o, day, oid in closed):
-            for c in covered(old, new, oid, changes):
-                if not (_from_order(old, c["path"]) or _from_order(new, c["path"])):
-                    found.add("lock", oid, c["path"])
+            held = [c for c in covered(old, new, oid, changes) if not (_from_order(old, c["path"]) or _from_order(new, c["path"]))]
+            for c in held:
+                found.add("lock", oid, c["path"])
             for c in changes:
                 if c["path"][0] == "planVersions" and not (c["op"] == "add" and len(c["path"]) == 2 and (c["to"] or {}).get("kind") in BY_ITSELF):
                     found.add("lock", oid, c["path"])
+        if not mine:
+            for c in changes:
+                if c not in held and _portal(c, who, look):
+                    found.add("portal", oid, c["path"])
         for c in changes:
             if c["path"][0] != "kpis" or len(c["path"]) < 2 or (len(c["path"]) > 2 and c["path"][2] in ("final", "pullNote")):
                 continue
@@ -745,7 +833,7 @@ def may_be(rule, obj, name, look, users, old, new):
         return []
     if rule == "approve":
         return approvers_of((new.get("orders") or {}).get(obj) or {}, plan, users)
-    if rule in ("lock", "end", "track") or (rule == "parent" and (plan.get("okrLinks") or {}).get("owners")):
+    if rule in ("lock", "end", "track", "portal") or (rule == "parent" and (plan.get("okrLinks") or {}).get("owners")):
         test = lambda u: owner_or_lead(u, o, plan)   # noqa: E731
     elif rule == "pull":
         test = lambda u: is_top(u) or leads(u, div, plan)   # noqa: E731

@@ -140,7 +140,7 @@ if (APP === 'plan') {
   s.step('what the broker would refuse, and turning the rules on', () => {
     s.click('~Would be refused'); s.eq('two, with the rule', rows().map((r) => [r.name, r.rule]), [['Priya Natarajan', 'Order processes are for Sales leads, the CTO and the CEO.'], ['Not signed in', 'The page wasn’t signed in to the Hub.']]);
     s.click('Settings'); s.eq('Settings', [s.vals.act.settings.head, s.vals.act.settings.count], ['On trial since Oct 1', '1,204 saves checked. 2 would have been refused.']);
-    s.click('key:act.rulesOpen'); s.eq('twelve rules', s.vals.act.rules.rows.length, 12);
+    s.click('key:act.rulesOpen'); s.eq('thirteen rules', s.vals.act.rules.rows.length, 13);
     s.click('key:act.rulesSee'); s.eq('to those two', [s.c.state.tab, A().ref, rows().length], ['activity', true, 2]);
     s.click('Settings'); s.click('key:act.rulesOpen'); s.click('key:act.rulesGo'); s.ok(s.has('Turn the rules on?'), 'asked first'); s.click('Turn them on');
     s.eq('on', [s.vals.act.rules.head, s.vals.act.rules.count, s.vals.act.rules.goLabel], ['On since today, turned on by Corey Staller', '0 saves checked. None was refused.', 'Back to the trial']);

@@ -1,0 +1,13 @@
+<sc-if value="{{port.mine}}" hint-placeholder-val="{{false}}">
+<section class="panel pt-mine" aria-label="Your portal samples" data-k="pt-mine">
+  <div class="ph"><h2 class="h2">Your portal samples</h2><span class="cnt">{{port.mine.count}}</span><span class="sub">{{port.mine.sub}}</span></div>
+  <div role="list"><sc-for list="{{port.mine.rows}}" as="pr" hint-placeholder-count="6">
+    <div class="{{pr.cls}}" role="listitem" data-k="{{pr.k}}">
+      <span class="pt-mn"><span class="pt-nm">{{pr.name}}</span><sc-if value="{{pr.isNew}}" hint-placeholder-val="{{false}}"><span class="tag pt-new">New</span></sc-if><span class="sub">Tested {{pr.day}}</span></span>
+      <span class="{{pr.stCls}}"><span class="dot"></span>{{pr.st}}</span>
+      <span class="pt-mw"><sc-if value="{{pr.hasObj}}" hint-placeholder-val="{{true}}"><button data-help="port.mineGo" class="lnk ink" type="button" aria-label="{{pr.goAria}}" onClick="{{pr.go}}">{{pr.obj}}</button></sc-if><span class="pt-mwy">{{pr.say}}</span></span>
+      <span class="pt-ma"><sc-if value="{{pr.hasAct}}" hint-placeholder-val="{{false}}"><button data-help="port.addBuild" class="btn xs" type="button" aria-label="{{pr.actAria}}" onClick="{{pr.onAct}}">{{pr.act}}</button></sc-if></span>
+    </div></sc-for></div>
+  <sc-if value="{{port.mine.hasMore}}" hint-placeholder-val="{{true}}"><div class="pt-mf"><button data-help="port.mineMore" class="lnk" type="button" onClick="{{port.mine.toggle}}">{{port.mine.more}}</button></div></sc-if>
+</section>
+</sc-if>

@@ -156,7 +156,7 @@ function povObjTile(C, ctx, o, casc) {
     id: o.id, name: o.statement || o.id, sub: sub, subCls: dl != null && dl < 0 && !es ? 'sub tx-bad' : 'sub',
     hasSlip: slip != null && slip > 0, slip: slip != null && slip > 0 ? F.plural(slip, 'day') + ' slip' : '',
     hasEnd: !!es, endText: es ? RD.endWord(es) : '', endCls: 'st ' + F.tone(es ? F.endTone(es, 'bad') : 'ok'),
-    stCls: 'st ' + F.tone(t), word: PLAN.word(b), score: F.score(score), scoreCls: 'pov-score tx-' + t,
+    stCls: 'st ' + F.tone(t), word: PLAN.word(b), score: F.score(score), scoreCls: 'pov-score tx-' + t, tr: TR.rec(C) ? TR.tile(C, o, score) : null,
     krs: povKrRows(o.id, doc, ctx.pool, em), hasKrs: (doc.keyResults || []).some((k) => k.objectiveId === o.id),
     pct: score == null ? '0%' : F.score(K.clamp(score, 0, 100)) + '%',
     fill: 'width: ' + (score == null ? 0 : Math.round(K.clamp(score, 0, 100))) + '%', fillCls: 'fill ' + F.tone(t),
@@ -201,6 +201,7 @@ function povDivCard(C, ctx, d, casc) {
   return {
     id: d.id, name: d.name || d.id, score: F.score(overall), scoreCls: 'pov-big tx-' + t, stCls: 'st ' + F.tone(t), word: PLAN.word(RD.band(overall)),
     qs: qCells, hasQs: qCells.length > 0, noQs: !qCells.length,
+    tr: ((C.vmOf('trend').ov || {}).div || {})[d.id] || null,   // its line for the quarter (mods/trend, December 23)
     meta: F.plural(nObj, 'objective') + ', ' + F.plural(nMs, 'milestone'),
     hasTent: !!tentLine, tent: tentLine,
     mix: povMix(povCounts(P, d.id, em)),
@@ -444,6 +445,7 @@ MODS.pov = {
       units.push({
         id: uid || 'unassigned', name: label, hasScore: uid != null, score: F.score(us), scoreCls: 'pov-uscore tx-' + PLAN.tone(RD.band(us)),
         stCls: 'st ' + F.tone(PLAN.tone(RD.band(us))), word: PLAN.word(RD.band(us)),
+        tr: uid == null ? null : ((C.vmOf('trend').ov || {}).unit || {})[uid] || null,
         divs: dvs.map((d) => povDivCard(C, ctx, d, casc))
       });
     };

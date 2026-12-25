@@ -525,6 +525,7 @@ function krDuplicate(C, ctx, krId) {
   const mayCopy = (k) => typeof PULL === 'undefined' || !src0 || (PULL.isOrders && PULL.isOrders(k) ? PULL.canOrders(C, src0.objectiveId) : PULL.isLeaderOfObj(C, src0.objectiveId));
   const leftIds = (krDocOf(C, ctx, ctx.docKey).kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId && k.pull && !mayCopy(k)).map((k) => k.id);
   const leftPulled = leftIds.length;
+  const typed = (krDocOf(C, ctx, ctx.docKey).kpis || []).filter((k) => k && k.hostType === 'keyResult' && k.hostId === krId && k.follow).length;
   const ok = C.mutate((D) => {
     const doc = krDocOf(C, ctx, ctx.docKey);
     const kr = (doc.keyResults || []).find((k) => k.id === krId);
@@ -546,12 +547,13 @@ function krDuplicate(C, ctx, krId) {
     (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === krId && leftIds.indexOf(k.id) < 0).forEach((k) => {
       const kid = RD.allocId('kpi', kr.objectiveId, doc.kpis.map((x) => x.id));
       const nk = Object.assign(K.clone(k), { id: kid, hostId: id });
+      if (nk.follow) { nk.wasFollow = nk.follow; delete nk.follow; }   // the copy starts unmeasured: what it reads of the portal is set under Samples (mods/port)
       delete nk.current;              // a measured value belongs to the key result it was measured on
       if (nk.pull) { const v = C.viewer ? C.viewer() : null; nk.pull.by = v ? v.email : ''; nk.pull.at = C.now(); }
       doc.kpis.push(nk);
     });
     newId = id;
-  }, { msg: leftPulled ? 'Key result duplicated. ' + (leftPulled === 1 ? 'Its pulled KPI stays' : 'Its ' + leftPulled + ' pulled KPIs stay') + ' with the original: leads, the CTO and the CEO add those.' : 'Key result duplicated.' });
+  }, { msg: leftPulled ? 'Key result duplicated. ' + (leftPulled === 1 ? 'Its pulled KPI stays' : 'Its ' + leftPulled + ' pulled KPIs stay') + ' with the original: leads, the CTO and the CEO add those.' : 'Key result duplicated.' + (typed ? ' What its KPIs read of the portal is set under Samples.' : '') });
   if (!ok || !newId) return null;
   C.setState({ kr_open: Object.assign({}, C.state.kr_open, { [newId]: true }), kr_cell: null });
   KR.openEditor(C, ctx, newId);
@@ -581,6 +583,7 @@ function krDraftKpi(k, pool, doc) {
     pulled: !!(k && k.pull),          // pulled from other work (mods/pull): shown here, edited from the KPI table
     fromOrders: !!(k && k.pull && typeof PULL !== 'undefined' && PULL.isOrders && PULL.isOrders(k)),   // reads the customer orders
     wasRange: range,
+    follow: k && k.follow && !k.final ? 'Reads ' + RD.portal.whatText(k.follow) + ' from the Analysis Portal, ' + RD.portal.howText(k.follow, false) + '. That is set under Samples.' : '',   // mods/port
     reads: k ? ((doc && doc.kpiUpdates) || []).filter((u) => u.kpiId === k.id).length : 0
   };
 }
@@ -732,7 +735,7 @@ function krSheetKpis(C, ctx, d, doc, objId, pool) {
       nameVal: k.name, onName: C.bindDraftPath(P + 'name'),
       unit: k.kpiUnit, onUnit: C.bindDraftPath(P + 'kpiUnit'),
       types: [['demonstration', 'Demonstration'], ['statistical', 'Statistical'], ['binary', 'Binary']].map((x) => ({ label: x[1], on: k.kpiType === x[0] ? 'true' : 'false', pick: () => C.setDraftPath(P + 'kpiType', x[0]) })),
-      isStat: isStat, notBin: !isBin,
+      isStat: isStat && !k.follow, notBin: !isBin, follow: k.follow || '', typed: !k.follow,
       readCount: k.kpiReadCount, onReadCount: C.bindDraftPath(P + 'kpiReadCount'),
       readCountCls: krBad(krParse(k.kpiReadCount)) ? 'in bad' : 'in',
       stat: k.kpiStatistic, statOpts: KR_STATS.map((x) => ({ v: x[0], label: x[1] })), onStat: C.bindDraftPath(P + 'kpiStatistic'),
@@ -981,8 +984,8 @@ function krSave(C, ctx, thenLink) {
         }
         keep[pk.id] = 1;
         pk.name = String(row.name || '').trim() || kr.statement;
-        pk.targetType = row.kpiType;
-        if (row.kpiType === 'binary') {
+        if (!pk.follow) pk.targetType = row.kpiType;   // how one that follows the portal reads its samples is set under Samples
+        if (row.kpiType === 'binary' && !pk.follow) {
           pk.direction = null; pk.target = null; pk.unit = null;
           delete pk.statistic; delete pk.readCount; delete pk.readsFrom; delete pk.rangeSpec;
         } else {
@@ -999,6 +1002,7 @@ function krSave(C, ctx, thenLink) {
             delete pk.rangeSpec;
           }
           pk.unit = row.kpiUnit || null;
+          if (pk.follow) return;
           if (row.kpiType === 'statistical') {
             pk.statistic = row.kpiStatistic || 'average';
             const rc = krParse(row.kpiReadCount);

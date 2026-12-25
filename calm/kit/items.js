@@ -400,7 +400,8 @@ const ITEMS = (function () {
     else word = F.bandWord(tn);
     const line = sc == null ? (krs.length ? 'None of its ' + F.plural(krs.length, 'key result') + ' has a score yet' : 'No key results yet')
       : 'Mean of ' + F.plural(krs.length, 'key result') + (raw != null ? ' · ' + Math.round(raw) + ' without the partial discount' : '');
-    parts.push(part.score(F.score(sc), stTone, word, [line]));
+    const since = typeof TR !== 'undefined' ? TR.hover(C, o, sc) : '';   // December 23: its change since last week (mods/trend)
+    parts.push(part.score(F.score(sc), stTone, word, since ? [line, since] : [line]));
     if (o.plannedStart != null && o.plannedEnd != null) {
       const span = Math.max(1, o.plannedEnd - o.plannedStart);
       const atDay = es && es.endedDay != null ? es.endedDay : td;

@@ -112,7 +112,7 @@ function mineDayOf(v) {
   return F.fromIso(String(v).trim().slice(0, 10));
 }
 function mineBlankDoc() {
-  return { keyResults: [], kpis: [], kpiUpdates: [], stageGateSets: [], stageGates: [], stageGateEdges: [], tasks: [], boards: [], risks: [], planVersions: [], catchupPlans: [], objectiveState: [], gateMode: {}, chainGatesByDate: {}, etbTrees: {} };
+  return { keyResults: [], kpis: [], kpiUpdates: [], stageGateSets: [], stageGates: [], stageGateEdges: [], tasks: [], boards: [], risks: [], planVersions: [], catchupPlans: [], objectiveState: [], gateMode: {}, chainGatesByDate: {}, etbTrees: {}, portal: {} };
 }
 /* quarters: "2026Q4" (the suite's own) and "Q4 2026"-style labels */
 function mineParseQ(q) {
@@ -436,9 +436,9 @@ const MINE = (function () {
   }
   /* is a reading due on this KPI? (R4-2) A stage-gate's target when the gate is overdue and the target unmet, or a
      statistical KPI with samples still to come once its sampling has started (a partial check-in; one with no
-     readings yet waits for its work to start); a pulled KPI takes no readings. -> { tone, text } or null */
+     readings yet waits for its work to start); a pulled KPI takes no readings, nor one that follows the portal. -> { tone, text } or null */
   function due(k, P, em, doc, today, gateLabel) {
-    if (!k || k.pull) return null;
+    if (!k || k.pull || k.follow) return null;
     const pp = RD.kpiScoreParts(k, P, em);
     if (k.hostType === 'stageGate') {
       const g = ((doc && doc.stageGates) || []).find((x) => x && x.id === k.hostId);
@@ -988,7 +988,7 @@ function mineRowBase(o) {
     name: '', hasSub: false, sub: '', hist: null,
     hasDate: false, date: '', hasDateSub: false, dateSub: '',
     hasOwners: false, owners: [],
-    hasScore: false, score: '',
+    hasScore: false, score: '', tr: null,   /* tr: the change under it since last week (mods/trend) */
     hasStatus: false, stCls: 'pill', stWord: '', stDone: false,
     pBar: false, barCls: 'fill', barStyle: 'width: 0%', hasTick: false, tickStyle: '', barAria: '',
     pSeg: false, segs: [], segAria: '',
@@ -1084,7 +1084,7 @@ function mineProjNode(C, ctx, g) {
     Object.assign(row, {
       name: init.name || init.id, sub: [RD.initParentOf(P, init) ? 'Under ' + (RD.initParentOf(P, init).name || '') : divName, win].filter(Boolean).join(', '),
       date: ms ? F.dayAuto(ms.plannedDate, td) : '', dateSub: ms ? 'Next milestone: ' + (ms.name || ms.id) + (RD.msInInit(ms, init.id) ? '' : ', in ' + mineInitName(P, RD.msInitIds(ms).find((x) => br[x]))) : '',
-      score: F.score(sc), hasScore: sc != null,
+      score: F.score(sc), hasScore: sc != null, tr: init && init.id ? TR.small(C, 'i:' + init.id, sc) : null,
       pBar: true, barCls: 'fill ' + F.tone(b.tone === 'none' ? 'none' : b.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
       barAria: sc == null ? 'No score yet' : (byT ? 'Target score ' : 'Score ') + F.score(sc) + ', ' + b.word.toLowerCase() + (byT && ISCORE.pace(ip) ? ', ' + ISCORE.pace(ip) : ''),
       hasTick: byT && ip.elapsed != null, tickStyle: byT && ip.elapsed != null ? 'left: ' + Math.round(ip.elapsed) + '%' : ''
@@ -1205,7 +1205,7 @@ function mineObjNode(C, ctx, ent) {
     /* the end date; before it starts, the start date */
     date: !es && ps != null && td < ps ? F.dayAuto(ps, td) : pe != null ? F.dayAuto(pe, td) : '—', hasDate: true, dateSub: dateSub, hasDateSub: !!dateSub,
     owners: mineAvatars(C, RD.ownersOf(o)),
-    score: F.score(sc), hasScore: sc != null && !es,
+    score: F.score(sc), hasScore: sc != null && !es, tr: es ? null : TR.small(C, 'o:' + o.id, sc),
     pBar: true, barCls: 'fill ' + F.tone(sc == null ? 'none' : w.tone), barStyle: 'width: ' + (sc == null ? 0 : Math.round(minePct(sc))) + '%',
     hasTick: used != null, tickStyle: used != null ? 'left: ' + used + '%' : '',
     barAria: (sc == null ? 'No score yet' : 'Score ' + F.score(sc)) + (used != null ? ', ' + Math.round(used) + '% of the time used' : '')
@@ -1306,7 +1306,7 @@ function mineKrNode(C, ctx, ent, octx, it, P) {
   const row = {
     hasTid: !!r.tid, tid: r.tid || '', name: r.name, sub: r.sub, hasSub: !!r.sub,
     date: r.date, hasDate: !!r.date, dateSub: r.dateSub, hasDateSub: !!r.dateSub,
-    score: att == null ? '' : F.score(att), hasScore: att != null,
+    score: att == null ? '' : F.score(att), hasScore: att != null, tr: TR.small(C, 'k:' + kr.id, att),
     pLine: true, lineCls: r.barCls, lineStyle: r.barStyle, lineTick: !!r.hasTick, lineTickStyle: r.tickStyle || '', lineAria: r.barAria || ''
   };
   mineStatus(row, MINE_REVIEW_TONE[it.status] || 'none', REVIEW.STATUS[it.status] ? REVIEW.STATUS[it.status].label : '');
@@ -2059,6 +2059,7 @@ function mineScoreVM(C, ctx, R, dueCount, clock) {
     leftText: F.plural(left.length, 'tentative or dropped objective') + ' left out until committed in Planning',
     zones: zones,
     zoneKey: zoneKey,
+    ...TR.mean(C, scored, mu),
     dots: dots,
     /* the time elapsed, its mark and its label under the line (kept inside it at the ends) */
     mark: clock ? { style: 'left: ' + clock.e.toFixed(1) + '%', lcls: 'mine-mlbl' + (clock.e < 8 ? ' at-l' : clock.e > 92 ? ' at-r' : ''), label: el + '% elapsed', title: el + '% of ' + clock.label + ' elapsed' } : null,
@@ -2130,12 +2131,13 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
   });
   const fold = C.state.mine_tl || {};
   const foldFirst = R.length > MINE_TL_FOLD;
-  /* "N days behind" beside a bar: after it where there's room, else before it, else on its end */
-  const slipAt = (s0, e0) => {
-    const a = x(s0), b = x(e0);
+  /* "N days behind" beside a bar: after it where there's room, else before it, else on its end; clear of a gate (days: gs)
+     that falls outside the bar (December 23: it was written over one passed before the planned start) */
+  const slipAt = (s0, e0, gs) => {
+    const a = Math.min.apply(null, [x(s0)].concat((gs || []).map((d) => x(d) - 1))), b = Math.max.apply(null, [x(e0)].concat((gs || []).map((d) => x(d) + 1)));
     if (b <= 84) return { style: 'left: ' + (b + 1).toFixed(2) + '%', on: false };
     if (a >= 16) return { style: 'right: ' + (100 - a + 1).toFixed(2) + '%', on: false };
-    return { style: 'right: ' + (100 - b + 1).toFixed(2) + '%', on: true };
+    return { style: 'right: ' + (100 - x(e0) + 1).toFixed(2) + '%', on: true };
   };
   const slipCls = (days, at) => 'mine-slip ' + (days > MINE_ALARM ? 'tx-bad' : 'tx-warn') + (at && at.on ? ' on-bar' : '');
   const rows = [];
@@ -2160,6 +2162,7 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
     const fc = e.ent.full && !e.ended && e.wf != null;
     /* "N days behind" goes after the forecast when the forecast runs past the window, clear of its mark */
     const endAt = hasBar && fc && e.wf > pe ? e.wf : pe;
+    const gateDays = !e.ent.full ? [] : e.gates.map((gt) => (gt.actualDate != null ? gt.actualDate : gt.plannedDate)).filter((d) => d != null);
     const n = e.ent.tiles.length + e.ent.exps.length;
     const state = e.ent.full ? e.pw.word.toLowerCase() + (e.sc != null && !e.ended ? ', ' + Math.round(e.sc) : '')
       : 'only your ' + F.list([e.ent.tiles.length ? F.plural(e.ent.tiles.length, 'tile') : '', e.ent.exps.length ? F.plural(e.ent.exps.length, 'experiment') : '']) + (n === 1 ? ' is' : ' are') + ' in view';
@@ -2177,8 +2180,8 @@ function mineTimelineVM(C, ctx, R, A, clock, fx) {
       gates: gates,
       hasFc: fc, fcStyle: fc ? 'left: ' + at(e.wf) : '', fcTitle: fc ? 'Forecast finish ' + F.dayAuto(e.wf, td) : '',
       hasSlip: !!slip, slip: slip ? F.plural(slip, 'day') + ' behind' : '',
-      slipCls: slipCls(slip, slip && hasBar ? slipAt(ps, endAt) : null),
-      slipStyle: !slip ? '' : hasBar ? slipAt(ps, endAt).style : 'left: ' + ((fc ? x(e.wf) : x(td)) + 1).toFixed(2) + '%'
+      slipCls: slipCls(slip, slip && hasBar ? slipAt(ps, endAt, gateDays) : null),
+      slipStyle: !slip ? '' : hasBar ? slipAt(ps, endAt, gateDays).style : 'left: ' + ((fc ? x(e.wf) : x(td)) + 1).toFixed(2) + '%'
     });
   };
   /* a group's row, then (open) its groups or its objectives. Past MINE_TL_FOLD objectives the last level starts

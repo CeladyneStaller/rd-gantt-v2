@@ -30,6 +30,51 @@ at November's size. Every night's copy is kept for 30 nights, then each month's 
 - **Without the page:** download a copy there, or with `railway volume files download /backups/2026-12-23.zip
   ./2026-12-23.zip`. Unzip it and run `python ops/backup_docs.py --restore DIR` (what it would do), then with `--yes`.
 
+## Scores over time (December 23, 2026)
+
+Every score as each night ended, for the lines in Planning, Execution, Sales and My Projects. Minutes after a night's
+copy is taken, `score_routes.py` works its scores out with `rdcore.js`, the engine the pages load, and keeps them in
+`scores.db` on the volume: about 2 KB a night, for good. What is kept: `score_store.py`. How the engine runs here:
+`score_engine.py` (a process of its own for each night, through the `quickjs-ng` package in `requirements.txt`).
+
+- **Turning it on:** nothing to set. It needs the volume and the nightly backups above. `/health` says
+  `scores: {on: true, nights: 1, last: "2026-12-22", failed: false}` about 3 minutes after a deploy: the last night that
+  ended, from its copy, and any older copy still there. `on: false` says why in `why`; the pages then draw no lines.
+- **A night's numbers never change.** A target edited or a rule changed later moves today's score, not last month's. So
+  a change to the engine that moves scores shows in the lines as a step on the day it is deployed.
+- **A night that fails** is tried again after 10, 20, 40 and then every 60 minutes, for as long as its copy lasts.
+  `/health` says `failed: true`, and Planning's Overview names the night.
+- **`rdcore.js` here and in the repo root must be the same file** (`build.py` copies it): deploy both together, or the
+  night's number and the page's won't agree.
+- **Nights from before the copies began**, from folders made with `ops/backup_docs.py`:
+  `railway run python ops/score_backups.py backup-20261015-092941 backup-20261109-164311` says which nights they stand
+  for; with `--yes` it adds them. A night that is there already stays as it is.
+
+## Objectives that follow the Analysis Portal (December 23, 2026)
+
+An objective in Execution can follow the portal: every sample its people analyze in its quarter gives its values to the
+KPIs that follow it. When the portal stores a sample, or someone claims, corrects or removes one, the portal's server says
+so with `POST /portal/samples`. The broker then works out which samples count and what each KPI and stage-gate reads, with
+`rdcore.js`, the engine the pages load, and writes it as readings: one more version of the division's document, which open
+pages pick up like anyone's. The answer says what each sample counts toward, for the line the portal shows under it.
+The route and the runs: `portal_routes.py`. How the engine runs here: `score_engine.py`.
+
+- **Turning it on:** nothing new to set. It needs `ANALYSIS_INDEX_BIN`, the portal's list, which Connect data reads too, and
+  `SIGNIN_TOKEN`, the secret the portal's sign-in already shares with this service. `/health` says
+  `portal: {on: true, tells: true, follow: 2, last: "…", failed: null}`: `follow` is how many objectives follow it, `tells`
+  whether the portal can say when a sample is stored. `on: false` says why in `why`.
+- **It also runs by itself:** a moment after a page saves something the samples depend on, after a deploy, and at 09:00 UTC
+  every night, before the copy. So a sample the portal couldn't tell of (its server restarting, or a portal from before
+  December 23) is in by the next morning. A run with nothing to change writes nothing.
+- **A list it can't read changes nothing.** One that is empty, or from a portal this broker doesn't know, never takes a
+  sample out. `/health` says why in `failed`, and it is tried again after 10, 20, 40 and then every 60 minutes.
+- **The portal packs its list** once it is large (`packed`, gzip in base64). Since December 23 this broker unpacks it, for
+  the pages too: before, Connect data found only the samples beside the packed ones.
+- **Who may:** the objective's owners, its division's lead, the CTO and the CEO set what follows and how. Whoever analyzed or
+  claimed a sample may leave it out too (`activity_rules.py`, the rule `portal`; in a locked plan, `lock`).
+- **In the history** such a change is the Analysis Portal's, by whoever analyzed the sample.
+- **`rdcore.js` here and in the repo root must be the same file,** as for the scores.
+
 ## Who changed what, and who may (December 22, 2026)
 
 Every save (`PUT /state/{doc}`) carries the person's Hub sign-in as `X-Hub-Session`. The broker reads who that is in the

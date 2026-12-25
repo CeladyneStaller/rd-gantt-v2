@@ -403,7 +403,7 @@ apps.forEach((a) => eq('modules of ' + a + ' as in its app.json', U.APP_MODS[a],
 const shellSrc = (a) => fs.readFileSync(path.join(ROOT, 'apps', a === 'sales' ? 'exec' : a, 'shell.js'), 'utf8');
 const execTabs = /const SHELL_TABS = \[([\s\S]*?)\]\.concat/.exec(shellSrc('exec'))[1].match(/\['([a-z]+)', '([^']+)'\]/g).map((x) => x.match(/'([a-z]+)', '([^']+)'/).slice(1));
 eq('Execution\'s tabs as in its shell', U.TABS.exec, execTabs.concat([['exp', 'Experiments']]));
-eq('Sales\' tabs: no Experiments', U.TABS.sales, execTabs);
+eq('Sales\' tabs: no Samples, no Experiments', U.TABS.sales, execTabs.filter((t) => t[0] !== 'samples'));
 eq('Planning\'s tabs as in its shell, and Activity, which only the CTO and the CEO have', U.TABS.plan, JSON.parse(/const PLAN_TABS = (\[.*?\]);/.exec(shellSrc('plan'))[1].replace(/'/g, '"')).concat([JSON.parse(/PLAN_TABS\.concat\(\[(\[.*?\])\]\)/.exec(shellSrc('plan'))[1].replace(/'/g, '"'))]));
 const kinds = JSON.parse(/const OA_KINDS = (\[.*?\]);/.exec(shellSrc('orders'))[1].replace(/'/g, '"'));
 eq('Orders\' type pages are tabs', kinds.every((k) => U.TABS.orders.some((t) => t[0] === k)), true);

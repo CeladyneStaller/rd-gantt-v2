@@ -1,0 +1,20 @@
+<!-- Planning's Overview: this quarter's objectives whose score changed, what goes down first (mods/trend) -->
+<sc-if value="{{trend.ov.moved}}" hint-placeholder-val="{{true}}">
+<section class="panel" aria-label="{{trend.ov.moved.title}}" data-k="tr-moved">
+  <div class="ph"><h2 class="h2">{{trend.ov.moved.title}}</h2><span class="sub">{{trend.ov.moved.sub}}</span></div>
+  <sc-if value="{{trend.ov.moved.none}}" hint-placeholder-val="{{false}}"><div class="empty">{{trend.ov.moved.noneText}}</div></sc-if>
+  <sc-for list="{{trend.ov.moved.rows}}" as="r" hint-placeholder-count="4">
+    <div class="tr-row" data-k="mv-{{r.id}}">
+      <!--@include mods/trend/part-delta.html AT=r.d-->
+      <span class="tr-name"><sc-if value="{{r.link}}" hint-placeholder-val="{{true}}"><button data-help="trend.row" data-hid="{{r.id}}" class="lnk ink strong" type="button" data-item="{{r.item}}" onClick="{{r.open}}">{{r.name}}</button></sc-if><sc-if value="{{!r.link}}" hint-placeholder-val="{{false}}"><span class="strong">{{r.name}}</span></sc-if><span class="sub">{{r.sub}}</span></span>
+      <!--@include mods/trend/part-spark.html AT=r.spark CLS=in-row SAY=r.d.title-->
+      <span class="tr-ch"><sc-if value="{{r.was}}" hint-placeholder-val="{{true}}"><span class="sub num">{{r.was}} to</span> </sc-if><span class="{{r.scoreCls}}">{{r.score}}</span></span>
+      <span class="tr-why"><sc-if value="{{r.first}}" hint-placeholder-val="{{false}}"><span>{{r.why}}</span></sc-if><sc-for list="{{r.krs}}" as="k" hint-placeholder-count="1"><span class="tr-kr"><span class="tr-krn" title="{{k.name}}">{{k.name}}</span><span class="{{k.cls}}">{{k.ch}}</span><sc-if value="{{k.hasWhy}}" hint-placeholder-val="{{false}}"><span class="sub">{{k.why}}</span></sc-if></span></sc-for><sc-if value="{{r.hasMore}}" hint-placeholder-val="{{false}}"><span class="sub">{{r.more}}</span></sc-if></span>
+    </div>
+  </sc-for>
+  <sc-if value="{{trend.ov.moved.hasStill}}" hint-placeholder-val="{{true}}">
+    <div class="tr-still" data-k="tr-still"><span class="strong">No change</span><ul><sc-for list="{{trend.ov.moved.still}}" as="r" hint-placeholder-count="2"><li><sc-if value="{{r.link}}" hint-placeholder-val="{{true}}"><button data-help="trend.row" data-hid="{{r.id}}" class="lnk ink" type="button" data-item="{{r.item}}" onClick="{{r.open}}">{{r.name}}</button></sc-if><sc-if value="{{!r.link}}" hint-placeholder-val="{{false}}"><span>{{r.name}}</span></sc-if><span class="sub num">{{r.t}}</span><sc-if value="{{r.long}}" hint-placeholder-val="{{false}}"><span class="pill t-warn">{{r.longText}}</span></sc-if></li></sc-for></ul></div>
+  </sc-if>
+  <sc-if value="{{trend.ov.moved.hasUnscored}}" hint-placeholder-val="{{false}}"><div class="tr-still" data-k="tr-unscored"><span class="strong">No score</span><span>{{trend.ov.moved.unscoredText}}</span></div></sc-if>
+</section>
+</sc-if>

@@ -31,17 +31,17 @@ const USG = (function () {
   /* the modules each app is built with (apps/<app>/app.json; test/usage_engine.js checks they agree). The portal
      is no calm app: its own repo, no modules */
   const APP_MODS = {
-    exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc', 'act'],
-    sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc', 'act'],
-    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc', 'bak', 'act'],
+    exec: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'step', 'etb', 'initm', 'review', 'okrl', 'xokr', 'plk', 'port', 'qc', 'act', 'trend'],
+    sales: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'raid', 'initm', 'review', 'okrl', 'xokr', 'plk', 'qc', 'act', 'trend'],
+    plan: ['help', 'pov', 'pst', 'ped', 'pgt', 'pex', 'pms', 'ptg', 'plk', 'okrl', 'plyr', 'qc', 'bak', 'act', 'trend'],
     spec: ['help', 'sspec', 'scomp', 'ssub', 'ssrc'],
-    mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk', 'act'],
+    mine: ['help', 'kpi', 'pull', 'kr', 'gates', 'kb', 'ord', 'fmea', 'step', 'etb', 'review', 'plk', 'port', 'act', 'trend'],
     orders: ['help', 'gates', 'ord', 'plk', 'act'],
     portal: []
   };
   /* tab code names (APP_USAGE_TAB in each shell) */
   const TABS = {
-    exec: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log'], ['exp', 'Experiments']],
+    exec: [['overview', 'Overview'], ['krs', 'Key results'], ['samples', 'Samples'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log'], ['exp', 'Experiments']],
     sales: [['overview', 'Overview'], ['krs', 'Key results'], ['gates', 'Stage-gates'], ['kanban', 'Kanban'], ['orders', 'Orders'], ['risks', 'RAID log']],
     plan: [['overview', 'Overview'], ['structure', 'Structure'], ['gantt', 'Gantt'], ['milestones', 'Milestones'], ['activity', 'Activity']],
     mine: [['mine', 'My Projects'], ['owned', 'Owned Projects'], ['team', 'Team Projects']],
@@ -71,7 +71,7 @@ const USG = (function () {
     'mine.settings': 'My Projects settings', 'pms.report': 'Milestone report', 'pex.dlg': 'Export image', 'ped.edit': 'Edit in Structure', 'ped.lineage': 'Lineage',
     'ped.delete': 'Delete in Structure', 'ped.target': 'Edit a target', 'pov.detail': 'Details',
     'ptg.commit': 'Commit a tentative goal', 'ptg.drop': 'Drop a tentative goal', 'ptg.mark': 'Make tentative or reopen',
-    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter', 'bak.list': 'Backups', 'bak.copy': 'Open a backup', 'act.list': 'Who changed what', 'act.rules': 'Who may change what',
+    'okrl.link': 'Link to the objective above', 'qc.close': 'Close a quarter', 'bak.list': 'Backups', 'bak.copy': 'Open a backup', 'act.list': 'Who changed what', 'act.rules': 'Who may change what', 'trend.days': 'Score over time', 'port.rule': 'Follow the portal',
     'plk.rv': 'Revise OKR', 'plk.hist': 'Plan history', 'plk.cmp': 'A plan version, or two compared', 'plk.lock': 'Lock or unlock a plan',
     'help.main': 'Help',
     'sspec.spec': 'Specification', 'sspec.sub': 'Sub-specification', 'sspec.metric': 'Specification metric', 'sspec.link': 'Link a specification metric',
@@ -100,7 +100,9 @@ const USG = (function () {
     { id: 'product-reads-objectives', name: 'Product KPIs read objective KPIs', day: '2026-12-08', kind: 'sheet', key: 'ssrc.pick' },
     { id: 'experiment-writer', name: 'Writing experiments', day: '2026-12-09', kind: 'sheet', key: 'etb.write' },
     { id: 'gantt-export', name: 'Export image (Gantt)', day: '2026-12-11', kind: 'sheet', key: 'pex.dlg' },
-    { id: 'close-quarter', name: 'Close a quarter', day: '2026-12-22', kind: 'sheet', key: 'qc.close' }
+    { id: 'close-quarter', name: 'Close a quarter', day: '2026-12-22', kind: 'sheet', key: 'qc.close' },
+    { id: 'scores-over-time', name: 'Scores over time', day: '2026-12-23', kind: 'sheet', key: 'trend.days' },
+    { id: 'portal-samples', name: 'KPIs that follow the portal', day: '2026-12-24', app: 'exec', kind: 'tab', key: 'samples' }
   ];
 
   /* ---------------------------------------------------------------- days */

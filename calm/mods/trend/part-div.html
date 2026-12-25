@@ -1,0 +1,10 @@
+<!-- a division's score over time, on its sheet (mods/trend) -->
+<sc-if value="{{trend.div}}" hint-placeholder-val="{{true}}">
+<section class="sh-sec" aria-label="Score over time" data-k="tr-div">
+  <div class="tr-hh"><h3>Score over time</h3><span class="seg push" role="group" aria-label="Which score"><sc-for list="{{trend.div.seg}}" as="x" hint-placeholder-count="3"><button data-help="trend.quarter" type="button" data-k="{{x.k}}" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></span></div>
+  <div class="tr-cur"><span class="{{trend.div.cls}}">{{trend.div.score}}</span><!--@include mods/trend/part-delta.html AT=trend.div.d--><span class="sub">{{trend.div.since}}</span></div>
+  <!--@include mods/trend/part-chart.html AT=trend.div.chart CLS=tr-sheet-c-->
+  <sc-if value="{{trend.div.hasMarks}}" hint-placeholder-val="{{false}}"><span class="tr-key"><span class="tr-mk"></span>An objective’s first score, which joins the average</span></sc-if>
+  <!--@include mods/trend/part-rows.html AT=trend.div-->
+</section>
+</sc-if>

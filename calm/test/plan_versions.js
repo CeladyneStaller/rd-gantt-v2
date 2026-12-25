@@ -220,6 +220,30 @@ function checks(RD) {
   eq('a moved gate’s target changes count as retargeted only in the details (the engine counts it moved)', [
     RD.diffPlanSnapshots(s1, s2).moved.map((m) => m.id), RD.diffPlanSnapshots(s1, s2).retargeted.map((g) => g.id)], [['G2'], ['G3', 'G4']]);
   eq('no snapshots: no details', [RD.diffGateDetails(null, s1), RD.diffGateDetails(s1, null)], [[], []]);
+
+  /* December 23 (objectives that follow the Analysis Portal, K-6): the rule, and how each KPI reads the samples, are part of the
+     plan; which sample is left out, pinned or picked by hand isn't */
+  const ep = exec0();
+  ep.keyResults = [{ id: 'R1', objectiveId: 'O1', statement: 'Meets it' }];
+  ep.kpis.push({ id: 'KA', hostType: 'keyResult', hostId: 'R1', name: 'Current density', direction: 'up', target: 1.2, targetType: 'demonstration', follow: { a: 'polcurve', key: 'j @ 0.6 V', cond: { T_C: 80, P_value: 150 }, way: '', stat: 'median', n: 4, of: 'new' } });
+  Object.assign(ep.kpis[0], { targetType: 'statistical', follow: { a: 'eis', key: 'HFR', way: 'stat', stat: 'max', n: '3', of: 'pick', picks: ['a'] } });
+  ep.portal = { O1: { on: true, mode: 'stat', people: ['Toru@celadyne.com', 'ana@celadyne.com'], build: [{ f: 'cathode_layer', v: ['HP6-12'] }, { f: 'loading' }], left: { a: { why: 'leak' } }, pin: 'b' } };
+  const cap = (f) => { const x = clone(ep); if (f) f(x); return RD.capturePlanSnapshot(x, P0, 'O1'); }, p1 = cap(), kr1 = (x) => x.krs[0].kpis[0];
+  eq('what follows the portal is in a version: the rule', p1.portal, { mode: 'stat', people: ['ana@celadyne.com', 'toru@celadyne.com'], build: [{ f: 'cathode_layer', v: ['HP6-12'] }] });
+  eq('…how each KPI reads it, its type left to that', [kr1(p1).type, kr1(p1).reads, p1.gates.find((g) => g.id === ep.kpis[0].hostId).kpis.find((k) => k.kpiId === ep.kpis[0].id)].map((x) => (x && x.kpiId ? [x.type, x.reads] : x)),
+    ['', { a: 'polcurve', key: 'j @ 0.6 V', cond: { T_C: 80, P_value: 150, P_unit: 'kPa' }, step: 'best', way: '', stat: 'median', n: 4, all: false }, ['', { a: 'eis', key: 'HFR', cond: {}, step: 'best', way: 'stat', stat: 'max', n: 3, all: false }]]);
+  eq('…none while the rule is off, and none for a mode nobody knows but the default', [cap((x) => { x.portal.O1.on = false; }).portal, cap((x) => { delete x.portal; }).portal, cap((x) => { x.portal.O1.mode = 'x'; }).portal.mode], [null, null, 'best']);
+  const dp = (f) => RD.diffPlanPortal(p1, cap(f));
+  eq('left out, pinned, picked by hand, and the type it brings: no change of plan', dp((x) => { x.portal.O1.left = {}; x.portal.O1.pin = ''; x.kpis[0].follow.of = 'new'; delete x.kpis[0].follow.picks; x.kpis[0].targetType = 'demonstration'; }), null);
+  eq('the toggle, people and cell build are', [dp((x) => { x.portal.O1.mode = 'one'; }), dp((x) => { x.portal.O1.people.pop(); }), dp((x) => { x.portal.O1.build = []; })].map((d) => [!!d.rule, d.rule.from.mode, d.rule.to.mode, d.rule.to.people.length, d.rule.to.build.length, d.kpis.length]),
+    [[true, 'stat', 'one', 2, 1, 0], [true, 'stat', 'stat', 1, 1, 0], [true, 'stat', 'stat', 2, 0, 0]]);
+  eq('how a KPI reads it, one that starts or stops, and a gate whose targets part ways', [dp((x) => { x.kpis.find((k) => k.id === 'KA').follow.of = 'all'; }), dp((x) => { delete x.kpis[0].follow; }), dp((x) => { x.stageGates.find((g) => g.id === ep.kpis[0].hostId).ownSamples = true; })].map((d) => [d.rule, d.kpis.map((k) => [k.id, k.host, k.gate, k.name, k.from && k.from.all, k.to && k.to.all]), d.same]),
+    [[null, [['KA', 'R1', false, 'Current density', false, true]], []], [null, [[ep.kpis[0].id, ep.kpis[0].hostId, true, ep.kpis[0].name, false, null]], []], [null, [], [{ id: ep.kpis[0].hostId, name: ep.stageGates.find((g) => g.id === ep.kpis[0].hostId).name, to: false }]]]);
+  const olds = clone(p1); delete olds.portal; olds.krs.forEach((r) => r.kpis.forEach((k) => { delete k.reads; })); olds.gates.forEach((g) => g.kpis.forEach((k) => { delete k.reads; }));
+  eq('a version from before December 23 tells nothing of it, either way round', [RD.diffPlanPortal(olds, p1), RD.diffPlanPortal(p1, olds), RD.diffPlanPortal(null, p1), RD.diffPlanPortal(p1, clone(p1))], [null, null, null, null]);
+  const typed = cap((x) => { delete x.kpis[0].follow; });
+  eq('a gate’s target that starts to follow isn’t retargeted for the type it had', [sumOf(typed, p1), RD.diffGateDetails(typed, p1), RD.diffGateDetails(p1, typed)], [0, [], []]);
+  eq('…its target still is', [sumOf(typed, cap((x) => { x.kpis[0].target = 1.5; })), RD.diffGateDetails(typed, cap((x) => { x.kpis[0].target = 1.5; })).length], [1, 1]);
 }
 
 checks(loadRD(RD_SRC));
@@ -250,7 +274,7 @@ const RD_MUTANTS = [
 ];
 /* December 21: the gate snapshot's new fields, targets by value, the per-gate details */
 RD_MUTANTS.push(
-  ['gate snapshot: no type', "unit: k.unit || '', type: k.targetType || '' };", "unit: k.unit || '' };"],
+  ['gate snapshot: no type', "unit: k.unit || '', type: k.follow ? '' : k.targetType || '' };\n            if", "unit: k.unit || '' };\n            if"],
   ['gate snapshot: a member reads as its own', 'y.linked = k.linkParent != null || (!!k.groupId && !k.isDefiner);', 'y.linked = k.linkParent != null;'],
   ['gate snapshot: no link parent', 'if (k.linkParent != null) y.parent = k.linkParent;', ''],
   ['gate snapshot: no local name', "if (k.localName != null && String(k.localName).trim() !== '') y.local = String(k.localName);", ''],
@@ -263,7 +287,7 @@ RD_MUTANTS.push(
   ['targets keyed as strings again', "JSON.stringify(k.target == null ? null : k.target) + '|'", "(k.target == null ? '' : k.target) + '|'"],
   ['targets keyed without their unit', "+ '|' + (k.unit || '') +", '+'],
   ['targets keyed without their type', "(k.type != null ? '|' + k.type : '')", "''"],
-  ['types compared with old snapshots', 'if (typed(o) && typed(g)) return kpiKeyOf(o) === kpiKeyOf(g);', 'return kpiKeyOf(o) === kpiKeyOf(g);'],
+  ['types compared with old snapshots', 'if (typed(o) && typed(g)) return', 'return'],
   ['details: links compared with old snapshots', "var full = has(p, 'type') && has(k, 'type');", 'var full = true;'],
   ['details: no unlinked', 'if (full && p.linked && !k.linked)', 'if (false)'],
   ['details: what a link links to ignored', "full ? (k.linked ? 'L' + (k.parent == null ? '' : String(k.parent)) : '-') : ''", "''"],
@@ -275,6 +299,16 @@ RD_MUTANTS.push(
   ['details: no predecessors removed', "var removed = Object.keys(pa).filter(function (f) { return !has(pb, f); })", 'var removed = Object.keys(pa).filter(function (f) { return false; })'],
   ['details: no intention', "if (has(o, 'intention') && has(g, 'intention') && (o.intention || '') !== (g.intention || ''))", 'if (false)'],
   ['details: no gate id', "if (has(o, 'gid') && has(g, 'gid') && (o.gid || '') !== (g.gid || ''))", 'if (false)'],
+  ['portal: a rule that is off is in the plan', "var r = portalRule(exec, objId);\n    return r ? { mode", "var r = (exec.portal || {})[objId];\n    return r ? { mode"],
+  ['portal: people compared as typed', 'people: portalList(r.people).map(portalLow).sort()', 'people: portalList(r.people)'],
+  ['portal: a condition left blank is in the plan', 'build: portalList(r.build).filter(portalAsked) }', 'build: portalList(r.build) }'],
+  ['portal: picking by hand is a change of plan', "all: f.of === 'all' };", "all: f.of };"],
+  ['portal: a following KPI keeps its type in a version', "unit: k.unit || '', type: k.follow ? '' : k.targetType || '', linked", "unit: k.unit || '', type: k.targetType || '', linked"],
+  ['portal: compared with older versions', 'if (!has(from) || !has(to)) return null;', ''],
+  ['portal: a gate’s own samples not told', 'if (o && !o.ownSamples !== !g.ownSamples) out.same.push', 'if (false) out.same.push'],
+  ['portal: a gate’s own samples not kept', 'if (g.ownSamples) x.ownSamples = true;', ''],
+  ['portal: the type counts for one that starts to follow', "[o, g].forEach(function (x) { (x.kpis || []).forEach(function (k) { if (k.reads) reads[k.kpiId] = 1; }); });", ''],
+  ['portal: …in the details too', '!p.reads && !k.reads) !== ask(k, full, !p.reads && !k.reads)', 'true) !== ask(k, full, true)'],
   ['details: unchanged gates listed', 'if (d.targets.length || d.committed || d.preds || d.intention || d.gid) out.push(d);', 'out.push(d);']
 );
 RD_MUTANTS.forEach(([name, from, to]) => {

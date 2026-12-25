@@ -66,6 +66,8 @@ ROLES = ("cto", "ceo")
 _TAKING = threading.RLock()
 _SEEN = {}               # night -> when it was first found without its copy
 _STATE = {"thread": None}
+BEFORE = []              # what else looks at the clock, before the copy: the portal's samples, so they are in it (portal_routes.py, December 23)
+AFTER = []               # and once it has: the night's scores (score_routes.py, December 23)
 
 
 class _No(Exception):
@@ -205,10 +207,11 @@ def _run(stop):
     wait = FIRST
     while not stop.wait(wait):
         wait = EVERY
-        try:
-            tick()
-        except Exception:  # noqa: BLE001 — the clock never stops
-            _log.exception("broker: the nightly copy's clock")
+        for look in BEFORE + [tick] + AFTER:
+            try:
+                look()
+            except Exception:  # noqa: BLE001 — the clock never stops
+                _log.exception("broker: the nightly run's clock")
 
 
 def start():
@@ -360,5 +363,6 @@ def _put_back(copy_id, names, etags, saved, who):
             raise _No(502, "save", _why(e), done=list(done), failed=n, left=names[i + 1:], before=before)
         done[n] = bp._version_payload(n, wrapped)
         activity_routes.restored(n, stood[n].get("doc"), saved[n], who, was[n] + 1, copy_id)
+        bp.after_save(n, stood[n].get("doc"), saved[n])
     _log.info("broker: put back %s from the copy %s; as it stood is kept in %s", ", ".join(names), copy_id, before)
     return {"ok": True, "docs": done, "before": before}

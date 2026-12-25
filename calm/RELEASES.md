@@ -1,6 +1,50 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-24 · KPIs that follow the Analysis Portal
+apps: execution
+show: port.start, exec.tab.samples
+An objective can take its numbers straight from the portal. On Key results, Follow the portal matches each KPI and stage-gate target to what the portal measures, and asks whose samples count and how their cells must be built. From then on, every sample its owners analyze in its quarter reaches the KPIs by itself within about a minute. The new Samples tab lists them side by side: what each measured, what the objective would score on it alone, and which ones don’t count and why. Choose there whether every KPI reads one sample, each reads its best, or each reads a statistic, with the score each way gives. A stage-gate’s targets keep a way of their own, so one gate can ask for a value once and the next for the lowest of three samples in a row; it passes on the day the last of them was analyzed, and says which they were. A sample that shouldn’t count is left out with a reason, and can be counted again. When the plan is locked, changing what counts is a revision of it.
+
+## 2026-12-24 · Where your portal samples went
+apps: my projects
+show: port.mineGo
+Every sample you analyzed in the Analysis Portal this quarter is listed above your projects, with the objective it counts toward and the stage-gates that read it. One that doesn’t count says why, such as a cell build missing in the portal, with a link to add it. A KPI that follows the portal shows the samples behind it when you click its value, and is never flagged for a check-in.
+
+## 2026-12-24 · Samples in Activity and Plan history
+apps: planning
+quiet: yes
+Activity and Plan history name what changed in how an objective reads the portal’s samples, and a reading or a passed gate that came from a sample is the Analysis Portal’s, by whoever analyzed it. Who may change what in Settings has a row for it.
+
+## 2026-12-24 · Connect data finds every sample again
+apps: execution
+quiet: yes
+Once the portal began packing its list of samples to save space, Connect data found only the few beside the packed ones, or none. It reads the whole list again. A sample analyzed a second time brings its reading up to date instead of adding another, and a reading already imported says when the portal has a newer value. The analysis filter lists every analysis the portal has. A KPI made from an import takes the unit the portal shows, and resistance and crossover count lower as better.
+
+## 2026-12-24 · A reading exactly at its target passes the gate
+apps: execution, sales
+quiet: yes
+A stage-gate whose last target was met exactly, like 0.68 against 0.68, could show 100 and stay open. It passes by itself now, as one a little better always did.
+
+## 2026-12-24 · The Samples tab in Execution
+apps: usage
+quiet: yes
+Execution’s Samples tab and its sheet have their own rows, and KPIs that follow the portal is on the list of releases.
+
+## 2026-12-23 · Scores over time, and what moved them
+apps: planning
+show: trend.since, trend.row
+The Overview opens with the company’s score for this quarter, drawn night by night, and each unit and division shows its own. What moved lists the objectives whose score changed since last week: what fell first, then the largest rises and the first scores, each with the key results and readings behind it. Under it are the ones that stood still, and for how long. Compare with four weeks ago or the quarter’s first day instead, and every change on the page follows; your choice is remembered. A division’s details draw this quarter, the ones before it and the overall score, and an objective’s set its score against an even pace, with every change to it. Scores are recorded as each night ends, so a line grows by a point a day, and a night’s number never changes afterwards. The practice copy has three months of them.
+
+## 2026-12-23 · An objective’s score, night by night
+apps: execution, sales
+show: trend.open
+Beside an objective’s score, a small line shows how it got there, with the change since last week. Click it to see every night the score moved, the key results that moved it and the readings behind them. A KPI that reads other work has a line too, over its readings: its value each night. An objective’s card says how its score changed since last week, wherever you point at one.
+
+## 2026-12-23 · How each score changed since last week
+apps: my projects
+Under each score, and in the scorecard’s mean, is how much it changed since last week. A KPI that reads other work has a line over its readings, with its value each night. In the timeline, “days behind” no longer covers a gate that comes before the objective’s planned start.
+
 ## 2026-12-22 · See who changed what, and put it back
 apps: execution, sales, my projects, orders
 show: act.open, act.item

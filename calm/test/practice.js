@@ -134,6 +134,12 @@ const ACT = {
     s.click('key:exec.tab.gates'); s.click('key:gates.mark@SG-EL-2026Q4-01-3');
     s.type('~Override justification', 'Held 1,000 h on the bench; passed by hand.', { within: 'Editor' }); s.click('key:gates.doneSave');
   },
+  'x-follow': () => {
+    s.click('key:exec.tab.krs'); s.click('key:port.start');
+    ok(s.see('9 of 9 samples count') || /of \d+ samples count/.test(s.text), 'the practice copy’s own cells count: ' + ((s.vals.port.rule || {}).count || ''));
+    s.click('key:port.save');
+    ok(s.c.ctx.tab === 'samples' && s.see('261012_TS10-B2-C09'), 'and its samples are on the Samples tab');
+  },
   'x-kb': () => {
     s.click('key:exec.tab.kanban'); s.click('key:kb.tile@kb-tile:tile-s101');
     const stage = s.find((el) => el.tag === 'select' && /stage/i.test(String(el.attrs['aria-label'] || '') + ' ' + require('./dc').labelOf(el).join(' ')));
@@ -158,6 +164,7 @@ const ACT = {
     s.click('key:etb.wNext'); s.click('key:etb.wNext');
   },
   'x-link': () => { s.click('key:exec.tab.gates'); s.click('key:exec.vlink'); s.click('key:exec.vlRo'); },
+  'x-trend': () => { s.click('key:trend.open'); ok(s.see('Every change'), 'every change to the score, on the practice copy’s own nights'); },
   /* Sales (Maya; a KPI that reads the orders as Sam, its objective's owner) */
   's-order': () => {
     s.click('key:exec.tab.orders'); s.click('key:ord.add');
@@ -189,6 +196,7 @@ const ACT = {
   'm-check': () => s.click('key:mine.needsCheckin'),
   /* Planning (Maya: the three for viewers; Corey: the ones that change the plan) */
   'p-lineage': () => { s.click('key:plan.tab.structure'); s.click('key:pst.lineage@OBJ-EL-2026Q4-01'); },
+  'p-moved': () => { s.click('key:plan.tab.overview'); s.click('key:trend.row@OBJ-EL-2026Q4-01'); s.click('key:trend.open'); },
   'p-quarter': () => { s.click('key:plan.tab.gantt'); s.click('key:pgt.timeframe'); s.click('key:pgt.tfQuarter@2027Q1'); },
   'p-report': () => { s.click('key:plan.tab.milestones'); s.click('key:pms.report@MS-EL-01-01'); },
   'p-addobj': () => {
@@ -239,7 +247,7 @@ const TRACE = {
 /* a guide to start from ?guide=: one anyone may run, whose first step isn't done on arrival where the app has one */
 const GUIDE = { exec: 'post', sales: 'post', mine: 'post', plan: 'plan-lineage', orders: 'ship', spec: 'spec-add' };
 /* who else to practice as: whoever the rest are for */
-const AS = { plan: 'corey@celadyne.com', orders: 'corey@celadyne.com', sales: 'sam@celadyne.com' };
+const AS = { exec: 'toru@celadyne.com', plan: 'corey@celadyne.com', orders: 'corey@celadyne.com', sales: 'sam@celadyne.com' };
 /* Settings: what a practice copy drops (the simulations, the Hub sign-in, the broker token) and keeps */
 const SET = { exec: ['exec.settings', ['exec.set.goOffline', 'exec.set.simFail', 'exec.set.saveToken', 'exec.set.reset']], sales: ['exec.settings', ['exec.set.goOffline', 'exec.set.saveToken', 'exec.set.reset']],
   mine: ['mine.settings', ['mine.set.saveToken', 'mine.set.reset']], plan: ['plan.settings', ['plan.set.teammate', 'plan.set.saveToken', 'plan.set.reset']],

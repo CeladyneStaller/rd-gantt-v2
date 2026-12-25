@@ -94,13 +94,14 @@
 const SHELL_TABS = [
   ['overview', 'Overview'],
   ['krs', 'Key results'],
+  ['samples', 'Samples'],          // December 23 (mods/port): only on an objective that follows the Analysis Portal, in Execution
   ['gates', 'Stage-gates'],
   ['kanban', 'Kanban'],            // its own tab since October 15 (it was a view of Stage-gates, doc.gateMode)
   ['orders', 'Orders'],            // November 9 (mods/ord): only on an objective Planning switched on for orders
   ['risks', 'RAID log']   // the Risks tab became the RAID log (December 5): the FMEA is its R
   /* no Tasks tab since October 15: the Kanban covers that work. Stored tasks are still kept, moved with
      their objective and counted by the engine's schedule forecast, but nothing shows or edits them. */
-].concat(APP === 'sales' ? [] : [['exp', 'Experiments']]);
+].concat([['exp', 'Experiments']]).filter((t) => APP !== 'sales' || (t[0] !== 'exp' && t[0] !== 'samples'));
 /* no Experiments tab in Sales since November 3: its board leaves out the current step and logic tree modules
    (apps/sales/app.json), so its Overview has no Current step card and its search finds no logic trees. A link
    or hand-off naming the tab opens the Overview. Stored logic trees are kept and move with their objective,
@@ -120,6 +121,8 @@ const SHELL_SEARCH_LABELS = { kr: 'Key results', kpi: 'KPIs', gates: 'Stage-gate
 /* the Orders tab (November 9): Sales shows it on an objective that takes orders, Execution on one that delivers
    them (Planning's Customer orders box; ORD.flags). Elsewhere the tab isn't listed and ?tab=orders opens the Overview. */
 function shellOrdersOn(o) { if (!o || typeof ORD === 'undefined') return false; const f = ORD.flags(o); return APP === 'sales' ? f.takes : f.delivers; }
+/* a tab this objective has: Orders where it takes or delivers them, Samples where it follows the Analysis Portal */
+function shellTabOn(C, tab, o) { return tab === 'orders' ? shellOrdersOn(o) : tab === 'samples' ? !!o && typeof PORT !== 'undefined' && PORT.on(C, o.id) : true; }
 const SHELL_SLIP_ALARM = 10;          // CATCHUP_SLIP_THRESHOLD in the live apps: slip (days) that trips the schedule alarm
 const SHELL_HUB_URL = 'https://celadynestaller.github.io/CeladyneHQ/';
 /* today's window.__RD_BUILD marker ("2026-09-14 batches+multitree"); a board may not set window globals,
@@ -131,13 +134,13 @@ function shellKind() { return APP === 'sales' ? 'biz' : 'rd'; }
 function shellKindWord() { return APP === 'sales' ? 'business' : 'R&D'; }
 function shellDocKey(divId) { return (APP === 'sales' ? 'BIZ-' : 'EXEC-') + divId; }
 function shellBlankDoc() {
-  return { keyResults: [], kpis: [], kpiUpdates: [], stageGateSets: [], stageGates: [], stageGateEdges: [], tasks: [], boards: [], risks: [], planVersions: [], catchupPlans: [], objectiveState: [], gateMode: {}, chainGatesByDate: {}, etbTrees: {} };
+  return { keyResults: [], kpis: [], kpiUpdates: [], stageGateSets: [], stageGates: [], stageGateEdges: [], tasks: [], boards: [], risks: [], planVersions: [], catchupPlans: [], objectiveState: [], gateMode: {}, chainGatesByDate: {}, etbTrees: {}, portal: {} };
 }
 function shellNoDivsMsg() { return APP === 'sales' ? 'No business (kind=biz) divisions yet — add one in the Planning app.' : 'No R&D (kind=rd) divisions yet — add one in the Planning app.'; }
 function shellViewOk(v) { return SHELL_VIEWS.some((x) => x[0] === v); }
 function shellViewLabel(v) { const x = SHELL_VIEWS.find((y) => y[0] === v); return x ? x[1] : ''; }
 /* each tab's help key (CONTRACT §10) */
-const SHELL_TAB_HKEYS = { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' };
+const SHELL_TAB_HKEYS = { overview: 'exec.tab.overview', krs: 'exec.tab.krs', samples: 'exec.tab.samples', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' };
 function shellTabLabel(t) { const x = SHELL_TABS.find((y) => y[0] === t); return x ? x[1] : ''; }
 function shellAppFile() { return APP === 'sales' ? 'sales_app.html' : 'execution_app.html'; }
 function shellTabOk(t) { return SHELL_TABS.some((x) => x[0] === t); }
@@ -387,10 +390,10 @@ function shellOpenRevise(C, ctx) {
 function APP_REVISE(C, x) {
   const o = (C.D.portfolio.objectives || []).find((y) => y && y.id === x.objId);
   if (!o || !SAFE.mayEnd(C, o)) return null;   // the same people revise a locked plan (PLK.canRevise)
-  return { label: x.gate ? 'Revise plan' : 'Revise OKR', fn: () => {
+  return { label: x.samples ? 'Change what counts' : x.gate ? 'Revise plan' : 'Revise OKR', fn: () => {
     if (!C.ctx || C.ctx.objId !== x.objId) shellOpenObjective(C, x.objId);
     const ctx = APP_CTX(C);
-    return ctx.objId === x.objId && (x.gate ? GATES : PLK).reviseWith(C, ctx, x.steps) ? '' : false;   // false: it said why, and the message stays
+    return ctx.objId === x.objId && (x.samples && typeof PORT !== 'undefined' ? PORT : x.gate ? GATES : PLK).reviseWith(C, ctx, x.steps) ? '' : false;   // false: it said why, and the message stays
   } };
 }
 function shellHandoffPlanning(C, ctx) {
@@ -451,7 +454,7 @@ function shellTeammateChange(C, D, key) {
   for (let i = 0; i < order.length; i++) {
     const o = order[i];
     const who = shellTeammateOf(D, o);
-    const k = (doc.kpis || []).find((x) => x.objectiveId === o.id && reads.some((u) => u.kpiId === x.id && typeof u.value === 'number'));
+    const k = (doc.kpis || []).find((x) => x.objectiveId === o.id && !x.follow && reads.some((u) => u.kpiId === x.id && typeof u.value === 'number'));
     if (k) {
       const mine = reads.filter((u) => u.kpiId === k.id && typeof u.value === 'number').slice().sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
       const last = mine[mine.length - 1];
@@ -1092,7 +1095,7 @@ function APP_CTX(C) {
     P, divs, div, divId, docKey, doc, em, spec: D.spec,
     allObjs, all, sideObjs, objs, still, obj, objId, end, ended: !!end,
     /* a view page (?view=) shows that one tab; Orders only where the objective takes or delivers them */
-    ro: !!S.ro || !!end, tab: view || (S.tab === 'orders' && !shellOrdersOn(obj) ? 'overview' : S.tab), view: view,
+    ro: !!S.ro || !!end, tab: view || (shellTabOn(C, S.tab, obj) ? S.tab : 'overview'), view: view,
     loaded, unit, f,
     casc: () => C.memo('shell.casc', () => { try { return RD.cascade(P, em, today); } catch (e) { return null; } }),
     hub: !!sim.hub, offline: !!sim.offline
@@ -1155,7 +1158,7 @@ function APP_SHELL(C, ctx) {
   const empty = ctx.view ? shellViewEmptyVM(C, ctx) : shellEmptyVM(C, ctx, mine, anyFilter);
 
   /* tabs */
-  const tabs = SHELL_TABS.filter((t) => t[0] !== 'orders' || shellOrdersOn(o)).map((t) => ({
+  const tabs = SHELL_TABS.filter((t) => shellTabOn(C, t[0], o)).map((t) => ({
     id: t[0],
     label: t[1],
     help: SHELL_TAB_HKEYS[t[0]] || '',

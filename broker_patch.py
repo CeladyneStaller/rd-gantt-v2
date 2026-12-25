@@ -41,6 +41,7 @@ update). A small team on one worker is safe; true multi-worker safety needs an
 external lock.
 """
 
+import base64
 import hashlib
 import hmac
 import json
@@ -52,8 +53,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zlib
 from collections import defaultdict
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
@@ -370,6 +372,17 @@ class StatePut(BaseModel):
 # before the document is locked (what it reads elsewhere is read then), again once the version is right, and told when the
 # save is in. None: every save goes in, as before December 22 (this file's own check, and tests of the store alone).
 GUARD: Any = None
+# What a save sets going once it is in: each is called with (doc_id, the document before, the document after), and only
+# starts something, since a restore still holds its documents then. portal_routes.py puts itself here (December 23).
+SAVED: List[Any] = []
+
+
+def after_save(doc_id: str, old: Any, new: Any) -> None:
+    for look in SAVED:
+        try:
+            look(doc_id, old, new)
+        except Exception:  # noqa: BLE001 — the save stands whatever happens after it
+            _log.exception("broker: after a save of %s", doc_id)
 
 
 # ---- routes ----------------------------------------------------------------
@@ -444,29 +457,101 @@ def get_roster():
 #
 # The master key never leaves the server: the browser sends only its broker
 # token and receives the index body.
+#
+# Since December 2026 the portal keeps its list PACKED once it passes 400,000 bytes
+# (scripts/helpers/jsonbin.py in its repo, "The index, packed"): `runs` holds one entry whose
+# `packed` is every entry, compressed, with any an older portal added beside it. It is unpacked
+# here, as the portal itself does, so everything that reads the list goes on finding its
+# entries. Read without them it would look empty, with nothing on screen to say so.
 # ---------------------------------------------------------------------------
 
 _ANALYSIS_TTL_S = 60.0
+_ANALYSIS_MAX_BYTES = 128 * 1024 * 1024      # a packed list that unpacks past this isn't one
 _analysis_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
 _analysis_lock = threading.Lock()
 
 
+def _analysis_unpack(packed: Any) -> List[Any]:
+    """The entries in one packed entry. Raises when they can't be read: a list without them would
+    look like a portal that lost its samples."""
+    if not isinstance(packed, dict) or packed.get("encoding") != "gzip+base64":
+        raise ValueError("the portal's packed list has an encoding this broker doesn't know")
+    z = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    body = z.decompress(base64.b64decode(packed.get("data") or ""), _ANALYSIS_MAX_BYTES)
+    if z.unconsumed_tail or not z.eof:
+        raise ValueError("the portal's packed list is cut short or too large")
+    held = json.loads(body)
+    if not isinstance(held, list):
+        raise ValueError("the portal's packed list isn't a list")
+    return held
+
+
+def _analysis_runs(runs: List[Any]) -> List[Any]:
+    """Every entry of the portal's list: the packed ones, then those beside them. Of two for one sample's
+    bin, the one analyzed later, as the portal reads its own list."""
+    held: List[Any] = []
+    beside: List[Any] = []
+    for e in runs:
+        if isinstance(e, dict) and e.get("packed") is not None:
+            held += _analysis_unpack(e["packed"])
+        else:
+            beside.append(e)
+    if not held:
+        return beside
+
+    def when(e):
+        return str(e.get("timestamp") or "")
+
+    def bin_of(e):
+        return e.get("bin_id") if isinstance(e, dict) else None
+
+    at = {bin_of(e): when(e) for e in held if bin_of(e)}
+    beside = [e for e in beside if bin_of(e) not in at or when(e) > at[bin_of(e)]]
+    again = {bin_of(e) for e in beside if bin_of(e)}
+    return [e for e in held if bin_of(e) not in again] + beside
+
+
 def _analysis_fetch() -> Optional[Dict[str, Any]]:
-    """Read the index bin, unwrapping JSONBin's {record, metadata} envelope. None on a 404; raises on a
-    JSONBin failure (the route treats both as "unreachable", and caches neither)."""
+    """Read the index bin, unwrapping JSONBin's {record, metadata} envelope and unpacking its entries. None on
+    a 404; raises on a JSONBin failure, and on a packed list that can't be read (the route treats all three as
+    "unreachable", and caches none)."""
     raw = _jsonbin_get(ANALYSIS_INDEX_BIN)
     if raw is None:
         return None
     record = raw.get("record") if isinstance(raw, dict) else None
-    return record if isinstance(record, dict) else (raw if isinstance(raw, dict) else None)
+    record = record if isinstance(record, dict) else (raw if isinstance(raw, dict) else None)
+    if record is None or not isinstance(record.get("runs"), list):
+        return record
+    runs = record["runs"]
+    return dict(record, runs=_analysis_runs(runs)) if any(isinstance(e, dict) and e.get("packed") is not None for e in runs) else record
+
+
+def analysis_list(age: float) -> Dict[str, Any]:
+    """The list no older than `age` seconds, for the broker's own use (portal_routes.py, December 23): 0 reads it again, as when
+    the portal has just written it. A fresh read is the pages' copy too. Raises HTTPException when it can't be read."""
+    if not ANALYSIS_INDEX_BIN:
+        raise HTTPException(status_code=503, detail="ANALYSIS_INDEX_BIN is not configured")
+    with _analysis_lock:
+        if _analysis_cache["payload"] is not None and time.time() - _analysis_cache["at"] < age:
+            return _analysis_cache["payload"]
+    cause = None
+    try:
+        payload = _analysis_fetch()
+    except Exception as e:  # noqa: BLE001 — as in get_analysis: "unreachable", never an empty list
+        payload, cause = None, _jsonbin_cause(e)
+    if payload is None:
+        raise HTTPException(status_code=502, detail="analysis index unavailable" + (f" ({cause})" if cause else ""))
+    with _analysis_lock:
+        _analysis_cache["at"], _analysis_cache["payload"] = time.time(), payload
+    return payload
 
 
 @state_router.get("/analysis", dependencies=[Depends(require_token)])
 def get_analysis(response: Response):
     """The analysis index, for the execution app's 'Connect data' picker.
 
-    Returned as-is so the client can hand it straight to validateAnalysisIndex();
-    shape errors are the client's to surface, not ours to mask.
+    Returned as-is (but for its packed entries, unpacked) so the client can hand it straight to
+    validateAnalysisIndex(); shape errors are the client's to surface, not ours to mask.
     """
     if not ANALYSIS_INDEX_BIN:
         raise HTTPException(status_code=503, detail="ANALYSIS_INDEX_BIN is not configured")
@@ -823,6 +908,7 @@ def put_state(
         _save_raw(doc_id, new_wrapped)
         if guard:
             guard.done(new_version)      # with the document still locked, so two saves are kept in the order they went in
+    after_save(doc_id, wrapped["doc"] if wrapped else None, body.doc)
 
     response.headers["ETag"] = _etag_for(new_version, doc_id)
     return dict(_version_payload(doc_id, new_wrapped), **(guard.says() if guard else {}))

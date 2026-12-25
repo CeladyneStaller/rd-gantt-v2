@@ -96,7 +96,9 @@
   var PORTFOLIO_KEY = '__portfolio__';   // reserved docs-map key: portfolio KPIs join resolution, skipped by structural iteration
 
   function progressLinear(value, target, direction) {
-    if (direction === 'up')   return target === 0 ? 0 : 100 * value / target;
+    /* at or above the target is 100 or more. 100 * 0.68 / 0.68 comes to 99.99999999999999, and a gate passes at 100
+       exactly, so one whose reading was just at its target showed 100 and never passed by itself (December 23) */
+    if (direction === 'up')   return target === 0 ? 0 : target > 0 && value >= target ? Math.max(100, 100 * value / target) : 100 * value / target;
     if (direction === 'down') {
       // 'down' is scored by the ratio target/value, which needs a guard at zero because it divides by
       // the measurement. That guard used to return 0 for a measured zero — the WORST score for the BEST
@@ -181,6 +183,16 @@
     }
     return cur.id;
   }
+  // a KPI that follows the Analysis Portal counts what it reads there; readings typed by hand wait until it stops (December 23)
+  function followsPortal(kpiId, execDocs){
+    var bg=bagOf(execDocs), set=bg&&bg.follows;
+    if(!set){
+      if(!bg){ for(var dv in execDocs){ if(!execDocs.hasOwnProperty(dv)) continue; var ks=execDocs[dv].kpis||[]; for(var i=0;i<ks.length;i++) if(ks[i].id===kpiId) return !!ks[i].follow; } return false; }
+      set=bg.follows=new Set(); allKpis(execDocs).forEach(function(k){ if(k.follow) set.add(k.id); });
+    }
+    return set.has(kpiId);
+  }
+  function fromPortal(u){ return !!(u && u.src && u.src.follow); }
   // all readings posted to a kpi id, newest first
   function readingsFor(kpiId, execDocs){
     var bg=bagOf(execDocs);
@@ -190,7 +202,7 @@
         for(var dv in execDocs){ if(!execDocs.hasOwnProperty(dv)) continue;
           var us=execDocs[dv].kpiUpdates||[];
           for(var j=0;j<us.length;j++){ var ra=ri.get(us[j].kpiId); if(!ra) ri.set(us[j].kpiId, ra=[]); ra.push(us[j]); } }
-        ri.forEach(function(ra){ ra.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); }); }); }
+        ri.forEach(function(ra, id){ if(followsPortal(id, execDocs)) ri.set(id, ra=ra.filter(fromPortal)); ra.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); }); }); }
       var hr=ri.get(kpiId); return hr?hr.slice():[];
     }
     var out=[];
@@ -198,6 +210,7 @@
       var ups=execDocs[div].kpiUpdates||[];
       for(var i=0;i<ups.length;i++) if(ups[i].kpiId===kpiId) out.push(ups[i]);
     }
+    if(out.length && followsPortal(kpiId, execDocs)) out=out.filter(fromPortal);
     out.sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); });
     return out;
   }
@@ -585,6 +598,7 @@
     seen=seen||{}; if(seen[kpi.id]) return null; seen[kpi.id]=1;
     if(kpi.final && typeof kpi.final==='object' && (isCopyId(kpi.id) || finalOf(kpi.objectiveId, execDocs))){   // its objective closed with this value (December 22, stampFinals)
       return kpi.final.value==null?null:{ value:kpi.final.value, src:kpi.id, own:true, sample:kpi.final.sample||null, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }
+    if(kpi.follow) return followedEntry(kpi, execDocs, root);
     if(kpi.pull){ var pv=pulledEntryValue(kpi, execDocs); return pv==null?null:{ value:pv, src:kpi.id, own:true, key:precKey(kpi, null, LINK_OWN_RANK, execDocs) }; }   // a pulled KPI: its statistic over what it pulls (see pulled KPIs)
     root = root || rootOf(kpi, kpis);
     var pool=[];
@@ -607,6 +621,7 @@
       if(e!=null && e.value!=null){
         var ent={ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) };
         if(reads){ ent.via=kids[i].id; ent.ts=newestReadingTs(e.src, kpis, execDocs); if(smp) ent.sample=smp; }
+        else if(kids[i].follow && e.sample) ent.sample=e.sample;
         pool.push(ent);
       }
     }
@@ -640,6 +655,23 @@
     }
     pool.sort(function(a,b){ return precCmp(a.key, b.key); });
     return pool[0];                                                     // highest precedence contributor that has a value
+  }
+  /* a KPI that follows the portal (December 23): its own statistic over the samples it reads, not the one of the KPI it is linked
+     to, and nothing from the KPIs linked to it. A statistical KPI above it takes its samples into its own statistic, as it takes
+     any contributor's readings; any other takes the value, with how much of the sample is in */
+  function followedEntry(kpi, execDocs, root){
+    var d=root && root.id!==kpi.id && root.targetType==='statistical' && !root.follow ? root : kpi, ups=readingsFor(kpi.id, execDocs), xs=[];
+    for(var i=0;i<ups.length;i++){ var v=Number(ups[i].value); if(ups[i].value!=null && !isNaN(v)) xs.push(v); }
+    if(!xs.length) return null;
+    var stat=d.targetType==='statistical', out={ value:stat?computeStat(d.statistic||'average', xs):xs[0], src:kpi.id, own:true, key:precKey(kpi, ups[0], LINK_OWN_RANK, execDocs) };
+    if(out.value==null) return null;
+    if(d===kpi) out.sample=followedSample(kpi, xs.length);
+    return out;
+  }
+  function followedSample(kpi, n){
+    var want=kpi.targetType==='statistical'?Number(kpi.readCount):NaN;
+    if(!(want>0)) return { statistical:kpi.targetType==='statistical', expected:null, n:null, factor:1, partial:false };
+    return { statistical:true, expected:want, n:n, factor:n?Math.min(n,want)/want:1, partial:n>0 && n<want };
   }
   function effectiveValue(kpi, kpis, execDocs, root, seen){
     var e=effectiveValueEntry(kpi, kpis, execDocs, root, seen);
@@ -706,6 +738,7 @@
   // statistic and its completeness can never be measured over different data.
   function sampleOfEntry(kpi, kpis, execDocs, entry) {
     if (entry && entry.sample) return entry.sample;   // read from an objective KPI: that KPI's own sample (December 8)
+    if (kpi.follow) return followedSample(kpi, 0);
     var root = rootOf(kpi, kpis);
     var stat = !!root && root.targetType === 'statistical';
     var want = stat && !root.pull ? Number(root.readCount) : NaN;      // a pulled KPI's sample is what it pulls: never discounted
@@ -1760,6 +1793,63 @@
     if (s >= 80) return 'on-track';
     if (s >= 65) return 'at-risk';
     return 'off-track';
+  }
+
+  // ---- a night's scores (December 23; N-3 T-1 A, claude/scores-over-time.md) ---------------------------------
+  // nightScores(docs, day) -> { key: number }: every score as the documents stood when `day` ended. The broker keeps one
+  // set a night, from that night's copy (broker/score_store.py), and the pages draw them as lines.
+  // docs: the documents by the broker's names (portfolio, EXEC-…, BIZ-…, SPEC-…, orders). The numbers are the pages' own:
+  // the same functions, over the map Planning scores over (the plan, every division's document and Product spec's); a KPI
+  // that reads other work reads these documents, on this day. What has no score is left out.
+  //   o:<objective>  k:<key result>  i:<initiative, its leading score>  m:<model>  p:<product>  (their conformance)
+  //   d:<division>  u:<unit>  c:   overall; with @<quarter> on the end, that quarter's objectives alone
+  //   v:<KPI>   the value of a KPI that reads other work, in its own unit
+  // A score is cut to two decimals, never rounded up: 79.996 kept as 80 would come back a band better than it was, and
+  // the whole number the pages show is the same before and after.
+  function nightScores(docs, day) {
+    docs = docs || {};
+    var P = docs.portfolio || {}, byDiv = {}, spec = {}, exec = {}, out = {}, k, m;
+    for (k in docs) {
+      if (!docs.hasOwnProperty(k) || !docs[k]) continue;
+      if ((m = /^(?:EXEC|BIZ)-(.+)$/.exec(k))) byDiv[m[1]] = docs[k];
+      if (/^EXEC-/.test(k)) exec[k] = docs[k];
+      if (/^SPEC-/.test(k)) spec[k] = docs[k];
+    }
+    var src = { portfolio: P, docs: byDiv, spec: spec, orders: docs.orders || null, today: day, todayIso: pullIsoOfDay(day) };
+    var over = function (a, b) { var o = {}, x; for (x in a) o[x] = a[x]; for (x in b) o[x] = b[x]; return withPortfolio(P, o); };
+    var each = function (l, fn) { (l || []).forEach(function (x) { if (x && x.id) fn(x); }); };
+    var put = function (key, v) { if (v != null && isFinite(v)) out[key] = Math.floor(v * 100) / 100; };
+    var wasMemo = MEMO, wasSource = PULL_SOURCE;
+    PULL_SOURCE = function () { return src; };
+    cacheOn('night');
+    try {
+      var em = over(byDiv, spec);
+      each(P.objectives, function (o) { put('o:' + o.id, objectiveScore(o.id, em)); });
+      for (k in byDiv) each(byDiv[k].keyResults, function (r) { put('k:' + r.id, keyResultScore(r.id, em)); });
+      each(P.initiatives, function (i) { put('i:' + i.id, initiativeScoreParts(i.id, P, em, day).score); });
+      [''].concat(boundsOf('company', null, P)).forEach(function (q) {
+        var at = q ? '@' + q : '';
+        each(P.divisions, function (d) { put('d:' + d.id + at, score('division', d.id, P, em, q || null)); });
+        each(P.units, function (u) { put('u:' + u.id + at, rollupUnit(u.id, P, em, q || null)); });
+        put('c:' + at, rollupCompany(P, em, q || null));
+      });
+      // a model over its division's Product spec document and Execution's (kit/core.js modelMap); a product, its models' mean
+      each(P.divisions, function (d) {
+        var ps = (P.products || []).filter(function (p) { return p && p.divisionId === d.id; });
+        if (!ps.length) return;
+        var mm = over({ DOC: spec['SPEC-' + d.id] || { keyResults: [], stageGates: [], kpis: [], kpiUpdates: [] } }, exec);
+        ps.forEach(function (p) {
+          var cs = [];
+          each(P.models, function (x) { if (x.productId !== p.id) return; var c = objectiveScore(x.id, mm); put('m:' + x.id, c); if (c != null) cs.push(c); });
+          put('p:' + p.id, mean(cs));
+        });
+      });
+      for (k in byDiv) each(byDiv[k].kpis, function (x) {
+        var v = x.pull ? pulledValue(x, src) : null;
+        if (typeof v === 'number' && isFinite(v)) out['v:' + x.id] = Number(v.toPrecision(7));
+      });
+    } finally { MEMO = wasMemo; PULL_SOURCE = wasSource; }
+    return out;
   }
 
   // ---- product / model classification (§5) ---------------------------------
@@ -2972,6 +3062,15 @@
   }
   /* The snapshot. Everything the diff needs and nothing derived: a stored forecast would be wrong the
      moment anything else moved. */
+  /* what an objective takes from the Analysis Portal, and how each KPI reads it (December 23, K-6): part of its plan. Which
+     sample is left out, pinned or picked by hand isn't, and a KPI that follows has the type its reading gives it */
+  function planPortal(exec, objId){
+    var r = portalRule(exec, objId);
+    return r ? { mode: PORTAL_MODES.indexOf(r.mode) >= 0 ? r.mode : 'best', people: portalList(r.people).map(portalLow).sort(), build: portalList(r.build).filter(portalAsked) } : null;
+  }
+  function planReads(f){
+    return { a: f.a || '', key: f.key || '', cond: portalCond(f.cond), step: f.step || 'best', way: f.way || '', stat: f.stat || 'average', n: Number(f.n) > 0 ? Number(f.n) : 3, all: f.of === 'all' };
+  }
   function capturePlanSnapshot(exec, portfolio, objId){
     var sets = ((exec && exec.stageGateSets) || [])
       .filter(function (s) { return s && s.objectiveId === objId; })
@@ -2987,7 +3086,8 @@
         var links = kpis.filter(function (k) { return k.hostId === g.id; })
           .map(function (k) {
             var y = { kpiId: k.id, name: k.name || '', direction: k.direction || '',
-                      target: (k.target == null ? null : k.target), unit: k.unit || '', type: k.targetType || '' };
+                      target: (k.target == null ? null : k.target), unit: k.unit || '', type: k.follow ? '' : k.targetType || '' };
+            if (k.follow) y.reads = planReads(k.follow);
             y.linked = k.linkParent != null || (!!k.groupId && !k.isDefiner);   // a member of a group reads its definer's
             if (k.linkParent != null) y.parent = k.linkParent;
             if (k.localName != null && String(k.localName).trim() !== '') y.local = String(k.localName);
@@ -3006,6 +3106,7 @@
                    .map(function (e) { return { from: e.fromGate, lag: Number(e.lagDays) || 0 }; })
                    .sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); }) };
         if (g.orderId) x.orderId = g.orderId;   // a gate an order made: Plan history names the order (plan lock, December 8)
+        if (g.ownSamples) x.ownSamples = true;   // each of its targets reads its own samples of the portal's
         return x;
       })
       .sort(function (a, b) { return a.order - b.order; });
@@ -3020,15 +3121,16 @@
         return { id: r.id, statement: r.statement || '', type: r.trackingType || 'kpi',
                  kpis: krKpis.filter(function (k) { return k.hostId === r.id; }).map(function (k) {
                    var y = { id: k.id, name: k.name || '', direction: k.direction || '', target: (k.target == null ? null : k.target),
-                            unit: k.unit || '', type: k.targetType || '', linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };
+                            unit: k.unit || '', type: k.follow ? '' : k.targetType || '', linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };
                    if (k.orderId) y.orderId = k.orderId;
+                   if (k.follow) y.reads = planReads(k.follow);
                    return y;
                  }),
                  steps: (r.steps || []).filter(function (x) { return !!x; }).map(function (x) {
                    return { id: x.id, name: x.name || '', due: x.due || '', weight: (x.weight == null || x.weight === '' ? null : x.weight), orderId: x.orderId || null };
                  }) };
       });
-    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null, krs: krs,
+    return { sets: sets, gates: gates, finishDay: (obj && obj.plannedEnd != null) ? obj.plannedEnd : null, krs: krs, portal: planPortal(exec, objId),
              obj: obj ? { statement: obj.statement || '', quarter: obj.quarter || '', plannedStart: (obj.plannedStart == null ? null : obj.plannedStart),
                           plannedEnd: (obj.plannedEnd == null ? null : obj.plannedEnd), owners: ownersOf(obj).slice() } : null };
   }
@@ -3047,7 +3149,9 @@
   /* did a kept gate's targets change? Types compare only when both snapshots record them */
   function sameTargetsOf(o, g){
     var typed = function (x) { return (x.kpis || []).every(function (k) { return k.type != null; }); };
-    if (typed(o) && typed(g)) return kpiKeyOf(o) === kpiKeyOf(g);
+    var reads = {}; [o, g].forEach(function (x) { (x.kpis || []).forEach(function (k) { if (k.reads) reads[k.kpiId] = 1; }); });      // its type goes with how it reads the portal, which diffPlanPortal tells
+    var as = function (x) { return { kpis: (x.kpis || []).map(function (k) { return reads[k.kpiId] ? Object.assign({}, k, { type: '' }) : k; }) }; };
+    if (typed(o) && typed(g)) return kpiKeyOf(as(o)) === kpiKeyOf(as(g));
     var bare = function (x) { return { kpis: (x.kpis || []).map(function (k) { return { kpiId: k.kpiId, target: k.target, direction: k.direction, unit: k.unit }; }) }; };
     return kpiKeyOf(bare(o)) === kpiKeyOf(bare(g));
   }
@@ -3068,9 +3172,9 @@
     /* the name a target compares by: its local name only when both snapshots can hold one */
     var cmpName = function (k, full) { return (k && ((full && k.local) || k.name)) || ''; };
     /* what a target asks for; with full (both snapshots record types and links) its type and what it links to too */
-    var ask = function (k, full) {
+    var ask = function (k, full, typed) {
       return JSON.stringify([k.target == null ? null : k.target, k.direction || '', k.unit || '',
-        full ? (k.type || '') : '', full ? (k.linked ? 'L' + (k.parent == null ? '' : String(k.parent)) : '-') : '']);
+        full && typed ? (k.type || '') : '', full ? (k.linked ? 'L' + (k.parent == null ? '' : String(k.parent)) : '-') : '']);
     };
     ((to && to.gates) || []).forEach(function (g) {
       var o = a[g.id];
@@ -3083,7 +3187,7 @@
         if (!p) { d.targets.push({ kpiId: k.kpiId, name: nameOf(k), kind: 'added', to: k }); return; }
         var full = has(p, 'type') && has(k, 'type');
         if (full && p.linked && !k.linked) d.targets.push({ kpiId: k.kpiId, name: nameOf(k) || nameOf(p), kind: 'unlinked', from: p, to: k });
-        else if (ask(p, full) !== ask(k, full)) d.targets.push({ kpiId: k.kpiId, name: nameOf(k) || nameOf(p), kind: 'changed', from: p, to: k });
+        else if (ask(p, full, !p.reads && !k.reads) !== ask(k, full, !p.reads && !k.reads)) d.targets.push({ kpiId: k.kpiId, name: nameOf(k) || nameOf(p), kind: 'changed', from: p, to: k });
         else if (cmpName(p, full) !== cmpName(k, full)) d.targets.push({ kpiId: k.kpiId, name: nameOf(k), kind: 'renamed', from: p, to: k });
       });
       (o.kpis || []).forEach(function (k) { if (!now[k.kpiId]) d.targets.push({ kpiId: k.kpiId, name: nameOf(k), kind: 'removed', from: k }); });
@@ -3104,6 +3208,18 @@
       if (d.targets.length || d.committed || d.preds || d.intention || d.gid) out.push(d);
     });
     return out;
+  }
+  /* what changed in what an objective takes from the portal between two versions: null when nothing did, or when either was kept
+     before December 23. { rule: { from, to } or null, kpis: [{ id, host, gate, name, from, to: how it reads, null when it doesn't }],
+     same: [{ id, name, to: whether the gate's targets read the same samples }] } */
+  function diffPlanPortal(from, to){
+    var has = function (x) { return !!x && Object.prototype.hasOwnProperty.call(x, 'portal'); };
+    if (!has(from) || !has(to)) return null;
+    var all = function (s) { var m = {}; (s.krs || []).forEach(function (r) { (r.kpis || []).forEach(function (k) { m[k.id] = { id: k.id, host: r.id, gate: false, name: k.name, reads: k.reads || null }; }); }); (s.gates || []).forEach(function (g) { (g.kpis || []).forEach(function (k) { m[k.kpiId] = { id: k.kpiId, host: g.id, gate: true, name: k.local || k.name, reads: k.reads || null }; }); }); return m; };
+    var json = JSON.stringify, a = all(from), b = all(to), ga = gatesById(from), out = { rule: json(from.portal) === json(to.portal) ? null : { from: from.portal, to: to.portal }, kpis: [], same: [] };
+    Object.keys(b).forEach(function (id) { if (a[id] && json(a[id].reads) !== json(b[id].reads)) out.kpis.push({ id: id, host: b[id].host, gate: b[id].gate, name: b[id].name || a[id].name, from: a[id].reads, to: b[id].reads }); });
+    (to.gates || []).forEach(function (g) { var o = ga[g.id]; if (o && !o.ownSamples !== !g.ownSamples) out.same.push({ id: g.id, name: g.name || '', to: !g.ownSamples }); });
+    return out.rule || out.kpis.length || out.same.length ? out : null;
   }
   function diffPlanSnapshots(from, to){
     var a = gatesById(from), b = gatesById(to);
@@ -3228,7 +3344,7 @@
     out.kpis.forEach(function (k) { kp[k.id] = 1; }); out.stageGates.forEach(function (g) { sg[g.id] = 1; });
     out.kpiUpdates = (doc.kpiUpdates || []).filter(function (u) { return u && kp[u.kpiId]; });
     out.stageGateEdges = (doc.stageGateEdges || []).filter(function (e) { return e && (sg[e.fromGate] || sg[e.toGate]); });
-    ['gateMode', 'etbTrees', 'raidSeq'].forEach(function (k) { out[k] = doc[k] && Object.prototype.hasOwnProperty.call(doc[k], objId) ? doc[k][objId] : null; });
+    ['gateMode', 'etbTrees', 'raidSeq', 'portal'].forEach(function (k) { out[k] = doc[k] && Object.prototype.hasOwnProperty.call(doc[k], objId) ? doc[k][objId] : null; });
     out.chainGatesByDate = {};
     Object.keys(doc.chainGatesByDate || {}).forEach(function (g) { if (sg[g]) out.chainGatesByDate[g] = doc.chainGatesByDate[g]; });
     return out;
@@ -3528,6 +3644,9 @@
       was.trees = going;
     }
     ['gateMode', 'chainGatesByDate'].forEach(function (f) { if (doc[f] && Object.prototype.hasOwnProperty.call(doc[f], objId)) doc[f][id] = clone(doc[f][objId]); });
+    /* one that follows the Analysis Portal goes on following it, the same way: its samples are the new quarter's, so none is left out
+       by hand, pinned or picked yet (December 23) */
+    if (doc.portal && doc.portal[objId]) { doc.portal[id] = Object.assign(clone(doc.portal[objId]), { left: {}, pin: '' }); c.kpis.forEach(function (k) { if (k.follow && k.follow.of === 'pick') { k.follow = Object.assign({}, k.follow, { of: 'new' }); ['picks', 'pickedBy', 'pickedAt'].forEach(function (f) { delete k.follow[f]; }); } }); }
     /* ---- Plan history and a revised plan stay with the closed one, about its copies */
     (doc.planVersions || []).forEach(function (v) { if (v && v.objectiveId === objId && v.snapshot) v.snapshot = remap(v.snapshot); });
     (doc.catchupPlans || []).forEach(function (v) { if (v && v.objectiveId === objId && v.gates) v.gates = remap(v.gates); });
@@ -3779,6 +3898,8 @@
       doc.raidSeq[objId] = m; delete doc.raidSeq[id];
     }
     ['gateMode', 'chainGatesByDate'].forEach(function (f) { if (doc[f] && Object.prototype.hasOwnProperty.call(doc[f], id)) { doc[f][objId] = doc[f][id]; delete doc[f][id]; } });
+    /* its rule as it reads now, with the samples of its own quarter left out or pinned as they were */
+    if (doc.portal && doc.portal[id]) { var wasRule = doc.portal[objId] || {}; doc.portal[objId] = Object.assign({}, doc.portal[id], { left: wasRule.left || {}, pin: wasRule.pin || '' }); delete doc.portal[id]; }
     (doc.planVersions || []).forEach(function (v) { if (v && v.objectiveId === objId && v.snapshot) v.snapshot = back(v.snapshot); });
     (doc.catchupPlans || []).forEach(function (v) { if (v && v.objectiveId === objId && v.gates) v.gates = back(v.gates); });
     clearFinals(doc, objId);
@@ -3854,6 +3975,8 @@
       ['a', 'i', 'd'].forEach(function (k) { var n = Math.max(Number(fseq[k]) || 0, Number(tseq[k]) || 0); if (n) mseq[k] = n; });
       to.raidSeq[objId] = mseq; moved.raidSeq = 1; delete from.raidSeq[objId];
     }
+    // its rule for following the Analysis Portal (December 23)
+    if (from.portal && Object.prototype.hasOwnProperty.call(from.portal, objId)) { if (!to.portal) to.portal = {}; if (!Object.prototype.hasOwnProperty.call(to.portal, objId)) { to.portal[objId] = from.portal[objId]; moved.portal = 1; } delete from.portal[objId]; }
     // chainGatesByDate: entries keyed by a moved gate id
     Object.keys(from.chainGatesByDate).forEach(function (gid) {
       if (movedGateIds[gid]) { if (!Object.prototype.hasOwnProperty.call(to.chainGatesByDate, gid)) { to.chainGatesByDate[gid] = from.chainGatesByDate[gid]; moved.chainGates++; } delete from.chainGatesByDate[gid]; }
@@ -3889,15 +4012,38 @@
 
   var ANALYSIS_SCHEMA = 2;
 
-  // Units implied per canonical key (mirrors the portal's KEY_VALUE_UNITS).
-  var ANALYSIS_KEY_UNITS = {
-    'OCV': 'V',
-    'V @ 1 A/cm\u00b2': 'V',
-    'HFR': '\u03a9\u00b7cm\u00b2',
-    '|j_xover|': 'mA/cm\u00b2',
-    'Average ECSA': 'm\u00b2/g'
+  // What the portal measures: its own table of values (scripts/helpers/registry.py in its repo, as of December 2026),
+  // copied here because its list carries the values without their units. Each analysis: its name, a short one, and its
+  // values, each [name, unit as stored, better (1 higher, -1 lower, 0 neither), unit as shown, shown = stored x this].
+  // A value this doesn't list has no unit and counts higher as better, as before December 23.
+  var ANALYSIS_METRICS = {
+    polcurve: ['Polarization curve', 'Pol curve', [['OCV', 'V', 1], ['V @ 1 A/cm\u00b2', 'V', 1], ['j @ 0.7 V', 'A/cm\u00b2', 1], ['j @ 0.65 V', 'A/cm\u00b2', 1],
+      ['j @ 0.6 V', 'A/cm\u00b2', 1], ['j @ 0.5 V', 'A/cm\u00b2', 1], ['j @ 0.4 V', 'A/cm\u00b2', 1]]],
+    eis: ['EIS', 'EIS', [['HFR', '\u03a9\u00b7cm\u00b2', -1, 'm\u03a9\u00b7cm\u00b2', 1000]]],
+    crossover: ['H\u2082 crossover', 'Crossover', [['|j_xover|', 'mA/cm\u00b2', -1], ['j_xover corrected', 'mA/cm\u00b2', -1], ['R_short', '\u03a9\u00b7cm\u00b2', 1]]],
+    ecsa: ['ECSA', 'ECSA', [['Average ECSA', 'm\u00b2/g', 1]]],
+    cleaning: ['Electrode cleaning', 'Cleaning', [['Final ECSA', 'm\u00b2/g', 1], ['Cycles to converge', 'cycles', -1], ['DL reduction', '%', 0], ['Cycles run', 'cycles', 0]]],
+    activation: ['Activation', 'Activation', [['j_max', 'A/cm\u00b2', 1], ['V @ j_max', 'V', 0], ['Duration', 'min', 0]]],
+    fc_durability: ['FC durability', 'Durability', [['Hours tested', 'h', 0], ['Hours to death', 'h', 1], ['OCV initial', 'V', 1], ['OCV decay rate', '\u00b5V/h', -1], ['OCV loss', '%', -1],
+      ['j_xover initial', 'mA/cm\u00b2', -1], ['j_xover final', 'mA/cm\u00b2', -1], ['R_short final', '\u03a9\u00b7cm\u00b2', 1], ['RH cycles tested', 'cycles', 0], ['RH cycles to death', 'cycles', 1]]],
+    elx_polcurve: ['Electrolyzer pol curve', 'Elx pol curve', [['V @ 1 A/cm\u00b2', 'V', -1], ['V @ 2 A/cm\u00b2', 'V', -1], ['\u0394V @ 2 A/cm\u00b2', 'mV', -1]]],
+    elx_eis: ['Electrolyzer EIS', 'Elx EIS', [['HFR', '\u03a9\u00b7cm\u00b2', -1, 'm\u03a9\u00b7cm\u00b2', 1000]]],
+    durability: ['Electrolyzer durability', 'Elx durability', [['Degradation rate', '\u00b5V/h', -1], ['V_initial', 'V', -1], ['V_final', 'V', -1],
+      ['HFR_initial', 'm\u03a9\u00b7cm\u00b2', -1], ['HFR_final', 'm\u03a9\u00b7cm\u00b2', -1], ['Duration', 'h', 0]]]
   };
-  function analysisKeyUnit(key) { return ANALYSIS_KEY_UNITS[key] || ''; }
+  // one value of one analysis -> { a, key, stored, unit (as shown), scale, better, analysis, short }, or null
+  function analysisMetric(analysis, key) {
+    var t = Object.prototype.hasOwnProperty.call(ANALYSIS_METRICS, analysis || '') ? ANALYSIS_METRICS[analysis] : null, l = t ? t[2] : [];
+    for (var i = 0; i < l.length; i++) if (l[i][0] === key) return { a: analysis, key: key, stored: l[i][1], unit: l[i][3] || l[i][1], scale: l[i][4] || 1, better: l[i][2], analysis: t[0], short: t[1] };
+    return null;
+  }
+  // the unit a value is stored in; by its name alone, only while that name means one unit in every analysis
+  function analysisKeyUnit(key, analysis) {
+    if (analysis) { var m = analysisMetric(analysis, key); if (m) return m.stored; }
+    var u = null;
+    for (var a in ANALYSIS_METRICS) { var x = analysisMetric(a, key); if (!x) continue; if (u != null && u !== x.stored) return ''; u = x.stored; }
+    return u || '';
+  }
 
   // Guard the index shape so a malformed/rotated bin degrades to a visible state, never a throw.
   function validateAnalysisIndex(raw) {
@@ -3905,6 +4051,8 @@
     var schema = raw.schema == null ? null : raw.schema;
     if (!Array.isArray(raw.runs)) return { ok: false, schema: schema, runs: [], reason: 'runs is not an array' };
     if (schema !== ANALYSIS_SCHEMA) return { ok: false, schema: schema, runs: raw.runs, reason: 'unsupported schema ' + String(schema) };
+    /* the portal packs its list once it is large, and the broker unpacks it since December 23 */
+    if (raw.runs.some(function (r) { return r && r.packed; })) return { ok: false, schema: schema, runs: [], reason: 'its samples are packed, and this broker is too old to unpack them' };
     return { ok: true, schema: schema, runs: raw.runs, reason: null };
   }
 
@@ -4020,7 +4168,7 @@
       Object.keys(u.key_values).forEach(function (k) {
         out.push({
           selId: u.uid + '|' + k,
-          sample: sample.sample, key: k, value: u.key_values[k], unit: analysisKeyUnit(k),
+          sample: sample.sample, key: k, value: u.key_values[k], unit: analysisKeyUnit(k, u.Analysis),
           analysis: u.Analysis, step: u.step, cond: u.Conditions,
           job_id: u.job_id, bin_id: u.bin_id, script: u.script, timestamp: u.timestamp
         });
@@ -4047,6 +4195,29 @@
     return [o.job_id || '', (o.bucket || o.analysis || o.Analysis || ''), (o.key || ''), (o.step || ''), ck].join('|');
   }
 
+  // The measurement itself, whichever job it came from: the sample, the analysis, the value, its step and conditions.
+  // The portal's list holds one entry per sample, with the job that analyzed it last, so once a sample is analyzed again
+  // the job an earlier reading came from is no longer in the list. Until December 23 such a reading showed as gone from
+  // the index, and importing again added it a second time.
+  function analysisMeasureKey(o) {
+    o = o || {};
+    var c = o.cond || o.Conditions || {};
+    var ck = Object.keys(c).sort().map(function (k) { return k + '=' + c[k]; }).join(',');
+    return [o.sample || '', (o.bucket || o.analysis || o.Analysis || ''), (o.key || ''), (o.step || ''), ck].join('|');
+  }
+  // the jobs the list still holds, { job_id: 1 }
+  function analysisJobs(index) {
+    var v = validateAnalysisIndex(index), m = {};
+    if (v.ok) v.runs.forEach(function (r) { if (r && r.job_id) m[r.job_id] = 1; });
+    return m;
+  }
+  // Is a reading (its src) this value of the list (as a src too)? The same job's value, or the same measurement of a
+  // sample whose own job has left the list. Two jobs still listed apart stay two measurements, as before.
+  function sameMeasurement(src, now, jobs) {
+    if (connSrcKey(src) === connSrcKey(now)) return true;
+    return !!(src && src.sample) && !!jobs && !jobs[src.job_id || ''] && analysisMeasureKey(src) === analysisMeasureKey(now);
+  }
+
   // Reconstruct what a host has CONNECTED, grouped by sample, from the readings themselves — never a
   // stored selection. Each connected reading is joined back to a live index unit by connSrcKey; a
   // reading whose source is gone from the index is returned as an orphan (untickable-to-remove, but
@@ -4060,12 +4231,14 @@
     ctx = ctx || {};
     var index = ctx.index, kpis = ctx.kpis || [], docs = ctx.execDocs || {};
     var exp = ctx.experiment || {};
-    var idxByKey = {};                                   // connSrcKey -> {unit, sample, value}
+    var idxByKey = {}, idxByMeasure = {}, jobs = analysisJobs(index);   // connSrcKey, analysisMeasureKey -> {unit, sample, value}
     analysisIndexSamples(index).forEach(function (s) {
       s.units.forEach(function (u) {
         Object.keys(u.key_values).forEach(function (k) {
-          idxByKey[connSrcKey({ job_id: u.job_id, analysis: u.Analysis, key: k, step: u.step, cond: u.Conditions })] =
-            { unit: u, sample: s.sample, key: k, value: u.key_values[k] };
+          var it = { unit: u, sample: s.sample, key: k, value: u.key_values[k] };
+          idxByKey[connSrcKey({ job_id: u.job_id, analysis: u.Analysis, key: k, step: u.step, cond: u.Conditions })] = it;
+          var mk = analysisMeasureKey({ sample: s.sample, analysis: u.Analysis, key: k, step: u.step, cond: u.Conditions });
+          if (!idxByMeasure[mk] || idxByMeasure[mk].unit.timestamp < u.timestamp) idxByMeasure[mk] = it;
         });
       });
     });
@@ -4075,7 +4248,7 @@
         var kpi = kpiById(kr.source_kpi_gid, kpis);
         var srcId = kpi ? readingSourceId(kpi, kpis) : kr.source_kpi_gid;
         readingsFor(srcId, docs).forEach(function (u) {
-          if (!u || !u.src) return;                      // hand-posted readings have no analysis origin
+          if (!u || !u.src || u.src.follow) return;      // hand-posted readings have no analysis origin; one that follows the portal isn't connected by hand
           reads.push({ krId: kr.id, target: kr.id, src: u.src, value: _finiteNum(u.value), _upId: u.id });
         });
       } else {
@@ -4088,16 +4261,18 @@
     });
     var byName = {}, order = [], orphans = [], byKeyRead = {};
     reads.forEach(function (r) {
-      var hit = idxByKey[connSrcKey(r.src)];
+      var hit = idxByKey[connSrcKey(r.src)] || (r.src.sample && !jobs[r.src.job_id || ''] ? idxByMeasure[analysisMeasureKey(r.src)] : null) || null;
       var sample = (r.src && r.src.sample) || (hit && hit.sample) || '';
       var row = {
         krId: r.krId, target: r.target, src: r.src, value: r.value,
         matched: !!hit, sample: sample,
         analysis: (r.src && (r.src.bucket || r.src.analysis)) || (hit && hit.unit.Analysis) || '',
         key: (r.src && r.src.key) || (hit && hit.key) || '',
-        unit: analysisKeyUnit((r.src && r.src.key) || (hit && hit.key) || ''),
+        unit: analysisKeyUnit((r.src && r.src.key) || (hit && hit.key) || '', (r.src && (r.src.bucket || r.src.analysis)) || (hit && hit.unit.Analysis) || ''),
         _upId: r._upId, _localIdx: r._localIdx
       };
+      var rawWas = r.src && r.src.value_raw != null ? _finiteNum(r.src.value_raw) : r.value;
+      if (hit && rawWas != null && hit.value !== rawWas) row.now = hit.value;   // analyzed again since, with another result
       if (!byKeyRead[r.krId]) byKeyRead[r.krId] = [];
       if (sample && byKeyRead[r.krId].indexOf(sample) < 0) byKeyRead[r.krId].push(sample);
       if (!hit) { orphans.push(row); return; }
@@ -4143,13 +4318,17 @@
   // KPI needs id allocation, which is the app layer's job; picks without one are reported, not dropped
   // silently. The reading's `timestamp` is the RUN's time, not the import time, so an imported value
   // slots into KPI history where the measurement actually happened; `src.imported_t` records the pull.
-  function buildImportUpdates(picks, existingUpdates, importedIso) {
+  // With `index` (the portal's list the picks came from), a pick of a measurement this KPI already holds, analyzed again
+  // since, isn't a second reading: it's in `duplicates` when the value is the same, in `changed` ({ id, kpiId, value,
+  // timestamp, src }: the reading to bring up to date) when it isn't.
+  function buildImportUpdates(picks, existingUpdates, importedIso, index) {
     var now = importedIso || new Date().toISOString();
-    var seen = {};
+    var seen = {}, have = [], jobs = index ? analysisJobs(index) : null;
     (existingUpdates || []).forEach(function (u) {
-      if (u && u.src) seen[(u.kpiId || '') + '#' + analysisSrcKey(u.src)] = true;
+      if (!u || !u.src || u.src.follow) return;
+      seen[(u.kpiId || '') + '#' + analysisSrcKey(u.src)] = true; have.push(u);
     });
-    var updates = [], duplicates = [], unresolved = [];
+    var updates = [], duplicates = [], unresolved = [], changed = [];
     (picks || []).forEach(function (p) {
       if (!p) return;
       if (!p.kpiId) { unresolved.push(p); return; }
@@ -4162,10 +4341,15 @@
         run_t: p.timestamp || '', imported_t: now
       };
       var dupKey = p.kpiId + '#' + analysisSrcKey(src);
-      if (seen[dupKey]) { duplicates.push({ kpiId: p.kpiId, key: p.key, sample: p.sample, job_id: p.job_id }); return; }
-      seen[dupKey] = true;
       var runMs = Date.parse(p.timestamp || '');
       if (!isFinite(runMs)) runMs = Date.parse(now);
+      if (jobs) {
+        var was = have.filter(function (u) { return u.kpiId === p.kpiId && sameMeasurement(u.src, src, jobs); })[0];
+        if (was && _finiteNum(was.value) !== val) { changed.push({ id: was.id, kpiId: p.kpiId, value: val, timestamp: runMs, src: src }); return; }
+        if (was) { duplicates.push({ kpiId: p.kpiId, key: p.key, sample: p.sample, job_id: p.job_id }); return; }
+      }
+      if (seen[dupKey]) { duplicates.push({ kpiId: p.kpiId, key: p.key, sample: p.sample, job_id: p.job_id }); return; }
+      seen[dupKey] = true;
       updates.push({
         id: 'UPD-' + p.kpiId + '-' + runMs + '-' + String(p.key || '').replace(/[^A-Za-z0-9]+/g, '').slice(0, 8),
         kpiId: p.kpiId,
@@ -4175,7 +4359,644 @@
         src: src
       });
     });
-    return { updates: updates, duplicates: duplicates, unresolved: unresolved };
+    return { updates: updates, duplicates: duplicates, unresolved: unresolved, changed: changed };
+  }
+
+  // ---- KPIs that follow the Analysis Portal (December 23; N-6, claude/portal-kpis.md, K-1 to K-8 A) ----------------------
+  // An objective can follow the portal: every sample its people analyze in its quarter gives its values to the KPIs that
+  // follow it, by itself. The same functions answer the broker (it applies the rules when the portal stores a sample, and
+  // at 2 AM) and the pages (the preview, and a change made there), so the two always agree.
+  //   the rule    doc.portal[objId] = { on, mode, people, build, left, pin }
+  //     mode      how the key results' KPIs get their values: 'one' (every KPI from the same sample, the best overall or the
+  //               pinned one) | 'best' (each its own best sample) | 'stat' (each its own statistic)
+  //     people    the emails whose samples count: who analyzed one, or claimed it. [] is anyone
+  //     build     what a cell has to be built from: [{ f: a PORTAL_FIELDS name, v: [values] } | { f, lo, hi }]
+  //     left      samples left out by hand: { name: { why, by, at } }
+  //     pin       the one sample 'one' reads, instead of the best overall
+  //   a KPI       kpi.follow = { a: analysis, key, cond: { T_C, RH_pct, P_value, P_unit, gas }, step, way, stat, n, of, picks }
+  //     step      which of a sample's steps: 'best' | 'last' | one by name
+  //     way       '' as the rule's mode says | 'best' | 'stat', its own. A stage-gate's target always has its own
+  //     stat, n   the statistic, over how many samples
+  //     of        which: 'new' the newest that count | 'all' every one, n at least | 'pick' the ones in picks
+  //   a gate      its targets read the same samples (two targets over 3 means the same 3 cells meet both), unless
+  //               gate.ownSamples is set. gate.passedBy: the samples that passed it; gate.openSince: when it was un-passed by hand (ms)
+  // What a KPI reads goes in as ordinary readings, one per sample, with src.follow: a KPI read as a statistic is a
+  // statistical KPI over n readings, any other a demonstration with one, and the engine scores both as it scores any
+  // KPI. Readings typed by hand stay, and wait while the KPI follows (readingsFor).
+  var PORTAL_MODES = ['one', 'best', 'stat'], PORTAL_STATS = ['average', 'median', 'max', 'min', 'stddev', 'cv', 'range'], PORTAL_SPREAD = /^(stddev|cv|range)$/;
+  // how near a sample's test conditions have to be: °C, % RH, and kPa whatever unit the pressure was named in
+  var PORTAL_TOL = { T: 2, RH: 2, P: 5 };
+  // what the portal records of a cell, in its own words: [field, label, unit of a number]
+  var PORTAL_FIELDS = [
+    ['name', 'Sample name contains'], ['membrane', 'Base membrane'], ['membrane_lot', 'Base membrane lot'],
+    ['cathode_layer', 'Cathode layer'], ['cathode_type', 'Cathode type'], ['cathode_lot', 'Cathode lot'], ['cathode_tape', 'Cathode catalyst tape'],
+    ['cathode_tape_lot', 'Cathode catalyst tape lot'], ['loading', 'Cathode loading', 'mg Pt/cm\u00b2'],
+    ['anode_layer', 'Anode layer'], ['anode_type', 'Anode type'], ['anode_lot', 'Anode lot'], ['anode_tape', 'Anode catalyst tape'],
+    ['anode_tape_lot', 'Anode catalyst tape lot'], ['anode_loading', 'Anode loading', 'mg Pt/cm\u00b2'],
+    ['area', 'Active area', 'cm\u00b2'], ['stand', 'Test stand']
+  ];
+  function portalField(f) { for (var i = 0; i < PORTAL_FIELDS.length; i++) if (PORTAL_FIELDS[i][0] === f) return PORTAL_FIELDS[i]; return [f, f]; }
+  function portalLow(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
+  function portalList(x) { return Array.isArray(x) ? x : []; }
+  function portalNum(v, dp) { return v == null || !isFinite(v) ? '' : String(Number(Number(v).toFixed(dp == null ? 2 : dp))); }
+  function portalWords(l, or) { return l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + (or ? ' or ' : ' and ') + l[l.length - 1]; }
+  /* the company's day (Boise) of a moment in ms: the same on the broker, whose clock is UTC, and in every browser. UTC-7, or
+     UTC-6 from 2:00 on March's second Sunday to 2:00 on November's first */
+  function mountainDay(ms) {
+    if (!isFinite(ms)) return null;
+    var y = new Date(ms).getUTCFullYear(), sunday = function (m, n) { return 1 + (7 - new Date(Date.UTC(y, m, 1)).getUTCDay()) % 7 + 7 * (n - 1); };
+    var a = Date.UTC(y, 2, sunday(2, 2), 9), b = Date.UTC(y, 10, sunday(10, 1), 8);
+    return Math.floor((ms - (ms >= a && ms < b ? 6 : 7) * 3600000 - PULL_EPOCH) / 86400000);
+  }
+
+  // ---- the portal's samples
+  /* a unit's conditions, as a rule names them. gas: what the cathode ran on, when the file's name said */
+  function portalCond(c) {
+    c = c || {};
+    var o = {}, t = _finiteNum(c.T_C), rh = _finiteNum(c.RH_pct), p = _finiteNum(c.P_value);
+    if (t !== null) o.T_C = t;
+    if (rh !== null) o.RH_pct = rh;
+    if (p !== null) { o.P_value = p; o.P_unit = c.P_unit || 'kPa'; }
+    var g = c.gas || (_finiteNum(c.Air_slpm) ? 'air' : _finiteNum(c.O2_slpm) ? 'O\u2082' : _finiteNum(c.N2_slpm) ? 'N\u2082' : '');
+    if (g) o.gas = g;
+    return o;
+  }
+  function portalKpa(c) {
+    var v = _finiteNum(c && c.P_value);
+    if (v === null) return null;
+    var u = portalLow(c.P_unit || 'kPa');
+    return v * (/^bar/.test(u) ? 100 : /^psi/.test(u) ? 6.894757 : 1);
+  }
+  function portalCondKey(c) { c = portalCond(c); var p = portalKpa(c); return [c.T_C == null ? '' : c.T_C, c.RH_pct == null ? '' : c.RH_pct, p == null ? '' : portalNum(p, 1), c.gas || ''].join('|'); }
+  function portalCondText(c) {
+    c = portalCond(c);
+    return [c.T_C != null ? portalNum(c.T_C, 1) + ' \u00b0C' : '', c.RH_pct != null ? portalNum(c.RH_pct, 1) + '% RH' : '', c.P_value != null ? portalNum(c.P_value) + ' ' + c.P_unit : '', c.gas || ''].filter(Boolean).join(', ');
+  }
+  /* were these the conditions asked for? One not asked is open; a sample whose file didn't say one that is asked doesn't have it
+     (its gas is the exception: most files don't name it, so only another gas rules it out) */
+  function portalCondFits(want, c) {
+    var w = portalCond(want), g = portalCond(c), near = function (a, b, tol) { return a == null || (b != null && Math.abs(a - b) <= tol + 1e-9); };
+    return near(w.T_C, g.T_C, PORTAL_TOL.T) && near(w.RH_pct, g.RH_pct, PORTAL_TOL.RH) && near(portalKpa(w), portalKpa(g), PORTAL_TOL.P) && (!w.gas || !g.gas || w.gas === g.gas);
+  }
+  /* a step's place in the protocol: a durability test's by its characterization's hours ("bol-a4" before "150h-c40"), then by
+     its letters (z, za, zz, zza), its number and its last letter; a step named in words after "bol" and before "eol" */
+  function portalStepKey(step) {
+    var s = portalLow(step), m = /^(bol|\d+(?:_\d+)?h)-([a-z]{1,2}|z*[a-z])(\d+)([a-z]?)(?:-(\d+))?$/.exec(s) || null;
+    if (m) return [1, m[1] === 'bol' ? -1 : Number(m[1].slice(0, -1).replace('_', '.')), m[2], Number(m[3]), m[4], Number(m[5] || 1)];
+    m = /^([a-z]{1,2}|z*[a-z])0*(\d+)([a-z]?)$/.exec(s);
+    if (m) return [1, 0, m[1], Number(m[2]), m[3], 1];
+    m = /^(\d+(?:\.\d+)?)/.exec(s);
+    return [!s ? 0 : /^bol/.test(s) ? 0.5 : /^eol/.test(s) ? 3 : 2, m ? Number(m[1]) : 0, s, 0, '', 1];
+  }
+  function portalStepCmp(a, b) { var x = portalStepKey(a), y = portalStepKey(b); for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; }
+  /* the portal's list as samples, each once, newest test first:
+       { name, short (without its date), t (the day it was tested: the date its name starts with, else the day it was
+         analyzed), dated, at (the day it was last analyzed), ts, by (who analyzed it, the latest last), who (they and whoever
+         claimed it), stand, area, build ({} : none recorded), units: [{ a, step, cond, kv, job }] } */
+  function portalSamples(index) {
+    var v = validateAnalysisIndex(index), by = {}, out = [];
+    if (!v.ok) return out;
+    v.runs.slice().filter(function (r) { return r && typeof r === 'object' && r.sample_name; }).sort(function (a, b) { var x = String(a.timestamp || ''), y = String(b.timestamp || ''); return x < y ? -1 : x > y ? 1 : 0; }).forEach(function (r) {
+      var s = by[r.sample_name];
+      if (!s) { s = by[r.sample_name] = { name: String(r.sample_name), ts: '', by: [], who: [], stand: '', area: null, build: {}, units: [], run: '', job: '' }; out.push(s); }
+      var add = function (l, e) { e = portalLow(e); if (!e) return; var i = l.indexOf(e); if (i >= 0) l.splice(i, 1); l.push(e); };
+      portalList(r.by).forEach(function (e) { add(s.by, e); add(s.who, e); });
+      portalList(r.claims).forEach(function (c) { if (c) add(s.who, c.e); });
+      s.ts = String(r.timestamp || s.ts); s.job = r.job_id || s.job;
+      if (r.run_date) s.run = String(r.run_date);
+      if (r.stand) s.stand = String(r.stand);
+      if (_finiteNum(r.area) !== null) s.area = _finiteNum(r.area);
+      var bv = r.build && r.build.values;
+      if (bv && typeof bv === 'object' && Object.keys(bv).length) s.build = bv;
+      portalList(r.Data).forEach(function (u) {
+        var kv = (u && u.key_values) || {}, vals = {}, n = 0;
+        Object.keys(kv).forEach(function (k) { var x = _finiteNum(kv[k]); if (x !== null) { vals[k] = x; n++; } });
+        if (!n) return;
+        var y = { a: u.Analysis || '', step: u.step || '', cond: u.Conditions || {}, kv: vals, job: r.job_id || '', ts: s.ts };
+        /* the same measurement in a later entry takes the earlier one's place */
+        var ck = Object.keys(y.cond).sort().map(function (k) { return k + '=' + y.cond[k]; }).join(','), id = y.a + '|' + y.step + '|' + ck;
+        for (var i = 0; i < s.units.length; i++) if (s.units[i].id === id) { s.units.splice(i, 1); break; }
+        y.id = id; s.units.push(y);
+      });
+    });
+    out.forEach(function (s) {
+      var ms = Date.parse(s.ts), day = pullDayOfIso(s.run);
+      s.at = mountainDay(ms); s.dated = day != null; s.t = s.dated ? day : s.at;
+      s.short = s.name.replace(/^\d{6}[_-]/, '') || s.name;
+    });
+    return out.filter(function (s) { return s.t != null; }).sort(portalNewest);
+  }
+  function portalNewest(a, b) { var d = b.t - a.t || (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0); return d || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0); }
+
+  // ---- units, and which portal value a KPI's name means
+  var PORTAL_UNITS = { V: ['V', 1], mV: ['V', 1e-3], '\u00b5V': ['V', 1e-6], 'A/cm2': ['j', 1], 'mA/cm2': ['j', 1e-3], '\u00b5A/cm2': ['j', 1e-6], Acm2: ['j', 1], mAcm2: ['j', 1e-3], '\u03a9cm2': ['r', 1], 'm\u03a9cm2': ['r', 1e-3],
+    'V/h': ['dv', 1], 'mV/h': ['dv', 1e-3], '\u00b5V/h': ['dv', 1e-6], 'mV/kh': ['dv', 1e-6], 'V/kh': ['dv', 1e-3], h: ['t', 1], min: ['t', 1 / 60], d: ['t', 24], kh: ['t', 1000],
+    'm2/g': ['a', 1], 'cm2/mg': ['a', 0.1], '%': ['%', 1], cycles: ['c', 1] };
+  function portalUnit(u) {
+    var s = String(u == null ? '' : u).trim().replace(/\u03bc/g, '\u00b5').replace(/\u2126|ohms?/gi, '\u03a9').replace(/\u00b2|\^2/g, '2').replace(/^u(?=[AV])/, '\u00b5')
+      .replace(/_?Pt\b/g, '').replace(/[\s\u00b7\u22c5*.\u2013\u207b\u2212-]/g, '').replace(/hours?$|hrs?$/i, 'h').replace(/\/1000h$/, '/kh').replace(/cycle$/, 'cycles').replace(/days?$/, 'd');
+    return Object.prototype.hasOwnProperty.call(PORTAL_UNITS, s) ? PORTAL_UNITS[s] : null;
+  }
+  /* what a stored value is multiplied by to read in a KPI's unit; null when they measure different things (volts, and a current
+     density): the KPI then reads nothing. One with no unit, or a unit nobody here knows, reads as the portal shows it, and so does
+     a value the suite's table doesn't know */
+  function portalScale(f, unit, stat) {
+    var m = analysisMetric(f && f.a, f && f.key);
+    if (!m) return 1;
+    if (unit == null || String(unit).trim() === '' || stat === 'cv') return m.scale;
+    if (String(unit).trim() === m.unit) return m.scale;
+    var a = portalUnit(m.stored), b = portalUnit(unit);
+    return !b || !a ? m.scale : a[0] === b[0] ? Number((a[1] / b[1]).toPrecision(12)) : null;
+  }
+  /* is a value in this unit, surely: the same words, or one that converts. For what is proposed by itself */
+  function portalInUnit(f, unit) {
+    var m = analysisMetric(f && f.a, f && f.key), u = String(unit == null ? '' : unit).trim();
+    return !!m && (u === '' || u === m.unit || (!!portalUnit(u) && portalScale(f, unit) !== null));
+  }
+  /* the portal values a KPI's name could mean, the likeliest first: [[analysis, value]]. By its words, then only those whose
+     unit converts to the KPI's and whose better direction is the KPI's */
+  function portalMeans(name, unit, dir) {
+    var n = String(name || '').toLowerCase().replace(/[\u2080-\u2089]/g, function (c) { return String(c.charCodeAt(0) - 0x2080); }).replace(/\u00b2/g, '2').replace(/\u03bc/g, '\u00b5'), out = [], m;
+    var put = function (l) { l.forEach(function (x) { out.push(x); }); }, has = function (re) { return re.test(n); };
+    var ocv = has(/\bocv\b|open.?circuit/), rate = has(/decay|degrad/), dead = has(/death|life|fail/);
+    if ((m = /(?:\bj\b|\bi\b|current)[^0-9]*?(0?\.\d+)\s*v\b/.exec(n))) put([['polcurve', 'j @ ' + Number(m[1]) + ' V']]);
+    else if ((m = /(?:\bj\b|\bi\b|current)[^0-9]*?(\d{3})\s*mv\b/.exec(n))) put([['polcurve', 'j @ ' + Number(m[1]) / 1000 + ' V']]);
+    else if (has(/current density/) && !/\d\s*m?v\b/.test(n)) put(['0.6', '0.65', '0.7', '0.5', '0.4'].map(function (x) { return ['polcurve', 'j @ ' + x + ' V']; }));   // no voltage in its name: the one most of the samples have
+    if (has(/\u03b4v|delta.?v|voltage (rise|change|drift|increase)/)) put([['elx_polcurve', '\u0394V @ 2 A/cm\u00b2']]);
+    else if (!ocv && !rate && has(/\bv\b|volt|potential/) && (m = /\b([12])(?:\.0)?\s*a\b/.exec(n))) put(m[1] === '1' ? [['polcurve', 'V @ 1 A/cm\u00b2'], ['elx_polcurve', 'V @ 1 A/cm\u00b2']] : [['elx_polcurve', 'V @ 2 A/cm\u00b2']]);
+    if (rate) put(ocv ? [['fc_durability', 'OCV decay rate']] : [['durability', 'Degradation rate'], ['fc_durability', 'OCV decay rate']]);
+    else if (ocv) put(has(/loss/) ? [['fc_durability', 'OCV loss']] : [['polcurve', 'OCV'], ['fc_durability', 'OCV initial']]);
+    if (has(/\bshort/) && has(/resist|r_?short/)) put([['crossover', 'R_short'], ['fc_durability', 'R_short final']]);
+    else if (has(/\bhfr\b|\basr\b|resistance/) && !has(/contact|interfacial|charge|transport|sheet/)) put([['eis', 'HFR'], ['elx_eis', 'HFR'], ['durability', 'HFR_final']]);
+    if (has(/cross.?over|permeation/)) {
+      if (has(/final|end of/)) put([['fc_durability', 'j_xover final']]);
+      put(has(/as measured|uncorrected|\braw\b/) ? [['crossover', '|j_xover|']] : [['crossover', 'j_xover corrected'], ['crossover', '|j_xover|']]);
+    }
+    if (has(/\becsa\b|surface area/)) put([['ecsa', 'Average ECSA'], ['cleaning', 'Final ECSA']]);
+    if (has(/\brh.?cycl/)) put([['fc_durability', 'RH cycles to death']]);
+    else if (dead) put([['fc_durability', 'Hours to death']]);
+    return out.filter(function (x) {
+      var t = analysisMetric(x[0], x[1]);
+      return !!t && portalInUnit({ a: x[0], key: x[1] }, unit) && (!t.better || (dir !== 'up' && dir !== 'down') || (dir === 'down') === (t.better < 0));
+    });
+  }
+  /* the test conditions a KPI's name gives: "..., 80 °C, 20% RH, 150 kPa" */
+  function portalNamedCond(name) {
+    var n = String(name || '').toLowerCase().replace(/\u2082/g, '2'), o = {}, m;
+    if ((m = /(\d+(?:\.\d+)?)\s*\u00b0?\s*c\b/.exec(n))) o.T_C = Number(m[1]);
+    if ((m = /(\d+(?:\.\d+)?)\s*%?\s*rh\b/.exec(n) || /\brh\s*(?:of|at|=|:)?\s*(\d+(?:\.\d+)?)/.exec(n))) o.RH_pct = Number(m[1]);
+    if ((m = /(\d+(?:\.\d+)?)\s*(kpa|barg|bar|psig|psi)\b/.exec(n))) { o.P_value = Number(m[1]); o.P_unit = m[2] === 'kpa' ? 'kPa' : m[2]; }
+    if (/\bair\b/.test(n)) o.gas = 'air'; else if (/\boxygen\b|h2\/o2/.test(n)) o.gas = 'O\u2082';
+    return o;
+  }
+  /* the conditions these samples were tested at for a value, the most samples first: [{ k, cond, n }]. Near ones (PORTAL_TOL) are one.
+     A gas is told apart only where the same temperature, humidity and pressure ran on two */
+  function portalConds(samples, a, key) {
+    var m = {}, l = [];
+    samples.forEach(function (s) { var seen = {}; s.units.forEach(function (u) { if (u.a !== a || u.kv[key] == null) return; var k = portalCondKey(u.cond); if (seen[k]) return; seen[k] = 1; (m[k] = m[k] || { k: k, cond: portalCond(u.cond), names: {} }).names[s.name] = 1; }); });
+    Object.keys(m).map(function (k) { return m[k]; }).sort(function (x, y) { return Object.keys(y.names).length - Object.keys(x.names).length || (x.k < y.k ? -1 : 1); }).forEach(function (x) {
+      for (var i = 0; i < l.length; i++) if (portalCondFits(l[i].cond, x.cond) && portalCondFits(x.cond, l[i].cond)) { if (x.cond.gas && !l[i].cond.gas) l[i].cond.gas = x.cond.gas; Object.keys(x.names).forEach(function (n) { l[i].names[n] = 1; }); return; }
+      l.push(x);
+    });
+    l.forEach(function (x) {
+      var bare = Object.assign({}, x.cond); delete bare.gas;
+      if (x.cond.gas && !l.some(function (y) { return y !== x && y.cond.gas && y.cond.gas !== x.cond.gas && portalCondFits(bare, y.cond) && portalCondFits(y.cond, bare); })) x.cond = bare;
+      x.k = portalCondKey(x.cond); x.n = Object.keys(x.names).length; delete x.names;
+    });
+    return l.sort(function (x, y) { return y.n - x.n || (x.k < y.k ? -1 : 1); });
+  }
+  /* the steps that value was measured at, at these conditions, in the protocol's order */
+  function portalSteps(samples, f) {
+    var m = {};
+    samples.forEach(function (s) { s.units.forEach(function (u) { if (u.step && u.a === f.a && u.kv[f.key] != null && portalCondFits(f.cond, u.cond)) m[u.step] = 1; }); });
+    return Object.keys(m).sort(portalStepCmp);
+  }
+  /* the portal value to propose for a KPI: what its name, unit and direction mean, as the most of these samples have it, at the
+     conditions its name gives and otherwise where most of them were tested. A KPI that is a statistic keeps its own; a
+     stage-gate's target that isn't is shown once. null: nothing the portal measures */
+  function portalGuess(kpi, kpis, samples) {
+    var all = kpis || [], unit = kpiUnit(kpi, all), dfn = definerOf(kpi, all), cv = dfn.targetType === 'statistical' && dfn.statistic === 'cv';
+    var l = portalMeans(kpiName(kpi, all) || kpi.name, cv ? null : unit, cv ? null : kpiDirection(kpi, all)), want = portalNamedCond(kpiName(kpi, all) || kpi.name), best = null;
+    l.forEach(function (x) {
+      var cs = portalConds(samples || [], x[0], x[1]).filter(function (c) { return portalCondFits(want, c.cond); });
+      var n = cs.length ? cs[0].n : 0;
+      if (!best || n > best.n) best = { x: x, n: n, cond: cs.length ? cs[0].cond : want };
+    });
+    if (!best) return null;
+    var st = dfn.targetType === 'statistical', gate = kpi.hostType === 'stageGate', n = Number(dfn.readCount);
+    return { a: best.x[0], key: best.x[1], cond: best.cond, step: 'best', way: st ? 'stat' : gate ? 'best' : '',
+      stat: st ? (PORTAL_STATS.indexOf(dfn.statistic) >= 0 ? dfn.statistic : 'average') : best.x[0] === 'crossover' ? 'max' : /^HFR/.test(best.x[1]) ? 'median' : 'average', n: st && n > 0 ? n : 3, of: 'new' };
+  }
+
+  // ---- what counts
+  function portalRule(doc, objId) { var r = doc && doc.portal && doc.portal[objId]; return r && r.on ? r : null; }
+  /* does it follow the portal now: a rule that's on, on an objective that hasn't ended */
+  function portalOn(doc, objId) { return !!portalRule(doc, objId) && !objectiveEndState(doc.objectiveState, objId); }
+  /* the days a sample has to be tested in: the objective's quarter (its planned dates, for one with no quarter) */
+  function portalWindow(o) {
+    var q = o && quarterRange(o.quarter);
+    if (q) return { from: pullDayOfIso(q.start), to: pullDayOfIso(q.end), q: String(o.quarter).trim() };
+    return o && o.plannedStart != null && o.plannedEnd != null ? { from: o.plannedStart, to: o.plannedEnd, q: '' } : null;
+  }
+  function portalCan(k) { return !!k && !k.pull && !k.final && !k.orderId && !portalList(k.calc).length && !isCopyId(k.id) && k.targetType !== 'binary' && (k.hostType === 'keyResult' || k.hostType === 'stageGate'); }
+  function portalKpis(doc, objId, host) { return portalList(doc && doc.kpis).filter(function (k) { return k && k.objectiveId === objId && k.follow && k.hostType === host && portalCan(k); }); }
+  /* one KPI as the rules read it: what it reads, how, and which way is better, for the KPI and for a sample's steps. A spread (a CV of
+     5% at most) takes each sample's best step by the value's own direction */
+  function portalDef(k, all) {
+    var f = k.follow, gate = k.hostType === 'stageGate', way = f.way || (gate ? 'best' : ''), spread = way === 'stat' && PORTAL_SPREAD.test(f.stat || ''), m = analysisMetric(f.a, f.key), dir = kpiDirection(k, all) || 'up';
+    var sc = portalScale(f, kpiUnit(k, all), spread ? f.stat : '');
+    return { id: k.id, k: k, f: f, gate: gate, host: k.hostId, way: way, spread: spread, dir: dir, target: effectiveTarget(k, all), unit: kpiUnit(k, all) || '', name: kpiName(k, all) || k.name || k.id,
+      scale: sc == null ? 1 : sc, badUnit: sc == null, up: spread ? (m && m.better < 0 ? 'down' : 'up') : dir };
+  }
+  function portalWay(d, mode) { return d.way || mode; }
+  function portalMeets(d, v) {
+    if (d.target == null || v == null) return false;
+    if (d.dir === 'range') return v >= d.target.lo && v <= d.target.hi;
+    return d.dir === 'down' ? v <= d.target + 1e-9 : v >= d.target - 1e-9;
+  }
+  /* order values best first: up, down, or nearest a range */
+  function portalBetter(dir, target) {
+    if (dir === 'range' && target) return function (a, b) { var off = function (v) { return v < target.lo ? target.lo - v : v > target.hi ? v - target.hi : 0; }; return off(a) - off(b); };
+    return dir === 'down' ? function (a, b) { return a - b; } : function (a, b) { return b - a; };
+  }
+  /* a sample's value for a KPI: { v, step, cond, steps (how many of its steps have it), job, raw }, or null */
+  function portalValue(s, d) {
+    if (d.badUnit) return null;
+    var f = d.f, l = s.units.filter(function (u) { return u.a === f.a && u.kv[f.key] != null && portalCondFits(f.cond, u.cond) && (!f.step || f.step === 'best' || f.step === 'last' || portalLow(u.step) === portalLow(f.step)); });
+    if (!l.length) return null;
+    var cmp = portalBetter(d.up, d.target), v = function (u) { return u.kv[f.key] * d.scale; };
+    l = l.slice().sort(f.step === 'last' ? function (a, b) { return portalStepCmp(b.step, a.step); } : function (a, b) { return cmp(v(a), v(b)); });
+    return { v: Number(v(l[0]).toPrecision(6)), step: l[0].step, cond: l[0].cond, steps: l.length, job: l[0].job, raw: l[0].kv[f.key] };
+  }
+  function portalGot(s, f) { return f === 'name' ? s.name : f === 'stand' ? s.stand : f === 'area' ? s.area : s.build[f]; }
+  /* what's asked of the build, in words: "HP6-12 or HP6-15", "0.15 to 0.25 mg Pt/cm²" */
+  function portalAskText(b, bare) {
+    var d = portalField(b.f), u = d[2] && !bare ? ' ' + d[2] : '';
+    if (b.lo != null || b.hi != null) return b.lo == null ? 'at most ' + portalNum(b.hi, 3) + u : b.hi == null ? 'at least ' + portalNum(b.lo, 3) + u : portalNum(b.lo, 3) + ' to ' + portalNum(b.hi, 3) + u;
+    return portalWords(portalList(b.v), true);
+  }
+  /* '' when the sample has what's asked, null when the portal doesn't know, else why it doesn't */
+  function portalMiss(s, b) {
+    var d = portalField(b.f), g = portalGot(s, b.f), v = portalList(b.v);
+    if (b.f === 'name') return v.some(function (x) { return portalLow(s.name).indexOf(portalLow(x)) >= 0; }) ? '' : 'Its name has no \u201c' + v.join('\u201d or \u201c') + '\u201d.';
+    if (g == null || g === '') return null;
+    if (b.lo != null || b.hi != null) {
+      var x = _finiteNum(g);
+      if (x === null) return null;
+      return (b.lo == null || x >= b.lo - 1e-9) && (b.hi == null || x <= b.hi + 1e-9) ? '' : d[1] + ' is ' + portalNum(x, 3) + ', not ' + portalAskText(b, true) + '.';
+    }
+    return !v.length || v.some(function (y) { return portalLow(y) === portalLow(g); }) ? '' : d[1] + ' is ' + g + ', not ' + portalAskText(b) + '.';
+  }
+  /* the rule, and how one KPI reads the samples, in words: for a plan's history, the changes someone made, and the pages. who(email) names
+     a person */
+  var PORTAL_MODE_WORDS = { one: 'One sample', best: 'Best of each', stat: 'Statistics' };
+  var PORTAL_STAT_WORDS = { average: 'average', median: 'median', max: 'highest', min: 'lowest', stddev: 'standard deviation', cv: 'CV', range: 'range' };
+  function portalModeWord(m) { return PORTAL_MODE_WORDS[m] || PORTAL_MODE_WORDS.best; }
+  function portalPeopleText(l, who) { l = portalList(l); return l.length ? portalWords(l.map(function (e) { return who ? who(e) : e; })) : 'anyone'; }
+  function portalBuildText(l) { return portalWords(portalList(l).filter(portalAsked).map(function (b) { return portalLow(portalField(b.f)[1]) + ' ' + (b.f === 'name' ? '\u201c' + portalAskText(b) + '\u201d' : portalAskText(b)); })); }
+  function portalRuleText(r, who) {
+    if (!r) return 'doesn\u2019t follow the portal';
+    var b = portalBuildText(r.build);
+    return portalModeWord(r.mode) + ', samples of ' + portalPeopleText(r.people, who) + (b ? ', only ' + b : '');
+  }
+  function portalWhatText(f) { var m = analysisMetric(f.a, f.key), c = portalCondText(f.cond); return (m ? m.analysis : f.a) + ', ' + f.key + (c ? ' at ' + c : '') + (!f.step || f.step === 'best' ? '' : f.step === 'last' ? ', last step' : ', step ' + f.step); }
+  function portalHowText(f, gate) {
+    var n = Number(f.n) > 0 ? Number(f.n) : 3;
+    if (f.way !== 'stat') return f.way === 'best' || gate ? 'its best sample' : 'as the objective does';
+    return 'the ' + (PORTAL_STAT_WORDS[f.stat] || 'average') + ' of ' + (f.of === 'all' || f.all ? 'every sample, ' + n + ' at least' : f.of === 'pick' ? 'samples picked by hand' : 'the newest ' + n);
+  }
+  function portalAsked(b) { return !!b && (b.lo != null || b.hi != null || portalList(b.v).length > 0); }
+
+  /* portalView(docs, key, objId, samples, opt): everything the rule says of one objective, or null when it follows nothing.
+       docs     the engine's map of documents; key the one that holds the objective
+       opt      { rule, kpis, gates, same: a draft of them, to see what it would do }
+     -> { rule, win, o, doc, ks, gs, rows, inn, all }
+     rows: every sample tested in the quarter that these people analyzed or claimed, newest first, and others' that would count
+       { s, name, vals: { kpiId: value }, n (of the key results' KPIs), state, why, needs, left }
+       state 'in' counts | 'left' left out by hand | 'no' not built as asked | 'blank' the portal lacks what's asked |
+             'none' it has none of these values | 'other' it would count, but it's someone else's */
+  function portalView(docs, key, objId, samples, opt) {
+    opt = opt || {};
+    var doc = (docs || {})[key], P = (docs || {})[PORTFOLIO_KEY] || {}, r = opt.rule || portalRule(doc, objId), o = null;
+    ((P && P.objectives) || []).forEach(function (x) { if (x && x.id === objId) o = x; });
+    if (!doc || !r || !o) return null;
+    var all = allKpis(docs), def = function (k) { return portalDef(k, all); }, at = {};
+    portalList(doc.stageGates).forEach(function (g, i) { if (g) at[g.id] = i; });
+    var v = { docs: docs, key: key, objId: objId, o: o, doc: doc, rule: r, win: portalWindow(o), all: all, draft: !!opt.rule, same: opt.same || null, samples: samples,
+      ks: (opt.kpis || portalKpis(doc, objId, 'keyResult')).map(def),
+      gs: (opt.gates || portalKpis(doc, objId, 'stageGate')).map(def).sort(function (a, b) { return (at[a.host] || 0) - (at[b.host] || 0) || (a.k.order || 0) - (b.k.order || 0); }) };
+    v.every = v.ks.concat(v.gs);
+    v.rows = [];
+    samples.forEach(function (s) { if (v.win && (s.t < v.win.from || s.t > v.win.to)) return; var x = portalRow(v, s); if (x) v.rows.push(x); });
+    v.inn = v.rows.filter(function (x) { return x.state === 'in'; });
+    portalMark(v.inn, v.every);
+    return v;
+  }
+  /* one sample against the rule, whatever its quarter; null: someone else's, and it wouldn't count anyway */
+  function portalRow(v, s) {
+    var r = v.rule, ppl = portalList(r.people).map(portalLow), mine = !ppl.length || s.who.some(function (w) { return ppl.indexOf(w) >= 0; });
+    var row = { s: s, name: s.name, vals: {}, n: 0, mine: mine, state: 'in', why: '', needs: [], left: null }, any = false, bad = [];
+    v.every.forEach(function (d) { var x = portalValue(s, d); if (x) { row.vals[d.id] = x; any = true; if (!d.gate) row.n++; } });
+    portalList(r.build).filter(portalAsked).forEach(function (b) { var m = portalMiss(s, b); if (m === null) row.needs.push(portalField(b.f)[1]); else if (m) bad.push(m); });
+    if (!any) { row.state = 'none'; row.why = 'It has none of these values under these conditions.'; }
+    else if (bad.length) { row.state = 'no'; row.why = bad.join(' '); }
+    else if (row.needs.length) { row.state = 'blank'; row.why = !Object.keys(s.build).length && !portalList(r.build).some(function (b) { return portalAsked(b) && (b.f === 'stand' || b.f === 'area'); }) ? 'The portal has no cell build for it.' : 'The portal doesn\u2019t have its ' + portalWords(row.needs.map(portalLow)) + '.'; }
+    var l = r.left && Object.prototype.hasOwnProperty.call(r.left, s.name) ? r.left[s.name] : null;
+    if (l && row.state === 'in') { row.state = 'left'; row.left = l; row.why = l.why || ''; }
+    if (!mine) { if (row.state !== 'in') return null; row.state = 'other'; }
+    return row;
+  }
+  /* a value far from the others: more than 3.5 spreads from the median, a spread being 1.4826 times the median distance from it,
+     with five samples or more. Marked (far, and the range of the rest), never dropped */
+  function portalMark(inn, defs) {
+    defs.forEach(function (d) {
+      var h = inn.filter(function (x) { return x.vals[d.id]; }), vs = h.map(function (x) { return x.vals[d.id].v; });
+      if (vs.length < 5) return;
+      var m = statMedian(vs), s = 1.4826 * statMedian(vs.map(function (x) { return Math.abs(x - m); }));
+      if (!(s > 0)) return;
+      h.forEach(function (x) { var y = x.vals[d.id]; if (Math.abs(y.v - m) <= 3.5 * s) return; var o = h.filter(function (z) { return z !== x; }).map(function (z) { return z.vals[d.id].v; }); y.far = true; y.rest = [statMin(o), statMax(o), o.length]; });
+    });
+  }
+
+  // ---- what each KPI reads
+  /* the samples a statistic uses, newest first, of those that count and have its value */
+  function portalUse(d, h) {
+    var f = d.f, l = h.slice().sort(function (a, b) { return portalNewest(a.s, b.s); });
+    return f.of === 'all' ? l : f.of === 'pick' ? l.filter(function (x) { return portalList(f.picks).indexOf(x.name) >= 0; }) : l.slice(0, Number(f.n) > 0 ? Number(f.n) : 3);
+  }
+  function portalSame(v, gateId) {
+    if (v.same && Object.prototype.hasOwnProperty.call(v.same, gateId)) return v.same[gateId] !== false;
+    var g = portalList(v.doc.stageGates).filter(function (x) { return x && x.id === gateId; })[0];
+    return !g || !g.ownSamples;
+  }
+  function portalBest(d, h) { var cmp = portalBetter(d.dir, d.target); return h.slice().sort(function (a, b) { return cmp(a.vals[d.id].v, b.vals[d.id].v) || portalNewest(a.s, b.s); })[0] || null; }
+  /* the one sample that does best on all these targets: it meets the most of them, then comes nearest to the rest */
+  function portalBestFor(v, ds, h) {
+    var met = function (x) { return ds.filter(function (d) { return portalMeets(d, x.vals[d.id].v); }).length; }, near = function (x) { return ds.reduce(function (a, d) { var s = scoreOfValue(d.k, v.all, x.vals[d.id].v); return a + (s == null ? 0 : s); }, 0); };
+    return h.slice().sort(function (a, b) { return met(b) - met(a) || near(b) - near(a) || portalNewest(a.s, b.s); })[0] || null;
+  }
+  /* portalReads(view, mode) -> { by: { kpiId: [rows it reads] }, pool: { a gate target's id: the samples it can read },
+       sample: the one sample in mode 'one', rank: [{ row, n, full, score }] the samples by what the objective alone would score on each } */
+  function portalReads(v, mode, light) {
+    var out = { mode: mode, by: {}, pool: {}, sample: null, rank: [] };
+    var have = function (d) { return v.inn.filter(function (x) { return x.vals[d.id]; }); };
+    var own = function (d, way, h) { h = h || have(d); if (way === 'stat') return portalUse(d, h); var b = portalBest(d, h); return b ? [b] : []; };
+    var tog = v.ks.filter(function (d) { return !d.way; });
+    if (mode === 'one' || !light) out.rank = portalRank(v, tog, own);
+    if (mode === 'one') {
+      out.sample = (v.rule.pin && v.inn.filter(function (x) { return x.name === v.rule.pin; })[0]) || (out.rank[0] || {}).row || null;
+      v.ks.forEach(function (d) { out.by[d.id] = d.way ? own(d, d.way) : out.sample && out.sample.vals[d.id] ? [out.sample] : []; });
+    } else v.ks.forEach(function (d) { out.by[d.id] = own(d, portalWay(d, mode)); });
+    v.gs.forEach(function (d) {
+      var mates = v.gs.filter(function (x) { return x.host === d.host; }), one = mates.length > 1 && portalSame(v, d.host);
+      var h = one ? v.inn.filter(function (x) { return mates.every(function (m) { return x.vals[m.id]; }); }) : have(d), bests = one ? mates.filter(function (m) { return m.way !== 'stat'; }) : [];
+      out.pool[d.id] = h;
+      var b = d.way !== 'stat' && bests.length > 1 ? portalBestFor(v, bests, h) : null;
+      out.by[d.id] = d.way !== 'stat' && bests.length > 1 ? (b ? [b] : []) : own(d, d.way, h);
+    });
+    return out;
+  }
+  /* every sample with every value the toggle reads (or as many as any has), by the objective's score on it alone */
+  function portalRank(v, tog, own) {
+    if (!tog.length) return [];
+    var had = function (x) { return tog.filter(function (d) { return x.vals[d.id]; }).length; }, most = v.inn.reduce(function (a, x) { return Math.max(a, had(x)); }, 0), ap = {};
+    v.ks.forEach(function (d) { if (d.way) ap[d.id] = own(d, d.way); });
+    return v.inn.map(function (x) { return { row: x, n: had(x), full: had(x) === tog.length, score: null }; }).filter(function (y) { return y.n > 0 && y.n === most; }).map(function (y) {
+      var by = {}; v.ks.forEach(function (d) { by[d.id] = d.way ? ap[d.id] : y.row.vals[d.id] ? [y.row] : []; });
+      y.score = portalScore(v, by, 'one'); return y;
+    }).sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || portalNewest(a.row.s, b.row.s); });
+  }
+  /* how a KPI read this way is kept: a statistic is a statistical KPI over as many readings as it asks for */
+  function portalType(d, mode) { return portalWay(d, mode) === 'stat' ? { targetType: 'statistical', statistic: d.f.stat || 'average', readCount: Number(d.f.n) > 0 ? Number(d.f.n) : 3 } : { targetType: 'demonstration' }; }
+  function portalWithType(k, t) {
+    var y = Object.assign({}, k);
+    if (t.targetType === 'statistical') Object.assign(y, t);
+    else { if (y.targetType === 'statistical') y.targetType = 'demonstration'; delete y.statistic; delete y.readCount; }
+    return y;
+  }
+  /* what a KPI reads, as readings: one per sample, known by the KPI and the sample */
+  function portalUpdates(d, rows) {
+    return rows.map(function (x) {
+      var y = x.vals[d.id], ms = Date.parse(x.s.ts), src = { portal: 'analysis', follow: 1, sample: x.name, bucket: d.f.a, key: d.f.key, step: y.step || '', cond: y.cond || {}, job_id: y.job || '', run_t: x.s.ts };
+      if (d.scale !== 1) { src.scale = d.scale; src.value_raw = y.raw; }
+      return { id: 'UPD-PORT-' + d.id + '-' + x.name, kpiId: d.id, value: y.v, timestamp: isFinite(ms) ? ms : 0, note: '', by: x.s.by[x.s.by.length - 1] || x.s.who[x.s.who.length - 1] || '', batch: 'b_portal', src: src };
+    });
+  }
+  /* the document as it would be with these readings, sharing every record it doesn't change */
+  function portalDoc(v, by, mode) {
+    var ids = {}, seen = {}, ups;
+    v.every.forEach(function (d) { ids[d.id] = d; });
+    ups = portalList(v.doc.kpiUpdates).filter(function (u) { return !(u && u.src && u.src.follow && ids[u.kpiId]); });
+    var kpis = portalList(v.doc.kpis).map(function (k) {
+      if (k && ids[k.id]) { seen[k.id] = 1; return portalWithType(Object.assign({}, k, ids[k.id].k), portalType(ids[k.id], mode)); }
+      if (v.draft && k && k.follow && k.objectiveId === v.objId && portalCan(k)) { var y = Object.assign({}, k); delete y.follow; return y; }   // it follows no more in this draft
+      return k;
+    });
+    v.every.forEach(function (d) { if (!seen[d.id]) kpis.push(portalWithType(d.k, portalType(d, mode))); if (by[d.id]) ups = ups.concat(portalUpdates(d, by[d.id])); });
+    return Object.assign({}, v.doc, { kpis: kpis, kpiUpdates: ups });
+  }
+  function portalDocs(v, doc) { var m = Object.assign({}, v.docs); m[v.key] = doc; return m; }
+  /* the objective's score with these readings */
+  function portalScore(v, by, mode) { return objectiveScore(v.objId, portalDocs(v, portalDoc(v, by, mode))); }
+
+  // ---- putting it in
+  /* the samples a passed gate owes it to, and the day: the day the last of them was analyzed, never later than today. For a target
+     shown once, the first sample to reach it. A gate with a target that doesn't follow the portal passes today, as any gate does */
+  function portalPassed(v, reads, gateId, docs, today) {
+    var mine = v.gs.filter(function (d) { return d.host === gateId; }), names = [], day = null, open = false;
+    if (!mine.length) return null;
+    var since = Number((portalList(v.doc.stageGates).filter(function (g) { return g && g.id === gateId; })[0] || {}).openSince) || 0, ms = function (x) { return Date.parse(x.s.ts) || 0; };
+    var add = function (x) { if (names.indexOf(x.name) < 0) names.push(x.name); day = day == null ? x.s.at : Math.max(day, x.s.at); };
+    var bests = mine.filter(function (d) { return d.way !== 'stat'; }), first = function (ds, h) { return h.filter(function (x) { return ms(x) > since && ds.every(function (d) { return x.vals[d.id] && portalMeets(d, x.vals[d.id].v); }); }).sort(function (a, b) { return portalNewest(b.s, a.s); }).sort(function (a, b) { return a.s.ts < b.s.ts ? -1 : a.s.ts > b.s.ts ? 1 : 0; })[0]; };
+    mine.forEach(function (d) { if (d.way !== 'stat') return; var l = portalList(reads.by[d.id]); l.forEach(add); if (!l.some(function (x) { return ms(x) > since; })) open = true; });
+    if (bests.length > 1 && portalSame(v, gateId)) { var f = first(bests, reads.pool[bests[0].id]); if (f) add(f); else open = true; }
+    else bests.forEach(function (d) { var y = first([d], reads.pool[d.id]); if (y) add(y); else open = true; });
+    var all = allKpis(docs), ids = {}; mine.forEach(function (d) { ids[d.id] = 1; });
+    var typed = kpisFor('stageGate', gateId, docs).some(function (k) { return !ids[k.id] && hasTarget(k, all); });
+    return { day: typed || day == null ? today : Math.min(day, today), by: names, open: since > 0 && (open || !names.length) };
+  }
+  /* the same from the document alone, where the portal's list isn't at hand (calm's own auto-pass): the samples its targets read, and the
+     day the last of them was analyzed. null: none of its targets follows the portal, or none has a sample yet */
+  function portalPassedIn(docs, key, gateId, today) {
+    var doc = (docs || {})[key], g = portalList(doc && doc.stageGates).filter(function (x) { return x && x.id === gateId; })[0], ids = {}, seen = {}, l = [], day = null, last = 0;
+    if (!g || !portalRule(doc, g.objectiveId)) return null;
+    portalKpis(doc, g.objectiveId, 'stageGate').forEach(function (k) { if (k.hostId === gateId) ids[k.id] = 1; });
+    portalList(doc.kpiUpdates).forEach(function (u) {
+      if (!u || !ids[u.kpiId] || !u.src || !u.src.follow) return;
+      var n = String(u.src.sample), t = mountainDay(u.timestamp), m = /^(\d\d)(\d\d)(\d\d)[_-]/.exec(n), d = m ? pullDayOfIso('20' + m[1] + '-' + m[2] + '-' + m[3]) : null;
+      last = Math.max(last, u.timestamp || 0); if (t != null) day = day == null ? t : Math.max(day, t);
+      if (!seen[n]) { seen[n] = 1; l.push({ name: n, t: d != null ? d : t || 0, ts: u.timestamp || 0 }); }
+    });
+    if (!l.length) return null;
+    var names = l.sort(portalNewest).map(function (x) { return x.name; });                // the newest test first, as portalPassed has them
+    var all = allKpis(docs), typed = kpisFor('stageGate', gateId, docs).some(function (k) { return !ids[k.id] && hasTarget(k, all); });
+    return { day: typed || day == null ? today : Math.min(day, today), by: names, open: Number(g.openSince) > 0 && last <= Number(g.openSince) };
+  }
+  /* a gate somebody un-passes by hand stays open on the samples there are: only one analyzed since passes it by itself (gate.openSince, ms),
+     or someone does by hand. Nothing to keep for a gate that doesn't read the portal */
+  function portalUnpass(g, doc, now) {
+    delete g.passedBy;
+    if (portalList(doc.kpis).some(function (k) { return k && k.follow && k.hostType === 'stageGate' && k.hostId === g.id; })) g.openSince = now;
+  }
+  /* a gate an order's agreement or shipment passes, whatever its targets read (calm/kit/repair.js followsStep) */
+  function gateFollowsStep(g) { return !!(g && g.orderId && (g.orderPasses === 'answer' || g.orderPasses === 'shipped')); }
+  /* portalChanges(docs, key, objId, samples, today) -> what the samples change in the document, or null when it follows nothing:
+       { objId, set: [{ id, targetType, statistic, readCount }], drop: [reading ids], put: [readings], pass: [{ id, day, by }], was, now, same }
+     same: nothing changes. portalPut (and the broker's portal_routes.put) writes it */
+  function portalChanges(docs, key, objId, samples, today) {
+    var doc = (docs || {})[key];
+    if (!portalOn(doc, objId)) return null;
+    var v = portalView(docs, key, objId, samples);
+    if (!v) return null;
+    var mode = PORTAL_MODES.indexOf(v.rule.mode) >= 0 ? v.rule.mode : 'best', reads = portalReads(v, mode, true), after = portalDoc(v, reads.by, mode), map = portalDocs(v, after);
+    var out = { objId: objId, set: [], drop: [], put: [], pass: [], was: objectiveScore(objId, docs), now: objectiveScore(objId, map) }, ids = {}, had = {}, now = {}, json = JSON.stringify;
+    v.every.forEach(function (d) { ids[d.id] = 1; });
+    after.kpis.forEach(function (k, i) {
+      var b = doc.kpis[i];
+      if (!k || !ids[k.id] || !b || (k.targetType === b.targetType && k.statistic === b.statistic && k.readCount === b.readCount)) return;
+      out.set.push({ id: k.id, targetType: k.targetType == null ? null : k.targetType, statistic: k.statistic == null ? null : k.statistic, readCount: k.readCount == null ? null : k.readCount });
+    });
+    portalList(doc.kpiUpdates).forEach(function (u) { if (u && ids[u.kpiId] && u.src && u.src.follow) had[u.id] = u; });
+    after.kpiUpdates.forEach(function (u) { if (u && ids[u.kpiId] && u.src && u.src.follow) { now[u.id] = 1; if (!had[u.id] || json(had[u.id]) !== json(u)) out.put.push(u); } });
+    Object.keys(had).forEach(function (id) { if (!now[id]) out.drop.push(id); });
+    var gates = {}; v.gs.forEach(function (d) { gates[d.host] = 1; });
+    portalList(doc.stageGates).forEach(function (g) {
+      if (!g || !gates[g.id] || g.actualDate != null || gateFollowsStep(g) || !gateAtTarget(g.id, map)) return;
+      var p = portalPassed(v, reads, g.id, map, today);
+      if (!p.open) out.pass.push({ id: g.id, day: p.day, by: p.by });
+    });
+    out.same = !out.set.length && !out.drop.length && !out.put.length && !out.pass.length;
+    out.view = v; out.reads = reads; out.map = map;
+    return out;
+  }
+  function portalPut(doc, ch) {
+    var set = {}, drop = {}, put = {}, pass = {};
+    ch.set.forEach(function (x) { set[x.id] = x; }); ch.drop.forEach(function (id) { drop[id] = 1; }); ch.put.forEach(function (u) { put[u.id] = u; }); ch.pass.forEach(function (x) { pass[x.id] = x; });
+    portalList(doc.kpis).forEach(function (k) { var x = k && set[k.id]; if (!x) return; ['targetType', 'statistic', 'readCount'].forEach(function (f) { if (x[f] == null) delete k[f]; else k[f] = x[f]; }); });
+    var ups = [];
+    portalList(doc.kpiUpdates).forEach(function (u) { if (!u) return; if (drop[u.id]) return; if (put[u.id]) { ups.push(put[u.id]); delete put[u.id]; } else ups.push(u); });
+    ch.put.forEach(function (u) { if (put[u.id]) ups.push(u); });
+    doc.kpiUpdates = ups;
+    portalList(doc.stageGates).forEach(function (g) { var x = g && pass[g.id]; if (!x) return; g.actualDate = x.day; g.completionMethod = 'auto'; delete g.openSince; if (x.by.length) g.passedBy = x.by; });
+    return doc;
+  }
+  /* these KPIs follow no more: each keeps the value it reads now, as readings of today, and the next ones are typed again */
+  function portalStop(doc, ids, now) {
+    var m = {}; ids.forEach(function (id) { m[id] = 1; });
+    portalList(doc.kpis).forEach(function (k) { if (k && m[k.id] && k.follow) { k.wasFollow = k.follow; delete k.follow; } });
+    doc.kpiUpdates = portalList(doc.kpiUpdates).map(function (u) {
+      if (!u || !m[u.kpiId] || !u.src || !u.src.follow) return u;
+      var y = Object.assign({}, u, { id: 'UPD-KEPT-' + now + '-' + String(u.id).replace(/^UPD-PORT-/, ''), timestamp: now, batch: 'b_kept_' + now, src: Object.assign({}, u.src) });
+      delete y.src.follow; return y;
+    });
+    return doc;
+  }
+
+  // ---- what the portal says under a finished analysis (K-7 A)
+  /* "SG-A1", the stage-gates tab's own label: the workstream's letter and the gate's place in it by due date */
+  function gateLabelOf(doc, gateId) {
+    var g = portalList(doc.stageGates).filter(function (x) { return x && x.id === gateId; })[0], str = function (x) { return String(x || ''); }, cmp = function (a, b) { return a < b ? -1 : a > b ? 1 : 0; };
+    if (!g) return String(gateId);
+    var l = doc.stageGates.filter(function (x) { return x && x.objectiveId === g.objectiveId && x.setId === g.setId; }).sort(function (a, b) { var p = a.plannedDate == null ? Infinity : a.plannedDate, q = b.plannedDate == null ? Infinity : b.plannedDate; return (p === q ? 0 : p - q) || cmp(str(a.name), str(b.name)) || cmp(str(a.id), str(b.id)); });
+    var sets = portalList(doc.stageGateSets).filter(function (s) { return s && s.objectiveId === g.objectiveId; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0) || cmp(str(a.name), str(b.name)); }), i = -1;
+    sets.forEach(function (s, k) { if (s.id === g.setId) i = k; });
+    return 'SG-' + (i >= 0 ? String.fromCharCode(65 + i) : '') + (l.indexOf(g) + 1);
+  }
+  /* portalSays(docs, keys, samples, names, opt) -> { name: [{ state, objective: { id, statement }, lead, tail, say, ask }] }: for each
+     sample, what it counts toward, or why it doesn't, the objectives it counts toward first. opt: { was: { objId: the score before },
+     passed: { objId: [gate ids just passed] } } */
+  /* the KPIs that read a sample, by how: the one sample the toggle has them share, their best, or a statistic. Any KPI can be set apart
+     from the toggle, so an objective can have all three */
+  function portalHow(ks, mode) {
+    var out = { one: [], best: [], stat: [] };
+    ks.forEach(function (d) { out[d.way || mode].push(d); });
+    return out;
+  }
+  function portalSays(docs, keys, samples, names, opt) {
+    opt = opt || {};
+    var P = docs[PORTFOLIO_KEY] || {}, out = {}, by = {}, views = [];
+    /* a whole number as the pages write a score (calm/kit/core.js F.score): never rounded up into a better band or to 100 */
+    var score = function (s) { if (s == null) return '\u2014'; var r = Math.round(s); return String(r > s && (r >= 100 || band(r) !== band(s)) ? r - 1 : r); };
+    samples.forEach(function (s) { by[s.name] = s; });
+    keys.forEach(function (key) {
+      Object.keys((docs[key] || {}).portal || {}).forEach(function (id) {
+        if (!portalOn(docs[key], id) || !isCommitted(P, 'objective', id)) return;
+        var v = portalView(docs, key, id, samples);
+        if (v && v.every.length) views.push({ v: v, r: portalReads(v, v.rule.mode), s: objectiveScore(id, docs) });
+      });
+    });
+    names.forEach(function (name) {
+      var s = by[name], l = out[name] = [];
+      if (!s) return;
+      views.forEach(function (x) {
+        var v = x.v, row = v.rows.filter(function (y) { return y.name === name; })[0], o = { id: v.objId, statement: v.o.statement || v.objId };
+        if (!row) {
+          row = portalRow(v, s);
+          if (!row || row.state !== 'in') return;
+          l.push({ state: 'when', objective: o, lead: 'Doesn\u2019t count toward', tail: '.', say: (s.dated ? 'It was tested ' : 'It was analyzed ') + (v.win.q ? 'outside its quarter, ' + quarterWords(v.win.q) : 'outside its planned dates') + '.', ask: '' });
+          return;
+        }
+        if (row.state === 'none') return;
+        if (row.state === 'other') { l.push({ state: 'other', objective: o, lead: 'Would count toward', tail: ', which reads other people\u2019s samples.', say: 'Its owners can add yours in Execution, under Samples.', ask: '' }); return; }
+        if (row.state === 'blank') { l.push({ state: 'blank', objective: o, lead: 'Doesn\u2019t count yet toward', tail: Object.keys(s.build).length ? ': part of its cell build is missing.' : ': it has no cell build.', say: 'It asks for its ' + portalWords(row.needs.map(portalLow)) + '.', ask: 'build' }); return; }
+        if (row.state !== 'in') { l.push({ state: row.state, objective: o, lead: 'Doesn\u2019t count toward', tail: '.', say: row.state === 'left' ? 'It was left out by hand: ' + portalLower(String(row.why).replace(/[.\s]+$/, '')) + '.' : row.why, ask: '' }); return; }
+        var ks = v.ks.filter(function (d) { return row.vals[d.id]; }), used = v.ks.filter(function (d) { return x.r.by[d.id].indexOf(row) >= 0; }), mode = v.rule.mode, bits = [];
+        var tail = !v.ks.length ? ', in its stage-gates.' : !ks.length ? ', in its stage-gates only.' : ks.length === v.ks.length ? (ks.length === 1 ? ', for its KPI.' : ', for all ' + ks.length + ' of its KPIs.') : ', for ' + ks.length + ' of its ' + v.ks.length + ' KPIs.';
+        if (ks.length) {
+          var how = portalHow(used, mode), apart = v.ks.some(function (d) { return d.way; }), one = mode === 'one' && v.ks.some(function (d) { return !d.way; }), nm = function (l) { return portalWords(l.map(function (d) { return portalShort(d.name); })); };
+          if (one) bits.push(x.r.sample === row ? (apart ? 'The KPIs that share one sample read this one' : 'Every KPI reads this sample') + (v.rule.pin === name ? ', which is pinned.' : ', the best overall.') : 'The objective reads ' + (x.r.sample ? x.r.sample.name : 'another sample') + ', which does better overall.');
+          if (how.best.length) bits.push('It\u2019s the best so far for ' + nm(how.best) + '.');
+          if (how.stat.length) bits.push('It\u2019s in the statistic' + (how.stat.length === 1 ? '' : 's') + (apart ? ' for ' + nm(how.stat) : ' of ' + how.stat.length + (how.stat.length === 1 ? ' KPI' : ' KPIs')) + '.');
+          if (!used.length && !one) bits.push(!apart && (x.r.rank[0] || {}).row === row && x.r.rank[0].full && mode === 'best' ? 'It\u2019s the best sample overall, though others read better on each KPI.' : portalHow(ks, mode).stat.length === ks.length ? 'Newer samples have taken its place in the statistics.' : 'Other samples read better so far.');
+          var w = opt.was && Object.prototype.hasOwnProperty.call(opt.was, v.objId) ? opt.was[v.objId] : null;
+          if (x.s != null) bits.push(w != null && score(w) !== score(x.s) ? 'The objective goes from ' + score(w) + ' to ' + score(x.s) + '.' : 'The objective scores ' + score(x.s) + '.');
+        }
+        var gates = portalList(v.doc.stageGates).filter(function (g) { return g && g.objectiveId === v.objId; }), did = gates.filter(function (g) { return g.actualDate != null && portalList(g.passedBy).indexOf(name) >= 0; });
+        var open = gates.filter(function (g) { return g.actualDate == null && v.gs.some(function (d) { return d.host === g.id && x.r.by[d.id].indexOf(row) >= 0; }); });
+        did.forEach(function (g) { bits.push((portalList(g.passedBy).length > 1 ? 'With others, it' : 'It') + ' passed ' + gateLabelOf(v.doc, g.id) + ', \u201c' + (g.name || '') + '\u201d.'); });
+        if (open.length) bits.push((open.length === 1 ? 'Stage-gate ' : 'Stage-gates ') + portalWords(open.map(function (g) { return gateLabelOf(v.doc, g.id); })) + (open.length === 1 ? ' reads it too.' : ' read it too.'));
+        l.push({ state: 'in', objective: o, lead: 'Counts toward', tail: tail, say: bits.join(' '), ask: '' });
+      });
+      var rank = { in: 0, blank: 1, left: 2, no: 3, when: 4, other: 5 };
+      l.sort(function (a, b) { return rank[a.state] - rank[b.state]; });
+      if (!l.length) l.push({ state: 'none', objective: null, lead: 'Counts toward no objective.', tail: '', say: views.length ? 'None that follows the portal reads what it measured.' : 'None follows the portal yet.', ask: '' });
+    });
+    return out;
+  }
+  /* words in the middle of a sentence; and a KPI's name there, up to its first comma ("current density at 0.6 V") */
+  function portalLower(s) { return /^[A-Z][a-z ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+  function portalShort(name) { return portalLower(String(name || '').replace(/,\s.*$/, '')); }
+  /* portalRun({ docs, index, now, names }) for the broker (broker/portal_routes.py): what each division's document needs changed, one
+     objective after the other, and what to say of the samples named. docs: every document by its name, as nightScores takes them;
+     now: ms, for the company's day (today: that day itself). -> { day, follow: how many objectives follow the portal, docs: { name: [changes] }, says }
+     A list it can't read stops it: read as empty, it would take every sample out */
+  function portalRun(input) {
+    var ok = validateAnalysisIndex(input.index);
+    if (!ok.ok) throw new Error('the portal\u2019s list: ' + ok.reason);
+    var d = input.docs || {}, P = d.portfolio || {}, map = withPortfolio(P, {}), keys = [], byDiv = {}, spec = {}, out = {}, was = {}, n = 0, src = null, m;
+    var samples = portalSamples(input.index), day = input.today != null ? input.today : mountainDay(input.now), wasSource = PULL_SOURCE;
+    Object.keys(d).forEach(function (k) {
+      if (!d[k]) return;
+      if ((m = /^(?:EXEC|BIZ)-(.+)$/.exec(k))) byDiv[m[1]] = map[k] = d[k];
+      if (/^SPEC-/.test(k)) spec[k] = map[k] = d[k];
+      if (/^EXEC-/.test(k)) keys.push(k);
+    });
+    var fresh = function () { src = { portfolio: P, docs: byDiv, spec: spec, orders: d.orders || null, today: day, todayIso: pullIsoOfDay(day) }; };
+    PULL_SOURCE = function () { return src; };
+    try {
+      fresh();
+      keys.forEach(function (key) {
+        Object.keys(map[key].portal || {}).forEach(function (id) {
+          var ch = portalChanges(map, key, id, samples, day);
+          if (!ch) return;
+          n++; was[id] = ch.was;
+          if (ch.same) return;
+          portalPut(map[key], ch); fresh();
+          (out[key] = out[key] || []).push({ objId: ch.objId, set: ch.set, drop: ch.drop, put: ch.put, pass: ch.pass, was: ch.was, now: ch.now });
+        });
+      });
+      return { day: day, follow: n, docs: out, says: n && input.names && input.names.length ? portalSays(map, keys, samples, input.names, { was: was }) : {} };
+    } finally { PULL_SOURCE = wasSource; }
   }
 
   // ---- Statistical key reads (ETB) ---------------------------------------------------------
@@ -6063,6 +6884,7 @@
     readsComplete: readsComplete,
     keyReadTestValue: keyReadTestValue,
     buildStatReadings: buildStatReadings,
+    allKpis: allKpis,
     validateAnalysisIndex: validateAnalysisIndex,
     analysisIndexSamples: analysisIndexSamples,
     analysisRecentSamples: analysisRecentSamples,
@@ -6070,6 +6892,17 @@
     analysisSampleValues: analysisSampleValues,
     analysisFiltersActive: analysisFiltersActive,
     analysisKeyUnit: analysisKeyUnit,
+    analysisMetric: analysisMetric,
+    ANALYSIS_METRICS: ANALYSIS_METRICS,
+    analysisMeasureKey: analysisMeasureKey,
+    analysisJobs: analysisJobs,
+    portal: { FIELDS: PORTAL_FIELDS, MODES: PORTAL_MODES, STATS: PORTAL_STATS, TOL: PORTAL_TOL, field: portalField, day: mountainDay, samples: portalSamples, newest: portalNewest,
+      cond: portalCond, condKey: portalCondKey, condText: portalCondText, condFits: portalCondFits, conds: portalConds, steps: portalSteps, stepCmp: portalStepCmp, scale: portalScale, means: portalMeans,
+      namedCond: portalNamedCond, guess: portalGuess, rule: portalRule, on: portalOn, window: portalWindow, can: portalCan, kpis: portalKpis, def: portalDef, way: portalWay, meets: portalMeets,
+      value: portalValue, got: portalGot, askText: portalAskText, miss: portalMiss, asked: portalAsked, view: portalView, row: portalRow, use: portalUse, same: portalSame, reads: portalReads, score: portalScore,
+      modeWord: portalModeWord, peopleText: portalPeopleText, buildText: portalBuildText, ruleText: portalRuleText, whatText: portalWhatText, howText: portalHowText, inUnit: portalInUnit,
+      doc: portalDoc, docs: portalDocs, type: portalType, updates: portalUpdates, passed: portalPassed, passedIn: portalPassedIn, unpass: portalUnpass, changes: portalChanges, put: portalPut, stop: portalStop, gateLabel: gateLabelOf, says: portalSays, how: portalHow, shortName: portalShort, run: portalRun },
+    sameMeasurement: sameMeasurement,
     analysisSrcKey: analysisSrcKey,
     buildImportUpdates: buildImportUpdates,
     moveObjectivePayload: moveObjectivePayload,
@@ -6096,6 +6929,7 @@
     rollupObjective: rollupObjective,
     rollupInitiative: rollupInitiative,
     initiativeScoreParts: initiativeScoreParts,
+    nightScores: nightScores,
     rollupDivision: rollupDivision,
     rollupCompany: rollupCompany,
     withPortfolio: withPortfolio,
@@ -6127,7 +6961,7 @@
     planRevision: planRevision, planRevisionDay: planRevisionDay,
     planVersionsOf: planVersionsOf, latestPlanVersion: latestPlanVersion,
     nextPlanVersionNumber: nextPlanVersionNumber, capturePlanSnapshot: capturePlanSnapshot,
-    diffPlanSnapshots: diffPlanSnapshots, diffGateDetails: diffGateDetails, gateVersionMarks: gateVersionMarks,
+    diffPlanSnapshots: diffPlanSnapshots, diffGateDetails: diffGateDetails, diffPlanPortal: diffPlanPortal, gateVersionMarks: gateVersionMarks,
     planVersionSummary: planVersionSummary,
     milestoneState: milestoneState, milestonePaused: milestonePaused,
     commitRecord: commitRecord, commitOf: commitOf, isCommitted: isCommitted, ownOut: ownOut,

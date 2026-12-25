@@ -38,6 +38,8 @@ const STEP = (function () {
   function liveExp(t, expId) { return t && t.experiments ? t.experiments[expId] : null; }
   function keyReadOf(exp, krId) { return ((exp && exp.key_reads) || []).find((k) => k.id === krId) || null; }
   function srcIdOf(C, ctx, k) { const kpi = ETB.krKpi(C, ctx, k); return kpi ? RD.readingSourceId(kpi, ETB.pool(C, ctx)) : k.source_kpi_gid; }
+  /* a key read whose KPI follows the portal (mods/port, December 23) takes no readings here: it reads the samples by itself */
+  function follows(C, ctx, k) { const p = k && k.source_kpi_gid ? ETB.kpiById(C, ctx, srcIdOf(C, ctx, k)) : null; return !!(p && p.follow && !p.final); }
   function curBatch(C, ctx, exp, k) {
     try {
       if (k.source_kpi_gid) return RD.latestBatchId(RD.readingsFor(srcIdOf(C, ctx, k), ctx.em));
@@ -51,7 +53,7 @@ const STEP = (function () {
   function postReads(C, ctx, tid, expId, krId, xs, batch, msg) {
     let n = 0;
     ETB.edit(C, ctx, tid, (t, D) => {
-      const exp = liveExp(t, expId); const k = keyReadOf(exp, krId); if (!k) return false;
+      const exp = liveExp(t, expId); const k = keyReadOf(exp, krId); if (!k || follows(C, ctx, k)) return false;
       if (k.source_kpi_gid) {
         const doc = D.docs[ctx.docKey];
         if (!Array.isArray(doc.kpiUpdates)) doc.kpiUpdates = [];
@@ -96,7 +98,7 @@ const STEP = (function () {
     return { cls: 'step-strip ' + F.tone(tone), tone: tone, head: head, sub: sub, hasSub: !!sub, complete: !!dc.complete, why: why.length ? 'Conclude opens once every key read has its data: ' + why.join('; ') + '.' : '', m: m };
   }
 
-  return { EXEC, uniqRows, addLocalReads, noteMeasured, liveExp, keyReadOf, srcIdOf, curBatch, connSamples, postReads, awaiting, readingsNow, strip };
+  return { EXEC, uniqRows, addLocalReads, noteMeasured, liveExp, keyReadOf, srcIdOf, follows, curBatch, connSamples, postReads, awaiting, readingsNow, strip };
 })();
 
 (function (S) {
@@ -107,22 +109,22 @@ const STEP = (function () {
 
   /* ---------------------------------------------------------- key-read row (Execution) */
   function rowVM(C, ctx, entry, exp, k) {
-    const tid = entry.tid, expId = exp.id, ro = C.isRo();
+    const tid = entry.tid, expId = exp.id, ro = C.isRo(), fol = S.follows(C, ctx, k);
     const c = ETB.krCurrent(C, ctx, exp, k);
     const statistical = !!(c.stat && c.stat.statistical);
     const want = c.sample && c.sample.expected;
     const samps = S.connSamples(C, ctx, exp, k);
     const menuId = 'step-pop:' + tid + '|' + expId + '|' + k.id;   // one popover at a time; the kit scrim closes it on an outside click
     const ed = C.state.step_edit;
-    const editing = !ro && !!(ed && ed.tid === tid && ed.expId === expId && ed.krId === k.id);
-    const popOpen = !ro && statistical && C.isMenu(menuId);
+    const editing = !ro && !fol && !!(ed && ed.tid === tid && ed.expId === expId && ed.krId === k.id);
+    const popOpen = !ro && !fol && statistical && C.isMenu(menuId);
     const name = ETB.krName(C, ctx, k);
     const row = {
       key: 'kr-' + expId + '-' + k.id, item: 'kread:' + ctx.objId + '|' + tid + '|' + expId + '|' + k.id, name: name, crit: ETB.krCrit(C, ctx, k), unit: ETB.krUnit(C, ctx, k) || '—',
       noRead: c.value == null, val: c.value == null ? 'No read' : fmt(c.value),
-      hasSub: statistical, sub: (c.stat.statistic || 'average') + ', ' + c.n + (want ? ' of ' + want : '') + (c.complete ? '' : ''), subCls: 'st ' + (c.complete ? 't-ok' : 't-warn'),
+      hasSub: statistical || fol, sub: (statistical ? (c.stat.statistic || 'average') + ', ' + c.n + (want ? ' of ' + want : '') : '') + (fol ? (statistical ? ', from' : 'From') + ' the portal' : ''), subCls: 'st ' + (fol && !statistical ? 't-none' : c.complete ? 't-ok' : 't-warn'),
       hasChip: samps.length > 0, chip: samps.length === 1 ? 'From ' + samps[0] : 'From ' + samps.length + ' samples', chipTitle: samps.join(', '),
-      clickStat: !ro && !editing && statistical, clickOne: !ro && !editing && !statistical, plain: ro, editing: editing, showCell: !editing,
+      clickStat: !ro && !fol && !editing && statistical, clickOne: !ro && !fol && !editing && !statistical, plain: ro || fol, editing: editing, showCell: !editing,
       aria: 'Add a reading for ' + name,
       click: () => {
         if (statistical) { C.setState({ step_arm: null, step_popIn: '', step_batch: null, step_edit: null }); C.toggleMenu(menuId); return; }
@@ -345,6 +347,7 @@ const STEP = (function () {
           if (!sum.n) { stat = 'n = 0' + (comp.expected ? ' of ' + comp.expected : '') + ', ' + st.statistic; statCls = 'sub tx-warn'; }
           else { stat = 'n = ' + sum.n + (comp.expected ? ' of ' + comp.expected : '') + ', ' + st.statistic + ' ' + fmt(sum.value) + (sum.n > 1 && sum.sd != null ? ', sd ' + fmt(sum.sd) : ''); statCls = comp.complete ? 'sub' : 'sub tx-warn'; }
         }
+        if (S.follows(C, ctx, k)) stat = (stat ? stat + '. ' : '') + 'Its KPI reads the portal, so this is kept with the outcome only';
         return {
           key: 'rk-' + k.id, name: ETB.krName(C, ctx, k), crit: 'Target ' + ETB.krCrit(C, ctx, k), unit: ETB.krUnit(C, ctx, k),
           multi: !!st.statistical, v: v, ph: st.statistical ? 'e.g. 0.68 0.67 0.69' : 'measured', aria: 'Measured ' + ETB.krName(C, ctx, k),
@@ -375,7 +378,7 @@ const STEP = (function () {
     if (EXEC) (exp.key_reads || []).forEach((k) => { const ss = S.connSamples(C, ctx, exp, k); if (ss.length) samples[k.id] = ss; });
     const user = ETB.editor(C);
     const valid = {}; ETB.pool(C, ctx).forEach((k) => { if (k.objectiveId === ctx.objId && k.hostType !== 'task') valid[k.id] = 1; });
-    let posted = 0;
+    let posted = 0, kept = 0;
     const ok = ETB.edit(C, ctx, entry.tid, (t, D) => {
       const lexp = S.liveExp(t, exp.id); if (!lexp) return false;
       const payload = { result_id: pick, recorded_date: date, recorded_by: user, key_read_values: recVals };
@@ -391,6 +394,7 @@ const STEP = (function () {
         const left = before.slice();                                   // multiset difference: only new values post
         xs = xs.filter((x) => { const i = left.findIndex((y) => Math.abs(y - x) < 1e-12); if (i >= 0) { left.splice(i, 1); return false; } return true; });
         if (!xs.length) return;
+        if (S.follows(C, ctx, k)) { kept++; return; }                  // it reads the portal's samples: the value stays with the outcome
         const rows = S.uniqRows(RD.buildStatReadings(k.source_kpi_gid, xs, { timestamp: C.now(), note: 'exp ' + (lexp.code || lexp.id) }), doc.kpiUpdates);
         rows.forEach((r) => doc.kpiUpdates.push(r));
         posted += rows.length;
@@ -398,7 +402,7 @@ const STEP = (function () {
     });
     if (!ok) return;
     C.closeAllSheets();
-    C.toast(posted ? 'Outcome recorded. ' + F.plural(posted, 'KPI reading') + ' posted to the objective.' : 'Outcome recorded.', 'ok');
+    C.toast('Outcome recorded.' + (posted ? ' ' + F.plural(posted, 'KPI reading') + ' posted to the objective.' : '') + (kept ? ' ' + F.plural(kept, 'KPI') + (kept === 1 ? ' reads the portal, so its value stays' : ' read the portal, so their values stay') + ' with the outcome.' : ''), 'ok');
   }
 
   /* ---------------------------------------------------------- Connect data for an experiment (L2036-L2454)
@@ -416,8 +420,10 @@ const STEP = (function () {
     if (typeof KPI === 'undefined' || !KPI.openConnect) { C.toast('Connect data is not available on this board.', 'info'); return; }
     const entry = ETB.entry(C, ctx, tid); const exp = entry && entry.view.experiments[expId]; if (!exp) return;
     const docKey = ctx.docKey, objId = ctx.objId, lctx = { docKey: docKey, objId: objId };
+    const open = (exp.key_reads || []).filter((k) => !S.follows(C, ctx, k));   // one whose KPI follows the portal reads it already
+    if (!open.length && (exp.key_reads || []).length) { C.toast('What this experiment measures already reads the portal by itself.', 'info'); return; }
     KPI.openConnect(C, ctx, {
-      keyReads: (exp.key_reads || []).map((k) => { const o = { id: k.id, name: ETB.krName(C, ctx, k), unit: ETB.krUnit(C, ctx, k) }; if (k.source_kpi_gid) o.source_kpi_gid = k.source_kpi_gid; return o; }),
+      keyReads: open.map((k) => { const o = { id: k.id, name: ETB.krName(C, ctx, k), unit: ETB.krUnit(C, ctx, k) }; if (k.source_kpi_gid) o.source_kpi_gid = k.source_kpi_gid; return o; }),
       getExperiment: (D) => readExp(D, docKey, objId, entry.tid, expId),
       title: 'Connect data: fill key reads',
       label: (exp.code || exp.id) + ' ' + (exp.name || ''),
@@ -427,8 +433,9 @@ const STEP = (function () {
   }
   function applyLocal(C, D, lctx, tid, expId, o) {
     const t = ETB.live(D, lctx, tid, true); const lexp = t && t.experiments ? t.experiments[expId] : null;
-    if (!lexp) return { added: 0, removed: 0, skipped: 0 };
-    let added = 0, removed = 0, skipped = 0, touched = false;
+    if (!lexp) return { added: 0, removed: 0, skipped: 0, updated: 0 };
+    let added = 0, removed = 0, skipped = 0, updated = 0, touched = false;
+    const jobs = RD.analysisJobs(o.index);
     const store = lexp.key_read_readings || (lexp.key_read_readings = {});
     (o.removals || []).forEach((r) => {
       const krId = r.target || r.krId; if (!Array.isArray(store[krId])) return;
@@ -449,7 +456,10 @@ const STEP = (function () {
         if (p.script) src.script = p.script;
         if (p.scale && p.scale !== 1) { src.scale = p.scale; src.value_raw = p.value_raw; }
         const sk = RD.connSrcKey(src);
-        if (have[sk]) { skipped++; return; }
+        /* the same measurement: the one already here, with the new result when it was analyzed again since (December 23) */
+        const was = prev.find((e) => e && typeof e === 'object' && e.src && RD.sameMeasurement(e.src, src, jobs));
+        if (was && Number(was.v) !== v) { was.v = v; was.src = src; updated++; touched = true; return; }
+        if (was || have[sk]) { skipped++; return; }
         have[sk] = 1;
         const ent = { v: v, src: src }; if (o.batch) ent.batch = o.batch; entries.push(ent);
       });
@@ -461,11 +471,11 @@ const STEP = (function () {
     });
     if (touched) X().markOverride(lexp, 'key_read_readings');
     if ((added || o.linkedAdded) && lexp.status === 'planned') lexp.status = 'in_progress';
-    return { added: added, removed: removed, skipped: skipped };
+    return { added: added, removed: removed, skipped: skipped, updated: updated };
   }
   function afterConnect(C, tid, expId, fromRec, res) {
     const ctx = APP_CTX(C);
-    if (res && (res.added || res.removed)) ETB.touch(C, ctx, 'savedAt');
+    if (res && (res.added || res.removed || res.updated)) ETB.touch(C, ctx, 'savedAt');
     if (!fromRec) return;
     const top = C.sheet();                              // back on the recorder: refresh what it was pre-filled with
     if (!top || top.kind !== 'step.rec') return;

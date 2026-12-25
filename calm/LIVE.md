@@ -65,6 +65,21 @@ first; this file adds what changes when Calm talks to the real broker.
   is one: once the broker signs people in, it checks the role itself. GET /backups once the first load is in, as Settings
   opens and every six hours; the rest on a click. A restore is one POST: the page flushes its own changes first, sends each
   document's etag as it was compared (412: someone saved it, compare again), and then reads those documents again. No PUT.
+- Scores over time (December 23; N-3, mods/trend; Planning, Execution, Sales and My Projects): `TR.ask(C)` sends
+  `GET /scores` in a load's first round, after the roster and the plan, and never holds the page up: `C.net.scores` is the
+  record (broker/score_store.py; mod.js says its keys), or null from a broker of before (404) or one that keeps none
+  (`on: false`), and each page then draws as it did. No answer leaves what the page has, and a minute later it asks again.
+  `TR.again(C)`, on every poll, asks after an hour and as soon as the day turns. Planning's Change since is kept on the
+  account (`/prefs`, area `planning`, key `scoresSince`: `m` or `q`, null for a week) and in this browser
+  (`rd_scores_since`, by email). No PUT.
+- Objectives that follow the Analysis Portal (December 23; N-6, mods/port; Execution and My Projects): the pages read
+  the portal's list with the `GET /analysis` that Connect data uses, asked for by what is on screen (the Samples tab,
+  its sheet, a KPI that follows, the panel in My Projects): once, each minute while the Samples tab is open, and when
+  the document reads a sample the page's copy doesn't have, at once or 4 s after the list was last read. A sample
+  reaches the documents through the broker (`broker/portal_routes.py`): the page sees it as a new version of the
+  division's document in its poll. A page's own change to the rule, or to a target, takes the samples' readings with it
+  in the same PUT, and the broker checks the same objectives a moment later. Two people's saves never clash over those
+  readings or a gate's `passedBy` (`kit/merge.js`). No PUT on load, and none of its own.
 - Who is saving, and who may (December 22; N-4, claude/who-changed-what.md; kit/who.js, broker/activity_routes.py). As it
   loads, and when a poll finds the answer older than 5 minutes, a page asks `GET /who` with the Hub's signed token
   (`X-Hub-Session`): `C.net.who = { rules: 'trial' | 'on', signed, history }`, null with a broker from before, to which no

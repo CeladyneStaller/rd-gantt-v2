@@ -395,6 +395,19 @@ s.step('Connect data from the recorder refreshes its values; unlinked imports ar
   s.ok(last && last.v === 33.9 && last.src && last.src.sample === 'HP6-AST-03' && last.src.portal === 'analysis' && /^b/.test(last.batch || ''), 'stored on the experiment with its source and batch');
   s.ok(hasToast('1 reading added.'), 'import toast');
   s.eq('cell value follows the latest batch', krRow(T, 'exp_002', 'kr_002_1').sub, 'average, 1 of 3');
+  /* the same cell analyzed again since (December 23): the value here comes up to date, never a second one */
+  const run = s.c.D.analysis.runs.find((r) => r.job_id === last.src.job_id), n0 = ex2.key_read_readings.kr_002_1.length;
+  run.job_id = 'job-again-ast3'; run.Data.forEach((u) => { if (u.key_values && u.key_values['Average ECSA'] === 33.9) u.key_values['Average ECSA'] = 34.4; });
+  s.c.D.version = (s.c.D.version || 0) + 1; s.render();
+  s.click('Connect data', { within: 'card-' + T + '-exp_002' }); s.flush(1000);
+  s.eq('still connected, and told apart', s.vals.kpi.cd.connGroups.filter((x) => x.sample === 'HP6-AST-03').map((x) => x.rows.map((r) => r.hasAgain)), [[true]]);
+  s.vals.kpi.cd.onName({ target: { value: 'HP6-AST-03' } }); s.flush(0);
+  s.vals.kpi.cd.samples.find((x) => x.name === 'HP6-AST-03').toggle(); s.flush(0);
+  s.vals.kpi.cd.samples.find((x) => x.name === 'HP6-AST-03').unitList.find((u) => /30k/.test(u.run + ' ' + u.cond) && /ecsa/i.test(u.analysis)).rows.find((r) => r.key === 'Average ECSA').toggle({ target: { checked: true } }); s.flush(0);
+  s.click(s.vals.kpi.cd.applyLabel);
+  const ex3 = treeOf('OBJ-FC-2026Q4-02', 't_main').experiments.exp_002.key_read_readings.kr_002_1, l3 = ex3[ex3.length - 1];
+  s.eq('brought up to date in place', [ex3.length, l3.v, l3.src.job_id, l3.batch === last.batch], [n0, 34.4, 'job-again-ast3', true]);
+  s.ok(hasToast('1 brought up to date.'), 'its toast');
   s.clean('connect unlinked');
 });
 

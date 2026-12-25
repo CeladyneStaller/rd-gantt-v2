@@ -164,6 +164,74 @@ except HTTPException:
 ok(body4 == INDEX and resp4.headers.get("X-Analysis-Stale") == "1",
    "a JSONBin 500 once the TTL has passed serves the last good index, flagged stale")
 
+# ---- the portal's packed list (December 23): unpacked, so the pages find its samples ----------------
+# As the portal writes it (scripts/helpers/jsonbin.py, _index_body): every entry in one, gzip then base64.
+import base64
+import gzip
+import json
+
+
+def pack(runs, **over):
+    raw = json.dumps(runs, separators=(",", ":")).encode("utf-8")
+    e = {"job_id": "", "bin_id": "", "script": "", "Data": [], "timestamp": max(str(r.get("timestamp") or "") for r in runs),
+         "sample_name": "[%d samples, do not remove: only a newer version of this portal can list them]" % len(runs),
+         "packed": {"encoding": "gzip+base64", "data": base64.b64encode(gzip.compress(raw, 9)).decode("ascii")}}
+    e.update(over)
+    return e
+
+
+def entry(name, bin_id, at, **kv):
+    return {"job_id": "job-" + bin_id, "sample_name": name, "script": "Full Analysis", "timestamp": at, "bin_id": bin_id, "run_date": "2026-12-01",
+            "Data": [{"Analysis": "polcurve", "step": "b14", "Conditions": {"T_C": 80}, "key_values": kv or {"OCV": 0.95}}]}
+
+
+A, B, C = entry("261201_A", "bA", "2026-12-02T10:00:00Z"), entry("261202_B", "bB", "2026-12-03T10:00:00Z"), entry("261203_C", "bC", "2026-12-04T10:00:00Z")
+PEOPLE = {"maya@celadyne.com": "Maya Okafor"}
+reset()
+stub({"record": {"schema": 2, "people": PEOPLE, "runs": [pack([A, B, C])]}, "metadata": {}})
+packed_body, _ = call()
+ok(packed_body["runs"] == [A, B, C], "a packed list comes back with every sample in it, in order")
+ok(packed_body["schema"] == 2 and packed_body["people"] == PEOPLE, "...and what stands beside its entries (its schema, its people)")
+ok(not any("packed" in e or "do not remove" in e["sample_name"] for e in packed_body["runs"]), "...without the entry that held them")
+stub(None)
+again, _ = call()
+ok(again["runs"] == [A, B, C], "the cached copy is the unpacked one")
+
+# an older portal adds its run beside the packed ones: of two entries for one sample's bin, the later stands
+D = entry("261204_D", "bD", "2026-12-05T10:00:00Z")
+late_b, old_a = entry("261202_B", "bB", "2026-12-06T10:00:00Z", OCV=0.97), entry("261201_A", "bA", "2026-12-01T10:00:00Z", OCV=0.5)
+reset()
+stub({"record": {"schema": 2, "runs": [pack([A, B, C]), D, late_b, old_a]}})
+ok(call()[0]["runs"] == [A, C, D, late_b], "entries beside the packed ones count too, the later of two for one sample")
+
+# a list that can't be unpacked is "unreachable", never an empty one
+for label, bad in (("a cut-off", pack([A], packed={"encoding": "gzip+base64", "data": pack([A, B, C])["packed"]["data"][:-40]})),
+                   ("an unknown encoding", pack([A], packed={"encoding": "zstd", "data": "AAAA"})),
+                   ("a packed list that isn't one", pack([A], packed={"encoding": "gzip+base64", "data": base64.b64encode(gzip.compress(b'{"a": 1}')).decode("ascii")}))):
+    reset()
+    stub({"record": {"schema": 2, "runs": [bad]}})
+    try:
+        got = call()
+    except HTTPException as e:
+        got = e
+    ok(isinstance(got, HTTPException) and got.status_code == 502 and bp._analysis_cache["payload"] is None, f"{label} packed list is a 502, not an empty list, and isn't cached")
+reset()
+stub({"record": {"schema": 2, "runs": [pack([A, B, C])]}})
+call()
+stub({"record": {"schema": 2, "runs": [pack([A], packed={"encoding": "zstd", "data": "AAAA"})]}})
+bp._analysis_cache["at"] -= (bp._ANALYSIS_TTL_S + 1)
+body5, resp5 = call()
+ok(body5["runs"] == [A, B, C] and resp5.headers.get("X-Analysis-Stale") == "1", "...and with an earlier copy, that one is served, flagged stale")
+was, bp._ANALYSIS_MAX_BYTES = bp._ANALYSIS_MAX_BYTES, 200
+reset()
+stub({"record": {"schema": 2, "runs": [pack([A, B, C])]}})
+try:
+    call()
+    ok(False, "a packed list that unpacks past the limit is refused")
+except HTTPException as e:
+    ok(e.status_code == 502, "a packed list that unpacks past the limit is refused")
+bp._ANALYSIS_MAX_BYTES = was
+
 # ---- the route is registered on the router --------------------------------
 paths = {getattr(r, "path", None) for r in bp.state_router.routes}
 ok("/analysis" in paths, "GET /analysis is registered on the state router")

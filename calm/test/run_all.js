@@ -34,6 +34,10 @@ SUITES.push(['quarter.js', '']);   // closing a quarter (December 22): what goes
 SUITES.push(['sc_backups.js', B('Plan-A.dc.html')]);   // the nightly backups in Planning (December 22): Settings, the list, one of them, putting back and undoing it
 SUITES.push(['rules.js', B('Main.dc.html')], ['act.js', B('Main.dc.html')]);   // who changed what (December 22; N-4): the broker's rules against the pages' own; the history's words on what the broker keeps, put back and brought back
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_act.js', B(b + '.dc.html')]); });   // and its screens
+SUITES.push(['portal.js', '']);   // KPIs that follow the Analysis Portal (December 23; N-6): which samples count, what each KPI and gate reads: the engine, with its mutants
+['Main', 'Mine-A'].forEach((b) => { SUITES.push(['sc_port.js', B(b + '.dc.html')]); });   // and its screens
+SUITES.push(['nights.js', ''], ['trend.js', B('Plan-A.dc.html')]);   // scores over time (December 23; N-3): the sample's nights against its documents and history; a night's scores against the pages' own, and the lines' figures
+['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_trend.js', B(b + '.dc.html')]); });   // and their screens
 SUITES.push(['plan_versions.js', '']);   // plan history, workstreams included (November 24)
 SUITES.push(['tentative.js', '']);   // tentative goals: what is committed, what the scores leave out (December 4)
 SUITES.push(['sc_ptg.js', B('Plan-A.dc.html')]);   // tentative goals in Planning's screens
@@ -70,7 +74,7 @@ SUITES.push(['ptype.js', '']);   // product types by model: a model's type, a li
 ['Plan-A', 'Sales-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_ptype.js', B(b + '.dc.html')]); });   // and their screens
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_plk.js', B(b + '.dc.html')]); });   // the plan lock: its rules, then every board (December 8)
 ['Main', 'Sales-A'].forEach((b) => { SUITES.push(['sc_revise.js', B(b + '.dc.html')]); });   // Revise plan's draft: targets, details, commitments; the lock's scope (December 21)
-['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js', 'sc_load_live.js', 'sc_who_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
+['sc_exec_live.js', 'sc_plan_live.js', 'sc_spec_live.js', 'sc_mine_live.js', 'sc_oa_live.js', 'sc_usage_live.js', 'sc_load_live.js', 'sc_who_live.js', 'sc_trend_live.js'].forEach((t) => { if (fs.existsSync(path.join(__dirname, t))) SUITES.push([t, '']); });
 
 const LIMIT = Math.max(2, Math.min(8, require('os').cpus().length));
 let pass = 0, fail = 0, bad = 0, i = 0, running = 0;

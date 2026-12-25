@@ -49,6 +49,7 @@ HELP.words({
   /* the tabs, and a link to one of them */
   'exec.tab.overview': { label: 'Overview', does: 'One table of everything in this objective, its key results, stage-gates, tiles and risks, with what needs attention first.', page: 'overview', group: 'Tabs' },
   'exec.tab.krs': { label: 'Key results', does: 'The key results that score this objective, with their KPIs and readings.', page: 'overview', group: 'Tabs' },
+  'exec.tab.samples': { label: 'Samples', does: 'The Analysis Portal’s samples behind this objective’s KPIs: which count, what each measured and what the objective reads now. It’s here once the objective follows the portal.', page: 'overview', group: 'Tabs', sales: { page: [] }, where: 'On an objective that follows the portal' },
   'exec.tab.gates': { label: 'Stage-gates', does: 'The checkpoints this objective has to pass, grouped in workstreams, with their targets and the plan’s versions.', page: 'overview', group: 'Tabs' },
   'exec.tab.kanban': { label: 'Kanban', does: 'The boards and tiles for the day-to-day work, by swimlane and stage.', page: 'overview', group: 'Tabs' },
   'exec.tab.orders': { label: 'Orders', does: 'The customer orders this objective delivers: the technical agreement, building and testing, packing and shipments.', page: 'overview', group: 'Tabs',
@@ -90,15 +91,22 @@ HELP.words({
 HELP.page('overview', {
   title: 'Overview',
   intro: 'The Overview puts everything in this objective in one table: key results, stage-gates, kanban tiles and risks, each with its status. Needs attention shows only what is off track, at risk or overdue. A row’s name opens it where it lives, and a KPI’s value takes a reading right here. Beside the table: the current step from Experiments and the division’s initiative metrics.',
-  guides: ['review', 'post', 'undo', 'share'],
+  guides: ['review', 'post', 'trend', 'undo', 'share'],
   groups: ['The table', 'A row', 'Beside the table', 'The objective', 'Tabs', 'Around the page'],
   sales: { intro: 'The Overview puts everything in this objective in one table: key results, stage-gates, kanban tiles and risks, each with its status. Needs attention shows only what is off track, at risk or overdue. A row’s name opens it where it lives, and a KPI’s value takes a reading right here. Beside the table: the division’s initiative metrics.' }
 });
 HELP.page('krs', {
   title: 'Key results',
   intro: 'Key results score the objective: its score is their mean. A key result scores from its KPIs, from a % you set, or from milestone steps. The bar shows its score; the mark on it is how much of the quarter has gone, so you can see whether it’s ahead of pace. A partial check-in (a sample still coming in) is discounted until the sample is complete.',
-  guides: ['post', 'addkr'],
-  groups: ['The panel', 'A key result', 'Its KPIs', 'A KPI’s readings', 'Objectives under it']
+  guides: ['post', 'addkr', 'follow'],
+  groups: ['The panel', 'A key result', 'Its KPIs', 'A KPI’s readings', 'Objectives under it'],
+  sales: { guides: ['post', 'addkr'] }
+});
+HELP.page('samples', {
+  title: 'Samples',
+  intro: 'This objective’s KPIs read the Analysis Portal by themselves. Every sample its people analyze this quarter gives its values within about a minute, unless its cell was built another way than asked. A sample belongs to the day it was tested. The three ways at the top say how the KPIs use them: all from one sample, each from its best, or a statistic over several. Each row is a sample, with what every KPI measured on it and what the objective would score on it alone. Stage-gates read the same samples, each target in its own way.',
+  guides: ['samples', 'follow'],
+  groups: ['What counts', 'The samples', 'Those that don’t count']
 });
 HELP.page('gates', {
   title: 'Stage-gates',
@@ -208,12 +216,35 @@ HELP.guide('share', {
     { say: 'Choose Editable or Read-only, then Copy link and paste it where people will open it.', key: 'exec.vlCopy', done: 'seen:exec.vlOpen' }
   ]
 });
+HELP.guide('follow', {
+  title: 'Have KPIs follow the Analysis Portal', apps: ['exec'], mins: 4, who: 'owner', find: 'automatic kpis, portal samples, import readings by themselves, follow the portal',
+  steps: [
+    { say: 'Open the Key results tab.', key: 'exec.tab.krs', done: 'tab:krs' },
+    { say: 'Click Follow the portal. It’s there when a KPI measures something the portal does.', key: 'port.start', done: 'open:port.rule' },
+    { say: 'Check whose samples count and how their cells must be built. Each condition says how many it leaves out.', key: 'port.person', done: 'seen:port.buildAdd' },
+    { say: 'Check the portal value each KPI and stage-gate target reads, at which test conditions, then save. The foot of the sheet says how many samples count and what the objective would score.', key: 'port.save', done: 'saved:port.rule' }
+  ]
+});
+HELP.guide('samples', {
+  title: 'Leave out a sample that went wrong', apps: ['exec'], mins: 1, find: 'exclude a sample, bad sample, outlier, leaky gasket',
+  steps: [
+    { say: 'Open the Samples tab.', key: 'exec.tab.samples', done: 'tab:samples' },
+    { say: 'On the sample’s row, open the menu at its end.', key: 'port.menu', done: 'seen:port.open' },
+    { say: 'Click Leave it out, with a reason. The KPIs read the others at once, and the sample moves to the list below, where it can be counted again.', key: 'port.leave', done: 'saved' }
+  ]
+});
 HELP.guide('close-quarter', {
   title: 'Close a quarter that is over', apps: ['exec', 'sales'], mins: 3, who: 'owner', find: 'end of quarter, quarter end, roll over, carry over, continue an objective, next quarter',
   steps: [
     { say: 'In the sidebar, beside “Still open from” last quarter, click Close. It’s there once a quarter is over with something still open that you may close.', key: 'exec.closeQuarter', done: 'open:qc.close' },
     { say: 'For each objective, pick how it ended. The CTO and the CEO can also continue it in the current quarter: tick the key results that go on, and check what is copied, the new dates and what they move.', key: 'qc.outcome', done: 'seen:qc.save' },
     { say: 'Click Close. Each score is recorded as that quarter’s result, and what you didn’t choose stays open.', key: 'qc.save', done: 'saved:qc.close' }
+  ]
+});
+HELP.guide('trend', {
+  title: 'See how a score got where it is', apps: ['exec', 'sales'], mins: 1, find: 'trend, over time, since last week, history of the score, why did the score change, progress',
+  steps: [
+    { say: 'Beside the objective’s score, click its small line. Each point of the line that opens is a night: point at one to see the score and what moved it. Under it are the key results then and now, and every change with the readings behind it, newest first.', key: 'trend.open', done: 'open:trend.days' }
   ]
 });
 HELP.guide('undo', {
@@ -281,6 +312,7 @@ HELP.guide('exp-add', {
    Show me rings (or @<data-k> for a part of the page); `apps` narrows an item to the apps it's true in. */
 HELP.caps('The objective', [
   { text: 'See an objective’s score, pace and schedule at a glance, with what needs attention', where: 'The objective’s head', who: 'all', since: '2026-11-03', key: '@score-panel' },
+  { text: 'See an objective’s score over time, and which key results and readings changed it', where: 'The objective’s head › the small line', who: 'all', since: '2026-12-23', key: 'trend.open' },
   { text: 'End an objective as achieved or abandoned, with its final score, and reopen it', where: 'End objective', who: 'owner', since: '2026-11-03', key: 'exec.end' },
   { text: 'See who changed what on an objective, and put one change back', where: 'Under the objective’s name', who: 'owner', since: '2026-12-22', key: 'act.open' },
   { text: 'Close a quarter that is over: end what is still open from it, or continue it in the current quarter', where: 'Sidebar › Still open', who: 'owner', since: '2026-12-22', key: 'exec.closeQuarter' },
@@ -293,12 +325,15 @@ HELP.caps('Key results and KPIs', [
   { text: 'Add key results tracked by KPIs, a %, or milestone steps', where: 'Key results › Add key result', who: 'edit', since: '2026-11-03', key: 'kr.add' },
   { text: 'Post a reading, or a sample of readings, on any KPI', where: 'A KPI’s value', who: 'edit', since: '2026-11-03', key: 'kpi.value' },
   { text: 'Bring readings in from an Analysis Portal run', where: 'A key result’s menu › Connect data', who: 'edit', since: '2026-11-03', key: 'kr.menu' },
+  { text: 'Have an objective’s KPIs take their values from the Analysis Portal by themselves: every sample its people analyze, one for all, each one’s best, or a statistic', where: 'Key results › Follow the portal', who: 'owner', since: '2026-12-24', key: 'port.start', apps: ['exec'] },
+  { text: 'See every sample behind an objective, what it would score on each, and leave one out with a reason', where: 'Samples', who: 'all', since: '2026-12-24', key: 'exec.tab.samples', apps: ['exec'] },
   { text: 'Link a KPI up to a model, product or initiative KPI, so readings flow up the chain', where: 'A key result’s menu › Link a metric', who: 'edit', since: '2026-12-04', key: 'kr.menu' },
   { text: 'Pull a KPI from other work: another objective’s score, a gate’s days late, a tile finished', where: 'Add KPI › Pulled from other work', who: 'lead', since: '2026-10-19', key: 'kr.menu' },
   { text: 'Score a key result from customer orders: money, delivery, requirements', where: 'Add KPI › From the orders', who: 'edit', since: '2026-11-10', key: 'kr.menu' }
 ]);
 HELP.caps('Stage-gates and the plan', [
   { text: 'Group gates in workstreams that run chained or independent', where: 'Stage-gates › Add workstream', who: 'edit', since: '2026-11-03', key: 'gates.addWs' },
+  { text: 'Have a gate’s targets read the portal’s samples: shown once, or on three cells in a row', where: 'Samples › Change what counts', who: 'owner', since: '2026-12-24', key: 'port.edit', apps: ['exec'] },
   { text: 'Pass gates by their targets, or by hand with a reason', where: 'Mark complete', who: 'edit', since: '2026-11-03', key: 'gates.mark' },
   { text: 'Commit a gate’s date so late gates upstream don’t push it', where: 'A gate › Scheduling', who: 'edit', since: '2026-11-03', key: 'gates.name' },
   { text: 'Set predecessors, with a lag, across the division’s objectives', where: 'A gate › Scheduling', who: 'edit', since: '2026-11-03', key: 'gates.name' },
@@ -340,13 +375,15 @@ HELP.caps('Sharing and finding', [
 ]);
 
 /* ------------------------------------------------------------------ the practice copies' exercises (help's patch 2):
-   they tick themselves by their rule. Execution's nine are board W3's, at least one per tab; Sales' four are settled in
-   the patch. One whose change saves in place (done: 'saved') ticks on a change saved after pressing its button, or the
+   they tick themselves by their rule. Execution's first nine are board W3's, at least one per tab, with one since for scores over time and
+   one for the portal's samples (a practice copy has cells for it: mods/port/seed.js); Sales' four are settled in the patch. One whose change saves in place (done: 'saved') ticks on a change saved after pressing its button, or the
    one Show me opens first. */
 HELP.exercise('x-need', { text: 'Show only what needs attention on the Overview.', key: 'review.need', done: 'seen:review.clear', apps: ['exec'] });
+HELP.exercise('x-trend', { text: 'Find the night the score of “Qualify the 10-cell short stack for durability testing” last moved, and why.', key: 'trend.open', done: 'open:trend.days@OBJ-EL-2026Q4-01', apps: ['exec'] });
 HELP.exercise('x-post', { text: 'Post a reading for H₂ in O₂ crossover.', key: 'kpi.value@KPI-EL-2026Q4-01-3-1', open: 'kr.row@KR-EL-2026Q4-01-3', done: 'saved', apps: ['exec'] });
 HELP.exercise('x-a2', { text: 'Open SG-A2’s targets and see what it still needs.', key: 'gates.targets@SG-EL-2026Q4-01-2', done: 'seen:kpi.value@KPI-EL-2026Q4-01-5-1', apps: ['exec'] });
 HELP.exercise('x-a3', { text: 'Mark SG-A3 complete, with a reason.', key: 'gates.mark@SG-EL-2026Q4-01-3', done: 'saved:gates.done@SG-EL-2026Q4-01-3', apps: ['exec'] });
+HELP.exercise('x-follow', { text: 'Have this objective’s KPIs follow the Analysis Portal, then see its samples.', key: 'port.save', open: 'port.start', done: 'saved:port.rule', apps: ['exec'], who: 'owner' });
 HELP.exercise('x-kb', { text: 'Move a tile on the Short-stack build board to its next stage.', key: 'kb.tileSave', open: 'kb.tile', done: 'saved', apps: ['exec'] });
 HELP.exercise('x-answer', { text: 'Answer PO-1043 for Ridgeline Power.', key: 'ord.open@ord-1043', done: 'saved:ord.answer@ord-1043', apps: ['exec'] });
 HELP.exercise('x-issue', { text: 'Log an issue in the RAID log.', key: 'raid.addIssue', open: 'raid.add', done: 'saved:raid.item', apps: ['exec'] });

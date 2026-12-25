@@ -258,6 +258,8 @@ function gxAtTargetMap(D, keys) {
   });
   return m;
 }
+/* what passed a gate that reads the Analysis Portal (December 23): " by LR-SSC-09", " by 3 samples" */
+function gxBy(g) { const l = Array.isArray(g.passedBy) && g.completionMethod === 'auto' ? g.passedBy : []; return !l.length ? '' : ' by ' + (l.length === 1 ? String(l[0]).replace(/^\d{6}[_-]/, '') : l.length + ' samples'); }
 function gxAutoPass(D, keys, before) {
   const after = gxAtTargetMap(D, keys), passed = [];
   keys.forEach((key) => {
@@ -266,10 +268,7 @@ function gxAutoPass(D, keys, before) {
     (doc.stageGates || []).forEach((g) => {
       const k = key + '|' + g.id;
       if (g && RD.objectiveEndState(doc.objectiveState, g.objectiveId)) return;   // a closed objective's gates stay as they are (December 21)
-      if (g && g.actualDate == null && after[k] && !(before && before[k]) && !REPAIR.followsStep(g)) {
-        g.actualDate = D.today; g.completionMethod = 'auto';
-        passed.push({ key: key, g: g });
-      }
+      if (g && g.actualDate == null && after[k] && !(before && before[k]) && !REPAIR.followsStep(g) && REPAIR.passes(g, gxEmOf(D, key), String(key).replace(/^[A-Z]+-/, ''), D.today)) passed.push({ key: key, g: g });
     });
   });
   return passed;
@@ -409,7 +408,7 @@ function gxSaveGate(C, ctx, thenLink) {
     if (dirty('setId') && multi && gxSetsOf(doc, g.objectiveId).some((s) => s.id === d.setId)) g.setId = d.setId;
     if (dirty('planned')) g.plannedDate = pd.v;
     if (dirty('actual')) {
-      if (ad.v == null && g.actualDate != null) { g.completionMethod = null; g.overrideJustification = null; }
+      if (ad.v == null && g.actualDate != null) { g.completionMethod = null; g.overrideJustification = null; RD.portal.unpass(g, doc, C.now()); }
       g.actualDate = ad.v;
     }
     if (dirty('status')) g.status = status;
@@ -466,6 +465,7 @@ function gxDuplicate(C, ctx, gid, setId) {
       const kid = gxNewKpiId(doc, objId);
       const nk = Object.assign({}, K.clone(k), { id: kid, hostId: id });
       delete nk.current;
+      if (nk.follow) { nk.wasFollow = nk.follow; delete nk.follow; }   // unmeasured, so the copy doesn't pass on the samples that passed this one: set under Samples (mods/port)
       doc.kpis.push(nk);
     });
   }, 'Gate duplicated' + into + '.');
@@ -1128,7 +1128,7 @@ function gxGateRow(C, ctx, g, setGates, info) {
     markLabel: 'Mark ' + label + ' complete',
     markComplete: () => gxOpenMark(C, ctx, g.id),
     isPassed: passed && !cancelled,
-    passedText: g.actualDate != null ? 'Passed ' + gxD(ctx, g.actualDate) : '',
+    passedText: g.actualDate != null ? 'Passed ' + gxD(ctx, g.actualDate) + gxBy(g) : '',
     passedCls: st === 'passed-late' ? 'tx-warn' : 'tx-ok',
     completion: () => gxOpenCompletion(C, ctx, g.id),
     hasTargets: tks.length > 0, noTargets: !tks.length,
@@ -1432,7 +1432,7 @@ function gxSheetEdit(C, ctx, sh) {
   const hist = [];
   if (mk) hist.push(mk.text + '.');
   if (cu) hist.push('Re-committed by the revised plan: revision v' + (cu.version || 1) + ', ' + gxD(ctx, cu.originalDate) + ' to ' + gxD(ctx, cu.newDate) + '.');
-  if (g.actualDate != null) hist.push('Passed ' + F.dayY(g.actualDate) + ((g.completionMethod || 'manual') === 'auto' ? ', every target met.' : ', marked complete by hand.'));
+  if (g.actualDate != null) hist.push('Passed ' + F.dayY(g.actualDate) + ((g.completionMethod || 'manual') === 'auto' ? ', every target met' + ((g.passedBy || []).length ? ', by ' + F.list(g.passedBy) : '') + '.' : ', marked complete by hand.'));
   base.hasHist = hist.length > 0;
   base.hist = hist.map((t, i) => ({ key: 'h' + i, t: t }));
   base.canDelete = !pro;
@@ -1461,7 +1461,7 @@ function gxSheetDone(C, ctx, sh) {
         const x = gxGate(doc, g.id);
         if (!x) return false;
         x.actualDate = v != null ? v : ctx.today;
-        x.completionMethod = 'manual';
+        x.completionMethod = 'manual'; delete x.openSince;
         x.overrideJustification = gxTxt(dd.just);
       }, 'Gate marked complete.');
       if (ok) C.closeSheet();
@@ -1502,7 +1502,7 @@ function gxSheetComp(C, ctx, sh) {
       const ok = gxMutDoc(C, ctx, (doc) => {
         const x = gxGate(doc, g.id);
         if (!x) return false;
-        if (v == null) { x.actualDate = null; x.completionMethod = null; x.overrideJustification = null; }
+        if (v == null) { x.actualDate = null; x.completionMethod = null; x.overrideJustification = null; RD.portal.unpass(x, doc, C.now()); }
         else { x.actualDate = v; if ((x.completionMethod || 'manual') === 'manual') x.overrideJustification = gxTxt(dd.just); }
       }, v == null ? 'Gate un-completed.' : 'Completion updated.');
       if (ok) { C.closeSheet(); gxAfterComp(C, ctx, g.id); }
@@ -1511,7 +1511,7 @@ function gxSheetComp(C, ctx, sh) {
       const ok = gxMutDoc(C, ctx, (doc) => {
         const x = gxGate(doc, g.id);
         if (!x) return false;
-        x.actualDate = null; x.completionMethod = null; x.overrideJustification = null;
+        x.actualDate = null; x.completionMethod = null; x.overrideJustification = null; RD.portal.unpass(x, doc, C.now());
       }, 'Gate un-completed.');
       if (ok) { C.closeSheet(); gxAfterComp(C, ctx, g.id); }
     }

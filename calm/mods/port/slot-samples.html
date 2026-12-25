@@ -1,0 +1,72 @@
+<sc-if value="{{port.tab}}" hint-placeholder-val="{{false}}">
+<section class="panel pt" aria-label="Samples from the portal" data-k="pt-panel">
+  <div class="ph pt-ph">
+    <h2 class="h2">Samples from the portal</h2>
+    <span class="cnt">{{port.tab.countWords}}</span>
+    <sc-if value="{{port.tab.canEdit}}" hint-placeholder-val="{{true}}"><div class="act"><button data-help="port.edit" class="btn sm" type="button" onClick="{{port.tab.edit}}">Change what counts</button></div></sc-if>
+  </div>
+  <dl class="pt-rule" data-k="pt-rule"><sc-for list="{{port.tab.chips}}" as="pc" hint-placeholder-count="4"><div class="pt-rc"><dt>{{pc.t}}</dt><dd>{{pc.v}}<sc-if value="{{pc.hasN}}" hint-placeholder-val="{{false}}"><span class="sub">{{pc.n}}</span></sc-if></dd></div></sc-for></dl>
+  <sc-if value="{{port.tab.hasWho}}" hint-placeholder-val="{{false}}"><div class="pt-pad pt-who sub" data-k="pt-who">{{port.tab.who}}</div></sc-if>
+  <sc-if value="{{port.tab.wait}}" hint-placeholder-val="{{false}}"><!--@include mods/port/part-wait.html AT=port.tab.wait--></sc-if>
+  <sc-if value="{{port.tab.ok}}" hint-placeholder-val="{{true}}">
+  <sc-if value="{{port.tab.hasModes}}" hint-placeholder-val="{{true}}"><div class="pt-pad"><!--@include mods/port/part-modes.html AT=port.tab.modes--></div></sc-if>
+  <div class="pt-says">
+    <sc-if value="{{port.tab.late}}" hint-placeholder-val="{{false}}"><div class="pt-say" data-k="pt-late"><span class="dot t-info"></span><span>{{port.tab.late.t}}</span><sc-if value="{{port.tab.late.can}}" hint-placeholder-val="{{true}}"><button data-help="port.late" class="lnk" type="button" onClick="{{port.tab.late.go}}">Put them in now</button></sc-if></div></sc-if>
+    <sc-if value="{{port.tab.hasNews}}" hint-placeholder-val="{{false}}"><div class="pt-say" data-k="pt-news"><span class="dot t-info"></span><span>{{port.tab.news}}</span></div></sc-if>
+    <sc-for list="{{port.tab.far}}" as="pf" hint-placeholder-count="0"><div class="pt-say" data-k="{{pf.k}}"><span class="dot t-warn"></span><span>{{pf.t}}</span><sc-if value="{{pf.can}}" hint-placeholder-val="{{true}}"><button data-help="port.leave" class="lnk" type="button" onClick="{{pf.leave}}">Leave it out</button></sc-if></div></sc-for>
+    <sc-if value="{{port.tab.hasGates}}" hint-placeholder-val="{{false}}"><div class="pt-say" data-k="pt-gates"><span class="dot t-none"></span><span>{{port.tab.gates}}</span><button data-help="port.toGates" class="lnk" type="button" onClick="{{port.tab.toGates}}">Open Stage-gates</button></div></sc-if>
+  </div>
+  <sc-if value="{{port.tab.noTable}}" hint-placeholder-val="{{false}}"><div class="pt-none sub" data-k="pt-none">{{port.tab.noText}}</div></sc-if>
+  <sc-if value="{{port.tab.hasTable}}" hint-placeholder-val="{{true}}">
+  <div class="tx mid pt-wrap">
+  <table class="pt-tbl" style="{{port.tab.tblStyle}}">
+    <thead>
+      <tr>
+        <th scope="col" class="pt-c1"><button data-help="port.sort" class="{{port.tab.dateCls}}" type="button" onClick="{{port.tab.sortDate}}" aria-label="Sort by test date">Sample</button><span class="pt-lg">Dots: better to the right. Green meets the target, blue is read now.</span></th>
+        <sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><th scope="col" class="pt-ck"><button data-help="port.sort" class="{{pc.sortCls}}" type="button" aria-label="{{pc.sortAria}}" onClick="{{pc.sort}}">{{pc.name}}</button><span class="pt-tgt">{{pc.target}}</span><!--@include mods/port/part-strip.html AT=pc.strip--></th></sc-for>
+        <th scope="col" class="pt-cs"><button data-help="port.sort" class="{{port.tab.scoreHCls}}" type="button" onClick="{{port.tab.sortScore}}" aria-label="Sort by the score on each sample alone">Score</button></th>
+        <th scope="col" class="pt-cm"><span class="kpi-sr">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="pt-nr" data-k="pt-reads">
+        <th scope="row"><span class="strong">{{port.tab.nowLabel}}</span><span class="sub">What the objective reads now</span></th>
+        <sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td><sc-if value="{{pc.isStat}}" hint-placeholder-val="{{false}}"><select data-help="port.stat" class="pt-sel" aria-label="{{pc.statAria}}" value="{{pc.stat}}" onChange="{{pc.onStat}}"><sc-for list="{{pc.stats}}" as="po" hint-placeholder-count="4"><option value="{{po.v}}" label="{{po.label}}"></option></sc-for></select></sc-if><sc-if value="{{pc.isWord}}" hint-placeholder-val="{{false}}"><span class="sub">{{pc.word}}</span></sc-if><span class="{{pc.nowCls}}">{{pc.now}}</span><span class="sub">{{pc.sub}}</span><sc-if value="{{pc.apart}}" hint-placeholder-val="{{false}}"><span class="tag pt-apart">Set apart</span></sc-if></td></sc-for>
+        <td class="pt-cs"></td>
+        <td></td>
+      </tr>
+      <tr class="pt-nr pt-nr2" data-k="pt-scores">
+        <th scope="row"><span class="strong">Scores</span></th>
+        <sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td><span class="{{pc.scoreCls}}">{{pc.score}}</span></td></sc-for>
+        <td class="pt-cs"><span class="{{port.tab.totalCls}}">{{port.tab.total}}</span></td>
+        <td></td>
+      </tr>
+      <sc-for list="{{port.tab.rows}}" as="pr" hint-placeholder-count="8">
+        <tr class="{{pr.cls}}" data-k="{{pr.k}}">
+          <th scope="row"><span class="pt-nm">{{pr.name}}</span><span class="pt-sl"><span class="sub">{{pr.sub}}</span><sc-if value="{{pr.hasTags}}" hint-placeholder-val="{{false}}"><sc-for list="{{pr.tags}}" as="pt" hint-placeholder-count="1"><span class="{{pt.cls}}">{{pt.t}}</span></sc-for></sc-if></span></th>
+          <sc-for list="{{pr.cells}}" as="pv" hint-placeholder-count="5"><td title="{{pv.t}}"><span class="{{pv.cls}}">{{pv.v}}</span></td></sc-for>
+          <td class="pt-cs" title="{{pr.scoreT}}"><span class="{{pr.scoreCls}}">{{pr.score}}</span></td>
+          <td class="pt-cm"><span class="{{pr.menu.cls}}" onKeyDown="{{pr.menu.key}}"><button data-help="port.menu" data-hid="{{pr.name}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{pr.menu.exp}}" aria-label="{{pr.menu.aria}}" onClick="{{pr.menu.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+            <sc-if value="{{pr.menu.open}}" hint-placeholder-val="{{false}}"><div class="menu r pt-menu" role="menu"><sc-if value="{{pr.menu.canPin}}" hint-placeholder-val="{{true}}"><button data-help="port.pin" class="mi" type="button" role="menuitem" onClick="{{pr.menu.pin}}">Read every KPI from this one</button></sc-if><sc-if value="{{pr.menu.canUnpin}}" hint-placeholder-val="{{false}}"><button data-help="port.unpin" class="mi" type="button" role="menuitem" onClick="{{pr.menu.unpin}}">Back to the best overall</button></sc-if><sc-if value="{{pr.menu.canLeave}}" hint-placeholder-val="{{true}}"><button data-help="port.leave" class="mi" type="button" role="menuitem" onClick="{{pr.menu.leave}}">Leave it out, with a reason</button></sc-if><button data-help="port.open" class="mi" type="button" role="menuitem" onClick="{{pr.menu.go}}">Open in the portal</button></div></sc-if></span></td>
+        </tr>
+      </sc-for>
+      <tr class="pt-ft"><th scope="row">Average ± SD, {{port.tab.allN}}</th><sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td>{{pc.avg}}</td></sc-for><td></td><td></td></tr>
+      <sc-if value="{{port.tab.isStat}}" hint-placeholder-val="{{false}}"><tr class="pt-ft"><th scope="row">95% CI of that average</th><sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td>{{pc.ci}}</td></sc-for><td></td><td></td></tr></sc-if>
+      <tr class="pt-ft"><th scope="row">Meet the target</th><sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td>{{pc.hit}}</td></sc-for><td></td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <sc-if value="{{port.tab.hasMore}}" hint-placeholder-val="{{false}}"><div class="pt-mf"><button data-help="port.more" class="lnk" type="button" onClick="{{port.tab.more}}">{{port.tab.moreLabel}}</button></div></sc-if>
+  </sc-if>
+  <sc-if value="{{port.tab.other}}" hint-placeholder-val="{{false}}"><div class="pt-other" data-k="pt-other"><span>{{port.tab.other.t}}</span><sc-for list="{{port.tab.other.who}}" as="pw" hint-placeholder-count="1"><button data-help="port.addWho" class="lnk" type="button" data-k="{{pw.k}}" onClick="{{pw.add}}">{{pw.label}}</button></sc-for></div></sc-if>
+  <sc-if value="{{port.tab.hasOut}}" hint-placeholder-val="{{true}}">
+    <div class="pt-outs" data-k="pt-outs">
+      <h3 class="h3">Don’t count <span class="cnt">{{port.tab.outN}}</span></h3>
+      <ul><sc-for list="{{port.tab.outs}}" as="pr" hint-placeholder-count="4"><li data-k="{{pr.k}}"><span class="pt-on"><span class="pt-nm">{{pr.name}}</span><span class="sub">{{pr.sub}}</span></span><span class="pt-why">{{pr.why}}</span><span class="pt-oa"><sc-if value="{{pr.isBack}}" hint-placeholder-val="{{false}}"><button data-help="port.back" class="btn xs" type="button" aria-label="{{pr.aria}}" onClick="{{pr.back}}">Count it again</button></sc-if><sc-if value="{{pr.isBlank}}" hint-placeholder-val="{{false}}"><button data-help="port.addBuild" class="btn xs" type="button" aria-label="{{pr.goAria}}" onClick="{{pr.go}}">Add its build in the portal</button></sc-if></span></li></sc-for></ul>
+      <sc-if value="{{port.tab.hasMoreOut}}" hint-placeholder-val="{{false}}"><button data-help="port.more" class="lnk pt-om" type="button" onClick="{{port.tab.onMoreOut}}">{{port.tab.moreOut}}</button></sc-if>
+      <sc-if value="{{port.tab.hasBare}}" hint-placeholder-val="{{false}}"><div class="sub pt-bare">{{port.tab.bare}}</div></sc-if>
+    </div>
+  </sc-if>
+  </sc-if>
+</section>
+</sc-if>

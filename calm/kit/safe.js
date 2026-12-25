@@ -8,8 +8,8 @@
      SAFE.tell(C, id, out)               what that did, in one message that stays until closed (C.notice): what wasn't
                                          saved, why and the way to do it now; what replaced someone else's value, with a
                                          button that puts it back. Nothing to say: nothing is said
-     APP_REVISE(C, { docId, objId, gate, steps })   the app's, when it has Revise plan (Execution, Sales): { label, fn } for
-                                         what a lock kept out, or null when this person can't revise the plan
+     APP_REVISE(C, { docId, objId, gate, samples, steps })   the app's, when it has Revise plan (Execution, Sales): { label, fn }
+                                         for what a lock kept out, or null when this person can't revise the plan
      SAFE.hold(C, list)                  before a save: a closed objective's records as the broker has them
      SAFE.turnedLine(C, id, x, can, now) a step the broker turned down (kit/who.js), as a line of a message: what it was,
                                          and who can make it
@@ -192,6 +192,7 @@ const SAFE = (function () {
     objectives: ['objective', (r) => r.statement], initiatives: ['initiative', nm], milestones: ['milestone', nm], milestoneState: ['milestone', (r, d, C) => plain(idName(C, d, r.milestoneId))], actions: ['action', (r) => r.item],
     divisions: ['division', nm], units: ['unit', nm], products: ['product', nm], models: ['model', nm], composition: ['model it is built from', (r, d, C) => plain(idName(C, d, r.child))],
     modelSpec: ['model', (r, d, C, id) => plain(idName(C, d, id))], processes: ['order process', nm], pay: ['payment milestone', () => ''],
+    portal: ['samples from the portal', (r, d, C, id) => objName(C, id)],
     orders: ['order', (r) => (typeof ORD !== 'undefined' && ORD.label ? ORD.label(r) : r.ref || '')], customers: ['customer', nm],
     lines: ['line', (r, d, C) => (r.lineId ? '' : typeof ORD !== 'undefined' && ORD.lineName ? ORD.lineName(C.D.portfolio, r) : r.desc || '')], shipments: ['shipment of', (r, d, C) => F.dayAuto(r.on, C.D.today)], invoices: ['invoice', (r) => r.number], payments: ['payment of', (r, d, C) => F.dayAuto(r.on, C.D.today)], files: ['file', nm], requirements: ['requirement', nm]
   };
@@ -200,7 +201,7 @@ const SAFE = (function () {
   /* a part, told with what it is a part of: "PO-1041, step “Built and tested”" */
   const PART = { steps: 1, subKrs: 1, key_reads: 1, possible_results: 1, criteria: 1, accomplishments: 1, actions: 1, pay: 1, lines: 1, shipments: 1, invoices: 1, payments: 1, files: 1, requirements: 1 };
   /* maps of records under their ids, and settings kept outside any record */
-  const MAPS = /^(orders|processes|modelSpec|numbering\.customers)\.[^.]+$|\.experiments\.[^.]+$/;
+  const MAPS = /^(orders|processes|modelSpec|portal|numbering\.customers)\.[^.]+$|\.experiments\.[^.]+$/;
   const TOP = { planLock: 'Plan locks', okrLinks: 'Layered OKRs', tracking: 'Order tracking', numbering: 'PO numbers' };
   /* a field, by its list where that matters: 'list.field' */
   const LABEL = {
@@ -218,6 +219,8 @@ const SAFE = (function () {
     customer: 'customer', customerPo: 'customer PO', receivedOn: 'received date', shipBy: 'ship-by date', firmness: 'how firm the date is', terms: 'payment terms', processId: 'process', salesObjectiveId: 'Sales objective', deliveringObjectiveId: 'delivering objective', contact: 'contact', shipAddr: 'ship-to address', shipCountry: 'country', customerReqs: 'customer requirements',
     agreement: 'answer', approval: 'approval', acceptance: 'delivery', invoice: 'invoice', cancelled: 'cancellation', sentBack: 'note to technical', qty: 'quantity', unitPrice: 'unit price', made: 'what was made', count: 'number made', names: 'serial numbers', dims: 'measured sizes', dimsText: 'measured sizes', proc: 'process values', spec: 'spec',
     finishedOn: 'finished date', doneOn: 'done date', expectedOn: 'expected date', skipped: 'skipped', team: 'team', approver: 'approver', carries: 'where the targets go', doneLabel: 'wording', share: 'share', shipOn: 'agreed ship date', reasons: 'reasons', deviations: 'deviations', carrier: 'carrier', tracking: 'tracking number', exporterRef: 'exporter reference',
+    'portal.on': 'following the portal', 'portal.mode': 'way to get KPI values', 'portal.people': 'choice of whose samples count', 'portal.build': 'cell build', 'portal.left': 'samples left out', 'portal.pin': 'pinned sample', ownSamples: 'choice of samples', passedBy: 'samples that passed it',
+    'kpis.follow': 'portal value', 'follow.a': 'portal value', 'follow.key': 'portal value', 'follow.cond': 'test conditions', 'follow.step': 'step', 'follow.way': 'way of reading', 'follow.stat': 'statistic', 'follow.n': 'number of samples', 'follow.of': 'choice of samples', 'follow.picks': 'picked samples',
     number: 'number', amount: 'amount', dueOn: 'due date', on: 'date', ref: 'reference', criterion: 'criterion', nominal: 'nominal value', tol: 'tolerance', layout: 'gates', days: 'days before it locks',
     build: 'production notes', tapes: 'production notes', units: 'production notes', 'pay.at': 'when it’s due', 'due.from': 'due date', 'due.n': 'due date', 'due.unit': 'due date', 'due.terms': 'due date',
     'from.kind': 'what it came from', 'from.rid': 'what it came from', 'from.cid': 'what it came from', 'from.aid': 'what it came from', 'from.did': 'what it came from', 'follow.kind': 'what followed it', 'follow.id': 'what followed it',
@@ -225,12 +228,12 @@ const SAFE = (function () {
     'acceptance.on': 'delivery date', 'acceptance.name': 'who received it', 'invoice.on': 'invoice date', 'invoice.number': 'invoice number', 'invoice.amount': 'invoice amount', 'agreement.on': 'date of the answer', 'agreement.note': 'note on the answer',
     'requirements.count': 'count', 'requirements.on': 'what it’s checked on', per: 'how often', shipped: 'when it ships', files: 'files', requirements: 'requirements', lines: 'lines', shipments: 'shipments', payments: 'payments', invoices: 'invoices'
   };
-  const PLURAL = { notes: 1, owners: 1, milestoneIds: 1, terms: 1, reasons: 1, deviations: 1, names: 1, samples: 1, customerReqs: 1, dims: 1, proc: 1, sources: 1, alsoIn: 1 };
+  const PLURAL = { left: 1, picks: 1, passedBy: 1, notes: 1, owners: 1, milestoneIds: 1, terms: 1, reasons: 1, deviations: 1, names: 1, samples: 1, customerReqs: 1, dims: 1, proc: 1, sources: 1, alsoIn: 1 };
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   const DAYS = {};
   'plannedDate actualDate baselineDate plannedStart plannedEnd actualStart actualEnd completedDate checkBy neededBy raised decided resolvedOn endedDay enactedDay newDate promised day shipBy receivedOn finishedOn doneOn expectedOn shipOn dueOn on decideBy'.split(' ').forEach((k) => { DAYS[k] = 1; });
   const PCT = { progress: 1, completion: 1, percentComplete: 1, share: 1 };
-  const WHO = { owner: 1, owners: 1, assignee: 1, decidedBy: 1, raisedBy: 1 };
+  const WHO = { people: 1, owner: 1, owners: 1, assignee: 1, decidedBy: 1, raisedBy: 1 };
   /* fields that hold another record's id, shown by its name */
   const IDS = {};
   'objectiveId hostId kpiId linkParent linkSpec gateId setId initiativeId divisionId productId modelId unitId milestoneId milestoneIds alsoIn parentId fromGate toGate fromObj toObj fromMs toMs refModel refProduct refKr sources gates blocks productIds processId orderProcessId salesObjectiveId deliveringObjectiveId child parent source_kpi_gid accomplishments.gate_id'.split(' ').forEach((k) => { IDS[k] = 1; });
@@ -238,18 +241,19 @@ const SAFE = (function () {
   const WORDS = {
     direction: { up: 'at least', down: 'at most', range: 'between', '>=': 'at least', '<=': 'at most' }, trackingType: { percentage: '% completion', kpi: 'KPI-based', milestone: 'milestone steps', subkr: 'sub-key results' },
     targetType: { binary: 'pass or fail' }, statistic: { stddev: 'standard deviation', cv: 'coefficient of variation' }, priority: { med: 'medium' }, firmness: { need: 'a need date', want: 'a want date', asap: 'as soon as possible' },
+    'portal.mode': { one: 'one sample', best: 'best of each', stat: 'statistics' }, 'follow.way': { best: 'its best sample', stat: 'a statistic' }, 'follow.of': { new: 'the newest', all: 'every sample', pick: 'picked by hand' }, 'follow.step': { best: 'the best step', last: 'the last step' },
     creditMode: { partial: 'partial', binary: 'on completion' }, kind: { rd: 'R&D', biz: 'business', bymodel: 'varies by model', ccm: 'CCM', uccm: 'UCCM', mea: 'MEA' }, status: { check: 'to check', wrong: 'proved wrong', progress: 'in progress' }
   };
   /* given whole, by someone at a moment */
   const ACT = { agreement: 1, approval: 1, acceptance: 1, invoice: 1, cancelled: 1, sentBack: 1 };
-  const SWITCH = { chained: ['one after another', 'side by side'], locked: ['committed', 'not committed'], 'milestoneReport.locked': ['locked', 'open'], external: ['external', 'our own'] };
+  const SWITCH = { 'portal.on': ['on', 'off'], ownSamples: ['each target its own', 'the same for all'], chained: ['one after another', 'side by side'], locked: ['committed', 'not committed'], 'milestoneReport.locked': ['locked', 'open'], external: ['external', 'our own'] };
   /* never told: who and when (it goes with what they did), counters, and what the page works out or arranges */
   const QUIET = {};
   ('at by via timestamp doneAt doneBy changedAt changedBy madeAt madeBy createdAt createdBy savedAt savedBy targetsAt underAt onAt recorded_by recorded_date modified_date created_date schema schema_version completionMethod rangeSpec isDefiner groupId order no v seq sn seeded activeTid log history audit_log ' +
-    'kpiUpdates.src kpiUpdates.batch columns.gate_id hostType snapshot root_experiment_id project_id terminal_types noteFrom orderStepId orderPart orderReqId pastAgreements').split(' ').forEach((k) => { QUIET[k] = 1; });
+    'kpiUpdates.src kpiUpdates.batch columns.gate_id hostType snapshot root_experiment_id project_id terminal_types noteFrom orderStepId orderPart orderReqId pastAgreements pickedBy pickedAt wasFollow openSince').split(' ').forEach((k) => { QUIET[k] = 1; });
   const COUNTERS = /^(raidSeq|chainGatesByDate|commitState|planLockLog|planVersions|seq|seeded|v)\b|^numbering\.(customers\.[^.]+\.(sn|next|first|name)|serials)/;
   /* what goes back with a value: { field: the field it belongs to } */
-  const WITH = { completionMethod: 'actualDate', status: 'actualDate', doneAt: 'doneOn', doneBy: 'doneOn', via: 'doneOn', enteredCol: 'col', gatePassed: 'col', rangeSpec: 'target' };
+  const WITH = { completionMethod: 'actualDate', status: 'actualDate', passedBy: 'actualDate', doneAt: 'doneOn', doneBy: 'doneOn', via: 'doneOn', enteredCol: 'col', gatePassed: 'col', rangeSpec: 'target' };
 
   function plain(t) { return String(t || '').replace(/^“|”$/g, ''); }
   function quoted(t, n) { return '“' + clip(t, n || 60) + '”'; }
@@ -295,7 +299,8 @@ const SAFE = (function () {
   }
   function objOf(doc, path) {
     const r = chain(doc, path)[0];
-    if (!r || !r.rec) return path[0] === 'etbTrees' && typeof path[1] === 'string' ? path[1] : '';
+    if (!r || !r.rec) return (path[0] === 'etbTrees' || path[0] === 'portal') && typeof path[1] === 'string' ? path[1] : '';
+    if (r.list === 'portal') return String(r.id);
     if (r.list === 'objectives') return r.rec.id;
     if (r.rec.objectiveId) return r.rec.objectiveId;
     if (path[0] === 'etbTrees') return String(path[1]);      // a tree, or an experiment in one
@@ -339,6 +344,8 @@ const SAFE = (function () {
   function quiet(doc, x) {
     if (COUNTERS.test(MERGE.pathText(x.path))) return true;
     const c = chain(doc, x.path), r = c[c.length - 1], from = r ? r.path.length : 0;
+    /* what an objective's rule on the Analysis Portal works out: a sample's reading, how a KPI that follows is taken */
+    if (r && r.rec && ((r.list === 'kpiUpdates' && (/^UPD-PORT-/.test(String(r.rec.id)) || (r.rec.src && r.rec.src.follow))) || (r.list === 'kpis' && r.rec.follow && /^(targetType|statistic|readCount)$/.test(String(x.path[from]))))) return true;
     for (let i = from; i < x.path.length; i++) { const f = x.path[i], key = (i > from ? x.path[i - 1] : r ? r.list : '') + '.' + f; if ((QUIET[f] && !LABEL[key]) || QUIET[key]) return true; }
     if (!ACT[x.path[x.path.length - 1]] || !x.mine || !x.theirs || typeof x.mine !== 'object') return false;
     const bare = (v) => { const o = Object.assign({}, v); delete o.at; delete o.by; delete o.on; return o; };
@@ -371,6 +378,7 @@ const SAFE = (function () {
       const l = (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'string' ? idName(C, doc, x) : ''));
       return l.every(Boolean) && l.length <= 3 ? F.list(l) : null;
     }
+    if (key === 'kpis.follow' && v && v.key) return RD.portal.whatText(v) + ', ' + RD.portal.howText(v, holder && holder.hostType === 'stageGate');
     if (typeof v === 'object' && !Array.isArray(v)) { const t = actText(C, field, v); if (t) return t; }
     if (Array.isArray(v)) { const t = v.every((x) => typeof x === 'string' || typeof x === 'number') ? F.list(v.map(String)) : ''; return t && t.length <= 90 ? quoted(t, 90) : null; }
     if (typeof v === 'string' && ISO.test(v)) return F.dayAuto(F.fromIso(v), C.D.today);
@@ -387,7 +395,7 @@ const SAFE = (function () {
     if (typeof v === 'number') return F.n(v);
     if (typeof v !== 'string') return null;
     if (v.trim() !== '' && isFinite(v)) return v;
-    const w = WORDS[field] && WORDS[field][v];
+    const w = (WORDS[key] && WORDS[key][v]) || (WORDS[field] && WORDS[field][v]);
     return w ? w : /^[a-z][a-z_-]*$/.test(v) && v.length < 24 && !/^(statement|name|text|note|notes|unit|desc|title|detail)$/.test(field) ? v.replace(/[_-]/g, ' ') : quoted(v, 90);
   }
   /* a tile's swimlane and column by name */
@@ -441,7 +449,7 @@ const SAFE = (function () {
     const o = objOf(docOf(C, id), path);
     if (!o) return false;
     if (refuse(C, o)) return true;
-    return locks(C, id, path, make) && PLK.refuse(C, o, /^(stageGate|chainGates)/.test(MERGE.pathText(path)) ? 'gates' : 'okr');
+    return locks(C, id, path, make) && PLK.refuse(C, o, /^portal\b|\.follow\b|\.ownSamples$/.test(MERGE.pathText(path)) ? 'samples' : /^(stageGate|chainGates)/.test(MERGE.pathText(path)) ? 'gates' : 'okr');
   }
   function putBack(C, id, x, lb, b) {
     let ok = false;
@@ -508,6 +516,8 @@ const SAFE = (function () {
     const p = firstPath(x.before, x.after), w = p.length ? subject(C, MERGE.get(x.after, p) !== undefined ? x.after : x.before, p) : {};
     return /^(stageGate|chainGates)/.test(MERGE.pathText(p)) || w.list === 'stageGates';
   }
+  /* is it about what the objective takes from the Analysis Portal, and how it is read (the Samples tab)? */
+  function aboutSamples(x) { return MERGE.diff(x.before, x.after).some((c) => /^portal\b|\.follow\b|\.ownSamples$/.test(MERGE.pathText(c.path))); }
   function lostLine(C, id, x, all) {
     const b = x.before, m = x.after, t = x.there;
     if (x.why === 'closed' || x.why === 'locked') {
@@ -522,9 +532,9 @@ const SAFE = (function () {
         return Object.assign(base, { text: 'Someone ended this objective while you were editing. ' + mineText(C, b, m) });
       }
       /* the revision opens with every change of this kind the lock kept out, so one press answers all their lines (g) */
-      const gate = aboutGates(C, x), like = (all || [x]).filter((y) => y.why === 'locked' && y.note && y.note.obj === o && aboutGates(C, y) === gate);
-      const act = typeof APP_REVISE === 'function' && kindOf(id) === 'exec' ? APP_REVISE(C, { docId: id, objId: o, gate: gate, steps: like.map((y) => ({ was: y.before, mine: y.after })) }) : null;
-      return Object.assign(base, { text: 'The plan was locked while you were editing. ' + mineText(C, b, m) }, act ? { label: act.label, fn: act.fn, g: 'locked|' + o + '|' + gate } : {});
+      const of = (y) => (aboutSamples(y) ? 'samples' : aboutGates(C, y) ? 'gates' : 'okr'), about = of(x), like = (all || [x]).filter((y) => y.why === 'locked' && y.note && y.note.obj === o && of(y) === about);
+      const act = typeof APP_REVISE === 'function' && kindOf(id) === 'exec' ? APP_REVISE(C, { docId: id, objId: o, gate: about === 'gates', samples: about === 'samples', steps: like.map((y) => ({ was: y.before, mine: y.after })) }) : null;
+      return Object.assign(base, { text: 'The plan was locked while you were editing. ' + mineText(C, b, m) }, act ? { label: act.label, fn: act.fn, g: 'locked|' + o + '|' + about } : {});
     }
     if (!x.path.length) return { k: 'both', where: 'Your last change', text: 'Someone else changed the same thing at the same moment, so it wasn’t saved.' };
     if (x.path[0] === 'objectiveState') return { k: 'state|' + MERGE.pathText(x.path), where: objName(C, (x.path[1] && x.path[1].v) || '') || 'An objective', text: 'Someone ended or reopened it at the same moment, so your change to it wasn’t saved.' };

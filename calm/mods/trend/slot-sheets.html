@@ -1,0 +1,21 @@
+<!-- an objective's score over time, with every change to it (mods/trend) -->
+<sc-if value="{{trend.days}}" hint-placeholder-val="{{false}}">
+  <div class="sh-head">
+    <sc-if value="{{ui.sheetBack}}" hint-placeholder-val="{{false}}"><button data-help="ui.back" class="btn ic q" type="button" aria-label="Back" onClick="{{ui.closeSheet}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <div class="sh-title"><h2>Score over time</h2><span class="sub">{{trend.days.name}}</span></div>
+    <button data-help="ui.close" class="btn ic q" type="button" aria-label="Close" onClick="{{ui.closeAllSheets}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="sh-body" data-k="tr-days">
+    <div class="tr-cur"><span class="{{trend.days.cls}}">{{trend.days.score}}</span><!--@include mods/trend/part-delta.html AT=trend.days.d--><span class="sub">{{trend.days.since}}</span><sc-if value="{{trend.days.gap}}" hint-placeholder-val="{{true}}"><span class="sub push">{{trend.days.gap}}</span></sc-if></div>
+    <!--@include mods/trend/part-chart.html AT=trend.days.chart CLS=tr-sheet-c-->
+    <span class="tr-key"><span class="tr-pk"></span>Even pace, from its planned start to its planned end</span>
+    <!--@include mods/trend/part-rows.html AT=trend.days-->
+    <section class="sh-sec" aria-label="Every change">
+      <div class="row g8"><h3 class="h3">Every change</h3><span class="cnt">{{trend.days.n}}</span></div>
+      <div class="tr-list"><sc-for list="{{trend.days.list}}" as="x" hint-placeholder-count="6">
+        <div class="tr-li" data-k="{{x.k}}"><span class="tr-lday">{{x.day}}<sc-if value="{{x.hasFar}}" hint-placeholder-val="{{false}}"><span class="sub">{{x.far}}</span></sc-if></span><span class="tr-lch"><sc-if value="{{x.was}}" hint-placeholder-val="{{true}}"><span class="sub num">{{x.was}} to</span> </sc-if><span class="num strong">{{x.now}}</span></span><!--@include mods/trend/part-delta.html AT=x.d--><span class="tr-why"><sc-for list="{{x.krs}}" as="k" hint-placeholder-count="1"><span class="tr-kr"><span class="tr-krn" title="{{k.name}}"><span class="tid">{{k.tag}}</span> {{k.name}}</span><span class="{{k.cls}}">{{k.ch}}</span><sc-if value="{{k.hasWhy}}" hint-placeholder-val="{{false}}"><span class="sub">{{k.why}}</span></sc-if></span></sc-for></span></div>
+      </sc-for></div>
+    </section>
+  </div>
+  <div class="sh-foot"><button data-help="ui.close" class="btn push" type="button" onClick="{{ui.closeAllSheets}}">Close</button></div>
+</sc-if>

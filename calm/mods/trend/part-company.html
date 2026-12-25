@@ -1,0 +1,22 @@
+<!-- Planning's Overview: the company's score and its line for the quarter (mods/trend) -->
+<section class="panel pov-hero tr-hero" aria-label="Company score">
+  <div class="tr-hl">
+    <div class="tr-htop">
+      <div class="{{pov.company.scoreCls}}">{{pov.company.score}}</div>
+      <div class="col g2">
+        <span class="h2">Company</span>
+        <span class="sub">Mean of division scores</span>
+        <span class="{{pov.company.stCls}}"><span class="dot"></span>{{pov.company.word}}</span>
+      </div>
+    </div>
+    <div class="tr-hq" data-k="tr-company">
+      <span class="sub">{{trend.ov.q}}</span>
+      <span class="tr-hqr"><span class="tr-hqn"><span class="{{trend.ov.scoreCls}}">{{trend.ov.score}}</span></span><!--@include mods/trend/part-delta.html AT=trend.ov.d--><span class="sub">{{trend.ov.since}}</span></span>
+    </div>
+  </div>
+  <div class="tr-hr">
+    <div class="tr-hh"><span class="strong">{{trend.ov.q}}</span><span class="sub">{{trend.ov.sub}}</span><sc-if value="{{trend.ov.hasSeg}}" hint-placeholder-val="{{true}}"><span class="row push"><span class="sub">Change since</span><span class="seg" role="group" aria-label="Change since"><sc-for list="{{trend.ov.seg}}" as="x" hint-placeholder-count="3"><button data-help="trend.since" type="button" data-k="{{x.k}}" aria-pressed="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></span></span></sc-if></div>
+    <!--@include mods/trend/part-chart.html AT=trend.ov.chart CLS=tr-hero-c-->
+    <sc-if value="{{trend.ov.hasNote}}" hint-placeholder-val="{{false}}"><span class="tr-note" data-k="tr-note">{{trend.ov.note}}</span></sc-if>
+  </div>
+</section>

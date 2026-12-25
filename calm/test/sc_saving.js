@@ -165,6 +165,27 @@ if (APP === 'exec') {
     s.eq('said', marks().map((m) => [m.label, m.text]), [['Outcome', 'Recorded as “Margin erodes over the hold” by Toru Hayashi, while this was open. Saving replaces it.']]);
     s.clean('recorder');
   });
+  s.step('what an objective takes from the portal: the same, for that objective alone', () => {
+    const CELLS = require('./portal_cells'), FC = CELLS.FC, OBJ = CELLS.OBJ, rule = () => s.c.D.docs[FC].portal[OBJ];
+    const start = () => { fresh(); CELLS.carry(s.c.D); s.c.D.version++; s.c.setState({ divId: 'DIV-FC', objId: OBJ, tab: 'samples', fQuarter: '', fProduct: '', fOwner: '' }); s.render(); s.click('Change what counts'); };
+    const theirs = (fn) => land((D) => { D.docs[FC] = JSON.parse(JSON.stringify(D.docs[FC])); fn(D, D.docs[FC].portal[OBJ]); });
+    start(); s.eq('its sheet', [sheet().kind, marks().length], ['port.rule', 0]);
+    s.type('Cathode loading, at most', '0.3', ED);
+    theirs((D, r) => { r.mode = 'one'; r.people.push(CELLS.P); });
+    s.eq('taken in, and said', [sheet().d.mode, sheet().d.people.length, marks().map((m) => [m.label, m.text])], ['one', 3, [['Whose samples count', 'Changed by someone else while this was open. It was Maya and Erin.'], ['How KPIs get their values', 'Changed by someone else while this was open. It was Best of each.']]]);
+    s.click('key:port.save'); s.eq('both saved', [rule().mode, rule().people.length, rule().build[1]], ['one', 3, { f: 'loading', lo: 0.15, hi: 0.3 }]);
+    start(); s.type('Cathode loading, at most', '0.3', ED);
+    theirs((D, r) => { r.build[1].hi = 0.35; });
+    s.eq('the same condition changed by both: yours stays, with theirs beside it', [sheet().d.build[1].hi, marks().map((m) => [m.label, m.text])], ['0.3', [['Cell build', 'Someone else changed this while you were editing: base membrane HP6-12 and cathode loading 0.15 to 0.35 mg Pt/cm². Saving replaces it.']]]);
+    s.click('Use theirs', ED); s.eq('or theirs', [sheet().d.build[1].hi, marks().length], [0.35, 0]);
+    start(); theirs((D, r) => { const d = D.docs[FC]; s.ns.RD.portal.stop(d, d.kpis.filter((k) => k.follow).map((k) => k.id), s.c.now()); r.on = false; });
+    s.ok(s.see('Someone stopped it while this was open. Saving starts it again.'), 'stopped meanwhile: it says so'); s.clean('stopped');
+    start(); s.type('Cathode loading, at most', '0.3', ED); const kept = JSON.stringify(s.c.D.docs[FC].portal);
+    theirs((D) => { drop(P(D).objectives, OBJ); });
+    s.expect(GONE); s.ok(s.all('key:port.save')[0].attrs.disabled, 'an objective deleted meanwhile: nothing to save'); s.eq('and no other objective’s rule in its place', [JSON.stringify(s.c.D.docs[FC].portal) === kept, marks().length], [true, 0]); s.clean('deleted');
+    start(); theirs((D) => { D.docs[FC].objectiveState = (D.docs[FC].objectiveState || []).concat([{ objectiveId: OBJ, status: 'achieved', endedDay: s.c.D.today }]); });
+    s.click('key:port.save'); s.ok(/^This objective ended on /.test(sheet().err), 'ended meanwhile: ' + sheet().err);
+  });
   s.step('a passed gate’s record, a pulled KPI: the same', () => {
     fresh(); tab('Stage-gates');
     s.click('Passed Sep 30', { within: 'gate-SG-EL-2026Q4-01-1' });

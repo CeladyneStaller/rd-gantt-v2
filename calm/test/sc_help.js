@@ -1090,8 +1090,31 @@ FLOWS['plan-activity'] = () => {
   s.click('Pilot line ready for customer audit', { nth: 0 }); tick(); s.eq('activity: its editor', sheetKind(), 'ped.edit');
   s.click('key:act.open');
 };
+/* KPIs that follow the Analysis Portal (December 23), on the made-up cells the sample doesn't have */
+const CELLS = require('./portal_cells'), cells = (o) => () => { CELLS.carry(s.c.D, o); s.c.D.version++; s.c.setState({ divId: 'DIV-FC', objId: CELLS.OBJ, tab: 'overview', fQuarter: '', fProduct: '', fOwner: '' }); s.render(); };
+FLOWS.follow = () => {
+  s.click('key:exec.tab.krs'); tick(); s.eq('follow: the tab', stepsDone(), [true, false, false, false]);
+  s.click('key:port.start'); tick(); s.eq('follow: the sheet, with whose samples and how they were built on it', [sheetKind(), stepsDone()], ['port.rule', [true, true, true, false]]);
+  s.click('key:port.save');
+};
+FLOWS.samples = () => {
+  s.click('key:exec.tab.samples'); tick(); s.eq('samples: the tab', stepsDone(), [true, false, false]);
+  s.click('key:port.menu', { nth: 1 }); tick(); s.eq('samples: its menu', stepsDone(), [true, true, false]);
+  s.click('key:port.leave'); tick(); s.eq('samples: asked why, nothing saved yet', stepsDone()[2], false);
+  s.type('Why', 'The gasket leaked'); s.click('Leave it out', { within: '~Leave out ' });
+};
+/* scores over time (December 23) */
+FLOWS.trend = () => { s.click('key:trend.open'); };
+FLOWS['plan-moved'] = () => {
+  s.click('key:plan.tab.overview'); tick(); s.eq('moved: the tab', stepsDone(), [true, false, false]);
+  s.click('key:trend.since=4 weeks ago'); s.click('key:trend.since=Last week'); tick(); s.eq('moved: choosing how far back ends nothing', stepsDone(), [true, false, false]);
+  s.click('key:trend.row', { nth: 1 }); tick(); s.eq('moved: an objective’s details', [sheetKind(), stepsDone()], ['pov.detail', [true, true, false]]);
+  s.click('key:trend.open');
+};
 /* what a guide needs before it starts: a tentative goal to commit (the sample has none), and a quarter that is over */
 const PREP = {
+  follow: cells({ follow: false }),
+  samples: cells({}),
   'close-quarter': january,
   'plan-close-quarter': january,
   'plan-tentative': () => {

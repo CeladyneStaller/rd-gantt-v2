@@ -148,4 +148,34 @@ s.step('a deleted key result comes back in its place, with its targets, readings
   s.eq('the task that named it names it again', [doc.tasks[0].keyResultId, doc.tasks[0].krIds.slice().sort()], [id, a.tasks[0].krIds.slice().sort()]);
   s.eq('what changed since stays', at(doc.keyResults, 'KR-EL-2026Q4-01-1').statement, 'Demonstrate uniformity across the build');
 });
+/* KPIs that follow the Analysis Portal (December 23): the rule, and what each sample changed, on the made-up cells */
+s.step('the portal’s samples, and the rule on them, in words', () => {
+  const CELLS = require('./portal_cells'), RD = s.ns.RD, R = RD.portal, FC = CELLS.FC, OBJ = CELLS.OBJ, J1 = 'KPI-FC-2026Q4-03-1-1';
+  CELLS.carry(D);
+  const all = R.samples(D.analysis), em = (d) => RD.withPortfolio(D.portfolio, Object.assign({ 'DIV-FC': d }, D.spec));
+  const put = (d, l) => { const ch = R.changes(em(d), 'DIV-FC', OBJ, l || all, CELLS.TODAY); if (ch && !ch.same) R.put(d, ch); return d; };
+  const from = (fn, l0, l1) => { const a = put(clone(D.docs[FC]), l0), b = clone(a); fn(b, b.portal[OBJ]); return { name: FC, a: a, b: put(b, l1) }; }, less = (n) => all.filter((x) => n.indexOf(x.name.slice(7)) < 0);
+  const off = clone(D.docs[FC]); off.portal = {}; off.kpis.forEach((k) => { delete k.follow; });
+  const stat = from(() => {}); stat.a.portal[OBJ].mode = 'stat'; put(stat.a, less(['LR-SSC-13'])); stat.b = clone(stat.a); put(stat.b);
+  const has = (l, ts) => ts.every((t) => l.some((y) => (t instanceof RegExp ? t.test(y) : t === y))), JD = '“Current density at 0.6 V, 20% RH” | reads | ', HF = '“High-frequency resistance, 20% RH” | reads | ', avg = (l) => l.reduce((x, y) => x + y, 0) / l.length;
+  const T = {}; CELLS.LR.forEach((r) => { T[r[0].slice(7)] = r; });
+  const CASES = [
+    ['it starts', { name: FC, a: off, b: clone(D.docs[FC]) }, (l) => l.length === 12 && l.filter((t) => / \| portal value set to \| /.test(t)).length === 10 && has(l, ['Samples | come from the Analysis Portal now: | best of each | Best of each, samples of Maya Okafor and Erin Walsh, only base membrane HP6-12 and cathode loading 0.15 to 0.25 mg Pt/cm²', '261006_LR-SSC-05 | left out | “The gasket leaked, so its crossover isn’t the membrane’s”', '“Current density at 0.6 V, 20% RH” | portal value set to | Polarization curve, j @ 0.6 V at 80 °C, 20% RH, 150 kPa, the lowest of the newest 3'])],
+    ['better samples', from(() => {}, less(['LR-SSC-09', 'LR-SSC-11'])), (l) => l.length === 7 && has(l, [JD + '0.391 A/cm² | From 261008_LR-SSC-09, in place of ' + T['LR-SSC-13'][4] + ' A/cm² from 261012_LR-SSC-13', HF + '61 mΩ·cm² | From 261009_LR-SSC-11, in place of 86.6 mΩ·cm² from 261012_LR-SSC-13'.replace('86.6', String(Math.round(T['LR-SSC-13'][6] * 1e4) / 10)), JD + '0.363 A/cm² | 3 samples, with 261009_LR-SSC-11 and without 261007_LR-SSC-07'])],
+    ['the first one, which passes a gate', from(() => {}, less(['LR-SSC-09', 'LR-SSC-13'])), (l) => l.length === 7 && has(l, [JD + '0.391 A/cm² | From 261008_LR-SSC-09, in place of ' + T['LR-SSC-10'][4] + ' A/cm² from 261009_LR-SSC-10', '“Show 0.38 A/cm² once” | passed by itself: every target is met | By 261008_LR-SSC-09'])],
+    ['analyzed again', (() => { const x = from(() => {}), i = clone(D.analysis), e = i.runs.find((y) => /LR-SSC-09/.test(y.sample_name)); e.Data.forEach((u) => { if (u.Analysis === 'polcurve') Object.keys(u.key_values).forEach((k) => { if (k === 'j @ 0.6 V' && u.key_values[k] === 0.391) u.key_values[k] = 0.395; }); }); put(x.b, R.samples(i)); return x; })(), (l) => l.length === 4 && has(l, [JD + '0.395 A/cm² | From 261008_LR-SSC-09, analyzed again', JD + Number(avg([T['LR-SSC-13'][4], T['LR-SSC-11'][4], T['LR-SSC-10'][4], 0.395, T['LR-SSC-07'][4]]).toPrecision(4)) + ' A/cm² | 5 samples'])],
+    ['one sample, pinned', from((d, r) => { r.mode = 'one'; r.pin = '261008_LR-SSC-09'; }), (l) => l.length === 6 && has(l, ['Samples | how KPIs get their values from best of each to | one sample', '261008_LR-SSC-09 | pinned: every KPI reads it', HF + '86.2 mΩ·cm² | From 261008_LR-SSC-09, in place of 61 mΩ·cm² from 261009_LR-SSC-11'])],
+    ['left out, whose, how built', from((d, r) => { r.left['261009_LR-SSC-11'] = { why: 'Loose lead', by: CELLS.M, at: CELLS.TODAY }; delete r.left['261006_LR-SSC-05']; r.people = [CELLS.M]; r.build = [r.build[0]]; }), (l) => has(l, ['261009_LR-SSC-11 | left out | “Loose lead”', '261006_LR-SSC-05 | counts again', 'Samples | whose samples count from Maya Okafor and Erin Walsh to | Maya Okafor', 'Samples | cell build from base membrane HP6-12 and cathode loading 0.15 to 0.25 mg Pt/cm² to | base membrane HP6-12'])],
+    ['a statistic takes another in, and lets the oldest go', stat, (l) => has(l, [JD + Number(avg(['LR-SSC-13', 'LR-SSC-11', 'LR-SSC-10', 'LR-SSC-09', 'LR-SSC-07'].map((n) => T[n][4])).toPrecision(4)) + ' A/cm² | 5 samples, with 261012_LR-SSC-13 and without 261007_LR-SSC-06'])],
+    ['it stops', (() => { const x = from(() => {}); x.b = clone(x.a); R.stop(x.b, x.b.kpis.filter((k) => k.follow).map((k) => k.id), CELLS.TODAY * 864e5); x.b.portal[OBJ].on = false; return x; })(), (l) => has(l, ['Samples | no longer come from the Analysis Portal']) && !l.some((t) => / reads /.test(t))]
+  ];
+  const got = kept(CASES.map((x) => x[1]));
+  CASES.forEach((x, i) => {
+    const small = [].concat.apply([], got[i].filter((p) => !p.also).map((p) => lines(FC, [p]))), t = small.map(say).sort(), whole = lines(FC, [{ ref: OBJ, a: x[1].a, b: x[1].b }]).map(say).sort();
+    s.ok(x[2](t), x[0] + ': ' + JSON.stringify(t));
+    s.eq(x[0] + ': the same from the whole documents', t, whole);
+    if (/^a statistic/.test(x[0])) s.ok(lines(FC, got[i].filter((p) => !p.also).map((p) => Object.assign({}, p, { some: [J1] }))).map(say).indexOf('“Current density at 0.6 V, 20% RH” | reads | 5 samples, with 261012_LR-SSC-13 and without 261007_LR-SSC-06') >= 0, 'with too many samples to keep, no value is said, only which came and went');
+    s.eq(x[0] + ': which samples count, and what is read of them, is put back under Samples, not here', small.filter((l) => l.can && !/^passed by itself|^portal value/.test(l.text)).map(say), []);
+  });
+});
 done();

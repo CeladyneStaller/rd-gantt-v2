@@ -243,6 +243,7 @@ const REVIEW = (function () {
       note: f.change
     };
     if (k.pull && typeof PULL !== 'undefined') o.note = PULL.reviewNote(C, k);   // a pulled KPI says what it pulled (mods/pull)
+    if (k.follow && typeof PORT !== 'undefined') o.note = PORT.note(C, k) || o.note;   // one that follows the portal, its samples (mods/port)
     if (!f.isBin && tgt != null && typeof tgt === 'object' && isFinite(Number(tgt.lo)) && isFinite(Number(tgt.hi))) {
       const v = f.cv == null ? null : Number(f.cv);
       const lo = Number(tgt.lo), hi = Number(tgt.hi);
@@ -339,6 +340,7 @@ const REVIEW = (function () {
             const f = kpiFacts(ctx, kk[0], P, td);
             note = (f.lastDay != null ? 'Latest reading ' + f.cur + ' on ' + dayText(f.lastDay, td) + '.' : f.cv != null ? 'Reads ' + f.cur + '.' : 'No readings yet.') + (f.change && f.lastDay != null ? ' ' + f.change : '');
             if (kk[0].pull && typeof PULL !== 'undefined') note = PULL.reviewNote(C, kk[0]);
+            if (kk[0].follow && typeof PORT !== 'undefined') note = PORT.note(C, kk[0]) || note;
           } else {
             let lastTs = 0, lastK = null;
             kk.forEach((k) => { const u = RD.readingsFor(RD.readingSourceId(k, P), em)[0]; if (u && (u.timestamp || 0) > lastTs) { lastTs = u.timestamp || 0; lastK = k; } });

@@ -25,7 +25,7 @@
     "step",
     "etb",
     "review",
-    "plk", "act"
+    "plk", "port", "act", "trend"
   ],
   "flags": [],
   "help": true

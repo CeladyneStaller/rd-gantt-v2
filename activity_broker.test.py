@@ -219,6 +219,70 @@ PEOPLE.append({"email": "Erin@C.com", "orgRole": "ic"})          # however her a
 eq(broke(EL, lambda d: rec(d["kpis"], "K-O2-3").update(name="On time"), "erin@c.com"), [], "but its objective's owner, when the objective delivers orders")
 eq(broke(EL, lambda d: rec(d["kpis"], "K-O2-2").update(name="Days late"), "erin@c.com"), [("pull", "O2")], "who may not change one that reads other work")
 PEOPLE.pop()
+
+
+# ---- what follows the Analysis Portal (December 23): O1's plan is locked, O2's is open and Erin's
+def follows(w):
+    for o in ("O1", "O2"):
+        w[EL].setdefault("portal", {})[o] = {"on": True, "mode": "best", "people": [OWN], "build": [{"f": "membrane", "v": ["HP6"]}], "left": {}, "pin": ""}
+        rec(w[EL]["kpis"], f"K-{o}-1")["follow"] = {"a": "polcurve", "key": "OCV", "cond": {"T_C": 80}, "way": "", "n": 3, "of": "new"}
+    w["analysis"] = {"schema": 2, "runs": [{"sample_name": "s1", "by": ["Priya@C.com"]}, {"sample_name": "s2", "by": [OWN], "claims": [{"e": SAM, "at": "x"}]}, {"sample_name": "s1", "by": []}]}
+
+
+def follow(o, **x):
+    return lambda d: rec(d["kpis"], f"K-{o}-1")["follow"].update(x)
+
+
+def rl(o, **x):
+    return lambda d: d["portal"][o].update(x)
+
+
+LEADS = (CTO, CEO, LEAD)
+rule("an objective's first rule, in a document with none", EL, lambda d: d.update(portal={"O2": {"on": True}}), ("portal", "O2"), LEADS)
+rule("the same, on a locked plan", EL, lambda d: d.update(portal={"O1": {"on": True}}), ("lock", "O1"), OWNERS)
+rule("a list of rules a page fills in where there was none", EL, lambda d: d.update(portal={}), None, ALL)
+for what, fn in (("the toggle", {"mode": "stat"}), ("whose samples count", {"people": []}), ("the cell build asked for", {"build": []}), ("stopped", {"on": False})):
+    rule("what follows the portal, " + what, EL, rl("O2", **fn), ("portal", "O2"), LEADS, follows)
+    rule("the same on a locked plan", EL, rl("O1", **fn), ("lock", "O1"), OWNERS, follows)
+for what, x in (("its value", {"key": "HFR"}), ("its conditions", {"cond": {"T_C": 90}}), ("a statistic of its own", {"way": "stat"}), ("over every sample", {"of": "all"})):
+    rule("how a KPI reads the portal, " + what, EL, follow("O2", **x), ("portal", "O2"), LEADS, follows)
+    rule("the same on a locked plan", EL, follow("O1", **x), ("lock", "O1"), OWNERS, follows)
+for o, may in (("O1", OWNERS), ("O2", LEADS)):
+    rule(f"samples picked by hand, {'a locked' if o == 'O1' else 'an open'} plan", EL, follow(o, of="pick", picks=["s1"], pickedBy=OWN, pickedAt=T), ("portal", o), may, follows)
+    rule("one pinned", EL, rl(o, pin="s1"), ("portal", o), may, follows)
+    rule("one left out: whoever analyzed it too", EL, lambda d: d["portal"][o]["left"].update(s1={"why": "leak", "by": ENG, "at": T}), ("portal", o), may + (ENG,), follows)
+    rule("or claimed it", EL, lambda d: d["portal"][o]["left"].update(s2={"why": "leak"}), ("portal", o), tuple(dict.fromkeys(may + (SAM, OWN))), follows)
+    rule("counted again", EL, lambda d: d["portal"][o]["left"].pop("s1"), ("portal", o), may + (ENG,), lambda w: (follows(w), w[EL]["portal"][o]["left"].update(s1={"why": "leak"})))
+    rule("two at once, one of them someone else's", EL, lambda d: d["portal"][o]["left"].update(s1={"why": "a"}, s2={"why": "b"}), ("portal", o), may, follows)
+    rule("the first one, where a rule had no list of them", EL, lambda d: d["portal"][o].update(left={"s1": {"why": "a"}}), ("portal", o), may + (ENG,), lambda w: (follows(w), w[EL]["portal"][o].pop("left")))
+    rule("what the portal's samples read, put in or taken out by a page", EL, lambda d: d["kpiUpdates"].append({"id": "UPD-PORT-x", "kpiId": f"K-{o}-1", "value": 1.2, "src": {"follow": 1}}), None, ALL, follows)
+    rule("the type its reading gives a KPI", EL, lambda d: rec(d["kpis"], f"K-{o}-1").update(targetType="statistical", statistic="max", readCount=3), None, ALL, follows)
+    # O1's plan is locked, so only its owner and leads add a KPI there at all; O2's is anyone's who may edit, but for one that follows
+    rule("a KPI typed by hand, added beside one that follows", EL, lambda d: d["kpis"].append({"id": "K-new", "objectiveId": o, "hostType": "keyResult", "hostId": f"KR-{o}-1", "name": "Typed"}), ("lock", o), may if o == "O1" else ALL, follows)
+    rule("one that follows, added", EL, lambda d: d["kpis"].append({"id": "K-new", "objectiveId": o, "hostType": "keyResult", "hostId": f"KR-{o}-1", "name": "Read", "follow": {"a": "eis", "key": "HFR"}}),
+         ("lock" if o == "O1" else "portal", o), may, follows)
+eq(broke(EL, lambda d: (rec(d["keyResults"], "KR-O1-1").update(statement="Reworded"), d["kpiUpdates"].append({"id": "u-new", "kpiId": "K-O1-1", "value": 3, "timestamp": 1})), ENG, follows), [("lock", "O1")],
+   "a locked plan reworded in the same save as a reading posted: the plan is told of, and the reading is anyone's")
+# how a KPI reads the portal, and what an objective takes from it, as a version keeps them (rdcore.js planReads, planPortal): the same plan or not
+reads = lambda **f: R._reads({"follow": f})   # noqa: E731
+eq([reads(a="x"), reads(a="x", n=None), reads(a="x", n="3"), reads(a="x", n=0), reads(a="x", n=-2), reads(a="x", of="new", stat="average", step="best", cond=None)], [reads(a="x", n=3)] * 6, "with nothing said, a statistic is the average of the newest 3 at the best step")
+eq([reads(a="x", n=x) == reads(a="x") for x in (2, 4, "5", 1)], [False] * 4, "another number of samples is another plan")
+eq((reads(), R._reads({}), R._reads({"follow": None}), R._reads({"follow": []})), (None,) * 4, "one that follows nothing has none")
+eq((reads(a="x", of="all") == reads(a="x"), reads(a="x", of="pick", picks=["s1"]) == reads(a="x")), (False, True), "every sample is another way to read them; which ones were picked by hand isn't")
+asks = lambda b, on=True: R._portal_of({"portal": {"O1": {"on": on, "mode": "best", "people": [" Toru@C.com"], "build": b}}}, "O1")   # noqa: E731
+eq([asks(b)["build"] for b in ([{"f": "loading", "lo": 0.1, "hi": None}], [{"f": "loading", "lo": None, "hi": 0.3}], [{"f": "membrane", "v": ["HP6"]}])], [[{"f": "loading", "lo": 0.1, "hi": None}], [{"f": "loading", "lo": None, "hi": 0.3}], [{"f": "membrane", "v": ["HP6"]}]],
+   "a condition on the cell build with one bound, or a value picked, asks something")
+eq([asks(b)["build"] for b in ([{"f": "loading", "lo": None, "hi": None}], [{"f": "membrane", "v": []}], ["x", None], None)], [[]] * 4, "one still empty asks nothing")
+eq((asks([], False), R._portal_of({}, "O1"), R._portal_of({"portal": {"O1": {"on": True, "mode": "?"}}}, "O1")), (None, None, {"mode": "best", "people": [], "build": []}), "stopped or never set, nothing; a toggle it doesn't know is the best of each")
+eq(broke(EL, lambda d: d["portal"]["O2"]["left"].update(s9={"why": "?"}), ENG, follows), [("portal", "O2")], "one left out that the list doesn't have: nobody's")
+eq(broke(EL, lambda d: d["portal"]["O2"]["left"].update(s9={"why": "?"}), ENG, lambda w: (follows(w), w.pop("analysis"))), [], "with no list read here: the pages have said who may")
+rule("a stage-gate whose targets read their own samples", EL, lambda d: rec(d["stageGates"], "G-O2-1").update(ownSamples=True), ("portal", "O2"), LEADS)
+rule("the same on a locked plan", EL, lambda d: rec(d["stageGates"], "G-O1-1").update(ownSamples=True), ("lock", "O1"), OWNERS)
+rule("a KPI that follows it from the start", EL, lambda d: d["kpis"].append({"id": "K9", "objectiveId": "O2", "hostType": "keyResult", "hostId": "KR-O2-1", "follow": {"a": "eis", "key": "HFR"}}), ("portal", "O2"), LEADS, follows)
+rule("a gate the samples passed", EL, lambda d: rec(d["stageGates"], "G-O1-1").update(actualDate=T, completionMethod="auto", passedBy=["s1"]), None, ALL, follows)
+eq(R.may_be("portal", "O2", EL, lambda n: {"portfolio": plan()}.get(n), PEOPLE, {}, {}), [CTO, CEO, LEAD], "a refusal names who can")
+eq([broke(EL, fn, ENG, follows) for fn in (follow("O1", stat="average"), follow("O1", n="3"), follow("O1", step="best"), lambda d: d["portal"]["O1"].update(people=[OWN.upper()]))], [[("portal", "O1")]] * 4, "the same thing said another way is no change of plan, but it is still the rule's")
+
 rule("how its orders are tracked", "orders", lambda d: d["tracking"].update(O1={"start": "po"}), ("track", "O1"), OWNERS)
 rule("an order added, and a step done", "orders", lambda d: (d["orders"].update(o2={"id": "o2", "ref": "PO-2", "steps": []}), rec(d["orders"]["o1"]["steps"], "build").update(doneOn=T)), None, ALL)
 rule("an order deleted", "orders", lambda d: d["orders"].pop("o1"), ("order", "o1"), TOP)
@@ -626,6 +690,61 @@ b["kpis"] = [x for x in b["kpis"] if x["hostId"] != "KR-O1-1"]
 b["kpiUpdates"] = []
 ps = S.parts(EL, a, b, [x for x in R.diff(a, b) if not R.noise(x)])
 eq((list(ps), sorted(x["id"] for x in ps[("O1", 0)]["a"]["kpis"]), [x["id"] for x in ps[("O1", 0)]["a"]["kpiUpdates"]]), ([("O1", 0)], ["K-O1-1", "K-O1-2", "K-O1-3"], ["U1"]), "a deleted key result is kept whole, with its KPIs and readings, so it can come back")
+# what follows the Analysis Portal (December 23): a KPI is told by how it reads it, a statistic by every sample it reads
+def sampled(names, stat=True, value=lambda n: n / 10):
+    d = division()
+    rec(d["kpis"], "K-O1-1").update(follow={"a": "eis", "key": "HFR", "cond": {"T_C": 80}, "n": 3}, **({"targetType": "statistical", "statistic": "average"} if stat else {}))
+    d["kpiUpdates"] += [{"id": f"UPD-PORT-K-O1-1-s{n}", "kpiId": "K-O1-1", "value": value(n), "timestamp": n, "src": {"follow": 1, "sample": f"s{n}", "job_id": "j"}} for n in names]
+    return d
+
+
+def part(a, b):
+    return S.parts(EL, a, b, [x for x in R.diff(a, b) if not R.noise(x)])[("O1", 0)]
+
+
+ids = lambda p: [[u["id"][-2:] for u in p[s]["kpiUpdates"] if u["id"].startswith("UPD-PORT-")] for s in ("a", "b")]   # noqa: E731
+ps = part(sampled([1, 2, 3]), sampled([2, 3, 4]))
+eq(ids(ps), [["s1", "s2", "s3"], ["s4", "s2", "s3"]], "one sample in and one out: with the two that stayed, on both sides")
+eq([u for u in ps["b"]["kpiUpdates"] if u["id"].endswith("s2")], [{"id": "UPD-PORT-K-O1-1-s2", "kpiId": "K-O1-1", "value": 0.2}], "...by name and value alone")
+eq([k.get("follow", {}).get("cond") for s in ("a", "b") for k in ps[s]["kpis"] if k["id"] == "K-O1-1"], [{"T_C": 80}] * 2, "and the KPI with how it reads the portal, test conditions too")
+ps = part(sampled([1], False), sampled([1], False, lambda n: 7))
+eq((ids(ps), [u["value"] for s in ("a", "b") for u in ps[s]["kpiUpdates"] if u["id"].startswith("UPD-PORT-")]), ([["s1"], ["s1"]], [0.1, 7]), "one analyzed again: that reading, before and after")
+ps = part(sampled([]), sampled([1, 2]))
+eq(ids(ps), [[], ["s1", "s2"]], "the first samples: none before")
+ps = part(sampled(range(10, 10 + 400)), sampled(range(11, 11 + 400)))
+eq((ps["some"], ids(ps)), (["K-O1-1"], [["10"], ["10"]]), "far too many to keep: the ones that came and went, and it says so")
+ps = part(sampled(range(10, 311)), sampled(range(11, 311)))
+eq((ps.get("some"), len(ids(ps)[0]), len(ids(ps)[1])), (None, 301, 300), "as many as it keeps: every one that stayed, on both sides")
+
+
+def two(names):
+    d = sampled(names)
+    rec(d["kpis"], "K-O1-2").update(follow={"a": "eis", "key": "Rs"})
+    d["kpiUpdates"] += [{"id": f"UPD-PORT-K-O1-2-s{n}", "kpiId": "K-O1-2", "value": n, "timestamp": n, "src": {"follow": 1, "sample": f"s{n}"}} for n in names]
+    return d
+
+
+ps = part(two(range(10, 211)), two(range(11, 211)))
+eq((ps["some"], [sum(1 for u in ps[s]["kpiUpdates"] if u["kpiId"] == "K-O1-1") for s in ("a", "b")], [sum(1 for u in ps[s]["kpiUpdates"] if u["kpiId"] == "K-O1-2") for s in ("a", "b")]), (["K-O1-2"], [201, 200], [1, 0]),
+   "what the first KPI takes of that isn't there for the next")
+
+
+def three(big, few):
+    d = sampled(big)
+    rec(d["kpis"], "K-O1-3").update(follow={"a": "eis", "key": "Rs"})
+    d["kpiUpdates"] += [{"id": f"UPD-PORT-K-O1-3-s{n}", "kpiId": "K-O1-3", "value": n, "timestamp": n, "src": {"follow": 1, "sample": f"s{n}"}} for n in few]
+    return d
+
+
+ps = part(three(range(10, 410), [1, 2, 3]), three(range(11, 410), [2, 3]))
+eq((ps["some"], [[u["id"][-2:] for u in ps[s]["kpiUpdates"] if u["kpiId"] == "K-O1-3"] for s in ("a", "b")]), (["K-O1-1"], [["s1", "s2", "s3"], ["s2", "s3"]]), "and one with too many leaves the next one's all in")
+a, b = sampled([1, 2]), sampled([1, 2])
+rec(b["keyResults"], "KR-O1-1")["statement"] = "Reworded"
+ok("UPD-PORT" not in json.dumps(part(a, b)), "a change to something else keeps none of them")
+a, b = sampled([1, 2]), sampled([1, 2])
+rec(b["kpis"], "K-O1-1")["follow"]["n"] = 5
+eq([k["follow"]["n"] for s in ("a", "b") for k in part(a, b)[s]["kpis"]], [3, 5], "another number of samples: before and after")
+a = division()
 b = division()
 b["planVersions"].append({"id": "PV", "objectiveId": "O1", "v": 2, "snapshot": {"gates": ["…"] * 50}})
 ps = S.parts(EL, a, b, R.diff(a, b))

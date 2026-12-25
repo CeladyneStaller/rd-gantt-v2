@@ -292,7 +292,7 @@ step('every division\'s documents load, and nothing is written on load', async (
   const gets = B.gets();
   s.eq('roster, then the portfolio', gets.slice(0, 2), ['/roster', '/state/portfolio']);
   s.eq('then each division\'s execution document and each R&D division\'s spec', gets.slice(2).filter((g) => /^\/state\//.test(g)).sort(), DOCS.map((id) => '/state/' + id).sort());
-  s.eq('and, once they are in, how the backups stand (for the CTO and the CEO) and the person\'s own view settings', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/backups', '/prefs/corey%40celadyne.com']);
+  s.eq('beside them the scores of the nights before (December 23) and, once they are in, how the backups stand (for the CTO and the CEO) and the person\'s own view settings', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/scores', '/backups', '/prefs/corey%40celadyne.com']);
   s.eq('settings last', gets[gets.length - 1], '/prefs/corey%40celadyne.com');
   s.ok(gets.indexOf('/state/gantt-view') < 0, 'gantt-view is never read');
   s.ok(gets.indexOf('/state/SPEC-DIV-BD') < 0 && gets.indexOf('/state/SPEC-DIV-PT') < 0, 'business divisions have no spec to read');
@@ -992,7 +992,7 @@ step('Settings: no simulations; the broker section works on the real connection'
   const n0 = B.gets().length;
   s.click('Load from the broker');
   await settle(s);
-  s.eq('loads again: the roster, portfolio, the six documents and the Orders document, then the person\'s settings', [B.gets().slice(n0).filter((g) => !/^\/prefs\//.test(g)).length, B.gets().slice(n0).filter((g) => /^\/prefs\//.test(g))], [9, ['/prefs/corey%40celadyne.com']]);
+  s.eq('loads again: the roster, portfolio, the scores of the nights before, the six documents and the Orders document, then the person\'s settings', [B.gets().slice(n0).filter((g) => !/^\/prefs\//.test(g)).length, B.gets().slice(n0).filter((g) => /^\/prefs\//.test(g))], [10, ['/prefs/corey%40celadyne.com']]);
   s.ok(hasToast(s, 'Loaded portfolio + 4 exec + 2 spec docs.'), 'load message');
   s.check('Preview the read-only view', true);
   s.eq('read-only preview', [s.c.state.ro, s.c.ctx.ro], [true, true]);
@@ -1110,7 +1110,7 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
     s.eq('an empty plan, loaded', [s.c.state.pl_load.loaded, s.vals.sh.ready, s.c.ctx.ro], [true, true, false]);
     if (s.c.state.pl_load.phase === 'noportfolio') s.expect('There is no plan on the broker yet. Your first change creates it.');
     s.expect('No divisions yet. Add one in the Structure tab to begin.');
-    s.eq('no division documents to read; the Orders document is still asked for (read only); then how the backups stand and the person\'s settings', B.gets(), ['/roster', '/state/portfolio', '/state/orders', '/backups', '/prefs/corey%40celadyne.com']);
+    s.eq('no division documents to read; the Orders document is still asked for (read only); then how the backups stand and the person\'s settings', B.gets(), ['/roster', '/state/portfolio', '/scores', '/state/orders', '/backups', '/prefs/corey%40celadyne.com']);
     await settle(s, 3000);
     s.eq('nothing written until a change', B.puts().length, 0);
     go(s, 'Structure');

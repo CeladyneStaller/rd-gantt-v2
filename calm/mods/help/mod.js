@@ -45,7 +45,7 @@ const HP_W = 336;
 const HP_WIDE = 360;   /* an item wider than this (a Gantt bar, a table row): its card goes under the pointer */
 /* the tabs and views an app reports (APP_USAGE_TAB), and the key of the control that goes there */
 const HP_GO = {
-  exec: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' },
+  exec: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', samples: 'exec.tab.samples', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks', exp: 'exec.tab.exp' },
   sales: { overview: 'exec.tab.overview', krs: 'exec.tab.krs', gates: 'exec.tab.gates', kanban: 'exec.tab.kanban', orders: 'exec.tab.orders', risks: 'exec.tab.risks' },
   mine: { owned: 'mine.view.owned', team: 'mine.view.team' },
   plan: { overview: 'plan.tab.overview', structure: 'plan.tab.structure', gantt: 'plan.tab.gantt', milestones: 'plan.tab.milestones', activity: 'plan.tab.activity' },

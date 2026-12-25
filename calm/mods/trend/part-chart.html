@@ -1,0 +1,13 @@
+<!-- a score's line with its axis; pointing at a night, or a tap on it, says what it was and what moved it (mods/trend). AT: TR.line's -->
+<div class="tr-chart $CLS" role="group" aria-label="{{$AT.aria}}">
+  <div class="tr-plot">
+    <sc-for list="{{$AT.grid}}" as="g" hint-placeholder-count="3"><span class="{{g.cls}}" style="{{g.style}}" aria-hidden="true"><span>{{g.v}}</span></span></sc-for>
+    <sc-if value="{{$AT.hasRef}}" hint-placeholder-val="{{true}}"><span class="{{$AT.ref.cls}}" style="{{$AT.ref.style}}" aria-hidden="true"><span>{{$AT.ref.text}}</span></span></sc-if>
+    <svg class="tr-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path class="tr-area" d="{{$AT.area}}"></path><path class="tr-pace" d="{{$AT.pace}}"></path><path class="tr-gap" d="{{$AT.gap}}"></path><path class="tr-line" d="{{$AT.line}}"></path></svg>
+    <sc-for list="{{$AT.marks}}" as="m" hint-placeholder-count="0"><span class="tr-mk" style="{{m.style}}" aria-hidden="true"></span></sc-for>
+    <sc-for list="{{$AT.singles}}" as="p" hint-placeholder-count="0"><span class="tr-one" style="{{p.style}}" aria-hidden="true"></span></sc-for>
+    <sc-if value="{{$AT.has}}" hint-placeholder-val="{{true}}"><span class="tr-dot" style="{{$AT.dot}}" aria-hidden="true"></span><span class="{{$AT.endCls}}" style="{{$AT.dot}}" aria-hidden="true">{{$AT.end}}</span></sc-if>
+    <sc-for list="{{$AT.hits}}" as="h" hint-placeholder-count="4"><span class="{{h.cls}}" style="{{h.style}}" data-k="n-{{h.k}}"><i style="{{h.dot}}"></i><span class="tr-tip"><b>{{h.title}}<span class="num">{{h.score}}</span></b><sc-for list="{{h.rows}}" as="x" hint-placeholder-count="1"><span class="r"><span>{{x.t}}</span><span class="num">{{x.v}}</span></span></sc-for><sc-if value="{{h.hasNote}}" hint-placeholder-val="{{false}}"><span class="sub">{{h.note}}</span></sc-if></span></span></sc-for>
+  </div>
+  <div class="tr-tks" aria-hidden="true"><sc-for list="{{$AT.ticks}}" as="t" hint-placeholder-count="4"><span class="{{t.cls}}" style="{{t.style}}">{{t.t}}</span></sc-for></div>
+</div>

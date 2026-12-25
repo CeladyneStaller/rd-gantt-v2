@@ -1,0 +1,7 @@
+<!-- what a score is made of: each objective or key result with its line, then and now (mods/trend). AT: trend.div, trend.obj or trend.days -->
+<div class="tr-rows" role="table" aria-label="{{$AT.rowsHead}}">
+  <div class="tr-rh" role="row"><span role="columnheader">{{$AT.rowsHead}}</span><span role="columnheader"></span><span class="r" role="columnheader">{{$AT.wasHead}}</span><span class="r" role="columnheader">{{$AT.nowHead}}</span><span role="columnheader">{{$AT.chHead}}</span></div>
+  <sc-for list="{{$AT.rows}}" as="r" hint-placeholder-count="3">
+    <div class="tr-rr" role="row" data-k="{{r.k}}"><span class="tr-rn" role="cell"><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{false}}"><span class="tid">{{r.tag}}</span></sc-if><sc-if value="{{r.link}}" hint-placeholder-val="{{true}}"><button data-help="trend.obj" data-hid="{{r.k}}" class="lnk ink" type="button" onClick="{{r.open}}">{{r.name}}</button></sc-if><sc-if value="{{!r.link}}" hint-placeholder-val="{{false}}"><span>{{r.name}}</span></sc-if></span><span role="cell"><!--@include mods/trend/part-spark.html AT=r.spark CLS=in-row SAY=r.name--></span><span class="r num sub" role="cell">{{r.was}}</span><span class="r" role="cell"><span class="{{r.cls}}">{{r.score}}</span></span><span role="cell"><!--@include mods/trend/part-delta.html AT=r.d--></span></div>
+  </sc-for>
+</div>
