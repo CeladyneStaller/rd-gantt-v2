@@ -142,6 +142,12 @@ function checks(RD) {
     { id: 'K3', name: 'Cell voltage', direction: 'down', target: 1.85, unit: 'V', type: 'statistical', linked: false },
     { id: 'K4', name: 'Crossover', direction: '', target: null, unit: '', type: '', linked: true }]);
   eq('a group member is linked; an order’s target says so', sk.krs[2].kpis, [{ id: 'K5', name: 'In range', direction: 'range', target: { lo: 6, hi: 10 }, unit: '', type: '', linked: true, orderId: 'ord-7' }]);
+  /* December 26: a linked target's unit is the root's, which can be changed since; a version keeps the one it had */
+  { const x = clone(ek), P2 = clone(PK), of = (e, p) => { const v = RD.capturePlanSnapshot(e, p, 'O1'); return [v.krs[0].kpis[1].inUnit, v.gates.find((g) => g.kpis.some((k) => k.kpiId === 'K7')).kpis.find((k) => k.kpiId === 'K7').inUnit, 'inUnit' in v.krs[0].kpis[0]]; };
+    P2.kpis = [{ id: 'KP-9', name: 'Crossover', unit: '%', direction: 'down', target: 1 }]; x.kpis.push({ id: 'K7', hostType: 'stageGate', hostId: 'G4', linkParent: 'KP-1', name: null, target: null }, { id: 'KP-1', objectiveId: 'O2', hostType: 'keyResult', hostId: 'KRX', name: 'Witnessed value', unit: 'A/cm²', target: 2 });
+    eq('the unit a linked one was read in, from the plan or from this document; its own says itself', of(x, P2), ['%', 'A/cm²', false]);
+    const v1b = RD.capturePlanSnapshot(x, P2, 'O1'); x.kpis.find((k) => k.id === 'KP-1').unit = 'mA/cm²';
+    eq('changed since, it is no change of this plan', [of(x, P2)[1], RD.diffGateDetails(v1b, RD.capturePlanSnapshot(x, P2, 'O1')).length], ['mA/cm²', 0]); }
   eq('steps: name, due, weight, its order; completion is no plan', sk.krs[1].steps, [{ id: 'ST-1', name: 'First', due: '2026-11-01', weight: 40, orderId: null }, { id: 'ST-2', name: 'Second', due: '', weight: null, orderId: 'ord-7' }]);
   eq('the objective’s own fields', sk.obj, { statement: 'Qualify the stack', quarter: '2026Q4', plannedStart: 90, plannedEnd: 200, owners: ['toru@x', 'priya@x'] });
   eq('gates and workstreams an order made carry it; others don’t', [sk.gates.map((g) => g.orderId || ''), sk.sets.map((x) => x.orderId || '')], [['', 'ord-7', '', '', ''], ['', '', 'ord-7']]);
@@ -278,7 +284,11 @@ RD_MUTANTS.push(
   ['gate snapshot: a member reads as its own', 'y.linked = k.linkParent != null || (!!k.groupId && !k.isDefiner);', 'y.linked = k.linkParent != null;'],
   ['gate snapshot: no link parent', 'if (k.linkParent != null) y.parent = k.linkParent;', ''],
   ['gate snapshot: no local name', "if (k.localName != null && String(k.localName).trim() !== '') y.local = String(k.localName);", ''],
-  ['gate snapshot: an order not recorded on a target', 'if (k.orderId) y.orderId = k.orderId;\n            return y;', 'return y;'],
+  ['gate snapshot: an order not recorded on a target', 'if (k.orderId) y.orderId = k.orderId;\n            return inUnit(y, k);', 'return inUnit(y, k);'],
+  ['gate snapshot: a linked target’s unit not kept', 'return inUnit(y, k);\n          });\n        var x', 'return y;\n          });\n        var x'],
+  ['plan lock: a linked KPI’s unit not kept', '                   return inUnit(y, k);', '                   return y;'],
+  ['a KPI’s own unit kept twice', "y.unit || !y.linked ? ''", "!y.linked && !y.unit ? ''"],
+  ['a linked one’s unit only from this document', ".concat((portfolio && portfolio.kpis) || []).filter(function (k) { return !!k; });\n    var inUnit", ".filter(function (k) { return !!k; });\n    var inUnit"],
   ['gate snapshot: no commitment', 'committed: (g.baselineDate == null ? null : g.baselineDate),', 'committed: null,'],
   ['gate snapshot: no gate id', "intention: g.intention || '', gid: g.gate_id || '',", "intention: g.intention || '', gid: '',"],
   ['gate snapshot: every gate’s predecessors', 'preds: edges.filter(function (e) { return e.toGate === g.id; })', 'preds: edges.filter(function (e) { return true; })'],

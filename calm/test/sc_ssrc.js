@@ -245,7 +245,7 @@ const prodOf = (s, o) => RD.effProduct(o, pf(s));
     tickRow(s, 'r-KPI-T-E4-G1');
     tickRow(s, 'r-KPI-EL-2026Q4-01-1-1');
     const rv = pick(s).groups.find((g) => g.key === 'g-OBJ-EL-2026Q4-01').rows.find((r) => r.key === 'r-KPI-EL-2026Q4-01-1-1');
-    s.eq('a different unit: warned on the ticked row (D-5)', [rv.on, rv.warn], [true, 'In V, not kW']);
+    s.eq('a different unit: warned on the ticked row (D-5)', [rv.on, rv.warn, rv.warnCls], [true, 'In V, not kW', 'tag ssrc-warn']);
     s.expect('In V, not kW');
     s.eq('the group says how many are ticked', pick(s).groups.find((g) => g.key === 'g-OBJ-EL-2026Q4-01').tickText, '1 ticked');
     s.eq('the rule and the button', [pick(s).rule, pick(s).saveLabel], ['With 2 ticked, the newest reading counts.', 'Read from 2 objective KPIs']);
@@ -374,6 +374,20 @@ const prodOf = (s, o) => RD.effProduct(o, pf(s));
     s.eq('both read theirs', [a.id, b.id].map((id) => pf(s).kpis.find((x) => x.id === id).sources), [['KPI-T-E2-1'], ['KPI-T-F1-1']]);
     s.eq('no box', s.vals.ssub.prod.hasSugg, false);
     s.clean('read all');
+  });
+  s.step('in another unit that converts: offered all the same, read in the product’s own unit, and it says so (December 26)', () => {
+    const f = exe(s, 'DIV-FC').kpis.find((x) => x.id === 'KPI-T-F1-1'), b = pf(s).kpis.find((x) => x.hostType === 'product' && x.name === 'OCV decay rate'), rowOf = (id) => textOf(s.all((el) => el.tag === 'tr' && el.attrs['data-k'] === id)[0]);
+    s.ok(/0\.62 mV\/h/.test(rowOf(b.id)), 'in the same unit: ' + rowOf(b.id));
+    /* the objective's KPI goes to µV/h (as the portal has it), with its target and its reading */
+    RD.portal.setUnit(Object.assign({ __portfolio__: pf(s) }, s.c.D.docs), 'EXEC-DIV-FC', { id: f.id, unit: 'µV/h' }); s.c.D.version++; s.render();
+    s.eq('the objective’s: 620 µV/h of 500; the product’s still 0.62 mV/h, with the same score', [f.unit, f.target, R3(RD.effValue(kOf(s, f.id), akOf(s), emOf(s))), R3(RD.effValue(kOf(s, b.id), akOf(s), emOf(s))), RD.kpiScoreParts(kOf(s, b.id), akOf(s), emOf(s)).score === RD.kpiScoreParts(kOf(s, f.id), akOf(s), emOf(s)).score], ['µV/h', 500, 620, 0.62, true]);
+    s.ok(/0\.62 mV\/h/.test(rowOf(b.id)), 'on its row too: ' + rowOf(b.id));
+    openMenu(s, 'OCV decay rate', 0); s.click('Change what it reads…');
+    const r = pick(s).sugg.find((x) => x.key === 's-KPI-T-F1-1'); s.eq('at the top, as one of its name, with what is done about the unit', [r.on, r.warn, r.warnCls, /^620 µV\/h/.test(r.last)], [true, 'In µV/h, read here in mV/h', 'tag', true]);
+    s.fire(s.all((el) => el.tag === 'button' && el.attrs['aria-label'] === 'Close' && !!el.on.onClick)[0], 'onClick');
+    s.c.mutate((D) => { delete D.portfolio.kpis.find((x) => x.id === b.id).sources; }); s.render();
+    s.eq('reading nothing, it is offered it again', s.vals.ssub.prod.sugg.map((x) => [x.kpiId, x.srcId]), [[b.id, 'KPI-T-F1-1']]); s.click('Read KR1 for OCV decay rate'); s.ok(/0\.62 mV\/h/.test(rowOf(b.id)), 'and reads it in its own unit');
+    s.clean('another unit');
   });
   s.step('no suggestion for a product KPI that something already links to, or one that reads already', () => {
     /* an objective KPI named like Rated stack power, in kW: still not offered, two KPIs link to it already */

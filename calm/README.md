@@ -40,7 +40,7 @@ markers so `build_rdcore.py` can check every copy.
 - `kit/` — shared by every app: `core.js` (component, formatting, dialogs, save state, Hub sign-in),
   `net.js` (the broker: load, autosave, conflicts, polling), `merge.js` (field-by-field merge, a page's unsaved steps
   replayed on what the others saved), `safe.js` (the rules a document adds to it, an ended objective, and what a merge
-  says, December 21), `version.js` (a newer version of the page, December 21), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
+  says, December 21), `version.js` (a newer version of the page, December 21), `undo.js` (ten seconds to take a delete back, December 25), `orders.js` (customer orders: steps, status, who is asked next, and their merge), `usage.js` (the
   counts for the Usage page), `repair.js` (load-time clean-up of stored documents), `okr.js` (layered OKRs: what
   counts toward a key result and the rules of a link, December 7), `kit.css`.
 - `mods/<name>/` — feature modules (key results, KPIs, pulled KPIs, stage gates, kanban, FMEA, experiments,
@@ -58,6 +58,7 @@ markers so `build_rdcore.py` can check every copy.
 cd calm
 python build.py              # sample boards into out/ (with the sample data)
 node test/run_all.js         # every suite: "<N> calm assertions green"
+node test/run_all.js --rules # and every change they make put to the broker's rules (December 22); --undo: every delete taken back (December 25)
 python standalone.py && node test/browser_small.js   # the pages from a phone's width to a laptop's, in Chromium (December 22)
 ```
 
@@ -108,7 +109,16 @@ a real broker on this machine are described in `test/live/README.md`.
 - KPIs that follow the Analysis Portal (December 23, `mods/port`, claude/portal-kpis.md): an objective in Execution can
   read every sample its people analyze in its quarter. The broker puts them in within about a minute of the analysis
   (`broker/portal_routes.py`, the engine's `RD.portal`); the Samples tab says which count, what each measured and what the
-  objective reads, and My Projects lists each person's own. Follow the portal, on Key results, sets it up.
+  objective reads, and My Projects lists each person's own. Follow the portal, on Key results, sets it up. Since December 26
+  (claude/portal-connection.md) each line reads fuel cells or electrolyzers, in a unit that can be changed with its target and
+  readings, and shows what it reads now; a line under every KPI that follows names the samples its score rests on. Connect
+  data, for readings brought in by hand, goes by KPI and by type of cell, with the same units.
+- Ten seconds to undo a delete (December 25, `kit/undo.js`, claude/undo-delete.md): whatever is deleted, removed or
+  cleared goes at once when nothing goes with it, and otherwise asks, naming what goes; either way its message says what
+  went and has Undo for ten seconds, by the button or Ctrl+Z. So do drags on the Kanban and the Gantt. Undo is a second
+  save that puts every document the change touched back as it was, with what it set off, and leaves what has changed since;
+  it says why when it can't. After that the objective's Activity brings things back. CONTRACT.md §4 has how to give a new
+  delete its Undo, and `run_all.js --undo` takes every one of them back.
 - Who may change what (December 22, `kit/who.js`, `broker/activity_rules.py`): every save carries the person's Hub sign-in
   and the broker checks each change against the rules the pages follow, on trial until the CTO or the CEO turns them on in
   Planning's Settings. A page asks for the PIN where the person is, and takes back only what was turned down.

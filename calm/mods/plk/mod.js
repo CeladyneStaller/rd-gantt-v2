@@ -186,7 +186,7 @@ const PLK = {
   tv(k) {
     if (k.type === 'binary') return 'pass or fail';
     if (k.target == null) return k.linked ? 'inherited' : 'no target';
-    return (PLK_DIR[k.direction] || 'at least') + ' ' + PLK.tgtStr(k.target) + (k.unit ? ' ' + k.unit : '');
+    return (PLK_DIR[k.direction] || 'at least') + ' ' + PLK.tgtStr(k.target) + (k.unit || k.inUnit ? ' ' + (k.unit || k.inUnit) : '');      // a linked one is in the unit it had then
   },
   snap(doc, P, objId) { return RD.capturePlanSnapshot(doc, P, objId); },
   /* the objective's own fields a version keeps (the engine's snapshot.obj) */
@@ -253,12 +253,12 @@ const PLK = {
       const g = ((b.gates || []).find((x) => x.id === id) || (a.gates || []).find((x) => x.id === id));
       return g ? g.name || g.id : (nameOf ? nameOf(id) : '') || id;
     };
-    /* a linked target holds only its own override: its name, direction and unit come from the page's KPIs */
+    /* a linked target holds only its own override: its name and direction come from the page's KPIs, and its unit in a version from before December 26 */
     const live = (k) => (kpiOf && k ? kpiOf(k.kpiId) || {} : {});
     const tname = (k) => (k && (k.local || k.name)) || live(k).name || 'Linked target';
     const tvx = (k) => {
       if (!k || !k.linked) return PLK.tv(k);
-      const l = live(k), kk = Object.assign({}, k, { direction: k.direction || l.direction || '', unit: k.unit || l.unit || '' });
+      const l = live(k), kk = Object.assign({}, k, { direction: k.direction || l.direction || '', unit: k.unit || k.inUnit || l.unit || '' });
       return k.target == null ? 'inheriting its target' + (l.parentName ? ' from ' + l.parentName : '') : 'its own ' + PLK.tv(kk);
     };
     RD.diffGateDetails(a, b).forEach((g) => {
@@ -302,9 +302,10 @@ const PLK = {
     return m;
   },
   /* what changed in the key results between two snapshots: one line each, and counts for the chips. null when either
-     snapshot is from before key results were recorded */
-  krDiff(a, b) {
+     snapshot is from before key results were recorded. kpiOf (above) names a linked KPI, which has no name of its own */
+  krDiff(a, b, kpiOf) {
     if (!a || !b || !a.krs || !b.krs) return null;
+    const nameOf = (k, p) => k.name || (p && p.name) || ((kpiOf && kpiOf(k.id)) || {}).name || 'Linked KPI';
     const out = { lines: [], ids: {}, c: { added: 0, removed: 0, restated: 0, targets: 0, kpiAdd: 0, kpiRem: 0, stepAdd: 0, stepRem: 0, stepMoved: 0, stepRen: 0 } };
     const A = {}, tagA = PLK.tags(a.krs), tagB = PLK.tags(b.krs);
     a.krs.forEach((r) => { A[r.id] = r; });
@@ -317,12 +318,12 @@ const PLK = {
       const ok = {}; (o.kpis || []).forEach((k) => { ok[k.id] = k; });
       (r.kpis || []).forEach((k) => {
         const p = ok[k.id];
-        if (!p) { out.c.kpiAdd++; hit({ k: 'ka-' + k.id, t: tag + ': KPI added, ' + k.name + ', ' + PLK.tv(k), cls: 'plk-add' }); return; }
-        if (JSON.stringify(p.target) !== JSON.stringify(k.target) || (p.direction || '') !== (k.direction || '') || (!p.reads && !k.reads && (p.type || '') !== (k.type || ''))) {   // how one that follows the portal reads is told apart (portDiff)
-          out.c.targets++; hit({ k: 't-' + k.id, t: tag + ' ' + (k.name || p.name) + ': target ' + PLK.tv(p) + ' to ' + PLK.tv(k) });
+        if (!p) { out.c.kpiAdd++; hit({ k: 'ka-' + k.id, t: tag + ': KPI added, ' + nameOf(k) + ', ' + PLK.tv(k), cls: 'plk-add' }); return; }
+        if (JSON.stringify(p.target) !== JSON.stringify(k.target) || (p.unit || '') !== (k.unit || '') || (p.direction || '') !== (k.direction || '') || (!p.reads && !k.reads && (p.type || '') !== (k.type || ''))) {   // how one that follows the portal reads is told apart (portDiff)
+          out.c.targets++; hit({ k: 't-' + k.id, t: tag + ' ' + nameOf(k, p) + ': target ' + PLK.tv(p) + ' to ' + PLK.tv(k) });
         }
       });
-      (o.kpis || []).forEach((k) => { if (!(r.kpis || []).some((x) => x.id === k.id)) { out.c.kpiRem++; hit({ k: 'kr-' + k.id, t: tag + ': KPI removed, ' + k.name, cls: 'plk-rem' }); } });
+      (o.kpis || []).forEach((k) => { if (!(r.kpis || []).some((x) => x.id === k.id)) { out.c.kpiRem++; hit({ k: 'kr-' + k.id, t: tag + ': KPI removed, ' + nameOf(k), cls: 'plk-rem' }); } });
       const os = {}; (o.steps || []).forEach((s) => { os[s.id] = s; });
       (r.steps || []).forEach((s) => {
         const p = os[s.id];
@@ -1167,12 +1168,12 @@ const PLK = {
     const r = vs[i], who = r.committedBy ? ' by ' + PLK.who(r.committedBy) : '';
     const fin = (lines) => lines.map((l) => Object.assign({ cls: '' }, l));
     if (data.view) {
-      const lines = fin(PLK.viewLines(r.snapshot));
+      const lines = fin(PLK.viewLines(r.snapshot, PLK.kpiOf(C, ctx)));
       const kind = r.kind || (i === 0 ? 'first' : 'gates');
       return { gone: false, title: 'v' + r.v + (kind === 'lock' || kind === 'replan' ? ', the plan as it locked' : ', the plan as committed'), sub: (r.committedDay != null ? F.dayY(r.committedDay) : '') + who,
         reason: '“' + (r.reason || '') + '”', hasReason: !!r.reason, lines: lines, has: lines.length > 0, none: !lines.length, noneText: 'Nothing was recorded.' };
     }
-    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), d = PLK.krDiff(p.snapshot, r.snapshot), gl = PLK.gateLines(p.snapshot, r.snapshot, PLK.kpiOf(C, ctx)), pl = PLK.portDiff(p.snapshot, r.snapshot).lines, out = [];
+    const p = vs[i - 1], od = PLK.objDiff(p.snapshot, r.snapshot), kpiOf = PLK.kpiOf(C, ctx), d = PLK.krDiff(p.snapshot, r.snapshot, kpiOf), gl = PLK.gateLines(p.snapshot, r.snapshot, kpiOf), pl = PLK.portDiff(p.snapshot, r.snapshot).lines, out = [];
     if (od && od.lines.length) out.push({ k: 'h-o', t: 'Objective', cls: 'plk-vh' }, ...od.lines);
     if (d && d.lines.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' }, ...d.lines);
     if (pl.length) out.push({ k: 'h-p', t: 'Samples from the portal', cls: 'plk-vh' }, ...pl);
@@ -1208,7 +1209,7 @@ const PLK = {
     return out;
   },
   /* the whole plan in one version: the objective, key results with their targets, gates with their dates */
-  viewLines(sn) {
+  viewLines(sn, kpiOf) {
     const out = [], krs = (sn && sn.krs) || [], tags = PLK.tags(krs), ob = sn && sn.obj;
     if (ob) {
       out.push({ k: 'h-o', t: 'Objective', cls: 'plk-vh' }, { k: 'o-s', t: ob.statement, cls: 'strong' });
@@ -1218,7 +1219,7 @@ const PLK = {
     if (krs.length) out.push({ k: 'h-kr', t: 'Key results', cls: 'plk-vh' });
     krs.forEach((r) => {
       out.push({ k: 'v-' + r.id, t: tags[r.id] + '  ' + r.statement, cls: 'strong' });
-      (r.kpis || []).forEach((k) => out.push({ k: 'vk-' + k.id, t: k.name + ': ' + PLK.tv(k) + (k.reads ? '. Reads ' + RD.portal.whatText(k.reads) + ', ' + RD.portal.howText(k.reads, false) : ''), cls: 'plk-vsub' }));
+      (r.kpis || []).forEach((k) => out.push({ k: 'vk-' + k.id, t: (k.name || ((kpiOf && kpiOf(k.id)) || {}).name || 'Linked KPI') + ': ' + PLK.tv(k) + (k.reads ? '. Reads ' + RD.portal.whatText(k.reads) + ', ' + RD.portal.howText(k.reads, false) : ''), cls: 'plk-vsub' }));
       (r.steps || []).forEach((st) => out.push({ k: 'vs-' + st.id, t: st.name + (st.due ? ', due ' + F.dayY(F.fromIso(st.due)) : ''), cls: 'plk-vsub' }));
       if (r.type === 'percentage') out.push({ k: 'vp-' + r.id, t: '% completion', cls: 'plk-vsub' });
     });

@@ -244,7 +244,7 @@ const PULL = (function () {
   /* -------------------------------------------------------------- formatting */
   function fmt1(x) { const r = Math.round(Number(x) * 10) / 10; return String(r).replace(/\.0$/, ''); }
   /* a requirement's reading keeps its digits: 1.86 V against 1.9 is the difference between met and missed */
-  function fmt3(x) { return (Math.round(Number(x) * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+  function fmt3(x) { return Number(F.stat(x)).toLocaleString('en-US', { maximumFractionDigits: 8 }); }
   function orList(a) { if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1]; }
   function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function cap(s) { s = String(s || ''); return s ? s[0].toUpperCase() + s.slice(1) : s; }
@@ -746,7 +746,7 @@ const PULL = (function () {
 
   /* ---------------------------------------------- the KPI table row and its drawer */
   function toggleDrawer(C, edKey, kpiId, open) {
-    C.setState({ kpi_rd: open ? { k: edKey, id: kpiId } : null, kpi_rdv: '', kpi_rdArm: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: open ? edKey : '', kpi_ed: null, menu: '' });
+    C.setState({ kpi_rd: open ? { k: edKey, id: kpiId } : null, kpi_rdv: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: open ? edKey : '', kpi_ed: null, menu: '' });
   }
   /* the KPI module's readings drawer, filled with what was pulled: one line per item (its reading, its name,
      where it sits, what it means), counted items first, largest first, so a median or a threshold reads off the list */
@@ -776,7 +776,7 @@ const PULL = (function () {
       return {
         v: readingText(m, it), when: it.name, by: where, hasBy: true, note: note, hasNote: true,
         stale: false, cls: 'kpi-ditem pull-di' + (it.counts ? '' : ' out') + (it.hit ? (against ? ' pull-hit bad' : ' pull-hit good') : '') + (mark[it.id] ? ' pull-mark' : ''),
-        imported: false, canRm: false, rmLabel: '', rmCls: 'btn xs q', rmAria: '', rm: noop
+        imported: false, canRm: false, rmAria: '', rm: noop
       };
     };
     const word = k.hostType === 'stageGate' ? 'Edit target' : 'Edit KPI';

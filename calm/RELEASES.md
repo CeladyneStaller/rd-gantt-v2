@@ -1,6 +1,51 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-27 · Fuel cells or electrolyzers, in your unit
+apps: execution
+show: port.edit, port.start
+Each KPI and stage-gate target that follows the Analysis Portal now says whether it reads a fuel cell or an electrolyzer, so one objective can read both. Its unit is there to change, with the portal’s own written under it. Going from A/cm² to mA/cm² converts the target, the readings and every other line on the same value, so no score changes; if the unit was only mistyped, one click keeps the number. Reads now shows what each line would have, and from which samples, before you save. When an objective reads both types, One sample means the best of each, and Samples lists them apart.
+
+## 2026-12-27 · The samples behind each score
+apps: execution, my projects
+show: port.toTab
+Under every KPI that follows the Analysis Portal, in Key results, Stage-gates and My Projects, a line now names the samples its score rests on, with what was measured on each and in which unit. One that is far from the rest says so.
+
+## 2026-12-27 · Connect data, by KPI and by type of cell
+apps: execution
+show: kr.menu
+Connect data opens on what each KPI reads now, with the readings behind it. Look through fuel cell samples, electrolyzer samples or both. A value goes to the KPI whose name means it, in that KPI’s unit, and a new KPI takes the unit you pick.
+
+## 2026-12-27 · A new unit in Activity and Plan history
+apps: execution, my projects
+quiet: yes
+Activity tells a KPI’s new unit and target in one line, without the numbers that only converted with it, and Put back takes them all along. Plan history tells a unit that changed on its own, too, and names a linked KPI by the name it takes.
+
+## 2026-12-27 · Small numbers in full
+apps: planning, execution, sales, my projects, product spec
+quiet: yes
+A statistic under 0.1 is written to three figures, so 0.0769 Ω·cm² no longer shows as 0.077. The Samples tab gives volts three decimals. A resistance KPI left in mV is offered the portal’s resistance all the same, with its unit marked for you to put right.
+
+## 2026-12-25 · Ten seconds to undo a delete
+apps: planning, execution, sales, my projects, orders, product spec
+show: ui.undo
+Whatever you delete, remove or clear now says what went, and for ten seconds has an Undo that puts it back in its place, with everything that went with it. So a delete that takes nothing else along goes at once, without asking first. The others still ask, and name what goes. A tile dragged on the Kanban and a bar dragged on the Gantt can be undone the same way. The line under the message is the time left; it waits while you point at the message or look at another tab. Ctrl+Z (⌘Z on a Mac) does the same while the delete is the last thing you did and you aren’t typing. What someone else changed in the meantime stays. Execution’s practice copy has an exercise for it.
+
+## 2026-12-25 · More that Activity brings back
+apps: execution, sales
+quiet: yes
+After the ten seconds, an objective’s Activity still brings back what was deleted, for those who see it. Now that goes for a reading removed on its own as well, and for an item whose number has since been given to a new one: the one that comes back gets a number of its own, and both stay.
+
+## 2026-12-25 · Deleting in Planning names the work in other apps
+apps: planning
+quiet: yes
+Deleting an objective says how many of its key results, stage-gates and readings go with it, and deleting a model or a product says which of its specifications do. A new objective no longer gets the number of one deleted before it, and with it the work that one had in Execution. On the Gantt, the counts on a Kanban board’s row are no longer cut off.
+
+## 2026-12-25 · The order process you opened stays open
+apps: sales, orders
+quiet: yes
+When someone else saved while you had a second order process open, the panel could go back to the first one with what you had typed for the other. It stays on the one you opened.
+
 ## 2026-12-24 · KPIs that follow the Analysis Portal
 apps: execution
 show: port.start, exec.tab.samples

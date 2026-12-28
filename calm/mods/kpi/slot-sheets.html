@@ -158,36 +158,26 @@
       <div class="note t-bad" role="alert"><div class="col"><span>{{kpi.cd.err}}</span><div><button data-help="kpi.cdRetry" class="btn sm" type="button" onClick="{{kpi.cd.retry}}">Try again</button></div></div></div>
     </sc-if>
     <sc-if value="{{kpi.cd.ready}}" hint-placeholder-val="{{true}}">
-      <sc-if value="{{kpi.cd.hasConn}}" hint-placeholder-val="{{false}}">
-        <section class="kpi-cd-conn" aria-label="Currently connected">
-          <div class="row wrap"><span class="h3">Currently connected</span><span class="sub">{{kpi.cd.connSum}}</span></div>
-          <div class="hint">Untick a reading to remove it when you apply. Change “Import into” to move it to another target.</div>
-          <sc-for list="{{kpi.cd.connGroups}}" as="kpi_g" hint-placeholder-count="1">
-            <div class="kpi-cd-ghead"><span>{{kpi_g.sample}}</span><span class="sub">{{kpi_g.count}}</span></div>
-            <sc-for list="{{kpi_g.rows}}" as="kpi_c" hint-placeholder-count="2">
-              <div class="kpi-cd-crow">
-                <input class="cb" type="checkbox" checked="{{kpi_c.on}}" onChange="{{kpi_c.toggle}}" aria-label="{{kpi_c.aria}}">
-                <span class="col g2 grow"><span>{{kpi_c.keyName}}</span><span class="sub">{{kpi_c.meta}}</span><sc-if value="{{kpi_c.hasAgain}}" hint-placeholder-val="{{false}}"><span class="sub" data-k="cd-again">{{kpi_c.again}}</span></sc-if></span>
-                <span class="col g2"><span class="kpi-cd-val">{{kpi_c.val}}</span><sc-if value="{{kpi_c.hasScaled}}" hint-placeholder-val="{{false}}"><span class="sub">{{kpi_c.scaledNote}}</span></sc-if></span>
-                <select class="sel sm" value="{{kpi_c.tv}}" onChange="{{kpi_c.retarget}}" aria-label="{{kpi_c.taria}}"><sc-for list="{{kpi_c.topts}}" as="kpi_o" hint-placeholder-count="2"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select>
-              </div>
-            </sc-for>
+      <sc-if value="{{kpi.cd.hasKpis}}" hint-placeholder-val="{{true}}">
+        <section class="cd-kps" aria-label="{{kpi.cd.kpisHead}}" data-k="cd-now">
+          <h3>{{kpi.cd.kpisHead}}</h3>
+          <sc-for list="{{kpi.cd.kpis}}" as="kpi_k" hint-placeholder-count="2">
+            <div class="cd-kp" data-k="{{kpi_k.k}}">
+              <div class="cd-kh"><span class="cd-kn"><span class="strong">{{kpi_k.name}}</span><span class="sub">{{kpi_k.crit}}</span></span><span class="cd-kv"><span class="{{kpi_k.nowCls}}">{{kpi_k.now}}</span><span class="sub">{{kpi_k.how}}</span></span><span class="cd-ku sub"><sc-if value="{{kpi_k.hasPu}}" hint-placeholder-val="{{true}}">{{kpi_k.pu}}</sc-if></span><span class="cd-ks"><sc-if value="{{kpi_k.hasScore}}" hint-placeholder-val="{{true}}"><span class="{{kpi_k.scoreCls}}" title="Its score">{{kpi_k.score}}</span></sc-if></span></div>
+              <sc-if value="{{kpi_k.none}}" hint-placeholder-val="{{false}}"><div class="sub">{{kpi_k.noneText}}</div></sc-if>
+              <sc-if value="{{!kpi_k.none}}" hint-placeholder-val="{{true}}"><div class="cd-krs">
+              <sc-for list="{{kpi_k.rows}}" as="kpi_c" hint-placeholder-count="3">
+                <div class="cd-kr" data-k="{{kpi_c.k}}"><label class="check"><input class="cb" type="checkbox" checked="{{kpi_c.on}}" onChange="{{kpi_c.toggle}}" aria-label="{{kpi_c.aria}}"><span class="kpi-cd-val">{{kpi_c.val}}</span></label><span title="{{kpi_c.full}}">{{kpi_c.name}}</span><span class="sub">{{kpi_c.meta}}<sc-if value="{{kpi_c.hasAgain}}" hint-placeholder-val="{{false}}"><span class="tx-warn"> {{kpi_c.again}}</span></sc-if><sc-if value="{{kpi_c.hasGone}}" hint-placeholder-val="{{false}}"><span class="tx-warn"> {{kpi_c.gone}}</span></sc-if><sc-if value="{{kpi_c.hasWarn}}" hint-placeholder-val="{{false}}"><span class="tx-warn"> {{kpi_c.warn}}</span></sc-if></span><sc-if value="{{kpi_c.canMove}}" hint-placeholder-val="{{true}}"><select class="sel sm cd-mv" value="{{kpi_c.tv}}" onChange="{{kpi_c.retarget}}" aria-label="{{kpi_c.taria}}"><sc-for list="{{kpi_c.topts}}" as="kpi_o" hint-placeholder-count="2"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select></sc-if></div>
+              </sc-for></div>
+              <button data-help="kpi.cdKpi" class="lnk" type="button" aria-expanded="{{kpi_k.openAttr}}" onClick="{{kpi_k.toggle}}">{{kpi_k.moreLabel}}</button><sc-if value="{{kpi_k.hasByHand}}" hint-placeholder-val="{{false}}"><div class="sub">{{kpi_k.byHand}}</div></sc-if></sc-if>
+            </div>
           </sc-for>
-          <sc-if value="{{kpi.cd.hasOrphans}}" hint-placeholder-val="{{false}}">
-            <div class="kpi-cd-ghead"><span>Source removed from the index</span><span class="sub">{{kpi.cd.orphanCount}}</span></div>
-            <sc-for list="{{kpi.cd.orphans}}" as="kpi_c" hint-placeholder-count="1">
-              <div class="kpi-cd-crow">
-                <input class="cb" type="checkbox" checked="{{kpi_c.on}}" onChange="{{kpi_c.toggle}}" aria-label="{{kpi_c.aria}}">
-                <span class="col g2 grow"><span>{{kpi_c.keyName}}</span><span class="sub">{{kpi_c.meta}}</span></span>
-                <span class="kpi-cd-val">{{kpi_c.val}}</span>
-                <span class="sub">No longer in the index; it can only be removed.</span>
-              </div>
-            </sc-for>
-          </sc-if>
+          <sc-if value="{{kpi.cd.hasConn}}" hint-placeholder-val="{{true}}"><span class="hint">Untick a reading to take it out when you apply.</span></sc-if>
         </section>
       </sc-if>
       <section class="sh-sec" aria-label="Find data">
-        <h3>Find data in the analysis portal</h3>
+        <h3>Find data in the portal</h3>
+        <div class="fld"><span class="lab">Type of cell</span><div class="seg pt-ty" role="group" aria-label="Type of cell" data-k="cd-type"><sc-for list="{{kpi.cd.types}}" as="kpi_y" hint-placeholder-count="3"><button data-help="kpi.cdType" data-hid="{{kpi_y.k}}" type="button" aria-pressed="{{kpi_y.on}}" onClick="{{kpi_y.pick}}">{{kpi_y.label}}</button></sc-for></div></div>
         <div class="kpi-cd-filters">
           <label class="fld"><span class="lab">Analysis</span><select class="sel sm" value="{{kpi.cd.fAn}}" onChange="{{kpi.cd.onAn}}"><sc-for list="{{kpi.cd.anOpts}}" as="kpi_o" hint-placeholder-count="5"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select></label>
           <div class="fld">
@@ -203,11 +193,11 @@
           <sc-if value="{{kpi.cd.canClear}}" hint-placeholder-val="{{false}}"><button data-help="kpi.cdClear" class="btn sm q" type="button" onClick="{{kpi.cd.clear}}">Clear filters</button></sc-if>
         </div>
         <div class="sub">{{kpi.cd.listLabel}}</div>
-        <sc-if value="{{kpi.cd.noSamples}}" hint-placeholder-val="{{false}}"><div class="note">No samples match those filters.</div></sc-if>
+        <sc-if value="{{kpi.cd.noSamples}}" hint-placeholder-val="{{false}}"><div class="note">{{kpi.cd.noText}}</div></sc-if>
         <sc-for list="{{kpi.cd.samples}}" as="kpi_s" hint-placeholder-count="3">
           <div class="kpi-cd-sample" data-k="{{kpi_s.dk}}">
             <button data-help="kpi.cdRun" class="kpi-cd-shead" type="button" aria-expanded="{{kpi_s.openAttr}}" onClick="{{kpi_s.toggle}}">
-              <span class="strong">{{kpi_s.name}}</span><span class="tag">{{kpi_s.analyses}}</span><span class="sub push">{{kpi_s.when}}</span><span class="sub">{{kpi_s.units}}</span>
+              <span class="strong">{{kpi_s.name}}</span><sc-for list="{{kpi_s.tags}}" as="kpi_t" hint-placeholder-count="2"><span class="tag">{{kpi_t.t}}</span></sc-for><span class="sub push">{{kpi_s.when}}</span><span class="sub">{{kpi_s.units}}</span>
             </button>
             <sc-if value="{{kpi_s.open}}" hint-placeholder-val="{{false}}">
               <div class="kpi-cd-units">
@@ -215,23 +205,20 @@
                   <div>
                     <div class="kpi-cd-uhead"><span class="strong">{{kpi_u.analysis}}</span><span class="sub">{{kpi_u.cond}}</span><span class="sub">{{kpi_u.run}}</span></div>
                     <div class="tbox">
-                      <table class="tbl kpi-cd-tbl">
-                        <thead><tr><th><span class="kpi-sr">Pick</span></th><th>Reading</th><th>Value</th><th>Unit</th><th>Import into</th></tr></thead>
+                      <table class="tbl kpi-cd-tbl cd-t">
+                        <thead><tr><th class="cd-c0"><span class="kpi-sr">Pick</span></th><th class="cd-c1">Measured</th><th class="cd-c2">Value</th><th class="cd-c3">Unit</th><th>Import into</th></tr></thead>
                         <tbody>
                           <sc-for list="{{kpi_u.rows}}" as="kpi_v" hint-placeholder-count="2">
                             <tr>
                               <td><input class="cb" type="checkbox" checked="{{kpi_v.on}}" onChange="{{kpi_v.toggle}}" aria-label="{{kpi_v.aria}}"></td>
-                              <td><div>{{kpi_v.key}}</div><sc-if value="{{kpi_v.matched}}" hint-placeholder-val="{{false}}"><div class="okn">Matches a target here</div></sc-if></td>
-                              <td>
-                                <div class="kpi-cd-val">{{kpi_v.shown}}</div>
-                                <sc-if value="{{kpi_v.scaled}}" hint-placeholder-val="{{false}}"><div class="sub">{{kpi_v.was}}</div></sc-if>
-                                <sc-if value="{{kpi_v.on}}" hint-placeholder-val="{{false}}"><select class="sel sm" value="{{kpi_v.scaleV}}" onChange="{{kpi_v.onScale}}" aria-label="{{kpi_v.scaleAria}}" title="Scale the value on import"><sc-for list="{{kpi_v.scaleOpts}}" as="kpi_o" hint-placeholder-count="7"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select></sc-if>
-                              </td>
-                              <td>{{kpi_v.unit}}</td>
+                              <td>{{kpi_v.key}}</td>
+                              <td><span class="kpi-cd-val">{{kpi_v.shown}}</span></td>
+                              <td><sc-if value="{{kpi_v.hasUnits}}" hint-placeholder-val="{{false}}"><select class="sel sm" value="{{kpi_v.unit}}" onChange="{{kpi_v.onUnit}}" aria-label="{{kpi_v.unitAria}}"><sc-for list="{{kpi_v.unitOpts}}" as="kpi_o" hint-placeholder-count="2"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select></sc-if><sc-if value="{{!kpi_v.hasUnits}}" hint-placeholder-val="{{true}}"><span>{{kpi_v.unit}}</span></sc-if><span class="pt-pu">{{kpi_v.pu}}</span></td>
                               <td>
                                 <sc-if value="{{kpi_v.on}}" hint-placeholder-val="{{false}}">
                                   <select class="sel sm" value="{{kpi_v.tv}}" onChange="{{kpi_v.onTarget}}" aria-label="{{kpi_v.taria}}"><sc-for list="{{kpi_v.topts}}" as="kpi_o" hint-placeholder-count="2"><option value="{{kpi_o.v}}" label="{{kpi_o.label}}"></option></sc-for></select>
-                                  <sc-if value="{{kpi_v.hasWarn}}" hint-placeholder-val="{{false}}"><div class="sub tx-warn">{{kpi_v.warn}}</div></sc-if>
+                                  <sc-if value="{{kpi_v.hasInto}}" hint-placeholder-val="{{false}}"><span class="pt-pu">{{kpi_v.into}}</span></sc-if>
+                                  <sc-if value="{{kpi_v.hasWarn}}" hint-placeholder-val="{{false}}"><span class="pt-pu tx-warn">{{kpi_v.warn}}</span></sc-if>
                                 </sc-if>
                                 <sc-if value="{{!kpi_v.on}}" hint-placeholder-val="{{true}}"><span class="faint">Tick to import</span></sc-if>
                               </td>

@@ -151,7 +151,8 @@ const ORDERS = (function () {
     return true;
   }
   /* change one order; fn(o, x) with x = { who, now, today, doc }. Returns false (nothing saved) when it does */
-  function change(C, id, fn, msg) {
+  /* say: the message, or C.mutate's options (UNDO.gone) */
+  function change(C, id, fn, say) {
     if (!act(C)) return false;
     const x = { who: me(C), now: C.now(), today: C.D.today };
     return C.mutate((D) => {
@@ -162,7 +163,7 @@ const ORDERS = (function () {
       if (fn(o, x) === false) return false;
       o.changedAt = x.now;
       o.changedBy = x.who;
-    }, { msg: msg });
+    }, say && typeof say === 'object' ? say : { msg: say });
   }
   function log(o, x, what) { o.history = (o.history || []).concat([{ id: ORD.newId('h'), at: x.now, by: x.who, what: what }]); }
 
@@ -202,6 +203,7 @@ const ORDERS = (function () {
     }
     const orig = C.mutate;
     C.mutate = function (fn, opts) {
+      if (opts && opts.asWas) return orig.call(C, fn, opts);   // Undo puts back what followed from a change with it (kit/undo.js)
       let before = null;
       try { if (docOf(C)) before = ORD.snap(C.D.orders, C.D.docs, (id) => execKey(C, id)); } catch (e) { before = null; }
       /* area and volume (November 12): their readings follow the sizes' inside the change itself, so a gate
@@ -635,6 +637,7 @@ const ORDERS = (function () {
     const raw = draftRule(C, objId, d);
     raw.start = !bd0 && d.start !== 'now' ? 'agree' : 'arrive';
     let made = null;
+    const drops = !!bd0 && takesAway(C, o, ORD.normRule(raw, o.steps));
     const ok = change(C, o.id, (oo, x) => {
       const ed = C.D.docs[key];
       if (!ed) return false;
@@ -644,11 +647,12 @@ const ORDERS = (function () {
         if (oo.tracking.madeOn == null) Object.assign(oo.tracking, { madeOn: x.today, madeAt: x.now, madeBy: x.who });
         log(oo, x, 'Custom tracking: ' + lowFirst(ruleWords(C, objId, ORD.normRule(raw, oo.steps))) + '. ' + (bd0 ? madeLog(made) : madeWords(made).trim() || 'Nothing made in Execution.'));
       } else log(oo, x, 'Custom tracking: ' + lowFirst(ruleWords(C, objId, ORD.normRule(raw, oo.steps))));
-    });
-    if (!ok) return;
-    C.toast(made ? ORD.label(o) + ' is tracked its own way.' + (bd0 ? ' ' + madeLog(made) : madeWords(made)) : 'Saved for ' + ORD.label(o) + ': it is tracked this way when technical agrees.', 'ok');
-    C.closeSheet();
+    }, trackSay(drops, [o], () => (made ? ORD.label(o) + ' is tracked its own way.' + (bd0 ? ' ' + madeLog(made) : madeWords(made)) : 'Saved for ' + ORD.label(o) + ': it is tracked this way when technical agrees.')));
+    if (ok) C.closeSheet();
   }
+  /* would this rule take gates or the tile of an order away? Then Undo brings them back, with their targets and readings */
+  function takesAway(C, o, rule) { const ed = execDoc(C, o), pv = ed ? ORD.previewTracking(o, ed, rule, trackOpts(C, o)) : null; return !!pv && !!(pv.removed || pv.tileRemoved); }
+  function trackSay(drops, os, msg) { return { msg: msg, undo: drops ? { back: (os.length === 1 ? ORD.label(os[0]) + ' is' : F.plural(os.length, 'order') + ' are') + ' tracked as before, with what was removed.', item: 'order:' + os[0].id } : null }; }
   function madeLog(m) {
     const parts = [];
     if (m.gateIds.length) parts.push(F.plural(m.gateIds.length, 'gate') + ' made');
@@ -681,7 +685,8 @@ const ORDERS = (function () {
     if (!o || !canTrack(C, o)) return;
     const key = execKey(C, o.deliveringObjectiveId);
     let made = null, fresh = false;
-    const ok = change(C, o.id, (oo, x) => {
+    const drops = !!boundOf(C, o) && takesAway(C, o, ORD.ruleFor(docOf(C), o));
+    change(C, o.id, (oo, x) => {
       const ed = C.D.docs[key];
       if (!ed) return false;
       fresh = !ORD.bound(oo, ed);
@@ -689,8 +694,7 @@ const ORDERS = (function () {
       oo.tracking = Object.assign({}, oo.tracking || {});
       if (oo.tracking.madeOn == null) Object.assign(oo.tracking, { madeOn: x.today, madeAt: x.now, madeBy: x.who });
       log(oo, x, fresh ? (madeWords(made).trim() || 'Nothing made in Execution.') : 'Added in Execution what its tracking lacked. ' + madeLog(made));
-    });
-    if (ok) C.toast(ORD.label(o) + ':' + (fresh ? madeWords(made) || ' nothing made.' : ' ' + lowFirst(madeLog(made))), 'ok');
+    }, trackSay(drops, [o], () => ORD.label(o) + ':' + (fresh ? madeWords(made) || ' nothing made.' : ' ' + lowFirst(madeLog(made)))));
   }
 
   /* -------- bring orders in line with their rule: from the Orders tab, or one order (board 3.1) */
@@ -728,7 +732,8 @@ const ORDERS = (function () {
     const ids = (s.data.ids || []).filter((id) => !(d.pick && d.pick[id] === false));
     if (!ids.length) { C.sheetErr('Tick an order to bring it in line.'); return; }
     if (!act(C)) return;
-    const who = me(C), now = C.now(), today = C.D.today;
+    const who = me(C), now = C.now(), today = C.D.today, os = ids.map((id) => byId(C, id)).filter(Boolean);
+    const drops = os.some((o) => takesAway(C, o, alignRule(C, o, uncustom)));
     let n = 0;
     const ok = C.mutate((D) => {
       const od = D.orders;
@@ -746,7 +751,7 @@ const ORDERS = (function () {
         n++;
       });
       if (!n) return false;
-    }, { msg: n === 1 || ids.length === 1 ? (uncustom ? 'It follows the rule again.' : 'Moved to the rule.') : F.plural(ids.length, 'order') + ' brought in line with the rule.' });
+    }, trackSay(drops, os, () => (n === 1 ? (uncustom ? 'It follows the rule again.' : 'Moved to the rule.') : F.plural(n, 'order') + ' brought in line with the rule.')));
     if (ok) C.closeSheet();
   }
 
@@ -967,7 +972,7 @@ const ORDERS = (function () {
       const t = k.target;
       const target = isBin ? 'Pass' : t == null ? 'No target' : typeof t === 'object' ? F.n(t.lo) + ' to ' + F.u(t.hi, unit) : (k.direction === 'down' ? 'At most ' : k.direction === 'up' ? 'At least ' : '') + F.u(t, unit);
       const met = cv != null && sc != null && sc >= 100;
-      return { k: 'tc-' + k.id, name: k.name || 'Target', target: target, cur: cv == null ? 'No reading' : isBin ? (Number(cv) >= 1 ? 'Met' : 'Not met') : F.u(isStat ? Math.round(Number(cv) * 1000) / 1000 : cv, unit), met: met, word: cv == null ? '' : met ? 'Met' : 'Not met', hasWord: cv != null, cls: 'st ' + F.tone(met ? 'ok' : 'bad') };
+      return { k: 'tc-' + k.id, name: k.name || 'Target', target: target, cur: cv == null ? 'No reading' : isBin ? (Number(cv) >= 1 ? 'Met' : 'Not met') : F.u(isStat ? F.stat(cv) : cv, unit), met: met, word: cv == null ? '' : met ? 'Met' : 'Not met', hasWord: cv != null, cls: 'st ' + F.tone(met ? 'ok' : 'bad') };
     });
     const n = rows.filter((r) => r.met).length;
     return { rows: rows, met: n, total: rows.length, all: n === rows.length };
@@ -2524,7 +2529,8 @@ const ORDERS = (function () {
     if (change(C, id, (o, x) => { o.files = (o.files || []).concat([{ id: ORD.newId('f'), name: name || url.replace(/^.*\//, ''), url: url, at: x.now, by: x.who }]); log(o, x, 'Added the file ' + (name || url)); }, 'File added.')) C.setDraft({ fileName: '', fileUrl: '' });
   }
   function removeFile(C, id, fid) {
-    change(C, id, (o, x) => { const f = (o.files || []).find((y) => y.id === fid); if (!f) return false; o.files = o.files.filter((y) => y.id !== fid); log(o, x, 'Removed the file ' + (f.name || f.url)); }, 'File removed.');
+    const o0 = byId(C, id), f0 = ((o0 && o0.files) || []).find((y) => y.id === fid) || {};
+    change(C, id, (o, x) => { const f = (o.files || []).find((y) => y.id === fid); if (!f) return false; o.files = o.files.filter((y) => y.id !== fid); log(o, x, 'Removed the file ' + (f.name || f.url)); }, UNDO.gone('File ' + UNDO.q(f0.name || f0.url), '', 'order:' + id, 'removed'));
   }
   function customer(C, id, ok) {
     const s = C.sheet();
@@ -2596,10 +2602,14 @@ const ORDERS = (function () {
       }
     });
   }
-  function stopWords(c) {
+  function stopParts(c) {
     const parts = [];
     if (c.tile) parts.push('its tile');
     if (c.gates) parts.push(F.plural(c.gates, 'open gate') + (c.targets ? ' with ' + F.plural(c.targets, 'target') + (c.readings ? ' and ' + F.plural(c.readings, 'reading') : '') : ''));
+    return parts;
+  }
+  function stopWords(c) {
+    const parts = stopParts(c);
     if (!parts.length) return '';
     return capitalize(F.list(parts)) + (parts.length > 1 || c.gates > 1 ? ' are' : ' is') + ' removed from Execution' + (c.kept ? '; ' + F.plural(c.kept, 'passed gate') + (c.kept === 1 ? ' stays' : ' stay') + ' as a record' : '') + '.';
   }
@@ -2608,15 +2618,16 @@ const ORDERS = (function () {
     if (!o) return;
     const ed = openDoc(C, o);
     const c = ed ? ORD.stopCounts(o, ed) : null;
+    const goes = c && (c.tile || c.gates) ? stopParts(c) : null;
     const go = () => change(C, id, (oo, x) => {
       if (!oo.cancelled || oo.cancelled.stoppedAt) return false;
       oo.cancelled.stoppedAt = x.now; oo.cancelled.stoppedBy = x.who;
       const doc = c ? openDoc(C, oo) : null, r = doc ? ORD.stopTracking(oo, doc) : null;
       const w = r ? stopWords(r) : '';
       log(oo, x, 'Confirmed work stopped' + (w ? '. ' + w : ''));
-    }, 'Confirmed: work stopped.' + (c && (c.tile || c.gates) ? ' ' + stopWords(c) : ''));
-    if (!c || (!c.tile && !c.gates)) { go(); return; }
-    C.confirm({ title: 'Stop work on ' + ORD.label(o) + '?', body: stopWords(c) + ' The order keeps its history.', ok: 'Stop work', danger: true, onOk: go });
+    }, goes ? { msg: 'Confirmed: work stopped. ' + stopWords(c), undo: { back: capitalize(F.list(goes)) + (goes.length > 1 || c.gates > 1 ? ' are' : ' is') + ' back in Execution. Stopping work on ' + ORD.label(o) + ' waits to be confirmed again.', item: 'order:' + id } } : 'Confirmed: work stopped.');
+    if (!goes) { go(); return; }
+    C.confirm({ title: 'Stop work on ' + ORD.label(o) + '?', body: stopWords(c) + ' The order keeps its history. ' + UNDO.SAY, ok: 'Stop work', danger: true, onOk: go });
   }
 
   /* ------------------------------------------------------------ answer (technical agreement) */
@@ -4237,7 +4248,9 @@ const ORDERS = (function () {
     const doc = docOf(C);
     if (!doc) { C.toast('The orders aren’t loaded yet.', 'info'); return; }
     const p = doc.processes[pid] || ORD.processList(doc)[0] || null;
-    const again = p ? (X) => { if (docOf(X).processes[p.id]) openProcs(X, p.id); } : null;
+    /* the process the panel is on now, which its list changes: it used to stay the first one, so when someone else's change came in while
+       another was open, what was typed for that one was saved over the first (December 25) */
+    const again = (X) => { const t = X.sheet(), id = ((t && t.d) || {}).pid; if (!id || id === '__new') X.openSheet('ord.procs', {}, JSON.parse(t.d0)); else if (docOf(X).processes[id]) openProcs(X, id); };
     if (C.sheet()) C.pushSheet('ord.procs', {}, procDraft(p), again); else C.openSheet('ord.procs', {}, procDraft(p), again);
   }
   function procsVM(C, s) {
@@ -4364,24 +4377,24 @@ const ORDERS = (function () {
     st[st.length - 1] = Object.assign({}, st[st.length - 1], { d: nd, d0: JSON.stringify(nd), err: '' });
     C.setState({ sheets: st });
   }
+  /* the processes panel, on this one */
+  function showProc(C, pid) {
+    const st = (C.state.sheets || []).slice(), i = st.length - 1;
+    if (i < 0 || st[i].kind !== 'ord.procs') return;
+    const nd = procDraft(docOf(C).processes[pid] || null);
+    st[i] = Object.assign({}, st[i], { d: nd, d0: JSON.stringify(nd), err: '' });
+    C.setState({ sheets: st });
+  }
   function deleteProc(C, pid) {
     const doc = docOf(C);
     const p = doc && doc.processes[pid];
     if (!p || !canEditProcs(C)) return;
     const u = procUse(C, p);
     if (u.open || u.prods.length) { C.sheetErr('A process with open orders, or a product that uses it, can’t be deleted.'); return; }
-    C.confirm({
-      title: 'Delete ' + (p.name || 'this process') + '?', ok: 'Delete process', danger: true,
-      body: 'Closed orders keep the steps they had. This can’t be undone here.',
-      onOk: () => {
-        if (!C.mutate((D) => { if (!D.orders || !D.orders.processes[pid]) return false; delete D.orders.processes[pid]; }, { msg: 'Process deleted.' })) return;
-        const next = ORD.processList(docOf(C))[0] || null;
-        const nd = procDraft(next);
-        const st = (C.state.sheets || []).slice();
-        st[st.length - 1] = Object.assign({}, st[st.length - 1], { d: nd, d0: JSON.stringify(nd), err: '' });
-        C.setState({ sheets: st });
-      }
-    });
+    /* nothing uses it (closed orders keep the steps they had), so it goes at once; Undo shows it again */
+    const say = UNDO.gone('Process ' + UNDO.q(p.name || 'Unnamed'), '', '');
+    say.undo.then = () => showProc(C, pid);
+    if (C.mutate((D) => { if (!D.orders || !D.orders.processes[pid]) return false; delete D.orders.processes[pid]; }, say)) showProc(C, (ORD.processList(docOf(C))[0] || {}).id);
   }
   function settingsVM(C) {
     if (APP !== 'sales' && APP !== 'orders') return null;
@@ -4417,7 +4430,7 @@ const ORDERS = (function () {
   }
   function deleteVM(C, s) {
     const d = (s && s.d) || {}, os = arr(s && s.data && s.data.ids).map((id) => byId(C, id)).filter(Boolean), n = os.length, one = n === 1;
-    const money = seesMoney(C), it = one ? 'it' : 'they';
+    const money = seesMoney(C);
     const rows = os.slice(0, 12).map((o) => {
       const v = viewOf(C, o), w = whereWords(C, o);
       return { k: 'dl-' + o.id, label: ORD.label(o), customer: o.customer || 'No customer', where: v.cancelled ? 'Cancelled' : w.text, money: money ? ORD.money(ORD.value(o)) : '', hasMoney: money };
@@ -4432,18 +4445,19 @@ const ORDERS = (function () {
     if (t.tile) ex.push(F.plural(t.tile, 'tile'));
     if (t.gates) ex.push(F.plural(t.gates, 'open gate') + (t.targets ? ' with ' + F.plural(t.targets, 'target') + (t.readings ? ' and ' + F.plural(t.readings, 'reading') : '') : ''));
     const exec = (ex.length ? 'In Execution, ' + F.list(ex) + (t.tile + t.gates > 1 ? ' go' : ' goes') : '') + (t.kept ? (ex.length ? '; ' : 'In Execution, ') + F.plural(t.kept, 'passed gate') + (t.kept === 1 ? ' stays' : ' stay') + ' as a record' : '');
+    const inEx = UNDO.its([[t.tile, 'tile'], [t.gates, 'open gate'], [t.targets, 'target'], [t.readings, 'reading']]), took = inEx ? (one ? inEx : inEx.replace(/^its /, 'their ')) + ' in Execution' : '';
     const open = os.filter((o) => { const v = viewOf(C, o); return !v.cancelled && !v.closed; }).length;
     const paid = os.filter((o) => o.invoice || arr(o.payments).length || (ORD.planOf(o) || []).some((m) => m && m.invoice)).length;
     const care = [open ? (one ? 'it is still open' : open + (open === 1 ? ' is' : ' are') + ' still open') : '', paid ? (one ? 'it has an invoice or payment recorded' : paid + (paid === 1 ? ' has' : ' have') + ' an invoice or payment recorded') : ''].filter(Boolean);
     return {
-      title: one ? 'Delete ' + ORD.label(os[0]) + '?' : 'Delete ' + n + ' orders?', sub: one ? (os[0].customer || 'No customer') : F.plural(n, 'order') + ', for good',
+      title: one ? 'Delete ' + ORD.label(os[0]) + '?' : 'Delete ' + n + ' orders?', sub: one ? (os[0].customer || 'No customer') : F.plural(n, 'order'),
       rows: rows, more: n > rows.length ? 'And ' + F.plural(n - rows.length, 'more order') + '.' : '', hasMore: n > rows.length, money: money,
-      body: 'Deleted for good: ' + (one ? 'its' : 'their') + ' lines, steps, shipments, invoices, payments and history. Key results stop counting ' + (one ? 'it' : 'them') + ', and ' + (one ? 'its PO number isn’t' : 'their PO numbers aren’t') + ' given out again.',
+      body: 'Deleted with ' + (one ? 'it: its' : 'them: their') + ' lines, steps, shipments, invoices, payments and history. Key results stop counting ' + (one ? 'it' : 'them') + ', and ' + (one ? 'its PO number isn’t' : 'their PO numbers aren’t') + ' given out again. ' + UNDO.SAY,
       exec: exec ? exec + '.' : '', hasExec: !!exec,
       care: care.length ? capitalize(care.join('; ')) + '. Cancel ' + (one ? 'it' : 'them') + ' instead to keep the record.' : '', hasCare: care.length > 0,
       reason: d.reason || '', onReason: (e) => C.setDraft({ reason: e && e.target ? e.target.value : '' }),
       sure: !!d.sure, onSure: (e) => C.setDraft({ sure: e && e.target ? !!e.target.checked : !d.sure }),
-      sureLabel: 'I understand ' + it + ' can’t be brought back',
+      sureLabel: 'I understand ' + (one ? 'it’s' : 'they’re') + ' deleted for everyone',
       goLabel: one ? 'Delete order' : 'Delete ' + n + ' orders', noGo: !d.sure || !n, keepWord: one ? 'it' : 'them',
       go: () => {
         const d0 = C.draft() || {};
@@ -4459,10 +4473,9 @@ const ORDERS = (function () {
           });
           gone = ORD.deleteOrders(doc, ids, { who: who, now: now, reason: reason });
           return gone.length ? undefined : false;
-        });
+        }, UNDO.gone(one ? ORD.label(os[0]) : F.plural(n, 'order'), took, 'order:' + ids[0], 'deleted', !one));
         if (!ok || !gone.length) { C.sheetErr('Nothing to delete: ' + (one ? 'it is' : 'they are') + ' gone already.'); return; }
         C.closeAllSheets();
-        C.toast('Deleted ' + (gone.length === 1 ? ORD.label(gone[0]) : F.plural(gone.length, 'order')) + '.', 'ok');
       }
     };
   }

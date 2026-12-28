@@ -9,7 +9,7 @@
       "bin_id": "67040190c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "elx_polcurve",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -17,7 +17,6 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "OCV": 1.43,
             "V @ 1 A/cm²": 1.66,
             "V @ 2 A/cm²": 1.81
           }
@@ -32,7 +31,7 @@
       "bin_id": "6704207fc4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "eis",
+          "Analysis": "elx_eis",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -53,7 +52,7 @@
       "bin_id": "67043f6ec4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "elx_polcurve",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -61,7 +60,6 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "OCV": 1.43,
             "V @ 1 A/cm²": 1.67,
             "V @ 2 A/cm²": 1.83
           }
@@ -76,7 +74,7 @@
       "bin_id": "67045e5dc4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "eis",
+          "Analysis": "elx_eis",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -97,7 +95,7 @@
       "bin_id": "67047d4cc4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "elx_polcurve",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -105,7 +103,6 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "OCV": 1.43,
             "V @ 1 A/cm²": 1.66,
             "V @ 2 A/cm²": 1.82
           }
@@ -120,7 +117,7 @@
       "bin_id": "67049c3bc4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "eis",
+          "Analysis": "elx_eis",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -141,7 +138,7 @@
       "bin_id": "6704bb2ac4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "elx_polcurve",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -149,7 +146,6 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "OCV": 1.43,
             "V @ 1 A/cm²": 1.68,
             "V @ 2 A/cm²": 1.84
           }
@@ -164,7 +160,7 @@
       "bin_id": "6704da19c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "eis",
+          "Analysis": "elx_eis",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -185,7 +181,7 @@
       "bin_id": "6704f908c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "elx_polcurve",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -193,7 +189,6 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "OCV": 1.43,
             "V @ 1 A/cm²": 1.65,
             "V @ 2 A/cm²": 1.8
           }
@@ -208,7 +203,7 @@
       "bin_id": "670517f7c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "eis",
+          "Analysis": "elx_eis",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -229,7 +224,7 @@
       "bin_id": "670536e6c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "elx_polcurve",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -237,7 +232,6 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "OCV": 1.43,
             "V @ 1 A/cm²": 1.69,
             "V @ 2 A/cm²": 1.85
           }
@@ -252,7 +246,7 @@
       "bin_id": "670555d5c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "eis",
+          "Analysis": "elx_eis",
           "step": "",
           "Conditions": {
             "T_C": 80,
@@ -273,7 +267,7 @@
       "bin_id": "670574c4c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "durability",
           "step": "100 h",
           "Conditions": {
             "T_C": 80,
@@ -281,8 +275,8 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "Voltage decay rate": 8.1,
-            "V @ 2 A/cm²": 1.84
+            "Degradation rate": 8.1,
+            "V_final": 1.84
           }
         }
       ]
@@ -295,7 +289,7 @@
       "bin_id": "670593b3c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "durability",
           "step": "200 h",
           "Conditions": {
             "T_C": 80,
@@ -303,8 +297,8 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "Voltage decay rate": 9,
-            "V @ 2 A/cm²": 1.842
+            "Degradation rate": 9,
+            "V_final": 1.842
           }
         }
       ]
@@ -317,7 +311,7 @@
       "bin_id": "6705b2a2c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "durability",
           "step": "300 h",
           "Conditions": {
             "T_C": 80,
@@ -325,8 +319,8 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "Voltage decay rate": 8.2,
-            "V @ 2 A/cm²": 1.844
+            "Degradation rate": 8.2,
+            "V_final": 1.844
           }
         }
       ]
@@ -339,7 +333,7 @@
       "bin_id": "6705d191c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "durability",
           "step": "400 h",
           "Conditions": {
             "T_C": 80,
@@ -347,8 +341,8 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "Voltage decay rate": 8.6,
-            "V @ 2 A/cm²": 1.846
+            "Degradation rate": 8.6,
+            "V_final": 1.846
           }
         }
       ]
@@ -361,7 +355,7 @@
       "bin_id": "6705f080c4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "durability",
           "step": "450 h",
           "Conditions": {
             "T_C": 80,
@@ -369,8 +363,8 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "Voltage decay rate": 8.9,
-            "V @ 2 A/cm²": 1.848
+            "Degradation rate": 8.9,
+            "V_final": 1.848
           }
         }
       ]
@@ -383,7 +377,7 @@
       "bin_id": "67060f6fc4b0d93b7e1f20a5",
       "Data": [
         {
-          "Analysis": "polcurve",
+          "Analysis": "durability",
           "step": "500 h",
           "Conditions": {
             "T_C": 80,
@@ -391,8 +385,8 @@
             "P_unit": "barg"
           },
           "key_values": {
-            "Voltage decay rate": 9.3,
-            "V @ 2 A/cm²": 1.85
+            "Degradation rate": 9.3,
+            "V_final": 1.85
           }
         }
       ]

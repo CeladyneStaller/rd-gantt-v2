@@ -153,7 +153,7 @@ function sspecStatPreview(statistic, readings) {
   const nums = sspecParseNums(readings);
   if (!nums.length) return 'No readings yet.';
   const v = RD.computeStat(statistic || 'average', nums);
-  return (SSPEC_STAT_LABEL[statistic || 'average'] || 'Average') + ': ' + (v == null ? '—' : String(Math.round(v * 1000) / 1000)) + ' from ' + F.plural(nums.length, 'reading');
+  return (SSPEC_STAT_LABEL[statistic || 'average'] || 'Average') + ': ' + (v == null ? '—' : String(F.stat(v))) + ' from ' + F.plural(nums.length, 'reading');
 }
 
 /* ------------------------------------------------------------ sheets */
@@ -202,9 +202,10 @@ function sspecMaterialize(m, AK) {
 /* product-level KPIs live in the shared portfolio, not in the SPEC document (today L686–727, L750–759) */
 function sspecIsProductKpi(ctx, kpiId) { return (((ctx.P && ctx.P.kpis) || [])).some((k) => k.id === kpiId); }
 /* write the portfolio the way today's persistPortfolio does (If-Match, merge on a 412), through the shell */
-function sspecPortfolioWrite(C, ctx, apply, msg) {
-  if (typeof ctx.portfolioWrite === 'function') return ctx.portfolioWrite(apply, msg);
-  return C.mutate(apply, { msg });
+/* say: the message, or C.mutate's options (UNDO.gone) */
+function sspecPortfolioWrite(C, ctx, apply, say) {
+  if (typeof ctx.portfolioWrite === 'function') return ctx.portfolioWrite(apply, say);
+  return C.mutate(apply, typeof say === 'string' ? { msg: say } : say);
 }
 
 /* ============================================================ METRIC TABLE */
@@ -407,7 +408,9 @@ function sspecPost(C, ctx, kpiId, raw, rk) {
 
 /* unlink (L1394): copy the inherited identity and target onto the metric, then cut the link */
 function sspecUnlink(C, ctx, kpiId) {
-  const docKey = ctx.docKey;
+  const docKey = ctx.docKey, AK0 = sspecAK(ctx), isProd = sspecIsProductKpi(ctx, kpiId);
+  const q = UNDO.q(RD.kpiName(AK0.find((k) => k.id === kpiId) || {}, AK0) || 'Unnamed metric');
+  const say = { msg: q + ' unlinked.', undo: { back: q + ' is linked again.', item: (isProd ? 'pkpi:' : 'metric:') + kpiId } };
   const apply = (D) => {
     const AK = sspecAllK(D, docKey);
     const m = D.spec[docKey].kpis.find((k) => k.id === kpiId) || ((D.portfolio && D.portfolio.kpis) || []).find((k) => k.id === kpiId);
@@ -415,8 +418,8 @@ function sspecUnlink(C, ctx, kpiId) {
     sspecMaterialize(m, AK);
     m.groupId = null; m.isDefiner = true;
   };
-  if (sspecIsProductKpi(ctx, kpiId)) sspecPortfolioWrite(C, ctx, apply, 'Unlinked.');
-  else C.mutate(apply, { msg: 'Unlinked.' });
+  if (isProd) sspecPortfolioWrite(C, ctx, apply, say);
+  else C.mutate(apply, say);
 }
 
 /* delete one metric (L718): blocked while other metrics link to it */
@@ -448,14 +451,15 @@ function sspecDeleteMetric(C, ctx, kpiId) {
       doc.kpiUpdates = doc.kpiUpdates.filter((u) => u.kpiId !== kpiId);
     }
   };
-  C.confirm({
+  const say = UNDO.gone(UNDO.q(RD.kpiName(k, AK) || 'Unnamed metric'), UNDO.its([[n, 'reading']]), (isProd ? 'pkpi:' : 'metric:') + kpiId);
+  /* a product KPI always asks: every model of the product has it */
+  UNDO.ask(C, !n && !kids && !isProd, {
     title: 'Delete “' + name + '”?',
     body: (n ? 'Its ' + F.plural(n, 'reading') + ' ' + (n === 1 ? 'is' : 'are') + ' deleted too.' : 'It has no readings.') +
       (kids ? ' ' + F.plural(kids, 'metric') + ' linked to it ' + (kids === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (kids === 1 ? 'is' : 'are') + ' unlinked.' : '') +
-      (isProd ? ' Every model of this product loses it.' : '') +
-      ' This cannot be undone.',
+      (isProd ? ' Every model of this product loses it.' : '') + ' ' + UNDO.SAY,
     ok: isProd ? 'Delete product KPI' : 'Delete metric', danger: true,
-    onOk: () => (isProd ? sspecPortfolioWrite(C, ctx, apply, 'Product KPI deleted.') : C.mutate(apply, { msg: 'Metric deleted.' }))
+    onOk: () => (isProd ? sspecPortfolioWrite(C, ctx, apply, say) : C.mutate(apply, say))
   });
 }
 
@@ -1117,9 +1121,9 @@ function sspecDeleteSpec(C, ctx, krId) {
   if (nLinked) lines.push(F.plural(nLinked, 'metric') + ' linked to it ' + (nLinked === 1 ? 'keeps its' : 'keep their') + ' current target and ' + (nLinked === 1 ? 'is' : 'are') + ' unlinked.');
   if (nGates) lines.push(F.plural(nGates, 'component specification') + ' stop' + (nGates === 1 ? 's' : '') + ' gating it.');
   if (nImp) lines.push(F.plural(nImp, 'imported sub-product spec') + ' stop' + (nImp === 1 ? 's' : '') + ' linking to it.');
-  lines.push('This cannot be undone.');
+  lines.push(UNDO.SAY);
   const docKey = ctx.docKey;
-  C.confirm({
+  UNDO.ask(C, !kids.length && !nGates && !nImp, {
     title: 'Delete ' + (idx >= 0 ? 'S' + (idx + 1) + ', ' : '') + '“' + (kr.statement || kr.id) + '”?',
     body: lines.join(' '),
     ok: 'Delete specification', danger: true,
@@ -1135,7 +1139,7 @@ function sspecDeleteSpec(C, ctx, krId) {
       /* fixed: no dangling references to the deleted specification */
       d2.kpis.forEach((k) => { if (k.gates === krId) delete k.gates; if (k.linkSpec === krId) delete k.linkSpec; });
       d2.keyResults = d2.keyResults.filter((r) => r.id !== krId);
-    }, { msg: 'Specification deleted.' })
+    }, UNDO.gone(UNDO.q(kr.statement || kr.id), UNDO.its([[kids.length, 'metric'], [nReads, 'reading']]), 'spec:' + krId))
   });
 }
 /* reorder specifications within this model (L1589) */

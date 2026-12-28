@@ -142,7 +142,7 @@ function gxKpiRows(C, ctx, g) {
     const isBin = defn.targetType === 'binary', isStat = defn.targetType === 'statistical';
     const tone = F.band(p.raw);
     let cur = 'No reading';
-    if (cv != null) cur = isBin ? (Number(cv) >= 1 ? 'Met' : 'Not met') : F.u(isStat ? Math.round(Number(cv) * 1000) / 1000 : cv, unit);
+    if (cv != null) cur = isBin ? (Number(cv) >= 1 ? 'Met' : 'Not met') : F.u(isStat ? F.stat(cv) : cv, unit);
     return {
       name: RD.kpiName(k, AK) || 'Unnamed KPI',
       partial: !!p.partial, partialText: p.partial ? 'Partial, ' + p.n + ' of ' + p.expected : '',
@@ -221,19 +221,16 @@ function gxDetach(doc, pool, gateIds) {
   const gone = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && ids[k.hostId]).map((k) => k.id);
   if (gone.length) KPI.detach(doc, pool, gone);
 }
-function gxLossText(doc, ids, quiet) {
+function gxLoss(doc, ids) {
   const idset = {}; ids.forEach((i) => { idset[i] = 1; });
   const ks = (doc.kpis || []).filter((k) => k && k.hostType === 'stageGate' && idset[k.hostId]);
   const kid = {}; ks.forEach((k) => { kid[k.id] = 1; });
   const nr = (doc.kpiUpdates || []).filter((u) => u && kid[u.kpiId]).length;
   const nl = (doc.stageGateEdges || []).filter((e) => e && (idset[e.fromGate] || idset[e.toGate])).length;
   const nf = (doc.risks || []).filter((r) => r && r.gateId && idset[r.gateId]).length;
-  const parts = quiet && !ks.length ? [] : [F.plural(ks.length, 'target')];
-  if (nr) parts.push(F.plural(nr, 'reading'));
-  if (nl) parts.push(F.plural(nl, 'predecessor link'));
-  if (nf) parts.push(F.plural(nf, 'FMEA gate link'));
-  return F.list(parts);
+  return [[ks.length, 'target'], [nr, 'reading'], [nl, 'predecessor link'], [nf, 'FMEA gate link']];
 }
+function gxLossText(doc, ids, quiet) { return F.list(gxLoss(doc, ids).filter((x, i) => x[0] || (!i && !quiet)).map((x) => F.plural(x[0], x[1]))); }
 
 /* ---------------------------------------------------------------- auto-pass
    Today a gate with no passed date whose discounted readiness is exactly 100 is passed on every render
@@ -278,6 +275,7 @@ function gxHook(C) {
   C.__gxHook = true;
   const orig = C.mutate;
   C.mutate = function (fn, opts) {
+    if (opts && opts.asWas) return orig.call(C, fn, opts);   // Undo puts things back as they were: no gate passes from it (kit/undo.js)
     let before = null, keys = null;
     /* the engine memo for the two gate checks (December 9, claude/performance-audit.md): before the change the data is
        what the last drawing scored, under its stamp; after it D.version has moved on, so the memo starts fresh */
@@ -304,9 +302,10 @@ function gxHook(C) {
 /* plan lock (December 8, mods/plk): a plan edit on a locked objective is refused, with the way it changes instead */
 function gxLockRefuse(C, ctx, objId) { return typeof PLK !== 'undefined' && PLK.refuse(C, objId || ctx.objId, 'gates'); }
 function gxLocked(C, ctx) { return typeof PLK !== 'undefined' && PLK.locked(C, ctx); }
-function gxMutDoc(C, ctx, fn, msg) {
+/* say: the message, or C.mutate's options (UNDO.gone) */
+function gxMutDoc(C, ctx, fn, say) {
   const key = ctx.docKey;
-  return C.mutate((D) => { const doc = D.docs[key]; if (!doc) return false; return fn(doc, D); }, msg ? { msg: msg } : {});
+  return C.mutate((D) => { const doc = D.docs[key]; if (!doc) return false; return fn(doc, D); }, !say ? {} : typeof say === 'string' ? { msg: say } : say);
 }
 /* the edit sheet's fields as stored now; the sheet shows these live until the person edits a field, and
    saving writes only the fields they changed (so a gate that auto-passes, or is un-completed from the
@@ -421,14 +420,15 @@ function gxDeleteGate(C, ctx, gid) {
   const g = gxGate(ctx.doc, gid);
   if (!g) return;
   if (gxLockRefuse(C, ctx, g.objectiveId)) return;
-  C.confirm({
+  const took = UNDO.its(gxLoss(ctx.doc, [gid]));
+  UNDO.ask(C, !took, {
     title: 'Delete this gate?',
-    body: gxLabel(ctx.doc, gid) + ' ' + (g.name || '') + ' is deleted with its ' + gxLossText(ctx.doc, [gid]) + '. ' + gxReadersText(C, ctx.doc, [gid]) +
-      (gxInheritText(C, ctx, ctx.doc, [gid]) ? F.cap(gxInheritText(C, ctx, ctx.doc, [gid])) + '. ' : '') + 'This cannot be undone.',
+    body: gxLabel(ctx.doc, gid) + ' ' + (g.name || '') + ' is deleted with its ' + gxLossText(ctx.doc, [gid], true) + '. ' + gxReadersText(C, ctx.doc, [gid]) +
+      (gxInheritText(C, ctx, ctx.doc, [gid]) ? F.cap(gxInheritText(C, ctx, ctx.doc, [gid])) + '. ' : '') + UNDO.SAY,
     ok: 'Delete gate', danger: true,
     onOk: () => {
       const pool = gxPool(C, ctx);
-      const ok = gxMutDoc(C, ctx, (doc) => { if (!gxGate(doc, gid)) return false; gxDetach(doc, pool, [gid]); gxRemoveGates(doc, [gid]); }, 'Gate deleted.');
+      const ok = gxMutDoc(C, ctx, (doc) => { if (!gxGate(doc, gid)) return false; gxDetach(doc, pool, [gid]); gxRemoveGates(doc, [gid]); }, UNDO.gone(UNDO.q(g.name || gxLabel(ctx.doc, gid)), took, 'gate:' + gid));
       if (ok) {
         const top = C.sheet();
         if (top && top.kind.indexOf('gates.') === 0 && top.data && top.data.id === gid) C.closeAllSheets();
@@ -497,6 +497,7 @@ function gxOpenWs(C, ctx, setId) {
   const s = setId ? (ctx.doc.stageGateSets || []).find((x) => x.id === setId) : null;
   C.openSheet('gates.ws', { id: s ? s.id : '' }, { name: s ? (s.name || '') : '', chained: s ? s.chained !== false : true }, s ? (X, at) => gxOpenWs(X, at(ctx.objId), s.id) : null);
 }
+function gxWsQ(set) { return UNDO.q(set.name || 'Unnamed workstream'); }
 function gxDelWs(C, ctx, setId, stacked) {
   if (!C.guard()) return;
   const doc = ctx.doc;
@@ -506,15 +507,8 @@ function gxDelWs(C, ctx, setId, stacked) {
   const gates = gxGatesOf(doc, set.objectiveId).filter((g) => g.setId === setId);
   const others = gxSetsOf(doc, set.objectiveId).filter((s) => s.id !== setId);
   if (!gates.length) {
-    C.confirm({
-      title: 'Delete workstream?',
-      body: 'Delete ' + (set.name || 'this workstream') + '? It holds no stage-gates, so nothing else changes.',
-      ok: 'Delete workstream', danger: true,
-      onOk: () => {
-        const ok = gxMutDoc(C, ctx, (d) => { d.stageGateSets = (d.stageGateSets || []).filter((s) => s.id !== setId); }, 'Workstream deleted.');
-        if (ok) C.closeAllSheets();
-      }
-    });
+    const ok = gxMutDoc(C, ctx, (d) => { d.stageGateSets = (d.stageGateSets || []).filter((s) => s.id !== setId); }, UNDO.gone(gxWsQ(set), '', 'ws:' + setId));
+    if (ok) C.closeAllSheets();
     return;
   }
   C[stacked ? 'pushSheet' : 'openSheet']('gates.wsdel', { id: setId }, { choice: others.length ? 'move' : 'keep', to: others.length ? others[0].id : '' });
@@ -537,16 +531,16 @@ function gxApplyWsDel(C, ctx) {
     const ok = gxMutDoc(C, ctx, (dd) => {
       gxGatesOf(dd, set.objectiveId).forEach((g) => { if (g.setId === setId) g.setId = to; });
       dd.stageGateSets = (dd.stageGateSets || []).filter((s) => s.id !== setId);
-    }, ids.length ? 'Workstream deleted, ' + F.plural(ids.length, 'gate') + ' moved.' : 'Workstream deleted.');
+    }, Object.assign(UNDO.gone(gxWsQ(set), UNDO.its([[ids.length, 'stage-gate']]), 'ws:' + setId), { msg: gxWsQ(set) + ' deleted.' + (ids.length ? ' ' + F.cap(UNDO.its([[ids.length, 'stage-gate']])) + (ids.length === 1 ? ' is' : ' are') + ' in ' + gxWsQ(others.find((s) => s.id === to)) + ' now.' : '') }));
     if (ok) C.closeAllSheets();
     return;
   }
-  const pool = gxPool(C, ctx);
+  const pool = gxPool(C, ctx), took = UNDO.its([[ids.length, 'stage-gate']].concat(gxLoss(doc, ids)));
   const ok = gxMutDoc(C, ctx, (dd) => {
     gxDetach(dd, pool, ids);
     gxRemoveGates(dd, ids);
     dd.stageGateSets = (dd.stageGateSets || []).filter((s) => s.id !== setId);
-  }, 'Workstream and ' + F.plural(ids.length, 'stage-gate') + ' deleted.');
+  }, UNDO.gone(gxWsQ(set), took, 'ws:' + setId));
   if (ok) C.closeAllSheets();
 }
 function gxMoveWs(C, ctx, setId, toId, delta) {
@@ -1017,11 +1011,11 @@ function gxClearPlan(C, ctx) {
   const objId = ctx.objId;
   C.ask({
     title: 'Clear the revised plan?',
-    body: 'This discards the revised plan and its tracking for this objective. The re-committed dates stay on the gates, but the original-to-new tracking and the re-committed tags go. This cannot be undone.',
+    body: 'This discards the revised plan and its tracking for this objective. The re-committed dates stay on the gates, but the original-to-new tracking and the re-committed tags go. ' + UNDO.SAY,
     label: 'Type CLEAR to confirm', placeholder: 'CLEAR', ok: 'Clear plan',
     onOk: (v) => {
       if (gxTxt(v) !== 'CLEAR') return 'Type CLEAR to confirm.';
-      gxMutDoc(C, ctx, (doc) => { doc.catchupPlans = (doc.catchupPlans || []).filter((p) => p.objectiveId !== objId); }, 'Revised plan cleared.');
+      gxMutDoc(C, ctx, (doc) => { doc.catchupPlans = (doc.catchupPlans || []).filter((p) => p.objectiveId !== objId); }, { msg: 'Revised plan cleared.', undo: { back: 'The revised plan is back.' } });
       return '';
     }
   });
@@ -1395,7 +1389,7 @@ function gxSheetEdit(C, ctx, sh) {
         const n0 = (dd.stageGateEdges || []).length;
         dd.stageGateEdges = (dd.stageGateEdges || []).filter((x) => !(x.fromGate === e.fromGate && x.toGate === g.id));
         if (dd.stageGateEdges.length === n0) return false;
-      }, 'Predecessor removed.')
+      }, UNDO.gone('Predecessor ' + (pg ? gxLabel(doc, pg.id) : e.fromGate), '', 'gate:' + g.id, 'removed'))
     };
   });
   base.noPreds = !edges.length;
@@ -1580,7 +1574,7 @@ function gxSheetWsDel(C, ctx, sh) {
     moveLabel: 'Move ' + (n === 1 ? 'it' : 'them') + ' to',
     delLabel: 'Delete ' + (n === 1 ? 'it' : 'them') + ' with the workstream',
     lossText: 'Their ' + gxLossText(doc, ids) + ' go too. ' + gxReadersText(C, doc, ids) +
-      (gxInheritText(C, ctx, doc, ids) ? F.cap(gxInheritText(C, ctx, doc, ids)).replace(' its targets', ' their targets') + '. ' : '') + 'This cannot be undone.',
+      (gxInheritText(C, ctx, doc, ids) ? F.cap(gxInheritText(C, ctx, doc, ids)).replace(' its targets', ' their targets') + '. ' : '') + UNDO.SAY,
     to: d.to || (others[0] ? others[0].id : ''), onTo: (e) => C.setDraft({ to: e && e.target ? e.target.value : '', choice: 'move' }),
     opts: others.map((s) => ({ v: s.id, label: s.name || 'Unnamed workstream' })),
     goCls: choice === 'keep' ? 'btn pri' : 'btn danger solid',

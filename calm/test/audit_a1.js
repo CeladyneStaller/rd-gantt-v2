@@ -848,7 +848,7 @@ s.step('F4 delete a key result: confirms, then removes it with its KPIs and thei
   s.ok(!doc().keyResults.some((k) => k.id === kr.id), 'key result gone');
   s.eq('its KPIs gone', doc().kpis.filter((x) => kids.indexOf(x.id) >= 0).length, 0);
   s.eq('their readings gone', doc().kpiUpdates.filter((u) => kids.indexOf(u.kpiId) >= 0).length, 0);
-  s.ok(hasToast('Key result deleted.'), 'toast');
+  s.ok(/^“.*” deleted, with its /.test(s.toasts().slice(-1)[0]), 'toast: ' + s.toasts());
 });
 s.step('F5 KR editor KPI list: add, edit / done, remove (never the last), name fallback, types, borrow, target', () => {
   fresh();
@@ -1222,7 +1222,7 @@ s.step('G4 blank clears the KPI\'s own readings (one at once; several after a co
   s.ok(s.c.state.dlg && s.c.state.dlg.title === 'Clear ' + n + ' readings?', 'several readings: asks first (today: armed, Enter again)');
   s.click('Clear readings');
   s.eq('all own readings gone', own(), 0);
-  s.ok(toasts().some((x) => x.indexOf('Cleared ' + n + ' readings.') === 0), 'toast "Cleared N readings."');
+  s.ok(s.toasts().some((x) => x.indexOf(n + ' readings cleared from “' + nm) === 0), 'toast "N readings cleared": ' + s.toasts());
   /* exactly one reading clears at once */
   s.click('Post a reading for ' + nm, SH());
   s.type('New value for ' + nm, '3');
@@ -1285,14 +1285,12 @@ s.step('G5 statistical sample: statistic over the current batch, partial block, 
   s.ok(nb.batch && nb.batch !== latest, 'a fresh batch id');
   s.eq('the statistic restarts from it', dr().statLine.indexOf('= ' + withU('1.7', stat === 'cv' ? '%' : (RD.kpiUnit(k, pool()) || ''))) > 0, true);
   s.eq('older readings are marked earlier batch', dr().rows.filter((r) => r.stale).length, reads.length + 1);
-  /* remove asks once, then removes */
+  /* one click removes it, and Undo is there for ten seconds (December 25, N-7) */
   const nBefore = doc().kpiUpdates.length;
   const first = dr().rows[0];
   s.click(first.rmAria);
-  s.eq('first click arms', doc().kpiUpdates.length, nBefore);
-  s.click('Confirm removing ' + first.v.split(' ')[0]);
-  s.eq('second click removes', doc().kpiUpdates.length, nBefore - 1);
-  s.ok(hasToast('Reading removed.'), 'toast');
+  s.eq('one click removes', doc().kpiUpdates.length, nBefore - 1);
+  s.ok(s.toasts().slice(-1)[0] === 'Reading of ' + first.v.replace(/\u00a0/g, ' ') + ' removed.', 'toast: ' + s.toasts());
   /* a started batch is dropped when the drawer closes before a reading claims it */
   s.click('Start a new batch');
   s.click('Close readings');
@@ -1328,7 +1326,7 @@ if (EXEC) {
     s.click('Show where the imported readings of ' + nm + ' came from');
     const n = doc().kpiUpdates.filter((u) => u.kpiId === k.id && u.src && u.src.portal === 'analysis').length;
     s.expect(n > 1 ? 'Imported from analysis, ' + n + ' readings' : 'Imported from analysis');
-    s.expect(imp.src.bucket + ', ' + imp.src.key);
+    s.expect(RD.ANALYSIS_METRICS[imp.src.bucket][0] + ', ' + imp.src.key);   // by its name since December 26
     s.expect(imp.src.job_id);
     s.render(); s.render();
     s.ok(s.see(imp.src.job_id), 'stays open across re-renders');
@@ -1509,16 +1507,15 @@ s.step('G10 a definer with members cannot be deleted; unlink keeps what the row 
   const after = doc().kpis.find((k) => k.id === mem.id);
   s.eq('unlink keeps what the row showed (today\'s unlinkKpi)', { name: after.name, direction: after.direction, unit: after.unit, target: after.target }, shown);
   s.eq('detached', [after.linkParent, after.groupId, after.isDefiner], [null, null, true]);
-  s.ok(hasToast('Unlinked.'), 'toast');
+  s.ok(/^“.*” unlinked\.$/.test(s.toasts().slice(-1)[0]), 'toast: ' + s.toasts());
   /* now the definer can go, with its readings */
   const nR = doc().kpiUpdates.filter((u) => u.kpiId === def.id).length;
   s.click('Actions for ' + dn, { within: 'kpi-t:keyResult:' + kr.id });
   s.click('Delete KPI', { within: 'kpi-t:keyResult:' + kr.id });
-  s.ok(s.c.state.dlg && s.c.state.dlg.body.indexOf(nR ? 'Its ' + nR + ' reading' : 'no readings') >= 0, 'confirm says what is lost');
-  s.click('Delete KPI', { within: 'Delete “' + dn + '”?' });
+  if (nR) { s.ok(s.c.state.dlg.body.indexOf('Its ' + nR + ' reading') >= 0, 'confirm says what is lost'); s.click('Delete KPI', { within: 'Delete “' + dn + '”?' }); } else s.eq('no readings to lose: nothing asked', s.c.state.dlg, null);
   s.ok(!doc().kpis.some((k) => k.id === def.id), 'deleted');
   s.eq('its readings deleted', doc().kpiUpdates.filter((u) => u.kpiId === def.id).length, 0);
-  s.ok(hasToast('KPI deleted.'), 'toast');
+  s.ok(s.toasts().slice(-1)[0].indexOf('“' + dn + '” deleted') === 0, 'toast: ' + s.toasts());
 });
 s.step('G11 target sheet: types, statistics, borrowing, direction incl. range (min/max and average ± %), validation, save like today', () => {
   fresh();
@@ -1637,7 +1634,10 @@ s.step('G13 draft targets through the Add stage-gate sheet: pushed over it, the 
 if (EXEC) {
   const hostReads = (host) => doc().kpis.filter((k) => k.hostType === host.type && k.hostId === host.id).map((k) => ({ id: k.id, source_kpi_gid: k.id }));
   const openCd = (krTagLabel) => { goTab('Key results'); s.click('Actions for ' + krTagLabel); s.click('Connect data', { within: 'Actions for ' + krTagLabel }); };
-  s.step('H1 Connect data on a key result: loading, currently connected rebuilt from readings, last 5 samples', () => {
+  /* by KPI, by type of cell and with a unit since December 26 (claude/portal-connection.md): what connects, and what Apply writes, is as it was */
+  const PC = ' (Electrolyzer pol curve)', EI = ' (Electrolyzer EIS)', find1 = { within: 'Find data' };
+  const conRows = () => [].concat(...s.vals.kpi.cd.kpis.map((k) => k.rows)), ofType = (idx, t) => Object.assign({}, idx, { runs: idx.runs.map((r) => Object.assign({}, r, { Data: r.Data.filter((u) => (RD.analysisType(u.Analysis) || t) === t) })) });
+  s.step('H1 Connect data on a key result: loading, what each KPI reads and its readings rebuilt from the document, last 5 samples', () => {
     fresh();
     const kr = krsOf(doc(), ctx().objId)[0];
     openCd('KR1');
@@ -1646,26 +1646,26 @@ if (EXEC) {
     s.flush(600);
     const idx = s.c.D.analysis;
     const conn = RD.reconstructConnected(hostReads({ type: 'keyResult', id: kr.id }), { index: idx, kpis: poolOracle(), execDocs: ctx().em, experiment: null });
-    const cd = s.vals.kpi.cd;
-    s.eq('connected sample groups', cd.connGroups.map((g) => [g.sample, g.rows.length]), conn.samples.map((g) => [g.sample || '(unknown sample)', g.readings.length]));
-    s.eq('orphans under "Source removed from the index"', cd.orphans.length, conn.orphans.length);
-    const nRead = conn.samples.reduce((a, g) => a + g.readings.length, 0) + conn.orphans.length, nSamp = conn.samples.length + (conn.orphans.length ? 1 : 0);
-    s.eq('summary', cd.connSum, nSamp + ' sample' + (nSamp === 1 ? '' : 's') + ', ' + nRead + ' reading' + (nRead === 1 ? '' : 's'));
-    s.ok(cd.connGroups.every((g) => g.rows.every((r) => r.on)), 'connected readings start ticked');
-    s.eq('no filter: last 5 samples', [cd.listLabel, cd.samples.map((x) => x.name)], ['Last 5 samples', RD.analysisRecentSamples(idx, 5).map((x) => x.sample)]);
-    s.eq('footer with nothing changed', [cd.count, cd.applyLabel, cd.applyOff], [(nRead - conn.orphans.length) + ' connected, 0 new', 'Apply changes', true]);
+    const cd = s.vals.kpi.cd, all = [].concat(...conn.samples.map((g) => g.readings));
+    s.eq('every connected reading, under its KPI', cd.kpis.map((k) => k.rows.filter((r) => !r.hasGone).length), cd.kpis.map((k) => all.filter((r) => (r.target || r.krId) === k.id).length));
+    s.eq('those the portal no longer has say so', conRows().filter((r) => r.hasGone).length, conn.orphans.length);
+    s.eq('what each reads now', cd.kpis.map((k) => k.now), cd.kpis.map((k) => { const x = doc().kpis.find((y) => y.id === k.id); return fmtN(Math.round(RD.effectiveValue(x, poolOracle(), ctx().em) * 1000) / 1000) + ' ' + x.unit; }));
+    s.ok(conRows().every((r) => r.on), 'connected readings start ticked');
+    s.eq('no filter: the last 5 of the type connected', [cd.listLabel, cd.samples.map((x) => x.name)], ['The last 5 electrolyzer samples', RD.analysisRecentSamples(ofType(idx, 'elx'), 5).map((x) => x.sample)]);
+    s.eq('footer with nothing changed', [cd.count, cd.applyLabel, cd.applyOff], [all.length + ' connected, 0 new', 'Apply changes', true]);
   });
   s.step('H2 filters: analysis, sample match mode, temperature, RH, pressure', () => {
     const idx = s.c.D.analysis;
     const f0 = { analysis: '', name: '', nameMode: 'contains', T_C: null, RH_pct: null, P_value: null, P_unit: '' };
-    const check = (label, f) => { const want = RD.analysisSearch(idx, Object.assign({}, f0, f)).map((x) => x.sample); s.eq(label, [s.vals.kpi.cd.listLabel, s.vals.kpi.cd.samples.map((x) => x.name)], [want.length + ' sample' + (want.length === 1 ? '' : 's') + ' match', want]); return want; };
-    s.type('Analysis', 'eis', { within: 'Find data' });
-    check('analysis = eis', { analysis: 'eis' });
+    const check = (label, f) => { const want = RD.analysisSearch(idx, Object.assign({}, f0, f)).map((x) => x.sample); s.eq(label, [s.vals.kpi.cd.listLabel, s.vals.kpi.cd.samples.map((x) => x.name)], [want.length + ' sample' + (want.length === 1 ? ' matches' : 's match'), want]); return want; };
+    s.click('Both', { within: 'Type of cell' });
+    s.type('Analysis', 'elx_eis', { within: 'Find data' });
+    check('analysis = elx_eis', { analysis: 'elx_eis' });
     s.type('Sample name', 'TS10-B2-C0');
     s.type('How the sample name matches', 'starts');
-    check('starts with TS10-B2-C0', { analysis: 'eis', name: 'TS10-B2-C0', nameMode: 'starts' });
+    check('starts with TS10-B2-C0', { analysis: 'elx_eis', name: 'TS10-B2-C0', nameMode: 'starts' });
     s.type('Temp (°C)', '25');
-    const none = check('25 °C', { analysis: 'eis', name: 'TS10-B2-C0', nameMode: 'starts', T_C: 25 });
+    const none = check('25 °C', { analysis: 'elx_eis', name: 'TS10-B2-C0', nameMode: 'starts', T_C: 25 });
     s.ok(!none.length && s.see('No samples match those filters.'), 'empty message');
     s.click('Clear filters');
     s.type('RH (%)', '20');
@@ -1674,54 +1674,47 @@ if (EXEC) {
     s.type('Pressure', '150 kPa');
     check('pressure 150 kPa (number plus unit)', { P_value: 150, P_unit: 'kPa' });
     s.click('Clear filters');
-    s.eq('cleared: last 5 again', s.vals.kpi.cd.listLabel, 'Last 5 samples');
+    s.eq('cleared: last 5 again', [s.vals.kpi.cd.listLabel, s.vals.kpi.cd.samples.map((x) => x.name)], ['The last 5 samples', RD.analysisRecentSamples(idx, 5).map((x) => x.sample)]);
   });
-  s.step('H3 pick, target guess, scale with "was", unit warning; Apply writes today\'s readings with provenance in one batch', () => {
+  s.step('H3 pick, the KPI a value means, the KPI’s unit, a unit that doesn’t convert; Apply writes today\'s readings with provenance in one batch', () => {
     const kr = krsOf(doc(), ctx().objId)[0];
     const kV = doc().kpis.find((k) => k.hostType === 'keyResult' && k.hostId === kr.id && /voltage/i.test(k.name));
     const kH = doc().kpis.find((k) => k.hostType === 'keyResult' && k.hostId === kr.id && /resistance/i.test(k.name));
-    const sm = 'TS10-B2-C05';
+    const sm = 'TS10-B2-C05', cell = (key) => s.vals.kpi.cd.samples.find((x) => x.name === sm).unitList.reduce((a, u) => a.concat(u.rows), []).find((r) => r.key === key);
     s.click('~' + sm, { within: 'cd-sample:' + sm });
-    s.check('Import V @ 2 A/cm² from ' + sm + ' (polcurve)', true);
-    const vrow = () => s.vals.kpi.cd.samples.find((x) => x.name === sm).unitList.reduce((a, u) => a.concat(u.rows), []).find((r) => r.key === 'V @ 2 A/cm²');
-    s.eq('no matching KPI name: "+ Create a new KPI" is the guess (today\'s cdGuessTarget)', vrow().tv, '__new__');
-    s.ok(vrow().topts.some((o) => o.v === '__new__' && o.label === '+ Create a new KPI'), 'create option offered for a key result');
-    s.type('Import V @ 2 A/cm² from ' + sm + ' (polcurve) into', kV.id);
+    s.check('Import V @ 2 A/cm² from ' + sm + PC, true);
+    s.eq('the KPI whose name and unit mean it', cell('V @ 2 A/cm²').tv, kV.id);
+    s.eq('one nothing here means: "+ Create a new KPI"', cell('V @ 1 A/cm²').tv, '__new__');
+    s.ok(cell('V @ 2 A/cm²').topts.some((o) => o.v === '__new__' && o.label === '+ Create a new KPI'), 'create option offered for a key result');
     s.click('~' + sm, { within: 'cd-sample:' + sm });
     s.click('~' + sm, { within: 'cd-sample:' + sm });
-    s.check('Import HFR from ' + sm + ' (eis)', true);
-    s.type('Import HFR from ' + sm + ' (eis) into', kH.id);
-    const hrow = () => s.vals.kpi.cd.samples.find((x) => x.name === sm).unitList.reduce((a, u) => a.concat(u.rows), []).find((r) => r.key === 'HFR');
-    const kUnit = RD.analysisKeyUnit('HFR');
-    if (kUnit && kUnit !== kH.unit) s.eq('unit warning', hrow().warn, 'Unit differs (the target uses ' + kH.unit + '). Scale it if needed.');
-    s.type('Scale HFR from ' + sm + ' (eis)', '1000');
-    s.eq('scaled value with "was"', [hrow().shown, hrow().was], [fmtN(0.071 * 1000), 'was 0.071']);
-    const conn = s.vals.kpi.cd.connGroups.reduce((a, g) => a + g.rows.length, 0);
-    s.eq('footer counts', s.vals.kpi.cd.count, conn + ' connected, 2 new');
+    s.check('Import HFR from ' + sm + EI, true);
+    s.eq('a resistance is stored in Ω·cm² and comes in the KPI’s unit', [cell('HFR').tv, cell('HFR').shown, cell('HFR').unit, cell('HFR').warn], [kH.id, fmtN(0.071 * 1000), kH.unit, '']);
+    s.type('Import HFR from ' + sm + EI + ' into', kV.id); s.eq('a unit it doesn’t convert to', cell('HFR').warn, 'It’s in mΩ·cm², and this KPI is in ' + kV.unit + '. They don’t convert.'); s.type('Import HFR from ' + sm + EI + ' into', kH.id);
+    s.eq('footer counts', s.vals.kpi.cd.count, conRows().filter((r) => !r.hasGone).length + ' connected, 2 new');
     const n0 = doc().kpiUpdates.length;
     s.click('Apply changes');
     s.ok(hasToast('2 readings added.'), 'message: ' + lastToast());
     const ups = doc().kpiUpdates.slice(n0);
     s.eq('two readings', ups.map((u) => [u.kpiId, u.value]), [[kV.id, 1.8], [kH.id, 71]]);
     s.ok(ups[0].batch && ups[0].batch === ups[1].batch, 'one batch id for the whole import');
-    const run = s.c.D.analysis.runs.find((r) => r.sample_name === sm && r.Data[0].Analysis === 'eis');
+    const run = s.c.D.analysis.runs.find((r) => r.sample_name === sm && r.Data[0].Analysis === 'elx_eis');
     s.eq('timestamp is the run time', ups[1].timestamp, Date.parse(run.timestamp));
-    s.eq('provenance like today', [ups[1].src.portal, ups[1].src.job_id, ups[1].src.bin_id, ups[1].src.sample, ups[1].src.bucket, ups[1].src.key, ups[1].src.run_t, ups[1].src.scale, ups[1].src.value_raw], ['analysis', run.job_id, run.bin_id, sm, 'eis', 'HFR', run.timestamp, 1000, 0.071]);
+    s.eq('provenance like today', [ups[1].src.portal, ups[1].src.job_id, ups[1].src.bin_id, ups[1].src.sample, ups[1].src.bucket, ups[1].src.key, ups[1].src.run_t, ups[1].src.scale, ups[1].src.value_raw], ['analysis', run.job_id, run.bin_id, sm, 'elx_eis', 'HFR', run.timestamp, 1000, 0.071]);
     s.ok(typeof ups[1].src.imported_t === 'string' && ups[1].src.imported_t.length > 10, 'imported time');
     /* the same values again are skipped as already connected */
     openCd('KR1'); s.flush(600);
     s.click('~' + sm, { within: 'cd-sample:' + sm });
-    s.check('Import V @ 2 A/cm² from ' + sm + ' (polcurve)', true);
-    s.type('Import V @ 2 A/cm² from ' + sm + ' (polcurve) into', kV.id);
+    s.check('Import V @ 2 A/cm² from ' + sm + PC, true);
     const n1 = doc().kpiUpdates.length;
     s.click('Apply changes');
     s.eq('duplicate skipped', doc().kpiUpdates.length, n1);
     s.ok(hasToast('1 already connected.'), 'message: ' + lastToast());
   });
-  s.step('H4 untick a connected reading to remove it; re-target moves it; "+ Create a new KPI" makes one statistical KPI per key', () => {
+  s.step('H4 untick a connected reading to remove it; re-target moves it; "+ Create a new KPI" makes one statistical KPI per value', () => {
     const kr = krsOf(doc(), ctx().objId)[0];
     openCd('KR1'); s.flush(600);
-    const g = s.vals.kpi.cd.connGroups[0], r0 = g.rows[0];
+    const r0 = conRows()[0];
     s.check(r0.aria, false);
     s.ok(/, 1 to remove$/.test(s.vals.kpi.cd.count), 'footer: 1 to remove');
     const n0 = doc().kpiUpdates.length;
@@ -1730,7 +1723,7 @@ if (EXEC) {
     s.ok(hasToast('1 removed.'), 'message: ' + lastToast());
     /* re-target: still ticked, another KPI chosen -> the old reading goes, a new one lands on the chosen KPI */
     openCd('KR1'); s.flush(600);
-    const r1 = s.vals.kpi.cd.connGroups[0].rows[0];
+    const r1 = conRows()[0];
     const from = r1.tv;
     const to = r1.topts.map((o) => o.v).find((v) => v !== from && v !== '__new__');
     s.type(r1.taria, to);
@@ -1745,12 +1738,12 @@ if (EXEC) {
     s.type('How the sample name matches', 'starts');
     ['TS10-B2-C01', 'TS10-B2-C02'].forEach((sm) => {
       s.click('~' + sm, { within: 'cd-sample:' + sm });
-      s.check('Import OCV from ' + sm + ' (polcurve)', true);
+      s.check('Import V @ 1 A/cm² from ' + sm + PC, true);
     });
     const nk = doc().kpis.length;
     s.click('Apply changes');
     const made = doc().kpis.slice(nk);
-    s.eq('one new statistical KPI named after the key', made.map((k) => [k.name, k.targetType, k.hostType, k.hostId, k.direction, k.target]), [['OCV', 'statistical', 'keyResult', kr.id, 'up', null]]);
+    s.eq('one new statistical KPI named after the value, in its unit, lower as better on an electrolyzer', made.map((k) => [k.name, k.unit, k.targetType, k.hostType, k.hostId, k.direction, k.target]), [['V @ 1 A/cm²', 'V', 'statistical', 'keyResult', kr.id, 'down', null]]);
     s.eq('holding both values', doc().kpiUpdates.filter((u) => u.kpiId === made[0].id).length, 2);
   });
   s.step('H5 Connect data on a gate, and the index errors (offline, unreadable)', () => {

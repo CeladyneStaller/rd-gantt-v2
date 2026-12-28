@@ -165,9 +165,9 @@ const ACT = {
   /* where that change stands now: gone (what it was on isn't there), here (what was deleted is back), back (it is as it was
      already), same (nobody has changed it since), text (what it is now), locked (its plan's lock covers it) */
   now(C, e, l) {
-    const d = SAFE.docOf(C, e.doc), locked = () => SAFE.locks(C, e.doc, l.gone ? l.x.path : l.x.paths[0].path, (doc) => ACT.undone(doc, e, l));
+    const d = SAFE.docOf(C, e.doc), locked = () => SAFE.locks(C, e.doc, l.gone ? l.x.path : l.x.paths[0].path, (doc) => ACT.undone(C, doc, e, l));
     if (!d) return { gone: true };
-    if (l.gone) return MERGE.get(d, l.x.path) !== undefined ? { here: true } : { same: true, locked: locked() };
+    if (l.gone) return !actHolds(d, l) ? { gone: true } : actIsBack(C, e, l, d) ? { here: true } : { same: true, locked: locked() };
     const ps = l.x.paths.map((p) => ({ p: p, up: MERGE.get(d, p.path.slice(0, -1)), v: MERGE.get(d, p.path) }));
     if (ps.some((y) => y.up == null)) return { gone: true };
     if (ps.every((y) => MERGE.same(y.v, y.p.from))) return { back: true };
@@ -175,13 +175,17 @@ const ACT = {
     return { same: !y, text: y && y.v !== undefined ? SAFE.textOf(C, d, y.p.path, y.v) || '' : '', locked: locked() };
   },
   /* the document with that change taken back, and nothing else: values where they were, a deleted record with all that went
-     with it, in its old place, on top of whatever was changed since */
-  undone(doc, e, l) {
+     with it, at the end of its list (the part kept doesn't say where in it that was), on top of whatever was changed since.
+     Something new that was given its id keeps it: what comes back gets one of its own (December 25). A KPI's unit takes back what
+     went with it: what it reads of the portal, and, when its numbers converted, the readings typed on it and the KPIs linked to it (December 26) */
+  undone(C, doc, e, l) {
     if (!l.gone) {
       l.x.paths.forEach((p) => { MERGE.put(doc, p.path, p.from); (p.also || []).forEach((y) => MERGE.put(doc, y.path, y.mine)); });
+      const u = actUnit(C, l);
+      if (u) RD.portal.setUnit(RD.withPortfolio(C.D.portfolio, Object.assign({}, C.D.docs, C.D.spec, { [e.doc]: doc })), e.doc, { id: u.id, unit: u.from, from: u.to, keep: u.keep, rest: true });
       return doc;
     }
-    const a = l.part.a, b = l.part.b, out = MERGE.three(b, SAFE.withIt(a, b, l.x.k), doc).value;
+    const a = l.part.a, b = l.part.b, out = MERGE.three(b, MERGE.apart(b, SAFE.withIt(a, b, l.x.k), doc), doc).value;
     if (e.doc === 'orders' && l.x.list === 'orders') {      // it leaves the list of deleted orders
       const id = l.x.path[1], log = out.deleted || {};
       Object.keys(log).forEach((k) => { const o = (log[k].orders || []).filter((y) => y && y.id !== id); if (o.length) log[k].orders = o; else delete log[k]; });
@@ -189,13 +193,13 @@ const ACT = {
     return out;
   },
   putBack(C, e, l) {
-    const it = l.what || l.own || F.cap(l.x.one || 'it'), id = e.doc;
+    const it = l.what || l.own || F.cap(l.x.one || 'it'), id = e.doc, r = l.gone && actReads(l);
     C.setState({ act_ask: '' });
     if (!C.guard()) return false;
     const n = ACT.now(C, e, l);
     if (n.gone || n.here || n.back || n.locked) return false;     // it changed while the question was open
-    const done = C.mutate((D) => { SAFE.setDoc(D, id, ACT.undone(SAFE.docOf(C, id), e, l)); if (id === 'orders') actOrderLog(C, D.orders, l); }, { msg: l.gone ? it + ' is back.' : it + ' is back to how it was.', anyway: true, back: true });
-    if (done) actFollow(C);
+    const done = C.mutate((D) => { SAFE.setDoc(D, id, ACT.undone(C, SAFE.docOf(C, id), e, l)); if (id === 'orders') actOrderLog(C, D.orders, l); }, { msg: r ? r.done : l.gone ? it + ' is back.' : it + ' is back to how it was.', anyway: true, back: true });
+    if (done) C.followSheets();      // the editor the history was opened from takes it in, or saving that editor would undo it
     return done;
   },
 
@@ -218,6 +222,61 @@ const ACT = {
     }, (e) => { r.busy = false; C.bump(); C.toast(actWhy(e).text, 'err'); });
   }
 };
+
+/* the unit a line put on a KPI: { id, from, to, keep: its numbers stayed as they were, in a unit that was mistyped or only reworded };
+   null for a line about anything else */
+function actUnit(C, l) {
+  const at = (f) => l.x.paths.find((p) => p.path.length === 3 && p.path[0] === 'kpis' && p.path[2] === f), u = at('unit'), ends = l.x.paths.filter((p) => p.path[0] === 'kpis' && p.path[2] === 'target');      // its target, or the ends of a range that changed
+  if (!u || !l.part || !u.path[1] || !u.path[1].v) return null;
+  const a = l.part.a, b = l.part.b, id = u.path[1].v, out = (keep) => ({ id: id, from: u.from, to: u.to, keep: keep }), cv = SAFE.converted(C, a, b), x = cv.by(id), near = (p, q) => isFinite(Number(p)) && isFinite(Number(q)) && Math.abs(Number(p) * x - Number(q)) <= Math.abs(Number(q)) * 1e-9;
+  if (!x) return out(true);
+  if (ends.length) return out(!ends.every((t) => t.from != null && t.to != null && near(t.from, t.to)));
+  /* its target isn't said to have changed: it was kept, or it has none, and then what else is in that unit says whether the numbers converted.
+     What it reads of the portal, and the unit an experiment's key read names, are the new one's either way */
+  return out(!MERGE.diff(a, b).some((c) => c.op === 'set' && c.path[c.path.length - 1] !== 'unit' && cv.is(c.path, c.from, c.to) && !(c.path[0] === 'kpiUpdates' && /^UPD-PORT-/.test((c.path[1] || {}).v))));
+}
+
+/* ------------------------------------------------------------ something deleted, brought back */
+/* is what it was on still there? A tile's board, a KPI's key result or gate, a reading's KPI, the two gates of a link */
+function actHolds(d, l) {
+  const p = l.x.path, r = l.x.rec || {}, on = (list, id) => (d[list] || []).some((x) => x && x.id === id);
+  if (l.list === 'kpiUpdates') return on('kpis', r.kpiId);
+  if (l.list === 'kpis' && /^(keyResult|stageGate)$/.test(r.hostType)) return on(r.hostType === 'keyResult' ? 'keyResults' : 'stageGates', r.hostId);
+  if (l.list === 'stageGateEdges') return on('stageGates', r.fromGate) && on('stageGates', r.toGate);
+  return p.length < 3 || MERGE.get(d, p.slice(0, -1)) !== undefined;
+}
+/* is it back already? Ids are given out again, so what stands in its place can be something new. It is the thing itself when it is
+   as it was, under its id or the one it came back with; else the saves since tell, by what they put there; and with nothing kept
+   that tells, its name does (December 25) */
+function actIsBack(C, e, l, d) {
+  const a = l.part.a, b = l.part.b, p = l.x.path, up = p.slice(0, -1), last = p[p.length - 1], key = last.k || '', id = key ? last.v : last;
+  if (l.list === 'kpiUpdates') {
+    const had = (doc, u) => (doc.kpiUpdates || []).some((x) => x && x.id === u.id);
+    return (a.kpiUpdates || []).filter((u) => u && u.kpiId === l.x.rec.kpiId && !had(b, u)).every((u) => had(d, u));
+  }
+  const all = (doc) => { const v = MERGE.get(doc, up); return Array.isArray(v) ? v.map((r) => [r && r[key], r]) : v && typeof v === 'object' ? Object.keys(v).map((k) => [k, v[k]]) : []; };
+  const was = MERGE.get(a, p), bare = (r) => (key && r && typeof r === 'object' ? Object.assign({}, r, { [key]: 0 }) : r), it = (r) => MERGE.same(bare(r), bare(was)), there = all(d);
+  if (there.some((x) => it(x[1]))) return true;
+  const list = (ACT.s(C).of || {}).list || [];
+  let other = false;
+  for (let i = list.indexOf(e) - 1; i >= 0; i--) {
+    for (const q of (list[i].doc === e.doc && list[i].parts) || []) {
+      if (!q.a || !q.b) continue;
+      const had = all(q.a), came = all(q.b).filter((x) => !had.some((y) => y[0] === x[0])), mine = came.find((x) => it(x[1]));
+      if (mine) return there.some((x) => x[0] === mine[0]);      // brought back since; gone again since then, it can come back from here too
+      if (came.some((x) => x[0] === id)) other = true;
+    }
+  }
+  const at = MERGE.get(d, p), name = (r) => (r && (r.statement || r.name || r.text || r.title || r.what || r.problem)) || '';
+  return !other && at !== undefined && name(at) === name(was);
+}
+/* a KPI's readings that went by themselves, in words; null for anything else */
+function actReads(l) {
+  if (l.list !== 'kpiUpdates') return null;
+  const one = l.x.n === 1, it = one ? 'The reading of ' + l.val : F.cap(F.plural(l.x.n, 'reading')) + ' of ' + l.what;
+  return { it: it.charAt(0).toLowerCase() + it.slice(1), done: it + (one ? ' is back.' : ' are back.'), here: one ? 'It’s already back.' : 'They’re already back.', go: one ? 'Bring it back' : 'Bring them back',
+    say: (one ? 'It comes back to ' + l.what + ' with its date and who posted it.' : 'They come back to ' + l.what + ' with their dates and who posted them.') + ' It’s saved as your change.' };
+}
 
 /* ------------------------------------------------------------ small ones */
 /* a moment's day and time where the person is; the sample's are the sample's own */
@@ -243,13 +302,6 @@ function actWhy(e) {
   if (e.status === 403) return { k: 'role', text: d.message || 'Only ' + ACT_OWN + ' see this.' };
   if (e.status === 503 && d.reason === 'off') return { k: 'off', text: 'The broker keeps no history yet: it has no volume to keep it on.' };
   return { k: 'err', text: d.message || 'The broker can’t answer right now. Try again in a minute.' };
-}
-/* the editor the history was opened from takes it in, or saving that editor would undo it. It was this person's own doing,
-   so the editor doesn't say that someone else changed it */
-function actFollow(C) {
-  const had = (C.state.sheets || []).map((s) => Object.keys(s.marks || {}));
-  C.rebaseSheets();
-  C.setState({ sheets: (C.state.sheets || []).map((s, i) => { const mk = {}; Object.keys(s.marks || {}).forEach((k) => { if (s.marks[k].mine || had[i].indexOf(k) >= 0) mk[k] = s.marks[k]; }); return s.marks ? Object.assign({}, s, { marks: mk }) : s; }) });
 }
 /* an order keeps a log of its own: this is in it too */
 function actOrderLog(C, doc, l) {
@@ -351,8 +403,8 @@ function actWords(C, e, p) {
   });
   sw.gone.forEach((x) => {
     if (x.list === 'objectiveState' || x.list === 'commitState' || x.list === 'portal') return;
-    const l = base(x), read = x.list === 'kpiUpdates', log = /^plan(Versions|LockLog)$/.test(x.list);
-    out.push(Object.assign(l, read ? { what: actQ(x.name || x.of), sub: '', text: F.plural(x.n, 'reading') + ' deleted' } : { text: x.one.replace(/ of$/, '') + ' deleted' }, { gone: true, can: !read && !log && !!x.path }));
+    const l = base(x), read = x.list === 'kpiUpdates', log = /^plan(Versions|LockLog)$/.test(x.list), val = read && x.n === 1 ? SAFE.valueText(C, 'value', x.rec.value, kpi(x.rec.kpiId), a, 'value') : '';
+    out.push(Object.assign(l, read ? { what: actQ(x.name || x.of), sub: '', text: val ? 'reading deleted; it was' : F.plural(x.n, 'reading') + ' deleted', val: val } : { text: x.one.replace(/ of$/, '') + ' deleted' }, { gone: true, can: !log && !!x.path }));
   });
   if (e.note && e.note.back) out.forEach((l) => { if (!l.can && l.x && !l.gone && / added$/.test(l.text)) l.text = 'brought back'; });
   return out.map((l) => (actHides(l) && !ORDERS.seesMoney(C) ? Object.assign(l, { val: '', text: F.list((l.labels || []).filter(Boolean)) + (l.labels ? ' changed' : l.text), sub: '', can: false, x: null }) : l));
@@ -362,7 +414,7 @@ function actWords(C, e, p) {
 function actPortal(C, e, p, kpi) {
   const a = p.a, b = p.b, out = [], R = RD.portal, nm = (x) => F.name(x), add = (k, l) => out.push(actLine(e, p.ref + ':port-' + k, Object.assign({ kind: 'krs', obj: p.ref || '' }, l)));
   /* a sample's reading is known by its id; the broker keeps some of them by id and value alone (activity_store.py) */
-  const nameIn = (u) => (u.src && u.src.sample) || String(u.id).slice(('UPD-PORT-' + u.kpiId + '-').length), reads = (d) => { const o = {}; (d.kpiUpdates || []).forEach((u) => { if (u && /^UPD-PORT-/.test(String(u.id))) (o[u.kpiId] = o[u.kpiId] || []).push(u); }); return o; }, was = reads(a), is = reads(b), key = (l) => l.map((u) => u.id + u.value).sort().join();
+  const nameIn = (u) => (u.src && u.src.sample) || String(u.id).slice(('UPD-PORT-' + u.kpiId + '-').length), reads = (d) => { const o = {}; (d.kpiUpdates || []).forEach((u) => { if (u && /^UPD-PORT-/.test(String(u.id))) (o[u.kpiId] = o[u.kpiId] || []).push(u); }); return o; }, was = reads(a), is = reads(b);
   Object.keys(Object.assign({}, b.portal, a.portal)).forEach((id) => {
     const x = (a.portal || {})[id] || null, y = (b.portal || {})[id] || null, on = (r) => !!(r && r.on), put = (k, text, val, sub) => add(id + k, { what: 'Samples', text: text, val: val || '', sub: sub || '', obj: id });
     if (on(y) && !on(x)) put('on', 'come from the Analysis Portal now:', R.modeWord(y.mode).toLowerCase(), F.cap(R.ruleText(y, nm)));
@@ -371,15 +423,21 @@ function actPortal(C, e, p, kpi) {
       if (x.mode !== y.mode) put('mode', 'how KPIs get their values from ' + R.modeWord(x.mode).toLowerCase() + ' to', R.modeWord(y.mode).toLowerCase());
       if (!MERGE.same(x.people || [], y.people || [])) put('who', 'whose samples count from ' + R.peopleText(x.people, nm) + ' to', R.peopleText(y.people, nm));
       if (!MERGE.same(x.build || [], y.build || [])) put('build', 'cell build from ' + (R.buildText(x.build) || 'any') + ' to', R.buildText(y.build) || 'any');
-      if ((x.pin || '') !== (y.pin || '')) add(id + 'pin', y.pin ? { what: y.pin, text: 'pinned: every KPI reads it', obj: id } : { what: x.pin, text: 'no longer pinned', obj: id });
+      /* one sample pinned, or one of each type of cell, for the KPIs that read that type (December 26) */
+      const px = R.pins(x), py = R.pins(y), ty = {}, ks = (((C.D.docs || {})[e.doc] || {}).kpis || b.kpis || []).filter((k) => k && k.objectiveId === id && k.follow && k.hostType === 'keyResult');
+      ks.forEach((k) => { ty[RD.analysisType(k.follow.a) || 'fc'] = 1; });
+      py.forEach((n) => { if (px.indexOf(n) < 0) add(id + 'pin-' + n, { what: n, text: Object.keys(ty).length > 1 ? 'pinned: the KPIs on its type of cell read it' : 'pinned: every KPI reads it', obj: id }); });
+      px.forEach((n) => { if (py.indexOf(n) < 0 && !(py.length && px.length === 1 && py.length === 1)) add(id + 'unpin-' + n, { what: n, text: 'no longer pinned', obj: id }); });      // another in its place says it already
     }
     const l0 = (x && x.left) || {}, l1 = (y && y.left) || {};
     Object.keys(l1).forEach((s) => { if (!l0[s]) add(id + 'l-' + s, { what: s, text: 'left out', sub: l1[s].why ? actQ(l1[s].why) : '', obj: id }); });
     Object.keys(l0).forEach((s) => { if (!l1[s] && y) add(id + 'b-' + s, { what: s, text: 'counts again', obj: id }); });
   });
+  /* what it reads is the same: the same samples with the same values, in the new unit when that changed */
+  const cv = SAFE.converted(C, a, b), alike = (l, m) => l.length === m.length && m.every((u) => l.some((z) => z.id === u.id && Math.abs(Number(z.value) - Number(u.value)) <= Math.abs(Number(u.value)) * 1e-9));
   Object.keys(Object.assign({}, was, is)).forEach((id) => {
-    const x = was[id] || [], y = is[id] || [], k = (b.kpis || []).find((z) => z && z.id === id);
-    if (!k || key(x) === key(y) || (!y.length && (b.kpiUpdates || []).some((u) => u && u.kpiId === id && /^UPD-KEPT-/.test(String(u.id))))) return;   // its KPI went, or it is typed by hand again: that is said by itself
+    const q = cv.by(id) || 1, x = (was[id] || []).map((u) => Object.assign({}, u, { value: Number(u.value) * q })), y = is[id] || [], k = (b.kpis || []).find((z) => z && z.id === id);
+    if (!k || alike(x, y) || (!y.length && (b.kpiUpdates || []).some((u) => u && u.kpiId === id && /^UPD-KEPT-/.test(String(u.id))))) return;   // its KPI went, or it is typed by hand again: that is said by itself
     const val = (v) => SAFE.valueText(C, 'value', v, k, b, 'value'), stat = k.targetType === 'statistical', of = (l) => (stat ? RD.computeStat(k.statistic || 'average', l.map((u) => Number(u.value))) : l[0] && Number(l[0].value));
     const names = (l) => l.map(nameIn), came = names(y).filter((s) => names(x).indexOf(s) < 0), left = names(x).filter((s) => names(y).indexOf(s) < 0), some = (l) => l.slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '');
     add('k-' + id, { what: actQ(SAFE.kpiName(C, k, b) || 'A KPI'), item: k.hostId || '', obj: k.objectiveId || p.ref || '', auto: true, kind: k.hostType === 'stageGate' ? 'gates' : 'krs', text: y.length ? 'reads' : 'reads no sample any more', val: y.length && !(p.some || []).some((z) => z === id) ? val(Number(Number(of(y)).toPrecision(4))) : '',
@@ -414,16 +472,16 @@ function actGroups(C, list, lineVM) {
 function actCopy(C, e) { const m = /^(\d{4}-\d{2}-\d{2})/.exec((e.note || {}).copy || ''); return m ? F.dayAuto(F.fromIso(m[1]), C.D.today) : 'an earlier night'; }
 function actLineVM(C, e, l, self) {
   const own = !!self && l.what === self, S = C.state, asking = S.act_ask === l.k, can = !!l.can && ACT.writes(C, e.doc, l), n = asking ? ACT.now(C, e, l) : null, p = l.x && l.x.parts && l.x.parts.length === 1 ? l.x.parts[0] : null;
-  const to = l.gone || !p || !p.from ? '' : actBare(p.from), it = l.what || self || '', no = !!n && (n.gone || n.here || n.back || n.locked);
+  const to = l.gone || !p || !p.from ? '' : actBare(p.from), it = l.what || self || '', r = l.gone && can ? actReads(l) : null, no = !!n && (n.gone || n.here || n.back || n.locked);
   return {
     k: l.k, what: own ? '' : l.what, text: own ? F.cap(l.text) : l.text, val: l.val, hasVal: !!l.val, vcls: actShort(l.val), sub: own ? '' : l.sub, hasSub: !own && !!l.sub, cls: 'act-l' + (asking ? ' on' : '') + (l.auto ? ' auto' : ''), hasWhat: !own && !!l.what,
-    can: can && !asking, back: l.gone ? 'Bring back' : 'Put back', backAria: (l.gone ? 'Bring back ' : 'Put back ') + it,
+    can: can && !asking, back: l.gone ? 'Bring back' : 'Put back', backAria: (l.gone ? 'Bring back ' : 'Put back ') + (r ? r.it : it),
     hasCmp: !!l.plan && !!l.obj && !!MODS.plk && APP !== 'orders', cmp: () => C.pushSheet('plk.hist', { objId: l.obj }, {}),
     ask: () => C.setState({ act_ask: l.k }), asking: asking && can,
-    say: !asking ? '' : n.locked ? 'Its plan is locked, so this goes through a revision of the plan.' : n.here ? 'It’s already back.' : n.gone ? 'What it was on isn’t there any more.' : n.back ? 'It’s already back to how it was.'
-      : l.gone ? it + (l.x.list === 'orders' ? ' comes back with its lines, steps, shipments and payments. What it had in Execution comes back from its objective’s own activity. It’s saved as your change.' : ' comes back with everything it had. It’s saved as your change.')
+    say: !asking ? '' : n.locked ? 'Its plan is locked, so this goes through a revision of the plan.' : n.here ? (r ? r.here : 'It’s already back.') : n.gone ? 'What it was on isn’t there any more.' : n.back ? 'It’s already back to how it was.'
+      : r ? r.say : l.gone ? it + (l.x.list === 'orders' ? ' comes back with its lines, steps, shipments and payments. What it had in Execution comes back from its objective’s own activity. It’s saved as your change.' : ' comes back with everything it had. It’s saved as your change.')
         : (n.same ? '' : 'It has changed again since' + (n.text ? ': it’s ' + n.text + ' now. ' : '. ')) + F.cap(p && p.label ? p.label : 'it') + ' goes back to ' + (p && p.from ? p.from : p && p.from === '' ? 'nothing' : 'how it was') + '. It’s saved as your change.',
-    ok: asking && !no, go: () => ACT.putBack(C, e, l), goLabel: l.gone ? 'Bring it back' : to && to.length < 18 ? 'Put ' + to + ' back' : 'Put it back', no: () => C.setState({ act_ask: '' }), noLabel: no ? 'Close' : 'Cancel'
+    ok: asking && !no, go: () => ACT.putBack(C, e, l), goLabel: r ? r.go : l.gone ? 'Bring it back' : to && to.length < 18 ? 'Put ' + to + ' back' : 'Put it back', no: () => C.setState({ act_ask: '' }), noLabel: no ? 'Close' : 'Cancel'
   };
 }
 function actSince(C, f) { return f.began ? F.dayY(actDay(f.began)) : ''; }

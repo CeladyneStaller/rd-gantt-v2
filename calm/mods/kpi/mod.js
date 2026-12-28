@@ -72,8 +72,6 @@ const KPI = (function () {
     direct: 'Direct mirrors the target metric: the target is always inherited and the reading rolls up.',
     specification: 'Specification measures against the target metric without rolling the reading up.'
   };
-  const CD_SCALES = [['0.001', '÷1000'], ['0.01', '÷100'], ['0.1', '÷10'], ['1', '×1'], ['10', '×10'], ['100', '×100'], ['1000', '×1000']];
-  const CD_BUCKETS = ['polcurve', 'eis', 'crossover', 'ecsa'];
 
   /* ------------------------------------------------------------ formatting */
   function fmtNum(v) {
@@ -84,12 +82,12 @@ const KPI = (function () {
     if (a !== 0 && (a < 0.0001 || a >= 1e12)) return String(x);        // keep tiny / huge values exact
     return x.toLocaleString('en-US', { maximumFractionDigits: 6 });
   }
-  /* statistical values are shown to 3 decimals, as today; a single reading is shown as entered */
+  /* a statistic is shown to three decimals, a small one to three figures (F.stat); a single reading as entered */
   function fmtVal(v, isStat) {
     if (v == null || v === '') return '—';
     const x = Number(v);
     if (!isFinite(x)) return String(v);
-    return fmtNum(isStat ? Math.round(x * 1000) / 1000 : x);
+    return fmtNum(isStat ? F.stat(x) : x);
   }
   function withUnit(s, unit) {
     if (!unit || s === '—' || s === '') return s;
@@ -658,7 +656,7 @@ const KPI = (function () {
     const n = ownReadings(doc, kpiId).filter((x) => x && x.src && x.src.portal === 'analysis').length;
     const rows = [
       { k: 'Sample', v: s.sample || '—' },
-      { k: 'Analysis', v: (s.bucket || '—') + ', ' + (s.key || '—') },
+      { k: 'Analysis', v: ((RD.ANALYSIS_METRICS[s.bucket] || [])[0] || s.bucket || '—') + ', ' + (s.key || '—') },
       { k: 'Condition', v: condText(s.cond) || 'None recorded' },
       { k: 'Run', v: (s.run_t ? isoStamp(s.run_t) : '—') + (s.script ? ', ' + s.script : '') },
       { k: 'Job', v: (s.job_id || '—') + (s.bin_id ? ', bin ' + s.bin_id : '') },
@@ -697,7 +695,6 @@ const KPI = (function () {
     const curBatch = RD.latestBatchId(reads);
     const pp = info.pp;
     const owed = pp.partial ? (pp.expected - pp.n) : 0;
-    const armed = C.state.kpi_rdArm || '';
     const pend = C.state.kpi_rdBatch && C.state.kpi_rdFor === edKey ? C.state.kpi_rdBatch : '';
     const borrowed = src !== k.id;
     const srcK = borrowed ? P.find((x) => x.id === src) : null;
@@ -706,7 +703,7 @@ const KPI = (function () {
     return {
       title: 'Readings for ' + info.name,
       close: () => closeDrawer(C),
-      statLine: statLbl + ' = ' + (computed == null ? '—' : withUnit(fmtNum(Math.round(computed * 1000) / 1000), unit)),
+      statLine: statLbl + ' = ' + (computed == null ? '—' : withUnit(fmtNum(F.stat(computed)), unit)),
       cnt: exp ? n + ' of ' + exp + ' samples' : plural(n, 'reading'),
       cntCls: 'st ' + (complete ? 't-ok' : 't-warn'),
       tgt: 'Target ' + critText(dir, tgt, unit, false), tr: null,   // tr: its value each night, for one that reads other work (mods/pull)
@@ -722,7 +719,6 @@ const KPI = (function () {
       } : null,
       rows: reads.map((u) => {
         const sig = readSig(u);
-        const isArmed = armed === sig;
         const stale = (u.batch != null ? String(u.batch) : '') !== curBatch;
         const v = fmtNum(u.value);
         return {
@@ -731,8 +727,7 @@ const KPI = (function () {
           stale, cls: 'kpi-ditem' + (stale ? ' stale' : ''),
           imported: !!(u.src && u.src.portal === 'analysis' && APP !== 'sales'),
           canRm: editable,
-          rmLabel: isArmed ? 'Confirm' : 'Remove', rmCls: isArmed ? 'btn xs danger solid' : 'btn xs q',
-          rmAria: isArmed ? 'Confirm removing ' + v : 'Remove reading ' + v,
+          rmAria: 'Remove reading ' + v,
           rm: () => removeReading(C, ctx, edKey, sig)
         };
       }),
@@ -752,7 +747,7 @@ const KPI = (function () {
       err: C.state.kpi_rdFor === edKey ? (C.state.kpi_rdErr || '') : '',
       hasErr: !!(C.state.kpi_rdFor === edKey && C.state.kpi_rdErr),
       newBatch: () => {
-        C.setState({ kpi_rdBatch: RD.newBatchId(), kpi_rdFor: edKey, kpi_rdArm: '' });
+        C.setState({ kpi_rdBatch: RD.newBatchId(), kpi_rdFor: edKey });
         C.toast('New batch started. The next reading begins a fresh sample.', 'ok');
       },
       pending: !!pend,
@@ -760,9 +755,9 @@ const KPI = (function () {
     };
   }
   function toggleDrawer(C, edKey, kpiId, open) {
-    C.setState({ kpi_rd: open ? { k: edKey, id: kpiId } : null, kpi_rdv: '', kpi_rdArm: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: open ? edKey : '', kpi_ed: null, menu: '' });
+    C.setState({ kpi_rd: open ? { k: edKey, id: kpiId } : null, kpi_rdv: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: open ? edKey : '', kpi_ed: null, menu: '' });
   }
-  function closeDrawer(C) { C.setState({ kpi_rd: null, kpi_rdv: '', kpi_rdArm: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: '' }); }
+  function closeDrawer(C) { C.setState({ kpi_rd: null, kpi_rdv: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: '' }); }
   function addReading(C, ctx, edKey, kpiId) {
     if (!C.guard()) return;
     const v = String(C.state.kpi_rdFor === edKey ? (C.state.kpi_rdv || '') : '').trim();
@@ -785,18 +780,22 @@ const KPI = (function () {
       if (me(C)) row.by = me(C);
       doc.kpiUpdates.push(row);
     }, { msg: 'Reading added.' });
-    C.setState({ kpi_rdv: '', kpi_rdBatch: '', kpi_rdArm: '', kpi_rdErr: '', kpi_rdFor: edKey });
+    C.setState({ kpi_rdv: '', kpi_rdBatch: '', kpi_rdErr: '', kpi_rdFor: edKey });
   }
   function removeReading(C, ctx, edKey, sig) {
     if (!C.guard()) return;
-    if (C.state.kpi_rdArm !== sig) { C.setState({ kpi_rdArm: sig, kpi_rdFor: edKey }); return; }
+    const u0 = (docOf(C, ctx).kpiUpdates || []).find((u) => readSig(u) === sig);
     C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const i = (doc.kpiUpdates || []).findIndex((u) => readSig(u) === sig);
       if (i < 0 || doc.kpiUpdates[i].calc || (doc.kpiUpdates[i].src && doc.kpiUpdates[i].src.follow)) return false;   // a worked-out reading follows its sizes, a sample's follows the portal
       doc.kpiUpdates.splice(i, 1);
-    }, { msg: 'Reading removed.' });
-    C.setState({ kpi_rdArm: '' });
+    }, UNDO.gone(u0 ? readName(C, ctx, u0) : 'Reading', '', u0 ? 'kpi:' + u0.kpiId : '', 'removed'));
+  }
+  /* a reading by what it says: "Reading of 1.82 V"; a pass or fail one by its KPI */
+  function readName(C, ctx, u) {
+    const P = buildPool(C, ctx), k = P.find((x) => x.id === u.kpiId);
+    return k && (RD.definerOf(k, P) || k).targetType === 'binary' ? 'The reading of ' + UNDO.q(RD.kpiName(k, P) || k.id) : 'Reading of ' + withUnit(fmtNum(u.value), k ? RD.kpiUnit(k, P) : '');
   }
 
   /* ---- posting a single reading inline (non-statistical KPIs) ---- */
@@ -817,18 +816,16 @@ const KPI = (function () {
   }
   /* BLANK = CLEAR: a KPI's own readings outrank its links, so all of them go for the link to take over again */
   function clearOwn(C, ctx, kpiId) {
-    let n = 0;
+    const own = ownReadings(docOf(C, ctx), kpiId), n = own.length, k0 = buildPool(C, ctx).find((x) => x.id === kpiId);
+    if (!n) return;
+    const on = UNDO.q(k0 ? RD.kpiName(k0, buildPool(C, ctx)) || kpiId : kpiId), one = n === 1 ? readName(C, ctx, own[0]) : '';
+    const links = () => { try { const P = buildPool(C, ctx), k = P.find((x) => x.id === kpiId); return k && RD.effValue(k, P, ctx.em) != null ? ' It reads its linked KPIs again.' : ''; } catch (e) { return ''; } };
     C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const before = (doc.kpiUpdates || []).length;
       doc.kpiUpdates = (doc.kpiUpdates || []).filter((u) => u.kpiId !== kpiId);
-      n = before - doc.kpiUpdates.length;
-      if (!n) return false;
-    }, { msg: null });
-    if (!n) return;
-    let after = null;
-    try { const P = buildPool(C, ctx); const k = P.find((x) => x.id === kpiId); after = k ? RD.effValue(k, P, ctx.em) : null; } catch (e) { after = null; }
-    C.toast('Cleared ' + plural(n, 'reading') + '.' + (after != null ? ' It reads its linked KPIs again.' : ''), 'ok');
+      if (doc.kpiUpdates.length === before) return false;
+    }, { msg: () => (one ? one + ' cleared.' : UNDO.n1(n, 'reading') + ' cleared from ' + on + '.') + links(), undo: { back: one ? one + ' is back.' : UNDO.n1(n, 'reading') + ' are back on ' + on + '.', item: 'kpi:' + kpiId } });
   }
   function commitPost(C, ctx, edKey, kpiId, how) {
     const ed = C.state.kpi_ed;
@@ -847,7 +844,7 @@ const KPI = (function () {
       const linksIn = RD.childrenOf(kpiId, P).length + RD.sourcesOf(k, P).length;
       C.confirm({
         title: 'Clear ' + own.length + ' readings?',
-        body: 'This removes all ' + own.length + ' of this KPI’s own readings' + (linksIn ? ', so it reads its linked KPIs again' : '') + '. This can’t be undone.',
+        body: 'This removes all ' + own.length + ' of this KPI’s own readings' + (linksIn ? ', so it reads its linked KPIs again' : '') + '. ' + UNDO.SAY,
         ok: 'Clear readings', danger: true,
         onOk: () => clearOwn(C, ctx, kpiId)
       });
@@ -1262,11 +1259,11 @@ const KPI = (function () {
     const rdr = typeof C.srcReadersText === 'function' ? C.srcReadersText([kpiId]) : { text: '', n: 0 };   // December 8: Product spec reads it
     const docKey = ctx.docKey;
     const okr = kpiOkrFeed(C, k);   // layered OKRs: a KPI that feeds a key result above stops feeding it
-    C.confirm({
+    UNDO.ask(C, !nRead && !borrowers && !feeds.length && !rdr.n && !okr, {
       title: 'Delete “' + nm + '”?',
       body: (nRead ? 'Its ' + plural(nRead, 'reading') + ' will be deleted too. ' : 'It has no readings. ') +
         (borrowers ? plural(borrowers, 'other KPI borrows', 'other KPIs borrow') + ' its sample and will have no readings. ' : '') +
-        (feeds.length ? 'The milestone target ' + F.list(feeds) + ' reads its value from this KPI. ' : '') + (rdr.n ? rdr.text + (rdr.n === 1 ? ' reads' : ' read') + ' its value from this KPI and will stop. ' : '') + (okr ? okr.text + ' ' : '') + 'This can’t be undone.',
+        (feeds.length ? 'The milestone target ' + F.list(feeds) + ' reads its value from this KPI. ' : '') + (rdr.n ? rdr.text + (rdr.n === 1 ? ' reads' : ' read') + ' its value from this KPI and will stop. ' : '') + (okr ? okr.text + ' ' : '') + UNDO.SAY,
       ok: isGate ? 'Delete target' : 'Delete KPI', danger: true,
       onOk: () => {
         const ok = C.mutate((D) => {
@@ -1276,7 +1273,7 @@ const KPI = (function () {
           d2.kpis.splice(i, 1);
           d2.kpiUpdates = (d2.kpiUpdates || []).filter((u) => u.kpiId !== kpiId);
           if (okr) RD.okrDropLinks(D.portfolio, [], [kpiId]);
-        }, { msg: isGate ? 'Target deleted.' : 'KPI deleted.' });
+        }, UNDO.gone(UNDO.q(nm), UNDO.its([[nRead, 'reading']]), 'kpi:' + kpiId));
         if (ok) {
           const top = C.sheet();
           if (top && (top.kind === 'kpi.target' || top.kind === 'kpi.override') && top.data && top.data.kpiId === kpiId) C.closeSheet();
@@ -1298,13 +1295,14 @@ const KPI = (function () {
     if (!C.guard()) return;
     const m0 = (docOf(C, ctx).kpis || []).find((k) => k.id === kpiId);
     if (m0 && planRefuse(C, m0.hostType, m0.objectiveId || ctx.objId)) return;
+    const q = UNDO.q(m0 ? RD.kpiName(m0, buildPool(C, ctx)) || kpiId : kpiId);
     const ok = C.mutate((D) => {
       const doc = D.docs[ctx.docKey] || docOf(C, ctx);
       const m = (doc.kpis || []).find((k) => k.id === kpiId);
       if (!m || !isMember(m)) return false;
       /* keep what the row showed: name, direction, unit, the target it scored against, and the metric's type */
       unlinkRec(m, buildPool(C, ctx));
-    }, { msg: 'Unlinked.' });
+    }, { msg: q + ' unlinked.', undo: { back: q + ' is linked again.', item: 'kpi:' + kpiId } });
     if (ok) {
       const top = C.sheet();
       if (top && top.kind === 'kpi.override' && top.data && top.data.kpiId === kpiId) C.closeSheet();
@@ -1707,7 +1705,8 @@ const KPI = (function () {
       if (!Array.isArray(d2.kpis)) d2.kpis = [];
       d2.kpis.push({ id, objectiveId: objScope, hostType: host.type, hostId: host.id, linkParent: def.id, linkType: type, linkPriority: prio, name: null, direction: null, unit: null, target: null, order: 0 });
       if (clearIds.size) d2.kpiUpdates = (d2.kpiUpdates || []).filter((u) => !clearIds.has(u.kpiId));
-    }, { msg: 'Linked to ' + label + ' (' + type + ').' + (nClear ? ' Cleared ' + plural(nClear, 'reading') + ' posted on ' + F.list(clear.map((x) => x.where)) + '.' : '') });
+    }, nClear ? { msg: 'Linked to ' + label + ' (' + type + '). Cleared ' + plural(nClear, 'reading') + ' posted on ' + F.list(clear.map((x) => x.where)) + '.', undo: { back: 'Not linked any more. ' + UNDO.n1(nClear, 'reading') + (nClear === 1 ? ' is' : ' are') + ' back.' } }
+      : { msg: 'Linked to ' + label + ' (' + type + ').' });
     if (ok) C.closeSheet();
   }
 
@@ -1906,20 +1905,18 @@ const KPI = (function () {
     (conn.orphans || []).forEach((r) => { sel[connKey(r)] = selFromConn(r); });
     patchSheet(C, tok, (sh) => Object.assign({}, sh, { data: Object.assign({}, sh.data, { ready: !err, err, conn }), d: Object.assign({}, sh.d, { sel }) }));
   }
+  /* the type of cell a target is about: what its name says, else what the readings connected to it are from; '' when nothing tells */
+  function cdOf(data, id, name) {
+    const said = typeof PORT === 'undefined' ? '' : PORT.saysType(name); if (said) return said;
+    const c = data.conn || {}, l = [].concat(...(c.samples || []).map((s) => s.readings), c.orphans || []).filter((r) => (r.target || r.krId) === id), t = K.uniq(l.map((r) => RD.analysisType((r.src || {}).bucket || r.analysis)).filter(Boolean));
+    return t.length === 1 ? t[0] : '';
+  }
   function cdTargets(C, ctx, data) {
-    if (data.record) return (data.keyReads || []).map((k) => ({ id: k.id, name: k.name || k.id, unit: k.unit || '' }));
+    if (data.record) return (data.keyReads || []).map((k) => ({ id: k.id, name: k.name || k.id, unit: k.unit || '', crit: k.crit || '', kind: cdOf(data, k.id, k.name) }));
     const doc = C.D.docs[data.docKey] || docOf(C, ctx);
     const P = pool(C, ctx);
     return (doc.kpis || []).filter((k) => k.hostType === data.host.type && k.hostId === data.host.id && !k.pull && !isCalc(k) && !k.follow)   // a pulled KPI takes no readings, nor a worked-out one, nor one that follows the portal
-      .map((k) => ({ id: k.id, name: RD.kpiName(k, P) || k.name || k.id, unit: RD.kpiUnit(k, P) || '' }));
-  }
-  /* the analyses to filter by: today's four, then any other the list holds values of */
-  function cdAnalyses(C, index) { return C.keep('kpi.cdAnalyses' + ((C.net && C.net.analysisAt) || ''), () => CD_BUCKETS.concat(K.uniq(RD.analysisIndexSamples(index).reduce((a, s) => a.concat(s.units.map((u) => u.Analysis)), [])).filter((b) => b && CD_BUCKETS.indexOf(b) < 0).sort())); }
-  function cdGuess(targets, record, key) {
-    const t = targets.find((x) => String(x.name).toLowerCase() === String(key).toLowerCase());
-    if (t) return t.id;
-    if (record) return targets.length ? targets[0].id : '';
-    return '__new__';
+      .map((k) => { const unit = RD.kpiUnit(k, P) || '', dir = RD.kpiDirection(k, P), bin = (RD.definerOf(k, P) || k).targetType === 'binary'; return { id: k.id, name: RD.kpiName(k, P) || k.name || k.id, unit, dir, bin, crit: critText(dir, RD.effTarget(k, P), unit, bin), kind: cdOf(data, k.id, RD.kpiName(k, P) || k.name) }; });
   }
   function cdFilters(f) {
     f = f || {};
@@ -1966,94 +1963,115 @@ const KPI = (function () {
     });
     return { imports, newCount, removeCount, removals, keepConnected };
   }
+  /* ---- the types of cell, and the units (December 26, claude/portal-connection.md) ---- */
+  /* the type the sheet looks for samples of: as picked, else what the connected readings are from, else what the objective's division makes,
+     while the portal has any of those. 'both' is no filter */
+  const cdKind = (C, data, d) => {
+    if (d.type) return d.type;
+    const t = K.uniq(((data.conn || {}).samples || []).reduce((l, s) => l.concat(s.readings), []).map((r) => RD.analysisType((r.src || {}).bucket || r.analysis)).filter(Boolean));
+    if (t.length) return t.length === 1 ? t[0] : 'both';
+    const own = typeof PORT === 'undefined' ? '' : PORT.baseType(C, data.objId), l = (x) => (Array.isArray(x) ? x : []);
+    return own && C.keep('kpi.cdOwn|' + own + '|' + ((C.net && C.net.analysisAt) || ''), () => l(analysisIndex(C).runs).some((r) => r && l(r.Data).some((u) => u && RD.analysisType(u.Analysis) === own))) ? own : 'both';
+  };
+  /* the portal's list as one type of cell has it. A run's other analyses are blanked where they stand: a value is known by its place in the run */
+  function cdOfType(C, index, type) {
+    if (type === 'both' || !index || !Array.isArray(index.runs)) return index;
+    return C.keep('kpi.cdOf|' + type + '|' + ((C.net && C.net.analysisAt) || ''), () => Object.assign({}, index, { runs: index.runs.map((r) => (r && Array.isArray(r.Data) ? Object.assign({}, r, { Data: r.Data.map((u) => (u && (RD.analysisType(u.Analysis) || type) === type ? u : null)) }) : r)) }));
+  }
+  /* an analysis by its name: its whole one, or the short one without the type of cell, where that is picked already */
+  const cdName = (a, type) => { const t = RD.ANALYSIS_METRICS[a]; return !t ? a || '—' : type === 'both' || typeof PORT === 'undefined' ? t[0] : PORT.bare(t[1]); };
+  /* where a value goes unless somebody says otherwise: the KPI of that name, or the one whose name, unit and direction mean it in the portal
+     and which names no other test conditions (an electrolyzer has no humidity). Never one about the other type of cell */
+  function cdInto(targets, record, a, key, cond) {
+    const R = RD.portal, ty = RD.analysisType(a), l = targets.filter((x) => !x.kind || !ty || x.kind === ty), asks = (x) => { const c = R.namedCond(x.name); if (ty === 'elx') delete c.RH_pct; return c; };
+    const t = l.find((x) => String(x.name).toLowerCase() === String(key).toLowerCase()) || l.find((x) => !x.bin && R.means(x.name, x.unit, x.dir).some((y) => y[0] === a && y[1] === key) && R.condFits(asks(x), cond || {}));
+    return t ? t.id : record ? (targets.length ? targets[0].id : '') : '__new__';
+  }
+  /* the unit a value of the portal's is shown in, and what it is multiplied by to come into a target: the target's own unit where it
+     converts, else the one picked (which a new KPI takes) */
+  function cdUnits(met, t, picked) {
+    const R = RD.portal, opts = met ? R.units({ a: met.a, key: met.key }) : [], own = met && t && t.unit && R.factor(met.stored, t.unit) != null ? opts.find((u) => R.factor(u, t.unit) === 1) || t.unit : '', un = picked || own || (met ? met.unit : '');
+    const x = met ? R.factor(met.stored, un) : null, into = met && t && t.unit ? R.factor(met.stored, t.unit) : null;
+    return { opts: opts, un: un, x: x == null ? 1 : x, scale: into != null ? into : x == null ? 1 : x, known: !!met };
+  }
+  const CD_STAT = { average: 'Average', median: 'Median', max: 'Highest', min: 'Lowest', stddev: 'Std deviation', cv: 'CV', range: 'Range' };
   function connectVM(C, ctx) {
     const sh = C.sheet();
     if (!sh || sh.kind !== 'kpi.connect') return null;
     const data = sh.data || {}, d = sh.d || {};
-    const sel = d.sel || {};
-    const targets = data.ready ? cdTargets(C, ctx, data) : [];
+    const sel = d.sel || {}, type = cdKind(C, data, d);
+    const targets = data.ready ? cdTargets(C, ctx, data) : [], targetOf = (id) => targets.find((x) => x.id === id) || null;
     const setD = (patch) => C.setDraft(patch);
     const setSel = (fn) => { const cur = (C.sheet() && C.sheet().d && C.sheet().d.sel) || {}; const nx = Object.assign({}, cur); fn(nx); C.setDraft({ sel: nx }); };
     const conn = data.conn || { samples: [], orphans: [] };
     const hasConn = !!((conn.samples || []).length || (conn.orphans || []).length);
-    const index = analysisIndex(C);
+    const index = cdOfType(C, analysisIndex(C), type);
     const f = cdFilters(d.f);
     const active = data.ready ? RD.analysisFiltersActive(f) : false;
     const list = data.ready ? (active ? RD.analysisSearch(index, f) : RD.analysisRecentSamples(index, 5)) : [];
-    const targetOpts = (cur) => targets.map((x) => ({ v: x.id, label: x.name + (x.unit ? ' (' + x.unit + ')' : '') }))
-      .concat(data.record ? [] : [{ v: '__new__', label: '+ Create a new KPI' }]);
+    const targetOpts = targets.map((x) => ({ v: x.id, label: x.name + (x.unit ? ' (' + x.unit + ')' : '') })).concat(data.record ? [] : [{ v: '__new__', label: '+ Create a new KPI' }]);
     const setF = (field) => (e) => { const v = e && e.target ? e.target.value : ''; const ff = Object.assign({}, (C.sheet() && C.sheet().d && C.sheet().d.f) || {}); ff[field] = v; setD({ f: ff }); };
-    /* currently connected */
-    const nRead = (conn.samples || []).reduce((a, s) => a + s.readings.length, 0) + (conn.orphans || []).length;
-    const nSamp = (conn.samples || []).length + ((conn.orphans || []).length ? 1 : 0);
-    const P = pool(C, ctx);
-    const doc = docOf(C, ctx);
-    const unitOfTarget = (id) => { const t = targets.find((x) => x.id === id); return t ? t.unit : ''; };
-    const connRow = (r, orphan) => {
-      const k = connKey(r);
-      const on = !!sel[k];
-      const c = (r.src && r.src.cond) || {};
-      const meta = [r.analysis || '', c.T_C != null ? c.T_C + ' °C' : '', r.src && r.src.job_id ? 'job ' + r.src.job_id : ''].filter(Boolean).join(', ');
-      const scaled = r.src && r.src.scale && Number(r.src.scale) !== 1;
-      const tu = unitOfTarget(r.target || r.krId);
-      const cur = (sel[k] && sel[k].target) || r.target || r.krId;
+    const P = pool(C, ctx), doc = C.D.docs[data.docKey] || docOf(C, ctx), em = ctx.em, exp = data.record ? cdExperiment(C, data) : null;
+    const short = (n) => String(n || '').replace(/^\d{6}[_-]/, '') || String(n || ''), num = (v, unit) => (v == null || !isFinite(Number(v)) ? '—' : unit === 'V' ? F.n(v, 3) : fmtNum(Number(compact(v))));
+    /* the day a sample was tested, by the date its name starts with, else the day it was analyzed */
+    const dayIn = (n, ts) => { const m = /^(\d\d)(\d\d)(\d\d)[_-]/.exec(n || ''), t = Date.parse(ts || ''), x = m ? F.fromIso('20' + m[1] + '-' + m[2] + '-' + m[3]) : isFinite(t) ? F.dayOfMs(t) : null; return x == null ? '' : F.dayAuto(x, C.D.today); };
+    /* ---- what each KPI (or key read) here reads now, and the readings brought in from the portal behind it */
+    const connRow = (r, lost) => {
+      const k = connKey(r), on = !!sel[k], src = r.src || {}, sc = Number(src.scale) || 1, t = targetOf(r.target || r.krId), u = (t && t.unit) || (sc === 1 ? r.unit || '' : ''), cur = (sel[k] && sel[k].target) || r.target || r.krId;
+      const met0 = RD.analysisMetric(src.bucket || r.analysis, src.key || r.key), to = cur === (r.target || r.krId) ? null : targetOf(cur), off = on && !!to && !!to.unit && !!met0 && RD.portal.factor(met0.stored, to.unit) == null;
       return {
-        key: k, on, orphan, matched: !orphan,
-        label: (r.key || '') + (r.sample ? ', ' + r.sample : ''), keyName: r.key || '', meta,
-        val: withUnit(compact(r.value), scaled ? tu : (r.unit || '')),
-        scaledNote: scaled ? 'Scaled ×' + fmtNum(r.src.scale) + ' on import (was ' + fmtNum(r.src.value_raw) + (r.unit ? ' ' + r.unit : '') + ')' : '',
-        hasScaled: !!scaled,
-        aria: 'Keep ' + (r.key || 'reading') + ' from ' + (r.sample || 'this sample'),
-        again: r.now == null ? '' : 'Analyzed again since: the portal has ' + withUnit(compact(r.now), r.unit || '') + ' now. Import it below to bring this one up to date.', hasAgain: r.now != null,
-        toggle: (e) => {
-          const want = !!(e && e.target ? e.target.checked : !on);
-          setSel((nx) => { if (want) { if (!nx[k]) nx[k] = selFromConn(r); } else delete nx[k]; });
-        },
-        tv: cur, topts: targetOpts(cur), taria: 'Target for ' + (r.key || 'reading') + ' from ' + (r.sample || 'this sample'),
-        retarget: (e) => { const v = e && e.target ? e.target.value : ''; setSel((nx) => { if (nx[k]) nx[k] = Object.assign({}, nx[k], { target: v }); }); }
+        k: 'cr:' + k, on: on, key: r.key || '', val: withUnit(num(r.value, u), u), name: r.sample ? short(r.sample) : '(unknown sample)', full: [r.sample, condText(src.cond)].filter(Boolean).join(', '), warn: off ? 'It’s in ' + met0.unit + ', and this KPI is in ' + to.unit + '. They don’t convert.' : '', hasWarn: off,
+        meta: [r.sample ? dayIn(r.sample, src.run_t) : '', src.step ? 'step ' + src.step : ''].filter(Boolean).join(', '), aria: 'Keep ' + (r.key || 'reading') + ' from ' + (r.sample || 'this sample'),
+        again: r.now == null ? '' : 'Analyzed again since: ' + withUnit(num(cdScaled(r.now, sc), u), u) + ' now. Import it below to bring this one up to date.', hasAgain: r.now != null, gone: lost ? 'No longer in the portal.' : '', hasGone: !!lost,
+        toggle: (e) => { const want = !!(e && e.target ? e.target.checked : !on); setSel((nx) => { if (want) { if (!nx[k]) nx[k] = selFromConn(r); } else delete nx[k]; }); },
+        tv: cur, topts: targetOpts, taria: 'Read ' + (r.key || 'this') + ' from ' + (r.sample || 'this sample') + ' into', canMove: on && targets.length + (data.record ? 0 : 1) > 1,
+        /* into another KPI: from what the portal stores, in that one's unit */
+        retarget: (e) => {
+          const v = e && e.target ? e.target.value : '', met = RD.analysisMetric(src.bucket || r.analysis, src.key || r.key), raw = src.value_raw != null ? src.value_raw : r.value, y = cdUnits(met, targetOf(v), '');
+          setSel((nx) => { if (nx[k]) nx[k] = Object.assign({}, nx[k], { target: v, value: raw, scale: met ? y.scale : sc, un: met ? y.un : '' }); });      // back on its own, nothing of it is read (cdApplyDiff)
+        }
       };
     };
-    const connGroups = (conn.samples || []).map((s) => ({ sample: s.sample || '(unknown sample)', count: plural(s.readings.length, 'reading'), rows: s.readings.map((r) => connRow(r, false)) }));
-    const orphans = (conn.orphans || []).map((r) => connRow(r, true));
-    /* sample list */
+    const reads = (conn.samples || []).reduce((l, s) => l.concat(s.readings), []), lost = conn.orphans || [], of = (l, id) => l.filter((r) => (r.target || r.krId) === id);
+    /* how many of its readings nobody brought in: typed */
+    const typedOn = (k) => { const id = RD.readingSourceId(k, P); return (doc.kpiUpdates || []).filter((u) => u && u.kpiId === id && !(u.src && u.src.portal === 'analysis')).length; };
+    const kpis = targets.map((t) => {
+      const k = data.record ? null : (doc.kpis || []).find((x) => x && x.id === t.id), mine = of(reads, t.id), gone = of(lost, t.id), n0 = mine.length + gone.length, kr = data.record ? (data.keyReads || []).find((x) => x.id === t.id) : null;
+      let v = null, how = '', p = {}, share = false, byHand = 0, stat = '';
+      if (k) {
+        const def = RD.definerOf(k, P);
+        stat = def.targetType === 'statistical' ? def.statistic || 'average' : ''; v = RD.effectiveValue(k, P, em); p = RD.kpiScoreParts(k, P, em); share = stat === 'cv'; byHand = typedOn(k);
+        how = v == null ? '' : stat ? (CD_STAT[stat] || 'Average') + ' of ' + (p.expected ? p.n + ' of ' + p.expected + ' samples' : plural(RD.readingCount(RD.readingSourceId(k, P), em), 'sample')) : 'Its latest reading';
+      } else if (kr) {
+        const c = RD.keyReadCurrent(kr, { kpis: P, execDocs: em, experiment: exp }), k1 = kr.source_kpi_gid && P.find((x) => x.id === kr.source_kpi_gid), own = ((exp || {}).key_read_readings || {})[kr.id];
+        stat = c.stat && c.stat.statistical ? c.stat.statistic || 'average' : ''; v = c.value; share = stat === 'cv'; byHand = k1 ? typedOn(k1) : (Array.isArray(own) ? own : []).filter((e) => e != null && !(e.src && e.src.portal === 'analysis')).length; how = v == null ? '' : stat ? (CD_STAT[stat] || 'Average') + ' of ' + (c.sample && c.sample.expected ? c.n + ' of ' + c.sample.expected + ' samples' : plural(c.n, 'sample')) : 'Its latest reading';
+      }
+      const pus = K.uniq(mine.concat(gone).map((r) => (RD.analysisMetric((r.src || {}).bucket || r.analysis, (r.src || {}).key || r.key) || {}).unit).filter(Boolean)), open = !(d.shut || {})[t.id];
+      return { k: 'ck:' + t.id, id: t.id, name: t.name, crit: t.crit || '', now: v == null ? 'Not measured' : withUnit(fmtVal(v, !!stat), share ? '%' : t.unit), nowCls: 'cd-now' + (v == null ? ' none' : ''), how: how, score: p.score == null ? '' : F.score(p.score), hasScore: p.score != null, scoreCls: 'pt-rs bg-' + F.band(p.score),
+        pu: pus.length ? 'Portal: ' + F.list(pus) : '', hasPu: pus.length > 0, rows: open ? mine.map((r) => connRow(r, false)).concat(gone.map((r) => connRow(r, true))) : [], none: !n0, noneText: byHand ? 'Typed by hand. Tick a value below to bring one in.' : 'Nothing connected yet. Tick a value below to bring it in.',
+        byHand: n0 && byHand ? plural(byHand, 'more reading') + (byHand === 1 ? ' was' : ' were') + ' typed by hand.' : '', hasByHand: !!n0 && byHand > 0, toggle: () => setD({ shut: Object.assign({}, d.shut, { [t.id]: open }) }), openAttr: open ? 'true' : 'false', moreLabel: open ? 'Hide its readings' : 'Show its ' + plural(n0, 'reading') };
+    });
+    /* ---- the samples to pick from */
     const samples = list.map((sm) => {
       const open = d.open === sm.sample;
-      const ans = K.uniq(sm.units.map((u) => u.Analysis)).join(', ');
       return {
-        name: sm.sample, analyses: ans, when: isoDay(sm.last), units: plural(sm.units.length, 'unit'),
-        open, openAttr: open ? 'true' : 'false', dk: 'cd-sample:' + sm.sample,
-        toggle: () => setD({ open: open ? '' : sm.sample }),
+        name: sm.sample, tags: K.uniq(sm.units.map((u) => cdName(u.Analysis, type))).map((t) => ({ t: t })), when: dayIn(sm.sample, sm.last), units: plural(sm.units.reduce((a, u) => a + Object.keys(u.key_values).length, 0), 'value'),
+        open, openAttr: open ? 'true' : 'false', dk: 'cd-sample:' + sm.sample, toggle: () => setD({ open: open ? '' : sm.sample }),
         unitList: open ? sm.units.map((u) => ({
-          analysis: u.Analysis || '—', cond: condText(u.Conditions) || 'No conditions recorded',
-          run: (u.script || '') + (u.script ? ', ' : '') + isoDay(u.timestamp),
+          analysis: cdName(u.Analysis, type), a: u.Analysis, cond: condText(u.Conditions) || 'No conditions recorded', run: u.step ? 'Step ' + u.step : '',
           rows: Object.keys(u.key_values).map((key) => {
-            const selId = u.uid + '|' + key;
-            const on = !!sel[selId];
-            const unit = RD.analysisKeyUnit(key, u.Analysis);
-            const cur = on ? sel[selId].target : cdGuess(targets, data.record, key);
-            const matched = targets.some((x) => String(x.name).toLowerCase() === key.toLowerCase());
-            const chosen = targets.find((x) => x.id === cur);
-            const scale = on ? cdScaleOf(sel[selId]) : 1;
-            const raw = u.key_values[key];
-            const shown = scale !== 1 ? cdScaled(raw, scale) : raw;
-            const warn = (chosen && unit && chosen.unit && chosen.unit !== unit) ? 'Unit differs (the target uses ' + chosen.unit + '). Scale it if needed.' : '';
-            const desc = key + ' from ' + sm.sample + ' (' + (u.Analysis || 'analysis') + (u.step ? ', ' + u.step : '') + ')';
+            const selId = u.uid + '|' + key, on = !!sel[selId], met = RD.analysisMetric(u.Analysis, key), raw = u.key_values[key], into = cdInto(targets, data.record, u.Analysis, key, u.Conditions);
+            const cur = on ? sel[selId].target : into, t = targetOf(cur), y = cdUnits(met, t, on ? sel[selId].picked : ''), desc = key + ' from ' + sm.sample + ' (' + cdName(u.Analysis, 'both') + (u.step ? ', ' + u.step : '') + ')', pu = met ? met.unit : '';
+            /* picked: the unit chosen by hand; without one it is the target's own */
+            const pick = (to, picked) => { const z = cdUnits(met, targetOf(to), picked); return { sample: sm.sample, key, value: raw, unit: met ? met.stored : '', analysis: u.Analysis, step: u.step, cond: u.Conditions, job_id: u.job_id, bin_id: u.bin_id, script: u.script, timestamp: u.timestamp, target: to, scale: z.scale, un: z.un, picked: picked || '' }; };
+            const same = !t || !t.unit || !met ? null : RD.portal.factor(met.unit, t.unit), other = same != null && y.un !== t.unit && RD.portal.factor(y.un, t.unit) !== 1;
+            const warn = on && t && t.unit && met && same == null ? 'It’s in ' + pu + ', and this KPI is in ' + t.unit + '. They don’t convert.' : on && other ? 'This KPI is in ' + t.unit + ', so it comes in as ' + withUnit(num(cdScaled(raw, y.scale), t.unit), t.unit) + '.' : '';
             return {
-              key, selId, on, matched, unit: unit || '—',
-              aria: 'Import ' + desc,
-              toggle: (e) => {
-                const want = !!(e && e.target ? e.target.checked : !on);
-                setSel((nx) => {
-                  if (want) nx[selId] = { sample: sm.sample, key, value: raw, unit, analysis: u.Analysis, step: u.step, cond: u.Conditions, job_id: u.job_id, bin_id: u.bin_id, script: u.script, timestamp: u.timestamp, target: cdGuess(targets, data.record, key), scale: 1 };
-                  else delete nx[selId];
-                });
-              },
-              shown: fmtNum(shown), scaled: scale !== 1, was: 'was ' + fmtNum(raw),
-              scaleV: String(scale), scaleOpts: CD_SCALES.map((x) => ({ v: x[0], label: x[1] })), scaleAria: 'Scale ' + desc,
-              onScale: (e) => { const v = Number(e && e.target ? e.target.value : 1) || 1; setSel((nx) => { if (nx[selId]) nx[selId] = Object.assign({}, nx[selId], { scale: v }); }); },
-              tv: cur, topts: targetOpts(cur), taria: 'Import ' + desc + ' into',
-              onTarget: (e) => { const v = e && e.target ? e.target.value : ''; setSel((nx) => { if (nx[selId]) nx[selId] = Object.assign({}, nx[selId], { target: v }); }); },
-              warn, hasWarn: !!warn
+              key, selId, on, matched: into !== '__new__' && !data.record, aria: 'Import ' + desc,
+              toggle: (e) => { const want = !!(e && e.target ? e.target.checked : !on); setSel((nx) => { if (want) nx[selId] = pick(into, ''); else delete nx[selId]; }); },
+              shown: y.un === 'V' ? F.n(cdScaled(raw, y.x), 3) : fmtNum(cdScaled(raw, y.x)), unit: y.un || '—', unitOpts: y.opts.map((o) => ({ v: o, label: o })), hasUnits: on && y.opts.length > 1 && y.opts.indexOf(y.un) >= 0, unitAria: 'Unit for ' + desc, onUnit: (e) => { const w = e.target.value; setSel((nx) => { nx[selId] = pick(cur, w); }); },
+              pu: pu ? 'Portal: ' + pu : 'The portal gives no unit', tv: cur, topts: targetOpts, taria: 'Import ' + desc + ' into', onTarget: (e) => { const w = e && e.target ? e.target.value : ''; setSel((nx) => { nx[selId] = pick(w, ''); }); },
+              into: on && t ? 'Reads ' + ((kpis.find((q) => q.id === t.id) || {}).now || 'nothing').replace(/^Not measured$/, 'nothing') + ' now' : '', hasInto: on && !!t, warn, hasWarn: !!warn
             };
           })
         })) : []
@@ -2076,17 +2094,21 @@ const KPI = (function () {
       else if (host && host.type === 'keyResult') { const kr = (doc.keyResults || []).find((x) => x.id === host.id); ctxLabel = kr ? krLabel(doc, kr) + ', ' + clip(kr.statement || kr.id, 60) : host.id; }
       else if (host) { const g = (doc.stageGates || []).find((x) => x.id === host.id); const t = (doc.tasks || []).find((x) => x.id === host.id); ctxLabel = g ? gateLabel(doc, g) + ', ' + (g.name || g.id) : t ? 'Task, ' + t.name : String(host.id || ''); }
     }
+    /* the analyses this type of cell has in the list: those the suite knows first, in the portal's order */
+    const has = data.ready ? K.uniq(RD.analysisIndexSamples(index).reduce((a, s) => a.concat(s.units.map((u) => u.Analysis)), [])).filter(Boolean) : [], known = Object.keys(RD.ANALYSIS_METRICS);
+    const ans = known.filter((a) => has.indexOf(a) >= 0).concat(has.filter((a) => known.indexOf(a) < 0).sort()), types = Object.keys(RD.ANALYSIS_TYPES).map((t) => [t, RD.ANALYSIS_TYPES[t]]).concat([['both', 'Both']]);
     return {
       title: data.title, sub: ctxLabel,
       loading: !data.ready && !data.err, failed: !!data.err, err: data.err || '', ready: !!data.ready,
-      hasConn, connSum: plural(nSamp, 'sample') + ', ' + plural(nRead, 'reading'), connGroups, orphans, hasOrphans: orphans.length > 0, orphanCount: String(orphans.length),
-      fAn: (d.f && d.f.an) || '', anOpts: [{ v: '', label: 'Any' }].concat((data.ready ? cdAnalyses(C, index) : CD_BUCKETS).map((b) => ({ v: b, label: b }))), onAn: setF('an'),
+      hasConn, kpis, hasKpis: kpis.length > 0, kpisHead: data.record ? 'What these key reads have now' : kpis.length === 1 ? 'What this KPI reads now' : 'What these KPIs read now',
+      types: types.map((t) => ({ k: 'cy-' + t[0], label: t[1], on: type === t[0] ? 'true' : 'false', pick: () => setD({ type: t[0], open: '', f: Object.assign({}, d.f, { an: '' }) }) })),
+      fAn: (d.f && d.f.an) || '', anOpts: [{ v: '', label: 'Any' }].concat(ans.map((b) => ({ v: b, label: cdName(b, type) }))), onAn: setF('an'),
       fMode: (d.f && d.f.mode) || 'contains', modeOpts: [{ v: 'contains', label: 'contains' }, { v: 'exact', label: 'is exactly' }, { v: 'starts', label: 'starts with' }], onMode: setF('mode'),
       fName: (d.f && d.f.name) || '', onName: setF('name'),
       fT: (d.f && d.f.T) || '', onT: setF('T'), fRH: (d.f && d.f.RH) || '', onRH: setF('RH'), fP: (d.f && d.f.P) || '', onP: setF('P'),
       clear: () => setD({ f: { an: '', mode: 'contains', name: '', T: '', RH: '', P: '' } }), canClear: active,
-      listLabel: active ? plural(list.length, 'sample') + ' match' : 'Last 5 samples',
-      samples, noSamples: data.ready && !list.length,
+      listLabel: active ? plural(list.length, 'sample') + (list.length === 1 ? ' matches' : ' match') : 'The last 5 ' + (type === 'both' ? '' : RD.ANALYSIS_TYPES[type].toLowerCase() + ' ') + 'samples',
+      samples, noSamples: data.ready && !list.length, noText: active ? 'No samples match those filters.' : type === 'both' ? 'The portal has no samples yet.' : 'The portal has no ' + RD.ANALYSIS_TYPES[type].toLowerCase() + ' samples yet.',
       count, applyLabel: hasConn ? 'Apply changes' : 'Import', canApply, applyOff: !canApply,
       apply: () => cdDoImport(C, ctx),
       retry: () => { const tok = data.tok; patchSheet(C, tok, (s) => Object.assign({}, s, { data: Object.assign({}, s.data, { err: '', ready: false }) })); C.later(() => cdFinishLoad(C, ctx, tok), 450); }
@@ -2166,19 +2188,24 @@ const KPI = (function () {
           doc.kpiUpdates = doc.kpiUpdates.filter((u) => !(u.kpiId === kpiId && u.src && RD.connSrcKey(u.src) === wantKey));
           removed += before - doc.kpiUpdates.length;
         });
-        /* "+ Create a new KPI": one statistical KPI per key in this import, holding all its picks as the sample */
-        const created = {};
+        /* "+ Create a new KPI": one statistical KPI per value in this import, holding all its picks as the sample. A value both types of
+           cell have (HFR) is a KPI for each */
+        const created = {}, units = {}, news = (diff.imports || []).filter((p) => p.target === '__new__'), kind = (p) => p.key + '|' + RD.analysisType(p.analysis);
         const resolved = (diff.imports || []).map((p) => {
           let kpiId = p.target;
           if (kpiId === '__new__') {
-            if (!created[p.key]) {
+            const m = RD.analysisMetric(p.analysis, p.key), w = kind(p), twice = news.some((q) => q.key === p.key && kind(q) !== w), tw = RD.ANALYSIS_TYPES[RD.analysisType(p.analysis)] || '';
+            if (!created[w]) {
               const id = RD.allocId('kpi', data.objId, (doc.kpis || []).map((x) => x.id));
-              /* which way is better, and the unit, as the portal's own table has them (December 23): resistance and crossover count lower as better */
-              const m = RD.analysisMetric(p.analysis, p.key), unit = m && p.scale === m.scale && m.scale !== 1 ? m.unit : p.unit;
-              doc.kpis.push({ id, objectiveId: data.objId, hostType: data.host.type, hostId: data.host.id, groupId: null, isDefiner: false, name: p.key, unit: unit || null, targetType: 'statistical', direction: m && m.better < 0 ? 'down' : 'up', target: null });
-              created[p.key] = id;
+              /* which way is better as the portal's own table has it (December 23: resistance and crossover count lower as better), in the unit picked */
+              units[w] = p.un || (m ? m.unit : p.unit);
+              doc.kpis.push({ id, objectiveId: data.objId, hostType: data.host.type, hostId: data.host.id, groupId: null, isDefiner: false, name: p.key + (twice && tw ? ', ' + tw.toLowerCase() : ''), unit: units[w] || null, targetType: 'statistical', direction: m && m.better < 0 ? 'down' : 'up', target: null });
+              created[w] = id;
             }
-            kpiId = created[p.key];
+            kpiId = created[w];
+            /* ticked in another unit than the first one: it comes in the KPI's */
+            const x = m ? RD.portal.factor(m.stored, units[w]) : null, raw = p.value_raw != null ? p.value_raw : p.value;
+            if (x != null && x !== cdScaleOf(p)) return Object.assign({}, p, { kpiId, scale: x, value: cdScaled(raw, x), value_raw: raw });
           }
           return Object.assign({}, p, { kpiId });
         });
@@ -2391,7 +2418,7 @@ MODS.kpi = {
   state: {
     kpi_ed: null,          // inline value editor { k: tableKey|kpiId, id, v, err }
     kpi_rd: null,          // open readings drawer { k, id }
-    kpi_rdv: '', kpi_rdFor: '', kpi_rdArm: '', kpi_rdBatch: '', kpi_rdErr: '',
+    kpi_rdv: '', kpi_rdFor: '', kpi_rdBatch: '', kpi_rdErr: '',
     kpi_prov: {},          // provenance rows open, by tableKey|kpiId
     kpi_hl: '',            // KPI highlighted after a search or a "Latest readings" click
     kpi_idxReady: false,   // the analysis index has been loaded once this session

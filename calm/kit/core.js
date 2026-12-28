@@ -122,9 +122,11 @@ const F = (function () {
       const x = Number(v);
       if (dp != null) return x.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
       const a = Math.abs(x);
-      const d = a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 2 : a >= 1 ? 3 : 4;
+      const d = a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 2 : a >= 1 ? 3 : a >= 0.01 || a < 1e-7 ? 4 : 2 - Math.floor(Math.log10(a) + 1e-9);   // three figures of one under 0.01
       return Number(x.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: d });
     },
+    /* a statistic's number as it is shown: three decimals, or three figures when it is small (December 26): 0.0769, not 0.077 */
+    stat(v) { const x = Number(v); return v == null || v === '' || !isFinite(x) ? v : Math.abs(x) < 0.1 ? Number(x.toPrecision(3)) : Math.round(x * 1000) / 1000; },
     /* value with unit: 1.84 'V' -> '1.84 V'; '%' and '°C' attach without a space */
     u(v, unit) { const s = F.n(v); if (s === '—') return s; if (!unit) return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; },
     /* a score as a whole number (December 16): never rounded up into a better band or to 100, so the number agrees with
@@ -273,6 +275,7 @@ class Component extends DCLogic {
     st.sim = Object.assign({}, st.sim || {}, { hub: vp.signedIn });
     this.state = st;
     this.applyViewer(st.viewer);
+    UNDO.hook(this);   // after the modules' own (their state(C), above): what a delete sets off is part of it (kit/undo.js)
   }
 
   freshData() {
@@ -381,6 +384,7 @@ class Component extends DCLogic {
     if (signedIn && (!u || u.disabled)) return;
     try { window.localStorage && window.localStorage.setItem('calm_viewer', JSON.stringify({ email: target, signedIn: signedIn })); } catch (e) { /* storage blocked: this board only */ }
     this.applyViewer(target);
+    UNDO.clear(this);   // what the one before deleted isn't this one's to take back
     this.setState({ viewer: target, sim: Object.assign({}, this.state.sim, { hub: signedIn }), rev: (this.state.rev || 0) + 1 });
     if (typeof APP_VIEWER_CHANGED === 'function') APP_VIEWER_CHANGED(this);
     this.toast(signedIn ? 'Signed in as ' + F.name(target) + (u && u.orgRole ? ' (' + F.roleLabel(u.orgRole) + ')' : '') + '.' : 'Signed out of the Hub.', 'info');
@@ -443,7 +447,7 @@ class Component extends DCLogic {
   }
 
   /* HELP (kit/help.js, December 8): the help module starts on every page (a guide in progress carries on) */
-  componentDidMount() { memoOff(); if (LIVE) { LOAD.boot(this); NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); }
+  componentDidMount() { memoOff(); if (LIVE) { LOAD.boot(this); NET.boot(this); USAGE.start(this); } if (typeof HELP !== 'undefined') HELP.mount(this); UNDO.mount(this); }
   /* how long this page takes to draw a change, from renderVals to the update that follows (December 8): the fastest
      of the last nine, as a card's own drawing is one of the light ones. Help asks for a card that much before its
      delay ends, so the card is on the page when the delay is (mods/help). Never measured on the boards' harness. */
@@ -460,7 +464,7 @@ class Component extends DCLogic {
   setSide(on, went) { this.setState({ sideOn: !!on, menu: '' }); if (!went) this.focusOn(on ? '.side .side-x' : '[data-k="menu"]'); }
   focusOn(q) { setTimeout(() => { try { const el = document.querySelector(q); if (el && el.focus) el.focus({ preventScroll: true }); } catch (e) { /* nothing to focus */ } }, 30); }
   drawMs() { return this._draws && this._draws.length ? Math.min.apply(null, this._draws) : 0; }
-  componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
+  componentWillUnmount() { this._timers.forEach((t) => clearTimeout(t)); UNDO.stop(this); if (LIVE) { NET.stop(this); USAGE.stop(this); } }
 
   /* ---------------------------------------------------------------- time */
   now() { return this.D.nowMs + Math.max(0, Date.now() - this._t0); }
@@ -602,7 +606,8 @@ class Component extends DCLogic {
   }
   /* Run fn(D) to change the data. Returns false (and changes nothing) in read-only
      mode or when fn returns false. Pass { quiet:true } to skip the save indicator
-     (view-only state that the real app also does not save). */
+     (view-only state that the real app also does not save). A delete, a removal and a drag pass UNDO.gone(…) or
+     UNDO.moved(…): the message, and what its Undo says (kit/undo.js). */
   mutate(fn, opts) {
     opts = opts || {};
     this.pullHook();
@@ -675,6 +680,7 @@ class Component extends DCLogic {
     const keep = { viewer: this.state.viewer, hub: !!(this.state.sim && this.state.sim.hub) };
     this.D = this.freshData();
     this.applyViewer(keep.viewer);
+    UNDO.clear(this);
     this.setState({ rev: (this.state.rev || 0) + 1, sheets: [], dlg: null, menu: '', save: { state: 'saved', at: this.now() } });
     if (typeof APP_RESET === 'function') APP_RESET(this);
     this.setState({ viewer: keep.viewer, sim: Object.assign({}, this.state.sim, { hub: keep.hub }) });   // restoring data never changes who is signed in
@@ -684,7 +690,7 @@ class Component extends DCLogic {
   /* -------------------------------------------------------------- toasts */
   toast(text, kind) {
     const id = (this.state.tseq || 0) + 1;
-    const list = (this.state.toasts || []).concat([{ id: id, text: String(text), kind: kind || 'ok' }]).slice(-3);
+    const list = UNDO.fit((this.state.toasts || []).concat([{ id: id, text: String(text), kind: kind || 'ok' }]));   // one with Undo keeps its place
     this.setState({ toasts: list, tseq: id });
     this.later(() => this.setState({ toasts: (this.state.toasts || []).filter((t) => t.id !== id) }), kind === 'err' ? 9000 : 4200);
   }
@@ -704,7 +710,7 @@ class Component extends DCLogic {
     this.setState({ notices: (this.state.notices || []).map((x) => (x.id === id ? Object.assign({}, x, { lines: x.lines.filter((y) => y !== l && !(l.g && y.g === l.g)) }) : x)).filter((x) => x.lines.length) });
     if (said) this.toast(said, 'ok');
   }
-  dropToast(id) { this.setState({ toasts: (this.state.toasts || []).filter((t) => t.id !== id) }); }
+  dropToast(id) { UNDO.put(this, (this.state.toasts || []).filter((t) => t.id !== id)); }
   /* a first load's "Loaded X." (December 17): the loading card says the page is ready, so no toast pops over it; the
      words go to the toasts' live region for screen readers, once the card starts to leave (LOAD.hold) */
   announce(text) {
@@ -820,6 +826,13 @@ class Component extends DCLogic {
       return Object.assign({}, s, { data: Object.assign({}, s.data, data), data0: JSON.stringify(now.data), d: r.draft, d0: JSON.stringify(now.d), marks: r.marks, gone: '', err: s.gone ? '' : s.err });
     });
     if (any) this.setState({ sheets: next });
+  }
+  /* the same after this person's own doing, such as something put back from the history or by Undo: the open editors take it in,
+     and don't say that someone else changed it */
+  followSheets() {
+    const had = (this.state.sheets || []).map((s) => Object.keys(s.marks || {}));
+    this.rebaseSheets();
+    this.setState({ sheets: (this.state.sheets || []).map((s, i) => { const mk = {}; Object.keys(s.marks || {}).forEach((k) => { if (s.marks[k].mine || had[i].indexOf(k) >= 0) mk[k] = s.marks[k]; }); return s.marks ? Object.assign({}, s, { marks: mk }) : s; }) });
   }
   /* what changed under the top editor, by its draft's field: { field: { on, mine, cls, text, use } }, and `list` for the
      block at its top (kit/part-changed.html). words: { field: [label, value => text, mark => the whole line] } of the editor; without them the
@@ -999,7 +1012,8 @@ class Component extends DCLogic {
       })),
       out: LIVE ? WHO.outVM(this) : null, sign: LIVE ? WHO.signVM(this) : null,   // nobody signed in here, and signing in where you are (kit/who.js)
       nv: VER.vm(this), hasVer: !!VER.own(), ver: VER.line(this),   // a newer version of the page (kit/version.js)
-      toasts: (S.toasts || []).map((t) => ({ text: t.text, cls: 'toast ' + (t.kind === 'err' ? 'err' : t.kind === 'info' ? 'info' : ''), drop: () => this.dropToast(t.id) })),
+      undos: UNDO.vm(this),   // the messages with Undo, under the others (kit/part-toasts.html)
+      toasts: (S.toasts || []).filter((t) => !t.undo).map((t) => ({ text: t.text, cls: 'toast ' + (t.kind === 'err' ? 'err' : t.kind === 'info' ? 'info' : ''), drop: () => this.dropToast(t.id) })),
       saving: sv.state === 'saving',
       saveText: saveText,
       saveTone: sv.state === 'error' ? 't-bad' : sv.state === 'offline' ? 't-warn' : sv.state === 'saving' ? 't-info' : 't-ok',

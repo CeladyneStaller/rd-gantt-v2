@@ -212,7 +212,7 @@ const REVIEW = (function () {
     else if (typeof tgt === 'object') crit = 'Target ' + fmtNum(tgt.lo) + ' to ' + withUnit(fmtNum(tgt.hi), unit);
     else crit = (dir === 'down' ? 'At most ' : dir === 'up' ? 'At least ' : 'Target ') + withUnit(fmtNum(tgt), unit);
     let cur = 'No reading';
-    if (cv != null) cur = isBin ? (Number(cv) >= 1 ? 'Pass' : 'Fail') : withUnit(fmtNum(isStat && typeof cv === 'number' ? Math.round(cv * 1000) / 1000 : cv), unit);
+    if (cv != null) cur = isBin ? (Number(cv) >= 1 ? 'Pass' : 'Fail') : withUnit(fmtNum(isStat && typeof cv === 'number' ? F.stat(cv) : cv), unit);
     const ups = RD.readingsFor(RD.readingSourceId(k, P), em).filter((u) => u && u.value != null && !isNaN(Number(u.value)));
     const last = ups[0] || null, prev = ups[1] || null;
     const lastDay = last && last.timestamp ? F.dayOfMs(last.timestamp) : null;
@@ -222,7 +222,7 @@ const REVIEW = (function () {
     else if (prev && !isBin) {
       const dlt = Number(last.value) - Number(prev.value);
       const pd = prev.timestamp ? dayText(F.dayOfMs(prev.timestamp), td) : '';
-      change = (dlt > 0 ? 'Up ' + fmtNum(Math.round(dlt * 1000) / 1000) : dlt < 0 ? 'Down ' + fmtNum(Math.round(-dlt * 1000) / 1000) : 'No change') + (pd ? ' since ' + pd : '') + '.';
+      change = (dlt > 0 ? 'Up ' + fmtNum(F.stat(dlt)) : dlt < 0 ? 'Down ' + fmtNum(F.stat(-dlt)) : 'No change') + (pd ? ' since ' + pd : '') + '.';
     }
     if (pp.partial) change = (change ? change + ' ' : '') + 'Partial check-in: scores ' + Math.round(pp.raw) + ' on the samples so far.';
     return {

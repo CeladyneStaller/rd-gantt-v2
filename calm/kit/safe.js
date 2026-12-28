@@ -53,6 +53,12 @@ const SAFE = (function () {
     const lock = (t.planVersions || []).find((v) => v && !had[v.id] && v.kind === 'lock' && !mine[v.objectiveId] && !same(planOf(C, b, v.objectiveId), planOf(C, m, v.objectiveId)));
     return lock ? { why: 'locked', obj: lock.objectiveId, path: [] } : null;
   }
+  /* is a plan that is locked now another in b than in a? (a delete taken back after the lock, kit/undo.js: the lock may be in the
+     portfolio's records only, with no version of it in the division's document yet) */
+  function planLocked(C, id, a, b) {
+    if (kindOf(id) !== 'exec' || typeof PLK === 'undefined') return false;
+    return (C.D.portfolio.objectives || []).some((o) => o && PLK.lockedObj(C, o.id) && !same(planOf(C, a, o.id), planOf(C, b, o.id)));
+  }
   const LOCKED = ['statement', 'quarter', 'plannedStart', 'plannedEnd', 'owner', 'owners'];
   function refusePlan(b, m, t) {
     const n = (b.planLockLog || []).length;
@@ -100,17 +106,19 @@ const SAFE = (function () {
     (m.planVersions || []).forEach((x) => { if (x && !seen[x.id]) mineV[x.id] = 1; });
     (v.planVersions || []).forEach((x) => { if (x && mineV[x.id] && x.snapshot) x.snapshot = RD.capturePlanSnapshot(v, C.D.portfolio, x.objectiveId); });
   }
-  function joinOrders(b, m, t) {
-    const j = MERGE.join(b, m, t);
+  function joinOrders(b, m, t, old) {
+    const j = MERGE.join(b, m, t, old);
     if (!j.ok) return j;
-    const r = ORD.merge(b, m, t, MERGE.three);
+    const r = ORD.merge(b, m, t, (x, y, z) => MERGE.three(x, y, z, old));
     return r.ok ? r : { ok: false, clashes: [{ path: [], why: 'both' }] };
   }
-  /* stop(b, m) -> a step's own refusal, before the document's rules: what the broker turned down (WHO.undo) */
-  function merge(C, id, states, theirs, stop) {
+  /* stop(b, m) -> a step's own refusal, before the document's rules: what the broker turned down (WHO.undo). old: a delete taken back,
+     into the place it had (kit/undo.js) */
+  function merge(C, id, states, theirs, stop, old) {
     const kind = kindOf(id), said = [];
     const opt = kind === 'exec' ? { before: MERGE.versionsAfter, refuse: (b, m, t) => refuseExec(C, b, m, t), after: (v, b, m) => settleExec(C, v, b, m, said) }
       : kind === 'portfolio' ? { refuse: refusePlan } : kind === 'orders' ? { join: joinOrders } : {};
+    opt.old = !!old;
     if (stop) { const own = opt.refuse; opt.refuse = (b, m, t) => stop(b, m) || (own ? own(b, m, t) : null); }
     const out = MERGE.rebase(states, theirs, opt);
     out.lost = out.lost.filter((x) => x.why !== 'same');
@@ -370,6 +378,11 @@ const SAFE = (function () {
     if (f === 'sentBack') return quoted(v.note, 80);
     return null;
   }
+  /* a KPI's unit: its own, or that of the one it is linked to, there or on the page */
+  function unitIn(C, k, doc) {
+    if (!k || k.unit || k.linkParent == null) return (k && k.unit) || '';
+    try { return RD.kpiUnit(k, [].concat((doc && doc.kpis) || [], ...Object.keys(C.D.docs || {}).map((n) => (C.D.docs[n] || {}).kpis || []), (C.D.portfolio || {}).kpis || []).filter(Boolean)) || ''; } catch (e) { return ''; }
+  }
   /* a value as the page would show it; '' when it's empty; null when it has no short form */
   function valueText(C, field, v, holder, doc, key) {
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
@@ -388,8 +401,8 @@ const SAFE = (function () {
     if (field === 'quarter') return F.q(v);
     if (field === 'terms' && typeof v === 'number') return 'Net ' + v;
     if ((field === 'unitPrice' || field === 'amount') && isFinite(v) && typeof ORD !== 'undefined' && ORD.money) return ORD.money(Number(v));
-    if (field === 'target' && typeof v === 'object') return F.n(v.lo) + '–' + F.n(v.hi) + (holder && holder.unit ? ' ' + holder.unit : '');
-    if ((field === 'target' || field === 'value' || field === 'qty' || field === 'critical_value') && isFinite(v)) return F.u(Number(v), holder && (holder.unit || (holder.kpiId && (((doc || {}).kpis || []).find((k) => k && k.id === holder.kpiId) || {}).unit)));
+    if (field === 'target' && typeof v === 'object') { const u = unitIn(C, holder, doc); return F.n(v.lo) + '–' + F.n(v.hi) + (u ? ' ' + u : ''); }
+    if ((field === 'target' || field === 'value' || field === 'qty' || field === 'critical_value') && isFinite(v)) return F.u(Number(v), holder && (unitIn(C, holder, doc) || (holder.kpiId && unitIn(C, ((doc || {}).kpis || []).find((k) => k && k.id === holder.kpiId), doc)) || undefined));
     if (field === 'col' || field === 'lane') return null;
     if (typeof v === 'boolean') { const w = SWITCH[key] || SWITCH[field]; return w ? w[v ? 0 : 1] : v ? 'on' : 'off'; }
     if (typeof v === 'number') return F.n(v);
@@ -564,8 +577,7 @@ const SAFE = (function () {
   }
   function redo(C, id, b, m, w, path) {
     if (stopped(C, id, path, (doc) => MERGE.redo(doc, b, m))) return false;
-    const ok = C.mutate((D) => { setDoc(D, id, MERGE.redo(docOf(C, id), b, m)); }, { anyway: true });
-    return ok ? F.cap(w.one) + ' deleted.' : false;
+    return C.mutate((D) => { setDoc(D, id, MERGE.redo(docOf(C, id), b, m)); }, Object.assign(UNDO.gone(w.name ? UNDO.q(w.name) : F.cap(w.one), ''), { anyway: true })) ? '' : false;
   }
 
   /* ---- a document put back as it was (the backups, December 22, mods/bak) ----
@@ -588,10 +600,12 @@ const SAFE = (function () {
     return x.id;
   }
   /* `then` with one thing it has lost put back (k, a line of swap's `gone`): the record in its place, what went with it, and
-     its id where a list or a field that named it let go of it. now, then: the document before and after the loss */
+     its id where a list or a field that named it let go of it. A KPI's readings that went without it are one line, and come back
+     together (December 25). now, then: the document before and after the loss */
   function withIt(now, then, k) {
     const lost = goneIn(now, then), out = MERGE.clone(then), ids = {}, all = MERGE.diff(now, then), at = (p) => MERGE.pathText(p);
-    all.filter((c) => c.op === 'del' && at(headOf(now, lost, c.path)) === k).forEach((c) => {
+    const key = (path) => { const p = headOf(now, lost, path); return p[0] === 'kpiUpdates' && p.length === 2 ? 'readings|' + (MERGE.get(now, p) || {}).kpiId : at(p); };
+    all.filter((c) => c.op === 'del' && key(c.path) === k).forEach((c) => {
       const last = c.path[c.path.length - 1], up = c.path.slice(0, -1), was = MERGE.get(now, up), is = MERGE.get(out, up);
       Object.keys(MERGE.idsIn(c.from)).forEach((id) => { ids[id] = 1; });
       if (typeof last !== 'object' || !Array.isArray(was) || !Array.isArray(is)) { MERGE.put(out, c.path, c.from); return; }
@@ -608,10 +622,33 @@ const SAFE = (function () {
     });
     return out;
   }
+  /* a KPI's unit changed (mods/port, December 26), and every number kept in it converted with it in the same save: its target, the readings
+     typed on it, the targets of the KPIs linked to it and what the experiments ask. From two states of a document, or the parts of them the
+     history keeps -> { by(id): what the numbers of that KPI were multiplied by, or 0; is(path, from, to): one that only converted, though the
+     unit itself isn't said there } */
+  function converted(C, a, b) {
+    const ks = (d) => (d && d.kpis) || [], q = {}, near = (x, f, t) => x !== 0 && f !== '' && t !== '' && isFinite(Number(f)) && isFinite(Number(t)) && f != null && t != null && Math.abs(Number(f) * x - Number(t)) <= Math.abs(Number(t)) * 1e-9;
+    ks(b).forEach((k) => { const k0 = k && ks(a).find((y) => y && y.id === k.id), u = k0 ? String(k0.unit || '').trim() : '', w = k ? String(k.unit || '').trim() : '', x = u && w && u !== w ? RD.portal.factor(u, w) : 1; if (x != null && x !== 1) q[k.id] = x; });
+    const any = Object.keys(q).length > 0, all = any ? ks(b).concat(...Object.keys(C.D.docs || {}).map((n) => ks(C.D.docs[n])), ks(C.D.portfolio)).filter(Boolean) : [];
+    const by = (id) => { if (!any || !id) return 0; if (q[id]) return q[id]; const k = all.find((y) => y.id === id), r = k && RD.definerOf(k, all); return (r && q[r.id]) || 0; };
+    const inIt = (path, list) => { const i = path.indexOf(list); return i >= 0 && typeof path[i + 1] === 'object' ? path.slice(0, i + 2) : null; };
+    const is = (path, from, to) => {
+      if (!any) return false;
+      const f = path[path.length - 1];
+      if (path[0] === 'kpiUpdates') return f === 'value' && near(by((MERGE.get(b, path.slice(0, -1)) || {}).kpiId), from, to);
+      if (path[0] === 'kpis') return path[2] === 'target' && !q[path[1].v] && near(by(path[1].v), from, to);      // a range's two ends are told one by one
+      const r = inIt(path, 'key_reads'), c = inIt(path, 'criteria'), e = r || (c && inIt(path, 'possible_results'));
+      if (r) { const x = by((MERGE.get(b, r) || {}).source_kpi_gid); return f === 'unit' ? x !== 0 && RD.portal.factor(from, to) === x : /^critical_value(_hi)?$/.test(f) && near(x, from, to); }
+      if (!c || !e || f !== 'value') return false;
+      const x = MERGE.get(b, c) || {}, t = MERGE.get(b, e.slice(0, e.length - 2)) || {}, k = (t.key_reads || []).find((y) => y && y.id === x.key_read_id);
+      return !!k && near(by(k.source_kpi_gid), from, to);
+    };
+    return { by: by, is: is };
+  }
   function swap(C, now, then) {
     const X = Object.create(C);
     X.ctx = {};                             // no objective is on screen here: each is named
-    const all = MERGE.diff(now, then).filter((c) => c.op !== 'order'), at = (p) => MERGE.pathText(p), out = { back: [], gone: [], was: [], n: 0 };
+    const cv = converted(C, now, then), all = MERGE.diff(now, then).filter((c) => c.op !== 'order' && !(c.op === 'set' && cv.is(c.path, c.from, c.to))), at = (p) => MERGE.pathText(p), out = { back: [], gone: [], was: [], n: 0 };
     /* an objective's logic trees come and go as one thing; ones with nothing in them are only a page having been opened */
     const trees = (p) => p[0] === 'etbTrees' && p.length === 2, exps = (v) => RD.etbTreesOf(v).trees.reduce((k, t) => k + Object.keys((t && t.experiments) || {}).length, 0);
     const isRec = (p) => typeof p[p.length - 1] === 'object' || MAPS.test(at(p)) || trees(p), inLog = (p) => p.some((s, i) => QUIET[s] && typeof p[i + 1] === 'object');
@@ -643,9 +680,9 @@ const SAFE = (function () {
       const h = holderOf(now, x.path), k = at(h) || String(x.path[0]), label = fieldOf(now, x.path).label || '';
       if (!held[k]) { const w = h.length ? named(X, now, h) : {}; out.was.push(held[k] = { k: k, list: w.list || '', rec: w.rec || null, obj: objOf(now, x.path), item: itemOf(now, x.path), paths: [], one: w.one || '', name: w.name || '', tag: w.tag || '', where: whereOf(X, now, x.path), of: inIt(now, x.path), parts: [] }); }
       held[k].paths.push({ path: x.path, from: x.mine, to: x.theirs, also: x.also });
-      const p = held[k].parts.find((y) => y.label === label);
-      if (p) { p.from = p.to = null; return; }        // two values under one name: said, not spelled out
-      held[k].parts.push({ label: label, from: textOf(X, now, x.path, x.mine), to: textOf(X, then, x.path, x.theirs) });
+      const n = x.path.length, ends = x.path[n - 2] === 'target' && /^(lo|hi)$/.test(x.path[n - 1]), to = ends ? x.path.slice(0, -1) : x.path, p = held[k].parts.find((y) => y.label === label);      // an end of a range: the range is told, whole
+      if (p) { if (!ends || !p.range) p.from = p.to = null; return; }        // two values under one name: said, not spelled out
+      held[k].parts.push(Object.assign({ label: label, from: textOf(X, now, to, ends ? MERGE.get(now, to) : x.mine), to: textOf(X, then, to, ends ? MERGE.get(then, to) : x.theirs) }, ends ? { range: true } : {}));
     });
     out.n = out.back.length + out.gone.length + out.was.length;
     return out;
@@ -663,6 +700,7 @@ const SAFE = (function () {
 
   /* ---- all of it, in one message ---- */
   function tell(C, id, out) {
+    UNDO.stood(C, id, out);
     undoContinued(C, id, out);
     const doc = out.value, lines = [], seen = {};
     /* one line for each thing, saying what this page had it as last */
@@ -721,5 +759,5 @@ const SAFE = (function () {
   /* an act's panel (an order's answer, its invoice…): what someone else recorded while it was open, by its `given` */
   const given = (label) => [label, null, (m) => (m.theirs ? F.cap(String(m.theirs)) + ', while this was open. Saving replaces it.' : 'It was taken back while this was open.')];
 
-  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, turnedLine: turnedLine, clip: clip, swap: swap, withIt: withIt, locks: locks, textOf: textOf, kpiName: kpiName, objName: objName, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL };
+  return { act: (C, field, v) => (v && typeof v === 'object' ? actText(C, field, v) || '' : ''), given: given, itemAt: itemAt, edit: edit, words: (k) => EDIT[k] || null, drawn: (k) => DRAWN[k] || null, day: day, people: people, merge: merge, tell: tell, turnedLine: turnedLine, clip: clip, swap: swap, withIt: withIt, converted: converted, locks: locks, textOf: textOf, kpiName: kpiName, objName: objName, hold: hold, endOf: endOf, asOf: asOf, endedNow: endedNow, endedText: endedText, refuse: refuse, mayEnd: mayEnd, docOf: docOf, setDoc: setDoc, kindOf: kindOf, planOf: planOf, planLocked: planLocked, named: named, tagOf: tagOf, valueText: valueText, LABEL: LABEL };
 })();

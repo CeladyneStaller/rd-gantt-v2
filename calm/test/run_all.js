@@ -1,10 +1,13 @@
 /* Every Calm suite against the sample boards (build them first: python build.py). Cross-platform twin of
    run_all.sh, used by the repo's sweep.py.
 
-     node test/run_all.js [buildDir] [--rules]        (default out)
+     node test/run_all.js [buildDir] [--rules] [--undo]       (default out)
 
    --rules: every change they make by clicking is also put to the broker's rules, as the person who made it, and what the
    broker would turn down is listed and fails the run (test/rules_rec.js).
+
+   --undo: every delete and drag they make is taken back with Undo on the spot, with nothing changed since and with
+   something changed since, and what doesn't come back as it was is listed and fails the run (test/undo_rec.js).
 
    Prints one line per suite, then "<N> calm assertions green" when everything passed (the phrase sweep.py
    counts), or "<N> passed, <M> failed" and exit code 1. */
@@ -15,6 +18,7 @@ const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
 const DIR = (process.argv.slice(2).find((a) => !/^--/.test(a)) || 'out').replace(/[\\/]+$/, '');
 const RULES = process.argv.indexOf('--rules') > 0 ? fs.mkdtempSync(path.join(require('os').tmpdir(), 'calm-rules-')) : '';
+const UNDOS = process.argv.indexOf('--undo') > 0 ? fs.mkdtempSync(path.join(require('os').tmpdir(), 'calm-undo-')) : '';
 const B = (name) => path.join(DIR, name);
 const SUITES = [];
 ['sc_shell', 'sc_kr', 'sc_kpi', 'sc_pull', 'sc_gates', 'sc_kb', 'sc_fmea', 'sc_exp', 'sc_initm', 'sc_review', 'sc_views'].forEach((t) => {
@@ -34,7 +38,10 @@ SUITES.push(['quarter.js', '']);   // closing a quarter (December 22): what goes
 SUITES.push(['sc_backups.js', B('Plan-A.dc.html')]);   // the nightly backups in Planning (December 22): Settings, the list, one of them, putting back and undoing it
 SUITES.push(['rules.js', B('Main.dc.html')], ['act.js', B('Main.dc.html')]);   // who changed what (December 22; N-4): the broker's rules against the pages' own; the history's words on what the broker keeps, put back and brought back
 ['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A'].forEach((b) => { SUITES.push(['sc_act.js', B(b + '.dc.html')]); });   // and its screens
+SUITES.push(['undo.js', B('Main.dc.html')]);   // ten seconds to take a delete back (December 25; N-7): the engine
+['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A', 'Spec-A'].forEach((b) => { SUITES.push(['sc_undo.js', B(b + '.dc.html')]); });   // and its message, in each app
 SUITES.push(['portal.js', '']);   // KPIs that follow the Analysis Portal (December 23; N-6): which samples count, what each KPI and gate reads: the engine, with its mutants
+SUITES.push(['portal_types.js', '']);   // fuel cells and electrolyzers on one objective, and a unit changed (December 27): the engine, with its mutants
 ['Main', 'Mine-A'].forEach((b) => { SUITES.push(['sc_port.js', B(b + '.dc.html')]); });   // and its screens
 SUITES.push(['nights.js', ''], ['trend.js', B('Plan-A.dc.html')]);   // scores over time (December 23; N-3): the sample's nights against its documents and history; a night's scores against the pages' own, and the lines' figures
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A'].forEach((b) => { SUITES.push(['sc_trend.js', B(b + '.dc.html')]); });   // and their screens
@@ -84,7 +91,7 @@ function runOne(k) {
   const [t, arg] = SUITES[k];
   running++;
   const args = [path.join('test', t)].concat(arg ? [arg] : []);
-  execFile(process.execPath, args, { cwd: ROOT, maxBuffer: 1 << 26, timeout: 600000, env: RULES ? Object.assign({}, process.env, { RD_RULES_DIR: RULES }) : process.env }, (err, stdout, stderr) => {
+  execFile(process.execPath, args, { cwd: ROOT, maxBuffer: 1 << 26, timeout: 600000, env: Object.assign({}, process.env, RULES ? { RD_RULES_DIR: RULES } : {}, UNDOS ? { RD_UNDO_DIR: UNDOS } : {}) }, (err, stdout, stderr) => {
     running--;
     const out = String(stdout || '') + String(stderr || '');
     const lines = out.trim().split('\n');
@@ -111,6 +118,12 @@ function next() {
       console.log(String(r.stdout + r.stderr).trim());
       fs.rmSync(RULES, { recursive: true, force: true });
       if (r.status) { bad++; fail++; }
+    }
+    if (UNDOS) {
+      const r = require('./undo_rec').report(UNDOS);
+      console.log(r.text);
+      fs.rmSync(UNDOS, { recursive: true, force: true });
+      if (r.bad) { bad++; fail++; }
     }
     if (bad) { console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; }
     else console.log(pass + ' calm assertions green');

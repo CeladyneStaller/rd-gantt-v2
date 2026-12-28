@@ -378,7 +378,7 @@ function krSubRows(subs) {
         measured = k.current != null ? (Number(k.current) >= 1 ? 'Met' : 'Not met') : 'Unmeasured';
       } else {
         meta = (tp === 'statistical' ? 'Statistical' : 'Demonstration') + ((k.target != null && k.target !== '') ? ', target ' + (k.direction === 'down' || k.direction === 'decrease' ? '≤ ' : '≥ ') + k.target + (k.unit ? ' ' + k.unit : '') : '');
-        measured = k.current != null ? 'Now ' + (tp === 'statistical' && typeof k.current === 'number' ? Math.round(k.current * 1000) / 1000 : k.current) + (k.unit ? ' ' + k.unit : '') : 'Unmeasured';
+        measured = k.current != null ? 'Now ' + (tp === 'statistical' && typeof k.current === 'number' ? F.stat(k.current) : k.current) + (k.unit ? ' ' + k.unit : '') : 'Unmeasured';
       }
     }
     const sc = RD.subKrScore([s]);
@@ -460,7 +460,11 @@ function krAskDelete(C, ctx, krId) {
   if (imp.readers.n) parts.push(imp.readers.text + (imp.readers.n === 1 ? ' reads' : ' read') + ' its value from ' + (ks.length === 1 ? 'its KPI' : 'one of its KPIs') + ' and will stop.');
   const okr = krOkrLinks(C, kr, ids);   // layered OKRs: links on it, and its KPIs' links above, go with it
   okr.lines.forEach((t) => parts.push(t));
-  C.confirm({
+  parts.push(UNDO.SAY);
+  const took = UNDO.its([[ks.length, 'KPI'], [imp.reads, 'reading'], [tt === 'milestone' ? (kr.steps || []).length : 0, 'step'], [tt === 'subkr' ? (kr.subKrs || []).length : 0, 'sub-key result']]);
+  const out = UNDO.gone(UNDO.q(kr.statement || kr.id), took, 'kr:' + krId);
+  if ((C.state.kr_open || {})[krId]) out.undo.then = () => C.setState({ kr_open: Object.assign({}, C.state.kr_open, { [krId]: true }) });
+  UNDO.ask(C, !took && !okr.any, {
     title: 'Delete ' + tag + '?',
     body: parts.join(' '),
     ok: 'Delete key result',
@@ -476,7 +480,7 @@ function krAskDelete(C, ctx, krId) {
         d.kpis = (d.kpis || []).filter((k) => gone.indexOf(k.id) < 0);
         d.kpiUpdates = (d.kpiUpdates || []).filter((u) => gone.indexOf(u.kpiId) < 0);
         d.keyResults = (d.keyResults || []).filter((x) => x.id !== krId);
-      }, { msg: 'Key result deleted.' });
+      }, out);
       if (done) {
         const open = Object.assign({}, C.state.kr_open);
         delete open[krId];
@@ -903,6 +907,19 @@ function krSheetSubs(C, d) {
   return { subs: rows, hasSubs: rows.length > 0, noSubs: !rows.length, addSub: () => krOpenSub(C, null) };
 }
 
+/* KPIs taken off in the editor go when it is saved. Those that had readings have an Undo, which brings them back with their readings and
+   leaves the rest of what was saved (December 25, N-7); null when there are none */
+function krCutOff(C, ctx, data, rows) {
+  const doc = krDocOf(C, ctx, data.docKey) || {}, on = {};
+  rows.forEach((r) => { if (r && r.id) on[r.id] = 1; });
+  const reads = (id) => (doc.kpiUpdates || []).filter((u) => u.kpiId === id).length;
+  const ks = !data.krId ? [] : (doc.kpis || []).filter((k) => k.hostType === 'keyResult' && k.hostId === data.krId && !on[k.id] && reads(k.id));
+  if (!ks.length) return null;
+  const pool = krPool(C, ctx), n = K.sum(ks.map((k) => reads(k.id)));
+  const out = UNDO.gone(F.list(ks.map((k) => UNDO.q(RD.kpiName(k, pool) || k.id))), (ks.length > 1 ? 'their ' : 'its ') + (n === 1 ? 'reading' : UNDO.n1(n, 'reading')), 'kr:' + data.krId, 'removed', ks.length > 1);
+  out.undo.only = (x) => x.list === 'kpis' && ks.some((k) => k.id === x.rec.id);
+  return out;
+}
 /* save, today's saveKrModal (Sales L2662–2708, which also writes milestone steps and credit mode) */
 function krSave(C, ctx, thenLink) {
   const top = C.sheet();
@@ -943,6 +960,7 @@ function krSave(C, ctx, thenLink) {
   }
   let savedId = data.krId || null;
   let created = false;
+  const cut = tt === 'kpi' ? krCutOff(C, ctx, data, d.kpis || []) : null;
   const ok = C.mutate((D) => {
     const doc = krDocOf(C, ctx, data.docKey);
     const objId = data.objId || ctx.objId;
@@ -1018,7 +1036,7 @@ function krSave(C, ctx, thenLink) {
         doc.kpiUpdates = (doc.kpiUpdates || []).filter((u) => dropped.indexOf(u.kpiId) < 0);
       }
     }
-  }, { msg: 'Key result saved.' });
+  }, cut || { msg: 'Key result saved.' });
   if (!ok) return;
   const patch = { sheets: [], menu: '' };
   if (created && savedId) patch.kr_open = Object.assign({}, C.state.kr_open, { [savedId]: true });
@@ -1071,7 +1089,7 @@ function krSubVM(C, ctx, top) {
   let preview = 'No readings yet';
   if (nums.length) {
     const v = RD.computeStat(d.statistic || 'average', nums);
-    preview = krStatLabel(d.statistic) + ': ' + (v == null ? '—' : Math.round(v * 1000) / 1000) + ' from ' + F.plural(nums.length, 'reading');
+    preview = krStatLabel(d.statistic) + ': ' + (v == null ? '—' : F.stat(v)) + ' from ' + F.plural(nums.length, 'reading');
   }
   return {
     title: top.data && top.data.idx != null ? 'Edit sub-key result' : 'Add sub-key result',

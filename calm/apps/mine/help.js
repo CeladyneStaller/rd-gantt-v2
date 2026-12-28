@@ -43,7 +43,7 @@ HELP.words({
   'mine.rowAct': { label: 'Plan it', does: 'Open the objective in the app it belongs to, to give it key results or stage-gates.', page: ['mine', 'owned', 'team'], group: 'A row' },
   'mine.value': { act: 'Click to see its readings', label: 'A reading', does: 'See this KPI’s readings and add one.', who: 'edit', page: ['mine', 'owned', 'team'], group: 'A row' },
   'mine.popClose': { label: 'Close readings', does: 'Close the readings.' },
-  'mine.readingRm': { label: 'Remove reading', does: 'Take this reading out of the sample. The score is worked out again from the rest.', who: 'edit' },
+  'mine.readingRm': { label: 'Remove reading', does: 'Take this reading out of the sample. The score is worked out again from the rest. You’ll have 10 seconds to undo it.', who: 'edit' },
   'mine.readingAdd': { label: 'Add', does: 'Add the values typed in the box, one reading each.', who: 'edit' },
   'mine.newBatch': { label: 'New batch', does: 'Start a fresh sample. Earlier readings are kept but stop counting.', who: 'edit' },
   'mine.clearFilters': { label: 'Clear filters', does: 'Show every row again: the quarter, the name filter and Needs a check-in are cleared.' },
@@ -94,6 +94,7 @@ HELP.caps('My Projects', [
   { text: 'See how each score here changed since last week', where: 'Under each score, and in the scorecard', who: 'all', since: '2026-12-23', key: '@roll-since', apps: ['mine'] },
   { text: 'See who changed one of your objectives last, and everything changed on it', where: 'An objective’s row', who: 'owner', since: '2026-12-22', key: 'act.open', apps: ['mine'] },
   { text: 'See every sample you analyzed in the Analysis Portal this quarter, and which objective it counts toward', where: 'Your portal samples', who: 'all', since: '2026-12-24', key: 'port.mineGo', apps: ['mine'] },
+  { text: 'See the samples each KPI’s score rests on, right under it', where: 'A KPI that reads the Analysis Portal', who: 'all', since: '2026-12-27', key: 'mine.rowValue', apps: ['mine'] },
   { text: 'Group the tree by division, project, quarter or owner, and sort it', where: 'Group and sort', who: 'all', since: '2026-11-03', key: 'mine.arrange', apps: ['mine'] },
   { text: 'See every project in the divisions you lead, or only the ones you own', where: 'Owned Projects and Team Projects', who: 'lead', since: '2026-11-03', key: 'mine.view.team', apps: ['mine'] }
 ]);

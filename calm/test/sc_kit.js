@@ -58,6 +58,18 @@ s.step('usage: the canvas counts nothing', () => {
   s.render();
   s.eq('the counter stays off on a sample board, with nothing waiting', [s.ns.USAGE.peek().on, s.ns.USAGE.peek().n], [false, 0]);
 });
+s.step('a statistic is written to three decimals, or three figures when it is small, wherever it shows (December 27)', () => {
+  const F = s.ns.F;
+  s.eq('a statistic', [1.82449, 0.12345, 0.076877, -0.045678, 0.00012345, 0, 12345.6789].map(F.stat), [1.824, 0.123, 0.0769, -0.0457, 0.000123, 0, 12345.679]);
+  s.eq('what is no number stays as it is', [null, '', 'n/a'].map(F.stat), [null, '', 'n/a']);
+  s.eq('and as it is written', [0.0769, 0.00877, 0.000123, 5e-8, 1.8245].map((v) => F.n(v)), ['0.0769', '0.00877', '0.000123', '0', '1.825']);
+  /* every page writes one with F.stat: nobody rounds it to three decimals again (the Gantt's percentages and an order's counts are no statistic) */
+  const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'), own = { 'kit/core.js': 1, 'mods/pgt/mod.js': 1, 'mods/ord/mod.js': 1 }, bad = [];
+  const look = (p) => { const n = (fs.readFileSync(path.join(R, p), 'utf8').match(/\* 1000\) \/ 1000/g) || []).length; if (n > (own[p] || 0)) bad.push(p); };
+  fs.readdirSync(path.join(R, 'kit')).filter((f) => /\.js$/.test(f)).forEach((f) => look('kit/' + f));
+  ['mods', 'apps'].forEach((d) => fs.readdirSync(path.join(R, d)).forEach((m) => ['mod.js', 'shell.js'].forEach((f) => { if (fs.existsSync(path.join(R, d, m, f))) look(d + '/' + m + '/' + f); })));
+  s.eq('and so does every module', bad, []);
+});
 s.step('a score’s whole number never rounds up into a better band or to 100; a model’s map (December 16)', () => {
   const F = s.ns.F;
   s.eq('band edges and met', [79.4, 79.8, 80, 64.6, 65, 99.6, 100, 0.6, null].map((v) => F.score(v)), ['79', '79', '80', '64', '65', '99', '100', '1', '—']);

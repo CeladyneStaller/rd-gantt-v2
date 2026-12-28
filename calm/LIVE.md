@@ -79,7 +79,10 @@ first; this file adds what changes when Calm talks to the real broker.
   reaches the documents through the broker (`broker/portal_routes.py`): the page sees it as a new version of the
   division's document in its poll. A page's own change to the rule, or to a target, takes the samples' readings with it
   in the same PUT, and the broker checks the same objectives a moment later. Two people's saves never clash over those
-  readings or a gate's `passedBy` (`kit/merge.js`). No PUT on load, and none of its own.
+  readings or a gate's `passedBy` (`kit/merge.js`). No PUT on load, and none of its own. Since December 26 a rule can ask a cell
+  build of one type of cell (`build[].t`) and pin one sample of each (`pin` as a list): a broker with an engine from before reads the
+  condition as asked of every cell, and no pin, until its `rdcore.js` is the page's. So the broker's goes first. A KPI's new unit is
+  one PUT of its division's document, with everything that converts.
 - Who is saving, and who may (December 22; N-4, claude/who-changed-what.md; kit/who.js, broker/activity_routes.py). As it
   loads, and when a poll finds the answer older than 5 minutes, a page asks `GET /who` with the Hub's signed token
   (`X-Hub-Session`): `C.net.who = { rules: 'trial' | 'on', signed, history }`, null with a broker from before, to which no
@@ -91,6 +94,10 @@ first; this file adds what changes when Calm talks to the real broker.
   gives `refused: [{ rule, obj, paths, who }]`: `WHO.undo` takes back each step that touches one of them, saves the rest,
   and `WHO.tell` says what and who may; 503 `unchecked` is tried again. The dialog and the banner go outside `.toasts`,
   which is moved by a transform.
+- Undo (December 25; N-7, kit/undo.js, every app): the delete is saved as any change is, and Undo is another save, marked
+  `back` like a put back, so Activity shows both; pressed before the first has gone (0.7 s), there is nothing to save. When
+  someone else saved in between, it goes through the same merge. A delete that the merge or the broker's rules kept out
+  takes its message with it (`UNDO.stood`), and the page doesn't load a newer version while one can still be undone.
 - The history (December 22, mods/act, in every app but Product spec and Usage): `GET /activity/last?refs=` for the line
   under a title, once per version of the documents; `/activity/of?ref=&item=` as a history opens, a page at a time;
   `/activity` and `/activity/rules` in Planning, for the CTO and the CEO. It answers with the records a save touched before

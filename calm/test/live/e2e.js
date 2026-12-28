@@ -947,7 +947,8 @@ add('Export timeline and external milestones: External and its partner reach the
   await img.waitFor({ timeout: 15000 });
   await ready();
   st = await words();
-  T.ok(st.includes('by Ridgeline Utility') && st.includes('External: a partner delivers it'), 'Export image: by its partner, and in the key');
+  /* the partner's name is among the first words left out where there is no room, and today's line moves: test/pex.js checks it on a fixed day */
+  T.ok(st.includes('First pilot energized') && st.includes('External: a partner delivers it'), 'Export image: the pilot, and external in the key' + (st.includes('by Ridgeline Utility') ? ', by its partner' : ' (no room for its partner today)'));
   await editor.getByRole('button', { name: 'Close', exact: true }).click();
   T.eq('exporting wrote nothing', stateWrites(r, logAt).map((x) => x.method + ' ' + x.path), []);
   T.eq('no errors', clean(r), []);
@@ -2047,6 +2048,209 @@ add('Who changed what: an objective’s history from three people’s pages; one
   } finally { await r.close(); }
 });
 
+/* ten seconds to take a delete back (December 25; N-7, kit/undo.js): on the real pages, in Chromium, with the real broker and its rules on.
+   Beside these, every delete the pages have is taken back by run_all.js --undo, and put to the rules by run_all.js --rules */
+const UN = {
+  msgs: async (r) => (await r.page.locator('.toast.un .un-t').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()),
+  up: (r, t) => r.page.locator('.toast.un', { hasText: t }).waitFor({ timeout: 10000 }),
+  press: (r) => r.page.locator('.toast.un .un-b').last().click(),
+  same: (a, b) => { const o = (x) => (Array.isArray(x) ? x.map(o) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((m, k) => { m[k] = o(x[k]); return m; }, {}) : x); return JSON.stringify(o(a)) === JSON.stringify(o(b)); },
+  LOCK: 'OBJ-EL-2026Q4-02', board: async () => (await elDoc()).boards.find((b) => b.objectiveId === 'OBJ-EL-2026Q4-02'),
+  on: async (id) => (await UN.board()).tiles.some((t) => t.id === id),
+  tile: async (r, id) => { await r.page.locator('[data-k="kb-tile:' + id + '"] .kb-tn').click(); await r.page.locator('aside[aria-label="Editor"]').getByRole('button', { name: 'Delete tile', exact: true }).click({ timeout: 8000 }); },
+  refused: (r) => puts(r).filter((x) => x.status !== 200).map((x) => x.path + ' ' + x.status)
+};
+addOn('Undo: a tile goes at once, and is back with one press, on the broker too; the message is there ten seconds, and longer while pointed at; Ctrl+Z does the same, not while typing; Activity tells both', async () => {
+  const r = await page(FILES.execution + '?objective=' + UN.LOCK + '&tab=kanban', { hubSession: LEAD }), p = r.page;
+  try {
+    await waitText(r, 'Loaded ');
+    const was = await UN.board();
+    await UN.tile(r, 'tile-gasket'); await UN.up(r, '“Gaskets” deleted.');
+    T.eq('nothing asked', await p.getByRole('alertdialog').count(), 0);
+    await live.waitFor(async () => !(await UN.on('tile-gasket')), { timeout: 8000, what: 'the tile off the broker' });
+    await UN.press(r); await waitText(r, '“Gaskets” is back.');
+    await p.waitForFunction(() => { const e = document.querySelector('[data-k="kb-tile:tile-gasket"]'); return !!e && e.getAnimations().some((a) => a.playState === 'running') && /rgb/.test(getComputedStyle(e).boxShadow); }, null, { timeout: 2000 }); T.ok(true, 'and outlined for a moment');
+    await live.waitFor(() => UN.on('tile-gasket'), { timeout: 8000, what: 'the tile back on the broker' });
+    T.ok(UN.same(await UN.board(), was), 'the board on the broker is as it was');
+    T.eq('two saves, both taken', puts(r).map((x) => x.path + ' ' + x.status), ['/state/EXEC-DIV-EL 200', '/state/EXEC-DIV-EL 200']);
+    /* its ten seconds, by the clock: three of them pointed at */
+    await p.mouse.move(5, 5);
+    const t0 = Date.now(); await UN.tile(r, 'tile-gasket'); await UN.up(r, '“Gaskets” deleted.');
+    const line = () => p.locator('.toast.un .un-l').evaluate((e) => { const b = e.getBoundingClientRect(), t = getComputedStyle(e).transform, m = /matrix\(([\d.]+)/.exec(t); return { w: m ? Number(m[1]) : 1, run: e.getAnimations().map((a) => a.playState)[0], h: b.height }; });
+    const l0 = await line(); await p.waitForTimeout(2000); const l1 = await line();
+    T.ok(l0.w > l1.w && l1.w > 0.6 && l1.w < 0.9, 'the line runs down: ' + JSON.stringify([l0, l1]));
+    await p.locator('.toast.un').hover(); const l2 = await line(); await p.waitForTimeout(3000); const l3 = await line();
+    T.ok(Math.abs(l2.w - l3.w) < 0.02 && l3.run === 'paused', 'and stands still while pointed at: ' + JSON.stringify([l2, l3]));
+    await p.mouse.move(5, 5); await p.locator('.toast.un').waitFor({ state: 'detached', timeout: 12000 });
+    const took = (Date.now() - t0) / 1000; T.ok(took > 12.5 && took < 15.5, 'there for its ten seconds and the three it was pointed at: ' + took.toFixed(1) + ' s');
+    T.eq('and the tile stays deleted', await UN.on('tile-gasket'), false);
+    /* the keyboard */
+    await UN.tile(r, 'tile-endp'); await UN.up(r, '“End plates and compression” deleted.');
+    const find = p.getByRole('searchbox').or(p.locator('input[type="search"], input[placeholder^="Search"]')).first(); await find.click(); await find.type('pla'); await p.keyboard.press('Control+z');
+    T.eq('typing: it undoes the typing, not the delete', await UN.msgs(r), ['“End plates and compression” deleted.']);
+    await live.waitFor(async () => !(await UN.on('tile-endp')), { timeout: 8000, what: 'the second tile off the broker' });
+    await find.fill(''); await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press('Control+z'); await waitText(r, '“End plates and compression” is back.');
+    await live.waitFor(() => UN.on('tile-endp'), { timeout: 8000, what: 'the second tile back on the broker' });
+    T.eq('nothing the broker turned down', UN.refused(r), []);
+    /* two up at once: what is said about one’s button doesn’t cover the other’s */
+    await UN.tile(r, 'tile-endp'); await UN.tile(r, 'tile-ptl'); const bs = p.locator('.toast.un .un-b'); T.eq('two, the older one above', await UN.msgs(r), ['“End plates and compression” deleted.', '“Porous transport layer” deleted.']);
+    await bs.last().hover(); await p.locator('.help-card').waitFor({ timeout: 5000 });
+    T.eq('its card is above both', await bs.evaluateAll((l) => l.map((e) => { const b = e.getBoundingClientRect(), x = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!x && x.closest('.un-b') === e; })), [true, true]);
+    await bs.first().click(); await waitText(r, '“End plates and compression” is back.'); await UN.press(r); await waitText(r, '“Porous transport layer” is back.');
+    await live.waitFor(async () => (await UN.on('tile-endp')) && (await UN.on('tile-ptl')), { timeout: 8000, what: 'both back on the broker' }); await settled(r); await p.mouse.move(5, 5);
+    /* the history has both, each as its own save, and the one after the ten seconds can still be brought back there (U-3 A) */
+    await settled(r);
+    await p.locator('[data-k="act-last"]').first().click(); const list = p.locator('[data-k="act-list"]'); await list.locator('.act-save').first().waitFor({ timeout: 15000 });
+    const said = (await list.locator('.act-l > span').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const i = said.findIndex((t) => /^“End plates and compression” brought back/.test(t));
+    T.ok(i >= 0 && said.slice(i + 1).some((t) => /^“End plates and compression” Kanban tile deleted/.test(t)), 'the Undo, and the delete before it: ' + JSON.stringify(said.slice(0, 5)));
+    await p.getByRole('button', { name: /^Bring back .*Gaskets/ }).first().click(); await p.locator('.act-ask').getByRole('button', { name: /^Bring .* back$|^Bring it back$/ }).click();
+    await live.waitFor(() => UN.on('tile-gasket'), { timeout: 10000, what: 'Gaskets, brought back from Activity' });
+    T.ok(UN.same((await UN.board()).tiles.find((t) => t.id === 'tile-gasket'), was.tiles.find((t) => t.id === 'tile-gasket')), 'as it was');
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+addOn('Undo with two people: what the other one changed in between stays; something new with the deleted one’s id stays too; when what it was on is gone, it says so', async () => {
+  const O = 'OBJ-EL-2026Q4-01', KR = 'KR-EL-2026Q4-01-3', kr = async (id) => (await elDoc()).keyResults.find((k) => k.id === id);
+  const r = await page(FILES.execution + '?objective=' + O + '&tab=krs', { hubSession: LEAD }), p = r.page;
+  try {
+    await waitText(r, 'Loaded ');
+    const d0 = await elDoc(), was = d0.keyResults.find((k) => k.id === KR), ks = d0.kpis.filter((k) => k.hostId === KR), reads = d0.kpiUpdates.filter((u) => ks.some((k) => k.id === u.kpiId)).length, W = p.locator('[data-k="' + KR + '"]');
+    await W.getByRole('button', { name: /^(More actions|Actions) (for|on) /i }).first().click(); await p.getByRole('menuitem', { name: 'Delete key result', exact: true }).click();
+    const q = p.getByRole('alertdialog'); await q.waitFor({ timeout: 8000 });
+    T.ok(/ You’ll have 10 seconds to undo it\.$/.test((await q.innerText()).replace(/\s+/g, ' ').replace(/ (Cancel|Delete key result)( (Cancel|Delete key result))?$/, '')), 'asks, since its KPI goes with it, and says how long there is: ' + (await q.innerText()).replace(/\s+/g, ' '));
+    await q.getByRole('button', { name: 'Delete key result', exact: true }).click(); await UN.up(r, 'deleted, with its KPI');
+    await p.locator('.toast.un').hover();
+    await live.waitFor(async () => !(await kr(KR)), { timeout: 8000, what: 'the key result off the broker' });
+    /* Corey, meanwhile: the next key result's words, and a new one, which gets the freed id */
+    await broker.saveAs('EXEC-DIV-EL', (d) => { d.keyResults.find((k) => k.id === WHO_KR).statement = 'Reworded by Corey in between'; d.keyResults.push({ id: KR, objectiveId: O, statement: 'A new one by Corey', trackingType: 'percentage', progress: 5, order: 9 }); }, { extra: { app: 'exec', sign: 1 } });
+    await UN.press(r); await waitText(r, 'is back, with its KPI');
+    await live.waitFor(async () => (await elDoc()).keyResults.some((k) => k.statement === was.statement), { timeout: 12000, what: 'the key result back on the broker' });
+    await settled(r);
+    const d = await elDoc(), back = d.keyResults.find((k) => k.statement === was.statement), kb = d.kpis.filter((k) => k.hostId === back.id);
+    T.eq('Corey’s two changes are there', [d.keyResults.find((k) => k.id === WHO_KR).statement, d.keyResults.find((k) => k.id === KR).statement, d.keyResults.find((k) => k.id === KR).progress], ['Reworded by Corey in between', 'A new one by Corey', 5]);
+    T.eq('and the one that came back has a number of its own, its KPI and its readings', [back.id !== KR, kb.length, d.kpiUpdates.filter((u) => kb.some((k) => k.id === u.kpiId)).length, d.kpis.filter((k) => k.hostId === KR).length], [true, ks.length, reads, 0]);
+    /* a tile whose board someone else deletes */
+    await p.goto(site.url(FILES.execution + '?objective=' + UN.LOCK + '&tab=kanban')); await waitText(r, 'Loaded ');
+    await UN.tile(r, 'tile-gasket'); await UN.up(r, '“Gaskets” deleted.'); await p.locator('.toast.un').hover();
+    await live.waitFor(async () => !(await UN.on('tile-gasket')), { timeout: 8000, what: 'the tile off the broker' });
+    await broker.saveAs('EXEC-DIV-EL', (x) => { x.boards = x.boards.filter((b) => b.objectiveId !== UN.LOCK); }, { extra: { app: 'exec', sign: 1 } });
+    await pollNow(r); await p.locator('[data-k="kb-tile:tile-endp"]').waitFor({ state: 'detached', timeout: 10000 });
+    await UN.press(r); await waitText(r, 'It can’t come back: what it was on has been deleted since.');
+    await settled(r); T.eq('and it isn’t', (await elDoc()).boards.some((b) => (b.tiles || []).some((t) => t.id === 'tile-gasket')), false);
+    T.eq('no errors besides the save that met another', clean(r, /412/), []);
+  } finally { await r.close(); }
+});
+addOn('Undo offline: deleted and brought back, nothing is left to save; a delete that meets someone’s change once back is refused, and its message goes', async () => {
+  const r = await page(FILES.execution + '?objective=' + UN.LOCK + '&tab=kanban', { hubSession: LEAD }), p = r.page;
+  try {
+    await waitText(r, 'Loaded '); const was = await UN.board();
+    await goOffline(r);
+    await UN.tile(r, 'tile-gasket'); await UN.up(r, '“Gaskets” deleted.'); await UN.press(r); await waitText(r, '“Gaskets” is back.');
+    await goOnline(r); await p.waitForTimeout(3500);
+    T.eq('nothing written: there is nothing to say', [puts(r).filter((x) => x.status === 200).length, UN.same(await UN.board(), was)], [0, true]);
+    await goOffline(r); await UN.tile(r, 'tile-gasket'); await UN.up(r, '“Gaskets” deleted.'); await p.locator('.toast.un').hover();
+    await broker.saveAs('EXEC-DIV-EL', (d) => { d.boards.find((b) => b.objectiveId === UN.LOCK).tiles.find((t) => t.id === 'tile-gasket').name = 'Gaskets, EPDM'; }, { extra: { app: 'exec', sign: 1 } });
+    await goOnline(r); await waitText(r, 'wasn’t saved', 30000);
+    T.eq('it stays, as Corey named it, and nothing says it was deleted', [(await UN.board()).tiles.find((t) => t.id === 'tile-gasket').name, await UN.msgs(r)], ['Gaskets, EPDM', []]);
+    await p.locator('.nt').getByRole('button', { name: 'Delete it anyway', exact: true }).click(); await UN.up(r, '“Gaskets, EPDM” deleted.');
+    await UN.press(r); await live.waitFor(() => UN.on('tile-gasket'), { timeout: 10000, what: 'the tile back on the broker' });
+    T.eq('no page errors', r.log.pageErrors, []);
+  } finally { await r.close(); }
+});
+addOn('Undo of drags: a tile on the Kanban, a bar on the Gantt; and in Planning an objective whose work is in Execution', async () => {
+  const r = await page(FILES.execution + '?objective=' + UN.LOCK + '&tab=kanban', { hubSession: LEAD });
+  try {
+    await waitText(r, 'Loaded '); const was = await UN.board(), t = was.tiles.find((x) => x.id === 'tile-endp'), to = was.columns.find((c) => c.id !== t.col && was.columns.indexOf(c) === 1) || was.columns[1];
+    await r.page.locator('[data-k="kb-tile:tile-endp"]').dragTo(r.page.locator('[data-k="kb-cell:' + t.lane + ':' + to.id + '"]')); await UN.up(r, 'End plates and compression');
+    await live.waitFor(async () => (await UN.board()).tiles.find((x) => x.id === 'tile-endp').col === to.id, { timeout: 8000, what: 'the tile in its new stage on the broker' });
+    await UN.press(r); await live.waitFor(async () => (await UN.board()).tiles.find((x) => x.id === 'tile-endp').col === t.col, { timeout: 8000, what: 'the tile back in its stage' });
+    T.ok(UN.same(await UN.board(), was), 'the board as it was, with the days the tile had there');
+    /* a stage with tiles, from Configure: asked first, and back between the stages it was between, its tiles in it */
+    await r.page.getByRole('button', { name: 'Configure', exact: true }).click(); await r.page.getByRole('button', { name: 'Delete stage Samples in test', exact: true }).click();
+    await r.page.getByRole('alertdialog').getByRole('button', { name: 'Delete stage', exact: true }).click(); await UN.up(r, '“Samples in test” deleted, with its 2 tiles.');
+    await live.waitFor(async () => (await UN.board()).columns.length === was.columns.length - 1, { timeout: 8000, what: 'the stage off the broker' });
+    await UN.press(r); await live.waitFor(async () => UN.same(await UN.board(), was), { timeout: 8000, what: 'the board as it was' });
+    await r.page.keyboard.press('Escape');
+    T.eq('Execution: nothing turned down, no errors', [UN.refused(r), clean(r)], [[], []]);
+  } finally { await r.close(); }
+  const q = await page(FILES.planning + '?tab=gantt'), p = q.page, port = async () => (await broker.get('portfolio')).doc, ob = async (id) => (await port()).objectives.find((o) => o.id === id);
+  try {
+    await p.waitForLoadState('networkidle'); await p.getByRole('button', { name: 'Gantt', exact: true }).first().click();
+    const B = p.locator('.pgt-row[data-k="objective:' + UN.LOCK + '"] [data-help="pgt.bar"]').first(); await B.waitFor({ timeout: 15000 }); await B.scrollIntoViewIfNeeded();
+    const o0 = await ob(UN.LOCK), x = await B.boundingBox();
+    await p.mouse.move(x.x + x.width / 2, x.y + x.height / 2); await p.mouse.down(); await p.mouse.move(x.x + x.width / 2 + 30, x.y + x.height / 2, { steps: 6 }); await p.mouse.up();
+    await p.locator('.toast.un').waitFor({ timeout: 8000 }); await live.waitFor(async () => (await ob(UN.LOCK)).plannedStart > o0.plannedStart, { timeout: 8000, what: 'the bar’s new dates on the broker' });
+    await UN.press(q); await live.waitFor(async () => (await ob(UN.LOCK)).plannedStart === o0.plannedStart, { timeout: 8000, what: 'the bar back on its dates' });
+    T.ok(UN.same(await ob(UN.LOCK), o0), 'the objective as it was');
+    /* an objective, its work in Execution, and what links it */
+    const P0 = await port(), E0 = await elDoc();
+    await p.getByRole('button', { name: 'Structure', exact: true }).first().click();
+    await p.getByRole('button', { name: 'More actions for Lock Tera 25-30-R5 components', exact: true }).first().click(); await p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    const d = p.getByRole('alertdialog'); await d.waitFor({ timeout: 8000 });
+    T.ok(/key results?.* stage-gates?.*go with it/.test((await d.innerText()).replace(/\s+/g, ' ')), 'the question names its work: ' + (await d.innerText()).replace(/\s+/g, ' '));
+    await d.getByRole('button', { name: 'Delete objective', exact: true }).click(); await p.locator('.toast.un').waitFor({ timeout: 8000 });
+    await live.waitFor(async () => !(await ob(UN.LOCK)), { timeout: 8000, what: 'the objective off the broker' });
+    await UN.press(q); await live.waitFor(() => ob(UN.LOCK), { timeout: 8000, what: 'the objective back' }); await settled(q);
+    T.eq('the plan and Execution’s document as they were', [UN.same(await port(), P0), UN.same(await elDoc(), E0)], [true, true]);
+    T.eq('Planning: nothing turned down, no errors', [UN.refused(q), clean(q)], [[], []]);
+  } finally { await q.close(); }
+});
+addOn('Undo in the other apps: a tile in Sales, a reading in My Projects, a metric in Product spec, two orders while someone else saves the orders', async () => {
+  const SAM = { email: 'sam@celadyne.com', orgRole: 'lead' };
+  const a = await page(FILES.sales + '?objective=OBJ-BD-2026Q4-01&tab=kanban', { hubSession: SAM });
+  try {
+    await waitText(a, 'Loaded '); const doc = async () => (await broker.get('BIZ-DIV-BD')).doc.boards, was = await doc();
+    await UN.tile(a, 'tile-snake'); await UN.up(a, '“Snake River Electric” deleted.'); await live.waitFor(async () => !JSON.stringify(await doc()).includes('"tile-snake"'), { timeout: 8000, what: 'the tile off the broker' });
+    await UN.press(a); await live.waitFor(async () => UN.same(await doc(), was), { timeout: 8000, what: 'Sales’ board as it was' });
+    T.eq('Sales: nothing turned down, no errors', [UN.refused(a), clean(a)], [[], []]);
+  } finally { await a.close(); }
+  const m = await page(FILES.mine + '?quarter=all', { hubSession: LEAD });
+  try {
+    await waitText(m, 'Qualify the 10-cell short stack for durability testing'); await m.page.getByRole('button', { name: 'Expand all' }).click();
+    const reads = async () => (await elDoc()).kpiUpdates, was = await reads();
+    await m.page.getByRole('button', { name: 'Readings for Cell voltage at 2 A/cm²', exact: true }).first().click(); await m.page.getByRole('button', { name: /^Remove reading / }).first().click(); await UN.up(m, /^Reading of .* removed\./);
+    await live.waitFor(async () => (await reads()).length === was.length - 1, { timeout: 8000, what: 'the reading off the broker' });
+    await UN.press(m); await live.waitFor(async () => UN.same((await reads()).slice().sort((x, y) => (x.id < y.id ? -1 : 1)), was.slice().sort((x, y) => (x.id < y.id ? -1 : 1))), { timeout: 8000, what: 'the reading back' });
+    T.eq('My Projects: nothing turned down, no errors', [UN.refused(m), clean(m)], [[], []]);
+  } finally { await m.close(); }
+  const s = await page(FILES.spec + '?division=DIV-EL');
+  try {
+    await waitText(s, 'Loaded '); const doc = async () => (await broker.get('SPEC-DIV-EL')).doc, was = await doc();
+    await s.page.getByRole('button', { name: 'More actions for S2', exact: true }).first().click(); await s.page.getByRole('menuitem', { name: 'Delete specification', exact: true }).click();
+    const d = s.page.getByRole('alertdialog'); if (await d.count()) await d.getByRole('button', { name: 'Delete specification', exact: true }).click(); await s.page.locator('.toast.un').waitFor({ timeout: 8000 });
+    await live.waitFor(async () => (await doc()).keyResults.length === was.keyResults.length - 1, { timeout: 8000, what: 'the specification off the broker' });
+    await UN.press(s); await live.waitFor(async () => UN.same((await doc()).keyResults, was.keyResults), { timeout: 8000, what: 'the specification back' }); await settled(s);
+    const now = await doc(); T.eq('with its metrics and readings', ['kpis', 'kpiUpdates', 'stageGates'].map((x) => UN.same(now[x], was[x])), [true, true, true]);
+    T.eq('Product spec: nothing turned down, no errors', [UN.refused(s), clean(s)], [[], []]);
+  } finally { await s.close(); }
+  const o = await page(FILES.orders + '?view=table');
+  try {
+    await waitText(o, 'orders, newest first'); const doc = async () => (await broker.get('orders')).doc, was = await doc(), two = (x) => Object.values(x.orders).filter((y) => y.no === 1041 || y.no === 1042).sort((x1, y1) => x1.no - y1.no);
+    await o.page.getByRole('button', { name: 'Select orders to delete' }).click(); await o.page.getByRole('checkbox', { name: /^Select PO-1041,/ }).check(); await o.page.getByRole('checkbox', { name: /^Select PO-1042,/ }).check();
+    await o.page.getByRole('button', { name: 'Delete 2 orders' }).click(); const ed = o.page.locator('aside[aria-label="Editor"]'); await ed.getByRole('checkbox', { name: 'I understand they’re deleted for everyone' }).check(); await ed.locator('[data-k="ord-del-go"]').click();
+    await UN.up(o, /^2 orders deleted/); await o.page.locator('.toast.un').hover(); await live.waitFor(async () => !two(await doc()).length, { timeout: 8000, what: 'the two orders off the broker' });
+    await broker.saveAs('orders', (d) => { Object.values(d.orders).find((x) => x.no === 1043).notes = 'Call before shipping.'; }, { extra: { app: 'orders', sign: 1 } });
+    await UN.press(o); await live.waitFor(async () => two(await doc()).length === 2, { timeout: 12000, what: 'the two orders back' }); await settled(o);
+    const now = await doc(); T.eq('as they were, out of the log, and the other person’s note kept', [UN.same(two(now), two(was)), Object.keys(now.deleted || {}).length, Object.values(now.orders).find((x) => x.no === 1043).notes, now.seq], [true, Object.keys(was.deleted || {}).length, 'Call before shipping.', was.seq]);
+    T.eq('Orders: no errors besides the save that met another', clean(o, /412/), []);
+  } finally { await o.close(); }
+});
+add('Undo on a phone: the message fits, its button is a finger high and under nothing, a tap does it and doesn’t hold the time', async () => {
+  const r = await page(FILES.execution + '?objective=' + UN.LOCK + '&tab=kanban', { hubSession: LEAD, viewport: { width: 390, height: 844 }, context: { hasTouch: true, isMobile: true } }), p = r.page;
+  try {
+    await waitText(r, 'Loaded ');
+    await p.locator('[data-k="kb-tile:tile-gasket"]').scrollIntoViewIfNeeded(); await UN.tile(r, 'tile-gasket'); await UN.up(r, '“Gaskets” deleted.');
+    const g = await p.locator('.toast.un').evaluate((e) => { const b = e.getBoundingClientRect(), u = e.querySelector('.un-b').getBoundingClientRect(), el = document.elementFromPoint(u.left + u.width / 2, u.top + u.height / 2); return { l: b.left, r: b.right, h: u.height, top: !!el && !!el.closest('.un-b'), wide: document.documentElement.scrollWidth }; });
+    T.ok(g.l >= 0 && g.r <= 390 && g.h >= 44 && g.top && g.wide <= 390, 'inside the screen, 44 px high, on top: ' + JSON.stringify(g));
+    await p.locator('.toast.un .un-t').tap(); const run = () => p.locator('.toast.un .un-l').evaluate((e) => e.getAnimations().map((a) => a.playState)[0]);
+    T.eq('a tap on its words doesn’t hold it: a finger leaves nothing there to go away', await run(), 'running');
+    await p.locator('.toast.un .un-b').tap(); await waitText(r, '“Gaskets” is back.'); await live.waitFor(() => UN.on('tile-gasket'), { timeout: 8000, what: 'the tile back' });
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
+});
+
 add('The rules on trial, then on, from Planning: a page nobody is signed in on saves without a name, the CTO finds it, turns the rules on, and it no longer saves', async () => {
   await rulesOn(false);
   await setPeople({ [LEAD.email]: { pin: '246810' } });
@@ -2140,18 +2344,34 @@ add('Execution: the Done column choice follows the person (/prefs)', async () =>
   await r2.close();
 });
 
-add('Execution: Connect data reads the analysis index', async () => {
+add('Execution: Connect data reads the analysis index, by KPI and by type of cell, and brings a resistance in in the KPI’s unit', async () => {
+  const ID = 'EXEC-DIV-EL', CV = 'KPI-EL-2026Q4-01-1-1', HFR = 'KPI-EL-2026Q4-01-1-2', C05 = 'TS10-B2-C05', RES = 'HFR from ' + C05 + ' (Electrolyzer EIS)';
   const r = await page(FILES.execution + '?objective=OBJ-EL-2026Q4-01');
-  await waitText(r, 'Loaded Electrolyzer.');
-  const p = r.page;
-  await p.getByRole('button', { name: 'Record readings' }).first().click();
-  await p.locator('[data-k="kpi-t:all:keyResult:KR-EL-2026Q4-01-1"]').getByRole('button', { name: 'Connect data' }).click();
-  await live.waitFor(async () => r.log.broker.some((x) => x.path === '/analysis'), { timeout: 10000, what: 'GET /analysis' });
-  T.ok(r.log.broker.some((x) => x.path === '/analysis' && x.status === 200), 'GET /analysis answered 200');
-  await waitText(r, 'Currently connected');
-  T.ok(true, 'the picker shows what is connected, from the index');
-  T.eq('no errors', clean(r), []);
-  await r.close();
+  try {
+    await waitText(r, 'Loaded Electrolyzer.');
+    const p = r.page, ed = p.locator('aside[aria-label="Editor"]'), say = (t) => String(t).replace(/\s+/g, ' ').trim();
+    await p.getByRole('button', { name: 'Record readings' }).first().click();
+    await p.locator('[data-k="kpi-t:all:keyResult:KR-EL-2026Q4-01-1"]').getByRole('button', { name: 'Connect data' }).click();
+    await live.waitFor(async () => r.log.broker.some((x) => x.path === '/analysis'), { timeout: 10000, what: 'GET /analysis' });
+    T.ok(r.log.broker.some((x) => x.path === '/analysis' && x.status === 200), 'GET /analysis answered 200');
+    await ed.getByText('What these KPIs read now').waitFor({ timeout: 10000 });
+    T.eq('each KPI with the samples behind it, and the unit the portal measures in', [await ed.locator('[data-k="cd-now"] .cd-kp').count(), (await ed.locator('[data-k="cd-now"] .cd-kr').count()) >= 6, /Portal: mΩ·cm²/.test(await ed.locator('[data-k="cd-now"]').innerText())], [2, true, true]);
+    T.eq('what they read is electrolyzers, so those are listed', [say(await ed.locator('[data-k="cd-type"] button[aria-pressed="true"]').innerText()), await ed.getByText('The last 5 electrolyzer samples').count()], ['Electrolyzer', 1]);
+    await ed.locator('[data-k="cd-type"]').getByRole('button', { name: 'Fuel cell', exact: true }).click();
+    T.eq('or fuel cells: none of the stack’s cells', [await ed.getByText('The last 5 fuel cell samples').count(), await ed.locator('.kpi-cd-shead', { hasText: 'TS10-B2-C' }).count()], [1, 0]);
+    await ed.locator('[data-k="cd-type"]').getByRole('button', { name: 'Electrolyzer', exact: true }).click();
+    await ed.locator('.kpi-cd-shead', { hasText: C05 }).click();
+    await ed.getByLabel('Import ' + RES, { exact: true }).check();
+    T.eq('it goes to the KPI that means it, in that KPI’s unit', [await ed.getByLabel('Import ' + RES + ' into', { exact: true }).inputValue(), await ed.getByLabel('Unit for ' + RES, { exact: true }).inputValue()], [HFR, 'mΩ·cm²']);
+    const n0 = r.log.broker.length;
+    await ed.getByRole('button', { name: 'Apply changes', exact: true }).click();
+    const got = async () => (await broker.get(ID)).doc.kpiUpdates.filter((u) => u.src && u.src.sample === C05);
+    await live.waitFor(async () => (await got()).length, { timeout: 10000, what: 'the reading on the broker' });
+    const u = (await got())[0], raw = [].concat(...(await broker.readDoc('analysis')).record.runs.filter((x) => x.sample_name === C05).map((x) => x.Data)).find((x) => x.Analysis === 'elx_eis').key_values.HFR;
+    T.eq('kept in the KPI’s unit, with what the portal stores, in one PUT', [(await got()).length, u.kpiId, Math.abs(u.value - raw * 1000) < 1e-9, u.src.bucket, u.src.value_raw, u.src.scale, stateWrites(r, n0).map((x) => [x.method, x.path, x.status])], [1, HFR, true, 'elx_eis', raw, 1000, [['PUT', '/state/' + ID, 200]]]);
+    T.ok(CV !== HFR && !(await got()).some((x) => x.kpiId === CV), 'and nothing on the voltage');
+    T.eq('no errors', clean(r), []);
+  } finally { await r.close(); }
 });
 
 /* ---------------------------------------------------------------- KPIs that follow the Analysis Portal (December 24; N-6) */
@@ -2288,6 +2508,89 @@ add('Execution: an objective follows the Analysis Portal: Maya sets it up from i
     T.eq('and the portal has nothing to show under a sample', [a.status, a.body.follow, a.body.says], [200, 0, {}]);
     T.eq('Execution: no errors at the end', clean(r), []);
   } finally { await r.close(); if (m) await m.close(); if (q) await q.close(); }
+});
+
+/* fuel cells and electrolyzers on one objective, and the unit a KPI reads the portal in (December 27; claude/portal-connection.md, V-1 B, V-2 A) */
+add('Execution: one objective reads fuel cells and electrolyzers, each KPI its own type; a new unit converts its target, readings and the gate that reads the same value in one PUT, the broker agrees; a cell analyzed later; the history says it once, and Put back undoes it', async () => {
+  const ID = CELLS.FC, OB = CELLS.OB, J = CELLS.KB + 1, X = CELLS.KB + 2, V = CELLS.KB + 3, H = CELLS.KB + 4, G = CELLS.GB + 1, GV = CELLS.GB + 2, JN = 'Current density at 0.6 V, 20% RH', url = FILES.execution + '?objective=' + OB;
+  const ix = CELLS.index(true), at = new Date(Date.now() - 60000).toISOString();
+  await portalKeeps(ix.runs, ix.people);
+  await broker.saveAs('portfolio', (d) => { d.objectives = d.objectives.filter((o) => o.id !== OB).concat([CELLS.OBJB()]); }, { as: CTO, extra: { app: 'plan', sign: 1 } });
+  await broker.restart();
+  await broker.saveAs(ID, (d) => { CELLS.plan(d); CELLS.planBoth(d, 'best'); }, { as: CTO, extra: { app: 'exec', sign: 1 } });
+  const doc = async () => (await broker.get(ID)).doc, kpi = (d, id) => d.kpis.find((k) => k.id === id), reads = (d, id) => d.kpiUpdates.filter((u) => u.kpiId === id && /^UPD-PORT-/.test(u.id)).map((u) => [u.src.sample.slice(7), u.value]);
+  /* the broker's own pass, on the save: nobody has the page open */
+  await live.waitFor(async () => reads(await doc(), H).length, { timeout: 20000, what: 'the broker’s pass after the save' });
+  let d = await doc();
+  T.eq('the broker reads each KPI from its own type of cell, in the KPI’s unit; the loading is asked of the fuel cells only', [J, X, V, H].map((id) => reads(d, id)), [[['LR-SSC-09', 0.391]], [['LR-SSC-08', 1.5]], [['ELX-HP6-12-02', 1.861]], [['ELX-HP6-12-02', 112.4]]]);
+  const r = await page(url + '&tab=samples', { hubSession: PRIYA });
+  let m = null;
+  try {
+    const p = r.page, ed = p.locator('aside[aria-label="Editor"]'), panel = p.locator('[data-k="pt-panel"]'), line = (id) => ed.locator('tr[data-k="pr-' + id + '"]');
+    await panel.waitFor({ timeout: 20000 });
+    T.eq('the samples in two groups', (await panel.locator('tr.pt-gr').allInnerTexts()).map(flat), ['Fuel cells 12', 'Electrolyzers 2']);
+    await p.getByRole('button', { name: 'Change what counts', exact: true }).click();
+    await line(J).waitFor({ timeout: 10000 });
+    T.eq('the type on each line', await Promise.all([J, X, V, H, G, GV].map(async (id) => flat(await line(id).locator('.pt-ks button[aria-pressed="true"]').innerText()))), ['Fuel cell', 'Fuel cell', 'Electrolyzer', 'Electrolyzer', 'Fuel cell', 'Electrolyzer']);
+    T.eq('what each reads now, and the portal’s unit under it', [flat(await line(H).locator('.pt-rnc').innerText()), flat(await line(H).locator('.pt-uc').innerText()).split('Portal: ')[1]], ['112 mΩ·cm² 98 Best of 2 samples ELX-HP6-12-02 Oct 9', 'mΩ·cm²']);
+    const before = await doc(), n0 = r.log.broker.length;
+    await line(J).getByLabel('Unit for ' + JN, { exact: true }).selectOption('mA/cm²');
+    T.ok(/now read j @ 0\.6 V in mA\/cm²\. Their targets convert with it, so no score changes\./.test(flat(await ed.locator('[data-k="pt-unotes"]').innerText())), 'said once: ' + flat(await ed.locator('[data-k="pt-unotes"]').innerText()));
+    await ed.getByRole('button', { name: 'Save', exact: true }).click();
+    await live.waitFor(async () => kpi(await doc(), J).unit === 'mA/cm²', { timeout: 10000, what: 'the unit on the broker' });
+    d = await doc();
+    T.eq('the unit, the target and the reading, with the gate’s that reads the same value; one PUT', [[J, G].map((id) => [kpi(d, id).unit, kpi(d, id).target]), reads(d, J), stateWrites(r, n0).map((x) => [x.method, x.path, x.status])],
+      [[['mA/cm²', 360], ['mA/cm²', 360]], [['LR-SSC-09', 391]], [['PUT', '/state/' + ID, 200]]]);
+    const v1 = (await broker.get(ID)).version;
+    await p.waitForTimeout(4000);
+    T.eq('the broker, applying them after the save, agrees: nothing more is written', (await broker.get(ID)).version, v1);
+    T.ok(/391/.test(await panel.innerText()) && !/0\.391/.test(await panel.innerText()), 'the Samples tab in the new unit');
+
+    /* an electrolyzer analyzed later: it counts for the electrolyzer KPIs only, and is the best of them */
+    const E3 = Object.assign(CELLS.entry(43, '261214_ELX-HP6-12-03', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Boise' }), CELLS.M, { membrane: 'HP6-12', membrane_lot: 'R08', anode_layer: 'CCM', cathode_layer: 'CCM', loading: 0.3 },
+      [CELLS.unit('elx_polcurve', 'b04', CELLS.HOT, { 'V @ 1 A/cm²': 1.68, 'V @ 2 A/cm²': 1.852 }), CELLS.unit('elx_eis', 'b04', CELLS.HOT, { HFR: 0.1093 })], 'Greenlight 1'), { timestamp: at });
+    await portalKeeps(ix.runs.concat([E3]), ix.people);
+    const a = await portalTells([E3.sample_name], 'stored', IC.email);
+    T.eq('what the portal shows under it', [a.status, a.body.changed, a.body.says[E3.sample_name].filter((x) => x.objective && x.objective.id === OB).map((x) => [x.state, /HP6-12 data sheet/.test(x.objective.statement)])], [200, [OB], [['in', true]]]);
+    d = await doc();
+    T.eq('the electrolyzer KPIs read it; the fuel cell ones as before, in their new unit', [reads(d, V), reads(d, H), reads(d, J), reads(d, X)], [[['ELX-HP6-12-03', 1.852]], [['ELX-HP6-12-03', 109.3]], [['LR-SSC-09', 391]], [['LR-SSC-08', 1.5]]]);
+    await lookAgain(r);
+    await panel.locator('[data-k="ps:' + E3.sample_name + '"]').waitFor({ timeout: 20000 });
+    T.eq('on the open page, in its group', (await panel.locator('tr.pt-gr').allInnerTexts()).map(flat), ['Fuel cells 12', 'Electrolyzers 3']);
+
+    /* My Projects: what the portal reads under her KPI, in the unit it has */
+    m = await page(FILES.mine, { hubSession: PRIYA });
+    await waitText(m, 'Publish the HP6-12 data sheet');
+    await m.page.getByRole('button', { name: 'Expand all' }).click();
+    const under = m.page.locator('.mine-rrow', { hasText: 'Portal reads' });
+    await under.first().waitFor({ timeout: 15000 });
+    const all = (await under.allInnerTexts()).map(flat);
+    T.ok(all.some((t) => /^Portal reads 391 LR-SSC-09/.test(t)) && all.some((t) => /^Portal reads 109 ELX-HP6-12-03/.test(t)), 'My Projects says what each reads: ' + JSON.stringify(all.slice(0, 4)));
+    T.eq('My Projects: no errors, nothing written', [clean(m), stateWrites(m).length], [[], 0]);
+
+    /* the history: one line a KPI, and Put back undoes it to the letter, whatever came in since */
+    await p.reload({ waitUntil: 'load' });
+    await waitText(r, 'Loaded Fuel Cell.');
+    await p.locator('[data-k="act-last"]').first().click();
+    const act = p.locator('[data-k="act-list"]'), says = async () => (await act.locator('.act-l > span').allInnerTexts()).map(flat);
+    await act.locator('.act-save').first().waitFor({ timeout: 15000 });
+    const unitLines = (await says()).filter((t) => /unit from/.test(t));
+    T.eq('a unit and its target, said once for each of the two', unitLines.map((t) => /unit from “A\/cm²” to “mA\/cm²” and target from 0\.36 A\/cm² to 360 mA\/cm²/.test(t)), [true, true]);
+    for (let i = 0; i < 2; i++) {
+      const n1 = r.log.broker.length;
+      const l = act.locator('.act-l', { hasText: 'unit from “A/cm²”' }).nth(i);
+      await l.locator('.act-back').click();
+      await p.locator('.act-ask').locator('button').first().click();
+      await live.waitFor(async () => { const x = await doc(); return [J, G].filter((id) => kpi(x, id).unit === 'A/cm²').length === i + 1; }, { timeout: 10000, what: 'unit ' + (i + 1) + ' put back' });
+      T.eq('put back in one PUT', stateWrites(r, n1).map((x) => [x.method, x.status]), [['PUT', 200]]);
+    }
+    const now = await doc(), core = (x) => ({ kpis: x.kpis.filter((k) => k.objectiveId === OB), reads: [J, X].map((id) => x.kpiUpdates.filter((u) => u.kpiId === id)) });
+    T.ok(UN.same(core(before), core(now)), 'the KPIs and their readings are as they were, to the letter');
+    T.eq('and the cell analyzed since stays', reads(now, V), [['ELX-HP6-12-03', 1.852]]);
+    const v2 = (await broker.get(ID)).version; await p.waitForTimeout(4000);
+    T.eq('the broker agrees with that too', (await broker.get(ID)).version, v2);
+    T.eq('Execution: no errors', clean(r), []);
+  } finally { await r.close(); if (m) await m.close(); }
 });
 
 add('Execution: offline keeps the change and saves it when back', async () => {
@@ -4744,7 +5047,7 @@ add('Orders app: the CTO selects two orders and deletes them; gone from the brok
   await waitText(r, 'Delete 2 orders?');
   T.ok(await ed.locator('[data-k="ord-del-go"]').isDisabled(), 'not until ticked');
   await ed.getByLabel('Why, for the log in Settings (optional)').fill('Test orders');
-  await ed.getByRole('checkbox', { name: 'I understand they can’t be brought back' }).check();
+  await ed.getByRole('checkbox', { name: 'I understand they’re deleted for everyone' }).check();
   await ed.locator('[data-k="ord-del-go"]').click();
   await live.waitFor(async () => !(await ordersOn()).some((o) => o.no === 1041 || o.no === 1042), { timeout: 10000, what: 'the two orders gone from the broker' });
   const doc = (await broker.get('orders')).doc || {}, lg = Object.values(doc.deleted || {});
@@ -6745,7 +7048,7 @@ add('Plan lock: deleting a locked objective in Planning asks why and records a D
     await ed.getByLabel('Why it’s deleted').fill('Tera cancelled the program');
     await ed.getByLabel('Why it’s deleted').press('Tab');
     await ed.getByRole('button', { name: 'Delete objective', exact: true }).click();
-    await waitText(r, 'Objective deleted. Recorded as v4, Deleted, in Plan locks on the Overview.');
+    await waitText(r, 'Recorded as v4, Deleted, in Plan locks on the Overview.');
     await live.waitFor(async () => (await pv('EXEC-DIV-EL', EL1)).length === 4, { timeout: 10000, what: 'v4 on the broker' });
     const vs = await pv('EXEC-DIV-EL', EL1), P1 = (await broker.get('portfolio')).doc;
     T.eq('Electrolyzer’s document: v3 Locked (its record), v4 Deleted with the plan as it stood', vs.slice(2).map((v) => [v.kind, v.reason, v.committedBy, v.snapshot.obj && v.snapshot.obj.statement]),
@@ -7254,7 +7557,7 @@ add('Help: a card on a real hover after its delay; Stop, then Sales after a relo
   const p = r.page;
   try {
     await waitText(r, 'Loaded Electrolyzer.');
-    T.ok(await has(r, 'Updated December 24: KPIs that follow the Analysis Portal. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 24: KPIs that follow the portal)');
+    T.ok(await has(r, 'Updated December 27: Fuel cells or electrolyzers, in your unit. 1 change since your last visit.'), 'a first visit: the banner names the newest update (December 27: fuel cells or electrolyzers)');
     T.eq('and a dot on ?', await p.locator('[data-help="help.open"] .help-dot').count(), 1);
     /* a real hover: the card 0.48 s after the pointer lands, within 10 ms */
     await p.getByRole('button', { name: 'Stage-gates', exact: true }).click();
@@ -7990,7 +8293,26 @@ add('Pages first: the new pages work with the broker from before the patch', asy
       await waitText(g, 'The portal’s list of samples can’t be read here');
       T.eq('a packed list on the old broker: it says so, and the samples it reads stay', [/broker/.test(await g.page.locator('[data-k="pt-panel"]').innerText()), await J1()], [true, [0.408]]);
       await g.close();
-    } else console.log('   (that broker puts the portal’s samples in by itself: the pages alone aren’t checked)');
+    } else {
+      /* a broker that puts them in by itself, from before a KPI's unit could change (December 27): what a page converts, it reads the same, and
+         writes nothing. An objective on fuel cells and electrolyzers needs the broker first (calm/LIVE.md) */
+      const J1 = 'KPI-FC-2026Q4-03-1-1', G1 = 'KPI-FC-2026Q4-03-1-G1', ix = CELLS.index(), got = async () => { const d = (await oldBroker.get(CELLS.FC)).doc; return [J1, G1].map((id) => { const k = d.kpis.find((x) => x.id === id); return [k.unit, k.target, d.kpiUpdates.filter((u) => u.kpiId === id).map((u) => u.value)]; }); };
+      await oldBroker.writeRaw('analysis', ix);
+      await oldBroker.restart();
+      await oldBroker.saveAs(CELLS.FC, (d) => { CELLS.plan(d); }, { as: CTO, extra: { app: 'exec', sign: 1 } });
+      await live.waitFor(async () => (await got())[0][2].length, { timeout: 20000, what: 'the old broker’s own pass' });
+      const f = await live.open(browser, oldSite.url(FILES.execution + '?objective=' + CELLS.OBJ + '&tab=samples'), { hubSession: CTO, token: oldBroker.token }), ed = f.page.locator('aside[aria-label="Editor"]');
+      await f.page.getByRole('button', { name: 'Change what counts', exact: true }).click();
+      await ed.locator('tr[data-k="pr-' + J1 + '"]').getByLabel('Unit for Current density at 0.6 V, 20% RH', { exact: true }).selectOption('mA/cm²');
+      await ed.getByRole('button', { name: 'Save', exact: true }).click();
+      await live.waitFor(async () => (await got())[0][0] === 'mA/cm²', { timeout: 10000, what: 'the unit on the old broker' });
+      const v = (await oldBroker.get(CELLS.FC)).version;
+      T.eq('a unit changed on the new page, on the old broker', await got(), [['mA/cm²', 420, [391]], ['mA/cm²', 380, [391]]]);
+      await f.page.waitForTimeout(4000);
+      T.eq('...whose own pass reads it the same, and writes nothing', [(await oldBroker.get(CELLS.FC)).version, await got()], [v, [['mA/cm²', 420, [391]], ['mA/cm²', 380, [391]]]]);
+      T.eq('...no errors', clean(f, /status of 404 \(Not Found\) \(http:\/\/[^)]*\/(state\/orders|who|scores)\)$|\/who' from origin .* has been blocked by CORS policy|net::ERR_FAILED \(http:\/\/[^)]*\/who\)|status of (404|503)/), []);
+      await f.close();
+    }
   } finally { await oldSite.close(); await oldBroker.stop(); }
 });
 

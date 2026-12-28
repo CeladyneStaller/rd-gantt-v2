@@ -127,7 +127,7 @@ const STEP = (function () {
       clickStat: !ro && !fol && !editing && statistical, clickOne: !ro && !fol && !editing && !statistical, plain: ro || fol, editing: editing, showCell: !editing,
       aria: 'Add a reading for ' + name,
       click: () => {
-        if (statistical) { C.setState({ step_arm: null, step_popIn: '', step_batch: null, step_edit: null }); C.toggleMenu(menuId); return; }
+        if (statistical) { C.setState({ step_popIn: '', step_batch: null, step_edit: null }); C.toggleMenu(menuId); return; }
         C.closeMenus();
         C.setState({ step_edit: { tid: tid, expId: expId, krId: k.id, v: '' } });
       },
@@ -166,14 +166,13 @@ const STEP = (function () {
     const complete = !want || c.n >= want;
     const pendKey = tid + '|' + expId + '|' + k.id;
     const pending = C.state.step_batch && C.state.step_batch.key === pendKey ? C.state.step_batch.id : null;
-    const arm = C.state.step_arm;
-    const close = () => { C.setState({ step_arm: null, step_popIn: '', step_batch: null }); C.closeMenus(); };
+    const close = () => { C.setState({ step_popIn: '', step_batch: null }); C.closeMenus(); };
     const add = () => {
       const xs = RD.parseReads(C.state.step_popIn || '');
       if (!xs.length) return;
       const batch = pending || S.curBatch(C, ctx, exp, k) || null;
       const n = S.postReads(C, ctx, tid, expId, k.id, xs, batch, (m) => F.plural(m, 'reading') + ' added.');
-      if (n) C.setState({ step_popIn: '', step_batch: null, step_arm: null });
+      if (n) C.setState({ step_popIn: '', step_batch: null });
     };
     return {
       name: ETB.krName(C, ctx, k), statLbl: statLbl,
@@ -183,16 +182,14 @@ const STEP = (function () {
       empty: !rows.length,
       rows: rows.map((r, i) => {
         const counted = r.kind === 'linked' || (r.batch || '') === cur;
-        const armed = arm === i;
         return {
           key: 'pr' + i, v: fmt(r.value), cls: 'row step-prow' + (counted ? '' : ' dim'),
           tag: r.imported ? (r.sample || 'Analysis') : 'Entered', tagCls: r.imported ? 'tag' : 'sub',
           hasNote: !counted, note: 'Earlier batch, not counted',
-          rmText: armed ? 'Confirm remove' : 'Remove', rmCls: armed ? 'btn xs danger push' : 'btn xs q push', rmAria: (armed ? 'Confirm removing ' : 'Remove ') + fmt(r.value),
+          rmAria: 'Remove ' + fmt(r.value),
           rm: () => {
-            if (C.state.step_arm !== i) { C.setState({ step_arm: i }); return; }
             let removed = 0;
-            ETB.edit(C, ctx, tid, (t, D) => {
+            const ok = ETB.edit(C, ctx, tid, (t, D) => {
               const lexp = S.liveExp(t, expId); if (!lexp) return false;
               if (r.kind === 'linked') {
                 const doc = D.docs[ctx.docKey];
@@ -206,9 +203,8 @@ const STEP = (function () {
                 if (removed) X().markOverride(lexp, 'key_read_readings');
               }
               if (!removed) return false;
-            });
-            C.setState({ step_arm: null });
-            C.toast(removed ? 'Reading removed.' : 'Could not remove that reading.', removed ? 'ok' : 'info');
+            }, UNDO.gone('Reading of ' + fmt(r.value) + (unit ? ' ' + unit : ''), '', '', 'removed'));
+            if (!ok) C.toast('Could not remove that reading.', 'info');
           }
         };
       }),
@@ -423,7 +419,7 @@ const STEP = (function () {
     const open = (exp.key_reads || []).filter((k) => !S.follows(C, ctx, k));   // one whose KPI follows the portal reads it already
     if (!open.length && (exp.key_reads || []).length) { C.toast('What this experiment measures already reads the portal by itself.', 'info'); return; }
     KPI.openConnect(C, ctx, {
-      keyReads: open.map((k) => { const o = { id: k.id, name: ETB.krName(C, ctx, k), unit: ETB.krUnit(C, ctx, k) }; if (k.source_kpi_gid) o.source_kpi_gid = k.source_kpi_gid; return o; }),
+      keyReads: open.map((k) => { const o = { id: k.id, name: ETB.krName(C, ctx, k), unit: ETB.krUnit(C, ctx, k), crit: k.critical_value === '' || k.critical_value == null ? '' : ETB.krCrit(C, ctx, k), statistic: k.statistic, readCount: k.readCount }; if (k.source_kpi_gid) o.source_kpi_gid = k.source_kpi_gid; return o; }),
       getExperiment: (D) => readExp(D, docKey, objId, entry.tid, expId),
       title: 'Connect data: fill key reads',
       label: (exp.code || exp.id) + ' ' + (exp.name || ''),
@@ -508,9 +504,9 @@ const STEP = (function () {
           canDel: !ro && T.list.length > 1,
           del: () => {
             const imp = ETB.treeImpact(C, ctx, t.tid);
-            C.confirm({
+            UNDO.ask(C, !imp.experiments, {
               title: 'Delete “' + (t.name || 'Tree') + '”?',
-              body: 'Its ' + F.plural(imp.experiments, 'experiment') + ' are deleted with it.' + (imp.readings ? ' ' + F.plural(imp.readings, 'KPI reading') + ' on the KPIs it links to stay where they are, without the experiment that explains them.' : '') + ' This cannot be undone.',
+              body: 'Its ' + F.plural(imp.experiments, 'experiment') + ' are deleted with it.' + (imp.readings ? ' ' + F.plural(imp.readings, 'KPI reading') + ' on the KPIs it links to stay where they are, without the experiment that explains them.' : '') + ' ' + UNDO.SAY,
               ok: 'Delete tree', danger: true,
               onOk: () => ETB.deleteTree(C, ctx, t.tid)
             });
@@ -537,7 +533,7 @@ const STEP = (function () {
 
   /* ---------------------------------------------------------- the module */
   MODS.step = {
-    state: { step_edit: null, step_arm: null, step_popIn: '', step_batch: null, step_graph: {} },
+    state: { step_edit: null, step_popIn: '', step_batch: null, step_graph: {} },
     wide: [],
     vm(C, ctx) {
       ETB.setClock(C);

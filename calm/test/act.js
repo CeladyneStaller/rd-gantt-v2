@@ -124,7 +124,7 @@ s.step('each line put back: the document is as it was, and what changed since st
     /* every change of the save put back, one line at a time; what was added stays, so it is taken out of both sides */
     const e = { id: 'e', doc: x.name, parts: got[i].filter((p) => !p.also) }, all = ACT.lines(C, Object.assign(e, { kind: 'save', note: null }));
     let doc = clone(x.b);
-    all.filter((l) => l.can).forEach((l) => { n++; doc = ACT.undone(doc, e, l); });
+    all.filter((l) => l.can).forEach((l) => { n++; doc = ACT.undone(C, doc, e, l); });
     const left = MERGE.diff(x.a, doc).filter((c) => c.op !== 'order' && c.op !== 'add'), undoable = all.filter((l) => l.can).length;
     /* what is left differs only where nothing was offered: counters, readings, stamps */
     const quiet = left.filter((c) => { const top = MERGE.pathText(c.path); return all.some((l) => l.can && l.x && (l.gone ? top === MERGE.pathText(l.x.path) : l.x.paths.some((p) => MERGE.pathText(p.path) === top))); });
@@ -140,13 +140,107 @@ s.step('a deleted key result comes back in its place, with its targets, readings
   drop(b, 'keyResults', (x) => x.id === id); drop(b, 'kpis', (x) => x.hostId === id); drop(b, 'kpiUpdates', (x) => ks.indexOf(x.kpiId) >= 0); b.tasks[0].keyResultId = null; b.tasks[0].krIds = ['KR-EL-2026Q4-01-1'];
   const ps = kept([{ name: E, a: a, b: b }])[0], e = { id: 'e', doc: E, kind: 'save', note: null, parts: ps }, l = ACT.lines(C, e).find((x) => x.gone);
   const since = clone(b); at(since.keyResults, 'KR-EL-2026Q4-01-1').statement = 'Demonstrate uniformity across the build'; since.keyResults.push({ id: 'KR-NEW', objectiveId: EL1, statement: 'A new one', trackingType: 'percentage' });
-  const doc = ACT.undone(clone(since), e, l);
+  const doc = ACT.undone(C, clone(since), e, l);
   s.eq('in its place', doc.keyResults.filter((r) => r.objectiveId === EL1).map((r) => r.id), a.keyResults.filter((r) => r.objectiveId === EL1).map((r) => r.id).concat(['KR-NEW']));
   s.eq('as it was', at(doc.keyResults, id), at(a.keyResults, id));
   s.eq('with its targets', doc.kpis.filter((k) => k.hostId === id), a.kpis.filter((k) => k.hostId === id));
   s.eq('and readings', doc.kpiUpdates.filter((u) => ks.indexOf(u.kpiId) >= 0).length, a.kpiUpdates.filter((u) => ks.indexOf(u.kpiId) >= 0).length);
   s.eq('the task that named it names it again', [doc.tasks[0].keyResultId, doc.tasks[0].krIds.slice().sort()], [id, a.tasks[0].krIds.slice().sort()]);
   s.eq('what changed since stays', at(doc.keyResults, 'KR-EL-2026Q4-01-1').statement, 'Demonstrate uniformity across the build');
+});
+/* ---- bringing back, and ids that are given out again (December 25; N-7) ---- */
+/* saves, oldest first, as the broker keeps them and an open history lists them; the page has the document as the last one left it */
+function past(name, a, fns) {
+  const list = [];
+  let was = clone(a);
+  fns.forEach((fn) => { const b = clone(was); fn(b); list.push({ name: name, a: was, b: b, note: fn.back ? { back: true } : null }); was = b; });
+  const got = kept(list), feed = list.map((x, i) => ({ id: 'e' + i, at: i, by: 'x', app: 'exec', doc: name, kind: 'save', note: x.note, parts: got[i].filter((p) => !p.also) }));
+  D.docs[name] = was; D.version++;
+  ACT.s(C).of = { list: feed.slice().reverse() };
+  return feed;
+}
+s.step('a new key result that was given the deleted one’s id is not the deleted one: it can still be brought back, under an id of its own', () => {
+  const was = D.docs[E], a = clone(was), id = 'KR-EL-2026Q4-01-3', old = at(a.keyResults, id).statement, ks = a.kpis.filter((k) => k.hostId === id).map((k) => k.id);
+  a.keyResults = a.keyResults.filter((r) => r.objectiveId !== EL1 || Number(r.id.split('-').pop()) <= 3);      // it is the last, so its number is the next one given out
+  const gone = (d) => { drop(d, 'keyResults', (x) => x.id === id); drop(d, 'kpis', (x) => x.hostId === id); drop(d, 'kpiUpdates', (x) => ks.indexOf(x.kpiId) >= 0); };
+  const fresh = (d) => { d.keyResults.push({ id: s.ns.RD.allocId('keyResult', EL1, d.keyResults.map((x) => x.id)), objectiveId: EL1, statement: 'Something new', trackingType: 'percentage', progress: 0, order: 9 }); };
+  let f = past(E, a, [gone]), l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.eq('nothing in its place: it can come back', [ACT.now(C, f[0], l).same, l.can], [true, true]);
+  f = past(E, a, [gone, fresh]); l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.eq('the new one has its id', at(D.docs[E].keyResults, id).statement, 'Something new');
+  s.eq('and is not it', [ACT.now(C, f[0], l).here, ACT.now(C, f[0], l).same], [undefined, true]);
+  s.ok(ACT.putBack(C, f[0], l), 'brought back');
+  const d = D.docs[E], k = d.keyResults.find((r) => r.statement === old);
+  s.eq('beside the new one, with an id of its own', [k && k.id, at(d.keyResults, id).statement], ['KR-EL-2026Q4-01-4', 'Something new']);
+  s.eq('with its KPI and reading', [d.kpis.filter((x) => x.hostId === k.id).length, d.kpiUpdates.filter((u) => d.kpis.some((x) => x.hostId === k.id && x.id === u.kpiId)).length], [ks.length, a.kpiUpdates.filter((u) => ks.indexOf(u.kpiId) >= 0).length]);
+  s.eq('asked again: it is back already', ACT.now(C, f[0], l), { here: true });
+  /* changed since it came back: still the same one, by the save that brought it back */
+  const back = (x) => { const y = ACT.undone(C, x, f[0], l); Object.keys(y).forEach((q) => { x[q] = y[q]; }); }; back.back = true;
+  f = past(E, a, [gone, fresh, back, (x) => { at(x.keyResults, 'KR-EL-2026Q4-01-4').statement = 'Reworded since'; }]); l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.eq('reworded since: back already', ACT.now(C, f[0], l), { here: true });
+  /* and gone again since: the first line can bring it back too */
+  f = past(E, a, [gone, fresh, back, (x) => { drop(x, 'keyResults', (y) => y.id === 'KR-EL-2026Q4-01-4'); }]); l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.eq('deleted again since: it can come back', ACT.now(C, f[0], l).same, true);
+  /* written again by hand, word for word, under the freed id: still not the one that had the KPI and its reading */
+  f = past(E, a, [gone, (x) => { fresh(x); at(x.keyResults, id).statement = old; }]); l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.eq('written again under its id: not it', ACT.now(C, f[0], l).same, true);
+  /* back under its own id, then reworded */
+  f = past(E, a, [gone, back, (x) => { at(x.keyResults, id).statement = 'Reworded since'; }]); l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.eq('back in its place and reworded', ACT.now(C, f[0], l), { here: true });
+  /* a history that doesn't say how it came back: its name does */
+  const e = f[0]; ACT.s(C).of = { list: [e] };
+  s.eq('nothing kept that tells, another name: not it', ACT.now(C, e, l).same, true);
+  at(D.docs[E].keyResults, id).statement = old; at(D.docs[E].keyResults, id).order = 77; D.version++;
+  s.eq('nothing kept that tells, its name: it', ACT.now(C, e, ACT.lines(C, e).find((x) => x.gone)).here, true);
+  D.docs[E] = was; D.version++;
+});
+s.step('an experiment, whose name every tree gives out: only the tree it was in is touched', () => {
+  const was = D.docs[E], a = clone(was), T = a.etbTrees[EL1].trees, ids = Object.keys(T[0].experiments), x = ids[ids.length - 1], other = JSON.stringify(T[1]);
+  const gone = (d) => { delete d.etbTrees[EL1].trees[0].experiments[x]; }, fresh = (d) => { d.etbTrees[EL1].trees[0].experiments[x] = { code: 'NEW', title: 'Something new', key_reads: [], possible_results: [] }; };
+  const f = past(E, a, [gone, fresh]), l = ACT.lines(C, f[0]).find((y) => y.gone);
+  s.eq('not back: something new has its name', ACT.now(C, f[0], l).same, true);
+  s.ok(ACT.putBack(C, f[0], l), 'brought back');
+  const t = D.docs[E].etbTrees[EL1].trees;
+  s.eq('beside the new one, under the next name', [t[0].experiments[x].code, Object.keys(t[0].experiments).length], ['NEW', ids.length + 1]);
+  s.ok(Object.keys(t[0].experiments).some((k) => k !== x && JSON.stringify(t[0].experiments[k]).indexOf(JSON.stringify(a.etbTrees[EL1].trees[0].experiments[x].code)) > 0), 'the old one is there');
+  s.eq('the other tree as it was', JSON.stringify(t[1]), other);
+  D.docs[E] = was; D.version++;
+});
+s.step('a reading removed on its own can be brought back too, into its place; one whose KPI has gone can’t', () => {
+  const was = D.docs[E], a = clone(was), k = a.kpis.find((x) => a.kpiUpdates.filter((u) => u.kpiId === x.id).length > 2 && !x.follow), mine = a.kpiUpdates.filter((u) => u.kpiId === k.id), one = mine[1];
+  let f = past(E, a, [(d) => { drop(d, 'kpiUpdates', (u) => u.id === one.id); }]), l = ACT.lines(C, f[0])[0];
+  const val = SAFE.valueText(C, 'value', one.value, k, a, 'value');
+  s.eq('told with its value, and offered', [l.text, l.val, l.can], ['reading deleted; it was', val, true]);
+  s.eq('it can come back', ACT.now(C, f[0], l).same, true);
+  s.ok(ACT.putBack(C, f[0], l), 'brought back');
+  const byDay = (l) => l.slice().sort((x, y) => x.timestamp - y.timestamp);
+  s.eq('as it was, with its date and who posted it, so in its place on the list', byDay(D.docs[E].kpiUpdates.filter((u) => u.kpiId === k.id)), byDay(mine));
+  s.eq('and it says so', s.toasts().slice(-1), ['The reading of ' + val.replace(/\u00a0/g, ' ') + ' is back.']);
+  s.eq('asked again: back already', ACT.now(C, f[0], l), { here: true });
+  /* several in one save, a new one posted since */
+  f = past(E, a, [(d) => { drop(d, 'kpiUpdates', (u) => u.kpiId === k.id); }, (d) => { d.kpiUpdates.push({ id: 'UPD-NEW', kpiId: k.id, value: 1.5, timestamp: 9e12 }); }]); l = ACT.lines(C, f[0])[0];
+  s.eq('told together', [l.text, l.can], [mine.length + ' readings deleted', true]);
+  s.ok(ACT.putBack(C, f[0], l), 'brought back together');
+  s.eq('all of them, and the new one', D.docs[E].kpiUpdates.filter((u) => u.kpiId === k.id).map((u) => u.id).sort(), mine.map((u) => u.id).concat(['UPD-NEW']).sort());
+  s.ok(/^\d+ readings of “.+” are back\.$/.test(s.toasts().slice(-1)[0]), 'says how many, and of what: ' + s.toasts().slice(-1));
+  f = past(E, a, [(d) => { drop(d, 'kpiUpdates', (u) => u.kpiId === k.id); }, (d) => { d.kpiUpdates.push(clone(one)); }]); l = ACT.lines(C, f[0])[0];
+  s.eq('one of them back since: the others still can be', ACT.now(C, f[0], l).same, true);
+  /* its KPI gone since */
+  f = past(E, a, [(d) => { drop(d, 'kpiUpdates', (u) => u.id === one.id); }, (d) => { drop(d, 'kpis', (x) => x.id === k.id); drop(d, 'kpiUpdates', (u) => u.kpiId === k.id); }]); l = ACT.lines(C, f[0])[0];
+  s.eq('its KPI is gone: nothing to put it on', ACT.now(C, f[0], l), { gone: true });
+  /* what a KPI or a tile was on */
+  f = past(E, a, [(d) => { drop(d, 'kpis', (x) => x.id === k.id); drop(d, 'kpiUpdates', (u) => u.kpiId === k.id); }, (d) => { drop(d, k.hostType === 'keyResult' ? 'keyResults' : 'stageGates', (x) => x.id === k.hostId); }]);
+  s.eq('a KPI whose key result has gone since', ACT.now(C, f[0], ACT.lines(C, f[0]).find((x) => x.gone)), { gone: true });
+  const b = a.boards.find((x) => (x.tiles || []).length), tile = b.tiles[0];
+  f = past(E, a, [(d) => { const x = at(d.boards, b.id); x.tiles = x.tiles.slice(1); }, (d) => { drop(d, 'boards', (x) => x.id === b.id); }]);
+  s.eq('a tile whose board has gone since', ACT.now(C, f[0], ACT.lines(C, f[0]).find((x) => x.gone)), { gone: true });
+  const link = a.stageGateEdges[0], cutLink = (d) => { d.stageGateEdges = d.stageGateEdges.filter((x) => !(x.fromGate === link.fromGate && x.toGate === link.toGate)); };
+  [link.fromGate, link.toGate].forEach((g) => { f = past(E, a, [cutLink, (d) => { drop(d, 'stageGates', (x) => x.id === g); }]); s.eq('a predecessor, one of whose gates has gone since', ACT.now(C, f[0], ACT.lines(C, f[0]).find((x) => x.gone)), { gone: true }); });
+  f = past(E, a, [cutLink]); l = ACT.lines(C, f[0]).find((x) => x.gone); s.eq('both there: it can come back', ACT.now(C, f[0], l).same, true);
+  f = past(E, a, [(d) => { const x = at(d.boards, b.id); x.tiles = x.tiles.slice(1); }]); l = ACT.lines(C, f[0]).find((x) => x.gone);
+  s.ok(ACT.putBack(C, f[0], l) && at(D.docs[E].boards, b.id).tiles.some((t) => t.id === tile.id), 'a tile, with its board there');
+  s.eq('at the end of its list: the part the broker keeps doesn’t say where it was', at(D.docs[E].boards, b.id).tiles.slice(-1)[0].id, tile.id);
+  D.docs[E] = was; D.version++;
 });
 /* KPIs that follow the Analysis Portal (December 23): the rule, and what each sample changed, on the made-up cells */
 s.step('the portal’s samples, and the rule on them, in words', () => {
@@ -177,5 +271,63 @@ s.step('the portal’s samples, and the rule on them, in words', () => {
     if (/^a statistic/.test(x[0])) s.ok(lines(FC, got[i].filter((p) => !p.also).map((p) => Object.assign({}, p, { some: [J1] }))).map(say).indexOf('“Current density at 0.6 V, 20% RH” | reads | 5 samples, with 261012_LR-SSC-13 and without 261007_LR-SSC-06') >= 0, 'with too many samples to keep, no value is said, only which came and went');
     s.eq(x[0] + ': which samples count, and what is read of them, is put back under Samples, not here', small.filter((l) => l.can && !/^passed by itself|^portal value/.test(l.text)).map(say), []);
   });
+});
+/* a KPI's unit changed, with every number kept in it (December 26; V-2 A of claude/portal-connection.md): said once, on the KPIs that have
+   that unit of their own; and put back, the document is as it was, to the letter */
+s.step('a new unit, in words, and put back', () => {
+  const CELLS = require('./portal_cells'), RD = s.ns.RD, R = RD.portal, FC = CELLS.FC, OBJ = CELLS.OBJ, J1 = 'KPI-FC-2026Q4-03-1-1', H1 = 'KPI-FC-2026Q4-03-2-2', was = D.docs[FC];
+  const em = (d) => RD.withPortfolio(D.portfolio, Object.assign({}, D.docs, { [FC]: d }, D.spec)), put = (d) => { const ch = R.changes(em(d), FC, OBJ, R.samples(D.analysis), CELLS.TODAY); if (ch && !ch.same) R.put(d, ch); return d; };
+  const a = put(clone(D.docs[FC])), at = (d, id) => d.kpis.find((k) => k.id === id);
+  a.kpiUpdates.push({ id: 'UPD-OLD', kpiId: J1, value: 0.36, timestamp: 1, by: 'x' }, { id: 'UPD-KID', kpiId: 'KID', value: 0.33, timestamp: 2, by: 'x' });
+  a.kpis.push({ id: 'KID', objectiveId: OBJ, hostType: 'keyResult', hostId: CELLS.KRS[2][0], name: 'Linked', linkParent: J1, linkType: 'contribute', target: 0.4, targetType: 'demonstration' },
+    { id: 'BAND', objectiveId: OBJ, hostType: 'keyResult', hostId: CELLS.KRS[2][0], name: 'Linked, in a band', linkParent: J1, linkType: 'contribute', direction: 'range', target: { lo: 0.36, hi: 0.44 }, targetType: 'demonstration' },
+    { id: 'BOR', objectiveId: OBJ, hostType: 'keyResult', hostId: CELLS.KRS[2][0], name: 'Its spread', unit: 'A/cm²', readsFrom: J1, target: 0.02, direction: 'down', targetType: 'statistical', statistic: 'stddev' },
+    { id: 'BOR2', objectiveId: OBJ, hostType: 'keyResult', hostId: CELLS.KRS[2][0], name: 'Its lowest', unit: 'mΩ·cm²', readsFrom: H1, target: 70, direction: 'down', targetType: 'statistical', statistic: 'min' });
+  a.etbTrees = Object.assign({}, a.etbTrees, { [OBJ]: { schema: 2, activeTid: 't', trees: [{ tid: 't', name: 'T', experiments: { e1: { id: 'e1', code: 'EXP-1', name: 'Try', key_reads: [{ id: 'k1', name: 'j', source_kpi_gid: J1, unit: 'A/cm²', critical_value: '0.38', critical_value_hi: 0.5 }, { id: 'k2', name: 'Its own', unit: 'A/cm²', critical_value: 0.3 }, { id: 'k3', name: 'r', source_kpi_gid: H1, unit: 'mΩ·cm²', critical_value: 80 }], possible_results: [{ id: 'r1', name: 'Good', criteria: [{ id: 'c1', key_read_id: 'k1', comparison: '>=', value: 0.38 }, { id: 'c2', key_read_id: 'k2', comparison: '>=', value: 0.3 }] }] } }, order: ['e1'] }] } });
+  const mk = (id, c, fn) => { const b = clone(a); R.setUnit(em(b), FC, Object.assign({ id: id }, c)); if (fn) fn(b); return { name: FC, a: a, b: put(b) }; };
+  const JD = '“Current density at 0.6 V, 20% RH” | ', SP = '“Its spread” | ';
+  const CASES = [
+    ['converted', mk(J1, { unit: 'mA/cm²' }), [JD + 'unit from “A/cm²” to “mA/cm²” and target from 0.42 A/cm² to 420 mA/cm²', SP + 'unit from “A/cm²” to “mA/cm²” and target from 0.02 A/cm² to 20 mA/cm²']],
+    ['its number kept', mk(J1, { unit: 'mA/cm²', keep: true }), [JD + 'unit from “A/cm²” to | “mA/cm²”', SP + 'unit from “A/cm²” to | “mA/cm²”']],
+    ['its number typed again', mk(J1, { unit: 'mA/cm²', keep: true, target: 400 }), [JD + 'unit from “A/cm²” to “mA/cm²” and target from 0.42 A/cm² to 400 mA/cm²', SP + 'unit from “A/cm²” to | “mA/cm²”']],
+    ['a unit that doesn’t convert', mk(H1, { unit: 'V', target: 0.7 }), ['“High-frequency resistance, 20% RH” | reads no sample any more | It read 261009_LR-SSC-11', '“High-frequency resistance, 20% RH” | unit from “mΩ·cm²” to “V” and target from 75 mΩ·cm² to 0.7 V', '“Its lowest” | unit from “mΩ·cm²” to | “V”', '“Try”, key read “r” | unit from “mΩ·cm²” to | “V”']],
+    ['of a range, only its high end changed as well', mk(J1, { unit: 'mA/cm²' }, (b) => { at(b, 'BAND').target = { lo: 360, hi: 430 }; }), [JD + 'unit from “A/cm²” to “mA/cm²” and target from 0.42 A/cm² to 420 mA/cm²', SP + 'unit from “A/cm²” to “mA/cm²” and target from 0.02 A/cm² to 20 mA/cm²', '“Linked, in a band” | target from 0.36–0.44 A/cm² to | 360–430 mA/cm²']],
+    ['a linked target changed as well, and what an experiment asks: those are said', mk(J1, { unit: 'mA/cm²' }, (b) => { at(b, 'KID').target = 390; at(b, 'BAND').target = { lo: 350, hi: 440 }; b.etbTrees[OBJ].trees[0].experiments.e1.key_reads[0].critical_value = '385'; b.kpiUpdates.find((u) => u.id === 'UPD-OLD').value = 361; }), null]
+  ];
+  const got = kept(CASES.map((x) => x[1]));
+  CASES.forEach((x, i) => {
+    const ps = got[i].filter((p) => !p.also), l = lines(FC, ps), t = l.map(say).sort();
+    if (x[2]) s.eq(x[0], t, x[2].slice().sort()); else s.ok(t.length === 6 && [/“Linked” \| target from 0\.4 A\/cm² to \| 390 mA\/cm²/, /“Linked, in a band” \| target/, /“Try”, key read “j” \| target from 0\.38 A\/cm² to \| 385 mA\/cm²/, /“Current density at 0\.6 V, 20% RH” \| .*361/].every((r) => t.some((y) => r.test(y))), x[0] + ': ' + JSON.stringify(t));
+    s.eq(x[0] + ': the same from the whole documents', t, lines(FC, [{ ref: OBJ, a: a, b: x[1].b }]).map(say).sort());
+    if (i > 3) return;
+    const e = { id: 'e', doc: FC, parts: got[i] }, u = lines(FC, got[i]).find((y) => /unit from/.test(y.text) && /Current density|High-frequency/.test(y.what));
+    /* a unit that didn't convert left the portal's reading out: the portal's own rule puts it in again, as the page does after any change */
+    if (i === 3) { D.docs[FC] = clone(x[1].b); s.eq(x[0] + ': put back, with what borrows its samples and what the experiment asks', [u.can, MERGE.diff(a, put(ACT.undone(C, clone(x[1].b), e, u))).filter((c) => c.op !== 'order').map((c) => MERGE.pathText(c.path))], [true, []]); return; }
+    D.docs[FC] = clone(x[1].b); s.eq(x[0] + ': put back, everything is as it was', [u.can, ACT.now(C, e, u).same, MERGE.diff(a, ACT.undone(C, clone(x[1].b), e, u)).filter((c) => c.op !== 'order').map((c) => MERGE.pathText(c.path))], [true, true, []]);
+  });
+  /* the portal's values have more figures than a table shows: converted, they are the same values, and nothing is said of them */
+  { const la = clone(a), lu = la.kpiUpdates.find((y) => y.kpiId === J1 && y.src && y.src.follow); lu.value = 0.39123456789012; const lb = clone(la); R.setUnit(em(lb), FC, { id: J1, unit: 'mA/cm²' }); const lt = lines(FC, kept([{ name: FC, a: la, b: lb }])[0]).map(say);
+    s.eq('a reading with many figures, converted: only the unit is said', [lt.length, lt.filter((t) => /reads/.test(t)), lb.kpiUpdates.find((y) => y.id === lu.id).value], [2, [], 391.23456789]); }
+  /* a target that is a range: told whole; and put back with everything kept in its unit, whether it converted or was typed again. (Which sample
+     is the best for a range depends on it, so the portal's rule is applied after, as the page does) */
+  const ra = clone(a); Object.assign(at(ra, J1), { direction: 'range', target: { lo: 0.36, hi: 0.44 } }); put(ra);
+  [['a range converted', { unit: 'mA/cm²' }, '360–440'], ['a range kept', { unit: 'mA/cm²', keep: true }, ''], ['a range typed again', { unit: 'mA/cm²', keep: true, target: { lo: 350, hi: 450 } }, '350–450'], ['one end of it typed again', { unit: 'mA/cm²', keep: true, target: { lo: 0.36, hi: 450 } }, '0.36–450'], ['typed again, one end where it would have converted to', { unit: 'mA/cm²', keep: true, target: { lo: 360, hi: 450 } }, '360–450']].forEach((x) => {
+    const rb = clone(ra); R.setUnit(em(rb), FC, Object.assign({ id: J1 }, x[1])); put(rb); const ps = kept([{ name: FC, a: ra, b: rb }])[0]; D.docs[FC] = clone(rb); D.version++;
+    const e = { id: 'e', doc: FC, parts: ps }, u = lines(FC, ps).find((y) => /unit from/.test(y.text) && y.what.indexOf('Current density') > 0);
+    s.eq(x[0] + ': in words, and put back to the letter', [say(u), MERGE.diff(ra, put(ACT.undone(C, clone(rb), e, u))).filter((c) => c.op !== 'order').map((c) => MERGE.pathText(c.path))], [JD + (x[2] ? 'unit from “A/cm²” to “mA/cm²” and target from 0.36–0.44 A/cm² to ' + x[2] + ' mA/cm²' : 'unit from “A/cm²” to | “mA/cm²”'), []]);
+  });
+  /* put back on the page, with the button: the pages' own copy, and a unit only reworded, which moves nothing else */
+  D.docs[FC] = clone(CASES[0][1].b); D.version++; let e = { id: 'e', at: 0, by: 'x', app: 'exec', kind: 'save', note: null, doc: FC, parts: got[0] }, u = ACT.lines(C, e).find((y) => /unit from/.test(y.text) && y.what.indexOf('Current density') > 0);
+  s.eq('put back on the page', [ACT.putBack(C, e, u), at(D.docs[FC], J1).unit, at(D.docs[FC], J1).target, at(D.docs[FC], 'KID').target, D.docs[FC].kpiUpdates.filter((y) => y.kpiId === J1).map((y) => y.value).sort()], [true, 'A/cm²', 0.42, 0.4, [0.36, 0.391]]);
+  /* (what borrows its samples has another unit there, by mistake: that stays) */
+  const w = clone(a); at(w, 'BOR2').unit = 'Ω·cm²'; const v = clone(w); at(v, H1).unit = 'mohm cm2'; D.docs[FC] = clone(v); D.version++; const g = kept([{ name: FC, a: w, b: v }])[0]; e = Object.assign({}, e, { parts: g }); u = ACT.lines(C, e)[0];
+  s.eq('a unit reworded, and put back: nothing else moves', [say(u), MERGE.diff(w, ACT.undone(C, clone(v), e, u)).length], ['“High-frequency resistance, 20% RH” | unit from “mΩ·cm²” to | “mohm cm2”', 0]);
+  /* pins: one sample, or one of each type of cell */
+  const pin = (p, q) => { const x = clone(a), y = clone(a); x.portal[OBJ].mode = y.portal[OBJ].mode = 'one'; x.portal[OBJ].pin = p; y.portal[OBJ].pin = q; return kept([{ name: FC, a: x, b: y }])[0]; }, F1 = '261008_LR-SSC-09', F2 = '261009_LR-SSC-10', X1 = '261009_ELX-HP6-12-02', told = (p, q) => lines(FC, pin(p, q)).map(say).sort();
+  D.docs[FC] = clone(a);
+  s.eq('one pinned, another in its place, none', [told('', F1), told(F1, F2), told(F1, '')], [[F1 + ' | pinned: every KPI reads it'], [F2 + ' | pinned: every KPI reads it'], [F1 + ' | no longer pinned']]);
+  at(D.docs[FC], H1).follow = Object.assign({}, at(D.docs[FC], H1).follow, { a: 'elx_eis' });
+  s.eq('one of each type', [told(F1, [X1, F1]), told([X1, F1], X1), told([F1, X1], [X1, F1])], [[X1 + ' | pinned: the KPIs on its type of cell read it'], [F1 + ' | no longer pinned'], []]);
+  D.docs[FC] = was; D.version++;
 });
 done();

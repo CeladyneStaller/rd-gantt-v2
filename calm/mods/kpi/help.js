@@ -19,10 +19,10 @@ HELP.words({
   'kpi.miEdit': { label: 'Edit KPI', does: 'Change the KPI’s name, target, unit and sample size.', who: 'edit' },
   'kpi.miEditTarget': { label: 'Edit target', does: 'Change what this gate needs: the KPI, its target value and unit.', who: 'edit' },
   'kpi.miReadings': { label: 'Readings', does: 'Every reading in this KPI’s sample, who posted it and when. Add or remove readings here.', who: 'edit' },
-  'kpi.miDel': { label: 'Delete KPI', does: 'Delete this KPI and its readings. A KPI others link to can’t be deleted until they unlink.', who: 'edit' },
-  'kpi.miDelTarget': { label: 'Delete target', does: 'Delete this target and its readings. The gate’s readiness is worked out again from what’s left.', who: 'edit' },
+  'kpi.miDel': { label: 'Delete KPI', does: 'Delete this KPI and its readings. A KPI others link to can’t be deleted until they unlink. You’ll have 10 seconds to undo it.', who: 'edit' },
+  'kpi.miDelTarget': { label: 'Delete target', does: 'Delete this target and its readings. The gate’s readiness is worked out again from what’s left. You’ll have 10 seconds to undo it.', who: 'edit' },
   'kpi.miOverride': { label: 'Edit override', does: 'Set this objective’s own target for a KPI it links to, in place of the one it inherits.', who: 'edit' },
-  'kpi.miUnlink': { label: 'Unlink', does: 'Stop scoring against the linked KPI. Readings already posted stay where they are.', who: 'edit' },
+  'kpi.miUnlink': { label: 'Unlink', does: 'Stop scoring against the linked KPI. Readings already posted stay where they are. You’ll have 10 seconds to undo it.', who: 'edit' },
   'kpi.add': { label: 'Add KPI or target', does: 'Add another KPI to score against (on a stage-gate, a target it must meet): what you measure, its target and unit.', who: 'edit',
     page: 'krs', group: 'Its KPIs', open: 'kr.row' },
   'kpi.link': { label: 'Link a metric', does: 'Score against a KPI defined higher up, so a reading posted here also reaches the key result, model or product above it.', who: 'edit',
@@ -32,7 +32,7 @@ HELP.words({
   /* its readings */
   'kpi.drawerClose': { label: 'Close readings', does: 'Close this KPI’s readings.', page: ['gates', 'krs'], group: { gates: 'A target’s readings', krs: 'A KPI’s readings' },
     mine: { page: ['mine', 'owned', 'team'], group: 'A row' } },
-  'kpi.readingRm': { label: 'Remove', does: 'Take this reading out of the sample: click it, then Confirm. The score is worked out again from the rest.', who: 'edit',
+  'kpi.readingRm': { label: 'Remove', does: 'Take this reading out of the sample. The score is worked out again from the rest. You’ll have 10 seconds to undo it.', who: 'edit',
     page: ['gates', 'krs'], group: { gates: 'A target’s readings', krs: 'A KPI’s readings' }, mine: { page: ['mine', 'owned', 'team'], group: 'A row' } },
   'kpi.readingAdd': { label: 'Add reading', does: 'Add the value you typed to this KPI’s sample. The statistic, the key result and the objective rescore at once.', who: 'edit',
     page: ['gates', 'krs'], group: { gates: 'A target’s readings', krs: 'A KPI’s readings' }, mine: { page: ['mine', 'owned', 'team'], group: 'A row' } },
@@ -53,7 +53,7 @@ HELP.words({
   'kpi.direction': { label: 'Direction', does: 'Increase: higher is better. Decrease: lower is better. Range: full credit inside a band, falling to zero one band-width outside.',
     off: 'Read-only view: open the app without ?readonly to change it.' },
   'kpi.rangeEntry': { label: 'Range as', does: 'Give the band as a minimum and a maximum, or as an average with a width in %.', off: 'Read-only view: open the app without ?readonly to change it.' },
-  'kpi.tgDel': { label: 'Delete', does: 'Delete this KPI or target and its readings. It asks first, and says what else stops reading it.', who: 'edit' },
+  'kpi.tgDel': { label: 'Delete', does: 'Delete this KPI or target and its readings. You’re asked first when it has any, or when something else reads it, and have 10 seconds to undo it.', who: 'edit' },
   'kpi.tgSave': { label: 'Save', does: 'Save the KPI or target. The key result, the gate and the objective rescore at once. In Revise plan it goes into the draft, saved when the revision commits.', who: 'edit',
     off: 'Read-only view: open the app without ?readonly to change it.' },
 
@@ -62,15 +62,17 @@ HELP.words({
   'kpi.relationship': { label: 'Relationship', does: 'Contribute rolls readings up into the metric. Direct mirrors it: its target is inherited and readings roll up. Specification measures against it without rolling up.' },
   'kpi.lkLink': { label: 'Link', does: 'Link this KPI to the metric you picked, with the relationship you chose.', who: 'edit',
     off: 'Pick the metric to link to first. A read-only view links nothing.' },
-  'kpi.ovDel': { label: 'Delete', does: 'Delete this linked KPI and its readings here. The KPI it links to stays as it is.', who: 'edit' },
-  'kpi.ovUnlink': { label: 'Unlink', does: 'Keep this KPI with what it shows now, its own from here on, and stop following the one it links to.', who: 'edit' },
+  'kpi.ovDel': { label: 'Delete', does: 'Delete this linked KPI and its readings here. The KPI it links to stays as it is. You’ll have 10 seconds to undo it.', who: 'edit' },
+  'kpi.ovUnlink': { label: 'Unlink', does: 'Keep this KPI with what it shows now, its own from here on, and stop following the one it links to. You’ll have 10 seconds to undo it.', who: 'edit' },
   'kpi.ovSave': { label: 'Save override', does: 'Use this name and target here in place of the inherited ones. Clear them to inherit again.', who: 'edit',
     off: 'Read-only view: open the app without ?readonly to change it.' },
 
   /* bringing readings in from the Analysis Portal */
   'kpi.cdRetry': { label: 'Try again', does: 'Ask the Analysis Portal for its stored runs again.' },
   'kpi.cdClear': { label: 'Clear filters', does: 'Show every stored sample again.' },
-  'kpi.cdRun': { label: 'A sample', does: 'Open this sample’s analyses, to pick the readings to bring in and the KPI each goes to.' },
+  'kpi.cdKpi': { label: 'Its readings', does: 'Show or hide the readings that came in from the portal for this one. Untick one to take it out when you apply.' },
+  'kpi.cdType': { label: 'Type of cell', does: 'Look through the fuel cell samples, the electrolyzer samples, or both.', find: 'fuel cell, electrolyzer, cell type' },
+  'kpi.cdRun': { label: 'A sample', does: 'Open this sample’s analyses, to pick the readings to bring in, the unit of each, and the KPI it goes to.' },
   'kpi.cdApply': { label: 'Import', does: 'Bring the readings you picked in as KPI readings. With a connection already made, apply the changes to it.', who: 'edit',
     off: 'Pick at least one reading to bring in, or a change to the connection. A read-only view imports nothing.' }
 });

@@ -1390,6 +1390,7 @@ function mineKpiNode(C, ctx, ent, octx, rv, P, keep) {
   const n = mineNode(k, 'kid', row);
   n.due = kp && !octx.ended ? MINE.due(kp, P, octx.em, octx.doc, ctx.today, (g) => mineGateLabel(octx.doc, g)) : null;
   if (rv.drawer) n.drawer = rv.drawer;
+  if (kp && kp.follow && typeof PORT !== 'undefined') n.reads = PORT.readsOf(C, kp);
   return n;
 }
 /* the inline editor for a percent key result's progress and a milestone step's completion */
@@ -2280,6 +2281,7 @@ function mineFlatten(C, ctx, nodes) {
     /* a filter opens the way to what it found */
     if (hasKids && ((q && !forced && !n.match && n.descMatch) || dueOnly)) open = true;
     out.push(mineRowVM(C, n, depth, open && hasKids, hasKids));
+    if (n.reads) out.push(mineRowBase({ isRow: false, isReads: true, k: 'r:' + n.k, rd2: n.reads, padL: 'padding-left:' + (97 + depth * 22) + 'px' }));
     if (n.drawer) out.push(mineRowBase({ isRow: false, isDrawer: true, k: 'd:' + n.k, drawer: n.drawer }));
     if (open) n.kids.forEach((c) => walk(c, depth + 1, forced || (!!q && n.match)));
   };

@@ -111,3 +111,32 @@ button.kpi-val:hover{border-bottom-color:var(--accent);color:var(--accent-ink)}
 .kpi-was{font-size:12px;color:var(--muted);margin-top:2px}
 .kpi-drn{font-size:12px;line-height:1.4;color:var(--muted);margin-top:3px;max-width:420px;white-space:normal}
 .kpi-drn.tx-bad{color:var(--bad)}
+/* Connect data: what each KPI reads now, by KPI (December 26) */
+.cd-kps{display:flex;flex-direction:column;gap:10px}
+.cw .cd-kps h3{font-size:14px;font-weight:600}
+.cd-kp{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:11px 14px 12px;border:1px solid var(--accent-line);border-radius:10px;background:var(--accent-wash)}
+.cd-kh{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 118px 44px;align-items:start;gap:2px 14px;width:100%}
+.cd-kn,.cd-kv{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cd-now{font-size:16px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.cd-now.none{font-size:13.5px;font-weight:400;letter-spacing:0;color:var(--muted)}
+.cd-ku{padding-top:3px}
+.cd-ks{text-align:right}
+.cd-krs{display:flex;flex-direction:column;width:100%}
+.cd-kr{display:grid;grid-template-columns:118px minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.35fr);align-items:center;gap:2px 14px;min-height:36px;padding:3px 0;border-top:1px solid var(--line-3);font-size:13.5px}
+.cd-kr .check{gap:9px}
+.cd-kr .sel{width:100%}
+.cw .cd-mv{border-color:transparent;background-color:transparent;color:var(--muted)}
+.cw .cd-kr:hover .cd-mv,.cw .cd-mv:focus{border-color:var(--field);background-color:var(--surface);color:var(--ink)}
+.cw .cd-kp>.lnk{font-size:13px}
+.cd-t{table-layout:fixed;width:100%}
+.cd-t .cd-c0{width:40px}.cd-t .cd-c1{width:23%}.cd-t .cd-c2{width:92px}.cd-t .cd-c3{width:132px}
+.cw .cd-t .sel{width:100%;max-width:300px}
+@media (max-width: 640px){
+  .cd-kh{grid-template-columns:minmax(0,1fr) 44px}
+  .cd-kv{grid-row:2}
+  .cd-ku{grid-row:3;padding-top:0}
+  .cd-ks{grid-area:1/2}
+  .cd-kr{grid-template-columns:104px minmax(0,1fr);padding:7px 0}
+  .cd-kr>.sub{grid-column:2}
+  .cd-kr>.sel{grid-column:1/-1}
+}

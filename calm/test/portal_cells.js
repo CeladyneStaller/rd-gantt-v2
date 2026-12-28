@@ -29,6 +29,20 @@ const LR = [
   ['261012_LR-SSC-12', '2026-10-12', P, B({ membrane_lot: 'R08' }), 0.358, 0.662, 0.0899, 1.77, 46.4],
   ['261012_LR-SSC-13', '2026-10-13', M, B({ membrane_lot: 'R08' }), 0.389, 0.669, 0.0876, 1.58, 46.9, 0.381]
 ];
+/* electrolyzer cells (December 26): two of the fuel cell people's, on the same membrane, and six of Toru's short stack. Name; analyzed on;
+   by; cell voltage at 1 and at 2 A/cm²; HFR (Ω·cm², as stored); membrane; lot */
+const T = 'toru@celadyne.com', EL = 'EXEC-DIV-EL';
+const ELX = [
+  ['261007_ELX-HP6-12-01', '2026-10-08', E, 1.712, 1.884, 0.1182, 'HP6-12', 'R07'],
+  ['261009_ELX-HP6-12-02', '2026-10-12', M, 1.694, 1.861, 0.1124, 'HP6-12', 'R08'],
+  ['261005_TS10-B2-C01', '2026-10-06', T, 1.66, 1.812, 0.0742, 'HP6-25', 'R07'],
+  ['261006_TS10-B2-C02', '2026-10-06', T, 1.67, 1.829, 0.0808, 'HP6-25', 'R07'],
+  ['261007_TS10-B2-C03', '2026-10-08', T, 1.662, 1.82, 0.0791, 'HP6-25', 'R07'],
+  ['261008_TS10-B2-C04', '2026-10-09', T, 1.681, 1.843, 0.0861, 'HP6-25', 'R08'],
+  ['261009_TS10-B2-C05', '2026-10-12', T, 1.649, 1.801, 0.0713, 'HP6-25', 'R08'],
+  ['261012_TS10-B2-C06', '2026-10-13', T, 1.69, 1.848, 0.0772, 'HP6-25', 'R08']
+];
+const HOT = { T_C: 80, P_value: 30, P_unit: 'barg' };
 const unit = (a, step, c, kv) => ({ Analysis: a, step: step, Conditions: c, key_values: kv });
 const isoOf = (s) => '20' + s.slice(0, 2) + '-' + s.slice(2, 4) + '-' + s.slice(4, 6);
 /* one entry of the portal's list */
@@ -37,8 +51,8 @@ function entry(n, name, at, by, build, data, stand) {
   if (build) e.build = { at: e.timestamp, script: 'Full Analysis', values: build };
   return e;
 }
-/* the list: the 16 low-humidity cells, a durability test, and a trial with none of these values */
-function index() {
+/* the list: the 16 low-humidity cells, a durability test, and a trial with none of these values; with elx, the electrolyzers too */
+function index(elx) {
   const runs = LR.map((r, i) => {
     const d = [];
     if (r[4] != null) d.push(unit('polcurve', 'b20', DRY, { OCV: 0.951, 'j @ 0.6 V': r[4], 'j @ 0.7 V': Math.round(r[4] * 420) / 1000 }));
@@ -50,7 +64,9 @@ function index() {
   });
   runs.push(entry(17, '261003_AST-0401', '2026-10-12', M, B({ cathode_lot: 'C-104' }), [{ Analysis: 'fc_durability', step: '', Conditions: { T_C: 90, RH_pct: 30 }, key_values: { 'Hours tested': 232, 'OCV decay rate': 118, 'OCV initial': 0.958, 'Hours to death': 212 } }], 'FCTS 1'));
   runs.push(entry(18, '261008_GDL-TRIAL-A', '2026-10-09', M, B({ anode_layer: 'GDL', anode_type: 'Carbon paper trial', cathode_layer: 'GDL' }), [unit('polcurve', 'b14', { T_C: 80, RH_pct: 50 }, { OCV: 0.94, 'V @ 1 A/cm²': 0.612 })]));
-  return { schema: 2, people: { [M]: 'Maya Okafor', [E]: 'Erin Walsh', [P]: 'Priya Natarajan' }, runs: runs };
+  if (elx) ELX.forEach((r, i) => runs.push(entry(21 + i, r[0], r[1], r[2], { membrane: r[6], membrane_lot: r[7], anode_layer: 'CCM', anode_type: 'IrO₂', cathode_layer: 'CCM', cathode_type: 'Pt/C', loading: 0.3 },
+    [unit('elx_polcurve', 'b04', HOT, { 'V @ 1 A/cm²': r[3], 'V @ 2 A/cm²': r[4] }), unit('elx_eis', 'b04', HOT, { HFR: r[5] })], 'Greenlight 1')));
+  return { schema: 2, people: Object.assign({ [M]: 'Maya Okafor', [E]: 'Erin Walsh', [P]: 'Priya Natarajan' }, elx ? { [T]: 'Toru Hayashi' } : {}), runs: runs };
 }
 
 /* the objective's key results, and their KPIs, each with the portal value it reads */
@@ -91,11 +107,42 @@ function plan(doc, o) {
   if (on) doc.portal[OBJ] = RULE(); else delete doc.portal[OBJ];
   return doc;
 }
-/* onto a board's data: the objective, and the cells beside the sample's own runs (cells false: the list as it is) */
+/* an objective that reads both types, from cells of each (December 26): the data sheet of one membrane. Its key result's four KPIs, and a
+   gate with a target of each type on three cells. A loading is asked of the fuel cells only */
+const OB = 'OBJ-FC-2026Q4-04', KB = 'KPI-FC-2026Q4-04-3-', GB = 'KPI-FC-2026Q4-04-1-G';
+const V2 = { a: 'elx_polcurve', key: 'V @ 2 A/cm²', cond: HOT, step: 'best' }, HX = { a: 'elx_eis', key: 'HFR', cond: HOT, step: 'best' };
+const BOTH = [
+  [KB + 1, JN, 'A/cm²', 'up', 0.36, Object.assign({}, J, { way: '', stat: 'average', n: 5, of: 'new' })],
+  [KB + 2, 'H₂ crossover, corrected', 'mA/cm²', 'down', 1.8, Object.assign({}, X, { way: '', stat: 'max', n: 5, of: 'new' })],
+  [KB + 3, 'Cell voltage at 2 A/cm²', 'V', 'down', 1.88, Object.assign({}, V2, { way: '', stat: 'average', n: 3, of: 'new' })],
+  [KB + 4, 'High-frequency resistance, electrolyzer', 'mΩ·cm²', 'down', 110, Object.assign({}, HX, { way: '', stat: 'median', n: 3, of: 'new' })]
+];
+const BOTHG = [
+  [GB + 1, JN, 'A/cm²', 'up', 0.36, Object.assign({}, J, { way: 'stat', stat: 'min', n: 3, of: 'new' })],
+  [GB + 2, 'Cell voltage at 2 A/cm²', 'V', 'down', 1.9, Object.assign({}, V2, { way: 'stat', stat: 'max', n: 3, of: 'new' })]
+];
+const RULEB = (mode) => ({ on: true, mode: mode || 'best', people: [P, M, E], pin: '', build: [{ f: 'membrane', v: ['HP6-12'] }, { f: 'loading', lo: 0.15, hi: 0.25, t: 'fc' }],
+  left: { '261006_LR-SSC-05': { why: 'The gasket leaked, so its crossover isn’t the membrane’s', by: P, at: day('2026-10-07') } } });
+function planBoth(doc, mode) {
+  const st = (w) => (w.way === 'stat' ? { targetType: 'statistical', statistic: w.stat, readCount: w.n } : { targetType: 'demonstration' });
+  ['keyResults', 'kpis', 'stageGateSets', 'stageGates'].forEach((l) => { doc[l] = doc[l] || []; });
+  doc.keyResults.push({ id: 'KR-FC-2026Q4-04-3', objectiveId: OB, order: 3, statement: 'Back every number with cells of both types', trackingType: 'kpi' });
+  BOTH.forEach((k, i) => doc.kpis.push({ id: k[0], objectiveId: OB, hostType: 'keyResult', hostId: 'KR-FC-2026Q4-04-3', name: k[1], unit: k[2], direction: k[3], target: k[4], targetType: 'demonstration', order: i, follow: copy(k[5]) }));
+  doc.stageGateSets.push({ id: 'SGSET-FC-2026Q4-04-1', objectiveId: OB, name: 'Numbers to print', order: 0, chained: true });
+  doc.stageGates.push({ id: 'SG-FC-2026Q4-04-1', objectiveId: OB, setId: 'SGSET-FC-2026Q4-04-1', name: 'Repeat both on three cells', intention: '', plannedDate: day('2026-12-11'), actualDate: null, status: 'pending', order: 0 });
+  BOTHG.forEach((k, i) => doc.kpis.push(Object.assign({ id: k[0], objectiveId: OB, hostType: 'stageGate', hostId: 'SG-FC-2026Q4-04-1', name: k[1], unit: k[2], direction: k[3], target: k[4], order: i, follow: copy(k[5]) }, st(k[5]))));
+  doc.portal = Object.assign({}, doc.portal, { [OB]: RULEB(mode) });
+  return doc;
+}
+/* the objective that reads both, for a portfolio */
+const OBJB = () => ({ id: OB, divisionId: DIV, quarter: '2026Q4', statement: 'Publish the HP6-12 data sheet', owner: [P], plannedStart: day('2026-10-01'), plannedEnd: day('2026-12-18') });
+/* onto a board's data: the objective, and the cells beside the sample's own runs (cells false: the list as it is; elx: the electrolyzers
+   too; both: with them, the objective that reads both types, its KPIs read as both says) */
 function carry(D, o) {
   o = o || {};
   plan(D.docs[FC], o);
-  if (o.cells !== false) { const ix = index(); D.analysis = Object.assign({}, D.analysis, { schema: 2, people: ix.people, runs: ((D.analysis || {}).runs || []).concat(ix.runs) }); }
+  if (o.both) { D.portfolio.objectives.push(OBJB()); planBoth(D.docs[FC], o.both); }
+  if (o.cells !== false) { const ix = index(!!(o.elx || o.both)); D.analysis = Object.assign({}, D.analysis, { schema: 2, people: ix.people, runs: ((D.analysis || {}).runs || []).concat(ix.runs) }); }
   return D;
 }
 /* by itself, for the engine: { docs: the engine's map, doc, index } */
@@ -105,4 +152,11 @@ function world(o) {
   const doc = plan({ objectiveState: [], stageGateEdges: [] }, o);
   return { P: PF, doc: doc, docs: { __portfolio__: PF, [FC]: doc }, index: index() };
 }
-module.exports = { M, E, P, FC, DIV, OBJ, LR, K, KRS, GATES, DRY, WET, N2, RULE, B, day, copy, unit, entry, index, plan, carry, world, TODAY: day('2026-10-13') };
+/* the same with the electrolyzers beside them, and the objective that reads both */
+function worldBoth(mode) {
+  const w = world();
+  w.P.objectives.push(OBJB());
+  planBoth(w.doc, mode); w.index = index(true);
+  return w;
+}
+module.exports = { T, EL, ELX, HOT, OB, KB, GB, BOTH, BOTHG, RULEB, OBJB, planBoth, worldBoth, M, E, P, FC, DIV, OBJ, LR, K, KRS, GATES, DRY, WET, N2, RULE, B, day, copy, unit, entry, index, plan, carry, world, TODAY: day('2026-10-13') };

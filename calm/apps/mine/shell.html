@@ -244,7 +244,7 @@
                                       <div class="step-plist">
                                         <sc-if value="{{r.pop.empty}}" hint-placeholder-val="{{false}}"><div class="hint">No readings yet. Add the first measurement below.</div></sc-if>
                                         <sc-for list="{{r.pop.rows}}" as="p" hint-placeholder-count="3">
-                                          <div class="{{p.cls}}"><span class="num strong">{{p.v}}</span><span class="{{p.tagCls}}">{{p.tag}}</span><sc-if value="{{p.hasNote}}" hint-placeholder-val="{{false}}"><span class="hint">{{p.note}}</span></sc-if><button data-help="mine.readingRm" class="{{p.rmCls}}" type="button" aria-label="{{p.rmAria}}" onClick="{{p.rm}}">{{p.rmText}}</button></div>
+                                          <div class="{{p.cls}}"><span class="num strong">{{p.v}}</span><span class="{{p.tagCls}}">{{p.tag}}</span><sc-if value="{{p.hasNote}}" hint-placeholder-val="{{false}}"><span class="hint">{{p.note}}</span></sc-if><button data-help="mine.readingRm" class="btn xs q push" type="button" aria-label="{{p.rmAria}}" onClick="{{p.rm}}">Remove</button></div>
                                         </sc-for>
                                       </div>
                                       <div class="row"><input class="in sm grow" aria-label="Add readings" placeholder="Add reads, e.g. 0.68 0.67" value="{{r.pop.in}}" onChange="{{r.pop.setIn}}" onKeyDown="{{r.pop.inKey}}" autoFocus=""><button data-help="mine.readingAdd" class="btn sm" type="button" onClick="{{r.pop.add}}">Add</button></div>
@@ -264,6 +264,7 @@
                     </div>
                   </div>
                 </sc-if>
+                <sc-if value="{{mr.isReads}}" hint-placeholder-val="{{false}}"><div class="mine-rrow" role="row" style="{{mr.padL}}" data-k="{{mr.k}}"><div role="cell"><!--@include mods/port/part-reads.html AT=mr.rd2--></div></div></sc-if>
                 <sc-if value="{{mr.isDrawer}}" hint-placeholder-val="{{false}}">
                   <div class="mine-drow" role="row" data-k="{{mr.k}}"><div class="mine-dcell" role="cell"><!--@include mods/kpi/part-drawer.html KD=mr.drawer--></div></div>
                 </sc-if>
@@ -382,8 +383,6 @@
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->
-  <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
-    <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-  </sc-for>
+<!--@include kit/part-toasts.html-->
 </div>
 </div>

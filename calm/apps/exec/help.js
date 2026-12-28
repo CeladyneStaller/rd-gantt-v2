@@ -104,7 +104,7 @@ HELP.page('krs', {
 });
 HELP.page('samples', {
   title: 'Samples',
-  intro: 'This objective’s KPIs read the Analysis Portal by themselves. Every sample its people analyze this quarter gives its values within about a minute, unless its cell was built another way than asked. A sample belongs to the day it was tested. The three ways at the top say how the KPIs use them: all from one sample, each from its best, or a statistic over several. Each row is a sample, with what every KPI measured on it and what the objective would score on it alone. Stage-gates read the same samples, each target in its own way.',
+  intro: 'This objective’s KPIs read the Analysis Portal by themselves. Every sample its people analyze this quarter gives its values within about a minute, unless its cell was built another way than asked. A sample belongs to the day it was tested. The three ways at the top say how the KPIs use them: all from one sample, each from its best, or a statistic over several. Each row is a sample, with what every KPI measured on it and what the objective would score on it alone; fuel cells and electrolyzers are apart when it reads both. Stage-gates read the same samples, each target in its own way.',
   guides: ['samples', 'follow'],
   groups: ['What counts', 'The samples', 'Those that don’t count']
 });
@@ -222,7 +222,7 @@ HELP.guide('follow', {
     { say: 'Open the Key results tab.', key: 'exec.tab.krs', done: 'tab:krs' },
     { say: 'Click Follow the portal. It’s there when a KPI measures something the portal does.', key: 'port.start', done: 'open:port.rule' },
     { say: 'Check whose samples count and how their cells must be built. Each condition says how many it leaves out.', key: 'port.person', done: 'seen:port.buildAdd' },
-    { say: 'Check the portal value each KPI and stage-gate target reads, at which test conditions, then save. The foot of the sheet says how many samples count and what the objective would score.', key: 'port.save', done: 'saved:port.rule' }
+    { say: 'Check each line: a fuel cell or an electrolyzer, the portal value it reads, its unit and test conditions. Reads now shows the value it would have, and the samples behind it. Then save. The foot of the sheet says how many samples count and what the objective would score.', key: 'port.save', done: 'saved:port.rule' }
   ]
 });
 HELP.guide('samples', {
@@ -250,7 +250,7 @@ HELP.guide('trend', {
 HELP.guide('undo', {
   title: 'See who changed something, and put it back', apps: ['exec', 'sales'], mins: 1, who: 'owner', find: 'history, who changed this, undo, put back, restore, deleted by mistake, wrong change, activity',
   steps: [
-    { say: 'Under the objective’s name, click the line that says who changed it last. For one key result or stage-gate, its menu has Activity.', key: 'act.open', done: 'open:act.list' },
+    { say: 'Just deleted or dragged? Undo on the message puts it back for 10 seconds, and so does Ctrl+Z. After that, click the line under the objective’s name that says who changed it last. For one key result or stage-gate, its menu has Activity.', key: 'act.open', done: 'open:act.list' },
     { say: 'Find the change: the newest are at the top, and the buttons above the list keep to one part of the objective. Then click Put back, or Bring back for something deleted.', key: 'act.back', done: 'seen:act.backGo' },
     { say: 'Read what it goes back to, then confirm. Only this change is undone: what was changed since stays.', key: 'act.backGo', done: 'saved:act.list' }
   ]
@@ -324,8 +324,10 @@ HELP.caps('The objective', [
 HELP.caps('Key results and KPIs', [
   { text: 'Add key results tracked by KPIs, a %, or milestone steps', where: 'Key results › Add key result', who: 'edit', since: '2026-11-03', key: 'kr.add' },
   { text: 'Post a reading, or a sample of readings, on any KPI', where: 'A KPI’s value', who: 'edit', since: '2026-11-03', key: 'kpi.value' },
-  { text: 'Bring readings in from an Analysis Portal run', where: 'A key result’s menu › Connect data', who: 'edit', since: '2026-11-03', key: 'kr.menu' },
+  { text: 'Bring readings in from an Analysis Portal run, of a fuel cell or an electrolyzer, each in its KPI’s unit', where: 'A key result’s menu › Connect data', who: 'edit', since: '2026-11-03', key: 'kr.menu' },
   { text: 'Have an objective’s KPIs take their values from the Analysis Portal by themselves: every sample its people analyze, one for all, each one’s best, or a statistic', where: 'Key results › Follow the portal', who: 'owner', since: '2026-12-24', key: 'port.start', apps: ['exec'] },
+  { text: 'Choose a fuel cell or an electrolyzer for each KPI that follows the portal, and its unit: a new one converts its target and its readings', where: 'Samples › Change what counts', who: 'owner', since: '2026-12-27', key: 'port.edit', apps: ['exec'] },
+  { text: 'See the samples each KPI’s score rests on, right under it', where: 'Key results and Stage-gates, on an objective that follows the portal', who: 'all', since: '2026-12-27', key: 'port.toTab', apps: ['exec'] },
   { text: 'See every sample behind an objective, what it would score on each, and leave one out with a reason', where: 'Samples', who: 'all', since: '2026-12-24', key: 'exec.tab.samples', apps: ['exec'] },
   { text: 'Link a KPI up to a model, product or initiative KPI, so readings flow up the chain', where: 'A key result’s menu › Link a metric', who: 'edit', since: '2026-12-04', key: 'kr.menu' },
   { text: 'Pull a KPI from other work: another objective’s score, a gate’s days late, a tile finished', where: 'Add KPI › Pulled from other work', who: 'lead', since: '2026-10-19', key: 'kr.menu' },
@@ -375,8 +377,8 @@ HELP.caps('Sharing and finding', [
 ]);
 
 /* ------------------------------------------------------------------ the practice copies' exercises (help's patch 2):
-   they tick themselves by their rule. Execution's first nine are board W3's, at least one per tab, with one since for scores over time and
-   one for the portal's samples (a practice copy has cells for it: mods/port/seed.js); Sales' four are settled in the patch. One whose change saves in place (done: 'saved') ticks on a change saved after pressing its button, or the
+   they tick themselves by their rule. Execution's first nine are board W3's, at least one per tab, with one since for scores over time,
+   one for the portal's samples (a practice copy has cells for it: mods/port/seed.js) and one for Undo; Sales' four are settled in the patch. One whose change saves in place (done: 'saved') ticks on a change saved after pressing its button, or the
    one Show me opens first. */
 HELP.exercise('x-need', { text: 'Show only what needs attention on the Overview.', key: 'review.need', done: 'seen:review.clear', apps: ['exec'] });
 HELP.exercise('x-trend', { text: 'Find the night the score of “Qualify the 10-cell short stack for durability testing” last moved, and why.', key: 'trend.open', done: 'open:trend.days@OBJ-EL-2026Q4-01', apps: ['exec'] });
@@ -385,6 +387,7 @@ HELP.exercise('x-a2', { text: 'Open SG-A2’s targets and see what it still need
 HELP.exercise('x-a3', { text: 'Mark SG-A3 complete, with a reason.', key: 'gates.mark@SG-EL-2026Q4-01-3', done: 'saved:gates.done@SG-EL-2026Q4-01-3', apps: ['exec'] });
 HELP.exercise('x-follow', { text: 'Have this objective’s KPIs follow the Analysis Portal, then see its samples.', key: 'port.save', open: 'port.start', done: 'saved:port.rule', apps: ['exec'], who: 'owner' });
 HELP.exercise('x-kb', { text: 'Move a tile on the Short-stack build board to its next stage.', key: 'kb.tileSave', open: 'kb.tile', done: 'saved', apps: ['exec'] });
+HELP.exercise('x-undo', { text: 'Delete a tile, then bring it back with Undo before its ten seconds are up.', key: 'ui.undo', open: 'kb.tile', done: 'saved', apps: ['exec'] });
 HELP.exercise('x-answer', { text: 'Answer PO-1043 for Ridgeline Power.', key: 'ord.open@ord-1043', done: 'saved:ord.answer@ord-1043', apps: ['exec'] });
 HELP.exercise('x-issue', { text: 'Log an issue in the RAID log.', key: 'raid.addIssue', open: 'raid.add', done: 'saved:raid.item', apps: ['exec'] });
 HELP.exercise('x-exp', { text: 'Add an experiment to the logic tree.', key: 'etb.add', done: 'saved:etb.write', apps: ['exec'] });

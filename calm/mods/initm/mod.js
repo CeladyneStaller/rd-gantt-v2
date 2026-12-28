@@ -10,7 +10,7 @@
    rendered with mods/kpi/part-table.html. It computes the values the way
    today's panel does (RD.kpiName / kpiDirection / kpiUnit / effTarget /
    effValue / kpiScoreParts over the exec doc and the portfolio; statistical
-   values to 3 decimals; partial math raw x n/N), tags local KPIs "Local" and
+   values as F.stat has them; partial math raw x n/N), tags local KPIs "Local" and
    shows today's link count as "Defines N" (counting links made with the link
    editor too; today's count only saw legacy groupId members).
    If the KPI module is missing, a plain read-only table built from the same
@@ -20,7 +20,7 @@
   /* fallback formatting: today's fmtCur and fmtTarget */
   function fmtCur(cv, isStat) {
     if (cv == null) return '';
-    return (isStat && typeof cv === 'number' && isFinite(cv)) ? String(Math.round(cv * 1000) / 1000) : String(cv);
+    return (isStat && typeof cv === 'number' && isFinite(cv)) ? String(F.stat(cv)) : String(cv);
   }
   function withUnit(s, unit) { if (!unit) return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; }
   function targetText(def, tgt, dir, unit) {

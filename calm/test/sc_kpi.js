@@ -171,7 +171,9 @@ s.step('Blank clears the KPI’s own readings (confirm when more than one)', () 
   s.key('New value for H₂ in O₂', 'Enter');
   s.click('Clear readings');
   s.eq('all own readings cleared', readsOf(s, XO).length, 0);
-  s.expect('Cleared ' + n + ' readings.');
+  s.expect(n + ' readings cleared from “H₂ in O₂”.');
+  s.undo(); s.eq('Undo: all of them are back', readsOf(s, XO).length, n);
+  s.click(POST('H₂ in O₂'), IN(s)); s.type('New value for H₂ in O₂', ''); s.key('New value for H₂ in O₂', 'Enter'); s.click('Clear readings');
   s.eq('no reading now', row(s, XO).cur, 'No reading');
   s.eq('KR3 unscored', RD.keyResultScore(KR3, emOf(s)), null);
   /* a single reading clears without asking */
@@ -182,7 +184,7 @@ s.step('Blank clears the KPI’s own readings (confirm when more than one)', () 
   s.type('New value for H₂ in O₂', '');
   s.key('New value for H₂ in O₂', 'Enter');
   s.eq('single reading cleared at once', readsOf(s, XO).length, 0);
-  s.expect('Cleared 1 reading.');
+  s.expect('Reading of 0.5% cleared.');
 });
 
 s.step('Statistical readings drawer: sample, partial block, add, remove, new batch', () => {
@@ -210,12 +212,12 @@ s.step('Statistical readings drawer: sample, partial block, add, remove, new bat
   s.type('New reading for Cell voltage at 2 A/cm²', 'x1');
   s.click('Add reading');
   s.expect('Use a number, like 1.85.');
-  /* remove asks once more, inline */
+  /* one press removes it, with ten seconds to take it back (N-7) */
   s.click('Remove reading 1.79');
-  s.ok(s.has('Confirm removing 1.79'), 'armed');
-  s.click('Confirm removing 1.79');
-  s.expect('Reading removed.');
+  s.expect('Reading of 1.79 V removed.');
   s.eq('removed', readsOf(s, CV).some((u) => u.value === 1.79), false);
+  s.undo(); s.eq('Undo: back in its place', [readsOf(s, CV).slice(-1)[0].value, row(s, CV).drawer.cnt], [1.79, '5 of 10 samples']); s.expect('Reading of 1.79 V is back.');
+  s.click('Remove reading 1.79');
   /* new batch: the next reading starts a fresh sample, earlier ones stay but stop counting */
   s.click('Start a new batch');
   s.expect('New batch started. The next reading begins a fresh sample.');
@@ -250,7 +252,7 @@ s.step('Provenance chip and source row for imported readings', () => {
   const p = row(s, HFR).prov;
   s.eq('provenance title', p.title, 'Imported from analysis, 5 readings');
   s.eq('provenance sample', p.rows[0], { k: 'Sample', v: 'TS10-B2-C04' });
-  s.eq('provenance analysis', p.rows[1].v, 'eis, HFR');
+  s.eq('provenance analysis', p.rows[1].v, 'Electrolyzer EIS, HFR');
   s.eq('provenance scale', p.rows[p.rows.length - 1].v, '×1,000 on import (was 0.086)');
   s.expect('Imported from analysis, 5 readings');
   /* stays open across re-renders, closes on a second click */
@@ -409,9 +411,9 @@ s.step('Delete a target from its sheet (confirm says what is lost)', () => {
   s.click('key:kpi.name=Plate flatness');
   s.click('Delete target', { within: 'Editor' });
   s.expect('Delete “Plate flatness”?');
-  s.expect('Its 1 reading will be deleted too. This can’t be undone.');
+  s.expect('Its 1 reading will be deleted too. You’ll have 10 seconds to undo it.');
   s.click('Delete target', { within: 'Delete “Plate flatness”?' });
-  s.expect('Target deleted.');
+  s.expect('“Plate flatness” deleted, with its reading.');
   s.eq('KPI gone', !!kpi(s, id), false);
   s.eq('readings gone', readsOf(s, id).length, 0);
   s.eq('sheet closed', s.c.state.sheets.map((x) => x.kind), ['kpi.all']);
@@ -482,17 +484,16 @@ s.step('Unlink keeps what the row showed', () => {
   const id = global.MEM;
   s.click('Actions for Gate cell voltage');
   s.click('Unlink');
-  s.expect('Unlinked.');
+  s.expect('“Gate cell voltage” unlinked.');
   const k = kpi(s, id);
   s.eq('unlinked record', [k.name, k.direction, k.unit, k.target, k.targetType, k.statistic, k.readCount, k.groupId, k.isDefiner, k.linkParent, 'linkType' in k, 'linkPriority' in k],
     ['Gate cell voltage', 'down', 'V', 1.9, 'statistical', 'average', 10, null, true, null, false, false]);
   s.eq('definer badge gone', row(s, CV).badges.length, 0);
-  /* delete it from the row menu (no readings) */
+  /* delete it from the row menu: it has no readings, so it goes at once */
   s.click('Actions for Gate cell voltage');
   s.click('Delete target');
-  s.expect('It has no readings. This can’t be undone.');
-  s.click('Delete target', { within: 'Delete “Gate cell voltage”?' });
-  s.eq('deleted', !!kpi(s, id), false);
+  s.eq('deleted, nothing asked', [!!kpi(s, id), s.c.state.dlg], [false, null]);
+  s.expect('“Gate cell voltage” deleted.');
 });
 
 s.step('Specification link to an initiative target', () => {
@@ -565,7 +566,7 @@ s.step('Override a range target on a task, unlink and delete from the override s
   s.eq('range scoring against the override = engine', row(s, m.id).score, round(RD.kpiScoreParts(kpi(s, m.id), pool(s), emOf(s)).score));
   s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Unlink');
-  s.expect('Unlinked.');
+  s.expect('“Interfacial contact resistance” unlinked.');
   const u = kpi(s, m.id);
   s.eq('unlinked range KPI', [u.direction, u.target, u.unit, u.linkParent], ['range', { lo: 5, hi: 7 }, 'mΩ·cm²', null]);
   s.eq('sheet closed', s.c.state.sheets.map((x) => x.kind), ['kpi.all']);
@@ -577,8 +578,7 @@ s.step('Override a range target on a task, unlink and delete from the override s
   const m2 = doc(s).kpis.find((x) => ids1.indexOf(x.id) < 0);
   s.click('key:kpi.override=Interfacial contact resistance');
   s.click('Delete KPI', { within: 'Editor' });
-  s.click('Delete KPI', { within: 'Delete “Interfacial contact resistance”?' });
-  s.expect('KPI deleted.');
+  s.expect('“Interfacial contact resistance” deleted.');
   s.eq('member deleted', !!kpi(s, m2.id), false);
   closeSheets(s);
   s.click('~Qualify the 10-cell short stack for durability testing');
@@ -599,42 +599,55 @@ s.step('Search finds KPIs and shows them in Readings', () => {
 });
 
 
-/* ------------------------------------------------ Connect data (fresh board) */
+/* ------------------------------------------------ Connect data (fresh board). By KPI, by type of cell and with a unit since December 26
+   (claude/portal-connection.md) */
+const PC = ' (Electrolyzer pol curve)', EI = ' (Electrolyzer EIS)';
+const cdOf = (x, id) => x.vals.kpi.cd.kpis.find((k) => k.id === id), cdRow = (x, sm, key) => [].concat(...x.vals.kpi.cd.samples.find((q) => q.name === sm).unitList.map((u) => u.rows)).find((r) => r.key === key);
 const c = new Sim(file);
-c.step('Connect data: loading, currently connected, last 5 samples', () => {
+c.step('Connect data: loading, what each KPI reads now, the type of cell, the last 5 samples', () => {
   openReadings(c);
   c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 });
   c.expect('Loading the analysis index…');
   c.flush();
   c.expectNot('Loading the analysis index…');
-  c.expect('Currently connected');
   const cd = c.vals.kpi.cd;
-  c.eq('title and context', [cd.title, cd.sub], ['Connect data', 'KR1, Demonstrate cell-to-cell uniformity across the 10-cell build']);
-  c.eq('connected summary', cd.connSum, '5 samples, 9 readings');
-  c.eq('connected groups (newest first, as the engine returns them)', cd.connGroups.map((g) => g.sample), ['TS10-B2-C04', 'TS10-B2-C03', 'TS10-B2-C02', 'TS10-B2-C01']);
-  c.eq('orphan', [cd.hasOrphans, cd.orphans[0].keyName], [true, 'HFR']);
-  c.expect('Source removed from the index');
-  c.eq('scaled reading shows the target unit', cd.connGroups[0].rows.find((r) => r.keyName === 'HFR').val, '86 mΩ·cm²');
-  /* the index is shared (other modules add runs too), so the expected lists come from the engine */
-  c.eq('default list', [cd.listLabel, cd.samples.map((x) => x.name)], ['Last 5 samples', RD.analysisRecentSamples(c.c.D.analysis, 5).map((x) => x.sample)]);
+  c.eq('title and context', [cd.title, cd.sub, cd.kpisHead], ['Connect data', 'KR1, Demonstrate cell-to-cell uniformity across the 10-cell build', 'What these KPIs read now']);
+  /* 1.81, 1.83, 1.82 and 1.84 V average 1.825; the median of 74, 81, 79 and 86 is 80, and an earlier batch isn't in it */
+  c.eq('each KPI: its target, what it reads and of how many, and the portal’s unit', cd.kpis.map((k) => [k.name, k.crit, k.now, k.how, k.pu, k.score]), [
+    ['Cell voltage at 2 A/cm²', '≤ 1.85 V', '1.825 V', 'Average of 4 of 10 samples', 'Portal: V', String(round(RD.kpiScoreParts(kpi(c, CV), pool(c), emOf(c)).score))],
+    ['High-frequency resistance', '≤ 60 mΩ·cm²', '80 mΩ·cm²', 'Median of 4 of 10 samples', 'Portal: mΩ·cm²', String(round(RD.kpiScoreParts(kpi(c, HFR), pool(c), emOf(c)).score))]]);
+  c.eq('the samples behind one, newest first, volts to three decimals', cd.kpis[0].rows.map((r) => [r.on, r.val, r.name, r.meta]), [[true, '1.840 V', 'TS10-B2-C04', 'Oct 13'], [true, '1.820 V', 'TS10-B2-C03', 'Oct 11'], [true, '1.830 V', 'TS10-B2-C02', 'Oct 10'], [true, '1.810 V', 'TS10-B2-C01', 'Oct 9']]);
+  c.eq('in the KPI’s unit, whatever the portal stores; where each was measured', [cd.kpis[1].rows[0].val, cd.kpis[1].rows[0].full], ['86 mΩ·cm²', 'TS10-B2-C04, 80 °C, 30 barg']);
+  c.eq('one the portal no longer has, last', [cd.kpis[1].rows.length, cd.kpis[1].rows[4].name, cd.kpis[1].rows[4].gone, cd.kpis[1].rows.filter((r) => r.hasGone).length], [5, 'TS10-B1-C01', 'No longer in the portal.', 1]);
+  c.expect('No longer in the portal.');
+  c.eq('and one nobody brought in', [cd.kpis[0].hasByHand, cd.kpis[1].hasByHand, cd.kpis[1].byHand], [false, true, '1 more reading was typed by hand.']);
+  c.click('Hide its readings', { nth: 0 }); c.eq('folded', [cdOf(c, CV).rows.length, cdOf(c, CV).moreLabel, cdOf(c, HFR).rows.length], [0, 'Show its 4 readings', 5]); c.click('Show its 4 readings'); c.eq('and open again', cdOf(c, CV).rows.length, 4);
+  /* the list is shared (other modules add runs too), so the expected lists come from the engine */
+  const of = (t) => RD.analysisRecentSamples(Object.assign({}, c.c.D.analysis, { runs: c.c.D.analysis.runs.map((r) => Object.assign({}, r, { Data: r.Data.filter((u) => !t || (RD.analysisType(u.Analysis) || t) === t) })) }), 5).map((x) => x.sample);
+  c.eq('what the connected ones are: electrolyzers', [cd.types.filter((t) => t.on === 'true').map((t) => t.label), cd.listLabel, cd.samples.map((x) => x.name)], [['Electrolyzer'], 'The last 5 electrolyzer samples', of('elx')]);
+  c.eq('its analyses, without the type said again', cd.anOpts.slice(0, 4).map((o) => o.label), ['Any', 'Pol curve', 'EIS', 'Durability']);
   c.ok(cd.samples.some((x) => x.name === 'TS10-B2-C05'), 'the newest cells are listed');
+  c.click('Fuel cell', { within: 'Type of cell' }); c.eq('or fuel cells', [c.vals.kpi.cd.listLabel, c.vals.kpi.cd.samples.map((x) => x.name), c.vals.kpi.cd.samples.some((x) => /^TS10-B2-C/.test(x.name))], ['The last 5 fuel cell samples', of('fc'), false]);
+  c.click('Both', { within: 'Type of cell' }); c.eq('or both, each analysis by its whole name', [c.vals.kpi.cd.listLabel, c.vals.kpi.cd.samples.map((x) => x.name), c.vals.kpi.cd.anOpts.some((o) => o.label === 'Electrolyzer pol curve'), c.vals.kpi.cd.anOpts.some((o) => o.label === 'Polarization curve')], ['The last 5 samples', of(''), true, true]);
+  c.click('Electrolyzer', { within: 'Type of cell' });
   c.eq('footer count', cd.count, '8 connected, 0 new');
   c.eq('apply disabled', [cd.applyLabel, cd.applyOff], ['Apply changes', true]);
   c.clean('connect sheet');
 });
 
-c.step('Connect data: pick, re-target, scale, unit warning, apply', () => {
+c.step('Connect data: pick, the KPI it goes to, the unit it is shown in, apply', () => {
   c.click('~TS10-B2-C05');
-  c.check('Import V @ 2 A/cm² from TS10-B2-C05 (polcurve)', true);
-  let v = c.vals.kpi.cd.samples[1].unitList[0].rows.find((x) => x.key === 'V @ 2 A/cm²');
-  c.eq('default target is a new KPI', v.tv, '__new__');
-  c.type('Import V @ 2 A/cm² from TS10-B2-C05 (polcurve) into', CV);
-  c.check('Import HFR from TS10-B2-C05 (eis)', true);
-  c.type('Import HFR from TS10-B2-C05 (eis) into', HFR);
-  c.expect('Unit differs (the target uses mΩ·cm²). Scale it if needed.');
-  c.type('Scale HFR from TS10-B2-C05 (eis)', '1000');
-  const h = c.vals.kpi.cd.samples[1].unitList[1].rows[0];
-  c.eq('scaled value', [h.shown, h.was], ['71', 'was 0.071']);
+  c.check('Import V @ 2 A/cm² from TS10-B2-C05' + PC, true);
+  const v = cdRow(c, 'TS10-B2-C05', 'V @ 2 A/cm²');
+  c.eq('it goes to the KPI that means it, which says what it reads now', [v.tv, v.matched, v.into, v.shown, v.unit, v.warn], [CV, true, 'Reads 1.825 V now', '1.800', 'V', '']);
+  c.check('Import HFR from TS10-B2-C05' + EI, true);
+  const h = () => cdRow(c, 'TS10-B2-C05', 'HFR');
+  c.eq('a resistance comes in the KPI’s unit by itself; the portal’s is written under it', [h().tv, h().shown, h().unit, h().pu, h().unitOpts.map((o) => o.v), h().warn], [HFR, '71', 'mΩ·cm²', 'Portal: mΩ·cm²', ['mΩ·cm²', 'Ω·cm²'], '']);
+  c.type('Unit for HFR from TS10-B2-C05' + EI, 'Ω·cm²');
+  c.eq('shown in another, it says what comes in', [h().shown, h().unit, h().warn], ['0.071', 'Ω·cm²', 'This KPI is in mΩ·cm², so it comes in as 71 mΩ·cm².']);
+  c.type('Import HFR from TS10-B2-C05' + EI + ' into', CV); c.eq('into a voltage: they don’t convert, and it says so', h().warn, 'It’s in mΩ·cm², and this KPI is in V. They don’t convert.');
+  c.type('Import HFR from TS10-B2-C05' + EI + ' into', HFR); c.eq('and back, in the KPI’s unit', [h().shown, h().unit, h().warn], ['71', 'mΩ·cm²', '']);
+  c.type('Unit for HFR from TS10-B2-C05' + EI, 'Ω·cm²');
   c.eq('footer count', c.vals.kpi.cd.count, '8 connected, 2 new');
   const n0 = doc(c).kpiUpdates.length;
   c.click('Apply changes');
@@ -643,8 +656,8 @@ c.step('Connect data: pick, re-target, scale, unit warning, apply', () => {
   c.eq('two readings', ups.length, 2);
   const uv = ups.find((u) => u.kpiId === CV), uh = ups.find((u) => u.kpiId === HFR);
   c.eq('voltage reading', [uv.value, uv.timestamp, uv.note, uv.by, uv.src.sample, uv.src.bucket, uv.src.key, uv.src.run_t, uv.src.script, uv.src.portal],
-    [1.8, Date.parse('2026-10-13T14:40:00Z'), 'analysis: polcurve/V @ 2 A/cm²', 'corey@celadyne.com', 'TS10-B2-C05', 'polcurve', 'V @ 2 A/cm²', '2026-10-13T14:40:00Z', 'polcurve.py', 'analysis']);
-  c.eq('HFR reading scaled with provenance', [uh.value, uh.src.scale, uh.src.value_raw], [71, 1000, 0.071]);
+    [1.8, Date.parse('2026-10-13T14:40:00Z'), 'analysis: elx_polcurve/V @ 2 A/cm²', 'corey@celadyne.com', 'TS10-B2-C05', 'elx_polcurve', 'V @ 2 A/cm²', '2026-10-13T14:40:00Z', 'polcurve.py', 'analysis']);
+  c.eq('the resistance in the KPI’s unit, however it was shown, with what the portal stores', [uh.value, uh.src.scale, uh.src.value_raw], [71, 1000, 0.071]);
   c.ok(uv.batch && uv.batch === uh.batch && uv.batch !== 'b_build2', 'one new batch for the import');
   c.eq('sheet closed', c.c.sheet().kind, 'kpi.all');
   const P = pool(c), em = emOf(c);
@@ -654,10 +667,10 @@ c.step('Connect data: pick, re-target, scale, unit warning, apply', () => {
   c.eq('sidebar objective score', sideScore(c, OBJ), round(RD.objectiveScore(OBJ, em)));
 });
 
-c.step('Connect data: untick removes, re-target moves, duplicates skipped, orphans removable', () => {
+c.step('Connect data: untick removes, re-target moves, duplicates skipped, one the portal lost removable', () => {
   c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 });
   c.flush();
-  c.eq('now connected', c.vals.kpi.cd.connSum, '6 samples, 11 readings');
+  c.eq('now connected', c.vals.kpi.cd.kpis.map((k) => [k.now, k.how, k.rows.length]), [['1.8 V', 'Average of 1 of 10 samples', 5], ['71 mΩ·cm²', 'Median of 1 of 10 samples', 6]]);
   c.check('Keep V @ 2 A/cm² from TS10-B2-C01', false);
   c.eq('count with a removal', c.vals.kpi.cd.count, '9 connected, 0 new, 1 to remove');
   c.click('Apply changes');
@@ -666,39 +679,50 @@ c.step('Connect data: untick removes, re-target moves, duplicates skipped, orpha
   /* re-target: the C02 voltage moves from Cell voltage to HFR */
   c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 });
   c.flush();
-  c.type('Target for V @ 2 A/cm² from TS10-B2-C02', HFR);
+  c.type('Read V @ 2 A/cm² from TS10-B2-C02 into', HFR); const moved = () => cdOf(c, CV).rows.find((r) => r.name === 'TS10-B2-C02');
+  c.eq('a move into a unit it doesn’t convert to says so', [moved().hasWarn, moved().warn], [true, 'It’s in V, and this KPI is in mΩ·cm². They don’t convert.']);
   c.click('Apply changes');
   c.expect('1 reading added, 1 removed.');
   c.eq('moved', [doc(c).kpiUpdates.some((u) => u.id === 'UPD-V-2'), doc(c).kpiUpdates.some((u) => u.kpiId === HFR && u.value === 1.83 && u.src && u.src.sample === 'TS10-B2-C02')], [false, true]);
+  /* a resistance moved to another KPI comes from what the portal stores, in that one's unit; put back, nothing changes */
+  c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); c.flush();
+  c.type('Read HFR from TS10-B2-C03 into', '__new__'); c.eq('moved to a new KPI', c.vals.kpi.cd.count, '9 connected, 1 new, 1 to remove'); c.type('Read HFR from TS10-B2-C03 into', HFR); c.eq('and back', c.vals.kpi.cd.count, '9 connected, 0 new');
   /* duplicate: importing a reading that is already connected is skipped */
-  c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 });
-  c.flush();
-  c.click('~TS10-B2-C04');
-  c.check('Import V @ 2 A/cm² from TS10-B2-C04 (polcurve)', true);
-  c.type('Import V @ 2 A/cm² from TS10-B2-C04 (polcurve) into', CV);
+  c.click('~TS10-B2-C04', { within: 'Find data' });
+  c.check('Import V @ 2 A/cm² from TS10-B2-C04' + PC, true);
   const n0 = doc(c).kpiUpdates.length;
   c.click('Apply changes');
   c.expect('1 already connected.');
   c.eq('nothing added', doc(c).kpiUpdates.length, n0);
-  /* the orphan can be removed */
+  /* the one the portal lost can be removed */
   c.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 });
   c.flush();
   c.check('Keep HFR from TS10-B1-C01', false);
   c.click('Apply changes');
-  c.eq('orphan removed', doc(c).kpiUpdates.some((u) => u.id === 'UPD-H-0a'), false);
+  c.eq('removed', doc(c).kpiUpdates.some((u) => u.id === 'UPD-H-0a'), false);
 });
 
-c.step('Connect data on a gate: filters, matches a target, create one new KPI per key', () => {
+{ const mv = new Sim(file);
+  mv.step('Connect data: a reading moved to another KPI, or a new one, brings what the portal stores, in that one’s unit', () => {
+    const h = kpi(mv, HFR); doc(mv).kpis.push({ id: 'KPI-R2', objectiveId: h.objectiveId, hostType: h.hostType, hostId: h.hostId, name: 'Resistance of the last cells', unit: 'mΩ·cm²', direction: 'down', target: 70, targetType: 'demonstration', order: 9 }); mv.c.D.version++; mv.render();
+    openReadings(mv); mv.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); mv.flush(); const had = doc(mv).kpis.map((k) => k.id);
+    mv.type('Read HFR from TS10-B2-C03 into', '__new__'); mv.type('Read HFR from TS10-B2-C02 into', 'KPI-R2'); mv.click('Apply changes');
+    const r2 = doc(mv).kpiUpdates.filter((x) => x.kpiId === 'KPI-R2'); mv.eq('another KPI’s', r2.map((x) => [x.value, x.src.sample, x.src.scale, x.src.value_raw]), [[81, 'TS10-B2-C02', 1000, 0.081]]);
+    const k = doc(mv).kpis.find((x) => had.indexOf(x.id) < 0) || {}, u = doc(mv).kpiUpdates.find((x) => x.kpiId === k.id) || { src: {} };
+    mv.eq('in mΩ·cm², from the 0.079 it stores', [k.unit, u.value, u.src.sample, u.src.scale, u.src.value_raw], ['mΩ·cm²', 79, 'TS10-B2-C03', 1000, 0.079]);
+  }); }
+c.step('Connect data on a gate: filters, the KPI a value means, create one new KPI per value', () => {
   c.click('Connect data', { within: 'kpi-t:all:stageGate:' + SGA2 });
   c.flush();
-  c.expectNot('Currently connected');
-  c.eq('import button', c.vals.kpi.cd.applyLabel, 'Import');
+  c.eq('nothing of the portal’s on them yet', c.vals.kpi.cd.kpis.map((k) => [k.name, k.none, k.noneText, k.pu]), [['Voltage decay rate', true, 'Typed by hand. Tick a value below to bring one in.', ''], ['H₂ in O₂ after 500 h', true, c.vals.kpi.cd.kpis[1].noneText, '']]);
+  c.eq('import button; electrolyzers to look through, as the division makes those', [c.vals.kpi.cd.applyLabel, c.vals.kpi.cd.listLabel], ['Import', 'The last 5 electrolyzer samples']);
+  c.click('Both', { within: 'Type of cell' });
   c.type('Analysis', 'crossover');
   const idx = c.c.D.analysis;
   const want = (f) => RD.analysisSearch(idx, f).map((x) => x.sample);
   c.eq('analysis filter', c.vals.kpi.cd.samples.map((x) => x.name), want({ analysis: 'crossover' }));
   c.ok(c.vals.kpi.cd.samples.some((x) => x.name === 'TS10-B2-STACK'), 'stack crossover found');
-  c.type('Analysis', '');
+  c.click('Fuel cell', { within: 'Type of cell' }); c.eq('another type starts from any analysis', [c.vals.kpi.cd.fAn, c.vals.kpi.cd.listLabel], ['', 'The last 5 fuel cell samples']); c.click('Both', { within: 'Type of cell' });
   c.type('How the sample name matches', 'starts');
   c.type('Sample name', 'HP6');
   c.eq('starts with', c.vals.kpi.cd.listLabel, want({ name: 'HP6', nameMode: 'starts' }).length + ' samples match');
@@ -706,7 +730,7 @@ c.step('Connect data on a gate: filters, matches a target, create one new KPI pe
   c.type('Sample name', 'hp6-12-r07');
   c.eq('exact', c.vals.kpi.cd.samples.map((x) => x.name), ['HP6-12-R07']);
   c.click('Clear filters');
-  c.eq('cleared', c.vals.kpi.cd.listLabel, 'Last 5 samples');
+  c.eq('cleared', c.vals.kpi.cd.listLabel, 'The last 5 samples');
   c.type('Temp (°C)', '80');
   c.type('RH (%)', '20');
   c.eq('conditions select units', c.vals.kpi.cd.samples.map((x) => x.name), want({ T_C: 80, RH_pct: 20 }));
@@ -723,23 +747,20 @@ c.step('Connect data on a gate: filters, matches a target, create one new KPI pe
   c.click('~TS10-B2-STACK');
   const units = c.vals.kpi.cd.samples[0].unitList;
   c.eq('stack units', units.length, 8);
-  const dr = units[0].rows.find((x) => x.key === 'Voltage decay rate');
-  c.eq('matches a target here', [dr.matched, dr.tv], [true, DEC]);
-  c.expect('Matches a target here');
-  /* the three newest durability segments into the decay-rate target */
-  const segs = c.vals.kpi.cd.samples[0].unitList.map((u, i) => ({ i, u })).filter((x) => x.u.run.indexOf('durability.py') === 0);
-  c.eq('six durability segments', segs.length, 6);
-  /* tick decay rate in the 3 newest units (units are listed in run order: 4th, 5th, 6th) */
-  ['400 h', '450 h', '500 h'].forEach((st) => c.check('Import Voltage decay rate from TS10-B2-STACK (polcurve, ' + st + ')', true));
-  /* and H2 in O2 from both crossover runs into a new KPI */
-  c.check('Import H₂ in O₂ from TS10-B2-STACK (crossover)', true);
-  c.check('Import H₂ in O₂ from TS10-B2-STACK (crossover, 500 h)', true);
+  const dr = units[0].rows.find((x) => x.key === 'Degradation rate');
+  c.eq('the KPI that means a rate', [dr.matched, dr.tv, dr.unit], [true, DEC, 'µV/h']);
+  c.eq('six durability segments', units.filter((u) => u.a === 'durability').length, 6);
+  /* tick the rate in the 3 newest units (units are listed in run order: 4th, 5th, 6th) */
+  ['400 h', '450 h', '500 h'].forEach((st) => c.check('Import Degradation rate from TS10-B2-STACK (Electrolyzer durability, ' + st + ')', true));
+  /* and H2 in O2 from both crossover runs into a new KPI; the portal's table has no unit for it */
+  c.check('Import H₂ in O₂ from TS10-B2-STACK (H₂ crossover)', true); c.eq('a value the suite doesn’t know', [cdRow(c, 'TS10-B2-STACK', 'H₂ in O₂').pu, cdRow(c, 'TS10-B2-STACK', 'H₂ in O₂').unit, cdRow(c, 'TS10-B2-STACK', 'H₂ in O₂').tv], ['The portal gives no unit', '—', '__new__']);
+  c.check('Import H₂ in O₂ from TS10-B2-STACK (H₂ crossover, 500 h)', true);
   c.eq('count', c.vals.kpi.cd.count, '5 values selected from TS10-B2-STACK');
   const k0 = doc(c).kpis.map((k) => k.id);
   c.click('Import');
   c.expect('5 readings added.');
   const created = doc(c).kpis.filter((k) => k0.indexOf(k.id) < 0);
-  c.eq('one new KPI for the key', created.map((k) => [k.name, k.targetType, k.direction, k.target, k.hostType, k.hostId, k.isDefiner]), [['H₂ in O₂', 'statistical', 'up', null, 'stageGate', SGA2, false]]);
+  c.eq('one new KPI for the value', created.map((k) => [k.name, k.targetType, k.direction, k.target, k.hostType, k.hostId, k.isDefiner]), [['H₂ in O₂', 'statistical', 'up', null, 'stageGate', SGA2, false]]);
   c.eq('it holds both readings', readsOf(c, created[0].id).map((u) => u.value).sort(), [0.62, 0.71]);
   const em = emOf(c), P = pool(c);
   c.eq('decay rate: the import is the current batch', [RD.readingCount(DEC, em), row(c, DEC).sub], [3, 'Average, 3 of 6 samples']);
@@ -760,35 +781,46 @@ g.step('Connect data: a sample analyzed again brings its reading up to date', ()
   g.c.D.version = (g.c.D.version || 0) + 1; g.render();
   openReadings(g);
   g.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); g.flush();
-  let cd = g.vals.kpi.cd;
-  g.eq('its readings are still connected, none gone', [cd.connGroups.some((x) => x.sample === 'TS10-B2-C03'), cd.orphans.map((x) => x.keyName)], [true, ['HFR']]);
-  const rows = cd.connGroups.find((x) => x.sample === 'TS10-B2-C03').rows;
-  g.eq('the one with another result says so, the other doesn’t', rows.map((r) => [r.keyName, r.hasAgain]).sort(), [['HFR', false], ['V @ 2 A/cm²', true]]);
-  g.expect('Analyzed again since: the portal has 1.79 V now. Import it below to bring this one up to date.');
-  g.click('~TS10-B2-C03');
-  g.check('Import V @ 2 A/cm² from TS10-B2-C03 (polcurve)', true);
-  g.type('Import V @ 2 A/cm² from TS10-B2-C03 (polcurve) into', CV);
-  g.check('Import HFR from TS10-B2-C03 (eis)', true);
-  g.type('Import HFR from TS10-B2-C03 (eis) into', HFR);
-  g.type('Scale HFR from TS10-B2-C03 (eis)', '1000');
+  const rows = () => [].concat(...g.vals.kpi.cd.kpis.map((k) => k.rows)), c03 = () => rows().filter((r) => r.name === 'TS10-B2-C03');
+  g.eq('its readings are still connected, none gone', [c03().length, rows().filter((r) => r.hasGone).map((r) => r.name)], [2, ['TS10-B1-C01']]);
+  g.eq('the one with another result says so, the other doesn’t', c03().map((r) => [r.key, r.hasAgain]).sort(), [['HFR', false], ['V @ 2 A/cm²', true]]);
+  g.expect('Analyzed again since: 1.790 V now. Import it below to bring this one up to date.');
+  g.click('~TS10-B2-C03', { within: 'Find data' });
+  g.check('Import V @ 2 A/cm² from TS10-B2-C03' + PC, true);
+  g.check('Import HFR from TS10-B2-C03' + EI, true);
   g.click('Apply changes');
   g.expect('1 brought up to date, 1 already connected.');
   const now = doc(g).kpiUpdates.find((u) => u.id === 'UPD-V-3');
   g.eq('no second reading', doc(g).kpiUpdates.length, n0);
   g.eq('the one there reads the new result, of its new job, in its batch', [now.value, now.src.job_id, now.src.run_t, now.timestamp, now.batch, now.by], [1.79, 'job-again-1', '2026-10-13T16:00:00Z', Date.parse('2026-10-13T16:00:00Z'), was.batch, 'corey@celadyne.com']);
   g.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); g.flush();
-  g.eq('nothing left to bring up to date', g.vals.kpi.cd.connGroups.find((x) => x.sample === 'TS10-B2-C03').rows.some((r) => r.hasAgain), false);
+  g.eq('nothing left to bring up to date', c03().some((r) => r.hasAgain), false);
   g.click('Close'); g.clean('after bringing a reading up to date');
 });
-g.step('Connect data: a new KPI takes the portal’s unit and direction', () => {
-  g.c.closeAllSheets(); openReadings(g);
-  g.click('Connect data', { within: 'kpi-t:all:stageGate:' + SGA2 }); g.flush();
-  g.type('Sample name', 'TS10-B2-C05'); g.click('~TS10-B2-C05');
-  g.check('Import HFR from TS10-B2-C05 (eis)', true); g.type('Import HFR from TS10-B2-C05 (eis) into', '__new__'); g.type('Scale HFR from TS10-B2-C05 (eis)', '1000');
-  g.check('Import OCV from TS10-B2-C05 (polcurve)', true); g.type('Import OCV from TS10-B2-C05 (polcurve) into', '__new__');
-  const k0 = doc(g).kpis.map((k) => k.id);
-  g.click('Import');
-  g.eq('resistance counts lower as better, in the unit it was scaled to; OCV higher', doc(g).kpis.filter((k) => k0.indexOf(k.id) < 0).map((k) => [k.name, k.unit, k.direction]).sort(), [['HFR', 'mΩ·cm²', 'down'], ['OCV', 'V', 'up']]);
+g.step('Connect data: a new KPI takes the unit it was picked in, and the portal’s direction; one for each type of cell', () => {
+  closeSheets(g); openReadings(g);
+  const made = (fn) => { const k0 = doc(g).kpis.map((k) => k.id), n = doc(g).kpiUpdates.length; g.click('Connect data', { within: 'kpi-t:all:stageGate:' + SGA2 }); g.flush(); g.click('Both', { within: 'Type of cell' }); fn(); g.click(g.vals.kpi.cd.applyLabel); return [doc(g).kpis.filter((k) => k0.indexOf(k.id) < 0).map((k) => [k.name, k.unit, k.direction]).sort(), doc(g).kpiUpdates.slice(n).map((u) => u.value)]; };
+  const pick = (key, sm, an) => g.check('Import ' + key + ' from ' + sm + ' (' + an + ')', true), show = (sm) => { g.type('Sample name', sm); g.click('~' + sm, { within: 'Find data' }); };
+  g.eq('resistance and an electrolyzer’s voltage count lower as better, in the portal’s units', made(() => { show('TS10-B2-C05'); pick('HFR', 'TS10-B2-C05', 'Electrolyzer EIS'); pick('V @ 1 A/cm²', 'TS10-B2-C05', 'Electrolyzer pol curve'); }), [[['HFR', 'mΩ·cm²', 'down'], ['V @ 1 A/cm²', 'V', 'down']], [71, 1.65]]);
+  g.eq('a fuel cell’s voltage higher', made(() => { show('MEA-SSC-0413'); g.vals.kpi.cd.samples[0].unitList[0].rows.find((r) => r.key === 'OCV').toggle({ target: { checked: true } }); g.flush(0); }), [[['OCV', 'V', 'up']], [0.95]]);
+  g.eq('in the unit it was picked in, and the next one of it with it', made(() => { show('TS10-B2-C06'); pick('HFR', 'TS10-B2-C06', 'Electrolyzer EIS'); g.type('Import HFR from TS10-B2-C06 (Electrolyzer EIS) into', '__new__'); g.type('Unit for HFR from TS10-B2-C06 (Electrolyzer EIS)', 'Ω·cm²'); show('TS10-B2-C04'); pick('HFR', 'TS10-B2-C04', 'Electrolyzer EIS'); g.type('Import HFR from TS10-B2-C04 (Electrolyzer EIS) into', '__new__'); }), [[['HFR', 'Ω·cm²', 'down']], [0.077, 0.086]]);
+  g.eq('a resistance of each type is a KPI of its own', made(() => { show('TS10-B2-C05'); pick('HFR', 'TS10-B2-C05', 'Electrolyzer EIS'); g.type('Import HFR from TS10-B2-C05 (Electrolyzer EIS) into', '__new__'); show('HP6-AST-01'); pick('HFR', 'HP6-AST-01', 'EIS, 30k'); g.type('Import HFR from HP6-AST-01 (EIS, 30k) into', '__new__'); })[0], [['HFR, electrolyzer', 'mΩ·cm²', 'down'], ['HFR, fuel cell', 'mΩ·cm²', 'down']]);
+  g.clean('new KPIs');
+});
+const w = new Sim(file);
+w.step('Connect data: where a value goes by itself: the KPI that means it, tested as its name says, on that type of cell', () => {
+  w.c.mutate((D) => { const d = D.docs['EXEC-DIV-EL'], k = (id, name, unit, dir, more) => d.kpis.push(Object.assign({ id, objectiveId: OBJ, hostType: 'stageGate', hostId: SGA2, name, unit, direction: dir, target: 1, targetType: 'demonstration' }, more)); k('T-J95', 'Current density at 0.6 V, 95% RH', 'A/cm²', 'up'); k('T-J20', 'Current density at 0.6 V, 20% RH', 'mA/cm²', 'up'); k('T-BIN', 'Open-circuit voltage holds', '', 'up', { targetType: 'binary', target: null }); k('T-FC', 'Fuel cell resistance', 'Ω·cm²', 'down'); k('T-HX', 'Resistance, 20% RH', 'mΩ·cm²', 'down'); }); w.render();
+  openReadings(w); w.click('Connect data', { within: 'kpi-t:all:stageGate:' + SGA2 }); w.flush(); w.click('Fuel cell', { within: 'Type of cell' }); w.type('Sample name', 'MEA-SSC-0413'); w.click('~MEA-SSC-0413', { within: 'Find data' });
+  const rowsOf = (i) => w.vals.kpi.cd.samples[0].unitList[i].rows, tv = (i, key) => rowsOf(i).find((r) => r.key === key).tv;
+  w.eq('at 20% RH to the one that says 20%; at 30% to none; never to a pass or fail', [0, 1].map((i) => [w.vals.kpi.cd.samples[0].unitList[i].cond, tv(i, 'j @ 0.6 V'), tv(i, 'OCV'), tv(i, 'V @ 1 A/cm²')]), [['80 °C, 20% RH, 150 kPa', 'T-J20', '__new__', '__new__'], ['80 °C, 30% RH, 150 kPa', '__new__', '__new__', '__new__']]);
+  rowsOf(0).find((r) => r.key === 'j @ 0.6 V').toggle({ target: { checked: true } }); w.flush(0);
+  w.eq('and in that KPI’s unit', [rowsOf(0).find((r) => r.key === 'j @ 0.6 V')].map((r) => [r.shown, r.unit, r.pu]), [['240', 'mA/cm²', 'Portal: A/cm²']]);
+  w.click('Import'); w.eq('stored so', readsOf(w, 'T-J20').map((u) => [u.value, u.src.scale, u.src.value_raw]), [[240, 1000, 0.24]]);
+  w.click('Connect data', { within: 'kpi-t:all:stageGate:' + SGA2 }); w.flush(); w.click('Both', { within: 'Type of cell' }); w.type('Sample name', 'TS10-B2-C05'); w.click('~TS10-B2-C05', { within: 'Find data' });
+  w.eq('an electrolyzer’s resistance goes to the one that isn’t about fuel cells, whatever humidity it names', cdRow(w, 'TS10-B2-C05', 'HFR').tv, 'T-HX');
+  w.type('Sample name', 'HP6-AST-01'); w.click('~HP6-AST-01', { within: 'Find data' }); w.eq('a fuel cell’s to the one about them', cdRow(w, 'HP6-AST-01', 'HFR').tv, 'T-FC'); w.click('Cancel');
+  w.click('Connect data', { within: 'kpi-t:all:keyResult:' + KR1 }); w.flush(); w.click('Both', { within: 'Type of cell' }); w.type('Sample name', 'HP6-AST-01'); w.click('~HP6-AST-01', { within: 'Find data' });
+  w.eq('nor to one whose readings are all electrolyzers’', cdRow(w, 'HP6-AST-01', 'HFR').tv, '__new__'); w.clean('where it goes');
 });
 
 c.step('Connect data sheet: Back and Close', () => {
@@ -810,7 +842,7 @@ c.step('Connect data: offline and unreadable index messages', () => {
   c.c.setState({ sim: Object.assign({}, c.c.state.sim, { offline: false }) });
   c.click('Try again');
   c.flush();
-  c.expect('Currently connected');
+  c.expect('What these KPIs read now');
   c.click('Cancel');
   closeSheets(c);
   c.click('Settings');
@@ -829,27 +861,30 @@ c.step('Connect data: offline and unreadable index messages', () => {
 
 c.step('Connect data for an experiment’s key reads (KPI.openConnect record mode)', () => {
   let local = null, after = null;
-  const keyReads = [{ id: 'kr_v', name: 'V @ 2 A/cm²', unit: 'V', source_kpi_gid: CV }, { id: 'kr_ocv', name: 'OCV', unit: 'V' }];
+  const keyReads = [{ id: 'kr_v', name: 'V @ 2 A/cm²', unit: 'V', source_kpi_gid: CV, crit: '≤ 1.85 V' }, { id: 'kr_v1', name: 'Voltage at 1 A/cm²', unit: 'mV', statistic: 'average', readCount: 3 }];
   api(c).openConnect(c.c, c.c.ctx, {
-    keyReads, getExperiment: () => ({ key_read_readings: {} }), label: 'EXP-1, key reads',
-    applyLocal: (D, x) => { local = x; return { added: (x.imports.kr_ocv || []).length, removed: 0, skipped: 0 }; },
+    keyReads, getExperiment: () => ({ key_read_readings: { kr_v1: [1702, { v: 1698, src: { portal: 'analysis', sample: 'TS10-B2-C01', bucket: 'elx_polcurve', key: 'V @ 1 A/cm²', step: '', cond: {}, job_id: 'gone', bin_id: '', run_t: '2026-10-09T15:00:00Z', scale: 1000, value_raw: 1.698 } }] } }), label: 'EXP-1, key reads',
+    applyLocal: (D, x) => { local = x; return { added: (x.imports.kr_v1 || []).length, removed: 0, skipped: 0 }; },
     afterApply: (C, r) => { after = r; }
   });
   c.render();
   c.flush();
   c.eq('record title', [c.vals.kpi.cd.title, c.vals.kpi.cd.sub], ['Connect data: fill key reads', 'EXP-1, key reads']);
+  const kv = c.vals.kpi.cd.kpis;
+  c.eq('what each key read has now: its KPI’s, or the experiment’s own', [c.vals.kpi.cd.kpisHead, kv.map((k) => [k.name, k.crit, k.how, k.hasScore, k.byHand])], ['What these key reads have now', [['V @ 2 A/cm²', '≤ 1.85 V', kv[0].how, false, ''], ['Voltage at 1 A/cm²', '', 'Average of 2 of 3 samples', false, '1 more reading was typed by hand.']]]);
+  c.eq('the unlinked one, in its own unit', [kv[1].now, kv[1].pu, kv[1].rows.map((r) => [r.val, r.name])], ['1,700 mV', 'Portal: V', [['1,698 mV', 'TS10-B2-C01']]]);
   c.click('~TS10-B2-C06');
-  c.check('Import V @ 2 A/cm² from TS10-B2-C06 (polcurve)', true);
-  c.check('Import OCV from TS10-B2-C06 (polcurve)', true);
+  c.check('Import V @ 2 A/cm² from TS10-B2-C06' + PC, true);
+  c.check('Import V @ 1 A/cm² from TS10-B2-C06' + PC, true);
   const rows = c.vals.kpi.cd.samples[0].unitList[0].rows;
-  c.eq('key reads matched by name', [rows.find((r) => r.key === 'OCV').tv, rows.find((r) => r.key === 'V @ 2 A/cm²').tv], ['kr_ocv', 'kr_v']);
+  c.eq('key reads found by name, or by what the name means', [rows.find((r) => r.key === 'V @ 1 A/cm²').tv, rows.find((r) => r.key === 'V @ 2 A/cm²').tv], ['kr_v1', 'kr_v']);
   c.ok(!rows[0].topts.some((o) => o.v === '__new__'), 'no "create a new KPI" for key reads');
   c.ok(c.vals.kpi.cd.hasConn, 'the linked key read shows its KPI’s connected readings');
   const n0 = readsOf(c, CV).length;
   c.click('Apply changes');
   c.expect('2 readings added.');
   c.eq('linked key read posts a KPI reading', readsOf(c, CV).length, n0 + 1);
-  c.eq('unlinked key read handed to the experiment', [Object.keys(local.imports), local.imports.kr_ocv[0].value, !!local.batch, local.linkedAdded], [['kr_ocv'], 1.43, true, 1]);
+  c.eq('unlinked key read handed to the experiment, in its unit', [Object.keys(local.imports), local.imports.kr_v1[0].value, local.imports.kr_v1[0].scale, local.imports.kr_v1[0].value_raw, !!local.batch, local.linkedAdded], [['kr_v1'], 1690, 1000, 1.69, true, 1]);
   c.eq('afterApply called', after, { added: 2, removed: 0, skipped: 0, updated: 0 });
 });
 
@@ -989,7 +1024,7 @@ c.step('chain: deleting KR3 re-links the gate’s target to the model, and says 
   c.ok(body.indexOf('H₂ in O₂ on gate “Durability screen, 500 h” links to it; it will link straight to H₂ in O₂ on model Tera 25-30-R5 spec instead, so its readings still reach it.') >= 0, 'the confirm says where the target goes: ' + body);
   c.ok(body.indexOf('stand alone') < 0 && body.indexOf('stands alone') < 0, 'nothing is left standing alone');
   c.click('Delete key result', { within: 'Delete KR3?' });
-  c.expect('Key result deleted.');
+  c.ok(/^“.*” deleted, with its KPI/.test(c.toasts().slice(-1)[0]), 'says what went: ' + c.toasts().slice(-1));
   const k = kpi(c, made.id);
   c.eq('the target now links to the model, keeping its reading', [k.linkParent, k.linkType, k.target, (doc(c).kpiUpdates || []).filter((u) => u.kpiId === made.id).length], [MODEL, 'contribute', null, 1]);
   c.eq('the engine', [RD.rootOf(k, pool(c)).id, RD.effTarget(k, pool(c))], [MODEL, 1]);
@@ -1133,7 +1168,7 @@ c.step('chain to the product: deleting KR1 re-links its gates to the model, keep
   const body = c.c.state.dlg.body;
   c.ok(body.indexOf('Rated stack power on gate “Build and leak-test the stack” links to it; it will link straight to Rated stack power on model Tera 25-30-R5 spec instead, so its readings still reach it.') >= 0, 'the confirm says where SG-A1’s target goes: ' + body);
   c.click('Delete key result', { within: 'Delete KR1?' });
-  c.expect('Key result deleted.');
+  c.ok(/^“.*” deleted, with its /.test(c.toasts().slice(-1)[0]), 'says what went: ' + c.toasts().slice(-1));
   const g = kpi(c, g1.id), d = kpi(c, d1.id), h = kpi(c, h1.id), P = pool(c);
   c.eq('SG-A1: on the model, keeping 26 kW as its own', [g.linkParent, g.linkType, g.target, RD.effTarget(g, P)], [SP, 'contribute', 26, 26]);
   c.eq('SG-A3: on the model, shown exactly (a direct link takes no target of its own)', [d.linkParent, d.linkType, d.target, RD.effTarget(d, P)], [SP, 'direct', null, 25]);
@@ -1361,7 +1396,6 @@ s.step('Sales: drawer remove and new batch, edit and delete targets, override an
   s.key('New reading for Pilot proposals out', 'Enter');
   s.eq('new batch counts alone', row(s, k.id).drawer.cnt, '1 of 3 samples');
   s.click('Remove reading 3');
-  s.click('Confirm removing 3');
   s.eq('removed', readsOf(s, k.id).length, 1);
   s.key('New reading for Pilot proposals out', 'Escape');
   /* edit to a range with average ± width, then delete it from the sheet */
@@ -1375,7 +1409,7 @@ s.step('Sales: drawer remove and new batch, edit and delete targets, override an
   s.eq('range saved', [kpi(s, k.id).target, kpi(s, k.id).rangeSpec], [{ lo: 3, hi: 5 }, { mode: 'pct', center: 4, pct: 50 }]);
   s.click('key:kpi.name=Pilot proposals out');
   s.click('Delete KPI', { within: 'Editor' });
-  s.expect('Its 1 reading will be deleted too. This can’t be undone.');
+  s.expect('Its 1 reading will be deleted too. You’ll have 10 seconds to undo it.');
   s.click('Delete KPI', { within: 'Delete “Pilot proposals out”?' });
   s.eq('deleted with its readings', [!!kpi(s, k.id), readsOf(s, k.id).length], [false, 0]);
   /* the linked member made above: override, then unlink from the row menu */
@@ -1390,8 +1424,7 @@ s.step('Sales: drawer remove and new batch, edit and delete targets, override an
   s.eq('unlinked', [kpi(s, m.id).linkParent, kpi(s, m.id).name, kpi(s, m.id).target], [null, 'Pilot MW this quarter', 2]);
   s.click('Actions for Pilot MW this quarter');
   s.click('Delete KPI');
-  s.click('Delete KPI', { within: 'Delete “Pilot MW this quarter”?' });
-  s.expect('KPI deleted.');
+  s.expect('“Pilot MW this quarter” deleted.');
   s.eq('gone', !!kpi(s, m.id), false);
   s.clean('sales flows');
 });
@@ -1488,12 +1521,10 @@ s.step('Sales: blank blur cancels; range by min / max; a gate links to it and ov
   s.eq('range override', [kpi(s, m.id).target, row(s, m.id).crit, row(s, m.id).critTag], [{ lo: 3, hi: 5 }, '3 to 5 $M', 'Override']);
   s.click('key:kpi.override=Deal size band');
   s.click('Delete target', { within: 'Editor' });
-  s.click('Delete target', { within: 'Delete “Deal size band”?' });
-  s.expect('Target deleted.');
+  s.expect('“Deal size band” deleted.');
   s.eq('member deleted', !!kpi(s, m.id), false);
   s.click('Actions for Deal size band');
   s.click('Delete KPI');
-  s.click('Delete KPI', { within: 'Delete “Deal size band”?' });
   s.eq('definer deleted', !!kpi(s, k.id), false);
   s.clean('sales range override');
 });

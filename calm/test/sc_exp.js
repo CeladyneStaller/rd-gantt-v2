@@ -200,11 +200,12 @@ s.step('Statistical list: add, remove (two clicks), new batch, Escape and outsid
   s.eq('three readings', treeOf(OBJ, C7).experiments.exp_002.key_read_readings.kr_002_2, [12, 14, 13]);
   s.eq('complete', [r.pop.cnt, r.sub, r.val], ['3 of 3 reads', 'average, 3 of 3', '13']);
   s.ok(hasToast('2 readings added.'), 'toast');
+  /* one press removes it, with ten seconds to take it back (N-7) */
   s.click('Remove 14', { within: pop });
-  s.ok(krRow(C7, 'exp_002', 'kr_002_2').pop.rows[1].rmText === 'Confirm remove', 'armed');
-  s.click('Confirm removing 14', { within: pop });
   s.eq('removed', treeOf(OBJ, C7).experiments.exp_002.key_read_readings.kr_002_2, [12, 13]);
-  s.ok(hasToast('Reading removed.'), 'remove toast');
+  s.ok(hasToast('Reading of 14 mV removed.'), 'remove toast: ' + s.toasts());
+  s.undo(); s.eq('Undo: back in its place', treeOf(OBJ, C7).experiments.exp_002.key_read_readings.kr_002_2, [12, 14, 13]);
+  s.click('Remove 14', { within: pop });
   s.click('New batch', { within: pop });
   s.ok(krRow(C7, 'exp_002', 'kr_002_2').pop.batchPending, 'batch pending');
   s.type('Add readings', '11', { within: pop });
@@ -245,7 +246,6 @@ s.step('Statistical list on a linked key read posts KPI readings in the current 
   s.eq('reading shape', [u.value, u.note, u.batch || null], [1.84, 'exp EXP-2', curBatch || null]);
   s.eq('now 5 of 10', krRow(C7, 'exp_002', 'kr_002_1').sub, 'average, 5 of 10');
   s.click('Remove 1.84', { within: 'Readings for ' + name });
-  s.click('Confirm removing 1.84', { within: 'Readings for ' + name });
   s.eq('KPI reading removed', doc().kpiUpdates.filter((x) => x.kpiId === CV).length, before);
   s.click('Close readings');
   s.clean('linked list');
@@ -351,8 +351,9 @@ s.step('Connect data for an experiment (KPI sheet in record mode): remove and re
   s.click('Connect data', { within: 'card-' + C7 + '-exp_002' });
   s.flush(1000);
   s.eq('KPI connect sheet', [sheetKind(), s.c.sheet().data.title, s.c.sheet().data.label], ['kpi.connect', 'Connect data: fill key reads', 'EXP-2 Gasket compression check on cells 6 to 8']);
-  s.expect('Currently connected');
-  s.check('~TS10-B2-C04', false, { within: 'Currently connected' });
+  s.eq('what each key read has now, against what the experiment asks', [s.vals.kpi.cd.kpisHead, s.vals.kpi.cd.kpis.map((k) => [k.name, k.crit, k.now, k.how, k.none])], ['What these key reads have now',
+    [['Cell voltage at 2 A/cm²', '≤ 1.85 V', '1.825 V', 'Average of 4 of 10 samples', false], ['Cell 7 deviation from stack mean', '≤ 15 mV', '12 mV', 'Average of 1 of 3 samples', true], ['Gasket thickness spread', '≤ 0.02 mm', 'Not measured', '', true]]]);
+  s.check('Keep V @ 2 A/cm² from TS10-B2-C04', false);
   s.click('Apply changes');
   s.eq('reading removed from the KPI', doc().kpiUpdates.filter((u) => u.kpiId === CV && u.src).length, before - 1);
   s.eq('cell now from 3 samples', krRow(C7, 'exp_002', 'kr_002_1').chip, 'From 3 samples');
@@ -371,8 +372,8 @@ s.step('Connect data from the recorder refreshes its values; unlinked imports ar
   s.ok(c.concludeOff, 'not ready');
   s.click('Connect data', { within: 'card-' + T + '-exp_002' });
   s.flush(1000);
-  s.expect('Currently connected');
-  s.check('~HP6-AST-02', false, { within: 'Currently connected' });
+  s.eq('its own two, stored on the experiment', s.vals.kpi.cd.kpis.map((k) => [k.how, k.rows.map((r) => r.name)])[0], ['Average of 2 of 3 samples', ['HP6-AST-01', 'HP6-AST-02']]);
+  s.check('Keep Average ECSA from HP6-AST-02', false);
   s.click('Apply changes');
   const ex = treeOf('OBJ-FC-2026Q4-02', 't_main').experiments.exp_002;
   s.eq('removed from the experiment', ex.key_read_readings.kr_002_1.map((x) => x.v), [31.2]);
@@ -400,7 +401,7 @@ s.step('Connect data from the recorder refreshes its values; unlinked imports ar
   run.job_id = 'job-again-ast3'; run.Data.forEach((u) => { if (u.key_values && u.key_values['Average ECSA'] === 33.9) u.key_values['Average ECSA'] = 34.4; });
   s.c.D.version = (s.c.D.version || 0) + 1; s.render();
   s.click('Connect data', { within: 'card-' + T + '-exp_002' }); s.flush(1000);
-  s.eq('still connected, and told apart', s.vals.kpi.cd.connGroups.filter((x) => x.sample === 'HP6-AST-03').map((x) => x.rows.map((r) => r.hasAgain)), [[true]]);
+  s.eq('still connected, and told apart', [].concat(...s.vals.kpi.cd.kpis.map((k) => k.rows)).filter((r) => r.name === 'HP6-AST-03').map((r) => r.hasAgain), [true]);
   s.vals.kpi.cd.onName({ target: { value: 'HP6-AST-03' } }); s.flush(0);
   s.vals.kpi.cd.samples.find((x) => x.name === 'HP6-AST-03').toggle(); s.flush(0);
   s.vals.kpi.cd.samples.find((x) => x.name === 'HP6-AST-03').unitList.find((u) => /30k/.test(u.run + ' ' + u.cond) && /ecsa/i.test(u.analysis)).rows.find((r) => r.key === 'Average ECSA').toggle({ target: { checked: true } }); s.flush(0);
@@ -1075,7 +1076,7 @@ s.step('Read-only detail for a concluded step; observed evidence and verdict', (
   s.clean('detail');
 });
 
-s.step('Settings: Clear all data clears only the open tree and says it saves', () => {
+s.step('Settings: Clear all data clears only the open tree, says it saves, and can be taken back', () => {
   fresh(); goExp();
   s.click('Logic tree settings');
   s.type('~Your name (for the audit log)', 'TH');
@@ -1083,11 +1084,13 @@ s.step('Settings: Clear all data clears only the open tree and says it saves', (
   s.eq('name kept', s.c.state.etb_editor, 'TH');
   s.click('Logic tree settings');
   s.click('Clear all data');
-  s.expect('This is saved right away and cannot be undone. Other logic trees on this objective are kept');
+  s.expect('This is saved right away. Other logic trees on this objective are kept, and KPI readings already posted stay on their KPIs. You’ll have 10 seconds to undo it.');
+  const was = JSON.stringify(bagOf(OBJ));
   s.click('Clear all data', { within: 'Clear “Cell 7 voltage outlier”?' });
   const b = bagOf(OBJ);
   s.eq('cleared in place', [b.trees.length, b.trees[0].tid, b.trees[0].name, Object.keys(b.trees[0].experiments).length, Object.keys(b.trees[1].experiments).length], [2, C7, 'Cell 7 voltage outlier', 0, 3]);
-  s.ok(hasToast('Cleared. A blank tree is ready.'), 'honest toast');
+  s.ok(s.toasts().some((x) => /^“Cell 7 voltage outlier” cleared of its \d+ experiments\. A blank tree is ready\.$/.test(x)), 'honest toast: ' + s.toasts());
+  s.undo(); s.eq('Undo: every experiment is back', JSON.stringify(bagOf(OBJ)), was);
   s.clean('clear');
 });
 

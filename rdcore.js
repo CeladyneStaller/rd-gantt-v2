@@ -587,6 +587,17 @@
   //     reading posted on the KPI itself still outranks them all, as everywhere.
   // A milestone target keeps its rules (best score, the milestone's statistic).
   function readsObjectives(kpi, ex){ return ex.length>0 && kpi.hostType!=='milestone'; }
+  // A source can be in another unit than the KPI that names it: an objective KPI's unit can be changed since December 26, and what
+  // reads it from the plan or from Product spec is in documents its owner doesn't write. Its value is read in the reader's own unit.
+  // A CV, and a unit nobody here knows, are taken as they are.
+  function sourceFactor(src, kpi, kpis, root){
+    var a=kpiUnit(src, kpis), b=kpiUnit(kpi, kpis);
+    if(!a || !b || a===b) return 1;
+    var above=root && root.id!==src.id && root.targetType==='statistical' && !root.follow, d=src.follow && !above ? src : root || rootOf(src, kpis);
+    if(d.targetType==='statistical' && d.statistic==='cv') return 1;
+    var x=portalFactor(a, b);
+    return x==null ? 1 : x;
+  }
   function newestReadingTs(kpiId, kpis, execDocs){
     var k=kpiById(kpiId, kpis), r=latestReadingObj(k ? readingSourceId(k, kpis) : kpiId, execDocs);
     return r ? (r.timestamp||0) : 0;
@@ -618,6 +629,10 @@
         e=effectiveValueEntry(kids[i], kpis, execDocs, null, mine);   // its own root: its own statistic
         if(e!=null && e.value!=null) smp=sampleOfEntry(kids[i], kpis, execDocs, e);
       } else e=effectiveValueEntry(kids[i], kpis, execDocs, root, seen);
+      if(e!=null && e.value!=null && ex.indexOf(kids[i])!==-1){
+        var sf=sourceFactor(kids[i], kpi, kpis, isSrc?null:root);
+        if(sf!==1) e=Object.assign({}, e, { value:Number((e.value*sf).toPrecision(12)) });
+      }
       if(e!=null && e.value!=null){
         var ent={ value:e.value, src:e.src, own:false, key:precKey(kids[i], latestReadingObj(kids[i].id, execDocs), relationRank(lk.type), execDocs) };
         if(reads){ ent.via=kids[i].id; ent.ts=newestReadingTs(e.src, kpis, execDocs); if(smp) ent.sample=smp; }
@@ -3078,6 +3093,9 @@
       .sort(function (a, b) { return a.order - b.order; });
     var kpis = ((exec && exec.kpis) || []).filter(function (k) { return k && k.hostType === 'stageGate'; });
     var edges = ((exec && exec.stageGateEdges) || []).filter(function (e) { return !!e; });
+    /* the unit a linked KPI has from the one it links to, as it is now (December 26): that one's can be changed later */
+    var known = ((exec && exec.kpis) || []).concat((portfolio && portfolio.kpis) || []).filter(function (k) { return !!k; });
+    var inUnit = function (y, k) { var u = y.unit || !y.linked ? '' : kpiUnit(k, known); if (u) y.inUnit = u; return y; };
     var gates = ((exec && exec.stageGates) || [])
       .filter(function (g) { return g && g.objectiveId === objId; })
       .map(function (g, i) {
@@ -3092,7 +3110,7 @@
             if (k.linkParent != null) y.parent = k.linkParent;
             if (k.localName != null && String(k.localName).trim() !== '') y.local = String(k.localName);
             if (k.orderId) y.orderId = k.orderId;
-            return y;
+            return inUnit(y, k);
           });
         var x = { id: g.id, setId: g.setId || null, name: g.name || '',
                  plannedDate: (g.plannedDate == null ? null : g.plannedDate),
@@ -3124,7 +3142,7 @@
                             unit: k.unit || '', type: k.follow ? '' : k.targetType || '', linked: k.linkParent != null || (!!k.groupId && !k.isDefiner) };
                    if (k.orderId) y.orderId = k.orderId;
                    if (k.follow) y.reads = planReads(k.follow);
-                   return y;
+                   return inUnit(y, k);
                  }),
                  steps: (r.steps || []).filter(function (x) { return !!x; }).map(function (x) {
                    return { id: x.id, name: x.name || '', due: x.due || '', weight: (x.weight == null || x.weight === '' ? null : x.weight), orderId: x.orderId || null };
@@ -4031,6 +4049,12 @@
     durability: ['Electrolyzer durability', 'Elx durability', [['Degradation rate', '\u00b5V/h', -1], ['V_initial', 'V', -1], ['V_final', 'V', -1],
       ['HFR_initial', 'm\u03a9\u00b7cm\u00b2', -1], ['HFR_final', 'm\u03a9\u00b7cm\u00b2', -1], ['Duration', 'h', 0]]]
   };
+  // The type of cell each analysis is run on (December 26): the portal's own families (FAMILIES and ANALYSES in that file). A value's
+  // analysis says its type, so a KPI keeps nothing more for it. An analysis this doesn't list has none.
+  var ANALYSIS_TYPES = { fc: 'Fuel cell', elx: 'Electrolyzer' };
+  var ANALYSIS_TYPE = { polcurve: 'fc', eis: 'fc', crossover: 'fc', ecsa: 'fc', ocv: 'fc', activation: 'fc', cleaning: 'fc', CLR: 'fc', fc_durability: 'fc',
+    elx_polcurve: 'elx', elx_eis: 'elx', durability: 'elx' };
+  function analysisType(a) { return Object.prototype.hasOwnProperty.call(ANALYSIS_TYPE, a || '') ? ANALYSIS_TYPE[a] : ''; }
   // one value of one analysis -> { a, key, stored, unit (as shown), scale, better, analysis, short }, or null
   function analysisMetric(analysis, key) {
     var t = Object.prototype.hasOwnProperty.call(ANALYSIS_METRICS, analysis || '') ? ANALYSIS_METRICS[analysis] : null, l = t ? t[2] : [];
@@ -4370,9 +4394,10 @@
   //     mode      how the key results' KPIs get their values: 'one' (every KPI from the same sample, the best overall or the
   //               pinned one) | 'best' (each its own best sample) | 'stat' (each its own statistic)
   //     people    the emails whose samples count: who analyzed one, or claimed it. [] is anyone
-  //     build     what a cell has to be built from: [{ f: a PORTAL_FIELDS name, v: [values] } | { f, lo, hi }]
+  //     build     what a cell has to be built from: [{ f: a PORTAL_FIELDS name, v: [values] } | { f, lo, hi }], and since December 26
+  //               t: 'fc' | 'elx' on one that is asked of that type of cell only
   //     left      samples left out by hand: { name: { why, by, at } }
-  //     pin       the one sample 'one' reads, instead of the best overall
+  //     pin       the one sample 'one' reads, instead of the best overall; a list of two when it reads one of each type (below)
   //   a KPI       kpi.follow = { a: analysis, key, cond: { T_C, RH_pct, P_value, P_unit, gas }, step, way, stat, n, of, picks }
   //     step      which of a sample's steps: 'best' | 'last' | one by name
   //     way       '' as the rule's mode says | 'best' | 'stat', its own. A stage-gate's target always has its own
@@ -4380,6 +4405,8 @@
   //     of        which: 'new' the newest that count | 'all' every one, n at least | 'pick' the ones in picks
   //   a gate      its targets read the same samples (two targets over 3 means the same 3 cells meet both), unless
   //               gate.ownSamples is set. gate.passedBy: the samples that passed it; gate.openSince: when it was un-passed by hand (ms)
+  //   both types  (December 26, claude/portal-connection.md) KPIs that read fuel cells and KPIs that read electrolyzers, with no sample
+  //               that has them all: 'one' is then one sample of each type, and a gate's targets share theirs within a type
   // What a KPI reads goes in as ordinary readings, one per sample, with src.follow: a KPI read as a statistic is a
   // statistical KPI over n readings, any other a demonstration with one, and the engine scores both as it scores any
   // KPI. Readings typed by hand stay, and wait while the KPI follows (readingsFor).
@@ -4513,6 +4540,20 @@
     var m = analysisMetric(f && f.a, f && f.key), u = String(unit == null ? '' : unit).trim();
     return !!m && (u === '' || u === m.unit || (!!portalUnit(u) && portalScale(f, unit) !== null));
   }
+  /* what a number in one unit is multiplied by to read in another: 1 for the same words, null when they measure different things, or
+     nobody here knows one of them */
+  function portalFactor(from, to) {
+    var a = String(from == null ? '' : from).trim(), b = String(to == null ? '' : to).trim(), p = portalUnit(a), q = portalUnit(b);
+    return a !== '' && a === b ? 1 : p && q && p[0] === q[0] ? Number((p[1] / q[1]).toPrecision(12)) : null;
+  }
+  /* the units a portal value can be read in: the portal's own first, then what it converts to, but for one whose numbers would be more
+     than ten thousand times off (a current density in µA/cm²) */
+  var PORTAL_SHOWN = { V: ['V', 'mV'], j: ['A/cm\u00b2', 'mA/cm\u00b2', '\u00b5A/cm\u00b2'], r: ['m\u03a9\u00b7cm\u00b2', '\u03a9\u00b7cm\u00b2'],
+    dv: ['\u00b5V/h', 'mV/h', 'mV/kh', 'V/kh'], t: ['h', 'min', 'days', 'kh'], a: ['m\u00b2/g', 'cm\u00b2/mg'] };
+  function portalUnits(f) {
+    var m = analysisMetric(f && f.a, f && f.key), q = m && portalUnit(m.unit);
+    return !m ? [] : [m.unit].concat(((q && PORTAL_SHOWN[q[0]]) || []).filter(function (u) { var x = portalFactor(m.unit, u); return u !== m.unit && x != null && x <= 1e4 && x >= 1e-4; }));
+  }
   /* the portal values a KPI's name could mean, the likeliest first: [[analysis, value]]. By its words, then only those whose
      unit converts to the KPI's and whose better direction is the KPI's */
   function portalMeans(name, unit, dir) {
@@ -4573,19 +4614,64 @@
   }
   /* the portal value to propose for a KPI: what its name, unit and direction mean, as the most of these samples have it, at the
      conditions its name gives and otherwise where most of them were tested. A KPI that is a statistic keeps its own; a
-     stage-gate's target that isn't is shown once. null: nothing the portal measures */
-  function portalGuess(kpi, kpis, samples) {
-    var all = kpis || [], unit = kpiUnit(kpi, all), dfn = definerOf(kpi, all), cv = dfn.targetType === 'statistical' && dfn.statistic === 'cv';
-    var l = portalMeans(kpiName(kpi, all) || kpi.name, cv ? null : unit, cv ? null : kpiDirection(kpi, all)), want = portalNamedCond(kpiName(kpi, all) || kpi.name), best = null;
+     stage-gate's target that isn't is shown once. type: 'fc' or 'elx', only that type of cell's values. null: nothing the portal measures.
+     A unit that measures something else, but could be a slip for the value's (millivolts for a resistance), doesn't stop it: the KPI
+     reads nothing until its unit is put right, and the page says so */
+  var PORTAL_SLIP = { V: 1, j: 1, r: 1, dv: 1, a: 1 };
+  function portalGuess(kpi, kpis, samples, type) {
+    var all = kpis || [], unit = kpiUnit(kpi, all), dfn = definerOf(kpi, all), cv = dfn.targetType === 'statistical' && dfn.statistic === 'cv', name = kpiName(kpi, all) || kpi.name;
+    var means = function (u) { return portalMeans(name, u, cv ? null : kpiDirection(kpi, all)).filter(function (x) { return !type || analysisType(x[0]) === type; }); };
+    var l = means(cv ? null : unit), q = portalUnit(unit), want = portalNamedCond(name), best = null;
+    if (!l.length && !cv && q && PORTAL_SLIP[q[0]]) l = means(null);
     l.forEach(function (x) {
-      var cs = portalConds(samples || [], x[0], x[1]).filter(function (c) { return portalCondFits(want, c.cond); });
+      /* an electrolyzer runs on water: it has no humidity to match, whatever the name says */
+      var w = analysisType(x[0]) === 'elx' ? portalCond(Object.assign({}, want, { RH_pct: null })) : want;
+      var cs = portalConds(samples || [], x[0], x[1]).filter(function (c) { return portalCondFits(w, c.cond); });
       var n = cs.length ? cs[0].n : 0;
-      if (!best || n > best.n) best = { x: x, n: n, cond: cs.length ? cs[0].cond : want };
+      if (!best || n > best.n) best = { x: x, n: n, cond: cs.length ? cs[0].cond : w };
     });
     if (!best) return null;
     var st = dfn.targetType === 'statistical', gate = kpi.hostType === 'stageGate', n = Number(dfn.readCount);
     return { a: best.x[0], key: best.x[1], cond: best.cond, step: 'best', way: st ? 'stat' : gate ? 'best' : '',
       stat: st ? (PORTAL_STATS.indexOf(dfn.statistic) >= 0 ? dfn.statistic : 'average') : best.x[0] === 'crossover' ? 'max' : /^HFR/.test(best.x[1]) ? 'median' : 'average', n: st && n > 0 ? n : 3, of: 'new' };
+  }
+
+  // ---- fuel cells and electrolyzers (December 26)
+  /* what a sample was measured as: { fc, elx } */
+  function portalTypes(s) { var o = { fc: false, elx: false }; s.units.forEach(function (u) { var t = analysisType(u.a); if (t) o[t] = true; }); return o; }
+  /* what it is: an electrolyzer once it has an analysis of one, whatever else was measured on it (its crossover, on a fuel cell stand) */
+  function portalKind(s) { var o = portalTypes(s); return o.elx ? 'elx' : o.fc ? 'fc' : ''; }
+  /* what the rule asks of this sample's build: the conditions of every cell, and those of its own type */
+  function portalAsks(r, s) { var t = portalKind(s); return portalList(r && r.build).filter(function (b) { return portalAsked(b) && (!b.t || b.t === t); }); }
+  /* the type a KPI reads; a value of an analysis nobody here knows goes with the fuel cells */
+  function portalT(d) { return analysisType(d.f.a) || 'fc'; }
+  function portalPins(r) { var p = r && r.pin; return Array.isArray(p) ? p.filter(Boolean) : p ? [p] : []; }
+  /* these KPIs by type, when they read both and no sample has them all: one sample can't be read for all, so each type has one of its
+     own. Also while a sample measured as one type only is pinned: it goes on being read when another turns up that was measured as both.
+     null: they share one */
+  function portalSplit(v, ds) {
+    var by = { fc: [], elx: [] }, has = function (x, l) { return l.some(function (d) { return x.vals[d.id]; }); };
+    ds.forEach(function (d) { by[portalT(d)].push(d); });
+    if (!by.fc.length || !by.elx.length) return null;
+    var pins = portalPins(v.rule), kept = v.inn.some(function (x) { return pins.indexOf(x.name) >= 0 && !(has(x, by.fc) && has(x, by.elx)); });
+    if (!kept && v.inn.some(function (x) { return ds.every(function (d) { return x.vals[d.id]; }); })) return null;
+    return [{ t: 'fc', ds: by.fc }, { t: 'elx', ds: by.elx }];
+  }
+  /* one type's samples with the most of its values, by the average of its KPIs' scores on each */
+  function portalRankIn(v, g) {
+    var had = function (x) { return g.ds.filter(function (d) { return x.vals[d.id]; }); }, most = v.inn.reduce(function (a, x) { return Math.max(a, had(x).length); }, 0);
+    return v.inn.map(function (x) {
+      var h = had(x), l = h.map(function (d) { return scoreOfValue(d.k, v.all, x.vals[d.id].v); }).filter(function (y) { return y != null; });
+      return { row: x, t: g.t, n: h.length, of: g.ds.length, full: h.length === g.ds.length, score: l.length ? l.reduce(function (a, y) { return a + y; }, 0) / l.length : null };
+    }).filter(function (y) { return y.n > 0 && y.n === most; }).sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || portalNewest(a.row.s, b.row.s); });
+  }
+  /* the targets of a gate that read the same samples as this one, itself among them: all of the gate's, unless each reads its own; those
+     of its type, when the gate reads both and no sample has them all */
+  function portalMates(v, d) {
+    var l = v.gs.filter(function (x) { return x.host === d.host; });
+    if (l.length < 2 || !portalSame(v, d.host)) return [d];
+    if (l.every(function (x) { return portalT(x) === portalT(d); }) || v.inn.some(function (x) { return l.every(function (m) { return x.vals[m.id]; }); })) return l;
+    return l.filter(function (x) { return portalT(x) === portalT(d); });
   }
 
   // ---- what counts
@@ -4653,7 +4739,7 @@
   var PORTAL_STAT_WORDS = { average: 'average', median: 'median', max: 'highest', min: 'lowest', stddev: 'standard deviation', cv: 'CV', range: 'range' };
   function portalModeWord(m) { return PORTAL_MODE_WORDS[m] || PORTAL_MODE_WORDS.best; }
   function portalPeopleText(l, who) { l = portalList(l); return l.length ? portalWords(l.map(function (e) { return who ? who(e) : e; })) : 'anyone'; }
-  function portalBuildText(l) { return portalWords(portalList(l).filter(portalAsked).map(function (b) { return portalLow(portalField(b.f)[1]) + ' ' + (b.f === 'name' ? '\u201c' + portalAskText(b) + '\u201d' : portalAskText(b)); })); }
+  function portalBuildText(l) { return portalWords(portalList(l).filter(portalAsked).map(function (b) { return portalLow(portalField(b.f)[1]) + ' ' + (b.f === 'name' ? '\u201c' + portalAskText(b) + '\u201d' : portalAskText(b)) + (ANALYSIS_TYPES[b.t] ? ' on ' + portalLow(ANALYSIS_TYPES[b.t]) + 's' : ''); })); }
   function portalRuleText(r, who) {
     if (!r) return 'doesn\u2019t follow the portal';
     var b = portalBuildText(r.build);
@@ -4697,10 +4783,11 @@
     var r = v.rule, ppl = portalList(r.people).map(portalLow), mine = !ppl.length || s.who.some(function (w) { return ppl.indexOf(w) >= 0; });
     var row = { s: s, name: s.name, vals: {}, n: 0, mine: mine, state: 'in', why: '', needs: [], left: null }, any = false, bad = [];
     v.every.forEach(function (d) { var x = portalValue(s, d); if (x) { row.vals[d.id] = x; any = true; if (!d.gate) row.n++; } });
-    portalList(r.build).filter(portalAsked).forEach(function (b) { var m = portalMiss(s, b); if (m === null) row.needs.push(portalField(b.f)[1]); else if (m) bad.push(m); });
+    var asks = portalAsks(r, s);
+    asks.forEach(function (b) { var m = portalMiss(s, b); if (m === null) row.needs.push(portalField(b.f)[1]); else if (m) bad.push(m); });
     if (!any) { row.state = 'none'; row.why = 'It has none of these values under these conditions.'; }
     else if (bad.length) { row.state = 'no'; row.why = bad.join(' '); }
-    else if (row.needs.length) { row.state = 'blank'; row.why = !Object.keys(s.build).length && !portalList(r.build).some(function (b) { return portalAsked(b) && (b.f === 'stand' || b.f === 'area'); }) ? 'The portal has no cell build for it.' : 'The portal doesn\u2019t have its ' + portalWords(row.needs.map(portalLow)) + '.'; }
+    else if (row.needs.length) { row.state = 'blank'; row.why = !Object.keys(s.build).length && !asks.some(function (b) { return b.f === 'stand' || b.f === 'area'; }) ? 'The portal has no cell build for it.' : 'The portal doesn\u2019t have its ' + portalWords(row.needs.map(portalLow)) + '.'; }
     var l = r.left && Object.prototype.hasOwnProperty.call(r.left, s.name) ? r.left[s.name] : null;
     if (l && row.state === 'in') { row.state = 'left'; row.left = l; row.why = l.why || ''; }
     if (!mine) { if (row.state !== 'in') return null; row.state = 'other'; }
@@ -4736,19 +4823,30 @@
     return h.slice().sort(function (a, b) { return met(b) - met(a) || near(b) - near(a) || portalNewest(a.s, b.s); })[0] || null;
   }
   /* portalReads(view, mode) -> { by: { kpiId: [rows it reads] }, pool: { a gate target's id: the samples it can read },
-       sample: the one sample in mode 'one', rank: [{ row, n, full, score }] the samples by what the objective alone would score on each } */
+       sample: the one sample in mode 'one', rank: [{ row, n, full, score }] the samples by what the objective alone would score on each,
+       split: null, or the one sample of each type { fc, elx } (portalSplit): sample is then null, and rank has each type's own ({ t, of } too),
+       the fuel cells first } */
   function portalReads(v, mode, light) {
     var out = { mode: mode, by: {}, pool: {}, sample: null, rank: [] };
     var have = function (d) { return v.inn.filter(function (x) { return x.vals[d.id]; }); };
     var own = function (d, way, h) { h = h || have(d); if (way === 'stat') return portalUse(d, h); var b = portalBest(d, h); return b ? [b] : []; };
     var tog = v.ks.filter(function (d) { return !d.way; });
-    if (mode === 'one' || !light) out.rank = portalRank(v, tog, own);
-    if (mode === 'one') {
-      out.sample = (v.rule.pin && v.inn.filter(function (x) { return x.name === v.rule.pin; })[0]) || (out.rank[0] || {}).row || null;
+    var split = portalSplit(v, tog), pins = portalPins(v.rule), pinned = v.inn.filter(function (x) { return pins.indexOf(x.name) >= 0; });
+    if (mode === 'one' || !light) out.rank = split ? portalRankIn(v, split[0]).concat(portalRankIn(v, split[1])) : portalRank(v, tog, own);
+    out.split = split ? { fc: null, elx: null } : null;
+    if (mode === 'one' && split) {
+      v.ks.forEach(function (d) { if (d.way) out.by[d.id] = own(d, d.way); });
+      split.forEach(function (g) {
+        var x = pinned.filter(function (y) { return g.ds.some(function (d) { return y.vals[d.id]; }); })[0] || (out.rank.filter(function (y) { return y.t === g.t; })[0] || {}).row || null;
+        out.split[g.t] = x;
+        g.ds.forEach(function (d) { out.by[d.id] = x && x.vals[d.id] ? [x] : []; });
+      });
+    } else if (mode === 'one') {
+      out.sample = pinned[0] || (out.rank[0] || {}).row || null;
       v.ks.forEach(function (d) { out.by[d.id] = d.way ? own(d, d.way) : out.sample && out.sample.vals[d.id] ? [out.sample] : []; });
     } else v.ks.forEach(function (d) { out.by[d.id] = own(d, portalWay(d, mode)); });
     v.gs.forEach(function (d) {
-      var mates = v.gs.filter(function (x) { return x.host === d.host; }), one = mates.length > 1 && portalSame(v, d.host);
+      var mates = portalMates(v, d), one = mates.length > 1;
       var h = one ? v.inn.filter(function (x) { return mates.every(function (m) { return x.vals[m.id]; }); }) : have(d), bests = one ? mates.filter(function (m) { return m.way !== 'stat'; }) : [];
       out.pool[d.id] = h;
       var b = d.way !== 'stat' && bests.length > 1 ? portalBestFor(v, bests, h) : null;
@@ -4798,6 +4896,13 @@
   function portalDocs(v, doc) { var m = Object.assign({}, v.docs); m[v.key] = doc; return m; }
   /* the objective's score with these readings */
   function portalScore(v, by, mode) { return objectiveScore(v.objId, portalDocs(v, portalDoc(v, by, mode))); }
+  /* and each KPI's own: { kpiId: { score, raw, n, expected, ... } } */
+  function portalParts(v, by, mode) {
+    var map = portalDocs(v, portalDoc(v, by, mode)), all = allKpis(map), at = {}, out = {};
+    all.forEach(function (k) { at[k.id] = k; });
+    v.every.forEach(function (d) { out[d.id] = at[d.id] ? kpiScoreParts(at[d.id], all, map) : { score: null }; });
+    return out;
+  }
 
   // ---- putting it in
   /* the samples a passed gate owes it to, and the day: the day the last of them was analyzed, never later than today. For a target
@@ -4809,8 +4914,13 @@
     var add = function (x) { if (names.indexOf(x.name) < 0) names.push(x.name); day = day == null ? x.s.at : Math.max(day, x.s.at); };
     var bests = mine.filter(function (d) { return d.way !== 'stat'; }), first = function (ds, h) { return h.filter(function (x) { return ms(x) > since && ds.every(function (d) { return x.vals[d.id] && portalMeets(d, x.vals[d.id].v); }); }).sort(function (a, b) { return portalNewest(b.s, a.s); }).sort(function (a, b) { return a.s.ts < b.s.ts ? -1 : a.s.ts > b.s.ts ? 1 : 0; })[0]; };
     mine.forEach(function (d) { if (d.way !== 'stat') return; var l = portalList(reads.by[d.id]); l.forEach(add); if (!l.some(function (x) { return ms(x) > since; })) open = true; });
-    if (bests.length > 1 && portalSame(v, gateId)) { var f = first(bests, reads.pool[bests[0].id]); if (f) add(f); else open = true; }
-    else bests.forEach(function (d) { var y = first([d], reads.pool[d.id]); if (y) add(y); else open = true; });
+    var done = {};
+    bests.forEach(function (d) {                                     // those that share their samples are shown on one cell
+      if (done[d.id]) return;
+      var l = portalMates(v, d).filter(function (m) { return m.way !== 'stat'; }), y = first(l, reads.pool[d.id]);
+      l.forEach(function (m) { done[m.id] = 1; });
+      if (y) add(y); else open = true;
+    });
     var all = allKpis(docs), ids = {}; mine.forEach(function (d) { ids[d.id] = 1; });
     var typed = kpisFor('stageGate', gateId, docs).some(function (k) { return !ids[k.id] && hasTarget(k, all); });
     return { day: typed || day == null ? today : Math.min(day, today), by: names, open: since > 0 && (open || !names.length) };
@@ -4892,6 +5002,83 @@
     return doc;
   }
 
+  // ---- a KPI's unit, changed (December 26; claude/portal-connection.md, V-2 A)
+  /* the KPIs whose numbers are in this one's unit: itself first; those linked to it, at any depth, which have no unit of their own; and
+     those that take another statistic of its readings (readsFrom), but for a CV, which is in %, and one that follows the portal itself.
+     -> [{ k, key: its document, borrows }] */
+  function portalUnitKin(docs, id) {
+    var out = [], seen = {}, all = allKpis(docs), at = {}, q = [[id, false]];
+    Object.keys(docs || {}).forEach(function (key) { portalList((docs[key] || {}).kpis).forEach(function (k) { if (k && !at[k.id]) at[k.id] = key; }); });
+    while (q.length) {
+      var x = q.shift(), k = seen[x[0]] ? null : kpiById(x[0], all);
+      if (!k) continue;
+      seen[k.id] = 1; out.push({ k: k, key: at[k.id], borrows: x[1] });
+      all.forEach(function (y) {
+        if (seen[y.id]) return;
+        if (linkOf(y, all).parent === k.id) q.push([y.id, false]);
+        else if (y.readsFrom === k.id && !y.follow) { var d = definerOf(y, all); if (!(d.targetType === 'statistical' && d.statistic === 'cv')) q.push([y.id, true]); }
+      });
+    }
+    return out;
+  }
+  /* what keeps a KPI's unit from being changed, or null: { why: 'linked' (it has the unit of the KPI it is linked to, k) | 'kin' (a KPI, k,
+     has numbers in it that this change can't reach: a target or typed readings of its own on another objective, the value an objective
+     closed with, or a sample it borrows into another KPI's unit) } */
+  function portalUnitStop(docs, key, id) {
+    var all = allKpis(docs), k = kpiById(id, all), root = k && rootOf(k, all), hit = null;
+    if (!k) return null;
+    if (root !== k) return { why: 'linked', k: root };
+    portalUnitKin(docs, id).slice(1).forEach(function (y) {
+      if (hit) return;
+      var near = y.key === key && y.k.objectiveId === k.objectiveId, lk = linkOf(y.k, all);
+      var own = y.borrows || (y.k.target != null && lk.type !== 'direct') || portalList((docs[y.key] || {}).kpiUpdates).some(function (u) { return u && u.kpiId === y.k.id && !(u.src && u.src.follow); });
+      if (y.k.final || y.k.pull || (own && !near) || (y.borrows && lk.parent != null)) hit = { why: 'kin', k: y.k };
+    });
+    return hit;
+  }
+  /* a KPI's unit changed in its own document, and with it every number kept in it: its target and the readings typed on it; the same of its
+     kin; and what the experiments ask of any of them. c: { id, unit, keep: the numbers stay as they are (the unit was mistyped), target:
+     one typed again, from: the unit the numbers are in, when it isn't the KPI's own, rest: all but the KPI itself (it was put back by
+     itself) }. What it reads of the portal is in the new unit, whatever is kept.
+     A unit that doesn't convert leaves the numbers as they are. Changes doc; true when it could */
+  function portalSetUnit(docs, key, c) {
+    var doc = (docs || {})[key], k = portalList(doc && doc.kpis).filter(function (y) { return y && y.id === c.id; })[0];
+    if (!k) return false;
+    var x0 = portalFactor(c.from != null ? c.from : kpiUnit(k, allKpis(docs)), c.unit), by = c.keep || x0 == null ? 1 : x0, ids = {};
+    var n = function (v, m) { m = m || by; var y = m === 1 ? null : _finiteNum(v); return y === null ? v : Number((y * m).toPrecision(12)); };
+    var words = function (o, f) { if (o[f] == null || o[f] === '') return; var y = n(o[f]); o[f] = typeof o[f] === 'string' ? String(y) : y; };
+    portalUnitKin(docs, c.id).forEach(function (y) {
+      if (y.key !== key || y.k.objectiveId !== k.objectiveId) return;
+      if (c.rest && y.borrows && y.k.unit !== c.from) return;      // a put back: this one isn't in the unit it put there, so it never went along
+      ids[y.k.id] = 1;
+      if (y.k === k && c.rest) return;
+      if (y.k === k || y.borrows) y.k.unit = c.unit;
+      if (y.k.target && typeof y.k.target === 'object') y.k.target = Object.assign({}, y.k.target, { lo: n(y.k.target.lo), hi: n(y.k.target.hi) });
+      else if (y.k.target != null) y.k.target = n(y.k.target);
+      if (y.k.rangeSpec && y.k.rangeSpec.center != null) y.k.rangeSpec = Object.assign({}, y.k.rangeSpec, { center: n(y.k.rangeSpec.center) });
+    });
+    if (!c.rest && Object.prototype.hasOwnProperty.call(c, 'target')) k.target = c.target;
+    portalList(doc.kpiUpdates).forEach(function (u) {
+      var m = u && u.src && u.src.follow ? x0 || 1 : by;
+      if (!u || !ids[u.kpiId] || m === 1 || _finiteNum(u.value) === null) return;
+      if (u.src && u.src.portal) {                                   // imported: how it comes from what the portal stores, so a later analysis is still told apart
+        var raw = u.src.value_raw != null ? u.src.value_raw : u.value, sc = Number(((Number(u.src.scale) || 1) * m).toPrecision(12)), src = Object.assign({}, u.src);
+        if (sc === 1) { delete src.scale; delete src.value_raw; } else { src.scale = sc; src.value_raw = raw; }
+        u.src = src;
+      }
+      u.value = n(u.value, m);
+    });
+    var bag = (doc.etbTrees || {})[k.objectiveId];
+    if (bag) etbTreesOf(bag).trees.forEach(function (t) {
+      Object.keys(t.experiments || {}).forEach(function (id) {
+        var e = t.experiments[id] || {}, mine = {};
+        portalList(e.key_reads).forEach(function (r) { if (!r || !ids[r.source_kpi_gid]) return; mine[r.id] = 1; r.unit = c.unit; words(r, 'critical_value'); words(r, 'critical_value_hi'); });
+        portalList(e.possible_results).forEach(function (p) { portalList(p && p.criteria).forEach(function (q) { if (q && mine[q.key_read_id] && typeof q.status !== 'string') words(q, 'value'); }); });
+      });
+    });
+    return true;
+  }
+
   // ---- what the portal says under a finished analysis (K-7 A)
   /* "SG-A1", the stage-gates tab's own label: the workstream's letter and the gate's place in it by due date */
   function gateLabelOf(doc, gateId) {
@@ -4944,10 +5131,16 @@
         var tail = !v.ks.length ? ', in its stage-gates.' : !ks.length ? ', in its stage-gates only.' : ks.length === v.ks.length ? (ks.length === 1 ? ', for its KPI.' : ', for all ' + ks.length + ' of its KPIs.') : ', for ' + ks.length + ' of its ' + v.ks.length + ' KPIs.';
         if (ks.length) {
           var how = portalHow(used, mode), apart = v.ks.some(function (d) { return d.way; }), one = mode === 'one' && v.ks.some(function (d) { return !d.way; }), nm = function (l) { return portalWords(l.map(function (d) { return portalShort(d.name); })); };
-          if (one) bits.push(x.r.sample === row ? (apart ? 'The KPIs that share one sample read this one' : 'Every KPI reads this sample') + (v.rule.pin === name ? ', which is pinned.' : ', the best overall.') : 'The objective reads ' + (x.r.sample ? x.r.sample.name : 'another sample') + ', which does better overall.');
+          var pinned = portalPins(v.rule).indexOf(name) >= 0, top = x.r.rank.filter(function (y) { return y.row === row; })[0], first = !!top && x.r.rank.filter(function (y) { return y.t === top.t; })[0] === top;
+          if (one && x.r.split) ['fc', 'elx'].forEach(function (t) {                              // one sample of each type
+            if (!v.ks.some(function (d) { return !d.way && portalT(d) === t && row.vals[d.id]; })) return;
+            var w1 = portalLow(ANALYSIS_TYPES[t]), y = x.r.split[t];
+            bits.push('The ' + w1 + ' KPIs ' + (y === row ? (apart ? 'that share one sample ' : '') + 'read this one' + (pinned ? ', which is pinned.' : ', the best ' + w1 + '.') : 'read ' + (y ? y.name : 'another sample') + ', which does better.'));
+          });
+          else if (one) bits.push(x.r.sample === row ? (apart ? 'The KPIs that share one sample read this one' : 'Every KPI reads this sample') + (pinned ? ', which is pinned.' : ', the best overall.') : 'The objective reads ' + (x.r.sample ? x.r.sample.name : 'another sample') + ', which does better overall.');
           if (how.best.length) bits.push('It\u2019s the best so far for ' + nm(how.best) + '.');
           if (how.stat.length) bits.push('It\u2019s in the statistic' + (how.stat.length === 1 ? '' : 's') + (apart ? ' for ' + nm(how.stat) : ' of ' + how.stat.length + (how.stat.length === 1 ? ' KPI' : ' KPIs')) + '.');
-          if (!used.length && !one) bits.push(!apart && (x.r.rank[0] || {}).row === row && x.r.rank[0].full && mode === 'best' ? 'It\u2019s the best sample overall, though others read better on each KPI.' : portalHow(ks, mode).stat.length === ks.length ? 'Newer samples have taken its place in the statistics.' : 'Other samples read better so far.');
+          if (!used.length && !one) bits.push(!apart && first && top.full && mode === 'best' ? 'It\u2019s the best ' + (top.t ? portalLow(ANALYSIS_TYPES[top.t]) : 'sample') + ' overall, though others read better on each KPI.' : portalHow(ks, mode).stat.length === ks.length ? 'Newer samples have taken its place in the statistics.' : 'Other samples read better so far.');
           var w = opt.was && Object.prototype.hasOwnProperty.call(opt.was, v.objId) ? opt.was[v.objId] : null;
           if (x.s != null) bits.push(w != null && score(w) !== score(x.s) ? 'The objective goes from ' + score(w) + ' to ' + score(x.s) + '.' : 'The objective scores ' + score(x.s) + '.');
         }
@@ -6894,6 +7087,8 @@
     analysisKeyUnit: analysisKeyUnit,
     analysisMetric: analysisMetric,
     ANALYSIS_METRICS: ANALYSIS_METRICS,
+    ANALYSIS_TYPES: ANALYSIS_TYPES,
+    analysisType: analysisType,
     analysisMeasureKey: analysisMeasureKey,
     analysisJobs: analysisJobs,
     portal: { FIELDS: PORTAL_FIELDS, MODES: PORTAL_MODES, STATS: PORTAL_STATS, TOL: PORTAL_TOL, field: portalField, day: mountainDay, samples: portalSamples, newest: portalNewest,
@@ -6901,7 +7096,9 @@
       namedCond: portalNamedCond, guess: portalGuess, rule: portalRule, on: portalOn, window: portalWindow, can: portalCan, kpis: portalKpis, def: portalDef, way: portalWay, meets: portalMeets,
       value: portalValue, got: portalGot, askText: portalAskText, miss: portalMiss, asked: portalAsked, view: portalView, row: portalRow, use: portalUse, same: portalSame, reads: portalReads, score: portalScore,
       modeWord: portalModeWord, peopleText: portalPeopleText, buildText: portalBuildText, ruleText: portalRuleText, whatText: portalWhatText, howText: portalHowText, inUnit: portalInUnit,
-      doc: portalDoc, docs: portalDocs, type: portalType, updates: portalUpdates, passed: portalPassed, passedIn: portalPassedIn, unpass: portalUnpass, changes: portalChanges, put: portalPut, stop: portalStop, gateLabel: gateLabelOf, says: portalSays, how: portalHow, shortName: portalShort, run: portalRun },
+      doc: portalDoc, docs: portalDocs, type: portalType, updates: portalUpdates, passed: portalPassed, passedIn: portalPassedIn, unpass: portalUnpass, changes: portalChanges, put: portalPut, stop: portalStop, gateLabel: gateLabelOf, says: portalSays, how: portalHow, shortName: portalShort, run: portalRun,
+      unitOf: portalUnit, factor: portalFactor, units: portalUnits, unitKin: portalUnitKin, unitStop: portalUnitStop, setUnit: portalSetUnit,
+      types: portalTypes, kind: portalKind, asks: portalAsks, pins: portalPins, split: portalSplit, mates: portalMates, parts: portalParts },
     sameMeasurement: sameMeasurement,
     analysisSrcKey: analysisSrcKey,
     buildImportUpdates: buildImportUpdates,

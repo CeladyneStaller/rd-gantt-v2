@@ -339,7 +339,7 @@ const ITEMS = (function () {
     if (a !== 0 && (a < 0.0001 || a >= 1e12)) return String(x);
     return x.toLocaleString('en-US', { maximumFractionDigits: 6 });
   }
-  function fmtVal(v, isStat) { if (v == null || v === '') return '—'; const x = Number(v); return isFinite(x) ? fmtNum(isStat ? Math.round(x * 1000) / 1000 : x) : String(v); }
+  function fmtVal(v, isStat) { if (v == null || v === '') return '—'; const x = Number(v); return isFinite(x) ? fmtNum(isStat ? F.stat(x) : x) : String(v); }
   function withUnit(s, unit) { if (!unit || s === '—' || s === '') return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; }
   function critText(dir, tgt, unit, isBin) {
     if (isBin) return 'Pass';

@@ -135,6 +135,19 @@ MODS.kr = {
     app makes without saving (view toggles that are explicitly "still allowed in read-only"), use
     `C.mutate(fn, { quiet: true, allowRo: true })` or plain UI state.
   - `C.toast(text, 'ok' | 'info' | 'err')` — the real app's message bar becomes toasts.
+  - What deletes, removes, clears or drags has ten seconds of Undo (December 25, claude/undo-delete.md; kit/undo.js). Give
+    `C.mutate` what went in place of `{ msg }`: `UNDO.gone(UNDO.q(name), UNDO.its([[2, 'KPI'], [1, 'reading']]), 'kr:' + id)`
+    says “Hold crossover” deleted, with its 2 KPIs and 1 reading, and, once taken back, that it is back; a drag gives
+    `UNDO.moved(text, back, item)`. The third argument is the `data-item` that is outlined once it is back. Ask first only
+    when something else goes with it, and say how much: `UNDO.ask(C, small, { title, body: … + UNDO.SAY, ok, onOk })` goes
+    ahead by itself when `small`. One delete is one `C.mutate`: Undo puts back every document it touched as it was, with
+    what the change set off (a gate that passed, an order's tile), and leaves alone what has changed since. `msg` may be a
+    function, for words that take the change having been made; `undo.then` does the rest on screen (a deleted board is
+    shown again); `undo.only` is for an editor's Save that also removed something. Undo saves with `back` and `asWas`: a
+    wrapper around `C.mutate` that does something after a change skips it on `opts.asWas`.
+  - Ids are given out again (`RD.allocId` takes the highest and adds one). Undo and the history's Bring back give what
+    comes back a new id when something new has its own (`MERGE.apart`), so never keep a deleted record's id to tell it by.
+    A new objective or model passes over the ids that Execution, Sales or Product spec still keep work under (`pedKept`).
   - Sheets (right-hand editors replacing today's modals): `C.openSheet(kind, data, draft)`,
     `C.pushSheet(...)` (stack on top, e.g. a KPI target from inside a KR editor), `C.closeSheet()`,
     `C.closeAllSheets()`, `C.sheet()`, `C.sheetOf('kr')` (top sheet if its kind starts with `kr.`),
@@ -276,7 +289,18 @@ start from the same data, so the story agrees across apps.
   waits for one analyzed since (`openSince`, `RD.portal.unpass`), and `REPAIR.passes` is the one place a gate passes by
   itself. The portal's list is `C.D.analysis`, live `C.net.analysis`, null until it is asked for (`need` in mods/port);
   without it everything shows what the document holds. The sample's own objectives don't follow it: `test/portal_cells.js` carries
-  sixteen made-up cells for the suites, and `mods/port/seed.js` eleven for the practice copy.
+  sixteen made-up cells for the suites, eight electrolyzers beside them, and `mods/port/seed.js` eleven for the practice copy.
+- Fuel cells and electrolyzers, and units (December 26, claude/portal-connection.md, V-1 B, V-2 A, V-3 A). A portal value's type of cell is its
+  analysis's (`RD.analysisType`) and is stored nowhere else; a cell build condition can be asked of one type (`build[].t`), and `pin`
+  is a list of two when the KPIs read both types and no sample has them all. A KPI's unit goes with every number kept in it. To
+  change one, `RD.portal.setUnit(docs, key, { id, unit, keep, target })`, never `k.unit = …` alone: it converts the target, the
+  readings typed on it, the KPIs linked to it or borrowing its readings, and what experiments ask of them; `keep` leaves the
+  numbers, for a unit that was mistyped. `RD.portal.unitStop` says when it can't be changed there, and why. A KPI that reads this one
+  from another document (`sources`: a product's, a milestone's, a model's) reads it in its own unit, so nothing there is written.
+  `RD.portal.factor` says whether two units convert, and `units` what a portal value can be read in. In the history, `SAFE.converted`
+  keeps out what only converted, and a put-back carries it (`ACT.undone`). A statistic is written with `F.stat` (three decimals, three
+  figures under 0.1); a new place that shows one uses it, and `test/sc_kit.js` fails a module that rounds one by itself. What a KPI that
+  follows reads is under it wherever it is listed: a new list of KPIs includes `mods/port/part-reads.html` with `PORT.readsOf(C, k)`.
 - Need more sample records for your feature (boards, risks, logic trees, analysis runs, plan
   versions…)? Add them in `mods/<mod>/seed.js` → `function seed_<mod>(S) {...}` which receives the
   sample after `calmSample()` and may add to or adjust it. Keep seeds realistic and consistent with
@@ -302,9 +326,9 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
   (`apps/plan/shell.js` `sh.fold`). `.top` alone is the bar's; a row that starts at its top is `.row.top`. Tested by
   `test/sc_menu.js`, and as it looks by `test/browser_small.js`.
 - **Editing**: today's modals become right-hand sheets (`.sheet`); quick single-value edits are
-  inline (click the value, type, Enter saves, Escape cancels); destructive actions confirm with
-  `C.confirm` and say what will be lost (counts). Row actions sit in a "…" menu (`.menu/.mi`) or as
-  quiet buttons that appear on the row.
+  inline (click the value, type, Enter saves, Escape cancels). A delete goes at once when nothing else goes with it;
+  otherwise it asks with `C.confirm`, saying what will be lost (counts), and ends with `UNDO.SAY`. Either way there are ten
+  seconds to undo it (§4). Row actions sit in a "…" menu (`.menu/.mi`) or as quiet buttons that appear on the row.
 - **Status**: a dot and a word (`<span class="st t-warn"><span class="dot"></span>At risk</span>`),
   not filled pills. Scores are plain numbers. Bands: `F.band`. Pace bars: `.track/.fill` with a
   `.tick` for time elapsed; partial check-ins use `.hatch`.
@@ -312,7 +336,7 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
   no decorative eyebrows, no emoji in UI (today's ▣ ◆ ● ⌂ ↻ glyphs become words or SVG icons).
   Avoid "A · B · C" meta strings; use separate muted spans or commas.
 - **Copy**: plain verbs that say what happens ("Add key result", "Save target", "Delete gate").
-  A button's verb matches its toast ("Delete gate" → "Gate deleted."). Errors say what's wrong and
+  A button's verb matches its toast ("Delete gate" → "“Leak test” deleted."). Errors say what's wrong and
   how to fix it ("Use a number, like 1.85."). Empty states invite the next action. Keep today's
   domain terms (Key result, KPI, Stage-gate, Workstream, FMEA, RPN, Logic tree, Key read). Keep the
   real app's message text where it is already plain; rewrite the cryptic ones.
@@ -368,6 +392,12 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
    own answers, and `test/sc_memo.js` the pages to the same text with it as without.
 6. `node test/run_all.js --rules` (December 22) puts every change the suites make by clicking to the broker's rules, as
    the person who made it, and fails when one would be turned down. Run it when a page lets someone do something new.
+7. Every message a change gives that says something was deleted, removed, cleared or unlinked has to offer Undo, and a
+   question asked before one has to end with how long there is (December 25): the driver looks at each, one assertion per
+   suite run, so a new delete that forgets either fails its own suite. `s.toasts()` gives the messages up now, `s.undo()`
+   presses the newest one's Undo. `node test/run_all.js --undo` takes back every one of them on the spot, with nothing
+   changed since and with something new beside it, and fails when a document isn't, to the letter, as it was. Run it when
+   you add a delete or a drag.
 
 ```js
 const { Sim, done } = require('./dc');

@@ -9,7 +9,7 @@
      D-3  the key-result and stage-gate KPIs of any Execution objective; the list opens on this product (A) or on
           the product's division (C), this quarter and later
      D-4  each gives its own value and sample, as Execution shows it           (rdcore)
-     D-5  a different unit is allowed, with a warning
+     D-5  a different unit is allowed, with a warning; one that converts is read in the reader's own unit (rdcore sourceFactor, December 26)
      D-6  a model's specifications and its components' metrics read the same way
      D-7  Sales objectives are not offered: Product spec loads Execution's documents only
    Stored on the reading KPI as `sources` (a product KPI's in the portfolio, a model metric's in its SPEC document),
@@ -33,6 +33,8 @@ const SSRC = {
   },
   dayOf(ts) { return Math.floor(((Number(ts) || 0) - Date.UTC(2020, 0, 1)) / 86400000); },
   same(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); },
+  /* a unit read as another: the same words, or one that converts (A/cm² in mA/cm²) */
+  fits(a, b) { return SSRC.same(a, b) || RD.portal.factor(a, b) != null; },
   execDocs(C) { const out = {}; Object.keys(C.D.docs || {}).forEach((id) => { if (/^EXEC-/.test(id) && C.D.docs[id]) out[id] = C.D.docs[id]; }); return out; },
   /* "SG-A1": a gate's tag, as Execution shows it (workstream letter, then its place by planned date) */
   gateTag(doc, g) {
@@ -104,7 +106,7 @@ const SSRC = {
           const cv = RD.effValue(k, AK, ctx.em);   // the value Execution shows (its own statistic, what links to it)
           const e = cv != null ? RD.effValueSource(k, AK, ctx.em) : null;
           const lu = e && e.src ? SSRC.newest(C, e.src) || u : u;
-          const val = cv == null ? '' : bin ? (Number(cv) >= 1 ? 'Passed' : 'Not passed') : F.u(Math.round(Number(cv) * 1000) / 1000, unit);
+          const val = cv == null ? '' : bin ? (Number(cv) >= 1 ? 'Passed' : 'Not passed') : F.u(F.stat(cv), unit);
           rows.push({ k: k, kind: k.hostType, tag: tag, host: host, name: RD.kpiName(k, AK) || k.name || k.id, unit: unit, dir: dir, target: RD.effTarget(k, AK), bin: bin,
             hasRead: cv != null, lastText: cv == null ? 'No reading yet' : val + (lu ? ', ' + F.dayAuto(SSRC.dayOf(lu.timestamp), D.today) : '') });
         };
@@ -144,7 +146,7 @@ const SSRC = {
     const P = ctx.P, AK = ctx.AK, groups = SSRC.objRows(C, ctx, pid), out = [];
     (P.kpis || []).filter((k) => k.hostType === 'product' && k.hostId === pid && !(k.sources || []).length && SSRC.canRead(k, AK) && !RD.childrenOf(k.id, AK).length).forEach((k) => {
       const hits = [];
-      groups.forEach((g) => g.rows.forEach((r) => { if (SSRC.same(r.name, k.name) && SSRC.same(r.unit, k.unit)) hits.push({ g: g, r: r, ts: (SSRC.newest(C, r.k.id) || {}).timestamp || 0 }); }));
+      groups.forEach((g) => g.rows.forEach((r) => { if (SSRC.same(r.name, k.name) && SSRC.fits(r.unit, k.unit)) hits.push({ g: g, r: r, ts: (SSRC.newest(C, r.k.id) || {}).timestamp || 0 }); }));
       if (!hits.length) return;
       hits.sort((a, b) => (b.g.here - a.g.here) || (b.ts - a.ts));
       const h = hits[0];
@@ -282,13 +284,13 @@ const SSRC = {
     const bin = (RD.definerOf(k, AK) || k).targetType === 'binary', t = RD.effTarget(k, AK), dir = RD.kpiDirection(k, AK);
     const tgt = bin ? 'pass or fail' : t == null ? 'no target yet' : dir === 'range' && typeof t === 'object' ? 'in range ' + F.u(t.lo, '') + '–' + F.u(t.hi, unit) : (dir === 'down' ? '≤ ' : '≥ ') + F.u(t, unit);
     const row = (r) => {
-      const on = cur.indexOf(r.k.id) >= 0, warn = on && r.unit && unit && !SSRC.same(r.unit, unit) ? 'In ' + r.unit + ', not ' + unit : '';
-      return { key: 'r-' + r.k.id, tag: r.tag, host: SSRC.clip(r.host, 58), name: r.name, last: r.lastText, on: on, warn: warn, hasWarn: !!warn, cls: 'ssrc-row' + (on ? ' on' : ''),
+      const on = cur.indexOf(r.k.id) >= 0, other = on && r.unit && unit && !SSRC.same(r.unit, unit), q = other ? RD.portal.factor(r.unit, unit) : null, warn = !other || q === 1 ? '' : 'In ' + r.unit + (q == null ? ', not ' + unit : ', read here in ' + unit);
+      return { key: 'r-' + r.k.id, tag: r.tag, host: SSRC.clip(r.host, 58), name: r.name, last: r.lastText, on: on, warn: warn, hasWarn: !!warn, warnCls: 'tag' + (q == null ? ' ssrc-warn' : ''), cls: 'ssrc-row' + (on ? ' on' : ''),
         aria: r.name + ', ' + r.tag,
         toggle: (e) => { const want = !!(e && e.target ? e.target.checked : !on); const now = (C.draft().sources || []).filter((x) => x !== r.k.id); if (want) now.push(r.k.id); C.setDraft({ sources: now }); } };
     };
     const sugg = [];
-    SSRC.objRows(C, ctx, pid).forEach((g) => g.rows.forEach((r) => { if (SSRC.same(r.name, name) && SSRC.same(r.unit, unit)) sugg.push(Object.assign(row(r), { key: 's-' + r.k.id, head: g.o.statement })); }));
+    SSRC.objRows(C, ctx, pid).forEach((g) => g.rows.forEach((r) => { if (SSRC.same(r.name, name) && SSRC.fits(r.unit, unit)) sugg.push(Object.assign(row(r), { key: 's-' + r.k.id, head: g.o.statement })); }));
     const own = ((rd.isProd ? ctx.P.kpiUpdates : ctx.doc.kpiUpdates) || []).filter((u) => u.kpiId === k.id).length;
     const kids = RD.childrenOf(k.id, AK).length;
     const notes = [];

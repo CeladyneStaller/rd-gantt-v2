@@ -23,7 +23,7 @@
     <thead>
       <tr>
         <th scope="col" class="pt-c1"><button data-help="port.sort" class="{{port.tab.dateCls}}" type="button" onClick="{{port.tab.sortDate}}" aria-label="Sort by test date">Sample</button><span class="pt-lg">Dots: better to the right. Green meets the target, blue is read now.</span></th>
-        <sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><th scope="col" class="pt-ck"><button data-help="port.sort" class="{{pc.sortCls}}" type="button" aria-label="{{pc.sortAria}}" onClick="{{pc.sort}}">{{pc.name}}</button><span class="pt-tgt">{{pc.target}}</span><!--@include mods/port/part-strip.html AT=pc.strip--></th></sc-for>
+        <sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><th scope="col" class="pt-ck"><sc-if value="{{pc.hasKind}}" hint-placeholder-val="{{false}}"><span class="pt-ht">{{pc.kind}}</span></sc-if><button data-help="port.sort" class="{{pc.sortCls}}" type="button" aria-label="{{pc.sortAria}}" onClick="{{pc.sort}}">{{pc.name}}</button><span class="pt-tgt">{{pc.target}}</span><sc-if value="{{pc.hasPu}}" hint-placeholder-val="{{false}}"><span class="pt-tgt pt-cpu">{{pc.pu}}</span></sc-if><!--@include mods/port/part-strip.html AT=pc.strip--></th></sc-for>
         <th scope="col" class="pt-cs"><button data-help="port.sort" class="{{port.tab.scoreHCls}}" type="button" onClick="{{port.tab.sortScore}}" aria-label="Sort by the score on each sample alone">Score</button></th>
         <th scope="col" class="pt-cm"><span class="kpi-sr">Actions</span></th>
       </tr>
@@ -41,15 +41,16 @@
         <td class="pt-cs"><span class="{{port.tab.totalCls}}">{{port.tab.total}}</span></td>
         <td></td>
       </tr>
-      <sc-for list="{{port.tab.rows}}" as="pr" hint-placeholder-count="8">
+      <sc-for list="{{port.tab.groups}}" as="pg" hint-placeholder-count="1"><sc-if value="{{pg.hasHead}}" hint-placeholder-val="{{false}}"><tr class="pt-gr" data-k="{{pg.k}}"><th scope="rowgroup" colSpan="{{port.tab.span}}">{{pg.head}} <span class="cnt">{{pg.n}}</span></th></tr></sc-if>
+      <sc-for list="{{pg.rows}}" as="pr" hint-placeholder-count="8">
         <tr class="{{pr.cls}}" data-k="{{pr.k}}">
           <th scope="row"><span class="pt-nm">{{pr.name}}</span><span class="pt-sl"><span class="sub">{{pr.sub}}</span><sc-if value="{{pr.hasTags}}" hint-placeholder-val="{{false}}"><sc-for list="{{pr.tags}}" as="pt" hint-placeholder-count="1"><span class="{{pt.cls}}">{{pt.t}}</span></sc-for></sc-if></span></th>
           <sc-for list="{{pr.cells}}" as="pv" hint-placeholder-count="5"><td title="{{pv.t}}"><span class="{{pv.cls}}">{{pv.v}}</span></td></sc-for>
           <td class="pt-cs" title="{{pr.scoreT}}"><span class="{{pr.scoreCls}}">{{pr.score}}</span></td>
           <td class="pt-cm"><span class="{{pr.menu.cls}}" onKeyDown="{{pr.menu.key}}"><button data-help="port.menu" data-hid="{{pr.name}}" class="btn xs ic q" type="button" aria-haspopup="menu" aria-expanded="{{pr.menu.exp}}" aria-label="{{pr.menu.aria}}" onClick="{{pr.menu.toggle}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
-            <sc-if value="{{pr.menu.open}}" hint-placeholder-val="{{false}}"><div class="menu r pt-menu" role="menu"><sc-if value="{{pr.menu.canPin}}" hint-placeholder-val="{{true}}"><button data-help="port.pin" class="mi" type="button" role="menuitem" onClick="{{pr.menu.pin}}">Read every KPI from this one</button></sc-if><sc-if value="{{pr.menu.canUnpin}}" hint-placeholder-val="{{false}}"><button data-help="port.unpin" class="mi" type="button" role="menuitem" onClick="{{pr.menu.unpin}}">Back to the best overall</button></sc-if><sc-if value="{{pr.menu.canLeave}}" hint-placeholder-val="{{true}}"><button data-help="port.leave" class="mi" type="button" role="menuitem" onClick="{{pr.menu.leave}}">Leave it out, with a reason</button></sc-if><button data-help="port.open" class="mi" type="button" role="menuitem" onClick="{{pr.menu.go}}">Open in the portal</button></div></sc-if></span></td>
+            <sc-if value="{{pr.menu.open}}" hint-placeholder-val="{{false}}"><div class="menu r pt-menu" role="menu"><sc-if value="{{pr.menu.canPin}}" hint-placeholder-val="{{true}}"><button data-help="port.pin" class="mi" type="button" role="menuitem" onClick="{{pr.menu.pin}}">{{pr.menu.pinLabel}}</button></sc-if><sc-if value="{{pr.menu.canUnpin}}" hint-placeholder-val="{{false}}"><button data-help="port.unpin" class="mi" type="button" role="menuitem" onClick="{{pr.menu.unpin}}">Back to the best overall</button></sc-if><sc-if value="{{pr.menu.canLeave}}" hint-placeholder-val="{{true}}"><button data-help="port.leave" class="mi" type="button" role="menuitem" onClick="{{pr.menu.leave}}">Leave it out, with a reason</button></sc-if><button data-help="port.open" class="mi" type="button" role="menuitem" onClick="{{pr.menu.go}}">Open in the portal</button></div></sc-if></span></td>
         </tr>
-      </sc-for>
+      </sc-for></sc-for>
       <tr class="pt-ft"><th scope="row">Average ± SD, {{port.tab.allN}}</th><sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td>{{pc.avg}}</td></sc-for><td></td><td></td></tr>
       <sc-if value="{{port.tab.isStat}}" hint-placeholder-val="{{false}}"><tr class="pt-ft"><th scope="row">95% CI of that average</th><sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td>{{pc.ci}}</td></sc-for><td></td><td></td></tr></sc-if>
       <tr class="pt-ft"><th scope="row">Meet the target</th><sc-for list="{{port.tab.cols}}" as="pc" hint-placeholder-count="5"><td>{{pc.hit}}</td></sc-for><td></td><td></td></tr>
