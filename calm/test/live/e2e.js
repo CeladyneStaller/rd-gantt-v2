@@ -1914,7 +1914,7 @@ addOn('Who is saving: nobody signed in, so the page is view only until someone s
     /* the next page in this browser: signed in, with nothing to ask */
     const p2 = await r.ctx.newPage();
     await p2.goto(site.url(FILES.mine), { waitUntil: 'load' });
-    await p2.waitForFunction(() => document.body.innerText.includes('You changed it'), null, { timeout: 20000 });
+    await live.waitFor(async () => (await live.words(p2)).includes('You changed it'), { timeout: 20000, what: 'whose change it was, in My Projects' });
     T.eq('My Projects is signed in too', await p2.locator('[data-k="signed-out"]').count(), 0);
     T.eq('no errors', clean(r, NO_SIGN), []);
   } finally { await r.close(); }
@@ -5853,7 +5853,7 @@ add('My Projects: opens on the current quarter; ?quarter=later opens on this qua
   const r = await open();
   const p = r.page, sel = p.getByRole('combobox', { name: 'Quarter', exact: true });
   const NOWQ = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + 'Q' + (Math.floor(d.getMonth() / 3) + 1); });
-  const tree = async () => (await p.locator('[data-k="tree"]').innerText()).replace(/\s+/g, ' ');
+  const tree = async () => (await live.words(p, '[data-k="tree"]')).replace(/\s+/g, ' ');
   const his = P.objectives.filter((o) => (o.owner || []).indexOf(LEAD.email) >= 0);
   T.eq('the quarter menu: the current quarter', await sel.inputValue(), NOWQ);
   const t1 = await tree();
@@ -7878,7 +7878,10 @@ add('Practice copies: the six apps on the sample data; no request beyond the pag
 /* claude/performance-audit.md: the broker compresses what it sends and lets a browser keep a preflight's answer for 2
    hours; a page asks for the roster and the portfolio at the same time; and the engine memo keeps Planning quick on a
    plan twice today's size (test/live/mkseed.js builds it from the sample). The time limits are wide: today's pages, at
-   that size, take a second for the Overview and 180 ms a keystroke, and freeze for a second on each help tip. */
+   that size, take a second for the Overview and 180 ms a keystroke, and freeze for a second on each help tip.
+   claude/efficiency-audit.md (December 27): the broker answers the roster from what it keeps; a browser that has opened an
+   app before asks for its documents beside the plan; the loading card leaves as soon as the page is drawn; and typing in an
+   open panel leaves the page behind it as it was. */
 function rawGet(method, url, headers) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
@@ -7903,21 +7906,41 @@ add('Speed: compressed answers, a 2-hour preflight cache, the roster and the por
   const pre = await rawGet('OPTIONS', broker.url + '/state/portfolio', { Origin: 'https://celadynestaller.github.io', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' });
   T.eq('a preflight’s answer may be kept 2 hours', [pre.status, pre.headers['access-control-max-age']], [200, '7200']);
 
-  /* the roster and the portfolio at the same time: the roster held up 0.6 s at JSONBin, the portfolio asked meanwhile */
+  /* the team list, from what the broker keeps: the users bin takes 0.6 s, and nobody waits for it */
+  await broker.api('/roster');
   await broker.fail('users', { mode: 'slow', delay: 0.6 });
-  let r = await page(FILES.planning);
-  await r.page.waitForLoadState('networkidle');
-  await waitText(r, 'Run full roll-to-roll membrane production');
-  const t = await r.page.evaluate(() => {
-    const at = (re) => performance.getEntriesByType('resource').find((x) => re.test(x.name));
-    const ro = at(/\/roster$/), po = at(/\/state\/portfolio$/);
-    return ro && po ? { roStart: ro.startTime, roEnd: ro.responseEnd, poStart: po.startTime } : null;
+  const quick = [];
+  for (let i = 0; i < 3; i++) { const t0 = Date.now(), a = await broker.api('/roster'); quick.push(Date.now() - t0); if (a.status !== 200) quick.push(a.status); }
+  T.ok(quick.length === 3 && Math.max.apply(null, quick) < 300, 'the roster is answered at once while its bin takes 0.6 s: ' + quick.join(', ') + ' ms');
+  await broker.recover();
+
+  /* what a page asks for, and when; and its loading card, as the browser saw it. The broker's answers come 0.4 s late
+     here, as they might from far away, so what waits for what shows */
+  const asked = (p) => p.evaluate(() => performance.getEntriesByType('resource').filter((x) => /\/(roster|state\/[^/]+|prefs\/[^/]+)$/.test(x.name)).map((x) => ({ p: decodeURIComponent(new URL(x.name).pathname), at: x.startTime, end: x.responseEnd })));
+  let r = await page(FILES.planning, { goto: false });
+  await r.ctx.route(/\/(roster|state\/[^/]+|prefs\/[^/]+)$/, async (route) => { await live.sleep(400); await route.fallback(); });
+  await r.ctx.addInitScript(() => {
+    window.__card = [];
+    new MutationObserver(() => {
+      const c = document.querySelector('#dc-root [data-k="load"]'), now = c ? c.className : '', L = window.__card, m = document.querySelector('#dc-root main');
+      if (!L.length ? now : L[L.length - 1].cls !== now) L.push({ cls: now, at: performance.now(), page: !!m && m.innerText.length > 200 });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   });
-  T.ok(!!t && t.roEnd - t.roStart >= 500, 'the roster took its 0.6 s');
-  T.ok(!!t && t.poStart < t.roEnd - 300, 'the portfolio was asked for while the roster was on its way (' + (t ? Math.round(t.roEnd - t.poStart) : '?') + ' ms before it came)');
+  const go = async () => { await r.page.goto(site.url(FILES.planning)); await waitText(r, 'Run full roll-to-roll membrane production'); await r.page.waitForLoadState('networkidle'); await r.page.waitForTimeout(400); return { req: await asked(r.page), card: await r.page.evaluate(() => window.__card) }; };
+  const first = await go(), of = (g, re) => g.req.filter((x) => re.test(x.p)), docsOf = (g) => of(g, /\/state\/(?!portfolio$)/), plan1 = of(first, /\/state\/portfolio$/)[0], ro1 = of(first, /\/roster$/)[0];
+  T.ok(plan1.at < ro1.end - 300, 'the portfolio is asked for while the roster is on its way (' + Math.round(ro1.end - plan1.at) + ' ms before it comes)');
+  T.ok(docsOf(first).length >= 6 && docsOf(first).every((x) => x.at >= plan1.end - 1), 'a first opening learns its documents from the plan, then asks for them: ' + docsOf(first).length);
+  const again = await go(), plan2 = of(again, /\/state\/portfolio$/)[0], last = (g) => Math.max.apply(null, docsOf(g).concat(of(g, /\/state\/portfolio$/)).map((x) => x.end));
+  T.eq('the next asks for the same ones, each once', docsOf(again).map((x) => x.p).sort(), docsOf(first).map((x) => x.p).sort());
+  T.ok(docsOf(again).every((x) => x.at < plan2.end - 300), 'all beside the plan');
+  T.ok(last(first) - plan1.at > 700 && last(again) - plan2.at < last(first) - plan1.at - 250, 'so one wait for the broker less: ' + Math.round(last(again) - plan2.at) + ' ms for all, not ' + Math.round(last(first) - plan1.at));
+  T.eq('what the browser keeps for that: the documents’ names', await r.page.evaluate(() => JSON.parse(localStorage.getItem('rd_docs_plan')).sort()), docsOf(first).map((x) => x.p.replace('/state/', '')).sort());
+  const steps = again.card.map((x) => x.cls), gone = again.card[again.card.length - 1], out = again.card.find((x) => /is-leaving/.test(x.cls));
+  T.eq('the loading card: shown, leaving, gone', steps.map((x) => (x === '' ? 'gone' : /is-leaving/.test(x) ? 'leaving' : 'shown')), ['shown', 'leaving', 'gone']);
+  T.ok(!!out && out.page, 'it starts to leave with the page already drawn under it');
+  T.ok(!!out && gone.at - out.at >= 150 && gone.at - out.at < 600, 'and is gone in ' + (out ? Math.round(gone.at - out.at) : '?') + ' ms (0.2 s, and what the browser takes)');
   T.eq('Planning loaded, no errors', clean(r), []);
   await r.close();
-  await broker.recover();
 
   /* Planning on a plan twice today's size */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calm-e2e-speed-'));
@@ -7961,6 +7984,10 @@ add('Speed: compressed answers, a 2-hour preflight cache, the roster and the por
     T.ok((await field.inputValue()).endsWith('abcdef'), 'the six keystrokes went into the editor');
     const key = await worst(t1, ['keydown', 'keypress', 'keyup', 'input']);
     T.ok(key <= 80, 'a keystroke in the editor: ' + Math.round(key) + ' ms at worst (80 at most; 180 before)');
+    /* typing leaves the page behind the editor alone: not one element of it is touched. Closing the editor draws it again */
+    await p.evaluate(() => { window.__page = 0; window.__was = document.querySelector('#dc-root main'); new MutationObserver((l) => { window.__page += l.length; }).observe(window.__was, { childList: true, subtree: true, attributes: true, characterData: true }); });
+    await p.keyboard.type('ghij', { delay: 40 }); await settle();
+    T.eq('typing changes nothing in the page behind it', [await p.evaluate(() => window.__page), await p.evaluate(() => window.__was === document.querySelector('#dc-root main')), (await field.inputValue()).endsWith('abcdefghij')], [0, true, true]);
     await p.keyboard.press('Escape');
     const discard = p.getByRole('button', { name: 'Discard changes' });
     if (await discard.count()) await discard.click();
@@ -7985,6 +8012,108 @@ add('Speed: compressed answers, a 2-hour preflight cache, the roster and the por
     await broker.reset({ seed: 'sample' });
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/* ---------------------------------------------------------------------------------------------- storage (December 27) */
+/* claude/efficiency-audit.md E-1: JSONBin takes 1,000,000 bytes for a record (fakebin.py refuses more, as it does). A document
+   that would need 700,000 is stored compressed; what storage turns away is said on the page for what it is, and kept there;
+   and Planning's Settings shows how much room each document has left */
+add('Storage: a document past the limit is stored compressed and works as before; a save storage doesn’t take is said, kept and sent again; Settings shows the room', async () => {
+  const ID = 'EXEC-DIV-EL', OBJ = 'OBJ-EL-2026Q4-02', LIMIT = 1000000;   // the objective with a board
+  const raw = async () => broker.readDoc(ID), bytes = (x) => Buffer.byteLength(JSON.stringify(x));
+  /* text that compresses to about its own size, once it is in base64 again */
+  const noise = (n, from) => { const out = [], c = require('crypto'); let h = c.createHash('sha256').update('noise ' + (from || 0)).digest(); for (let i = 0; i < n; i++) { h = c.createHash('sha256').update(h).digest(); out.push(h.toString('base64')); } return out; };
+  const words = (n) => Array.from({ length: n }, (x, i) => 'Seal creep at ' + (40 + (i % 60)) + ' °C, reading ' + i + ': ' + ((i * 7919) % 997) / 1000 + ' Ω·cm², held ' + (i % 24) + ' h at 2 A/cm²');
+  /* small: as before */
+  let b = (await broker.saveAs(ID, (d) => { d.zzNotes = words(20); })).body;
+  let rec = (await raw()).record;
+  T.eq('a small one is stored as it always was', [!!rec.doc, rec.packed, rec.version], [true, undefined, b.version]);
+  /* more than twice what the bin takes */
+  b = (await broker.saveAs(ID, (d) => { d.zzNotes = words(30000); })).body;
+  const big = await broker.get(ID); rec = (await raw()).record;
+  T.ok(bytes(big.doc) > 2 * LIMIT, 'a document of ' + Math.round(bytes(big.doc) / 1000) + ' KB');
+  T.eq('is stored compressed, with its version beside it', [rec.doc, rec.version, rec.packed && rec.packed.encoding, bytes(rec) < LIMIT], [undefined, big.version, 'gzip+base64', true]);
+  await broker.restart();
+  T.eq('and read back the same by a broker that starts afresh', JSON.stringify((await broker.get(ID)).doc) === JSON.stringify(big.doc), true);
+  const room = (await broker.api('/storage')).body, mine = room.docs.find((x) => x.name === ID);
+  T.eq('/storage: what it takes, and what it would', [room.limit, room.near, mine.bytes === bytes(rec), mine.plain > 2 * LIMIT, mine.refused], [LIMIT, 700000, true, true, null]);
+
+  /* the page reads and changes it as any other */
+  const r = await page(FILES.execution + '?objective=' + OBJ, { hubSession: LEAD }), p = r.page;
+  try {
+    await waitText(r, 'Loaded Electrolyzer.');
+    /* a tile on the board: one small change to this document */
+    const add1 = async (title) => {
+      await p.locator('nav.tabs[aria-label="Objective sections"] button', { hasText: /^Kanban$/ }).click();
+      await p.locator('button[data-help="kb.addTile"]').first().click();
+      const ed = p.locator('aside[aria-label="Editor"]'); await ed.locator('input').first().fill(title);
+      await ed.locator('.sh-foot').getByRole('button', { name: 'Add tile', exact: true }).click();
+    };
+    const has1 = async (title) => JSON.stringify((await broker.get(ID)).doc.boards || []).indexOf(title) > 0;
+    await add1('Check the crimp again');
+    await live.waitFor(() => has1('Check the crimp again'), { timeout: 10000, what: 'the tile on the broker' });
+    const now = await broker.get(ID);
+    T.eq('a change saves, with everything else in it', [now.version, now.doc.zzNotes.length, now.doc.zzNotes[29999] === big.doc.zzNotes[29999], !!(await raw()).record.packed], [big.version + 1, 30000, true, true]);
+
+    /* as full as storage takes it, even compressed: the next tile is one too many */
+    let n = 20300, at = 0;
+    for (let i = 0; i < 12 && !(at > LIMIT - 150 && at <= LIMIT); i++) { n += at ? Math.floor((LIMIT - 40 - at) / 48) || -1 : 0; await broker.saveAs(ID, (d) => { d.zzNotes = noise(n); }); at = bytes((await raw()).record); }
+    T.ok(at > LIMIT - 150 && at <= LIMIT, 'full: ' + at + ' bytes of ' + LIMIT);
+    await lookAgain(r); await p.waitForTimeout(300);
+    const v = (await broker.get(ID)).version;
+    await add1('Order spare gaskets ' + noise(6, 9).join(' '));
+    const save = p.locator('.saveind'), note = p.locator('section.nt[aria-label="Your last change isn’t saved yet"]');
+    await note.waitFor({ timeout: 10000 });
+    T.eq('said beside Save, at once', flat(await save.innerText()), 'Not saved: storage refused it');
+    T.ok(/Electrolyzer It’s too large for the broker’s storage: 1,\d\d\d KB, and storage takes 1,000\. Deleting what it no longer needs makes room\. Try now/.test(flat(await note.innerText())), 'and why: ' + flat(await note.innerText()).slice(0, 200));
+    T.eq('it isn’t called offline', await p.locator('[data-k="offline"]').count(), 0);
+    T.eq('nothing reached the broker', [(await broker.get(ID)).version, await has1('Order spare gaskets')], [v, false]);
+    T.ok(await has(r, 'Order spare gaskets'), 'the change is still on the page');
+    const st = (await broker.api('/storage')).body.docs.find((x) => x.name === ID), health = (await broker.api('/health', { token: null })).body.storage;
+    T.eq('/storage and /health say which', [st.refused.cause, st.refused.bytes > LIMIT, health.refused, health.near], ['JSONBin HTTP 413', true, [ID], [ID]]);
+    /* somebody makes room; Try now sends the change again, on top of that */
+    await broker.saveAs(ID, (d) => { d.zzNotes = words(20); });
+    await note.getByRole('button', { name: 'Try now' }).click();
+    await live.waitFor(() => has1('Order spare gaskets'), { timeout: 10000, what: 'the change once storage takes it' });
+    await note.waitFor({ state: 'detached', timeout: 5000 });
+    T.ok(/^Saved/.test(flat(await save.innerText())), 'saved, and the message is gone');
+    rec = (await raw()).record;
+    T.eq('small again, and stored as it always was', [!!rec.doc, rec.packed, rec.doc.zzNotes.length, (await broker.api('/health', { token: null })).body.storage.refused], [true, undefined, 20, []]);
+
+    /* storage that doesn’t answer: the page tries again by itself, and says so from the second time on */
+    await broker.fail(ID, { mode: 500, ops: 'write' });
+    await add1('Torque audit');
+    await p.waitForFunction(() => /Not saved yet: storage didn’t answer/.test((document.querySelector('.saveind') || {}).innerText || ''), null, { timeout: 10000 });
+    T.eq('once: only beside Save', await note.count(), 0);
+    await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await note.waitFor({ timeout: 40000 });
+    T.ok(/The broker is up, but its storage \(JSONBin\) isn’t answering\./.test(flat(await note.innerText())), 'then a message');
+    await broker.recover();
+    await live.waitFor(() => has1('Torque audit'), { timeout: 40000, what: 'the change, sent again by itself' });
+    await note.waitFor({ state: 'detached', timeout: 5000 });
+    T.ok(true, 'and it goes once the change is in');
+    T.eq('no errors besides the ones storage gave', clean(r, /status of (412|502|500|413)/), []);
+  } finally { await r.close(); }
+
+  /* Planning's Settings, for the CTO */
+  await broker.saveAs(ID, (d) => { d.zzNotes = words(20); });
+  const q = await page(FILES.planning, { hubSession: CTO });
+  try {
+    await waitText(q, 'Run full roll-to-roll membrane production');
+    const box = q.page.locator('[data-k="bak-room"]'), openSettings = async () => { await q.page.getByRole('button', { name: 'Settings', exact: true }).first().click(); await box.getByRole('button', { name: / each document$/ }).waitFor({ timeout: 10000 }); };
+    await openSettings();
+    T.ok(/^Storage Every document has room\. The largest, .+, takes \d+ KB of 1,000 KB\./.test(flat(await box.innerText())), 'every document has room: ' + flat(await box.innerText()).slice(0, 120));
+    await box.getByRole('button', { name: 'Show each document' }).click();
+    T.ok(/The plan \d+ KB/.test(flat(await box.innerText())), 'and what each takes');
+    await q.page.keyboard.press('Escape');
+    /* what doesn’t compress: near the limit, even so */
+    await broker.saveAs(ID, (d) => { d.zzNotes = noise(16000); });
+    await openSettings();
+    await box.getByText('even compressed').waitFor({ timeout: 10000 });   // the last answer stands until the new one is in
+    T.ok(/^Storage Electrolyzer’s Execution document takes [789]\d\d KB of the 1,000 KB storage has for each document, even compressed\./.test(flat(await box.innerText())), 'a warning from 70%: ' + flat(await box.innerText()).slice(0, 140));
+    T.eq('/health names it', (await broker.api('/health', { token: null })).body.storage.near, [ID]);
+    T.eq('no errors', clean(q), []);
+  } finally { await q.close(); }
 });
 
 add('Rehearsal on the real snapshot (mapped/)', async () => {

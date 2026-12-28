@@ -3,7 +3,8 @@ Broker GET /analysis — the read-through route serving the analysis portal's in
 
 Why read-through and not the authoritative _CACHE: that cache is correct only because the
 broker is the sole writer of /state/ documents. The portal writes the index bin from outside,
-so caching it authoritatively would pin stale metrics. /roster is uncached for the same reason.
+so caching it authoritatively would pin stale metrics. (/roster answers from a list it keeps and reads
+the users bin again behind it after five minutes: auth_store.Users.near.)
 
 Driven by calling the real route function with a stubbed _jsonbin_get, so the TTL, the stale
 fallback and the envelope unwrapping are all exercised without network.
@@ -235,7 +236,7 @@ bp._ANALYSIS_MAX_BYTES = was
 # ---- the route is registered on the router --------------------------------
 paths = {getattr(r, "path", None) for r in bp.state_router.routes}
 ok("/analysis" in paths, "GET /analysis is registered on the state router")
-ok("/roster" in paths, "...alongside /roster, its uncached structural twin")
+ok("/roster" in paths, "...alongside /roster, its structural twin")
 route = next(r for r in bp.state_router.routes if getattr(r, "path", None) == "/analysis")
 ok(any(getattr(d, "dependency", None) is bp.require_token for d in route.dependencies),
    "GET /analysis requires the broker token (test_auth_gate.py drives that over HTTP)")

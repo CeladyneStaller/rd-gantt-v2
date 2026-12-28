@@ -91,6 +91,9 @@ it. The runtime compiles the template once and re-renders it with the object `re
 - **Conditions**: `<sc-if value="{{x.open}}" hint-placeholder-val="{{false}}"> ... </sc-if>` renders
   children only when truthy (children are not evaluated otherwise). No else: use a second sc-if with
   `{{!x.open}}`. Both hint attributes are required.
+- **Spaces** (December 27): on the pages, the lines and indentation between two tags are left out. Where two words, chips or
+  buttons in a row need a space between them, write it on a line: `</b> <span …`, or first inside the condition,
+  `<sc-if …> <span class="tag">`. In a flex or a grid it makes no difference: use its `gap`.
 - **No** script-built UI (no innerHTML, no document.createElement, no React elements in holes), no
   global key or click listeners (no `window.addEventListener`), no window globals, no `<p>` (use
   `<div>`), no `<button>`/`<a>` inside another `<button>`/`<a>`, no inputs inside buttons, no nested
@@ -196,10 +199,23 @@ MODS.kr = {
     the same map object then, and the memo hangs off it. Event handlers work everything out, as before. A score is
     kept per KPI list, so score against a list kept with `C.keep` (or the engine map's own), not one built afresh
     each drawing.
+  - The page behind (December 27, claude/efficiency-audit.md E-3): `<main … data-keep="{{ui.page}}">` in each shell. A change of
+    only what is around the page (`AROUND` in kit/core.js: messages, tips, a question, the loading card, the words by Save)
+    or of the draft in an open panel leaves the page as it was drawn. Any other `C.setState`, a change in the data, a document's
+    new version on the broker and the next minute draw all of it again, so a new state needs nothing. Three rules follow. What
+    the page shows must come from `C.state`, `C.D` or the clock's minute, never from a field set on `C` alone. A highlight that
+    ends by itself needs a `C.later` that clears it. And what the page asks for as it is drawn (a request, a timer) is asked
+    only when it is drawn: tie it to something in this list, as mods/act does with a document's version. The driver looks for
+    all three in every drawing the pages would have skipped (§8).
+  - Rows off the screen (December 27): the Gantt's and My Projects' rows have `content-visibility:auto`, so the browser lays
+    out and paints those near the screen only. Such a row clips what runs past its box: give it its height, let one with an
+    open `.pop` out of it (`:has(.pop)`), and read words off the screen with `textContent` in a browser test, not `innerText`.
   - `C.now()` simulated clock (ms); `C.today()` day number;
     `C.later(fn, ms)` timers; `C.isRo()`; `C.guard()` (toast + false in read-only);
     `C.handoff(p)` / `C.takeHandoff(app)`.
 - `F` formatting: `F.day(d)` "Oct 13", `F.dayY(d)` "Oct 13, 2026", `F.iso(d)`, `F.fromIso(s)`,
+  `F.digits(v, most, least)` "1,234.5" (every number the page writes: one formatter kept for each kind; `toLocaleString`
+  makes a new one at each call),
   `F.rel(d, today)` "in 3 days", `F.q('2026Q4')` "Q4 2026", `F.qRange(q)`, `F.n(v)`, `F.u(v, unit)`
   "1.84 V", `F.score(s)` "73"/"—", `F.pct`, `F.plural(n,'gate')`, `F.list([...])`, `F.ago(ms, now)`,
   `F.stamp(ms)`, `F.name(email)`, `F.first(email)`, `F.initials(email)`, `F.people(emails)`,
@@ -398,6 +414,11 @@ mode must keep working) and prefix its classes with the module name (`.kr-row`, 
    presses the newest one's Undo. `node test/run_all.js --undo` takes back every one of them on the spot, with nothing
    changed since and with something new beside it, and fails when a document isn't, to the letter, as it was. Run it when
    you add a delete or a drag.
+
+8. Every drawing a page would skip (§4, the page behind) is compared with the one that would still stand (December 27): the
+   driver looks at each, one assertion per suite run, "page left alone", and names the view whose words would be old, or that
+   would have started a timer or a request. `test/runtime.js` holds the pages' framework to what the template says, and to the
+   driver's own reading of it, on every board.
 
 ```js
 const { Sim, done } = require('./dc');

@@ -292,8 +292,8 @@ step('every division\'s documents load, and nothing is written on load', async (
   const gets = B.gets();
   s.eq('roster, then the portfolio', gets.slice(0, 2), ['/roster', '/state/portfolio']);
   s.eq('then each division\'s execution document and each R&D division\'s spec', gets.slice(2).filter((g) => /^\/state\//.test(g)).sort(), DOCS.map((id) => '/state/' + id).sort());
-  s.eq('beside them the scores of the nights before (December 23) and, once they are in, how the backups stand (for the CTO and the CEO) and the person\'s own view settings', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/scores', '/backups', '/prefs/corey%40celadyne.com']);
-  s.eq('settings last', gets[gets.length - 1], '/prefs/corey%40celadyne.com');
+  s.eq('beside them the person\'s own view settings (with the plan since December 27), the scores of the nights before (December 23) and, once they are in, how the backups stand (for the CTO and the CEO)', gets.filter((g) => !/^\/state\/|^\/roster$/.test(g)), ['/prefs/corey%40celadyne.com', '/scores', '/backups']);
+  s.eq('the backups last: nothing waits for them', gets[gets.length - 1], '/backups');
   s.ok(gets.indexOf('/state/gantt-view') < 0, 'gantt-view is never read');
   s.ok(gets.indexOf('/state/SPEC-DIV-BD') < 0 && gets.indexOf('/state/SPEC-DIV-PT') < 0, 'business divisions have no spec to read');
   s.eq('the stored token on every call', B.log.every((r) => r.auth === 'Bearer ' + TOKEN), true);
@@ -835,7 +835,7 @@ step('the plan lock: deleting a locked objective PUTs the portfolio (gone, and t
   s.eq('a reason first: nothing deleted, nothing written', [!!obj(s.c.D.portfolio, EL1), B.puts().length], [true, 0]);
   s.type('Why it’s deleted', 'Tera cancelled the program', { within: 'Editor' });
   s.click('Delete objective', { within: 'Editor' });
-  s.ok(hasToast(s, 'Objective deleted. Recorded as v4, Deleted, in Plan locks on the Overview.'), 'deleted, and says where it’s recorded');
+  s.ok(/^“.*” deleted, with its .*\. Recorded as v4, Deleted, in Plan locks on the Overview\.$/.test(s.toasts().slice(-1)[0]), 'deleted, and says where it’s recorded: ' + s.toasts());
   await settle(s, 800);
   s.eq('the portfolio and Electrolyzer’s document, by calm-2', B.puts().map((r) => [r.path, r.status, r.client]).sort(), [['/state/EXEC-DIV-EL', 200, 'calm-2'], ['/state/portfolio', 200, 'calm-2']]);
   const P1 = B.docs.portfolio.doc;
@@ -1110,7 +1110,7 @@ step('no portfolio yet: the CTO starts the plan; it is PUT with If-Match "0"', a
     s.eq('an empty plan, loaded', [s.c.state.pl_load.loaded, s.vals.sh.ready, s.c.ctx.ro], [true, true, false]);
     if (s.c.state.pl_load.phase === 'noportfolio') s.expect('There is no plan on the broker yet. Your first change creates it.');
     s.expect('No divisions yet. Add one in the Structure tab to begin.');
-    s.eq('no division documents to read; the Orders document is still asked for (read only); then how the backups stand and the person\'s settings', B.gets(), ['/roster', '/state/portfolio', '/scores', '/state/orders', '/backups', '/prefs/corey%40celadyne.com']);
+    s.eq('no division documents to read; the Orders document is still asked for (read only), and the person\'s settings; then how the backups stand', B.gets(), ['/roster', '/state/portfolio', '/prefs/corey%40celadyne.com', '/scores', '/state/orders', '/backups']);
     await settle(s, 3000);
     s.eq('nothing written until a change', B.puts().length, 0);
     go(s, 'Structure');
@@ -1320,6 +1320,16 @@ async function bakCopy(o, B) {
   return s;
 }
 
+step('the backups: asked after every load, and the page is drawn for them only where they show (December 27)', async () => {
+  const s = await boot({ broker: keeps(broker()), hub: hub('corey@celadyne.com', 'cto') }), n = BAKS(s).length, rev = s.c.state.rev;
+  const go = async () => { s.ns.BAK.check(s.c); await settle(s); };
+  await go();
+  s.eq('nothing to say on the Overview: read, not drawn', [BAKS(s).length, s.c._bak.list.st, s.c.state.rev], [n + 1, 'ok', rev]);
+  s.c.openSheet('shell.settings', {}, {}); s.render(); await go();
+  s.ok(s.c.state.rev > rev && /^Backups Last night’s backup is in/.test(bakSaid(s)), 'in Settings: drawn: ' + String(bakSaid(s)).slice(0, 60));
+  s.click('key:bak.open'); await settle(s); const r1 = s.c.state.rev; await go();
+  s.eq('and in the list, which alone asks', s.c.state.rev, r1 + 1);
+});
 step('the backups: only the CTO’s and the CEO’s pages ask, with their Hub sign-in once the Hub gives one', async () => {
   const who = async (email, role, token) => { const B = keeps(broker()), h = JSON.parse(hub(email, role)); if (token) h.token = token; const s = await boot({ broker: B, hub: JSON.stringify(h) }); s.click('key:plan.settings'); await settle(s); return s; };
   let s = await who('dana@celadyne.com', 'ceo', 'hub1.abc.def');

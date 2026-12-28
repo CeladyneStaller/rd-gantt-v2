@@ -42,6 +42,7 @@ external lock.
 """
 
 import base64
+import gzip
 import hashlib
 import hmac
 import json
@@ -57,7 +58,7 @@ import zlib
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -65,6 +66,22 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 _log = logging.getLogger("uvicorn.error")
+
+
+class SafeJSON(JSONResponse):
+    """An answer as FastAPI writes it, except that one holding half an emoji goes out escaped. A page can cut an emoji in
+    two when it shortens a text; UTF-8 has no bytes for a half, so the answer was a 500, and a document with one in it
+    could be saved but never opened again. broker.py makes this the app's own answer (December 27, 2026)."""
+
+    def render(self, content: Any) -> bytes:
+        return _utf8(content)
+
+
+def _utf8(v: Any) -> bytes:
+    try:
+        return json.dumps(v, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(v, allow_nan=False, separators=(",", ":")).encode("ascii")
 
 
 class _CorsSafeRoute(APIRoute):
@@ -149,9 +166,8 @@ def _require_current_client(client: Any) -> None:
 # GET /state/{id}/version into memory reads with no JSONBin traffic at all,
 # which is what makes Hub polling free.
 #
-# Scope matters: this does NOT cover the users bin behind /roster. The Hub writes
-# that bin (PINs, leadOf, configuredTiles), so the broker is NOT its only writer
-# and caching it would serve stale rosters. /roster reads through every time.
+# The users bin behind /roster is kept elsewhere, in auth_routes.USERS: since December 3, 2026 the broker is
+# that bin's one writer too (hub_routes.py), and what it writes is in there at once. See GET /roster.
 #
 # Only positive lookups are cached. A JSONBin FAILURE is not a lookup result at all:
 # it raises (502 to the caller) and leaves the cache untouched, so the next call
@@ -211,10 +227,91 @@ def _env_name(doc_id: str) -> str:
 BIN_FOR: Dict[str, Optional[str]] = {d: os.environ.get(_env_name(d)) for d in _DOC_IDS}
 
 
+# ---- the room a document has (December 27, 2026; E-1 of claude/efficiency-audit.md in the project docs) ----
+# JSONBin keeps a record of at most 1 MB (its API reference, "Create Bins"), and a division's document is one
+# record, rewritten whole at each save. Logic trees and closed quarters make it grow, and past the limit nothing in
+# that division could be saved any more. So a document that would take PACK_AT or more is stored packed: the wrapper
+# holds `packed` where its `doc` was, gzip in base64 as the Analysis Portal packs its own list, 5 to 9 times smaller
+# on November's four largest. It is unpacked as it is read, so nothing else here knows. A smaller document is stored
+# as it always was, so a broker from before this can still read it; one that meets a packed document answers 500 for
+# it, and writes nothing over it.
+ROOM = 1_000_000                 # bytes a record can take
+PACK_AT = 700_000                # a document that would take this many goes in packed
+NEAR = 700_000                   # from here, packed or not, /health and Planning's Settings say it is getting full
+_DOC_MAX = 128 * 1024 * 1024     # what unpacks past this isn't one of ours
+_SIZE: Dict[str, Tuple[int, int]] = {}      # doc id -> (the bytes it takes in storage, and as it is), once read or saved
+_REFUSED: Dict[str, Dict[str, Any]] = {}    # doc id -> the last save storage didn't take: {at, cause, bytes}, until one goes in
+
+
+def _stored_json(v: Any) -> bytes:
+    """JSON as it goes into storage: no spaces, and ASCII, since half an emoji has no UTF-8."""
+    return json.dumps(v, separators=(",", ":")).encode("ascii")
+
+
+def _unpack(packed: Any, most: int) -> Any:
+    """What a `packed` entry holds. Raises ValueError when it can't be read, or holds more than `most` bytes: what comes out
+    must never look empty."""
+    if not isinstance(packed, dict) or packed.get("encoding") != "gzip+base64":
+        raise ValueError("packed in a way this broker doesn't know")
+    try:
+        z = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        body = z.decompress(base64.b64decode(packed.get("data") or ""), most)
+    except (zlib.error, ValueError, TypeError) as e:
+        raise ValueError("what is packed can't be read") from e
+    if not z.eof:                    # its end wasn't reached: cut short, or more than `most`
+        raise ValueError("what is packed is cut short or too large")
+    return json.loads(body)
+
+
+def _to_store(wrapped: Dict[str, Any]) -> Tuple[Dict[str, Any], Tuple[int, int]]:
+    """(the record a wrapper goes into storage as, (the bytes that takes, the bytes it would take as it is))"""
+    plain = len(_stored_json(wrapped))
+    if plain < PACK_AT:
+        return wrapped, (plain, plain)
+    data = base64.b64encode(gzip.compress(_stored_json(wrapped["doc"]), 9, mtime=0)).decode("ascii")
+    record = {"version": wrapped["version"], "updatedAt": wrapped["updatedAt"],
+              "packed": {"encoding": "gzip+base64", "bytes": plain, "data": data}}
+    return record, (len(_stored_json(record)), plain)
+
+
+def _from_store(record: Dict[str, Any]) -> Tuple[Dict[str, Any], Tuple[int, int]]:
+    """A record as read -> (its wrapper, its sizes as _to_store gives them). Raises JSONBinError when its document can't be
+    unpacked."""
+    size, packed = len(_stored_json(record)), record.get("packed")
+    if packed is None:
+        return record, (size, size)
+    try:
+        doc = _unpack(packed, _DOC_MAX)
+    except ValueError as e:
+        raise JSONBinError(f"the packed document can't be opened: {e}") from e
+    plain = packed.get("bytes")
+    return ({"version": record["version"], "updatedAt": record.get("updatedAt"), "doc": doc},
+            (size, plain if isinstance(plain, int) else size))
+
+
+def storage_health() -> Dict[str, Any]:
+    """For /health: the bytes each document read or saved since the start takes in storage, those close to what a record
+    holds, and those whose last save storage didn't take."""
+    size = dict(_SIZE)
+    return {"limit": ROOM, "docs": {n: b for n, (b, _) in sorted(size.items(), key=lambda x: -x[1][0])},
+            "near": sorted(n for n, (b, _) in size.items() if b >= NEAR), "refused": sorted(_REFUSED)}
+
+
 class JSONBinError(Exception):
     """JSONBin gave no usable answer: an HTTP error other than a read's 404, a timeout, a refused or dropped
     connection, or a body that is not JSON. Deliberately NOT the same thing as "missing". The message names
-    the failure only — never a URL, bin id or key."""
+    the failure only — never a URL, bin id or key. `code`: the HTTP status, when it answered with one."""
+
+    def __init__(self, message: str = "", code: Optional[int] = None):
+        super().__init__(message)
+        self.code = code
+
+
+def _turned_away(e: BaseException) -> bool:
+    """JSONBin refused this for what it is (too large, not allowed, over the plan), so the same again won't go in either.
+    Not for a timeout, a 5xx or its rate limit, which pass."""
+    code = getattr(e, "code", None)
+    return isinstance(code, int) and 400 <= code < 500 and code not in (408, 429)
 
 
 def _jsonbin_cause(e: BaseException) -> str:
@@ -243,7 +340,7 @@ def _jsonbin_get(bin_id: str) -> Optional[Dict[str, Any]]:
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
-        raise JSONBinError(_jsonbin_cause(e)) from e
+        raise JSONBinError(_jsonbin_cause(e), e.code) from e
     except Exception as e:  # noqa: BLE001 — URLError, socket timeout, reset mid-read, TLS failure, ...
         raise JSONBinError(_jsonbin_cause(e)) from e
     try:
@@ -256,23 +353,22 @@ def _jsonbin_put(bin_id: str, payload: Dict[str, Any]) -> None:
     # The update PUT carries ONLY content-type + key — never X-Bin-Private (that
     # would spawn a new bin). JSONBin update versioning is off by default, so this
     # overwrites the bin in place. Any failure raises JSONBinError.
-    data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
-        f"{_JSONBIN}/{bin_id}", data=data, method="PUT",
+        f"{_JSONBIN}/{bin_id}", data=_stored_json(payload), method="PUT",
         headers={"Content-Type": "application/json", "X-Master-Key": _KEY or "", "User-Agent": _UA},
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             resp.read()
     except Exception as e:  # noqa: BLE001
-        raise JSONBinError(_jsonbin_cause(e)) from e
+        raise JSONBinError(_jsonbin_cause(e), getattr(e, "code", None)) from e
 
 
-def _storage_502(doc_id: str, e: BaseException, reason: str, message: str) -> HTTPException:
+def _storage_502(doc_id: str, e: BaseException, reason: str, message: str, **more: Any) -> HTTPException:
     # HTTPException, not a bare raise: it is answered inside CORSMiddleware, so the browser can read it.
     _log.warning("broker: %s for doc '%s': %s", reason, doc_id, _jsonbin_cause(e))
-    return HTTPException(status_code=502, detail={"reason": reason, "doc": doc_id,
-                                                  "cause": _jsonbin_cause(e), "message": message})
+    return HTTPException(status_code=502, detail=dict({"reason": reason, "doc": doc_id,
+                                                       "cause": _jsonbin_cause(e), "message": message}, **more))
 
 
 def _load_raw(doc_id: str, for_write: bool = False) -> Optional[Dict[str, Any]]:
@@ -300,6 +396,8 @@ def _load_raw(doc_id: str, for_write: bool = False) -> Optional[Dict[str, Any]]:
             resp = _jsonbin_get(bin_id)
             if resp is not None and not (isinstance(resp, dict) and "record" in resp):
                 raise JSONBinError("JSONBin answered without a record")
+            record = resp["record"] if resp is not None else None      # the stored payload, under "record"
+            held = _from_store(record) if isinstance(record, dict) and "version" in record else None
         except Exception as e:  # noqa: BLE001 — anything but a clean answer or a 404 is a failure
             raise _storage_502(
                 doc_id, e, "storage unavailable",
@@ -307,13 +405,10 @@ def _load_raw(doc_id: str, for_write: bool = False) -> Optional[Dict[str, Any]]:
                 if for_write else
                 "Could not load this document from storage. Nothing was changed; try again in a moment.",
             ) from e
-        if resp is None:
-            return None                  # JSONBin 404: genuinely missing; uncached, so it retries next call
-        record = resp.get("record")      # JSONBin returns the stored payload under "record"
-        if not (isinstance(record, dict) and "version" in record):
-            return None                  # a fresh bin with no wrapper yet: reads as version 0
-        _CACHE[doc_id] = record
-        return record
+        if held is None:
+            return None                  # JSONBin's 404, or a fresh bin with no wrapper yet: uncached, so it is asked again
+        _CACHE[doc_id], _SIZE[doc_id] = held
+        return held[0]
 
 
 def _save_raw(doc_id: str, wrapped: Dict[str, Any]) -> None:
@@ -327,18 +422,22 @@ def _save_raw(doc_id: str, wrapped: Dict[str, Any]) -> None:
             detail=(f"no bin id configured for doc '{doc_id}' — set env var {_env_name(doc_id)}"
                     + (" (and add the division to UNIFIED_DIVISIONS or BIZ_DIVISIONS)" if division else "")),
         )
+    record, size = _to_store(wrapped)
     try:
-        _jsonbin_put(bin_id, wrapped)
+        _jsonbin_put(bin_id, record)
     except Exception as e:  # noqa: BLE001
         # The cache keeps the last write JSONBin CONFIRMED, so readers are still served and the client's
         # retry (same etag) goes through. If this write did land despite the error, that retry rewrites the
         # same version number with the client's current doc.
-        raise _storage_502(doc_id, e, "storage write failed",
-                           "Storage did not confirm the save. Try again in a moment.") from e
+        _REFUSED[doc_id] = {"at": time.time(), "cause": _jsonbin_cause(e), "bytes": size[0]}
+        # refused: the same again won't go in either; bytes, limit: so the page can say when it is for its size
+        raise _storage_502(doc_id, e, "storage write failed", "Storage did not confirm the save. Try again in a moment.",
+                           refused=_turned_away(e), bytes=size[0], limit=ROOM) from e
     # Our write is now the truth; refresh the cache rather than invalidating it,
     # so the next reader is served from memory instead of re-fetching what we
     # just sent.
-    _CACHE[doc_id] = wrapped
+    _CACHE[doc_id], _SIZE[doc_id] = wrapped, size
+    _REFUSED.pop(doc_id, None)
 
 
 # ---- helpers ---------------------------------------------------------------
@@ -403,11 +502,14 @@ def after_save(doc_id: str, old: Any, new: Any) -> None:
 # here would give one fact two homes.
 #
 # This route is read-only. The users bin's one writer is the Hub's own routes (hub_routes.py, December 3, 2026),
-# which change it for the Hub's sign-in, settings and admin screens.
+# which change it for the Hub's sign-in, settings and admin screens. So the list those routes keep is the list
+# (auth_routes.USERS), and it is answered from there at once (December 27, 2026): every page opened used to wait
+# for JSONBin here, for names it nearly always had. activity_routes.py puts it in as the app starts.
 # ---------------------------------------------------------------------------
 ROSTER_FIELDS = ("email", "name", "orgRole", "leadOf", "leadUnits", "leadDivisions", "disabled")
 USERS_BIN = os.environ.get("USERS_BIN")
 ANALYSIS_INDEX_BIN = os.environ.get("ANALYSIS_INDEX_BIN")
+ROSTER: Any = None                         # () -> the users' records as kept; None: read the bin itself, as before
 
 def _project_user(u: Dict[str, Any]) -> Dict[str, Any]:
     out = {
@@ -434,6 +536,13 @@ def get_roster():
     """Users for the objective-owner picker. Never emits credential material."""
     if not USERS_BIN:
         raise HTTPException(status_code=503, detail="USERS_BIN is not configured")
+    if ROSTER is not None:
+        try:
+            users = ROSTER()
+        except Exception as e:  # noqa: BLE001 — nothing kept, and it can't be read: a 502, never an empty roster
+            why = str(e) if type(e) is RuntimeError else _jsonbin_cause(e)       # its own words: a bin without a list of users
+            raise HTTPException(status_code=502, detail=f"users bin unavailable ({why})") from e
+        return {"users": [_project_user(u) for u in users if u.get("email")]}
     try:
         raw = _jsonbin_get(USERS_BIN)
     except Exception as e:  # noqa: BLE001 — a failed read is a 502, never an empty roster
@@ -450,7 +559,7 @@ def get_roster():
 # READ-THROUGH, NOT _CACHE. The authoritative cache above is correct only because
 # this broker is the sole writer of those documents. The analysis portal writes
 # this bin from outside, so caching it authoritatively would serve stale metrics
-# forever. Same reasoning as /roster, which is uncached for the same reason.
+# forever.
 #
 # A short TTL still absorbs the burst of reads a picker generates while someone
 # types in the search box, without pinning a stale index.
@@ -474,13 +583,7 @@ _analysis_lock = threading.Lock()
 def _analysis_unpack(packed: Any) -> List[Any]:
     """The entries in one packed entry. Raises when they can't be read: a list without them would
     look like a portal that lost its samples."""
-    if not isinstance(packed, dict) or packed.get("encoding") != "gzip+base64":
-        raise ValueError("the portal's packed list has an encoding this broker doesn't know")
-    z = zlib.decompressobj(16 + zlib.MAX_WBITS)
-    body = z.decompress(base64.b64decode(packed.get("data") or ""), _ANALYSIS_MAX_BYTES)
-    if z.unconsumed_tail or not z.eof:
-        raise ValueError("the portal's packed list is cut short or too large")
-    held = json.loads(body)
+    held = _unpack(packed, _ANALYSIS_MAX_BYTES)
     if not isinstance(held, list):
         raise ValueError("the portal's packed list isn't a list")
     return held
@@ -851,13 +954,51 @@ def get_version(doc_id: str):
     return _version_payload(doc_id, wrapped)
 
 
+# A document's answer as a browser gets it is written out and compressed once for each version, and kept: 28 ms for the
+# largest document in November's copy, for every page opened (December 27, 2026). doc id -> (the wrapper it is of, the
+# answer compressed; None when it is too small to gain, as GZipMiddleware has it in broker.py, which leaves what is
+# compressed already alone)
+_ANSWERS: Dict[str, Tuple[Dict[str, Any], Optional[bytes]]] = {}
+
+
+def _state_body(doc_id: str, wrapped: Dict[str, Any]) -> bytes:
+    return _utf8({**_version_payload(doc_id, wrapped), "doc": wrapped["doc"]})
+
+
 @state_router.get("/state/{doc_id}", dependencies=[Depends(require_token)])
-def get_state(doc_id: str, response: Response):
+def get_state(doc_id: str, request: Request):
     wrapped = _load_raw(doc_id)          # cache hit: no lock, no network; JSONBin failure: 502
     if wrapped is None:
         raise HTTPException(status_code=404, detail="document not found")
-    response.headers["ETag"] = _etag_for(wrapped["version"], doc_id)
-    return {**_version_payload(doc_id, wrapped), "doc": wrapped["doc"]}
+    headers = {"ETag": _etag_for(wrapped["version"], doc_id)}
+    if "gzip" not in (request.headers.get("accept-encoding") or ""):
+        return Response(_state_body(doc_id, wrapped), media_type="application/json", headers=headers)
+    kept = _ANSWERS.get(doc_id)
+    if kept is None or kept[0] is not wrapped:
+        body = _state_body(doc_id, wrapped)
+        kept = (wrapped, gzip.compress(body, 6, mtime=0) if len(body) >= 1024 else None)
+        _ANSWERS[doc_id] = kept
+    if kept[1] is None:
+        return Response(_state_body(doc_id, wrapped), media_type="application/json", headers=headers)
+    return Response(kept[1], media_type="application/json",
+                    headers={**headers, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+
+
+@state_router.get("/storage", dependencies=[Depends(require_token)])
+def get_storage():
+    """How much room each document has left (Planning's Settings): the bytes it takes in storage, what it would take as it
+    is, and the last save storage didn't take, if none has gone in since."""
+    docs = []
+    for n in [n for n in _DOC_IDS if BIN_FOR.get(n)]:
+        try:
+            if _load_raw(n) is None:
+                continue                 # nobody has saved it yet
+        except HTTPException:
+            docs.append({"name": n, "away": True})
+            continue
+        size = _SIZE.get(n) or (0, 0)
+        docs.append({"name": n, "bytes": size[0], "plain": size[1], "refused": _REFUSED.get(n)})
+    return {"ok": True, "limit": ROOM, "near": NEAR, "packAt": PACK_AT, "docs": docs}
 
 
 @state_router.put("/state/{doc_id}", dependencies=[Depends(require_token)])
@@ -941,8 +1082,11 @@ if __name__ == "__main__":
     BIN_FOR["portfolio"] = "bin_pf"
     BIN_FOR["EXEC-DIV-FC"] = "bin_fc"
 
-    class _Resp:
+    class _Resp:                                   # stands for the response a PUT sets headers on, and a GET's request
         def __init__(self): self.headers = {}
+
+    def _doc(doc_id):
+        return json.loads(get_state(doc_id, _Resp()).body)["doc"]
 
     ok = lambda m: print("  ok   " + m)
 
@@ -994,7 +1138,7 @@ if __name__ == "__main__":
 
     # Reads reflect our own writes immediately (cache refreshed, not invalidated).
     put_state("EXEC-DIV-FC", StatePut(doc={"keyResults": ["kr1"]}, client="calm-1"), _Resp(), if_match="7")
-    assert get_state("EXEC-DIV-FC", _Resp())["doc"] == {"keyResults": ["kr1"]}
+    assert _doc("EXEC-DIV-FC") == {"keyResults": ["kr1"]}
     assert get_version("EXEC-DIV-FC")["version"] == 8
     ok("write refreshes cache (read-after-write is current)")
 
@@ -1039,6 +1183,16 @@ if __name__ == "__main__":
     _fail["put"] = False
     assert get_version("EXEC-DIV-FC")["version"] == 8, "a failed write must not advance the cached version"
     ok("JSONBin write failure -> 502, cache keeps the last confirmed write")
+
+    # --- a large document is stored packed, and reads back the same -------------
+    _big = {"keyResults": [{"id": f"KR-{i}", "statement": f"Validate step {i}"} for i in range(16000)]}
+    put_state("EXEC-DIV-FC", StatePut(doc=_big, client="calm-2"), _Resp(), if_match="8")
+    assert "doc" not in _bins["bin_fc"] and _SIZE["EXEC-DIV-FC"][0] < PACK_AT <= _SIZE["EXEC-DIV-FC"][1]
+    _CACHE.pop("EXEC-DIV-FC")                           # as after a deploy: read from storage again
+    assert _doc("EXEC-DIV-FC") == _big and get_version("EXEC-DIV-FC")["version"] == 9
+    put_state("EXEC-DIV-FC", StatePut(doc={"keyResults": []}, client="calm-2"), _Resp(), if_match="9")
+    assert _bins["bin_fc"]["doc"] == {"keyResults": []}, "small again: stored as it is"
+    ok("a document of 700 KB or more is stored packed, reads back the same, and goes in plain once it is small again")
 
     # --- the client gate: only current front-ends may write --------------------
     for bad in (None, "", "rd-gantt", 1):

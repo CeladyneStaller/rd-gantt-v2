@@ -84,7 +84,7 @@ function oaVal(e) { return e && e.target && e.target.value != null ? String(e.ta
 function oaChecked(e, dflt) { return e && e.target && typeof e.target.checked === 'boolean' ? e.target.checked : !!dflt; }
 function oaN(x, dp) {
   if (x == null || !isFinite(x)) return '—';
-  return Number(x).toLocaleString('en-US', { maximumFractionDigits: dp == null ? 2 : dp });
+  return F.digits(Number(x), dp == null ? 2 : dp);
 }
 function oaQty(q, unit) {
   const u = q === 1 && OA_ONE[unit] ? OA_ONE[unit] : unit || '';

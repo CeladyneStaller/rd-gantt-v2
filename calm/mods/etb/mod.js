@@ -1319,12 +1319,13 @@ const ETB = (function () {
     return out;
   };
   E.deleteTree = function (C, ctx, tid) {
+    const e = E.trees(C, ctx).list.find((x) => x.tid === tid), n = E.treeImpact(C, ctx, tid).experiments;
     return C.mutate((D) => {
       const b = container(D, ctx, false); if (!b || b.trees.length <= 1) return false;
       const keep = b.trees.filter((t) => t.tid !== tid); if (keep.length === b.trees.length) return false;
       if (b.activeTid === tid) b.activeTid = keep[0].tid;
       b.trees = keep;
-    }, { msg: 'Logic tree deleted.' });
+    }, UNDO.gone(UNDO.q((e && e.name) || 'Tree'), UNDO.its([[n, 'experiment']])));
   };
 
   /* open an experiment: the read-only detail view when it has an outcome, otherwise the editor */
@@ -2121,8 +2122,15 @@ const ETB = (function () {
     const reach = X.computeReachability(view)[expId];
     const krs = exp.key_reads || [];
     const unitOf = (k) => E.krUnit(C, ctx, k), nameOf = (k) => X.shortRead({ name: E.krName(C, ctx, k) });
+    /* what goes with a result, and with the experiment itself, in words; and whether a result anywhere leads to it, or another repeats it */
+    const its = (l) => (l.length ? 'its ' + F.list(l) : '');
+    const goesWith = (r) => { const n = ((r && r.criteria) || []).filter((c) => c && c.key_read_id).length, a = ((r && r.accomplishments) || []).length; return !r ? [] : [!n ? '' : n === 1 ? 'cell' : UNDO.n1(n, 'cell'), r.conclusion ? 'conclusion' : '', r.terminal || (r.next_experiment_ids || []).length ? 'next step' : '', !a ? '' : a === 1 ? 'stage-gate flag' : UNDO.n1(a, 'stage-gate flag')].filter(Boolean); };
+    const took = UNDO.its([[krs.length, 'key read'], [(exp.possible_results || []).length, 'result']]);
+    const named = Object.keys(view.experiments).some((id) => { const e = view.experiments[id]; return id !== expId && (e.repeat_of === expId || (e.possible_results || []).concat(e.actual_outcome || []).some((r) => (r.next_experiment_ids || []).indexOf(expId) >= 0)); });
     const menuMore = 'etb.more:' + expId, menuKpi = 'etb.kpi:' + expId;
     /* key reads, a row each */
+    /* how many results test a key read: the cells that go with it */
+    const cellsOf = (id) => (exp.possible_results || []).filter((r) => (r.criteria || []).some((c) => c && c.key_read_id === id)).length;
     const reads = krs.map((k) => {
       const li = E.linkInfo(C, ctx, k);
       const linked = !!k.source_kpi_gid;
@@ -2135,10 +2143,10 @@ const ETB = (function () {
         name: fld('krn' + k.id, k.name, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'name', v))),
         unit: fld('kru' + k.id, k.unit, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'unit', v))),
         aria: 'Key read ' + (li.name || k.id), removeAria: 'Remove the key read ' + (li.name || 'without a name'),
-        remove: () => C.confirm({ title: 'Remove the key read “' + (li.name || k.id) + '”?', body: 'Results that test it lose that cell and are checked again.', ok: 'Remove key read', danger: true,
-          onOk: () => edit((t) => { const e = t.experiments[expId]; (e.possible_results || []).forEach((r) => { if (Array.isArray(r.criteria)) r.criteria = r.criteria.filter((c) => !c || c.key_read_id !== k.id); }); X.removeKeyRead(t, expId, k.id); X.markOverride(e, 'possible_results'); }, { msg: 'Key read removed.' }) }),
+        remove: () => UNDO.ask(C, !cellsOf(k.id), { title: 'Remove the key read “' + (li.name || k.id) + '”?', body: 'Results that test it lose that cell and are checked again. ' + UNDO.SAY, ok: 'Remove key read', danger: true,
+          onOk: () => edit((t) => { const e = t.experiments[expId]; (e.possible_results || []).forEach((r) => { if (Array.isArray(r.criteria)) r.criteria = r.criteria.filter((c) => !c || c.key_read_id !== k.id); }); X.removeKeyRead(t, expId, k.id); X.markOverride(e, 'possible_results'); }, UNDO.gone(UNDO.q(li.name || k.id), UNDO.its([[cellsOf(k.id), 'cell']]), '', 'removed')) }),
         canUnlink: linked && canEdit,
-        unlink: () => edit((t) => { const e = t.experiments[expId]; const kk = (e.key_reads || []).find((x) => x.id === k.id); if (!kk) return false; kk.name = li.name || kk.name || ''; kk.unit = li.unit || kk.unit || ''; delete kk.source_kpi_gid; X.markOverride(e, 'key_reads'); }, { msg: 'Key read unlinked. It keeps its name and unit; its readings no longer come from the KPI.' }),
+        unlink: () => edit((t) => { const e = t.experiments[expId]; const kk = (e.key_reads || []).find((x) => x.id === k.id); if (!kk) return false; kk.name = li.name || kk.name || ''; kk.unit = li.unit || kk.unit || ''; delete kk.source_kpi_gid; X.markOverride(e, 'key_reads'); }, { msg: UNDO.q(li.name || k.id) + ' unlinked. It keeps its name and unit; its readings no longer come from the KPI.', undo: { back: UNDO.q(li.name || k.id) + ' reads its KPI again.' } }),
         dir: E.sel(k.direction || '>=', DIRS_APP, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'direction', v))),
         isRange: EXEC && isRange,
         crit: fld('krc' + k.id, k.critical_value, (v) => edit((t) => X.setKeyReadField(t, expId, k.id, 'critical_value', v))),
@@ -2196,12 +2204,12 @@ const ETB = (function () {
             text: (realized ? 'Cleared ' : 'Clears ') + (gl || 'a stage-gate'), cls: 'tag etb-wacc' + (realized ? ' etb-tag-ok' : ''),
             legacy: !a.gate_id && !!a.label, legacyTitle: 'Was “' + (a.label || '') + '”: pick the matching stage-gate to link it.',
             sel: E.sel(a.gate_id || '', gopts, (gid) => edit((t) => { const gg = gates.find((x) => x.id === gid); X.setAccomplishmentField(t, expId, rid, a.id, 'gate_id', gid || null); X.setAccomplishmentField(t, expId, rid, a.id, 'label', gg ? (gg.name || gg.id) : ''); })),
-            rm: () => edit((t) => X.removeAccomplishment(t, expId, rid, a.id), { msg: 'Stage-gate flag removed.' }), rmAria: 'Stop ' + (r.label || 'this result') + ' clearing ' + (gl || 'this stage-gate')
+            rm: () => edit((t) => X.removeAccomplishment(t, expId, rid, a.id), gl ? { msg: UNDO.q(r.label || rid) + ' no longer clears ' + gl + '.', undo: { back: UNDO.q(r.label || rid) + ' clears ' + gl + ' again.' } } : UNDO.gone('Stage-gate flag', '', '', 'removed')), rmAria: 'Stop ' + (r.label || 'this result') + ' clearing ' + (gl || 'this stage-gate')
           };
         }),
         addAcc: () => edit((t) => X.addAccomplishment(t, expId, rid)),
         lead: lead,
-        remove: () => C.confirm({ title: 'Remove the result “' + (r.label || rid) + '”?', body: (observed ? 'It is the recorded outcome, so that outcome is cleared too. ' : '') + 'Its cells, conclusion and next step go with it.', ok: 'Remove result', danger: true, onOk: () => edit((t) => X.removeResult(t, expId, rid), { msg: 'Result removed.' }) }),
+        remove: () => UNDO.ask(C, !goesWith(r).length && !observed, { title: 'Remove the result “' + (r.label || rid) + '”?', body: (observed ? 'It is the recorded outcome, so that outcome is cleared too. ' : '') + 'Its cells, conclusion and next step go with it. ' + UNDO.SAY, ok: 'Remove result', danger: true, onOk: () => edit((t) => X.removeResult(t, expId, rid), UNDO.gone(UNDO.q(r.label || rid), its(goesWith(r).concat(observed ? ['recorded outcome'] : [])), '', 'removed')) }),
         removeAria: 'Remove the result ' + (r.label || 'without a name')
       };
     });
@@ -2222,10 +2230,10 @@ const ETB = (function () {
       fix: (o) => {
         if (o.fix.kind === 'narrow') { edit((t) => X.setCell(t, expId, o.fix.resultId, o.fix.krId, o.fix.cell, { user: user }), { msg: 'Narrowed, so only one result matches.' }); return; }
         const drop = (exp.possible_results || []).find((x) => x.id === o.fix.drop), keep = (exp.possible_results || []).find((x) => x.id === o.fix.keep);
-        C.confirm({ title: 'Make ' + (keep && keep.label ? '“' + keep.label + '”' : 'one result') + ' take both?', body: '“' + ((drop && drop.label) || o.fix.drop) + '” goes, with its conclusion and next step.', ok: 'Make them one', danger: true,
-          onOk: () => edit((t) => { Object.keys(o.fix.cells).forEach((krId) => X.setCell(t, expId, o.fix.keep, krId, o.fix.cells[krId], { user: user })); X.removeResult(t, expId, o.fix.drop); }, { msg: 'Made one result.' }) });
+        UNDO.ask(C, !goesWith(drop).filter((x) => !/cell/.test(x)).length, { title: 'Make ' + (keep && keep.label ? '“' + keep.label + '”' : 'one result') + ' take both?', body: '“' + ((drop && drop.label) || o.fix.drop) + '” goes, with its conclusion and next step. ' + UNDO.SAY, ok: 'Make them one', danger: true,
+          onOk: () => edit((t) => { Object.keys(o.fix.cells).forEach((krId) => X.setCell(t, expId, o.fix.keep, krId, o.fix.cells[krId], { user: user })); X.removeResult(t, expId, o.fix.drop); }, { msg: 'Made one result.', undo: { back: 'They are two results again.' } }) });
       },
-      clearOrphans: (rid) => edit((t) => { const e = t.experiments[expId]; const rr = (e.possible_results || []).find((x) => x.id === rid); if (!rr) return false; const ids = new Set((e.key_reads || []).map((k) => k.id)); rr.criteria = (rr.criteria || []).filter((c) => c && c.key_read_id && ids.has(c.key_read_id)); X.markOverride(e, 'possible_results'); }, { msg: 'Condition removed.' })
+      clearOrphans: (rid) => edit((t) => { const e = t.experiments[expId]; const rr = (e.possible_results || []).find((x) => x.id === rid); if (!rr) return false; const ids = new Set((e.key_reads || []).map((k) => k.id)); rr.criteria = (rr.criteria || []).filter((c) => c && c.key_read_id && ids.has(c.key_read_id)); X.markOverride(e, 'possible_results'); }, UNDO.gone('Condition', '', '', 'removed'))
     });
     /* an unanticipated or inconclusive outcome (recorded with Conclude…): its note, conclusion and what follows */
     const sent = ao && X.isSentinel(ao.result_id) ? ao : null;
@@ -2265,11 +2273,11 @@ const ETB = (function () {
       more: {
         open: moreOpen, toggle: () => C.setState({ menu: moreOpen ? '' : menuMore }),
         canClear: canEdit && !!ao,
-        clear: () => { C.setState({ menu: '' }); C.confirm({ title: 'Clear the recorded outcome?', body: 'The observed result, its recorded date and the measured values stored on ' + (exp.code || expId) + ' are removed. KPI readings already posted stay on their KPIs.', ok: 'Clear outcome', danger: true, onOk: () => edit((t) => { X.clearOutcome(t, expId); const e = t.experiments[expId]; if (e.status === 'complete') e.status = 'in_progress'; }, { msg: 'Recorded outcome cleared.' }) }); },
+        clear: () => { C.setState({ menu: '' }); C.confirm({ title: 'Clear the recorded outcome?', body: 'The observed result, its recorded date and the measured values stored on ' + (exp.code || expId) + ' are removed. KPI readings already posted stay on their KPIs. ' + UNDO.SAY, ok: 'Clear outcome', danger: true, onOk: () => edit((t) => { X.clearOutcome(t, expId); const e = t.experiments[expId]; if (e.status === 'complete') e.status = 'in_progress'; }, UNDO.gone((exp.code || expId) + '’s recorded outcome', '', '', 'cleared')) }); },
         rawLabel: dd.jsonOpen ? 'Hide raw JSON' : (canEdit ? 'Edit raw JSON' : 'Show raw JSON'),
         raw: () => { C.setState({ menu: '' }); E.viewDraft(C, { jsonOpen: !dd.jsonOpen, json: null, jsonMsg: '' }); },
         canDelete: canEdit,
-        del: () => { C.setState({ menu: '' }); C.confirm({ title: 'Delete ' + (exp.code || expId) + '?', body: (pe ? 'It follows ' + afterText + ', which is left not decided. ' : '') + 'Links to it from other results are cleared. This can’t be undone.', ok: 'Delete experiment', danger: true, onOk: () => { if (edit((t) => X.deleteExperiment(t, expId), { msg: 'Experiment deleted.' })) C.closeSheet(); } }); }
+        del: () => { C.setState({ menu: '' }); UNDO.ask(C, !took && !ao && !named, { title: 'Delete ' + (exp.code || expId) + '?', body: (pe ? 'It follows ' + afterText + ', which is left not decided. ' : '') + (took ? F.cap(took) + ' go with it. ' : '') + 'Links to it from other results are cleared. ' + UNDO.SAY, ok: 'Delete experiment', danger: true, onOk: () => { if (edit((t) => X.deleteExperiment(t, expId), UNDO.gone((exp.code || expId) + (exp.name ? ' ' + UNDO.q(exp.name) : ''), took, 'exp:' + ctx.objId + '|' + tid + '|' + expId))) C.closeSheet(); } }); }
       },
       name: fld('name', exp.name, (v) => edit((t) => X.setExperimentField(t, expId, 'name', v))),
       hyp: fld('hyp', exp.hypothesis, (v) => edit((t) => X.setExperimentField(t, expId, 'hypothesis', v)), { multi: true }),
@@ -2462,7 +2470,9 @@ const ETB = (function () {
       });
       if (!ok || !res) return;
       C.closeSheet();
-      C.setState({ etb_fresh: { key: ctx.objId + '|' + tid, ids: [res.id].concat(res.made.map((m) => m.id)), at: C.now() } });
+      const fresh = { key: ctx.objId + '|' + tid, ids: [res.id].concat(res.made.map((m) => m.id)), at: C.now() };
+      C.setState({ etb_fresh: fresh });
+      C.later(() => { if (C.state.etb_fresh === fresh) C.setState({ etb_fresh: null }); }, 15000);
       const made = res.made.map((m) => m.code);
       const withMade = made.length ? ', with ' + F.list(made) + ' to write' : '';
       C.toast(x.mode === 'edit' ? res.code + ' saved' + withMade + '.' : res.code + ' added' + (afterText ? ' after ' + afterText : '') + withMade + '.', 'ok');
@@ -2768,16 +2778,16 @@ const ETB = (function () {
       stored: 'Logic trees are saved with this objective in ' + (ctx.docKey || 'the division document') + ', like every other change. There is no separate storage to set up.',
       canClear: !C.isRo(),
       treeName: entry.name || 'this tree',
-      clearAll: () => C.confirm({
+      clearAll: () => UNDO.ask(C, !n, {
         title: 'Clear “' + (entry.name || 'this tree') + '”?',
-        body: 'All ' + F.plural(n, 'experiment') + ' in this logic tree are deleted and a blank tree is left in its place. This is saved right away and cannot be undone. Other logic trees on this objective are kept, and KPI readings already posted stay on their KPIs.',
+        body: 'All ' + F.plural(n, 'experiment') + ' in this logic tree are deleted and a blank tree is left in its place. This is saved right away. Other logic trees on this objective are kept, and KPI readings already posted stay on their KPIs. ' + UNDO.SAY,
         ok: 'Clear all data', danger: true,
         onOk: () => {
           const ok = E.edit(C, ctx, entry.virtual ? null : entry.tid, (t) => {
             const keep = { tid: t.tid, name: t.name, project_id: t.project_id || ctx.objId };
             Object.keys(t).forEach((k) => { delete t[k]; });
             Object.assign(t, X.emptyTree(ctx.objId + ':' + keep.tid), keep);
-          }, { msg: 'Cleared. A blank tree is ready.' });
+          }, n ? { msg: UNDO.q(entry.name || 'This tree') + ' cleared of its ' + UNDO.n1(n, 'experiment') + '. A blank tree is ready.', undo: { back: UNDO.q(entry.name || 'This tree') + ' is back, with its ' + UNDO.n1(n, 'experiment') + '.' } } : { msg: 'A blank tree is ready.' });
           if (ok) C.closeSheet();
         }
       })

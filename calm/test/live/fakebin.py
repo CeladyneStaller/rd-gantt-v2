@@ -23,7 +23,8 @@ JSONBin behaviour emulated
   POST   /v3/b                            creates a bin (X-Bin-Name), like create_bins.py
   DELETE /v3/b/<id>
   401 without the right X-Master-Key; 404 for an unknown bin; 400 for a PUT that is not
-  application/json, is empty, or is not strict JSON (NaN and Infinity are refused); 403
+  application/json, is empty, or is not strict JSON (NaN and Infinity are refused); 413 for one over
+  1,000,000 bytes (MAX_RECORD: what the plan in use takes for a record); 403
   "error code: 1010" for the default Python-urllib User-Agent (Cloudflare's block, the reason
   broker_patch.py sends its own UA).
 
@@ -53,6 +54,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 JSONBIN_HOST = "api.jsonbin.io"
+MAX_RECORD = 1_000_000
 _LOOPBACK = {"", "localhost", "127.0.0.1", "::1", "ip6-localhost", "ip6-loopback", "0.0.0.0", "::"}
 
 
@@ -325,6 +327,8 @@ class FakeJSONBin:
                 return 400, {"message": "You need to pass Content-Type set to application/json"}, {}
             if not body or not body.strip():
                 return 400, {"message": "Bin cannot be blank"}, {}
+            if len(body) > MAX_RECORD:
+                return 413, {"message": "Record is larger than your plan allows"}, {}
             try:
                 record = loads_strict(body)
             except ValueError:
@@ -349,6 +353,8 @@ class FakeJSONBin:
             return 400, {"message": "You need to pass Content-Type set to application/json"}, {}
         if not body or not body.strip():
             return 400, {"message": "Bin cannot be blank"}, {}
+        if len(body) > MAX_RECORD:
+            return 413, {"message": "Record is larger than your plan allows"}, {}
         try:
             record = loads_strict(body)
         except ValueError:
@@ -428,8 +434,8 @@ class Admin:
     def write_raw(self, name, data, **_):
         """Replace a bin's stored record out of band, exactly as given ({"record": ...}). The broker
         caches /state and /prefs documents authoritatively once read, so a broker that has read this one
-        will not see the change until a restart; /roster reads through and sees it at once, /analysis
-        after its 60 s TTL."""
+        will not see the change until a restart; /roster answers from what it keeps and reads the bin again
+        behind it after five minutes (auth_store.Users.near), /analysis after its 60 s TTL."""
         if "record" not in data:
             return 400, {"error": 'body must be {"record": <the raw bin content>}'}
         bin_id = self.store.resolve(name)

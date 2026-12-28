@@ -59,6 +59,7 @@ cd calm
 python build.py              # sample boards into out/ (with the sample data)
 node test/run_all.js         # every suite: "<N> calm assertions green"
 node test/run_all.js --rules # and every change they make put to the broker's rules (December 22); --undo: every delete taken back (December 25)
+node test/runtime.js out/Main.dc.html   # one suite alone; the boards are parsed once a day, into the temp folder (December 27)
 python standalone.py && node test/browser_small.js   # the pages from a phone's width to a laptop's, in Chromium (December 22)
 ```
 
@@ -69,6 +70,12 @@ a real broker on this machine are described in `test/live/README.md`.
 
 - The broker token comes from the Hub's links (`?token=`, then removed from the address bar) or Settings, and
   is kept in this browser as `rd_broker_token`. Every call sends it.
+- An app opened before in this browser asks for its documents beside the plan, by the names it had last time (December 27,
+  claude/efficiency-audit.md), and the loading card leaves as soon as the page is drawn. An open panel, a message or a tip
+  leaves the page behind it as it was drawn, and rows off the screen in the Gantt and My Projects wait until they come near.
+- A save the broker's storage didn't take (December 27) is not called offline: beside Save it says what happened, a message
+  stays with Try now, and the page sends the change again every 25 seconds. Planning's Settings shows the CTO and the CEO how
+  much room each document has (`mods/bak`; `broker/README.md`).
 - Saves are whole-document PUTs with `If-Match`, 0.7 s after the last change (2.5 s at most while typing),
   and carry `"client": "calm-2"`. The broker refuses saves from pages that don't (an old tab after an
   update) with 426, and the page asks to be reloaded.

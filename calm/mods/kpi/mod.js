@@ -80,7 +80,7 @@ const KPI = (function () {
     if (!isFinite(x)) return String(v);
     const a = Math.abs(x);
     if (a !== 0 && (a < 0.0001 || a >= 1e12)) return String(x);        // keep tiny / huge values exact
-    return x.toLocaleString('en-US', { maximumFractionDigits: 6 });
+    return F.digits(x, 6);
   }
   /* a statistic is shown to three decimals, a small one to three figures (F.stat); a single reading as entered */
   function fmtVal(v, isStat) {

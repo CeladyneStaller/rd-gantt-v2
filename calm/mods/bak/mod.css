@@ -23,9 +23,14 @@ div.bak-in:not(.sub):not(.row){display:flex;flex-direction:column;align-items:fl
 .bak-g ul{margin:0;padding:0;list-style:none}
 .bak-g li{display:flex;flex-direction:column;padding:6px 0;border-top:1px solid var(--line-3);font-size:13.5px;overflow-wrap:anywhere}
 .bak-sure{flex:1 1 240px}
+/* Settings' Storage: a line a document, how much of its room it takes */
+.bak-sizes{display:flex;flex-direction:column;font-size:13.5px}
+.bak-size{display:grid;grid-template-columns:minmax(0,1fr) 120px 64px;align-items:center;gap:4px 14px;min-height:36px;padding:6px 0;border-top:1px solid var(--line-3)}
+.bak-size .num{text-align:right}
 @media (max-width: 640px){
   .bak-r{grid-template-columns:minmax(0,1fr) auto}
   .bak-what{grid-column:1 / -1}
   .bak-act{grid-row:1;grid-column:2}
   .bak-in{padding-left:16px}
+  .bak-size{grid-template-columns:minmax(0,1fr) 72px 60px}
 }

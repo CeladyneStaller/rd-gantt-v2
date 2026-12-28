@@ -3,7 +3,9 @@
    top left builds and "Updating …" shows in the top bar, W-4 A the Hub's failure card with a countdown and Details
    for anyone, W-5 A the slow card at 8 s with Try again (and a request timeout), W-6 B a fade under Reduce motion;
    the Celadyne logo at the top left of every app; a problem once the page has data stays a banner, with the next
-   check and Try now.
+   check and Try now. Since December 27 (claude/efficiency-audit.md: E-1, E-2, C-1 A) the card leaves as soon as the page
+   is drawn, a browser that has opened the app before asks for its documents beside the plan, and a save the broker's
+   storage didn't take is said for what it is.
      node test/sc_load_live.js                         builds the seven live boards into out/live-load, runs each
      node test/sc_load_live.js out/live-load/X.dc.html  one board
    The page around the board, the in-memory broker and the sample documents are sc_exec_live.js's (required, not
@@ -142,27 +144,66 @@ step('the steps: access, the plan, the divisions in turn, the last; the bar neve
 });
 
 /* ------------------------------------------------------------------------ 4. shown, then leaves */
-step('a load that takes a while: the card stays 0.6 s once shown, then leaves as the page rises', async () => {
+step('a load that takes a while: the card leaves as soon as the page is drawn, and the page rises', async () => {
   const s = page({});
   const hp = hold('GET', '/state/portfolio');
-  const t0 = Date.now();
   s.c.componentDidMount();
   await settle(s);
-  s.advance(400);   // shown at 0.3 s
+  s.advance(301);   // shown at 0.3 s, and only just
+  s.eq('up', [card(s).on, card(s).cls], [true, 'cl']);
   hp.release();
   await settle(s);
-  s.eq('the data is in: the last step, a full bar, still up', [s.c.net.loaded, card(s).on, card(s).barStyle, card(s).cls], [true, true, 'transform: scaleX(1.000)', 'cl']);
+  s.eq('the data is in: the page is drawn with the card already leaving, its last step and a full bar on it', [s.c.net.loaded, card(s).cls, card(s).barStyle, s.vals.ui.rootCls], [true, 'cl is-leaving', 'transform: scaleX(1.000)', 'cw cl-rise']);
   s.ok(/^(Opening|Laying out|Finding|Sorting|Scoring|Adding)/.test(card(s).say), 'the last step: ' + card(s).say);
-  if (ANNOUNCES) s.eq('the words wait for the card', s.c.state.said, '');
-  s.advance(t0 + 300 + 600 - Date.now() - 1);
-  s.eq('not yet at 0.9 s', card(s).cls, 'cl');
+  if (ANNOUNCES) s.eq('the words come with the page', s.c.state.said, ANNOUNCES);
+  s.advance(199);
+  s.eq('still going at 0.199 s', [card(s).cls, s.vals.ui.rootCls], ['cl is-leaving', 'cw cl-rise']);
   s.advance(1);
-  s.eq('leaving at 0.9 s: clicks go through, the page rises', [card(s).cls, s.vals.ui.rootCls], ['cl is-leaving', 'cw cl-rise']);
-  if (ANNOUNCES) s.eq('and the words come now', s.c.state.said, ANNOUNCES);
-  s.advance(480);
-  s.eq('gone 0.48 s later', card(s).on, false);
-  s.advance(1400);
-  s.eq('the rise ends', s.vals.ui.rootCls, 'cw');
+  s.eq('gone at 0.2 s, and the rise is over', [card(s).on, s.vals.ui.rootCls], [false, 'cw']);
+  dropHolds();
+});
+
+step('a load that starts again while the card is leaving: a card of its own, and the rise is over', async () => {
+  const s = page({});
+  const hp = hold('GET', '/state/portfolio');
+  s.c.componentDidMount();
+  await settle(s);
+  s.advance(301);
+  hp.release();
+  await settle(s);
+  s.eq('leaving', [card(s).cls, s.vals.ui.rootCls], ['cl is-leaving', 'cw cl-rise']);
+  s.advance(100);
+  s.ns.LOAD.starting(s.c);
+  s.render();
+  s.eq('the new one waits its 0.3 s, over a page at rest', [card(s).cls, card(s).say, s.vals.ui.rootCls], ['cl', 'Checking your access', 'cw']);
+  s.advance(150);
+  s.eq('and the old one’s end isn’t its end', card(s).on, true);
+  s.ns.LOAD.done(s.c);
+  s.render();
+  s.eq('done before it showed: gone at once', [card(s).on, s.vals.ui.rootCls], [false, 'cw']);
+  dropHolds();
+});
+
+step('its 0.2 s count from the drawing, however long that takes', async () => {
+  const s = page({});
+  const hp = hold('GET', '/state/portfolio');
+  s.c.componentDidMount();
+  await settle(s);
+  s.advance(400);
+  /* a drawing that takes 0.9 s: the browser says it is done (setState's callback) only then */
+  const set0 = s.c.setState, said = [];
+  s.c.setState = function (p, cb) { set0.call(this, p, cb ? () => said.push(cb) : undefined); };
+  hp.release();
+  await settle(s);
+  s.c.setState = set0;
+  s.eq('one drawing to wait for', said.length, 1);
+  s.advance(900);
+  s.eq('the card is still on the page', card(s).cls, 'cl is-leaving');
+  said.forEach((f) => f());
+  s.advance(199);
+  s.eq('0.199 s after it', card(s).on, true);
+  s.advance(1);
+  s.eq('0.2 s after it', card(s).on, false);
   dropHolds();
 });
 
@@ -197,9 +238,8 @@ step('a slow broker: at 8 s the slow card, the seconds, and Try again starts the
   s.click('Try again', { within: 'load' });
   await settle(s);
   s.eq('the stuck request dropped, the load started over, and it loaded', [gets('/state/portfolio'), s.c.net.loaded], [n + 1, true]);
-  s.eq('the card goes (it was on screen: it leaves)', card(s).on, true);
-  s.flush(0);
-  s.advance(480);
+  s.eq('the card goes (it was on screen: it leaves)', card(s).cls, 'cl is-leaving no-intro');
+  s.advance(200);
   s.eq('gone', card(s).on, false);
   hp.release();
   hp2.release();
@@ -260,9 +300,7 @@ step('the broker answers with an error: the failure card, Details, Try again now
   s.eq('Details stays as it was, with the new answer', [v.moreLabel, v.line], ['Hide details', 'GET /state/portfolio → 500 server error']);
   s.click('Try again', { within: 'load' });
   await settle(s);
-  s.eq('loaded on Try again: the last step, then the card leaves', [s.c.net.loaded, card(s).cls, card(s).barStyle], [true, 'cl', 'transform: scaleX(1.000)']);
-  s.flush(0);
-  s.eq('the card leaves', card(s).cls, 'cl is-leaving');
+  s.eq('loaded on Try again: the card leaves, its last step on it', [s.c.net.loaded, card(s).cls, card(s).barStyle], [true, 'cl is-leaving', 'transform: scaleX(1.000)']);
   s.eq('the countdown is over', s.ns.NET.info(s.c).retryAt, 0);
 });
 
@@ -331,6 +369,166 @@ step('no plan on the broker yet (Planning makes one)', async () => {
   s.eq('Open Planning', s.find('Open Planning', { within: 'load', tag: 'a' }).attrs.href, 'Plan-A.dc.html');
 });
 
+step('the broker is up and its storage is not: Details says which', async () => {
+  const s = page({});
+  B.once({ method: 'GET', path: '/state/portfolio', status: 502, body: { detail: { reason: 'storage unavailable', cause: 'JSONBin HTTP 500' } } });
+  s.c.componentDidMount();
+  await settle(s);
+  s.click('Details', { within: 'load' });
+  s.eq('what the broker said', [card(s).line, card(s).hint], ['GET /state/portfolio → 502 bad gateway', 'The broker is up, but its storage (JSONBin) didn’t answer.']);
+});
+
+/* ------------------------------------------------------------------------ 7b. opened before in this browser (December 27, E-2) */
+const asked = () => B.log.filter((x) => x.method === 'GET' && x.id && !x.version).map((x) => x.id);
+const KEY = 'rd_docs_' + probe.c.APP;
+const stored = () => { try { return JSON.parse(global.window.localStorage.getItem(KEY)); } catch (e) { return null; } };
+const idsOf = (s) => s.c.net.plan.docs(H.SAMPLE.docs.portfolio).filter((id) => id !== 'portfolio');
+step('a first opening asks for the plan, then for what it lists; the next asks for both at once', async () => {
+  const s = page({});
+  s.c.componentDidMount();
+  await settle(s);
+  const ids = idsOf(s);
+  s.eq('the first: the plan, then its documents', asked(), ['portfolio'].concat(ids));
+  s.eq('their names are kept in this browser, and nothing else', stored(), ids);
+  const again = page({ storage: { [KEY]: JSON.stringify(ids) } });
+  const hp = hold('GET', '/state/portfolio');
+  again.c.componentDidMount();
+  await settle(again);
+  s.eq('the next: every document is on its way before the plan has answered', [asked().concat('portfolio').sort(), again.c.net.loaded, card(again).on], [ids.concat('portfolio').sort(), false, true]);
+  hp.release();
+  await settle(again);
+  s.eq('each asked for once', asked().sort(), ids.concat('portfolio').sort());
+  s.eq('the same page', [again.c.net.loaded, card(again).on, Object.keys(again.c.net.reg).sort()], [true, false, Object.keys(s.c.net.reg).sort()]);
+  s.ok(Object.keys(again.c.net.reg).every((id) => again.c.net.reg[id].base === s.c.net.reg[id].base), 'with the same documents in it');
+  dropHolds();
+});
+
+step('the plan has changed since: what it added is asked for after it, what it dropped is let go', async () => {
+  const s0 = page({});
+  s0.c.componentDidMount();
+  await settle(s0);
+  const ids = idsOf(s0), added = ids[ids.length - 1], s = page({ storage: { [KEY]: JSON.stringify(ids.slice(0, -1).concat('EXEC-DIV-GONE')) } });
+  s.c.componentDidMount();
+  await settle(s);
+  s.eq('asked for', [asked().slice(-1), asked().filter((x) => x === 'EXEC-DIV-GONE').length, asked().length], [[added], 1, ids.length + 2]);
+  s.eq('the page has what the plan lists, and nothing more', [s.c.net.loaded, Object.keys(s.c.net.reg).sort(), !!(s.c.D.docs || {})['EXEC-DIV-GONE']], [true, ids.concat('portfolio').sort(), false]);
+  s.eq('the new list is kept', stored(), ids);
+});
+
+step('what this browser holds is no use, or it holds nothing: the page opens as it did before', async () => {
+  const many0 = page({});
+  many0.c.componentDidMount();
+  await settle(many0);
+  for (const junk of ['', 'x', '{}', '"EXEC-DIV-FC"', '[null, 3, "", "portfolio", "portfolio"]']) {
+    const s = page({ storage: { [KEY]: junk } });
+    s.c.componentDidMount();
+    await settle(s);
+    s.eq('kept: ' + (junk || 'nothing'), [asked(), s.c.net.loaded], [['portfolio'].concat(idsOf(s)), true]);
+  }
+  const twice = page({ storage: { [KEY]: JSON.stringify(idsOf(many0).concat(idsOf(many0))) } });
+  twice.c.componentDidMount();
+  await settle(twice);
+  many0.eq('kept twice: asked for once', asked().sort(), idsOf(many0).concat('portfolio').sort());
+  const many = page({ storage: { [KEY]: JSON.stringify(Array.from({ length: 60 }, (x, i) => 'EXEC-DIV-X' + i)) } });
+  many.c.componentDidMount();
+  await settle(many);
+  many.ok(asked().filter((x) => /^EXEC-DIV-X/.test(x)).length === 40 && many.c.net.loaded, '40 names at most: ' + asked().length);
+  const s = page({});
+  global.window.localStorage.setItem = () => { throw new Error('storage blocked'); };
+  s.c.componentDidMount();
+  await settle(s);
+  s.eq('a browser that keeps nothing', [asked(), s.c.net.loaded], [['portfolio'].concat(idsOf(s)), true]);
+});
+
+step('one of them fails: the failure card as before, and the next try loads', async () => {
+  const s0 = page({});
+  s0.c.componentDidMount();
+  await settle(s0);
+  const ids = idsOf(s0), s = page({ storage: { [KEY]: JSON.stringify(ids) } });
+  B.once({ method: 'GET', path: '/state/' + ids[0], status: 503 });
+  s.c.componentDidMount();
+  await settle(s);
+  s.eq('failed', [s.c.net.loaded, card(s).cls], [false, 'cl is-failed']);
+  s.advance(5000);
+  await settle(s);
+  s.eq('loaded', s.c.net.loaded, true);
+  /* a refused token stops the load at the roster, whatever else is on its way */
+  const bad = page({ token: 'not-the-token', storage: { [KEY]: JSON.stringify(ids) } });
+  bad.c.componentDidMount();
+  await settle(bad);
+  s.eq('a refused token', [bad.c.net.loaded, card(bad).title], [false, 'The broker didn’t accept the token']);
+});
+
+step('the person’s own settings: in the first drawing when they are in by then, and never waited for', async () => {
+  const s = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  B.prefs['corey@celadyne.com'] = { kbDone: {}, planning: { ganttYears: { from: 2025, to: 2031 } } };
+  const pulls = () => B.log.filter((x) => x.method === 'GET' && x.path === '/prefs/corey@celadyne.com').length;
+  /* what each drawing in a browser finds: the page loaded, the settings in. React draws once for all the changes of
+     one turn, after what was already waiting to go on (standalone/runtime.js) */
+  const found = [];
+  let due = false;
+  const set = s.c.setState;
+  s.c.setState = function (p, cb) {
+    set.call(this, p, cb);
+    if (due) return;
+    due = true;
+    setImmediate(() => { due = false; found.push([!!(s.c.net && s.c.net.loaded), !!(s.c.net && s.c.net.prefsReady)]); });
+  };
+  s.c.componentDidMount();
+  await settle(s);
+  if (!s.c.net.plan.prefs) { s.eq('this app reads none', pulls(), 0); return; }
+  s.eq('in time: there with the first drawing, asked for once', [found.find((x) => x[0]), s.c.D.prefs.planning, pulls()], [[true, true], { ganttYears: { from: 2025, to: 2031 } }, 1]);
+  /* the same again, as on every return to the tab: nothing to draw */
+  const rev = s.c.state.rev;
+  await s.ns.NET.pullPrefs(s.c);
+  s.eq('the same settings again: not a drawing', [pulls(), s.c.state.rev], [2, rev]);
+  B.prefs['corey@celadyne.com'] = { kbDone: {}, planning: { ganttYears: { from: 2026, to: 2030 } } };
+  await s.ns.NET.pullPrefs(s.c);
+  s.eq('new ones: drawn', [s.c.state.rev, s.c.D.prefs.planning.ganttYears.to], [rev + 1, 2030]);
+  /* late: the page doesn't wait, and takes them in when they come, without asking twice */
+  const late = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  B.prefs['corey@celadyne.com'] = { kbDone: {}, planning: { ganttYears: { from: 2025, to: 2031 } } };
+  const h = hold('GET', '/prefs/corey@celadyne.com');
+  late.c.componentDidMount();
+  await settle(late);
+  s.eq('late: the page is there without them', [late.c.net.loaded, card(late).on, late.c.net.prefsReady], [true, false, false]);
+  h.release();
+  await settle(late);
+  s.eq('and takes them in when they come', [late.c.net.prefsReady, late.c.D.prefs.planning, pulls()], [true, { ganttYears: { from: 2025, to: 2031 } }, 1]);
+  dropHolds();
+  /* none kept yet, and late: that is news too, once */
+  const bare = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  const h2 = hold('GET', '/prefs/corey@celadyne.com');
+  bare.c.componentDidMount();
+  await settle(bare);
+  const r0 = bare.c.state.rev;
+  h2.release();
+  await settle(bare);
+  s.eq('none kept, and late: drawn once for knowing it', [bare.c.net.prefsReady, bare.c.state.rev], [true, r0 + 1]);
+  dropHolds();
+  /* not there at all, and known before the plan is in: asked for again on the next return to the tab, as before */
+  const none = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  B.once({ method: 'GET', path: '/prefs/corey@celadyne.com', status: 500 });
+  const h3 = hold('GET', '/state/portfolio');
+  none.c.componentDidMount();
+  await settle(none);
+  h3.release();
+  await settle(none);
+  s.eq('the broker can’t say: the page is there', [none.c.net.loaded, card(none).on, none.c.net.prefsReady], [true, false, false]);
+  dropHolds();
+  /* another person signed in while the page was on its way: theirs, not the first one's */
+  const two = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  B.prefs['dana@celadyne.com'] = { kbDone: {}, planning: { ganttYears: { from: 2027, to: 2028 } } };
+  const h4 = hold('GET', '/state/portfolio');
+  two.c.componentDidMount();
+  await settle(two);
+  two.c._hub = { email: 'dana@celadyne.com', orgRole: 'lead' };
+  h4.release();
+  await settle(two);
+  s.eq('another person by then: theirs', [two.c.viewer().email, (two.c.D.prefs.planning || { ganttYears: {} }).ganttYears.from], ['dana@celadyne.com', 2027]);
+  dropHolds();
+});
+
 /* ------------------------------------------------------------------------ 8. once the page has data */
 step('a load someone asks for: the logo builds and the top bar says so; no card', async () => {
   const s = page({});
@@ -379,6 +577,111 @@ step('offline once loaded: the banner counts down to the next check, Try now che
   await settle(s);
   s.eq('back online', [s.c.net.offline, s.vals.ui.offlineNext, s.vals.ui.logoCls], [false, '', 'brand-mark logo']);
   dropHolds();
+});
+
+/* ------------------------------------------------------------------------ 9. storage doesn't take a save (December 27, E-1) */
+const writes = (s) => Object.keys(s.c.net.reg).find((id) => s.c.net.reg[id].writable);
+const touch = (s, id, v) => s.c.mutate((D) => { const o = id === 'portfolio' ? D.portfolio : id === 'orders' ? D.orders : (D.docs || {})[id] || (D.spec || {})[id]; o.zzNote = v; });
+const no = (o) => ({ detail: Object.assign({ reason: 'storage write failed', doc: 'x', cause: 'JSONBin timed out', message: '', refused: false, bytes: 400000, limit: 1000000 }, o) });
+const save1 = async (s) => { s.advance(700); await settle(s); };
+const poll = async (s) => { await s.ns.NET.poll(s.c); await settle(s); };
+const notes = (s) => (s.vals.ui.notices || []);
+step('storage doesn’t answer a save: said beside Save, a message from the second time on, gone once it is saved', async () => {
+  const s = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  s.c.componentDidMount();
+  await settle(s);
+  const id = writes(s);
+  if (!id) return;   // Usage writes nothing
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no() });
+  touch(s, id, 1);
+  await save1(s);
+  s.eq('not offline: the save didn’t go in', [s.c.net.offline, s.c.state.sim.offline, s.c.state.save.state, s.vals.ui.saveText, s.vals.ui.saveTone], [false, false, 'error', 'Not saved yet: storage didn’t answer', 't-bad']);
+  s.eq('once mostly passes: no message yet', notes(s).length, 0);
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no() });
+  await poll(s);
+  const n = notes(s)[0] || { lines: [{}] };
+  s.eq('the next check tries it again, and then a message stays', [B.puts(id).length, notes(s).length, n.title, n.lines[0].text], [2, 1, 'Your last change isn’t saved yet', 'The broker is up, but its storage (JSONBin) isn’t answering.']);
+  s.eq('which says where, and what to do', [n.lines[0].where, n.lines[0].label, n.foot], [id === 'portfolio' ? 'The plan' : id === 'orders' ? 'The orders' : ((H.SAMPLE.docs.portfolio.divisions.find((d) => id.slice(-d.id.length) === d.id) || {}).name || '') + (/^SPEC/.test(id) ? ' in Product spec' : ''), 'Try now', 'It’s still on this page, so keep it open. The page tries again every 25 seconds.']);
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no() });
+  await poll(s);
+  s.eq('again: the same message, not another', notes(s).length, 1);
+  s.click('Try now', { within: 'Your last change isn’t saved yet' });
+  await settle(s);
+  s.eq('Try now: saved, and the message is gone', [s.c.state.save.state, notes(s).length, (B.doc(id) || {}).zzNote], ['saved', 0, 1]);
+  s.eq('nothing is left to say', s.c.net.stuck, null);
+});
+
+step('storage turns a save away: said at once, with the size when that is why', async () => {
+  const s = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  s.c.componentDidMount();
+  await settle(s);
+  const id = writes(s);
+  if (!id) return;
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no({ refused: true, cause: 'JSONBin HTTP 413', bytes: 1011200 }) });
+  touch(s, id, 1);
+  await save1(s);
+  s.eq('beside Save', s.vals.ui.saveText, 'Not saved: storage refused it');
+  s.eq('the message, at once', (notes(s)[0] || { lines: [{}] }).lines[0].text, 'It’s too large for the broker’s storage: 1,012 KB, and storage takes 1,000. Deleting what it no longer needs makes room.');
+  /* closed: it isn't said again while it goes on */
+  s.click('Close', { within: 'Your last change isn’t saved yet' });
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no({ refused: true, cause: 'JSONBin HTTP 413', bytes: 1011200 }) });
+  await poll(s);
+  s.eq('closed stays closed', [notes(s).length, s.vals.ui.saveText], [0, 'Not saved: storage refused it']);
+  await poll(s);
+  s.eq('saved', s.c.state.save.state, 'saved');
+  /* it didn't answer, and then says no: the message says so too */
+  for (let i = 0; i < 2; i++) { B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no() }); if (!i) { touch(s, id, 5); await save1(s); } else await poll(s); }
+  s.eq('not answering', [notes(s).length, notes(s)[0].lines[0].text], [1, 'The broker is up, but its storage (JSONBin) isn’t answering.']);
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no({ refused: true, cause: 'JSONBin HTTP 413', bytes: 1011200 }) });
+  await poll(s);
+  s.eq('then too large: one message, the new one', [notes(s).length, /^It’s too large/.test(notes(s)[0].lines[0].text), s.vals.ui.saveText], [1, true, 'Not saved: storage refused it']);
+  await poll(s);
+  s.eq('and gone once it is saved', [notes(s).length, s.c.state.save.state], [0, 'saved']);
+  /* and the next time it is new again; for another reason, in other words */
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502, body: no({ refused: true, cause: 'JSONBin HTTP 403' }) });
+  touch(s, id, 2);
+  await save1(s);
+  s.eq('for another reason', (notes(s)[0] || { lines: [{}] }).lines[0].text, 'The broker’s storage (JSONBin) turned the save away. The broker’s log on Railway says why.');
+  await poll(s);
+});
+
+step('two documents, one of which storage turns away: the other saves, and the message stays with the one that didn’t', async () => {
+  const s = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  s.c.componentDidMount();
+  await settle(s);
+  const ids = Object.keys(s.c.net.reg).filter((id) => s.c.net.reg[id].writable);
+  if (ids.length < 2) return;
+  touch(s, ids[0], 1); touch(s, ids[1], 1);
+  B.once({ method: 'PUT', path: '/state/' + ids[1], status: 502, body: no({ refused: true, cause: 'JSONBin HTTP 403' }) });
+  await save1(s);
+  const n = notes(s)[0], where = n && n.lines[0].where;
+  s.eq('one saved, one not', [B.puts(ids[0]).length, notes(s).length, s.c.state.save.state], [1, 1, 'error']);
+  touch(s, ids[0], 2);
+  B.once({ method: 'PUT', path: '/state/' + ids[1], status: 502, body: no({ refused: true, cause: 'JSONBin HTTP 403' }) });
+  await save1(s);
+  s.eq('the first saves again: the same message, about the other', [B.doc(ids[0]).zzNote, notes(s).map((x) => [x.k, x.lines[0].where])], [2, [[n.k, where]]]);
+  await poll(s);
+  s.eq('then that one too', [notes(s).length, B.doc(ids[1]).zzNote], [0, 1]);
+});
+
+step('no answer from the broker itself is still being offline, and storage that can’t be read is not', async () => {
+  const s = page({ hub: 'corey@celadyne.com', role: 'cto' });
+  s.c.componentDidMount();
+  await settle(s);
+  const id = writes(s), any = Object.keys(s.c.net.reg)[0];
+  B.once({ method: 'GET', path: '/state/' + any + '/version', status: 502, body: { detail: { reason: 'storage unavailable', cause: 'JSONBin HTTP 500' } } });
+  await poll(s);
+  s.eq('the broker answered: online, and the other documents were looked at', [s.c.net.offline, B.log.filter((x) => x.version).length], [false, Object.keys(s.c.net.reg).length]);
+  B.once({ method: 'GET', path: '/state/' + any + '/version', status: 502, body: '<html>Bad gateway</html>' });
+  await poll(s);
+  s.eq('Railway’s own 502, with the broker down: offline', s.c.net.offline, true);
+  await poll(s);
+  s.eq('back', s.c.net.offline, false);
+  if (!id) return;
+  B.once({ method: 'PUT', path: '/state/' + id, status: 502 });
+  touch(s, id, 1);
+  await save1(s);
+  s.eq('a save that met it: offline, as before', [s.c.net.offline, s.c.state.save.state], [true, 'offline']);
 });
 
 step('saves keep waiting: only reads time out', async () => {

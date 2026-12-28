@@ -27,6 +27,7 @@ const SUITES = [];
 SUITES.push(['sc_plan.js', B('Plan-A.dc.html')], ['sc_gantt.js', B('Plan-A.dc.html')], ['sc_spec.js', B('Spec-A.dc.html')], ['sc_specparts.js', B('Spec-A.dc.html')]);
 SUITES.push(['sc_mine.js', B('Mine-A.dc.html')]);
 ['Main', 'Sales-A', 'Plan-A', 'Spec-A', 'Mine-A', 'Orders-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_kit.js', B(b + '.dc.html')], ['sc_repair.js', B(b + '.dc.html')]); });
+['Main', 'Sales-A', 'Plan-A', 'Mine-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['runtime.js', B(b + '.dc.html')]); });   // the pages' own framework (December 27): what each board's template says is what reaches React
 SUITES.push(['sc_roles.js', DIR]);
 SUITES.push(['audit_a1.js', B('Main.dc.html')], ['audit_a1.js', B('Sales-A.dc.html')], ['audit_a2.js', B('Main.dc.html')], ['audit_a2.js', B('Sales-A.dc.html')], ['audit_a3.js', B('Plan-A.dc.html')], ['audit_a4.js', B('Spec-A.dc.html')]);
 SUITES.push(['merge.js', '']);
@@ -65,7 +66,8 @@ SUITES.push(['sc_ssrc.js', B('Spec-A.dc.html')]);   // and Product spec's screen
 SUITES.push(['memo.js', '']);   // the engine memo: the same answers, its lookups' rules, copies, stamps (December 9)
 ['Plan-A', 'Main', 'Sales-A', 'Mine-A', 'Spec-A', 'Orders-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_memo.js', B(b + '.dc.html')]); });   // and in the pages
 SUITES.push(['sc_raid.js', B('Main.dc.html')], ['sc_raid.js', B('Sales-A.dc.html')]);   // and its screens in Execution and Sales
-SUITES.push(['help.js', DIR]);   // help (December 8): the engine, the check over every board and its sources, a fixture per refusal
+SUITES.push(['help.js', DIR, '--static']);   // help (December 8): the engine, the check over every board and its sources, a fixture per refusal
+['Main', 'Sales-A', 'Mine-A', 'Plan-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['help.js', DIR, '--walk=' + b + '.dc.html']); });   // and each board's random walk, beside one another (December 27: they were most of a run, one after the other)
 ['Main', 'Sales-A', 'Mine-A', 'Plan-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_help.js', B(b + '.dc.html')]); });
 ['Main', 'Sales-A', 'Mine-A', 'Plan-A', 'Orders-A', 'Spec-A', 'Usage-A'].forEach((b) => { SUITES.push(['sc_items.js', B(b + '.dc.html')]); });   // the item cards' content (December 9)   // and its screens: cards, Help, Show me, guides end to end (patch 2: every app)
 SUITES.push(['practice.js', '']);   // the practice copies (help's patch 2): built, loaded, exercises by real clicks, Start over, Practice as, own storage
@@ -88,9 +90,9 @@ let pass = 0, fail = 0, bad = 0, i = 0, running = 0;
 const results = new Array(SUITES.length);
 
 function runOne(k) {
-  const [t, arg] = SUITES[k];
+  const [t, arg, more] = SUITES[k], on = [arg ? path.basename(arg) : '', more || ''].filter(Boolean).join(' ');
   running++;
-  const args = [path.join('test', t)].concat(arg ? [arg] : []);
+  const args = [path.join('test', t)].concat(arg ? [arg] : [], more ? [more] : []);
   execFile(process.execPath, args, { cwd: ROOT, maxBuffer: 1 << 26, timeout: 600000, env: Object.assign({}, process.env, RULES ? { RD_RULES_DIR: RULES } : {}, UNDOS ? { RD_UNDO_DIR: UNDOS } : {}) }, (err, stdout, stderr) => {
     running--;
     const out = String(stdout || '') + String(stderr || '');
@@ -98,11 +100,11 @@ function runOne(k) {
     const last = lines[lines.length - 1] || '';
     const m = /(\d+) passed, (\d+) failed/.exec(last);
     let line;
-    if (m && Number(m[2]) === 0 && !err) { pass += Number(m[1]); line = 'ok   ' + t + ' ' + (arg ? path.basename(arg) : '') + ': ' + last; }
+    if (m && Number(m[2]) === 0 && !err) { pass += Number(m[1]); line = 'ok   ' + t + ' ' + on + ': ' + last; }
     else {
       bad++;
       if (m) { pass += Number(m[1]); fail += Number(m[2]); } else fail++;
-      line = 'FAIL ' + t + ' ' + (arg ? path.basename(arg) : '') + ': ' + (last || (err && err.message) || 'no result') + '\n' +
+      line = 'FAIL ' + t + ' ' + on + ': ' + (last || (err && err.message) || 'no result') + '\n' +
         lines.filter((l) => /FAIL|Error|error/.test(l)).slice(0, 12).map((l) => '     ' + l).join('\n');
     }
     results[k] = line;

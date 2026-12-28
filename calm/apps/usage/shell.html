@@ -40,7 +40,7 @@
     </sc-if>
 
     <!--@slot help-banner-->
-    <main class="page us-page">
+    <main class="page us-page" data-keep="{{ui.page}}">
       <sc-if value="{{sh.slots}}" hint-placeholder-val="{{false}}"><div class="hint" role="status" data-k="us-slots">{{sh.slots}}</div></sc-if>
       <!-- ====================================================== the key (board 5) -->
       <sc-if value="{{sh.gate}}" hint-placeholder-val="{{false}}">
@@ -297,8 +297,6 @@
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->
-  <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
-    <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-  </sc-for>
+<!--@include kit/part-toasts.html-->
 </div>
 </div>

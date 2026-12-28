@@ -244,7 +244,7 @@ const PULL = (function () {
   /* -------------------------------------------------------------- formatting */
   function fmt1(x) { const r = Math.round(Number(x) * 10) / 10; return String(r).replace(/\.0$/, ''); }
   /* a requirement's reading keeps its digits: 1.86 V against 1.9 is the difference between met and missed */
-  function fmt3(x) { return Number(F.stat(x)).toLocaleString('en-US', { maximumFractionDigits: 8 }); }
+  function fmt3(x) { return F.digits(Number(F.stat(x)), 8); }
   function orList(a) { if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1]; }
   function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function cap(s) { s = String(s || ''); return s ? s[0].toUpperCase() + s.slice(1) : s; }
@@ -253,7 +253,7 @@ const PULL = (function () {
   function baseWord(m, n) { return n === 1 ? m.base[0] : m.base[1]; }
   function withU(v, unit) {
     if (unit === '%') return v + '%';
-    if (unit === '$') return '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    if (unit === '$') return '$' + F.digits(Number(v), 2);
     if (!unit) return String(v);
     const u = (v === '1' && /s$/.test(unit) && unit !== 'a week') ? unit.slice(0, -1) : unit;
     return v + ' ' + u;

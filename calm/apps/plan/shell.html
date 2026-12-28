@@ -58,7 +58,7 @@
     </sc-if>
     <!--@include kit/part-out.html-->
     <!--@slot help-banner-->
-    <main class="{{sh.pageCls}}"><!--@if live--><sc-if value="{{sh.ready}}" hint-placeholder-val="{{true}}"><!--@endif-->
+    <main class="{{sh.pageCls}}" data-keep="{{ui.page}}"><!--@if live--><sc-if value="{{sh.ready}}" hint-placeholder-val="{{true}}"><!--@endif-->
       <sc-if value="{{sh.fold}}" hint-placeholder-val="{{false}}">
         <!-- on a phone, where kit.css and shell.css show them: the filters and the chart's tools fold behind these -->
         <div class="pl-folds"><button data-help="plan.foldFilters" class="btn" type="button" aria-expanded="{{sh.fold.fx}}" data-k="fold-filters" onClick="{{sh.fold.f}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>{{sh.fold.label}}</button><sc-if value="{{sh.fold.chart}}" hint-placeholder-val="{{false}}"><button data-help="plan.foldTools" class="btn" type="button" aria-expanded="{{sh.fold.gx}}" data-k="fold-tools" onClick="{{sh.fold.g}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"></path><circle cx="15" cy="8" r="2"></circle><circle cx="9" cy="16" r="2"></circle></svg>Chart options</button></sc-if></div>
@@ -253,8 +253,6 @@
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->
-  <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
-    <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-  </sc-for>
+<!--@include kit/part-toasts.html-->
 </div>
 </div>

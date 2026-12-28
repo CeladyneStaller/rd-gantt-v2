@@ -22,6 +22,8 @@
    title, data-k or id (exact, or '~sub').
    ========================================================================== */
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 const { execFileSync } = require('child_process');
 
 let TIMERS = [];
@@ -60,13 +62,30 @@ class DCLogic {
    installs no python3 there) and `python3` elsewhere */
 const PY = process.env.RD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const CACHE = {};
+/* a board as parse.py reads it. Kept in the temp folder by what the board and parse.py say, since a full run asks for each
+   board from dozens of suites (December 27); one that hasn't been asked for in a day is cleared away */
+function parsedOf(abs) {
+  const read = () => execFileSync(PY, [path.join(__dirname, 'parse.py'), abs], { maxBuffer: 1 << 28 }).toString();
+  const h = require('crypto').createHash('sha1');
+  [abs, path.join(__dirname, 'parse.py')].forEach((f) => h.update(fs.readFileSync(f)));
+  const dir = path.join(os.tmpdir(), 'calm-parsed'), file = path.join(dir, h.digest('hex') + '.json'), now = realDateNow();
+  try { const t = fs.readFileSync(file, 'utf8'), p = JSON.parse(t); fs.utimesSync(file, now / 1000, now / 1000); return p; } catch (e) { /* not kept yet */ }
+  const text = read();
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.readdirSync(dir).forEach((f) => { try { if (now - fs.statSync(path.join(dir, f)).mtimeMs > 86400000) fs.unlinkSync(path.join(dir, f)); } catch (e) { /* another run cleared it */ } });
+    fs.writeFileSync(file + '.' + process.pid, text);
+    fs.renameSync(file + '.' + process.pid, file);   // whole, or not there: suites run side by side
+  } catch (e) { /* no temp folder: read every time */ }
+  return JSON.parse(text);
+}
 function load(file) {
   const abs = path.resolve(file);
   if (CACHE[abs]) return CACHE[abs];
-  const parsed = JSON.parse(execFileSync(PY, [path.join(__dirname, 'parse.py'), abs], { maxBuffer: 1 << 28 }).toString());
+  const parsed = parsedOf(abs);
   installGlobals();
   /* the board's script scope also holds the modules' public namespaces; hand them to tests as s.ns */
-  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'SAFE', 'VER', 'NET', 'LOAD', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'BAK', 'ACT', 'TR', 'WHO', 'seed_act', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP', 'ITEMS', 'RAID', 'PEX', 'QC', 'PORT', 'APP_REVISE'];
+  const NAMES = ['MODS', 'RD', 'F', 'K', 'KPI', 'KR', 'GATES', 'KB', 'FMEA', 'PED', 'PGT', 'PMS', 'SSPEC', 'SSUB', 'REPAIR', 'MERGE', 'SAFE', 'VER', 'NET', 'LOAD', 'MINE', 'REVIEW', 'PULL', 'STEP', 'ETB', 'ORD', 'ORDERS', 'USAGE', 'USG', 'PTG', 'TENT', 'OKRL', 'XOKR', 'PLYR', 'PLK', 'BAK', 'ACT', 'TR', 'WHO', 'seed_act', 'HELP', 'HELP_ON', 'HELP_NOTES', 'HP', 'ITEMS', 'RAID', 'PEX', 'QC', 'PORT', 'APP_REVISE', 'UNDO'];
   const tail = '\n;return { C: (typeof Component!=="undefined"&&Component)||undefined, ns: {' + NAMES.map((n) => n + ': (typeof ' + n + ' !== "undefined" ? ' + n + ' : undefined)').join(', ') + '} };';
   const got = new Function('DCLogic', 'StreamableLogic', 'React', parsed.script + tail)(DCLogic, DCLogic, {});
   const Component = got.C;
@@ -230,7 +249,17 @@ function walk(node, scope, ctx, parent) {
   }
   if (parent) { parent.kids.push(el); parent.textParts.push(el); }
   ctx.all.push(el);
+  if (node.tag === 'main' && 'data-keep' in a) { mainWalk(node, scope, ctx, el); return; }
   (node.kids || []).forEach((k) => walk(k, scope, ctx, el));
+}
+/* the page itself, noting whether drawing it asks for anything: a timer, or a request (keepScan) */
+function mainWalk(node, scope, ctx, el) {
+  const timer = global.setTimeout, ask = global.fetch, on = [];
+  const seen = (what) => { const l = String(new Error().stack).split('\n').slice(3, 7); on.push(what + ' ' + l.map((x) => x.trim().replace(/^at /, '')).join(' < ')); };
+  global.setTimeout = function (fn, ms) { seen('a timer'); return timer.apply(this, arguments); };
+  if (typeof ask === 'function') global.fetch = function () { seen('a request'); return ask.apply(this, arguments); };
+  try { (node.kids || []).forEach((k) => walk(k, scope, ctx, el)); } finally { global.setTimeout = timer; if (typeof ask === 'function') global.fetch = ask; }
+  ctx.asks = on;
 }
 
 function textOf(el) {
@@ -371,6 +400,86 @@ function memoDone() {
   console.log('FAIL memo: the app changed documents without a new D.version (the engine memo would keep old scores)\n   ' +
     [...MEMO_SEEN.app].slice(0, 12).map((x) => x[0] + ' (' + x[1] + ')').join('\n   '));
 }
+/* the page left alone (December 27, kit/core.js pageKey): in the browser, a drawing that comes only from what shows around
+   the page leaves <main> as it was last drawn. Here everything is always drawn, so each such drawing's <main> is compared
+   with the one the browser would still show: a difference is something in the page that its key doesn't know of. So is a
+   view that starts a timer or a request as it is drawn then: in the browser nothing would ask (December 27). A
+   render nobody asked for with setState (a test's own) isn't one of the browser's. */
+const KEEP_SEEN = { drawn: 0, kept: 0, bad: new Map() };
+const AGO = /\b(?:just now|\d+ (?:minute|hour)s? ago)\b/g;   // the key has the minute; these turn on their own
+function unlike(a, b) {
+  const at = (el) => '<' + el.tag + (el.attrs['data-k'] ? ' ' + el.attrs['data-k'] : el.attrs.class ? '.' + el.attrs.class : '') + '>';
+  if (a.tag !== b.tag) return at(a) + ' is ' + at(b);
+  const ks = Object.keys(a.attrs);
+  if (ks.length !== Object.keys(b.attrs).length) return at(a) + ' has other attributes';
+  for (const k of ks) { const x = a.attrs[k], y = b.attrs[k]; if (x !== y && typeof x !== 'function' && String(x).replace(AGO, '') !== String(y).replace(AGO, '')) return at(a) + ' ' + k + ' "' + String(x).slice(0, 60) + '" is "' + String(y).slice(0, 60) + '"'; }
+  if (Object.keys(a.on).join() !== Object.keys(b.on).join()) return at(a) + ' answers to something else';
+  if (a.textParts.length !== b.textParts.length) return at(a) + ' has ' + a.textParts.length + ' parts, now ' + b.textParts.length;
+  for (let i = 0; i < a.textParts.length; i++) {
+    const x = a.textParts[i], y = b.textParts[i];
+    if (typeof x === 'string' || typeof y === 'string') { if (x !== y && String(x).replace(AGO, '') !== String(y).replace(AGO, '')) return at(a) + ' "' + (typeof x === 'string' ? x : at(x)).slice(0, 60) + '" is "' + (typeof y === 'string' ? y : at(y)).slice(0, 60) + '"'; }
+    else { const d = unlike(x, y); if (d) return d; }
+  }
+  return '';
+}
+function keepScan(sim) {
+  const c = sim.c, asked = c._asked || 0;
+  if (sim._pgMain && sim._pgAsked === asked) return;
+  const m = sim.els.find((el) => el.tag === 'main');
+  if (!m || m.attrs['data-keep'] == null) return;
+  const was = sim._pgState || {}, key = m.attrs['data-keep'];
+  sim._pgAsked = asked; sim._pgState = c.state;
+  KEEP_SEEN.drawn++;
+  if (!sim._pgMain || sim._pgKey !== key) { sim._pgKey = key; sim._pgMain = m; return; }
+  KEEP_SEEN.kept++;
+  const asks = sim.ctx.asks || [], d = unlike(sim._pgMain, m) || (asks.length ? 'drawing it asks for something, which in the browser would wait for the next drawing: ' + jsWhere(sim.parsed, asks[0]) : '');
+  if (!d) return;
+  const why = d + ', after only ' + (Object.keys(c.state).filter((k) => c.state[k] !== was[k]).join(', ') || 'a redraw') + ' changed';
+  if (!KEEP_SEEN.bad.has(why)) KEEP_SEEN.bad.set(why, sim.file);
+  sim._pgMain = m;   // once is enough
+}
+function keepDone() {
+  if (!KEEP_SEEN.drawn) return;
+  if (!KEEP_SEEN.bad.size) { PASS++; return; }
+  FAIL++;
+  console.log('FAIL page left alone: ' + KEEP_SEEN.bad.size + ' drawings change the page though only what is around it changed (kit/core.js AROUND)\n   ' + [...KEEP_SEEN.bad].slice(0, 12).map((x) => x[0] + ' (' + x[1] + ')').join('\n   '));
+}
+/* Undo (December 25; N-7, kit/undo.js): a change that says something was deleted, removed, cleared or unlinked offers to take it back, and a
+   question asked before one ends with how long there is (and one that ends so is followed by an Undo). Every change the suites make through the
+   app is looked at; done() adds one assertion per suite run. With RD_UNDO_DIR (node test/run_all.js --undo) each one that does offer it is taken
+   back on the spot and put again (test/undo_rec.js). */
+const UNDO_SEEN = { on: false, n: 0, bare: new Map() };
+const SAYS_HOW_LONG = /You’ll have 10 seconds to undo (it|either)\.$/;
+const SAID_GONE = /\b(deleted|removed|cleared|emptied|unlinked|taken (off|out))\b/i;
+/* what a change clears along the way, and says so: not a delete of its own */
+const GONE_TOO = [/^(Objective|Initiative) (saved|added|moved)\b/];
+function undoGuard(sim) {
+  const c = sim.c, U = sim.ns.UNDO;
+  if (!U || typeof c.mutate !== 'function') return;
+  UNDO_SEEN.on = true;
+  const made = c.mutate, rec = process.env.RD_UNDO_DIR ? require('./undo_rec') : null;
+  c.mutate = function (fn, opts) {
+    const id0 = c.state.tseq || 0, before = rec && opts && opts.undo ? rec.texts(c) : null;
+    const ok = made.call(this, fn, opts);
+    if (!ok || (opts && (opts.back || opts.quiet))) return ok;
+    const news = (c.state.toasts || []).filter((t) => t.id > id0), un = news.find((t) => t.undo);
+    if (un) { UNDO_SEEN.n++; if (before) rec.trial(sim, before, un, { get: () => [TIMERS.slice(), NOW], set: (x) => { TIMERS = x[0].slice(); NOW = x[1]; } }); }
+    else news.forEach((t) => { if (SAID_GONE.test(t.text) && !GONE_TOO.some((r) => r.test(t.text)) && !UNDO_SEEN.bare.has(t.text)) UNDO_SEEN.bare.set(t.text, sim.file); });
+    return ok;
+  };
+  const yes = c.dlgOk;
+  if (typeof yes === 'function') c.dlgOk = function () {
+    const d = c.state.dlg, n = UNDO_SEEN.n, v = c.D && c.D.version, out = yes.apply(this, arguments);
+    if (d && d.kind === 'confirm' && c.D && c.D.version !== v && (UNDO_SEEN.n > n) !== SAYS_HOW_LONG.test(d.body)) UNDO_SEEN.bare.set('the question “' + d.title + ' ' + d.body.slice(-60) + '”', sim.file);
+    return out;
+  };
+}
+function undoDone() {
+  if (!UNDO_SEEN.on) return;
+  if (!UNDO_SEEN.bare.size) { PASS++; return; }
+  FAIL++;
+  console.log('FAIL undo: ' + UNDO_SEEN.bare.size + ' messages say something went, with no Undo, or a question doesn’t say how long there is\n   ' + [...UNDO_SEEN.bare].slice(0, 12).map((x) => x[0] + ' (' + x[1] + ')').join('\n   '));
+}
 function helpDone() {
   if (!HELP_SEEN.on) return;
   if (HELP_SEEN.items) {
@@ -391,6 +500,7 @@ class Sim {
     TIMERS = [];
     NOW = Date.UTC(2026, 9, 13, 16, 0, 0);
     this.c = new Component(props || {});
+    undoGuard(this);
     this.render();
   }
   render() {
@@ -405,6 +515,7 @@ class Sim {
     this.ctx = ctx;
     this.vmErrors = (this.c._vmErrors || []).slice();
     helpScan(this);
+    keepScan(this);
     /* as in the browser (kit/core.js componentDidUpdate): the memo is on while the page draws, off afterwards */
     try { const R = this.ns.RD; if (R && typeof R.cacheOff === 'function') R.cacheOff(); } catch (e) { /* no engine */ }
     return this;
@@ -502,6 +613,9 @@ class Sim {
     return this;
   }
   see(text) { return this.text.includes(text); }
+  /* the messages up now, oldest first; and the newest one's Undo, pressed */
+  toasts() { return (this.c.state.toasts || []).map((t) => t.text.replace(/\u00a0/g, ' ')); }
+  undo() { const l = this.all('key:ui.undo'); if (!l.length) throw new Error('no message with Undo: ' + JSON.stringify(this.toasts())); return this.fire(l[l.length - 1], 'onClick'); }
   /* ---- assertions ---- */
   expect(text, label) { this.ok(this.see(text), (label || 'visible') + ': ' + text); return this; }
   expectNot(text, label) { this.ok(!this.see(text), (label || 'not visible') + ': ' + text); return this; }
@@ -521,9 +635,11 @@ class Sim {
     return this;
   }
 }
-function done() { helpDone(); memoDone(); console.log(PASS + ' passed, ' + FAIL + ' failed'); if (FAIL) process.exitCode = 1; }
+function done() { helpDone(); memoDone(); undoDone(); keepDone(); console.log(PASS + ' passed, ' + FAIL + ' failed'); if (FAIL) process.exitCode = 1; }
 /* what the help scan saw so far in this process (fuzz.js reports it): { on, n, miss: Map(why -> where) } */
 const helpSeen = () => HELP_SEEN;
 /* what the memo guard saw (test/sc_memo.js): { renders, bumped, app: Map(why -> board) } */
 const memoSeen = () => MEMO_SEEN;
-module.exports = { Sim, load, done, textOf, labelOf, evalExpr, where, jsWhere, PY, helpSeen, memoSeen };
+/* and what the page left alone was compared with (test/sc_kit.js): { drawn, kept, bad: Map(what -> board) } */
+const keepSeen = () => KEEP_SEEN;
+module.exports = { Sim, load, done, textOf, labelOf, evalExpr, where, jsWhere, PY, helpSeen, memoSeen, keepSeen };

@@ -973,8 +973,10 @@ s.step('Writer: which result it follows, templates, key reads from the experimen
   s.eq('made and linked, in one change', [ne.code, ne.name, t.experiments.exp_004.possible_results[1].next_experiment_ids, ne.possible_results.map((r) => r.label + ' ' + (r.terminal ? r.terminal.type : r.next_experiment_ids.join())), made.name, lastToast()],
     ['EXP-5', 'Second map', ['exp_005'], ['Go exp_006', 'No-go halt'], 'Start the durability run', 'EXP-5 added after EXP-1·R1 › Within normal spread, with EXP-6 to write.']);
   s.eq('the new ones picked out in the graph for a moment', EV().g.nodes.filter((n) => / fresh/.test(n.cls)).map((n) => n.code), ['EXP-5', 'EXP-6']);
-  s.advance(16000); s.c.setState({}); s.render();
-  s.eq('then not', EV().g.nodes.filter((n) => / fresh/.test(n.cls)).length, 0);
+  s.advance(14900);
+  s.eq('for 15 seconds', EV().g.nodes.filter((n) => / fresh/.test(n.cls)).length, 2);
+  s.advance(200);   // nothing else happens on the page: it ends by itself (December 27)
+  s.eq('then not, and the page is told so', [EV().g.nodes.filter((n) => / fresh/.test(n.cls)).length, s.c.state.etb_fresh], [0, null]);
   /* one with only a name opens in the writer, without step 0 */
   s.ok(EV().g.nodes.find((n) => n.code === 'EXP-6').toWrite && s.see('to write'), 'EXP-6 is to write');
   s.click('~EXP-6 Start the durability run', { within: 'Logic tree graph' });
@@ -1027,6 +1029,10 @@ s.step('Writer: which result it follows, templates, key reads from the experimen
   s.click('Save anyway');
   const cn2 = treeOf(OBJ, C7).experiments.exp_008;
   s.eq('saved as it is', [cn2.key_reads.map((k) => k.name + ' ' + k.critical_value + ' ' + k.unit), cn2.possible_results.length, lastToast()], [['Crimp resistance 5 mΩ'], 0, 'EXP-8 saved.']);
+  /* its highlight ends 15 seconds after it was made, not the one of another made meanwhile */
+  const next = Object.assign({}, s.c.state.etb_fresh, { at: s.c.now() + 10000 });
+  s.advance(10000); s.c.setState({ etb_fresh: next }); s.advance(5100);
+  s.eq('one made ten seconds later keeps its own time', s.c.state.etb_fresh === next, true);
   s.eq('no result yet: one to check', [EV().g.nodes.find((n) => n.code === 'EXP-8').toWrite, EV().g.nodes.find((n) => n.code === 'EXP-8').checkText], [false, '1 to check']);
   s.clean('writer');
 });

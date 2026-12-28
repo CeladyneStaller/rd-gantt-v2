@@ -35,6 +35,7 @@
    serve({root, files, broker, prodUrl, rewrite}) -> {base, url(p), served, close()}
    open(browser, url, {token, hubSession, storage, reseed, viewport, waitFor, cdn, ...})
        -> {ctx, page, errors, log, unexpected(), text(), close()}
+   words(page, selector) -> what it, or a part of it, says, the rows off the screen too
    hubSession(email, orgRole, ttlMs) -> the hub_session_v1 object the Hub writes; open() adds the Hub's signed token
                                         (hubToken) when the broker was started with HUB_SESSION_SECRET
    T: ok / eq / done (prints "N passed, M failed") / section
@@ -340,6 +341,15 @@ const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
    every load). Every non-loopback request is answered locally or blocked: Google Fonts get an empty
    200, opts.cdn ({regex source: local file}) can serve CDN scripts from disk, anything else (including
    the production broker, if a page still calls it) is aborted and listed in log.blocked. */
+/* what a page says, the rows off the screen too: the Gantt's and My Projects' wait to be drawn until they come near (December
+   27), and innerText leaves out what isn't drawn. So they are all drawn while it is read. q: a part of the page */
+async function words(page, q) {
+  return page.evaluate((q) => {
+    const st = document.head.appendChild(document.createElement('style'));
+    st.textContent = '.pgt-row,.mine-row,.mine-tlrow{content-visibility:visible!important}';
+    try { return (q ? document.querySelector(q) : document.body).innerText; } finally { st.remove(); }
+  }, q || '');
+}
 async function open(browser, url, opts) {
   opts = opts || {};
   if (!browser) throw new Error('open(): pass a browser (live.chromium.launch())');
@@ -414,7 +424,7 @@ async function open(browser, url, opts) {
   }).map((c) => 'console: ' + c.text + (c.url ? ' (' + c.url + ')' : '')));
   return {
     ctx: ctx, page: page, p: page, errors: errors, log: log, unexpected: unexpected,
-    text: async () => (await page.locator('body').innerText()).replace(/\s+/g, ' '),
+    text: async () => (await words(page)).replace(/\s+/g, ' '),
     close: () => { PUTTING.forEach((r) => { try { if (r.frame().page() === page) PUTTING.delete(r); } catch (e) { PUTTING.delete(r); } }); return ctx.close(); }
   };
 }
@@ -438,6 +448,6 @@ const T = (function () {
 })();
 
 module.exports = Object.assign({
-  startBroker, currentBroker, api, serve, open, hubSession, hubToken, httpJson, waitFor, sleep, clone, T, Broker,
+  startBroker, currentBroker, api, serve, open, words, hubSession, hubToken, httpJson, waitFor, sleep, clone, T, Broker,
   chromium, PROD_BROKER, TOKEN, CLIENT, HERE, CALM, SEEDS: path.join(HERE, 'seeds')
 }, shortcuts);

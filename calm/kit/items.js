@@ -337,7 +337,7 @@ const ITEMS = (function () {
     if (!isFinite(x)) return String(v);
     const a = Math.abs(x);
     if (a !== 0 && (a < 0.0001 || a >= 1e12)) return String(x);
-    return x.toLocaleString('en-US', { maximumFractionDigits: 6 });
+    return F.digits(x, 6);
   }
   function fmtVal(v, isStat) { if (v == null || v === '') return '—'; const x = Number(v); return isFinite(x) ? fmtNum(isStat ? F.stat(x) : x) : String(v); }
   function withUnit(s, unit) { if (!unit || s === '—' || s === '') return s; return /^(%|°)/.test(unit) ? s + unit : s + ' ' + unit; }

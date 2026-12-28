@@ -252,8 +252,8 @@ async def _lifespan(_app):
         backup_routes.stop()
 
 
-app = FastAPI(title='Division Tracker Broker', lifespan=_lifespan)
-from broker_patch import state_router
+from broker_patch import SafeJSON, state_router, storage_health
+app = FastAPI(title='Division Tracker Broker', lifespan=_lifespan, default_response_class=SafeJSON)
 app.include_router(state_router)
 # app usage for the CTO's Usage page (November 30, 2026): usage_routes.py, usage_store.py
 from usage_routes import usage_router
@@ -329,6 +329,8 @@ def health():
         'activity': activity_routes.health(),
         'scores': score_routes.health(),
         'portal': portal_routes.health(),
+        # how much of its record each document takes, and which are getting full (December 27, 2026): broker_patch.py
+        'storage': storage_health(),
     }
 
 

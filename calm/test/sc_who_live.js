@@ -234,6 +234,28 @@ if (APP === 'exec') {
     const n = s.vals.ui.notices[0];
     s.eq('in words', [n.lines[0].where, n.lines[0].text, n.foot], ['KR1, Demonstrate cell-to-cell uniformity across the 10-cell build', 'Your new target, 1.7 V, wasn’t saved. Only its owners, its division’s lead, the CTO and the CEO can revise a locked plan.', 'Your other change is saved.']);
   });
+  step('two deletes, one turned down: its message goes with its Undo; the other’s stays, and brings it back (December 25, N-7)', async () => {
+    const s = await boot({ hub: TORU, role: 'lead', broker: { rules: 'on' } }), U = s.ns.UNDO, d = () => s.c.D.docs[EL], isu = d().issues.find((x) => x.objectiveId === EL1), k = d().kpis.find((x) => x.hostType === 'keyResult' && x.target === 1.85), texts = () => s.vals.ui.undos.map((x) => x.text.replace(/\u00a0/g, ' '));
+    B.refuse = (id, a, b) => (!b.kpis.some((x) => x.id === k.id) ? { refused: [{ rule: 'lock', obj: EL1, who: [CTO], paths: [['kpis', { k: 'id', v: k.id }]] }] } : null);
+    s.c.mutate((D) => { const x = D.docs[EL]; x.kpis = x.kpis.filter((y) => y.id !== k.id); x.kpiUpdates = x.kpiUpdates.filter((y) => y.kpiId !== k.id); }, U.gone('“' + k.name + '”', 'its readings')); s.flush(300);
+    s.c.mutate((D) => { const x = D.docs[EL]; x.issues = x.issues.filter((y) => y.iid !== isu.iid); }, U.gone('I1', '')); s.render();
+    s.eq('both said, with Undo', texts().length, 2);
+    await saveNow(s); await saveNow(s);
+    s.eq('the KPI is back, the issue gone', [d().kpis.some((x) => x.id === k.id), doc(EL).kpis.some((x) => x.id === k.id), doc(EL).issues.some((x) => x.iid === isu.iid)], [true, true, false]);
+    s.eq('one message left, the one that stood', texts(), ['I1 deleted.']);
+    s.undo(); await saveNow(s); s.eq('and its Undo works', doc(EL).issues.some((x) => x.iid === isu.iid), true);
+  });
+  step('asked again while the page stays open: drawn only when the answer is another one (December 27)', async () => {
+    const s = await boot({ hub: TORU, role: 'lead', broker: { rules: 'trial' } }), asks = () => B.log.filter((r) => r.path === '/who').length;
+    const poll = async () => { s.c.net.who.at = Date.now() - 6 * 60000; intervals.filter((x) => x.on).forEach((x) => x.fn()); await settle(s); await settle(s); };
+    let n = asks(), rev = s.c.state.rev;
+    await poll();
+    s.eq('the same answer: asked, and nothing drawn for it', [asks(), s.c.state.rev], [n + 1, rev]);
+    B.rules = 'on'; await poll();
+    s.eq('the rules turned on meanwhile: drawn', [asks(), s.c.net.who.rules, s.c.state.rev > rev], [n + 2, 'on', true]);
+    rev = s.c.state.rev; await poll();
+    s.eq('and once', s.c.state.rev, rev);
+  });
   step('the broker can’t check now: the change stays, and goes in when it can', async () => {
     const s = await boot({ hub: TORU, role: 'lead', broker: { rules: 'on' } });
     let n = 0;

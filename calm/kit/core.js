@@ -68,6 +68,7 @@ const F = (function () {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const EPOCH = Date.UTC(2020, 0, 1);
   const DAY = 86400000;
+  const NUM_FMT = {};   // F.digits: its formatters, by how many digits
   let ROSTER = [];
   const F = {
     MON: MON,
@@ -117,13 +118,16 @@ const F = (function () {
     qOfDay(day) { const d = F.dateOf(day); return d.getUTCFullYear() + 'Q' + (Math.floor(d.getUTCMonth() / 3) + 1); },
     qRange(q) { const m = /^(\d{4})Q([1-4])$/.exec(q || ''); if (!m) return null; const y = +m[1], i = +m[2] - 1; const s = Math.round((Date.UTC(y, i * 3, 1) - EPOCH) / DAY); const e = Math.round((Date.UTC(y, i * 3 + 3, 1) - EPOCH) / DAY) - 1; return { start: s, end: e }; },
     /* ---- numbers ---- */
+    /* a number to at most `max` digits after its point and at least `min`: 1,250.5. The formatter for each is kept
+       (December 27): toLocaleString makes a new one for every number, over a quarter of what a big view's code took */
+    digits(x, max, min) { const k = max + '|' + (min || 0); return (NUM_FMT[k] || (NUM_FMT[k] = new Intl.NumberFormat('en-US', { maximumFractionDigits: max, minimumFractionDigits: min || 0 }))).format(x); },
     n(v, dp) {
       if (v == null || v === '' || !isFinite(v)) return '—';
       const x = Number(v);
-      if (dp != null) return x.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+      if (dp != null) return F.digits(x, dp, dp);
       const a = Math.abs(x);
       const d = a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 2 : a >= 1 ? 3 : a >= 0.01 || a < 1e-7 ? 4 : 2 - Math.floor(Math.log10(a) + 1e-9);   // three figures of one under 0.01
-      return Number(x.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: d });
+      return F.digits(Number(x.toFixed(d)), d);
     },
     /* a statistic's number as it is shown: three decimals, or three figures when it is small (December 26): 0.0769, not 0.077 */
     stat(v) { const x = Number(v); return v == null || v === '' || !isFinite(x) ? v : Math.abs(x) < 0.1 ? Number(x.toPrecision(3)) : Math.round(x * 1000) / 1000; },
@@ -230,6 +234,19 @@ const ISCORE = {
    simply works everything out. */
 function memoOn(stamp) { if (typeof RD !== 'undefined' && typeof RD.cacheOn === 'function') RD.cacheOn(stamp); }
 function memoOff() { if (typeof RD !== 'undefined' && typeof RD.cacheOff === 'function') RD.cacheOff(); }
+
+/* What of the state shows only around the page: the messages, the tips, a question, the loading card, and the words and
+   marks of the top bar. A change of these alone, or of what is typed in an open panel, leaves the page itself (<main>)
+   as it was drawn (December 27, claude/efficiency-audit.md E-3; test/dc.js compares every such drawing). Anything not
+   named here draws all of it again, as before: something new in the page needs nothing, and only what never shows in it
+   may be added */
+const AROUND = { toasts: 1, tseq: 1, notices: 1, nseq: 1, help_tip: 1, help_q: 1, help_sec: 1, dlg: 1, save: 1, netTick: 1, netBusy: 1, cl: 1, cl_rise: 1, said: 1 };
+function aroundOnly(was, p) {
+  const ks = p && typeof p === 'object' ? Object.keys(p) : [];
+  return ks.length > 0 && ks.every((k) => AROUND[k] === 1 || (k === 'sheets' && sameSheets(was.sheets, p.sheets)));
+}
+/* the same panels, on the same things: only their drafts and errors differ */
+function sameSheets(a, b) { a = a || []; b = b || []; return a.length === b.length && a.every((s, i) => s.kind === b[i].kind && s.data === b[i].data); }
 
 /* --------------------------------------------------------------- Component */
 class Component extends DCLogic {
@@ -472,6 +489,11 @@ class Component extends DCLogic {
   later(fn, ms) { const t = setTimeout(fn, ms); this._timers.push(t); return t; }
 
   /* --------------------------------------------------------------- state */
+  setState(p, cb) { this._asked = (this._asked || 0) + 1; if (!aroundOnly(this.state, p)) this._page = (this._page || 0) + 1; super.setState(p, cb); }
+  /* what the page itself rests on, for its <main data-keep>: every change of state but those around it, the data, the day,
+     the minute, for words such as "4 minutes ago", and the broker's versions: once a save is in, the page asks who changed
+     what last (mods/act) as it is drawn */
+  pageKey() { return (this._page || 0) + '|' + this.dataStamp() + '|' + Math.floor(this.now() / 60000) + (LIVE ? '|' + NET.versions(this) : ''); }
   set(patch) { this.setState(patch); }
   bump() { this.setState({ rev: (this.state.rev || 0) + 1 }); }
   /* per-render cache: C.memo('kr.rows', () => expensive()) */
@@ -927,9 +949,11 @@ class Component extends DCLogic {
 
   /* ------------------------------------------------- confirm / ask dialogs */
   /* C.confirm({ title, body, ok:'Delete', danger:true, onOk(){...} }) */
-  confirm(o) { this._dlgOk = o.onOk || null; this.setState({ dlg: { kind: 'confirm', title: o.title || 'Are you sure?', body: o.body || '', ok: o.ok || 'Confirm', cancel: o.cancel || 'Cancel', danger: !!o.danger }, menu: '' }); }
+  confirm(o) { this._dlgOk = o.onOk || null; this._question({ kind: 'confirm', title: o.title || 'Are you sure?', body: o.body || '', ok: o.ok || 'Confirm', cancel: o.cancel || 'Cancel', danger: !!o.danger }); }
   /* C.ask({ title, label, value, placeholder, ok:'Create', onOk(value){ return 'error text' or nothing } }) */
-  ask(o) { this._dlgOk = o.onOk || null; this.setState({ dlg: { kind: 'ask', title: o.title || '', body: o.body || '', label: o.label || '', value: o.value || '', placeholder: o.placeholder || '', ok: o.ok || 'Save', cancel: o.cancel || 'Cancel', danger: false, err: '' }, menu: '' }); }
+  ask(o) { this._dlgOk = o.onOk || null; this._question({ kind: 'ask', title: o.title || '', body: o.body || '', label: o.label || '', value: o.value || '', placeholder: o.placeholder || '', ok: o.ok || 'Save', cancel: o.cancel || 'Cancel', danger: false, err: '' }); }
+  /* an open menu closes first; with none, only the question is drawn, not the page behind it (AROUND) */
+  _question(d) { this.setState(this.state.menu ? { dlg: d, menu: '' } : { dlg: d }); }
   dlgOk() {
     const d = this.state.dlg;
     if (!d) return;
@@ -991,6 +1015,7 @@ class Component extends DCLogic {
     const saveText = sv.state === 'saving' ? 'Saving…' : sv.state === 'offline' ? 'Offline, changes kept here' : sv.state === 'error' ? (sv.why || 'Not saved') : 'Saved ' + F.ago(sv.at, this.now());
     const d = S.dlg;
     return {
+      page: this.pageKey(),
       anyMenu: !!S.menu,
       closeMenus: () => this.closeMenus(),
       sheetOpen: !!top,

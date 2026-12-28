@@ -16,7 +16,11 @@ first; this file adds what changes when Calm talks to the real broker.
 - Live data starts empty (C.D.portfolio = blank, C.D.docs = {}, C.D.spec = {}, C.D.roster.users = []), then
   NET.boot (componentDidMount) loads: the roster (GET /roster) and the portfolio at the same time (December 9: one
   round trip, not two; the roster still lands first and a 401 there stops the load), then the documents the shell's
-  APP_LIVE_PLAN lists, all at once. Each document is repaired on load (REPAIR.*) the way today's apps adopt it. The
+  APP_LIVE_PLAN lists, all at once. Since December 27 (claude/efficiency-audit.md E-2) a browser that has opened the app before
+  asks for the documents it had last time beside the plan: their names are kept in `rd_docs_<APP>`, 40 at most, never their
+  content. One the plan no longer lists is let go; one it added is asked for once the plan is in. The person's own settings
+  (`/prefs`) are asked for beside the plan too, and are in the first drawing when they are in by then: nothing waits for them.
+  Each document is repaired on load (REPAIR.*) the way today's apps adopt it. The
   broker compresses answers over 1 KB and lets the browser keep a preflight's answer for 2 hours (broker/README.md).
 - `C.mutate` works as before; in LIVE, markDirty hands over to NET, which saves every writable document whose
   JSON changed (whole-document PUT with If-Match, 700 ms debounce, 2.5 s cap, queued), shows the real save
@@ -27,6 +31,11 @@ first; this file adds what changes when Calm talks to the real broker.
   saves again, and `SAFE.tell` says what was replaced or refused in a message that stays until closed (C.notice). A
   refusal in which nothing was lost says nothing and isn't counted. Every document that lands runs `C.rebaseSheets()`,
   so an open editor takes in what changed. C.state.sim.offline is now the REAL connection state (modules already read it).
+- A save the broker's storage didn't take (502 "storage write failed" or "storage unavailable"; December 27, E-1) isn't being
+  offline: C.state.save says "Not saved: storage refused it" (JSONBin turned it away) or "Not saved yet: storage didn’t answer",
+  and `NET.stuck` keeps a message up with why, which document and Try now: at once when it was refused, from the second try when
+  it only didn't answer. The change stays unsaved and goes again with every poll; the message goes when it is in.
+  `GET /storage` (BAK.measure, as Planning's Settings opens, for the CTO and the CEO) is how much room each document has.
 - `C.guard()` refuses edits until something is loaded. `C.saveNow()` flushes. `C.resetData()` reloads.
 - Identity: only the Hub sign-in (hub_session_v1). No session: signed out (C.viewer() null). The roster from
   the broker gives names (`name`, else the email's local part) and roles; roles come from the roster when it
@@ -43,8 +52,9 @@ first; this file adds what changes when Calm talks to the real broker.
   card in every app. `C.state.cl` starts up on a live page's first frame (LOAD.initial), `LOAD.boot(C)` takes over
   the page's own copy (`#calm-load-static`, standalone.py --live, with the saved theme) just before NET.boot, and NET
   drives it through the first load: `LOAD.step` (after the roster: the plan), `LOAD.progress` (documents in, and
-  divisions with all of theirs), `LOAD.done` (it never shows under 0.3 s; once shown it stays 0.6 s, then leaves in
-  0.48 s as the page rises), `LOAD.fail(C, phase, code, err)` (the failure card: badge, the reason, what to do, a
+  divisions with all of theirs), `LOAD.done` (it never shows under 0.3 s; it leaves in 0.2 s, with the page drawn under it
+  and rising, counted from that drawing; until December 27 it stayed 0.6 s and took 0.48 s),
+  `LOAD.fail(C, phase, code, err)` (the failure card: badge, the reason, what to do, a
   countdown to NET's next try from `n.retryAt`, and Details with what the broker said, for anyone). At 8 s the slow
   card; its Try again is `NET.restart(C)`, which drops the load's requests (every request of a load carries its
   `watch`; an aborted one ends the load quietly) and loads again. Every GET is given up after `NET.TIMEOUT_MS`
@@ -54,7 +64,7 @@ first; this file adds what changes when Calm talks to the real broker.
   (`ui.isUpdating`); an offline check builds the logo too. `NET.offlineNext(C)` is the offline banner's "Checking
   again in N s" (`ui.offlineNext`); `NET.poll(C)` (Try now) checks at once and counts the next check from then.
   Every failure names its request (`err.method`, `err.path`). The status hook gets `s.first` on a first load:
-  `C.announce(text)` says "Loaded X." for screen readers (the toasts' live region, `ui.said`) as the card leaves,
+  `C.announce(text)` says "Loaded X." for screen readers (the toasts' live region, `ui.said`) with the first drawing,
   in place of the first-load toast. `APP_LOAD_LAST(C)` (optional) words the last step ("Opening Fuel Cell").
   Every shell includes kit/part-load.html last in its root, wears `ui.rootCls` on the root and the logo with
   `ui.logoCls` at the top left. The redraws a second (the slow card's seconds, the countdowns) run only where a page

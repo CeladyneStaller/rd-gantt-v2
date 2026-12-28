@@ -261,4 +261,62 @@ s.step('presenting, and only looking', () => {
   s.eq('not even when asked straight', [JSON.stringify(C.D.portfolio) === now, C._bakSim.copies.length], [true, 33]);
   s.click('key:ui.back'); s.eq('Back up now is off there', off('bak.take'), true);
 });
+
+/* ================================================================ 11. how much room the documents have (December 27; E-1) */
+const sizes = () => s.all((e) => e.attrs.class === 'bak-size', { within: 'bak-sizes' }).map((e) => [e.attrs['data-k'], textOf(e).replace(/\s+/g, ' ').trim()]);
+const KB = (n) => Math.ceil(n / 1000);
+/* Settings with the broker's answer as fix leaves it */
+const room = (fix, me) => { open({ me: me }); const d = J(s.c._bak.room.d); if (fix) fix(d); s.c._bak.room = { st: 'ok', d: d }; s.c.bump(); s.render(); return T('bak-room'); };
+const at = (d, name) => d.docs.find((x) => x.name === name);
+s.step('Settings’ Storage, for the CTO and the CEO', () => {
+  for (const me of [CTO, CEO]) {
+    open({ me: me });
+    const D = s.c.D;
+    s.ok(/^Storage Every document has room\. The largest, .+’s? (Execution|Sales) document, takes \d+ KB of 1,000 KB\. JSONBin takes at most 1,000 KB for each document\. One that would need 700 KB or more is stored compressed, several times smaller\. Show each document$/.test(T('bak-room')), T('bak-room'));
+    s.eq('one line, in green, and each document only when asked', [s.all((e) => / bak-st /.test(' ' + (e.attrs.class || '') + ' '), { within: 'bak-room' }).map((e) => e.attrs.class), one('bak-sizes')], [['st bak-st t-ok'], null]);
+    s.click('key:bak.sizes');
+    const rows = sizes(), n = 2 + Object.keys(D.docs).length + Object.keys(D.spec).length;
+    s.eq('every document, the largest first', [rows.length, rows.map((r) => +/([\d,]+) KB$/.exec(r[1])[1].replace(',', '')).every((v, i, a) => !i || a[i - 1] >= v)], [n, true]);
+    s.eq('the plan by its size', rows.find((r) => r[0] === 'bakr-portfolio')[1], 'The plan ' + KB(JSON.stringify(D.portfolio).length) + ' KB');
+    s.eq('the line names the largest', T('bak-room').indexOf(', takes ' + /([\d,]+ KB)$/.exec(rows[0][1])[1] + ' of 1,000 KB.') > 0, true);
+    s.eq('and the button hides them again', [T('bak-room').indexOf('Hide each document') > 0, (s.click('key:bak.sizes'), one('bak-sizes'))], [true, null]);
+  }
+  for (const me of [LEAD, '']) { s = new Sim(file); s.c.setViewer(me); s.render(); s.click('Settings'); BAK.measure(s.c); s.render(); s.eq((me || 'signed out') + ': no Storage', [one('bak-room'), (s.c._bak || {}).room], [null, undefined]); }
+});
+s.step('a document that gets large, and one storage turned away', () => {
+  const tone = () => s.all((e) => / bak-st /.test(' ' + (e.attrs.class || '') + ' '), { within: 'bak-room' })[0].attrs.class;
+  const big = (n, plain) => (d) => { const x = at(d, EL); x.bytes = n; x.plain = plain || n; };
+  s.ok(/^Storage Every document has room\. The largest, Electrolyzer’s Execution document, takes 700 KB of 1,000 KB\./.test(room(big(699999))), '1 byte under 70%: ' + T('bak-room'));
+  s.eq('from 70%: a warning, with what to do', [room(big(700000)), tone()],
+    ['Storage Electrolyzer’s Execution document takes 700 KB of the 1,000 KB storage has for each document, even compressed. Past that, no change in it could be saved. Deleting logic trees and boards nobody needs any more makes the most room. JSONBin takes at most 1,000 KB for each document. One that would need 700 KB or more is stored compressed, several times smaller. Show each document', 'st bak-st t-warn']);
+  room(big(899999)); s.eq('until 90%', tone(), 'st bak-st t-warn'); room(big(900000)); s.eq('from 90%: in red', tone(), 'st bak-st t-bad');
+  room((d) => { at(d, 'orders').bytes = at(d, 'orders').plain = 750000; }); s.ok(/^Storage The orders take 750 KB of the/.test(T('bak-room')), 'the orders take: ' + T('bak-room').slice(0, 60));
+  /* compressed: what it takes, and what it would */
+  room(big(91234, 812345)); s.click('key:bak.sizes');
+  const r = sizes().find((x) => x[0] === 'bakr-' + EL);
+  s.eq('compressed', r[1], 'Electrolyzer in Execution compressed from 813 KB 92 KB');
+  s.eq('a bar for its share', s.all((e) => e.tag === 'span' && /^fill /.test(e.attrs.class || ''), { within: 'bakr-' + EL }).map((e) => [e.attrs.class, e.attrs.style]), [['fill t-info', 'width:9.1%']]);
+  s.eq('only that one', sizes().filter((x) => /compressed from/.test(x[1])).length, 1);
+  /* turned away: said first, whatever the sizes */
+  const no = { at: 1, bytes: 1011200, cause: 'JSONBin HTTP 413' };
+  s.ok(/^Storage Storage didn’t take the last save of Electrolyzer’s Execution document \(JSONBin HTTP 413\)\. It is as saved before that\. Deleting logic trees/.test(room((d) => { big(990000)(d); at(d, EL).refused = no; })), T('bak-room'));
+  s.ok(/^Storage Storage didn’t take the last save of the plan and the orders \(JSONBin HTTP 403\)\. They are as saved before that\. JSONBin takes/.test(room((d) => { at(d, 'portfolio').refused = at(d, 'orders').refused = Object.assign({}, no, { cause: 'JSONBin HTTP 403' }); })), T('bak-room'));
+  s.eq('nothing saved yet', room((d) => { d.docs = d.docs.map((x) => ({ name: x.name, bytes: 0, plain: 0, refused: null })); }), 'Storage Nothing is saved yet.');
+  /* one the broker couldn't read just now isn't counted as nothing */
+  room((d) => { d.docs = d.docs.map((x) => (x.name === 'portfolio' ? { name: x.name, away: true } : x)); }); s.click('key:bak.sizes');
+  s.eq('one that couldn’t be read is left out', sizes().some((x) => x[0] === 'bakr-portfolio'), false);
+});
+s.step('a broker that hasn’t said, or can’t', () => {
+  const ask = (then, kept) => { const yes = BAK.sim.yes; open({ me: CTO }); if (!kept) s.c._bak.room = null; BAK.sim.yes = () => ({ then: then }); BAK.measure(s.c); BAK.sim.yes = yes; s.c.bump(); s.render(); return T('bak-room'); };
+  let late = null;
+  s.eq('while it is asked', ask((ok) => { late = ok; }), 'Storage Checking how much room the documents have…');
+  const d = BAK.sim.room(s.c); late(d); s.render(); s.ok(/^Storage Every document has room\./.test(T('bak-room')), 'and once it answers');
+  s.eq('an older broker', ask((ok, no) => no({ status: 404 })), 'Storage The broker doesn’t say how large the documents are yet. Deploy its newest version.');
+  s.eq('one that doesn’t answer', ask((ok, no) => no({ status: 0 })), 'Storage The broker didn’t say how large the documents are. Open Settings again to ask once more.');
+  s.eq('nothing to press', btn('bak.sizes'), null);
+  s.ok(/^Storage Every document has room\./.test(ask(() => {}, true)), 'asked again: what it said before stays until it answers');
+  /* two askings: the older answer isn’t taken over the newer */
+  const oks = []; ask((ok) => oks.push(ok)); const yes = BAK.sim.yes; BAK.sim.yes = () => ({ then: (ok) => oks.push(ok) }); BAK.measure(s.c); BAK.sim.yes = yes;
+  oks[1](d); oks[0](Object.assign({}, d, { docs: [] })); s.render(); s.ok(/^Storage Every document has room\./.test(T('bak-room')), 'the newest answer stands: ' + T('bak-room').slice(0, 60));
+});
 done();

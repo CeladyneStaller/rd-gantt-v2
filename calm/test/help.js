@@ -2,6 +2,7 @@
 
      node test/help.js            the engine, then the check over every help-on board, then the fixtures
      node test/help.js --static   the check alone, without the boards' random walks (ops/hooks/pre-commit)
+     node test/help.js --walk=Main.dc.html   one board's random walk alone
 
    1. The engine (kit/help.js), headless, loaded fresh for each part: words and their lines per app, who, pages,
       guides and their rules, capabilities, notes, search, where a card goes and the browser storage.
@@ -15,13 +16,14 @@
    5. The random walks: test/fuzz.js on each board with help, which reaches screens no suite opens; every button and
       link it renders must have a key with words, and the walk must find no problem of help's (skipped with --static).
       What else it finds is its module's (CONTRACT.md §8): printed, not counted here.
-   Run as one suite by run_all.js; its last line is "N passed, M failed". */
+   Run by run_all.js, the check as one suite and each board's walk as its own; its last line is "N passed, M failed". */
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const STATIC = process.argv.indexOf('--static') >= 0;
 const ENGINE_ONLY = process.argv.indexOf('--engine') >= 0;   /* the engine's part alone (its mutants run this) */
+const WALK = (process.argv.find((a) => /^--walk=/.test(a)) || '').slice(7);
 let PASS = 0, FAIL = 0;
 function ok(c, label) { if (c) PASS++; else { FAIL++; console.log('FAIL ' + label); } }
 function eq(a, b, label) {
@@ -954,7 +956,7 @@ function fuzzSuite(dir) {
   const { execFileSync } = require('child_process');
   APPS_ALL.forEach((app) => {
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', app, 'app.json'), 'utf8'));
-    if (!man.help) return;
+    if (!man.help || (WALK && man.out !== WALK)) return;
     const file = path.join(dir, man.out);
     let out = '', failed = false;
     try {
@@ -976,14 +978,13 @@ function fuzzSuite(dir) {
   });
 }
 
-engineSuite();
-if (!ENGINE_ONLY) fixtureSuite();
-if (!ENGINE_ONLY) realSuite(path.resolve(ROOT, process.argv.slice(2).filter((a) => a[0] !== '-')[0] || 'out'));
-if (!ENGINE_ONLY && !STATIC) fuzzSuite(path.resolve(ROOT, process.argv.slice(2).filter((a) => a[0] !== '-')[0] || 'out'));
-if (ENGINE_ONLY) {
-  console.log(PASS + ' passed, ' + FAIL + ' failed');
-  process.exitCode = FAIL ? 1 : 0;
-} else {
-  console.log(PASS + ' passed, ' + FAIL + ' failed');
-  process.exitCode = FAIL ? 1 : 0;
+const BUILT = path.resolve(ROOT, process.argv.slice(2).filter((a) => a[0] !== '-')[0] || 'out');
+if (WALK) fuzzSuite(BUILT);
+else {
+  engineSuite();
+  if (!ENGINE_ONLY) { fixtureSuite(); realSuite(BUILT); }
+  if (!ENGINE_ONLY && !STATIC) fuzzSuite(BUILT);
 }
+if (WALK && !PASS && !FAIL) ok(false, WALK + ': no board with help is built under that name');
+console.log(PASS + ' passed, ' + FAIL + ' failed');
+process.exitCode = FAIL ? 1 : 0;

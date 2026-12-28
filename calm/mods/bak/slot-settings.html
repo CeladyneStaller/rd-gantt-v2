@@ -11,3 +11,22 @@
     <div class="hint">{{bak.settings.who}}</div>
   </section>
 </sc-if>
+<!-- and Storage (December 27): how much room each document takes of what the broker's storage has for it -->
+<sc-if value="{{bak.room}}" hint-placeholder-val="{{false}}">
+  <section class="sh-sec" aria-label="Storage" data-k="bak-room">
+    <h3>Storage</h3>
+    <span class="{{bak.room.cls}}" role="status"><span class="dot"></span><span>{{bak.room.text}}</span></span>
+    <sc-if value="{{bak.room.hasFix}}" hint-placeholder-val="{{false}}"><div class="bak-fix">{{bak.room.fix}}</div></sc-if>
+    <sc-if value="{{bak.room.ok}}" hint-placeholder-val="{{true}}">
+      <div class="hint">{{bak.room.how}}</div>
+      <div class="row"><button data-help="bak.sizes" class="btn sm" type="button" aria-expanded="{{bak.room.exp}}" onClick="{{bak.room.toggle}}">{{bak.room.label}}</button></div>
+      <sc-if value="{{bak.room.open}}" hint-placeholder-val="{{false}}">
+        <div class="bak-sizes" data-k="bak-sizes">
+          <sc-for list="{{bak.room.rows}}" as="r" hint-placeholder-count="6">
+            <div class="bak-size" data-k="{{r.k}}"><span class="col g2"><span>{{r.name}}</span><sc-if value="{{r.packed}}" hint-placeholder-val="{{false}}"><span class="sub">{{r.was}}</span></sc-if></span><span class="track sm" aria-hidden="true"><span class="{{r.cls}}" style="{{r.style}}"></span></span><span class="num">{{r.size}}</span></div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </sc-if>
+  </section>
+</sc-if>

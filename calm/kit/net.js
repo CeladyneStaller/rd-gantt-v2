@@ -25,6 +25,10 @@
    other document reloaded and dropped what wasn't saved (the October 14 rule).
    A dropped connection keeps unsaved changes in the page and retries; closing the page with unsaved
    changes asks first. A load that fails for a passing reason (offline, a 5xx) tries again by itself.
+   A save the broker got and its storage (JSONBin) didn't take is said for what it is, not as being offline (December 27:
+   storage()); it stays in the page and is tried again at every poll.
+   The first load asks for the documents this app read last time in this browser at the same time as the plan that lists
+   them (December 27), and for the person's own settings: nearly always the same ones, and one round trip less.
 
    Shell hooks (all optional):
      APP_LIVE_PLAN(C) -> { roster, prefs, autoPass, createPortfolio, docs(P) -> [ids], writable(id) -> bool,
@@ -292,9 +296,15 @@ const NET = (function () {
     try {
       /* the roster and the portfolio at the same time (December 9, claude/performance-audit.md): one round trip, not
          two. The roster still lands first and decides first: a 401 there stops the load as before */
+      const read = (id) => { const p = call('GET', '/state/' + enc(id), undefined, null, { watch: watch }); p.catch(() => {}); return p; };   // awaited below; the catch only keeps a failure from showing as unhandled meanwhile
       const rosterP = n.plan.roster ? loadRoster(C, watch) : Promise.resolve();
-      const portfolioP = call('GET', '/state/portfolio', undefined, null, { watch: watch });
-      portfolioP.catch(() => {});   // awaited below; this only keeps a failure from showing as unhandled meanwhile
+      const portfolioP = read('portfolio');
+      const early = {};
+      if (first) lastIds().forEach((id) => { early[id] = read(id); });
+      /* the person's own settings beside them: in time for the first drawing when they are in before the documents, and never waited for */
+      const me = first && n.plan.prefs ? viewerEmail(C) : '';
+      const mine = me ? call('GET', '/prefs/' + enc(me), undefined, null, { watch: watch }) : null;
+      if (mine) mine.catch(() => {});   // pullPrefs awaits it below
       if (typeof TR !== 'undefined') TR.ask(C, { watch: watch });   // the scores of the nights before (mods/trend, December 23): after those two, never waited for, usually in with the documents
       await rosterP;
       if (first) LOAD.step(C, 'plan');
@@ -318,7 +328,8 @@ const NET = (function () {
         LOAD.progress(C, docsIn, ids.length, divs.filter((x) => !left[x]).length, divs.length);
       };
       if (first) LOAD.progress(C, 0, ids.length, 0, divs.length);
-      const got = await Promise.all(ids.map((id) => call('GET', '/state/' + enc(id), undefined, null, { watch: watch }).then((r) => { tally(id); return { id: id, r: r }; })));
+      const got = await Promise.all(ids.map((id) => (early[id] || read(id)).then((r) => { tally(id); return { id: id, r: r }; })));
+      keepIds(ids);
       const reg = {};
       install(C, 'portfolio', pr, n.plan, reg);
       got.forEach((x) => install(C, x.id, x.r, n.plan, reg, true));
@@ -340,7 +351,7 @@ const NET = (function () {
       if (first) LOAD.done(C); else busy(C, { load: false, asked: false });
       if (dirty(C).length && !C.state.ro) schedule(C);
       startPoll(C);
-      if (n.plan.prefs) pullPrefs(C);
+      if (n.plan.prefs) pullPrefs(C, viewerEmail(C) === me ? mine : null);
     } catch (e) {
       /* Try again dropped this load's requests (NET.restart): the next load is already on its way */
       if (e && e.aborted) return;
@@ -362,6 +373,12 @@ const NET = (function () {
       C.bump();
     }
   }
+  /* the documents this app loaded last time in this browser, but the plan, which every load asks for: their names only */
+  const IDS_KEY = 'rd_docs_' + (typeof APP !== 'undefined' ? APP : 'exec'), IDS_MAX = 40;
+  function lastIds() {
+    try { return K.uniq(JSON.parse(window.localStorage.getItem(IDS_KEY)).filter((x) => typeof x === 'string' && x && x !== 'portfolio')).slice(0, IDS_MAX); } catch (e) { return []; }   // none kept, not a list, storage blocked
+  }
+  function keepIds(ids) { try { window.localStorage.setItem(IDS_KEY, JSON.stringify(ids)); } catch (e) { /* storage blocked: the next load asks after the plan, as before */ } }
   /* documents the plan lists that the page doesn't have: a division added in Planning since the load, or one
      whose read failed. Asked on every poll; returns how many it loaded. */
   async function loadNew(C) {
@@ -462,6 +479,7 @@ const NET = (function () {
       r.turned = 0;
       WHO.heard(C, res);
       USAGE.save(kindOf(item.id));
+      unstuck(C, item.id);
       if (n.offline) backOnline(C, true);
       told(C, item.id);
       return true;
@@ -488,9 +506,41 @@ const NET = (function () {
     if (e.status === 426) { USAGE.refused('outdated'); status(C, 'outdated', 426); setSave(C, 'error', { why: 'Not saved: reload this page.' }); return 'stop'; }
     /* the broker deployed before its ORDERS_BIN was set: say so instead of going offline */
     if (e.status === 500 && id === 'orders' && /ORDERS_BIN/.test(String((e.data && e.data.detail) || ''))) { setSave(C, 'error', { why: 'Orders not saved: the broker has no ORDERS_BIN yet.' }); return 'stop'; }
+    const kept = storage(e);
+    if (kept) { USAGE.refused('offline'); stuck(C, id, kept); return 'stop'; }
     if (transient(e)) { USAGE.refused('offline'); goOffline(C); return 'stop'; }
     setSave(C, 'error', { why: 'Not saved (' + e.status + ').' });
     return 'stop';
+  }
+  /* the broker answered, and its storage is what failed (broker_patch.py: "storage unavailable", "storage write failed"):
+     what it said, or null for anything else. This page isn't offline then */
+  function storage(e) { const d = e && e.status === 502 && e.data && e.data.detail; return d && typeof d === 'object' && /^storage /.test(d.reason || '') ? d : null; }
+  /* a save storage didn't take (December 27, E-1): the change stays here and every poll tries it again. Said beside Save
+     each time, and in a message that stays: at once when storage turned it away for what it is, from the second try in a
+     row when it only didn't answer, which mostly passes */
+  function stuck(C, id, d) {
+    const n = C.net, s = n.stuck && n.stuck.id === id ? n.stuck : (unstuck(C), n.stuck = { id: id, tries: 0, note: 0 });
+    s.tries++;
+    setSave(C, 'error', { why: d.refused ? 'Not saved: storage refused it' : 'Not saved yet: storage didn’t answer' });
+    if (s.note && s.refused !== !!d.refused) { C.dropNotice(s.note); s.note = 0; }   // now for another reason: said again
+    s.refused = !!d.refused;
+    if (s.note || (!d.refused && s.tries < 2)) return;
+    const kb = (b) => F.n(Math.ceil(b / 1000)), full = d.bytes > d.limit;
+    C.notice({ tone: d.refused ? 'bad' : 'warn', title: 'Your last change isn’t saved yet', foot: 'It’s still on this page, so keep it open. The page tries again every ' + POLL_MS / 1000 + ' seconds.',
+      lines: [{ where: docWords(C, id), label: 'Try now', fn: () => { flush(C); },
+        text: full ? 'It’s too large for the broker’s storage: ' + kb(d.bytes) + ' KB, and storage takes ' + kb(d.limit) + '. Deleting what it no longer needs makes room.'
+          : d.refused ? 'The broker’s storage (JSONBin) turned the save away. The broker’s log on Railway says why.'
+            : 'The broker is up, but its storage (JSONBin) isn’t answering.' }] });
+    s.note = C.state.nseq;
+  }
+  /* it is saved now (id), or something else is what doesn't go in: the message about it goes */
+  function unstuck(C, id) { const s = C.net.stuck; if (!s || (id && s.id !== id)) return; C.net.stuck = null; if (s.note) C.dropNotice(s.note); }
+  /* a document as a message names it */
+  function docWords(C, id) {
+    if (id === 'portfolio') return 'The plan';
+    if (id === 'orders') return 'The orders';
+    const d = ((C.D.portfolio && C.D.portfolio.divisions) || []).find((x) => x && x.id === divOf(id)), name = (d && d.name) || divOf(id);
+    return kindOf(id) === 'spec' ? name + ' in Product spec' : name;
   }
   function fixDoc(id, doc) { const k = kindOf(id); (k === 'orders' ? REPAIR.orders : k === 'portfolio' ? REPAIR.portfolio : k === 'spec' ? REPAIR.spec : REPAIR.exec)(doc); }
   /* someone else saved this document first: replay this page's unsaved steps on theirs and save that. A page that keeps
@@ -517,6 +567,7 @@ const NET = (function () {
       }
       fixDoc(id, out.value);
       setObj(C, id, out.value);
+      UNDO.stood(C, id, out);   // a delete that didn't go in: its message goes now, before its Undo can be pressed
       r.etag = fresh ? String(fresh.etag) : '0';
       r.version = fresh ? Number(fresh.version) || 0 : 0;
       r.base = was;
@@ -537,6 +588,7 @@ const NET = (function () {
         r.turned = 0;
         WHO.heard(C, res);
         USAGE.save(kindOf(id));
+        unstuck(C, id);
         told(C, id);
         return true;
       } catch (e) {
@@ -604,6 +656,7 @@ const NET = (function () {
         if (!r) continue;
         let v;
         try { v = await call('GET', '/state/' + enc(id) + '/version'); } catch (e) {
+          if (storage(e)) continue;   // the broker is there: this one is asked again at the next check
           if (transient(e)) { goOffline(C); return; }
           if (e.status === 401) { status(C, 'badtoken', 401); return; }
           continue;
@@ -613,7 +666,7 @@ const NET = (function () {
         const o = getObj(C, id);
         if (o && r.writable && !C.state.ro && JSON.stringify(o) !== r.base) { await flush(C); continue; }   // your change goes first; a 412 settles it
         let fresh;
-        try { fresh = await call('GET', '/state/' + enc(id)); } catch (e) { if (transient(e)) { goOffline(C); return; } continue; }
+        try { fresh = await call('GET', '/state/' + enc(id)); } catch (e) { if (transient(e) && !storage(e)) { goOffline(C); return; } continue; }
         adopt(C, id, fresh);
         changedIds.push(id);
       }
@@ -668,15 +721,19 @@ const NET = (function () {
     const p = r && r.prefs && typeof r.prefs === 'object' && !Array.isArray(r.prefs) ? r.prefs : {};
     return Object.assign({}, p, { kbDone: p.kbDone || {} });
   }
-  async function pullPrefs(C) {
+  /* asked: the request already on its way (the first load's). The page is drawn again only for something new in them:
+     every return to the tab asks */
+  async function pullPrefs(C, asked) {
     const n = C.net;
     const me = viewerEmail(C);
     if (!n || !n.loaded || !me) return;
     try {
-      const r = await call('GET', '/prefs/' + enc(me));
-      C.D.prefs = prefsOf(r);
+      const p = prefsOf(await (asked || call('GET', '/prefs/' + enc(me))));
+      const news = !n.prefsReady || JSON.stringify(p) !== JSON.stringify(C.D.prefs);
+      C.D.prefs = p;
       n.prefsReady = true;
-      C.bump();
+      if (news) C.bump();
+      /* they are in: what this browser still held of them goes to the broker */
       if (typeof KB !== 'undefined' && KB && typeof KB.liveSettle === 'function') KB.liveSettle(C);
       if (typeof APP_PREFS_READY === 'function') APP_PREFS_READY(C);
     } catch (e) { if (transient(e) && !e.status) goOffline(C); }
@@ -786,6 +843,8 @@ const NET = (function () {
     return { loaded: !!n.loaded, phase: n.phase || '', lastLoad: n.lastLoad || 0, offline: !!n.offline, hasToken: !!token(), pending: n.loaded ? dirty(C).length : 0, docs: Object.keys(n.reg || {}),
       retryAt: n.retry ? n.retryAt || 0 : 0, nextCheck: n.poll ? n.pollAt || 0 : 0, checking: !!(n.polling && n.offline) };
   }
+  /* the versions the broker holds of what this page loaded, in one number: another one once a save is in (kit/core.js pageKey) */
+  function versions(C) { const reg = (C.net && C.net.reg) || {}; return Object.keys(reg).reduce((a, k) => a + (reg[k].version || 0), 0); }
   /* primitives for flows that must order their writes (Sales: recover stranded data) */
   function get(C, id) { return call('GET', '/state/' + enc(id)); }
   async function put(C, id, doc) {
@@ -823,6 +882,6 @@ const NET = (function () {
     boot: boot, stop: stop, reload: reload, restart: restart, changed: changed, mark: mark, flush: flush, poll: checkNow, offlineNext: offlineNext, TIMEOUT_MS: TIMEOUT_MS,
     token: token, saveToken: saveToken, info: info, dirty: dirty, unsaved: unsaved,
     pushPrefs: pushPrefs, pullPrefs: pullPrefs, analysis: analysis, usage: usage, backups: backups,
-    get: get, put: put, putAs: putAs, adopt: adopt, transient: transient, call: call, keep: keep
+    get: get, put: put, putAs: putAs, adopt: adopt, transient: transient, call: call, keep: keep, versions: versions
   };
 })();

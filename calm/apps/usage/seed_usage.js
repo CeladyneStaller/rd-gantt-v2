@@ -1,8 +1,10 @@
 /* The Usage board's sample (November 30): 24 weeks of made-up counts for the sample roster, to the sample's today, as
    GET /usage/days returns them ({ cols, rows }), with the usage settings and four releases dated from today; and
    (December 1) the last eight days and today to 4:20 PM by the quarter hour, as GET /usage/slots returns them. One seeded
-   run, so every scenario sees the same numbers. Nothing here is real use. */
+   run, so every scenario sees the same numbers. Nothing here is real use. The other apps' boards carry this file too and
+   leave it: making it was a third of what each of them took to open (December 27). */
 function seed_usage(S) {
+  if (typeof APP !== 'undefined' && APP !== 'usage') return;
   let x = 20261130;
   const rnd = () => { x = (x + 0x6D2B79F5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const gauss = (m, sd) => { const u = 1 - rnd(), v = rnd(); return m + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };

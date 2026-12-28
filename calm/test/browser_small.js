@@ -1,11 +1,12 @@
 /* The deployed (standalone) calm pages in a narrow window, on a tablet and on a phone (December 22;
    claude/quarter-close-small-screens.md: S-1 A, S-2 A), in headless Chromium. What a page does with its own controls is
    test/sc_menu.js; this is what it looks like: nothing runs past the screen, whatever is folded open. Then every
-   width up to a laptop's: no page runs wide, no table is cut off, and nothing a row opens is clipped.
+   width up to a laptop's: no page runs wide, no table is cut off, and nothing a row opens is clipped. And the rows that
+   wait until they come near the screen (December 27) are there when they do.
 
      python3 standalone.py && node test/browser_small.js [390,700,820] [page-substring]
 */
-const { serve, ok, eq, done, chromium, page, shot } = require('./browser_lib');
+const { serve, ok, eq, done, chromium, page, shot, hubSession } = require('./browser_lib');
 const WIDTHS = (process.argv[2] || '390,700,820').split(',').map(Number), ONLY = process.argv[3] || '';
 const APPS = {
   'calm-execution.html': '.tabs[aria-label="Objective sections"] .tab', 'calm-sales.html': '.tabs[aria-label="Objective sections"] .tab',
@@ -98,6 +99,40 @@ const shows = (p, q) => p.evaluate((q) => { const x = document.querySelector(q);
         ok(w === 1200 ? t.cut <= 0 : t.scrolls, 'By product type at ' + w + ': every column in reach ' + JSON.stringify(t));
         await r.ctx.close();
       }
+    }
+    /* rows off the screen wait (December 27, claude/efficiency-audit.md E-3): the browser lays out and paints those near the
+       screen. Every one of them on it is drawn, all of them on paper, and what a row opens or draws past its box shows */
+    for (const [f, open, rows] of [['calm-my-projects.html', '.seg[aria-label="View"] button', '.mine-row:not(.k-hd)'], ['calm-planning.html', 'nav[aria-label="Views"] button', '.pgt-row']]) {
+      if (ONLY && f.indexOf(ONLY) < 0) continue;
+      const app = f.replace(/^calm-|\.html$/g, ''), r = await page(browser, base, f, { viewport: { width: 1440, height: 360 }, storage: { hub_session_v1: hubSession('corey@celadyne.com', 'cto') } }), p = r.p; await p.waitForTimeout(400);
+      await p.locator(open, { hasText: /^(Team Projects|Gantt)$/ }).first().click(); await p.waitForTimeout(300);
+      const look = () => p.evaluate(async (q) => {
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 60))));
+        const l = Array.from(document.querySelectorAll(q)), drawn = (e) => e.firstElementChild.checkVisibility({ contentVisibilityAuto: true }), on = l.filter((e) => { const b = e.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; });
+        return { rows: l.length, on: on.length, onDrawn: on.filter(drawn).length, drawn: l.filter(drawn).length, last: drawn(l[l.length - 1]) };
+      }, rows);
+      const top = await look(); await p.evaluate(() => window.scrollTo(0, 1e7)); const end = await look();
+      ok(top.rows > 40 && top.drawn < top.rows && !top.last, app + ': rows far from the screen aren’t drawn yet: ' + top.drawn + ' of ' + top.rows + ' are');
+      ok(end.on > 0 && top.onDrawn === top.on && end.onDrawn === end.on && end.last, app + ': those on it always are, and the last once it is reached');
+      await p.emulateMedia({ media: 'print' }); const paper = await look(); eq(app + ': on paper, every one', paper.drawn, paper.rows); await p.emulateMedia({ media: 'screen' });
+      if (/projects/.test(f)) {
+        /* the readings of a key read, opened in its row: whole, over the rows under it */
+        await p.setViewportSize({ width: 1440, height: 900 });
+        const pop = await p.evaluate(async () => {
+          const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), find = () => document.querySelector('.mine-row .step-anchor button[aria-expanded]');
+          for (let i = 0; i < 6 && !find(); i++) { document.querySelectorAll('.mine-row button[aria-expanded="false"]').forEach((x) => x.click()); await wait(120); }   // it is in an experiment's row, four levels down
+          const b = find(); if (!b) return 'none to open';
+          b.scrollIntoView({ block: 'center' }); await wait(80); b.click(); await wait(120);
+          const m = document.querySelector('.mine-pop'), row = m && m.closest('.mine-row'); if (!m) return 'nothing opened';
+          const a = m.getBoundingClientRect(), c = row.getBoundingClientRect(), at = document.elementFromPoint(a.left + a.width / 2, a.bottom - 6);
+          return a.bottom <= c.bottom ? 'inside its row' : m.contains(at) ? 'whole' : 'cut off at ' + Math.round(c.bottom - a.top) + ' of ' + Math.round(a.height) + ' px';
+        });
+        eq(app + ': what a row opens isn’t held to its box', pop, 'whole');
+        const far = await p.evaluate(() => { const e = document.querySelector('.mine-tlrow'), c = getComputedStyle(e); return [c.contentVisibility, c.overflowClipMargin]; });
+        eq(app + ': a mark at the end of the timeline draws into the margin', far, ['auto', '24px']);
+      }
+      eq(app + ': no errors', r.errors, []);
+      await r.ctx.close();
     }
     /* a table that doesn't fit scrolls in its box, up to 1,340 px (kit.css, .tx and .tx.mid); wider, none does */
     for (const f of Object.keys(APPS)) {

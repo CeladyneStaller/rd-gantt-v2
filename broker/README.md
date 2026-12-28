@@ -12,6 +12,28 @@ Answers over 1 KB go compressed (`GZipMiddleware`) to a client that asks, as bro
 minutes): every page request carries the token, so each new address costs a preflight round trip. The measurements:
 the project doc claude/performance-audit.md. Checked by `broker/test_auth_gate.py` and the e2e's Speed section.
 
+Since December 27 (claude/efficiency-audit.md, E-2) a document's compressed answer is made once for each version and kept,
+and the team list (`GET /roster`) is answered from what this service keeps: after five minutes the users bin is read again
+behind the answer, and one read within the last day serves when JSONBin can't be reached. The Hub's own changes to people are
+kept as they are written, so only one made in the bin by hand comes late: with the second page opened after those five
+minutes. Who may do something is still checked against the list as before.
+
+## Room for each document (December 27, 2026)
+
+JSONBin takes 1,000,000 bytes for a record. A document that would need 700,000 or more is stored compressed: the record then
+has `packed` (gzip in base64, like the portal's list) in place of `doc`, its version and time beside it as before. A
+division's document gets about seven times smaller. Nothing changes for the pages, and one that gets small again is stored as
+it always was. In `broker_patch.py`: `ROOM`, `PACK_AT`, `NEAR`, `_to_store`, `_from_store`.
+
+- **How much is left:** Planning > Settings > Storage, for the CTO and the CEO, from `GET /storage` (the broker token): each
+  document's bytes as stored, and without the compression. `/health` says `storage: {limit, docs, near, refused}`: `near`
+  names the documents over 700,000 bytes even so, `refused` those whose last save JSONBin turned away.
+- **A save storage doesn't take** answers 502 with `reason: "storage write failed"`, JSONBin's own status in `cause`, whether
+  it was `refused` or only didn't answer, and the `bytes` it would have needed. The page says so, keeps the change and
+  sends it again.
+- **Going back to a broker from before December 27** is safe while no document is packed. It can't read one that is: it
+  answers 500 for it, and writes nothing over it.
+
 ## Nightly backups (December 22, 2026)
 
 A copy of every document each night at 09:00 UTC (2 AM in Boise), on this service's Railway volume: the plan, the

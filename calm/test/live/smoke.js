@@ -202,20 +202,28 @@ async function main() {
   /* ------------------------------------------------------------ (a2) */
   T.section('(a2) fault injection, restart and reset');
   const seen = [];          // what the broker answered under each fault: reported (it differs by broker version)
+  /* the team list is answered from what the broker keeps, and read again behind it (December 27; E-2 of
+     claude/efficiency-audit.md), so a users bin that can't be read stops a page only when it never has been */
+  const team = (await broker.api('/roster')).body;
+  await broker.fail('users', { mode: 500 });
+  const kept = await broker.api('/roster');
+  T.eq('users bin answers 500, read before -> GET /roster from what is kept', [kept.status, kept.body], [200, team]);
+  await broker.restart();
   await broker.fail('users', { mode: 500 });
   const r500 = await broker.api('/roster');
-  T.ok(r500.status >= 500, 'users bin answers 500 -> GET /roster refused (' + r500.status + ')');
-  seen.push([r500.status, 'GET /roster while the users bin answers 500']);
+  T.eq('never read -> GET /roster refused, in its own words', [r500.status, /^users bin unavailable \(/.test(String((r500.body || {}).detail))], [502, true]);
+  seen.push([r500.status, 'GET /roster while the users bin answers 500, nothing kept']);
   const log500 = (await broker.jsonbinLog({ name: 'users' })).slice(-1)[0] || {};
   T.eq('the JSONBin log records the injected fault', [log500.fault, log500.status], [500, 500]);
   await broker.recover('users');
-  T.eq('recovered -> GET /roster 200', (await broker.api('/roster')).status, 200);
+  T.eq('recovered -> GET /roster 200', [(await broker.api('/roster')).status, (await broker.api('/roster')).body], [200, team]);
 
+  await broker.restart();
   await broker.fail('users', { mode: 'timeout', after: 0.5 });
   const t = Date.now();
   const rto = await broker.api('/roster');
   const took = Date.now() - t;
-  T.ok(rto.status >= 500 && took < 8000, 'users bin times out -> GET /roster refused (' + rto.status + ') after ' + took + ' ms (client timeout lowered to 0.5 s)');
+  T.ok(rto.status >= 500 && took < 8000, 'users bin times out, nothing kept -> GET /roster refused (' + rto.status + ') after ' + took + ' ms (client timeout lowered to 0.5 s)');
   seen.push([rto.status, 'GET /roster while the users bin times out (' + took + ' ms)']);
   await broker.recover('users');
 

@@ -68,7 +68,9 @@ const WHO = (function () {
     const w = st(C), hold = !!(w && w.rules === 'on' && !w.signed && !(C.net.loaded && NET.unsaved(C)));
     if (hold && !C.state.ro) C.setState({ ro: true, roWho: true });
     else if (!hold && C.state.roWho) C.setState({ ro: false, roWho: false });
-    C.bump();
+    /* drawn again only for something new: it is asked with every poll after five minutes (December 27) */
+    const now = w ? [w.on, w.rules, w.signed, w.history].join() : '';
+    if (C.net.whoWas !== now) { C.net.whoWas = now; C.bump(); }
   }
   function again(C) { const w = st(C); if (Date.now() - (w ? w.at : C.net.whoAt || 0) > AGAIN_MS) return ask(C); }
   function out(C) { const w = st(C); return !!w && !w.signed && !(C.state.ro && !C.state.roWho); }
@@ -177,6 +179,7 @@ const WHO = (function () {
     if (!out.lost.length && !all) { r.turned = TURNS; return undo(C, id, detail); }
     SAFE.setDoc(C.D, id, out.value);
     C.D.version = (C.D.version || 0) + 1;
+    UNDO.stood(C, id, out);
     r.log = [];
     out.states.slice(0, -1).forEach((x) => NET.keep(r, JSON.stringify(x)));
     known(C, detail && detail.you);
@@ -202,7 +205,7 @@ const WHO = (function () {
     n.turned = []; n.turnedKept = 0; n.roleNow = '';
     const lines = [], seen = {};
     list.forEach((y) => { const l = SAFE.turnedLine(C, y.id, y.x, y.x.note.rule === 'parent' && (C.D.portfolio.okrLinks || {}).owners ? [OWN, can.parent[1]] : can[y.x.note.rule] || can.plan, now), k = y.x.note.rule + '|' + l.where; if (seen[k] != null) { if (l.good) lines[seen[k]] = l; return; } seen[k] = lines.length; lines.push(l); });
-    C.setState({ toasts: (C.state.toasts || []).filter((t) => t.kind !== 'ok') });      // one may still say that it was done
+    UNDO.put(C, (C.state.toasts || []).filter((t) => t.kind !== 'ok' || t.undo));      // one may still say that it was done. Of those with Undo, the ones it is true of have gone (undo, above)
     C.notice({ tone: 'warn', lines: lines, title: lines.length === 1 ? 'One of your changes wasn’t saved' : lines.length + ' of your changes weren’t saved', foot: kept > 0 ? (kept === 1 ? 'Your other change is saved.' : 'Your other changes are saved.') : '' });
   }
 

@@ -407,9 +407,8 @@ step('the broker unreachable: says so and keeps trying', async () => {
   await settle(s);
   s.eq('tried again', B.gets('portfolio').length, n + 1);
   s.eq('loaded', [s.c.net.loaded, s.c.state.sh_load, banner(s)], [true, 'ok', '']);
-  /* the loading card had shown the failure: the words come as it leaves */
-  s.eq('the card leaves first', [s.c.state.said, s.vals.ui.load.on], ['', true]);
-  s.flush(0);
+  /* the loading card had shown the failure: it leaves as the page is drawn, and the words come with it (December 27) */
+  s.eq('the card is leaving', s.vals.ui.load.cls, 'cl is-leaving');
   hasSaid(s, LOADED_FIRST);
 });
 
@@ -942,14 +941,44 @@ step('what they deleted stays deleted; the other changes still save (D-5)', asyn
 step('what I was deleting, they changed: it stays, with one press to delete it anyway (D-5)', async () => {
   const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' });
   await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Reworded meanwhile'); });
-  s.click('Actions for ' + KR_.tag); s.click('Delete key result', { within: 'Actions for ' + KR_.tag }); s.click('Delete key result', { within: 'Delete ' + KR_.tag + '?' });
+  s.click('Actions for ' + KR_.tag); s.click('Delete key result', { within: 'Actions for ' + KR_.tag }); if (s.c.state.dlg) s.click('Delete key result', { within: 'Delete ' + KR_.tag + '?' });
+  s.eq('it said it was deleted, with Undo', s.all('key:ui.undo').length, 1);
   await saveNow(s);
+  s.eq('that didn’t stand, so the message goes, and its Undo (N-7)', s.all('key:ui.undo').length, 0);
   s.eq('still there, as they have it', (krOf(B.doc(K_.key), KR_.a) || {}).statement, 'Reworded meanwhile');
   s.eq('and says so', notes(s), [['One of your changes wasn’t saved', ['Reworded meanwhile', 'Someone reworded it while you were deleting it, so it’s still here.', 'Delete it anyway']]]);
   s.click('Delete it anyway', NOTE());
   await saveNow(s);
   s.eq('deleted now', [!krOf(B.doc(K_.key), KR_.a), notes(s)], [true, []]);
-  hasToast(s, 'Key result deleted.');
+  s.eq('and it can be taken back', s.toasts().slice(-1), ['“Reworded meanwhile” deleted.']);
+  s.undo(); await saveNow(s);
+  s.eq('Undo: there again, as they had it', (krOf(B.doc(K_.key), KR_.a) || {}).statement, 'Reworded meanwhile');
+});
+
+step('a delete that met their change: its message has gone by the time the rest is on its way, not after', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' }), up = [], other = s.vals.kr.rows.find((r) => r.id === KR_.kpi).tag;
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, KR_.tag, 'Reworded meanwhile'); });
+  restate(s, other, 'Mine, saved with it');
+  s.click('Actions for ' + KR_.tag); s.click('Delete key result', { within: 'Actions for ' + KR_.tag }); if (s.c.state.dlg) s.click('Delete key result', { within: 'Delete ' + KR_.tag + '?' });
+  [1, 2].forEach(() => B.once({ method: 'PUT', path: '/state/' + K_.key, before: () => up.push((s.c.state.toasts || []).filter((t) => t.undo).length) }));
+  await saveNow(s);
+  s.eq('there with the first save, gone with the second', [up, B.puts(K_.key).slice(-1)[0].body.doc.keyResults.find((r) => r.id === KR_.kpi).statement], [[1, 0], 'Mine, saved with it']);
+});
+step('a delete taken back (N-7): two saves, the second kept as something put back; what they changed in between stays; pressed before the first save goes, nothing is written', async () => {
+  const s = await boot({ search: '?objective=' + K_.objA + '&tab=krs', hub: 'corey@celadyne.com' }), kr = (id) => krOf(B.doc(K_.key), id);
+  const del = () => { s.click('Actions for ' + KR_.tag); s.click('Delete key result', { within: 'Actions for ' + KR_.tag }); if (s.c.state.dlg) s.click('Delete key result', { within: 'Delete ' + KR_.tag + '?' }); };
+  const part = () => { const d = B.doc(K_.key), ks = d.kpis.filter((k) => k.hostId === KR_.a).map((k) => k.id); return JSON.stringify([d.keyResults.map((r) => r.id), kr(KR_.a), d.kpis.filter((k) => ks.indexOf(k.id) >= 0), d.kpiUpdates.filter((u) => ks.indexOf(u.kpiId) >= 0)]); }, was = part();
+  del(); s.undo(); await saveNow(s);
+  s.eq('taken back at once: nothing to save', [B.puts(K_.key).length, part() === was, s.c.state.save.state], [0, true, 'saved']);
+  del(); await saveNow(s);
+  s.eq('gone from the broker', kr(KR_.a), undefined);
+  await second({ search: '?objective=' + K_.objA, hub: 'dana@celadyne.com' }, async (t) => { restate(t, t.vals.kr.rows.find((r) => r.id === KR_.kpi).tag, 'Reworded in between'); });
+  s.undo(); await saveNow(s); await settle(s, 40);
+  s.eq('back on the broker as it was, in its place; and theirs', [part() === was, kr(KR_.kpi).statement], [true, 'Reworded in between']);
+  const mine = B.puts(K_.key).filter((x) => x.body.back);
+  s.ok(mine.length >= 1 && B.puts(K_.key).slice(-1)[0].body.back === 1, 'kept as something put back');
+  s.eq('nothing was lost, and nothing to read', [notes(s), s.toasts().slice(-1)[0].indexOf('“') === 0 && /is back/.test(s.toasts().slice(-1)[0])], [[], true]);
+  s.clean('taken back');
 });
 
 step('they ended the objective meanwhile: nothing goes in, its final score stands, and the page is read-only (D-3, D-10)', async () => {

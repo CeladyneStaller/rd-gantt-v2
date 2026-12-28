@@ -8,6 +8,10 @@
      - interpolated text sits in <span class="sc-interp">, as in the canvas; inside SVG, where a span draws
        nothing, it is plain text (October 22: the logic tree's Waterfall had lost every label to this)
      - DCLogic.setState changes state at once, then re-renders
+   What differs, for speed (December 27, claude/efficiency-audit.md E-3): each {{ }} is read once, not at every
+   drawing; what has no hole in it is made once; the indentation between two lines of a template is left out, so two
+   words that need a space between them are written on one line; and an element with data-keep="{{x}}" is drawn
+   again only when x has changed (kit/core.js pageKey: the page behind an open panel).
    Browser storage is the board's own: every key it reads or writes is prefixed, so a prototype on the same
    site as the live apps can never change their settings. The Hub's sign-in (hub_session_v1) is the one key
    read through, and it is never written.
@@ -47,18 +51,48 @@
     }
     return null;
   }
+  function none() { return undefined; }
+  function same(v) { return function () { return v; }; }
+  /* each expression's text is read once, into a function of the scope */
+  var READ = new Map();
+  function expr(src) {
+    var k = String(src), f = READ.get(k);
+    if (!f) READ.set(k, f = readExpr(k.trim()));
+    return f;
+  }
+  function readExpr(e) {
+    if (!e) return none;
+    if (e[0] === '(' && e[e.length - 1] === ')' && wrapped(e)) return expr(e.slice(1, -1));
+    var op = findOp(e);
+    if (op) {
+      var a = expr(e.slice(0, op.index)), b = expr(e.slice(op.index + op.op.length));
+      switch (op.op) {
+        case '===': return function (s) { return a(s) === b(s); };
+        case '!==': return function (s) { return a(s) !== b(s); };
+        case '==': return function (s) { return a(s) == b(s); }; // eslint-disable-line eqeqeq
+        default: return function (s) { return a(s) != b(s); }; // eslint-disable-line eqeqeq
+      }
+    }
+    if (e[0] === '!') { var n = expr(e.slice(1)); return function (s) { return !n(s); }; }
+    if (e === 'true') return same(true);
+    if (e === 'false') return same(false);
+    if (e === 'null') return same(null);
+    if (e === 'undefined') return none;
+    if (NUM.test(e)) return same(Number(e));
+    if (e.length >= 2 && (e[0] === '"' || e[0] === "'") && e[e.length - 1] === e[0]) return same(e.slice(1, -1));
+    return readPath(e);
+  }
   /* a.b.0.c and a[expr] against the scope; anything missing is undefined, never an error */
-  function lookup(scope, src) {
+  function readPath(src) {
     var m = src.match(IDENT);
-    if (!m) return undefined;
-    var v = scope == null ? undefined : scope[m[0]];
-    var i = m[0].length;
+    if (!m) return none;
+    var first = m[0], steps = [], i = first.length;
     while (i < src.length) {
       if (src[i] === '.') {
         var rest = src.slice(i + 1);
         var k = rest.match(IDENT) || rest.match(/^\d+/);
-        if (!k) return undefined;
-        v = v == null ? undefined : v[k[0]];
+        if (!k) return none;
+        steps.push(k[0]);
         i += 1 + k[0].length;
       } else if (src[i] === '[') {
         var depth = 1, j = i + 1;
@@ -67,53 +101,42 @@
           else if (src[j] === ']' && --depth === 0) break;
           j++;
         }
-        if (depth !== 0) return undefined;
-        var key = evalExpr(scope, src.slice(i + 1, j));
-        v = v == null ? undefined : v[key];
+        if (depth !== 0) return none;
+        steps.push(expr(src.slice(i + 1, j)));
         i = j + 1;
-      } else return undefined;
+      } else return none;
     }
-    return v;
-  }
-  function evalExpr(scope, src) {
-    var e = String(src).trim();
-    if (!e) return undefined;
-    if (e[0] === '(' && e[e.length - 1] === ')' && wrapped(e)) return evalExpr(scope, e.slice(1, -1));
-    var op = findOp(e);
-    if (op) {
-      var a = evalExpr(scope, e.slice(0, op.index)), b = evalExpr(scope, e.slice(op.index + op.op.length));
-      switch (op.op) {
-        case '===': return a === b;
-        case '!==': return a !== b;
-        case '==': return a == b; // eslint-disable-line eqeqeq
-        default: return a != b; // eslint-disable-line eqeqeq
+    if (!steps.length) return function (s) { return s == null ? undefined : s[first]; };
+    return function (s) {
+      var v = s == null ? undefined : s[first];
+      for (var n = 0; n < steps.length; n++) {
+        if (v == null) return undefined;
+        v = v[typeof steps[n] === 'function' ? steps[n](s) : steps[n]];
       }
-    }
-    if (e[0] === '!') return !evalExpr(scope, e.slice(1));
-    if (e === 'true') return true;
-    if (e === 'false') return false;
-    if (e === 'null') return null;
-    if (e === 'undefined') return undefined;
-    if (NUM.test(e)) return Number(e);
-    if (e.length >= 2 && (e[0] === '"' || e[0] === "'") && e[e.length - 1] === e[0]) return e.slice(1, -1);
-    return lookup(scope, e);
+      return v;
+    };
   }
+  function evalExpr(scope, src) { return expr(src)(scope); }
+  /* the same at every drawing: what a template says without a hole (compileEl makes an element of only such things once) */
+  function fixed(f) { f.fixed = true; return f; }
   /* an attribute or text value: one whole hole keeps its type; mixed text joins as a string */
   function getter(raw) {
     var whole = WHOLE.exec(raw);
-    if (whole) { var ex = whole[1]; return function (s) { return evalExpr(s, ex); }; }
+    if (whole) return expr(whole[1]);
     if (raw.indexOf('{{') >= 0) {
-      var parts = raw.split(HOLES);
+      var parts = holes(raw);
       return function (s) {
         var out = '';
         for (var i = 0; i < parts.length; i++) {
-          if (i & 1) { var v = evalExpr(s, parts[i]); out += v == null ? '' : v; } else out += parts[i];
+          if (i & 1) { var v = parts[i].get(s); out += v == null ? '' : v; } else out += parts[i];
         }
         return out;
       };
     }
-    return function () { return raw; };
+    return fixed(function () { return raw; });
   }
+  /* text and holes in turn: 'at ', { text: 'x.day', get: … }, '' */
+  function holes(raw) { return raw.split(HOLES).map(function (p, i) { return i & 1 ? { text: p.trim(), get: expr(p) } : p; }); }
 
   var warned = {};
   function warnOnce(text) { if (warned[text]) return; warned[text] = 1; if (window.console) console.warn('[calm] ' + text); }
@@ -144,6 +167,13 @@
     });
   }
   function camelize(s) { return s.replace(/-([a-z])/g, function (m, c) { return c.toUpperCase(); }); }
+  /* a style's text is read once: most rows share theirs, and one that hasn't changed is the same object to React */
+  var STYLES = new Map(), STYLES_MAX = 5000;
+  function styleOf(s) {
+    var o = STYLES.get(s);
+    if (!o) { if (STYLES.size >= STYLES_MAX) STYLES.clear(); STYLES.set(s, o = parseStyle(s)); }
+    return o;
+  }
   function parseStyle(s) {
     var o = {};
     s.split(';').forEach(function (decl) {
@@ -172,7 +202,7 @@
   var BOOL = {};
   ('allowFullScreen async autoFocus autoPlay checked controls default defer disabled formNoValidate hidden loop multiple muted ' +
     'noValidate open playsInline readOnly required reversed selected').split(' ').forEach(function (k) { BOOL[k] = 1; });
-  function yes() { return true; }
+  var yes = fixed(function () { return true; });
 
   /* ------------------------------------------------------------ compiling */
   function compile(src) {
@@ -199,16 +229,16 @@
   }
   function compileText(v, inSvg) {
     if (v.indexOf('{{') < 0) {
-      if (!v.trim() && v.indexOf(' ') < 0) return null;   // line breaks between tags; spaces are kept
-      return function () { return v; };
+      if (!v.trim() && (v.indexOf(' ') < 0 || v.indexOf('\n') >= 0)) return null;   // the lines and indentation between tags; a space on a line is kept
+      return fixed(function () { return v; });
     }
-    var parts = v.split(HOLES);
+    var parts = holes(v);
     return function (scope, key) {
       var kids = [Fragment, { key: key }];
       for (var i = 0; i < parts.length; i++) {
         if (!(i & 1)) { kids.push(parts[i]); continue; }
-        var x = evalExpr(scope, parts[i]);
-        if (x === undefined) { warnOnce('{{ ' + parts[i].trim() + ' }} never resolved; rendered as empty'); kids.push(null); }
+        var x = parts[i].get(scope);
+        if (x === undefined) { warnOnce('{{ ' + parts[i].text + ' }} never resolved; rendered as empty'); kids.push(null); }
         else if (x === null || typeof x === 'boolean') kids.push(null);
         else if (React.isValidElement(x) || Array.isArray(x)) kids.push(h(Fragment, { key: i }, x));
         else kids.push(inSvg ? String(x) : h('span', { key: i, className: 'sc-interp' }, String(x)));
@@ -227,7 +257,7 @@
         arr = [];
       }
       return h(Fragment, { key: key }, arr.map(function (item, i) {
-        var s2 = Object.assign({}, scope);
+        var s2 = Object.create(scope);   // its own names over the scope's, which isn't copied for each row
         s2[as] = item;
         s2.$index = i;
         return h(Fragment, { key: i }, kids.map(function (k, j) { return k(s2, j); }));
@@ -236,18 +266,21 @@
   }
   function compileIf(n) {
     var val = getter(n.getAttribute('value') || '');
-    var kids = compileKids(n);
+    var kids = null;   // read when it first shows: most of a page is panels and tabs that aren't open
     return function (scope, key) {
-      return val(scope) ? h(Fragment, { key: key }, kids.map(function (k, j) { return k(scope, j); })) : null;
+      if (!val(scope)) return null;
+      if (!kids) kids = compileKids(n);
+      return h(Fragment, { key: key }, kids.map(function (k, j) { return k(scope, j); }));
     };
   }
   function compileEl(n) {
     var tag = n.localName;
     var real = tag.indexOf(RAW) === 0 ? tag.slice(RAW.length) : tag;
-    var props = [], defaultChecked = false;
+    var props = [], defaultChecked = false, keep = null;
     for (var i = 0; i < n.attributes.length; i++) {
       var name = n.attributes[i].name, value = n.attributes[i].value;
       if (name.indexOf(CAMEL) === 0) name = camelize(name.slice(CAMEL.length));
+      if (name === 'data-keep') { keep = getter(value); continue; }
       if (name === 'class') name = 'className';
       else if (name === 'for') name = 'htmlFor';
       else if (name.slice(0, 2) === 'on') name = EVENTS[name] || 'on' + name.charAt(2).toUpperCase() + name.slice(3);
@@ -257,11 +290,11 @@
     }
     var kids = compileKids(n);
     var isOption = real === 'option';
-    return function (scope, key) {
+    function make(scope, key) {
       var p = { key: key };
       for (var i = 0; i < props.length; i++) {
         var name = props[i][0], v = props[i][1](scope);
-        if (name === 'style' && typeof v === 'string') v = parseStyle(v);
+        if (name === 'style' && typeof v === 'string') v = styleOf(v);
         if ((name === 'value' || name === 'checked') && v === undefined) v = name === 'checked' ? false : '';
         p[name] = v;
       }
@@ -271,7 +304,21 @@
       /* <option label="…"> with no text: show the label as its text too (every browser then shows it) */
       if (isOption && args.length === 2 && p.label != null && p.label !== '') args.push(String(p.label));
       return h.apply(null, args);
-    };
+    }
+    /* what React is handed again as the very same element, it leaves as it is on the page */
+    if (keep) {
+      var at, last = null;   // one element for each place in the template, so not for one inside an sc-for
+      return function (scope, key) {
+        var now = keep(scope);
+        if (!last || now === undefined || now !== at) { last = make(scope, key); at = now; }
+        return last;
+      };
+    }
+    if (props.every(function (p) { return p[1].fixed; }) && kids.every(function (k) { return k.fixed; })) {
+      var once = null;   // an icon, a heading: the same at every drawing and in every row (its key, its place, never changes)
+      return fixed(function (scope, key) { return once || (once = make(scope, key)); });
+    }
+    return make;
   }
 
   /* ------------------------------------------------------------ logic and host */

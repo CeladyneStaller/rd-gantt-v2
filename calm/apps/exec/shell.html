@@ -153,7 +153,7 @@
     <!--@include kit/part-out.html-->
     <!--@slot help-banner-->
 
-    <main class="page">
+    <main class="page" data-keep="{{ui.page}}">
       <sc-if value="{{sh.hasObj}}" hint-placeholder-val="{{true}}">
         <sc-if value="{{sh.showHead}}" hint-placeholder-val="{{true}}">
         <section aria-label="Objective" class="col g16" data-k="objective-head">
@@ -493,8 +493,6 @@
 <div class="toasts" role="status" aria-live="polite">
   <span class="sr-only">{{ui.said}}</span>
 <!--@include kit/part-notices.html-->
-  <sc-for list="{{ui.toasts}}" as="t" hint-placeholder-count="0">
-    <div class="{{t.cls}}"><span>{{t.text}}</span><button data-help="ui.dismiss" class="x" type="button" aria-label="Dismiss" onClick="{{t.drop}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-  </sc-for>
+<!--@include kit/part-toasts.html-->
 </div>
 </div>

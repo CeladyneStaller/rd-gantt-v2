@@ -39,7 +39,7 @@ const TR = (function () {
       if (e.status !== 404) { n.scoresAt -= HOUR - 60000; return; }    // no answer: what the page has stands, and in a minute it asks again
     }
     n.scores = r && r.on ? r : null;
-    C.bump();
+    if (n.loaded) C.bump();   // before that nothing they'd show on is drawn
   }
   /* a night is added once a day: asked again after an hour, and as soon as the day turns */
   function again(C) { const n = C.net; if (Date.now() - (n.scoresAt || 0) > HOUR || n.scoresDay !== C.today()) return ask(C); }

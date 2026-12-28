@@ -254,7 +254,7 @@ function planMarkDirty(C, msg) {
   C._pending = false;
   C.later(() => { if (seq === C._saveSeq && !(C.state.sim && C.state.sim.offline)) C.setState({ save: { state: 'saved', at: C.now() } }); }, 700);
   C.setState(patch);
-  C.toast(text, 'ok');
+  if (msg !== '') C.toast(text, 'ok');   // '': a message of its own says it, with Undo (kit/undo.js)
 }
 /* the sample only: a save the broker would refuse, because a teammate saved first (412). Their version gets this page's
    changes replayed on it, as the live page does (safe saving, December 21; kit/net.js, kit/safe.js). how 'same': they
@@ -356,7 +356,7 @@ function planTeammate(C) {
   const S = C.state, bk = S.bk || {};
   if (!bk.token || (S.sim && S.sim.offline)) return;
   let what = '';
-  C.mutate(() => { what = planTeamEdit(C); }, { quiet: true, allowRo: true });
+  C.mutate(() => { what = planTeamEdit(C); }, { quiet: true, allowRo: true, sim: true });
   /* their save is now the broker's copy; our own unsaved state (none while auto-save works) stays merged */
   C._server = K.clone(C.D.portfolio);
   planSetBk(C, { last: what });
@@ -812,7 +812,7 @@ function APP_SHELL(C, ctx) {
     present: !!S.present,
     exitPresent: () => planSetPresent(C, false),
     save: planSaveVM(C, ctx),
-    openSettings: () => { C.openSheet('shell.settings', {}, {}); BAK.check(C); },
+    openSettings: () => { C.openSheet('shell.settings', {}, {}); BAK.check(C); },   // which asks for the documents' sizes too
     fb: fb, fbCls: 'panel pl-fbar' + (C.state.pl_ff ? ' open' : ''),
     /* on a phone the filters and the Gantt's tools fold behind two buttons (December 22, S-2 A) */
     fold: !fb.show ? null : { fx: C.state.pl_ff ? 'true' : 'false', gx: C.state.pl_fg ? 'true' : 'false', label: 'Filters' + (fb.chips.length ? ', ' + fb.chips.length + ' on' : ''), chart: ctx.tab === 'gantt',

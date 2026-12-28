@@ -97,6 +97,11 @@ def users():
     return auth_routes.USERS.get(auth_store.now_ms(), USERS_AGE_MS, USERS_STALE_MS)
 
 
+def roster():
+    """The same list for the pages' names and roles, at once (GET /roster): never what decides who may do something."""
+    return auth_routes.USERS.near(auth_store.now_ms(), USERS_AGE_MS, USERS_STALE_MS)
+
+
 def person(session):
     """(the record of who this sign-in is, or None; whether there was one that has ended). Raises when the users can't
     be read."""
@@ -235,6 +240,7 @@ class Save:
 
 
 bp.GUARD = Save
+bp.ROSTER = roster
 
 
 def restored(name, old, new, who, version, copy_id):

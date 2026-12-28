@@ -1,6 +1,21 @@
 # What’s new
 <!-- Newest first. A note: "## YYYY-MM-DD · Title" (60 characters at most), then apps:, show: (the keys that get New for 21 days, and Show me), quiet: yes (listed, but lights nothing), then a few sentences. CONTRACT.md §10; the build and test/help.js both read it. -->
 
+## 2026-12-27 · Quicker to open, and to type in
+apps: planning, execution, sales, my projects, orders, product spec
+quiet: yes
+Every app opens sooner, and its loading card leaves as soon as the page is ready. Long views such as Team Projects and the Gantt draw sooner too, and typing in an open panel is quick whatever is behind it.
+
+## 2026-12-27 · When storage doesn’t take a save
+apps: planning, execution, sales, my projects, orders, product spec
+quiet: yes
+A change the broker’s storage doesn’t take is no longer called offline. The page says what happened, keeps the change, and sends it again every 25 seconds, or at once with Try now. A division’s document that gets too large for storage is now kept compressed there, so its saves go on as before.
+
+## 2026-12-27 · How much room each document has
+apps: planning
+show: bak.sizes
+For the CTO and the CEO, Storage in Settings says whether every document still has room, and what each one takes. From 70% of what storage allows, it warns and names the document.
+
 ## 2026-12-27 · Fuel cells or electrolyzers, in your unit
 apps: execution
 show: port.edit, port.start

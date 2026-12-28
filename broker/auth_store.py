@@ -196,6 +196,16 @@ class Users:
         self._lock = threading.Lock()
         self._at = 0
         self._users = None
+        self._puts = 0            # changes written here so far: a read that began before one is older than it
+        self._behind = None       # the thread reading the bin while near() has answered with what is kept
+
+    def _take(self, users, puts, now):
+        """Keep what was read, unless a change was written while it was: then what was written stands."""
+        with self._lock:
+            if self._puts != puts and self._users is not None:
+                return self._users
+            self._users, self._at = users, now
+            return users
 
     def get(self, now, age=None, stale=0):
         """For a save's check (activity_routes.py), which can do with an older read. age: how old one may be before the bin
@@ -203,6 +213,7 @@ class Users:
         with self._lock:
             if self._users is not None and now - self._at < (USERS_TTL_MS if age is None else age):
                 return self._users
+            puts = self._puts
         try:
             users = self._read()
         except Exception:
@@ -211,11 +222,32 @@ class Users:
                     raise
                 self._at = max(self._at, now - age + 60000)
                 return self._users
+        return self._take(users, puts, now)
+
+    def near(self, now, age, stale):
+        """For names and roles on a page (GET /roster, December 27, 2026), which nobody should wait for: what is kept, at
+        once. Older than `age`, the bin is read again behind it, for the next one who asks; older than `stale`, or with
+        nothing kept, it is read first. What the broker writes itself is kept as it is written (put), so this is only
+        ever behind a change made in the bin by hand."""
         with self._lock:
-            self._users, self._at = users, now
-        return users
+            users, old = self._users, now - self._at
+            if users is not None and old < age:
+                return users
+            if users is not None and old < stale:
+                if self._behind is None or not self._behind.is_alive():
+                    self._behind = threading.Thread(target=self._again, args=(self._puts, now), name="users", daemon=True)
+                    self._behind.start()
+                return users
+        return self.get(now)
+
+    def _again(self, puts, now):
+        try:
+            self._take(self._read(), puts, now)
+        except Exception as e:  # noqa: BLE001 — what is kept stands, and the next one who asks starts another
+            print(f"[auth] users bin unavailable: {type(e).__name__}", flush=True)
 
     def put(self, users, now):
         """What the broker just wrote, so the next read here sees it (hub_routes.py)."""
         with self._lock:
             self._users, self._at = users, now
+            self._puts += 1

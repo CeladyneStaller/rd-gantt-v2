@@ -305,6 +305,31 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .toast.err{background:var(--bad);color:#FFFFFF}
 .toast.info{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .toast .x{margin-left:6px;padding:0;border:0;background:transparent;color:inherit;opacity:.7;cursor:pointer;font:inherit}
+/* a message with Undo (kit/undo.js): the time it has left is the line along its foot. Two messages change places when one goes, and a line
+   starts again where it stands by taking another of the six names */
+.toast.un{position:relative;overflow:hidden;gap:12px;padding:8px 8px 11px 16px;text-wrap:pretty}
+.un-t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.un-b{flex:none;height:30px;margin:0;padding:0 13px;border:0;border-radius:7px;background:color-mix(in srgb,currentColor 17%,transparent);color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.un-b:hover{background:color-mix(in srgb,currentColor 28%,transparent)}
+.toast.un .x{flex:none;display:grid;place-items:center;width:28px;height:28px;margin-left:-6px;border-radius:7px}
+.cw .toast.un :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.un-l{position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;opacity:.42;transform-origin:0 50%;animation:un-0 10s linear both}
+.un-l.off{animation-play-state:paused}
+.un-l.n1{animation-name:un-1}.un-l.n2{animation-name:un-2}.un-l.n3{animation-name:un-3}.un-l.n4{animation-name:un-4}.un-l.n5{animation-name:un-5}
+@keyframes un-0{to{transform:scaleX(0)}}
+@keyframes un-1{to{transform:scaleX(0)}}
+@keyframes un-2{to{transform:scaleX(0)}}
+@keyframes un-3{to{transform:scaleX(0)}}
+@keyframes un-4{to{transform:scaleX(0)}}
+@keyframes un-5{to{transform:scaleX(0)}}
+@media (prefers-reduced-motion: reduce){.un-l{animation-timing-function:steps(10,end)}}
+@media (max-width: 640px){
+  .toasts{left:12px;right:12px;bottom:14px;transform:none;align-items:stretch}
+  .toast{max-width:none}
+  .toast.un{padding:10px 8px 13px 16px;font-size:14px}
+  .toast.un .un-b{height:44px;padding:0 18px;border-radius:9px;font-size:15px}
+  .toast.un .x{width:36px;height:44px}
+}
 .banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 32px;border-bottom:1px solid var(--line);font-size:13.5px}
 .banner.t-warn{background:var(--warn-soft);color:var(--warn-ink);border-color:var(--warn-line)}
 .banner.t-bad{background:var(--bad-soft);color:var(--bad-ink);border-color:var(--bad-line)}
@@ -385,10 +410,10 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .cl.is-failed .cl-card{width:440px;padding:36px 32px 28px}
 @keyframes cl-in{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
 .cl.is-leaving{pointer-events:none}
-.cl.is-leaving .cl-veil,.cl.is-leaving .cl-sk{animation:cl-fade .42s ease .06s both}
-.cl.is-leaving .cl-card{animation:cl-out .3s cubic-bezier(.4,0,.2,1) both}
-@keyframes cl-fade{from{opacity:1}to{opacity:0}}
-@keyframes cl-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.96) translateY(6px)}}
+.cl.is-leaving .cl-veil,.cl.is-leaving .cl-sk{animation:cl-fade .2s linear both}
+.cl.is-leaving .cl-card{animation:cl-out .2s linear both}
+@keyframes cl-fade{from{opacity:var(--cl-o,1)}to{opacity:0}}   /* --cl-o: the strength it had, still fading in (kit/load.js) */
+@keyframes cl-out{from{opacity:var(--cl-o,1);transform:none}to{opacity:0;transform:scale(.98) translateY(4px)}}
 .cl-mark{position:relative;display:block;width:72px;height:72px;flex:none;border-radius:34.4%;box-shadow:0 0 0 1px rgba(23,32,44,.07),0 10px 26px rgba(23,32,44,.10)}
 .cl-mark svg{display:block;width:100%;height:100%}
 /* Build: the four blocks light in turn, hold, then dim in the same order (the Hub's); slower once the broker is slow */
@@ -449,13 +474,9 @@ button.nav{width:100%;border:0;background:transparent;font:inherit;text-align:le
 .cl .sk-row{height:34px;border-radius:7px}
 .cl .sk-row.short{width:62%}
 @media (max-width: 900px){.cl-sk{left:0;padding:24px 16px}.cl-side{display:none}.cl-static .cl-sk{padding-top:85px}}
-/* the page rises into place as the card leaves */
-.cw.cl-rise .main main>*{animation:cl-rise .5s cubic-bezier(.2,.8,.2,1) both}
-.cw.cl-rise .main main>*:nth-child(2){animation-delay:.06s}
-.cw.cl-rise .main main>*:nth-child(3){animation-delay:.12s}
-.cw.cl-rise .main main>*:nth-child(4){animation-delay:.18s}
-.cw.cl-rise .main main>*:nth-child(n+5){animation-delay:.24s}
-@keyframes cl-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* the page rises into place as the card leaves, all of it at once: it is there to be read from the first frame */
+.cw.cl-rise .main main>*{animation:cl-rise .2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cl-rise{from{transform:translateY(8px)}to{transform:none}}
 @keyframes cl-show{from{opacity:0}to{opacity:1}}
 /* the Celadyne logo at the top left of every app, as the Hub's header wears it; it builds while a load or a check
    runs on a page that has data, and "Updating …" shows in the top bar while a load someone asked for runs (W-3 B) */

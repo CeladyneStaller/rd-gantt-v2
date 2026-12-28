@@ -6,8 +6,10 @@
      BAK.may(C)       who sees any of it: the CTO and the CEO
      BAK.check(C)     reads the list; again every six hours while the page stays open
      BAK.open(C)      the list (sheet bak.list), which opens a copy (bak.copy)
-     BAK.s(C)         what the broker answered: { list, copy, docs: { name: { st, etag, diff } }, busy }. Never document data:
+     BAK.s(C)         what the broker answered: { list, copy, docs: { name: { st, etag, diff } }, busy, room }. Never document data:
                       a copy's documents are compared (SAFE.swap) and let go
+     BAK.measure(C)   how much room each document takes in the broker's storage (GET /storage, December 27; E-1 of
+                      claude/efficiency-audit.md), asked as Settings opens: its Storage section
    The broker takes a copy of everything as it stands before it puts anything back, so putting back can be undone the same way.
    On the canvas, in the practice copy and in the tests the broker is BAK.sim: the sample's own nights.
    ========================================================================== */
@@ -19,13 +21,22 @@ const BAK = {
     return C._bak;
   },
   ask(C, method, path, body, file) { return LIVE ? NET.backups(method, path, body, file) : BAK.sim.answer(C, method, path, body, file); },
+  measure(C) {
+    if (!BAK.may(C)) return;
+    const s = BAK.s(C), was = s.room, mine = s.room = { st: was && was.d ? was.st : '', d: was ? was.d : null };
+    const got = (r) => { if (s.room !== mine) return; s.room = r; C.bump(); };
+    (LIVE ? NET.call('GET', '/storage') : BAK.sim.yes(BAK.sim.room(C))).then((d) => got({ st: 'ok', d: d }), (e) => got({ st: 'err', d: null, old: e.status === 404 }));
+  },
 
   check(C) {
     if (!BAK.may(C)) return;
     const s = BAK.s(C), k = ++s.seq;
-    const got = (list) => { if (k !== s.seq) return; s.list = list; C.bump(); };
+    /* drawn again only when it is on the screen, or its line on the Overview says something else: every opening asks */
+    const line = () => JSON.stringify(bakWarnVM(C));
+    const got = (list) => { if (k !== s.seq) return; const was = line(); s.list = list; if (C.sheet() || line() !== was) C.bump(); };
     BAK.ask(C, 'GET', '').then((d) => got({ st: 'ok', d: d }), (e) => { const w = bakWhy(e); got({ st: 'err', d: w.k === 'away' ? s.list.d : null, why: w }); });   // away for a moment: the list as it was read
     if (LIVE) { clearTimeout(s.timer); s.timer = C.later(() => BAK.check(C), BAK_EVERY); }
+    if ((C.sheet() || {}).kind === 'shell.settings') BAK.measure(C);
   },
   open(C) {
     if (!BAK.may(C)) return;
@@ -215,6 +226,31 @@ function bakSettingsVM(C) {
     can: ok, open: () => BAK.open(C), take: () => BAK.take(C), busy: s.busy === 'take' || C.isRo(), takeLabel: s.busy === 'take' ? 'Backing up…' : 'Back up now'
   };
 }
+/* Settings' Storage: whether every document has room, and how much each takes. `near` and `limit` are the broker's to say */
+function bakKb(b) { return F.n(Math.ceil((b || 0) / 1000)); }
+function bakRoomVM(C) {
+  if (!BAK.may(C)) return null;
+  const z = BAK.s(C).room, d = z && z.d, out = { cls: 'st bak-st ', text: '', fix: '', hasFix: false, how: '', ok: false, rows: [], open: !!C.state.bak_sizes, exp: C.state.bak_sizes ? 'true' : 'false', label: C.state.bak_sizes ? 'Hide each document' : 'Show each document', toggle: () => C.setState({ bak_sizes: !C.state.bak_sizes }) };
+  const say = (tone, text, fix) => { out.cls += F.tone(tone); out.text = text; out.fix = fix || ''; out.hasFix = !!fix; };
+  if (!d) {
+    if (z && z.st === 'err') say('warn', z.old ? 'The broker doesn’t say how large the documents are yet. Deploy its newest version.' : 'The broker didn’t say how large the documents are. Open Settings again to ask once more.');
+    else say('none', 'Checking how much room the documents have…');
+    return out;
+  }
+  const docs = (d.docs || []).filter((x) => x.bytes).sort((a, b) => b.bytes - a.bytes), no = (d.docs || []).filter((x) => x.refused), near = docs.filter((x) => x.bytes >= d.near), of = bakKb(d.limit) + ' KB';
+  if (no.length) say('bad', 'Storage didn’t take the last save of ' + bakThe(C, no.map((x) => x.name)) + ' (' + no[0].refused.cause + '). ' + (no.length === 1 ? 'It is' : 'They are') + ' as saved before that.', near.length ? BAK_ROOMY : '');
+  else if (near.length) say(near[0].bytes >= 0.9 * d.limit ? 'bad' : 'warn', F.cap(bakName(C, near[0].name, true)) + (near[0].name === 'orders' ? ' take ' : ' takes ') + bakKb(near[0].bytes) + ' KB of the ' + of + ' storage has for each document, even compressed. Past that, no change in it could be saved.', BAK_ROOMY);
+  else if (docs.length) say('ok', 'Every document has room. The largest, ' + bakName(C, docs[0].name, true) + ', takes ' + bakKb(docs[0].bytes) + ' KB of ' + of + '.');
+  else say('none', 'Nothing is saved yet.');
+  out.ok = docs.length > 0;
+  out.how = 'JSONBin takes at most ' + of + ' for each document. One that would need ' + bakKb(d.packAt) + ' KB or more is stored compressed, several times smaller.';
+  out.rows = docs.map((x) => {
+    const share = Math.min(100, 100 * x.bytes / d.limit), packed = x.plain > x.bytes;
+    return { k: 'bakr-' + x.name, name: bakName(C, x.name), size: bakKb(x.bytes) + ' KB', cls: 'fill ' + (x.bytes >= 0.9 * d.limit ? 't-bad' : x.bytes >= d.near ? 't-warn' : 't-info'), style: 'width:' + share.toFixed(1) + '%', packed: packed, was: packed ? 'compressed from ' + bakKb(x.plain) + ' KB' : '' };
+  });
+  return out;
+}
+const BAK_ROOMY = 'Deleting logic trees and boards nobody needs any more makes the most room.';
 /* the Overview's line: no place to keep copies, copies that won't last, a night's that can't be read, a night without its
    copy once that has been tried again, or none for two days */
 function bakWarnVM(C) {
@@ -325,12 +361,12 @@ function bakClip(t) { t = String(t || ''); return t.length > 70 ? t.slice(0, 69)
 MODS.bak = {
   state(C) {
     if (!LIVE) { C._bak = C._bakSim = null; BAK.sim.of(C); }     // the sample's nights are the documents as it opened (and as Start over leaves it)
-    return { bak_tick: {}, bak_sure: false, bak_more: {}, bak_all: false, bak_hid: '' };
+    return { bak_tick: {}, bak_sure: false, bak_more: {}, bak_all: false, bak_hid: '', bak_sizes: false };
   },
   wide: ['bak.list', 'bak.copy'],
   vm(C) {
     const k = (C.sheet() || {}).kind;
-    return { settings: bakSettingsVM(C), warn: bakWarnVM(C), list: k === 'bak.list' && BAK.may(C) ? bakListVM(C) : null, copy: k === 'bak.copy' && BAK.may(C) ? bakCopyVM(C) : null };
+    return { settings: bakSettingsVM(C), room: bakRoomVM(C), warn: bakWarnVM(C), list: k === 'bak.list' && BAK.may(C) ? bakListVM(C) : null, copy: k === 'bak.copy' && BAK.may(C) ? bakCopyVM(C) : null };
   }
 };
 
@@ -364,6 +400,11 @@ BAK.sim = {
     const d = JSON.parse(S.base[name]);
     (S.was[name] || []).forEach((x) => { if (c.n >= x[0]) x[1](d); });
     return d;
+  },
+  /* the sample's own documents, as large as they are; C._bakSim.room: what the tests make of them */
+  room(C) {
+    const S = BAK.sim.of(C);
+    return Object.assign({ ok: true, limit: 1000000, near: 700000, packAt: 700000, docs: BAK.sim.names(S).map((n) => { const b = JSON.stringify(BAK.sim.live(C, n) || null).length; return { name: n, bytes: b, plain: b, refused: null }; }) }, S.room);
   },
   live(C, name) { const D = C.D; return name === 'portfolio' ? D.portfolio : name === 'orders' ? D.orders : /^SPEC-/.test(name) ? D.spec[name] : D.docs[name]; },
   etag(C, name) { return 'e' + JSON.stringify(BAK.sim.live(C, name) || null).length + '-' + (C.D.version || 0); },

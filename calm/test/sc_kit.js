@@ -49,6 +49,14 @@ s.step('dialogs, toasts and the read-only guard', () => {
   s.eq('mutate refuses in read-only', [ok, s.c.D.version === -1], [false, false]);
   s.expect('Read-only view — editing is disabled.');
 });
+s.step('numbers: the kept formatters write what the browser’s own would', () => {
+  const F = s.ns.F, digits = (x, a, b) => [F.digits(x, a, b), x.toLocaleString('en-US', { maximumFractionDigits: a, minimumFractionDigits: b || 0 })];
+  let bad = '';
+  /* in turn, so one kind can’t borrow another’s */
+  [1234.5678, 0, -0.5, 0.005, 1e6, 999.995, 1 / 3, -1234567.891, 5].forEach((x) => [[0], [1], [2], [2, 2], [4], [3, 1], [1, 1], [0]].forEach((d) => { const [got, want] = digits(x, d[0], d[1]); if (got !== want && !bad) bad = x + ' to ' + d + ': ' + got + ', not ' + want; }));
+  s.eq('every one', bad, '');
+  s.eq('by hand', [F.digits(1234.5, 2), F.digits(1234.5, 2, 2), F.digits(0.125, 3), F.digits(2, 1, 1)], ['1,234.5', '1,234.50', '0.125', '2.0']);
+});
 s.clean('kit');
 /* usage counts (kit/usage.js, November 30) live only: the sample boards count nothing */
 s.step('usage: the canvas counts nothing', () => {
@@ -76,5 +84,46 @@ s.step('a score’s whole number never rounds up into a better band or to 100; a
   const mm = s.c.modelMap('DIV-EL'), keys = Object.keys(mm);
   s.eq('a model’s map: the portfolio, its Product spec document, Execution’s documents; no Sales', [keys.filter((k) => /^EXEC-/.test(k)).sort(), keys.some((k) => /^BIZ-/.test(k)), mm.DOC === ((s.c.D.spec || {})['SPEC-DIV-EL'] || mm.DOC)], [Object.keys(s.c.D.docs || {}).filter((k) => /^EXEC-/.test(k)).sort(), false, true]);
   s.eq('the same map while the data is unchanged', s.c.modelMap('DIV-EL') === mm, true);
+});
+/* the page behind an open panel, a message or a tip isn't drawn again (December 27, claude/efficiency-audit.md E-3): its
+   <main data-keep="{{ui.page}}"> says when it has to be. dc.js compares every drawing the suites make with the one that
+   would still stand; here, what counts as a change and what doesn't */
+s.step('what draws the page again, and what leaves it', () => {
+  s.c.setState({ ro: false }); s.render();
+  const C = s.c, key = () => s.vals.ui.page, main = s.all((e) => e.tag === 'main');
+  s.eq('one page, with its key', [main.length, main[0].attrs['data-keep']], [1, key()]);
+  let k = key();
+  const left = (label, fn) => { fn(); s.render(); s.eq('left: ' + label, key(), k); k = key(); };
+  const drawn = (label, fn) => { fn(); s.render(); s.ok(key() !== k, 'drawn: ' + label); k = key(); };
+  const data = { on: 'x' };
+  drawn('a panel opens', () => C.openSheet('test.one', data, { a: '1' }));
+  left('something is typed in it', () => C.setDraft({ a: '2' }));
+  left('it says what is wrong', () => C.sheetErr('No.'));
+  left('a message', () => C.toast('Hello.', 'ok'));
+  left('and it goes', () => s.advance(4300));
+  left('a question', () => C.confirm({ title: 'Sure?', body: '', ok: 'Yes', onOk: () => {} }));
+  left('answered', () => C.setState({ dlg: null }));
+  left('a tip', () => C.setState({ help_tip: { key: 'ui.close' } }));
+  left('gone', () => C.setState({ help_tip: null }));
+  left('the words by Save', () => C.setState({ save: Object.assign({}, C.state.save, { state: 'saving' }) }));
+  drawn('another panel over it', () => C.pushSheet('test.two', {}, {}));
+  drawn('and closed', () => C.closeSheet());
+  drawn('another panel on the same thing', () => C.setState({ sheets: C.state.sheets.map((x) => Object.assign({}, x, { kind: 'test.three' })) }));
+  drawn('the same panel on something else', () => C.setState({ sheets: C.state.sheets.map((x) => Object.assign({}, x, { data: { on: 'y' } })) }));
+  drawn('closed', () => C.closeAllSheets());
+  drawn('a menu', () => C.setState({ menu: 'x' }));
+  drawn('a question that closes it', () => C.ask({ title: 'Name', onOk: () => {} }));
+  s.eq('it is closed', [C.state.menu, C.state.dlg.kind], ['', 'ask']);
+  left('answered', () => C.setState({ dlg: null }));
+  drawn('a message and a menu in one', () => C.setState({ menu: 'y', toasts: [] }));
+  drawn('a state nobody named', () => C.setState({ zz_new: 1 }));
+  drawn('a change worked out from the state', () => C.setState((st) => ({ toasts: st.toasts })));
+  drawn('nothing in particular: a drawing asked for', () => C.setState({}));
+  drawn('bump()', () => C.bump());
+  drawn('a change in the data', () => C.mutate((D) => { D.version++; }));
+  drawn('data changed by something that then only says so by Save', () => { C.D.version++; C.setState({ save: Object.assign({}, C.state.save) }); });
+  drawn('the next minute', () => s.advance(60000));
+  left('and not every second', () => s.advance(0));
+  s.advance(5000); s.render();
 });
 done();

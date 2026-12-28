@@ -1381,10 +1381,12 @@ const ORD = (function () {
     return (nos.length === 1 ? 'line ' : 'lines ') + F_list(nos);
   }
   function value(o) { return arr(o && o.lines).reduce((a, l) => a + lineTotal(l), 0); }
+  /* kept: toLocaleString makes a new one for every number (kit/core.js, F.digits) */
+  const FMT = { whole: new Intl.NumberFormat('en-US'), six: new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 }), dollars: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }), cents: new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
   function money(n) {
     if (num(n) == null) return '—';
     const neg = n < 0;
-    const s = Math.abs(Math.round(n)).toLocaleString('en-US');
+    const s = FMT.whole.format(Math.abs(Math.round(n)));
     return (neg ? '−$' : '$') + s;
   }
   function lineName(P, l) {
@@ -2032,7 +2034,7 @@ const ORD = (function () {
     const nominal = q.spec === 'tol' ? prod(ax.map((a, i) => (num(a.nominal) == null ? null : a.nominal * factors[i]))) : null;
     return { key: key, label: def[1], parts: def[2].slice(), of: def[2].join(' \u00d7 '), unit: unit, factors: factors, lo: lo, hi: hi, nominal: nominal, spec: q.spec, converts: converts };
   }
-  function groupNum(v) { const n = num(v); return n == null ? '\u2014' : n.toLocaleString('en-US', { maximumSignificantDigits: 6 }); }
+  function groupNum(v) { const n = num(v); return n == null ? '\u2014' : FMT.six.format(n); }
   /* a product in words: "89,401 to 90,601 mm² (90,000 nominal)", "≤ 90,601 mm²", "≥ 89,401 mm²" */
   function calcWords(c) {
     if (!c) return '\u2014';
@@ -3401,7 +3403,7 @@ const ORD = (function () {
      as many as the number made, numbered; each once, at most UNITS_MAX */
   const UNITS_MAX = 500;
   function unitNames(text, count) {
-    const out = [], one = (t) => { if (out.indexOf(t) < 0) out.push(t); };
+    const out = [], had = new Set(), one = (t) => { if (!had.has(t)) { had.add(t); out.push(t); } };
     arr(snItems(String(text == null ? '' : text))).forEach((t) => {
       const m = /^(.*?)(\d{1,9}) to -(\d{1,9})$/.exec(t), a = m ? Number(m[2]) : 0, b = m ? Number(m[3]) : 0;
       if (m && b > a && b - a < UNITS_MAX) { for (let n = a; n <= b; n++) one(m[1] + snPad(n, m[2].length)); } else one(t);
@@ -4575,7 +4577,7 @@ const ORD = (function () {
   function fixMoney(n) {
     if (num(n) == null) return 'none';
     const r = round2(n), a = Math.abs(r);
-    return (r < 0 ? '−$' : '$') + a.toLocaleString('en-US', { minimumFractionDigits: Math.round(a * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
+    return (r < 0 ? '−$' : '$') + (Math.round(a * 100) % 100 ? FMT.cents : FMT.dollars).format(a);
   }
   /* each change a correction makes, before → after: [{ t, money }] (money: prices, values, invoices and payments, which
      only people who see money read). a and b: the order before and after; opts: { today, obj(id): an objective's name } */

@@ -46,6 +46,10 @@
 .pgt-row:hover{background:var(--surface-3)}
 .pgt-row.lv-grp{height:36px;background:var(--surface-2);border-top:1px solid var(--line-2)}
 .pgt-row.lv-div{height:34px;border-top:1px solid var(--line-2)}
+/* a row off the screen isn't laid out or painted until it comes near (December 27, claude/efficiency-audit.md E-3). Every
+   kind has a height of its own, so nothing moves as they come, and what a row draws stays inside its label and its track */
+.pgt-row{content-visibility:auto}
+@media print{.pgt-row{content-visibility:visible}}
 .pgt-row.sel,.pgt-row.sel:hover{background:var(--accent-wash)}
 .pgt-row.paused .pgt-lab{opacity:.7}
 .pgt-lab{position:relative;width:var(--pg-labelw);flex:none;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;padding-right:12px}
@@ -127,6 +131,9 @@ div.pgt-mk{cursor:default}
 .pgt-dec::after{content:"";position:absolute;top:-3px;left:-5.5px;width:8px;height:8px;border:1.5px solid var(--accent-ink);border-radius:50%;background:var(--surface)}
 .pgt-dec.late{border-left-color:var(--warn)}
 .pgt-dec.late::after{border-color:var(--warn);background:var(--warn-soft)}
+/* a Kanban board's row: how many passed over each stage's square, both inside the row (December 25) */
+.pgt-mk.cnt{top:14px}
+.pgt-kbspan.cnt{top:18px}
 .pgt-sqn{position:absolute;left:50%;top:-13px;transform:translateX(-50%);font-size:10.5px;font-weight:700;line-height:1;color:var(--ink)}
 
 /* details popover */

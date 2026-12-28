@@ -107,7 +107,7 @@
 .tr-minit{display:flex;flex-direction:column;gap:1px}
 .tr-minit .tr-d{font-size:14px}
 /* My Projects: the change under a row's score */
-.mine-cscore .tr-d{font-size:11.5px;gap:3px}
+.mine-cscore .tr-d{font-size:11.5px;gap:3px;white-space:normal;line-height:1.2}   /* First score, No change: two short lines. On one, they ran into the status beside them */
 .mine-cscore .tr-d svg{width:8px;height:8px}
 
 /* narrower windows: what moved it goes under each row, and dates close to today give way */

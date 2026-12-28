@@ -9,8 +9,9 @@
               what to do, and the button does it. A passing failure counts down to the page's own next try, and the
               logo builds during the try. Details folds open on what the broker said and the usual reason (the Hub
               shows that to admins only; the apps have no admin role)
-   When the data is in, the last step shows and the bar fills; once the card has shown it stays at least 0.6 s, then
-   it leaves (0.48 s) as the page rises into place, and "Loaded X." is said where the first-load toast was.
+   As soon as the page is drawn behind it, the card leaves, in 0.2 s, and the page rises into place; "Loaded X." is
+   said where the first-load toast was (Corey, December 27, C-1 A; until then it stayed at least 0.6 s once shown and
+   took 0.48 s to go, as the Hub's does).
    NET drives it (kit/net.js). A live page's HTML carries a copy from the first paint (standalone.py --live), which
    LOAD.boot takes over when the app mounts. A load once the page has data never brings the card back (W-3 B: the
    logo at the top left builds instead).
@@ -19,10 +20,8 @@
    ========================================================================== */
 const LOAD = (function () {
   const SHOW_MS = 300;    // the card fades in this long after it starts, so a quick load never shows it (kit.css)
-  const MIN_MS = 600;     // once it has shown, it stays at least this long
   const SLOW_MS = 8000;   // then it says the broker is slow
-  const LEAVE_MS = 480;   // the veil and the card fade out
-  const RISE_MS = 1400;   // the page rises into place as it goes
+  const LEAVE_MS = 200;   // the veil and the card fade out as the page rises (kit.css, both as long)
   /* each app's words; the rest follow from its name */
   const WORDS = {
     exec: { app: 'Execution', updating: 'Updating the objectives' },
@@ -47,7 +46,7 @@ const LOAD = (function () {
   /* the card's state as of now: React draws updates later, so each change builds on the last one asked for, not on
      the last one drawn (C._clNow), and every update carries the whole state */
   function st(C) { return C._clNow || C.state.cl || {}; }
-  function set(C, p) { C._clNow = Object.assign({}, st(C), p); C.setState({ cl: C._clNow }); }
+  function set(C, p, drawn) { C._clNow = Object.assign({}, st(C), p); C.setState({ cl: C._clNow }, drawn); }
   /* every new turn of the card (begin, done, fail, dismiss) gets a number; a timer of an older turn does nothing.
      clearTimeout is not trusted (the test clock has none) */
   function turn(C) { C._clTurn = (C._clTurn || 0) + 1; return C._clTurn; }
@@ -70,7 +69,7 @@ const LOAD = (function () {
         const el = document.getElementById('calm-load-static');
         if (el) {
           /* the copy is on screen already: the card stays put (no second fade-in) and keeps the copy's clock, the
-             page's own start, for its 0.6 s and its 8 s */
+             page's own start, for its 8 s */
           const card = el.querySelector('.cl-card');
           const shown = !!(card && window.getComputedStyle && parseFloat(window.getComputedStyle(card).opacity) > 0.02);
           if (shown) {
@@ -91,8 +90,9 @@ const LOAD = (function () {
     const up = !!c.on && !c.leaving;
     const at = o.at != null ? o.at : now();
     const intro = o.intro != null ? !!o.intro : !up;
-    /* at: when this load started (its 8 s); shown: when the card came on screen (its 0.6 s), kept while it stays up */
+    /* at: when this load started (its 8 s); shown: when the card came on screen, kept while it stays up */
     const shown = up && c.shown != null && c.shown <= now() ? c.shown : at + (intro ? SHOW_MS : 0);
+    if (C.state.cl_rise) C.setState({ cl_rise: false });   // the card before this one was on its way out
     set(C, { on: true, mode: 'loading', step: 'access', docs: 0, total: 0, got: 0, of: 0, bar: STEPS.access[1], prob: '', code: null, line: '', hint: '', trying: false,
       det: false, leaving: false, intro: intro, at: at, shown: shown });
     later(C, n, at + SLOW_MS - now(), () => slow(C, n));
@@ -132,24 +132,28 @@ const LOAD = (function () {
       tick(C, n);
     });
   }
-  /* the data is in: the last step and a full bar, then the card leaves once it has shown long enough */
+  /* the data is in: the page is drawn with the card already leaving. Its 0.2 s count from that drawing, which can take
+     longer than that itself */
   function done(C) {
     const c = st(C);
     if (!c.on) return;
     const n = turn(C);
-    set(C, { mode: 'loading', step: 'last', bar: 1, trying: false, prob: '' });
     const shownAt = c.shown != null ? c.shown : (c.at || now()) + (c.intro ? SHOW_MS : 0);
     if (now() < shownAt) { off(C); return; }   // it never showed: nothing to see go
-    later(C, n, shownAt + MIN_MS - now(), () => {
-      set(C, { leaving: true });
-      flushSaid(C);
-      rise(C);
-      later(C, n, LEAVE_MS, () => off(C));
-    });
+    fromHere();
+    C.setState({ cl_rise: true });
+    set(C, { mode: 'loading', step: 'last', bar: 1, trying: false, prob: '', leaving: true }, () => later(C, n, LEAVE_MS, () => off(C)));
+    flushSaid(C);
   }
   function off(C) {
+    if (C.state.cl_rise) C.setState({ cl_rise: false });
     set(C, { on: false, leaving: false });
     flushSaid(C);
+  }
+  /* a card still fading in goes from the strength it has, not from full (kit.css, cl-out) */
+  function fromHere() {
+    if (!canPaint()) return;
+    try { const el = document.querySelector('[data-k="load"] .cl-card'); if (el) el.style.setProperty('--cl-o', window.getComputedStyle(el).opacity); } catch (e) { /* from full */ }
   }
   /* "Loaded X." waits until the card leaves, so the words come as the page does */
   function hold(C, text) {
@@ -163,12 +167,6 @@ const LOAD = (function () {
     if (!t) return;
     C._clSaid = '';
     C.say(t);
-  }
-  function rise(C) {
-    const r = (C._clRise || 0) + 1;
-    C._clRise = r;
-    C.setState({ cl_rise: true });
-    C.later(() => { if (C._clRise === r) C.setState({ cl_rise: false }); }, RISE_MS);
   }
   /* a load that can't finish: the failure card (only while the card is up: a page with data shows a banner instead) */
   function fail(C, phase, code, err) {
@@ -189,6 +187,7 @@ const LOAD = (function () {
     const c = Number(code) || 0;
     const line = req + ' → ' + (c ? c + (CODES[c] ? ' ' + CODES[c] : '') : 'error');
     if (c === 401 || c === 403) return { line: line, hint: 'Usually a broker token mismatch. The token has to match on the broker and in the Hub settings.' };
+    if (c === 502 && err && err.data && err.data.detail && err.data.detail.reason === 'storage unavailable') return { line: line, hint: 'The broker is up, but its storage (JSONBin) didn’t answer.' };
     if (c >= 500) return { line: line, hint: 'The broker answered with an error. Its log on Railway says why.' };
     return { line: line, hint: '' };
   }
@@ -286,7 +285,7 @@ const LOAD = (function () {
   function updating() { return words().updating; }
 
   return {
-    SHOW_MS: SHOW_MS, MIN_MS: MIN_MS, SLOW_MS: SLOW_MS, LEAVE_MS: LEAVE_MS,
+    SHOW_MS: SHOW_MS, SLOW_MS: SLOW_MS, LEAVE_MS: LEAVE_MS,
     initial: initial, boot: boot, begin: begin, starting: starting, step: step, progress: progress, done: done, fail: fail,
     dismiss: dismiss, hold: hold, restart: restart, retry: retry, vm: vm, updating: updating, words: words, detail: detail
   };
